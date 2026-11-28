@@ -10,7 +10,7 @@ import {
   startNode,
 } from './process-drafts';
 
-/** Troca o rascunho do processo dos dados iniciais pelo desenho dado. */
+/** Troca o rascunho do processo da base do e2e pelo desenho dado. */
 export function mainProcessWith(draft: DraftParams): ProcessDefinitionSeed {
   return definitionWithDraft({
     id: MAIN_PROCESS_ID,

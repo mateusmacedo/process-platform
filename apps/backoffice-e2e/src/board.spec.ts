@@ -25,7 +25,7 @@ test.describe('quadro kanban', () => {
     await expect(
       page.getByRole('main').getByText('Beta', { exact: true }),
     ).toBeVisible();
-    // NOTE: as 3 colunas dos dados iniciais do mock e a coluna automática dos arquivados.
+    // NOTE: as 3 colunas da base do e2e e a coluna automática dos arquivados.
     await expect(page.getByRole('main').getByRole('region')).toHaveCount(4);
   });
 

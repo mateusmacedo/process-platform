@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 const EDITOR_ADDRESS = '/processos';
-/** Bloco do processo dos dados iniciais do mock, que o editor abre quando o endereço não pede outro. */
+/** Bloco do processo da base do e2e, que o editor abre quando o endereço não pede outro. */
 const INITIAL_BLOCK = 'Primeira etapa';
 
 export function canvas(page: Page): Locator {
@@ -51,7 +51,7 @@ export function edge(page: Page, name: string): Locator {
 export interface OpenEditorOptions {
   /** Endereço a abrir; o padrão é o editor sem processo pedido (`/processos`). */
   readonly address?: string;
-  /** Texto de um bloco do processo que vai abrir; o padrão é o do processo dos dados iniciais do mock. */
+  /** Texto de um bloco do processo que vai abrir; o padrão é o do processo da base do e2e. */
   readonly block?: string;
 }
 

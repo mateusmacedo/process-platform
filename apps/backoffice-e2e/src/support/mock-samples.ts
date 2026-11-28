@@ -3,11 +3,26 @@ import { join } from 'node:path';
 
 import { workspaceRoot } from '@nx/devkit';
 
-import type { BoardSeed, ProcessDefinitionSeed } from './mock-documents';
+import type {
+  BoardDocument,
+  BoardSeed,
+  ProcessDefinitionDocument,
+  ProcessDefinitionSeed,
+} from './mock-documents';
 
 const MOCK_ROOT = join(workspaceRoot, 'apps', 'backoffice-mock');
-const INITIAL_BOARDS = 'seed/boards.json';
-const INITIAL_DEFINITIONS = 'seed/process-definitions.json';
+// WHY: os testes partem de uma base própria, pequena e estável. Os dados iniciais do mock são de demonstração e mudam
+// sem avisar os testes.
+const BASELINE_ROOT = join(
+  workspaceRoot,
+  'apps',
+  'backoffice-e2e',
+  'src',
+  'support',
+  'baseline',
+);
+const BASELINE_BOARDS = 'boards.json';
+const BASELINE_DEFINITIONS = 'process-definitions.json';
 const SAMPLE_BOARD = 'samples/board-document.json';
 const SAMPLE_DEFINITION = 'samples/process-definition-document.json';
 
@@ -28,11 +43,12 @@ function readMockFile(path: string): unknown {
   return JSON.parse(readFileSync(join(MOCK_ROOT, path), 'utf8'));
 }
 
-// NOTE: os arquivos do mock são conferidos contra o contrato pelos testes de `backoffice-mock`; aqui só a identidade é
-// conferida, e a revisão sai porque quem decide a revisão é a semeadura.
+// NOTE: as amostras do mock são conferidas contra o contrato pelos testes de `backoffice-mock`, e a base do e2e, pelo
+// próprio mock quando a recebe; aqui só a identidade é conferida, e a revisão sai porque quem decide a revisão é a
+// semeadura.
 function seedOf<T extends Identified>(document: unknown, path: string): T {
   if (!isIdentified(document)) {
-    throw new Error(`O arquivo ${path} do mock não tem um documento com id.`);
+    throw new Error(`O arquivo ${path} não tem um documento com id.`);
   }
   const fields = Object.entries(document).filter(
     ([name]) => name !== 'revision',
@@ -40,22 +56,40 @@ function seedOf<T extends Identified>(document: unknown, path: string): T {
   return Object.fromEntries(fields) as T;
 }
 
-function firstOf<T extends Identified>(path: string): T {
-  const documents = readMockFile(path);
+function readBaseline(path: string): readonly unknown[] {
+  const documents: unknown = JSON.parse(
+    readFileSync(join(BASELINE_ROOT, path), 'utf8'),
+  );
   if (!Array.isArray(documents)) {
-    throw new Error(`O arquivo ${path} do mock não é uma lista de documentos.`);
+    throw new Error(`A base ${path} do e2e não é uma lista de documentos.`);
   }
-  return seedOf<T>(documents[0], path);
+  return documents;
 }
 
-/** O quadro `board-1` dos dados iniciais do mock: três colunas, quatro cards e três etiquetas. */
+function firstOf<T extends Identified>(path: string): T {
+  return seedOf<T>(readBaseline(path)[0], path);
+}
+
+/** Os quadros com que todo teste começa, já com a revisão: só o `board-1`. */
+export function baselineBoards(): readonly BoardDocument[] {
+  return readBaseline(BASELINE_BOARDS) as readonly BoardDocument[];
+}
+
+/** Os processos com que todo teste começa, já com a revisão: só o `process-1`. */
+export function baselineDefinitions(): readonly ProcessDefinitionDocument[] {
+  return readBaseline(
+    BASELINE_DEFINITIONS,
+  ) as readonly ProcessDefinitionDocument[];
+}
+
+/** O quadro `board-1` da base do e2e: três colunas, quatro cards e três etiquetas. */
 export function initialBoard(): BoardSeed {
-  return firstOf<BoardSeed>(INITIAL_BOARDS);
+  return firstOf<BoardSeed>(BASELINE_BOARDS);
 }
 
-/** O processo `process-1` dos dados iniciais do mock: Início, Primeira etapa e Fim, publicado na versão 1. */
+/** O processo `process-1` da base do e2e: Início, Primeira etapa e Fim, publicado na versão 1. */
 export function initialDefinition(): ProcessDefinitionSeed {
-  return firstOf<ProcessDefinitionSeed>(INITIAL_DEFINITIONS);
+  return firstOf<ProcessDefinitionSeed>(BASELINE_DEFINITIONS);
 }
 
 /** O quadro da amostra do contrato (`board-sample`): pessoas, regras ligadas e um card com processo em andamento. */

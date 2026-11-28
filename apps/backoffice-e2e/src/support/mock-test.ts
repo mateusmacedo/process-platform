@@ -5,7 +5,7 @@ import { createScenarioSwitch, type ScenarioSwitch } from './mock-scenario';
 import { createMockServer, type MockServer } from './mock-server';
 
 export interface MockFixtures {
-  /** O mock, já de volta aos dados iniciais quando o teste começa. */
+  /** O mock, já de volta à base do e2e quando o teste começa. */
   readonly mock: MockServer;
   /** Liga `slow`, `error` ou `unavailable` só nas chamadas da página do teste à API. */
   readonly mockScenario: ScenarioSwitch;

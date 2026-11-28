@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
-import { openBoard } from './support/board-screen';
+import { boardOf } from './support/board-documents';
+import { closeCard, openBoard, openCard } from './support/board-screen';
 import { savedProcessStatus } from './support/board-setup';
 import { activeStep, startProcess } from './support/card-process-screen';
 import { test } from './support/mock-test';
@@ -174,6 +175,47 @@ test.describe('processos: diagrama da execução do card', () => {
         .getByRole('dialog', { name: 'Detalhes do card' })
         .getByLabel('Título'),
     ).toHaveValue(CARD);
+  });
+
+  test('da lista de execuções, o link do card abre o quadro dele, mesmo com outro quadro e outro card abertos antes', async ({
+    page,
+    mock,
+  }) => {
+    await mock.seedBoard(
+      boardOf({
+        id: 'board-2',
+        name: 'Pessoas',
+        lanes: [
+          { id: 'todo', title: 'A fazer', cards: ['Admissão da Marina'] },
+        ],
+      }),
+    );
+    await openBoard(page);
+    await startProcess({
+      page,
+      cardTitle: CARD,
+      processName: PURCHASE_PROCESS,
+    });
+    await expect
+      .poll(() => savedProcessStatus({ mock, cardId: CARD_ID }))
+      .toBe('running');
+    await closeCard(page);
+    await page
+      .getByLabel('Quadro', { exact: true })
+      .selectOption({ label: 'Pessoas' });
+    await openCard(page, 'Admissão da Marina');
+
+    await openByMenu({ page, group: 'Processos', item: 'Execuções' });
+    await runsTable(page)
+      .getByRole('link', { name: CARD_LINK, exact: true })
+      .click();
+
+    await expect(page).toHaveURL(/\/quadro\?quadro=board-1&card=QD-4$/);
+    await expect(page.getByLabel('Quadro', { exact: true })).toHaveValue(
+      'board-1',
+    );
+    const details = page.getByRole('dialog', { name: 'Detalhes do card' });
+    await expect(details.getByLabel('Título')).toHaveValue(CARD);
   });
 });
 

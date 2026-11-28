@@ -107,7 +107,7 @@ export interface CopyOfInitialParams {
   readonly stepTitle: string;
 }
 
-/** O processo dos dados iniciais com outro id, outro nome e a etapa renomeada, sem versão publicada. */
+/** O processo da base do e2e com outro id, outro nome e a etapa renomeada, sem versão publicada. */
 export function copyOfInitialDefinition({
   id,
   name,

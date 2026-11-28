@@ -1,5 +1,12 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { closeCard, openBoard, openCard } from './support/board-screen';
+import {
+  card,
+  cardSection,
+  closeCard,
+  lane,
+  openBoard,
+  openCard,
+} from './support/board-screen';
 import { withDoneLane } from './support/board-setup';
 import {
   activeStep,
@@ -79,10 +86,11 @@ test.describe('quadro kanban: card filho de etapa do processo', () => {
     );
   });
 
-  test('a etapa com campo obrigatório continua aberta, com a explicação, depois do filho concluído', async ({
+  test('a etapa com campo obrigatório é resolvida no card filho, que só então vai para a conclusão', async ({
     page,
     mock,
   }) => {
+    const stepName = 'Preencher o pedido';
     await mock.seedDefinition(purchaseDefinition());
     await openBoard(page);
     const section = await startProcess({
@@ -90,22 +98,50 @@ test.describe('quadro kanban: card filho de etapa do processo', () => {
       cardTitle: PARENT,
       processName: PURCHASE_PROCESS,
     });
-
-    const parentSection = await delegateAndFinish({
-      page,
-      section,
-      stepName: 'Preencher o pedido',
-    });
-
-    const step = activeStep(parentSection, 'Preencher o pedido');
-    await expect(step).toContainText(
-      `Card filho desta etapa: Preencher o pedido (${DONE_LANE})`,
-    );
-    await expect(step).toContainText(
-      'O card filho já foi concluído. A etapa continua aberta porque pede campo obrigatório ou uma escolha: resolva-a aqui.',
+    const parentStep = activeStep(section, stepName);
+    await parentStep
+      .getByRole('button', { name: 'Criar card filho para esta etapa' })
+      .click();
+    await expect(parentStep).toContainText(
+      'A etapa é resolvida no card filho: os campos e os botões dela estão lá.',
     );
     await expect(
-      step.getByRole('button', { name: 'Concluir etapa' }),
+      parentStep.getByRole('button', { name: 'Concluir etapa' }),
+    ).toHaveCount(0);
+
+    await parentStep
+      .getByRole('button', { name: stepName, exact: true })
+      .click();
+    const details = page.getByRole('dialog', { name: 'Detalhes do card' });
+    await expect(details.getByLabel('Título')).toHaveValue(stepName);
+    const childStep = cardSection(details, 'Etapa do processo');
+    await expect(childStep).toContainText(
+      `Este card executa a etapa do processo ${PURCHASE_PROCESS} do card ${PARENT}`,
+    );
+
+    await details.getByLabel('Coluna').selectOption({ label: DONE_LANE });
+    await expect(
+      page.getByText(/ainda pede dados: resolva a etapa no card/),
     ).toBeVisible();
+    await expect(card(page, stepName)).toBeVisible();
+    await expect(
+      lane(page, DONE_LANE).getByRole('heading', { name: stepName }),
+    ).toHaveCount(0);
+
+    await childStep.getByLabel('Item').fill('Cadeira');
+    await childStep.getByLabel('Valor').fill('450');
+    await childStep.getByLabel('Origem').selectOption({ label: 'Loja' });
+    await childStep.getByRole('button', { name: 'Concluir etapa' }).click();
+
+    await expect(childStep).toContainText(
+      `Etapa ${stepName} resolvida. O processo do card dono seguiu.`,
+    );
+    await expect(
+      lane(page, DONE_LANE).getByRole('heading', { name: stepName }),
+    ).toBeVisible();
+    await closeCard(page);
+    const parentSection = processSection(await openCard(page, PARENT));
+    await expect(activeStep(parentSection, 'Aprovar a compra')).toBeVisible();
+    await expect(parentSection).toContainText('Cadeira');
   });
 });

@@ -7,6 +7,7 @@ import type {
   ProcessDefinitionDocument,
   ProcessDefinitionSeed,
 } from './mock-documents';
+import { baselineBoards, baselineDefinitions } from './mock-samples';
 
 const HEALTH_PATH = '/health';
 const HEALTH_TIMEOUT_MS = 5_000;
@@ -22,7 +23,7 @@ export interface MockServerParams {
 }
 
 export interface MockServer {
-  /** Volta o mock aos dados iniciais. */
+  /** Volta o mock à base do e2e: o `board-1` e o `process-1` de `support/baseline`. */
   readonly reset: () => Promise<void>;
   /** `null` quando o mock não tem o quadro. */
   readonly readBoard: (id: string) => Promise<BoardDocument | null>;
@@ -170,6 +171,28 @@ export async function assertMockIsUp(params: MockServerParams): Promise<void> {
   );
 }
 
+interface ReplaceParams {
+  readonly request: APIRequestContext;
+  readonly collectionUrl: string;
+  readonly documents: readonly Stored[];
+}
+
+// NOTE: o `PUT` na coleção é operação só do mock, fora do contrato: troca a coleção inteira numa chamada.
+async function replaceCollection({
+  request,
+  collectionUrl,
+  documents,
+}: ReplaceParams): Promise<void> {
+  const response = await request.put(collectionUrl, { data: documents });
+  if (!response.ok()) {
+    throw await unexpectedAnswer(response);
+  }
+}
+
+/**
+ * Deixa o mock com a base do e2e: o purge desfaz o que o teste anterior gravou, e a base entra no lugar dos dados
+ * iniciais do mock, que são de demonstração.
+ */
 async function resetData({
   request,
   address,
@@ -180,6 +203,16 @@ async function resetData({
   if (!response.ok()) {
     throw await unexpectedAnswer(response);
   }
+  await replaceCollection({
+    request,
+    collectionUrl: `${address.apiUrl}${BOARDS_PATH}`,
+    documents: baselineBoards(),
+  });
+  await replaceCollection({
+    request,
+    collectionUrl: `${address.apiUrl}${DEFINITIONS_PATH}`,
+    documents: baselineDefinitions(),
+  });
 }
 
 export function createMockServer({
