@@ -543,6 +543,50 @@ $process-kind-colors: (
   text-transform: uppercase;
 }
 
+// Alças das raias: uma faixa estreita sobre a borda direita de cada uma; a linha só aparece ao passar ou focar.
+.process-lane-resizers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.process-lane-resizer {
+  position: absolute;
+  top: 0;
+  width: 0.75rem;
+  margin-left: -0.375rem;
+  cursor: col-resize;
+  pointer-events: auto;
+  // WHY: sem isto o navegador trata o arraste no toque como rolagem e cancela o gesto.
+  touch-action: none;
+
+  &::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 1px);
+    width: 2px;
+    content: '';
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    background: var(--cui-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+// Largura da raia no painel: cabe quatro dígitos sem roubar espaço do nome.
+.process-lane-width {
+  flex: 0 0 5.5rem;
+  width: 5.5rem;
+}
+
 // Rótulo da conexão: significado, texto e o botão de inserir, que fica discreto até o foco ou o passar do mouse.
 .process-edge-label {
   position: absolute;

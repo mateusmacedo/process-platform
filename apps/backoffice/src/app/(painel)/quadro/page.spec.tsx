@@ -15,8 +15,8 @@ describe('BoardPage', () => {
         'Em teste: pode mudar, e os dados ficam só neste navegador.',
       ),
     ).toBeTruthy();
-    // NOTE: as 3 colunas de exemplo e a coluna automática dos arquivados.
-    expect(screen.getAllByRole('region')).toHaveLength(4);
+    // NOTE: as 4 colunas de exemplo e a coluna automática dos arquivados.
+    expect(screen.getAllByRole('region')).toHaveLength(5);
     expect(screen.getByRole('region', { name: 'A fazer' })).toBeTruthy();
     // NOTE: o quadro lê o que está gravado logo depois de montar, e a leitura é assíncrona: o teste espera por ela.
     await act(async () => undefined);

@@ -154,7 +154,10 @@ export function ProcessCanvas({
             onDrop={handleDrop}
           >
             {editor.path.length === 0 ? (
-              <LanesLayer lanes={editor.lanes} />
+              <LanesLayer
+                lanes={editor.lanes}
+                onResizeLane={editor.resizeLane}
+              />
             ) : null}
             <Background gap={SNAP_GRID[0]} />
             {/* NOTE: "Ajustar à tela" fica só na barra do editor, sem botão repetido para o leitor de tela. */}

@@ -27,10 +27,54 @@
   }
 }
 
-// WHY: sem arrastar nem selecionar, o React Flow tira os eventos de ponteiro do bloco inteiro, e o botão de abrir o
-// subprocesso herdaria isso. Ele é o único controle do bloco e precisa responder ao clique.
-.process-run-viewer .process-block__open {
-  pointer-events: auto;
+// Barra do diagrama: organizar, voltar ao desenho e o aviso de que a arrumação é só desta tela.
+.process-run-viewer__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+// O diagrama e o painel do bloco: empilhados na tela estreita, lado a lado a partir de `lg`.
+.process-run-viewer__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.process-run-panel {
+  padding: 0.75rem;
+  overflow-y: auto;
+  border: 1px solid var(--cui-border-color);
+  border-radius: var(--cui-border-radius);
+  background: var(--cui-body-bg);
+}
+
+.process-run-panel__title {
+  margin-bottom: 0.25rem;
+  color: var(--cui-secondary-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+@media (min-width: 992px) {
+  .process-run-viewer__body {
+    flex: 1 1 auto;
+    flex-direction: row;
+    min-height: 0;
+  }
+
+  .process-run-viewer__body > .process-run-viewer__canvas {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .process-run-panel {
+    flex: 0 0 20rem;
+    max-width: 20rem;
+  }
 }
 
 // Cor de cada marca; o traço da moldura muda junto, para a cor não ser o único sinal.
@@ -104,6 +148,23 @@ $process-run-mark-colors: (
   stroke-width: 3;
 }
 
+// Conexões do bloco selecionado: a que sai é cheia e a que chega é tracejada, para o sentido não depender da cor; as
+// outras recuam, e o caminho já percorrido continua reconhecível pelo traço mais grosso.
+.react-flow__edge.process-run-edge--out .react-flow__edge-path {
+  stroke: var(--cui-primary);
+  stroke-width: 3;
+}
+
+.react-flow__edge.process-run-edge--in .react-flow__edge-path {
+  stroke: var(--cui-info);
+  stroke-width: 3;
+  stroke-dasharray: 8 4;
+}
+
+.react-flow__edge.process-run-edge--dim {
+  opacity: 0.3;
+}
+
 // WHY: o rótulo da conexão não tem ação no diagrama; sem os eventos de ponteiro, arrastar sobre ele move o canvas.
 .process-run-edge-label {
   pointer-events: none;
@@ -140,4 +201,16 @@ $process-run-mark-colors: (
   display: inline-block;
   width: 1.5rem;
   border-top: 3px solid var(--cui-success);
+}
+
+.process-run-legend__out {
+  display: inline-block;
+  width: 1.5rem;
+  border-top: 3px solid var(--cui-primary);
+}
+
+.process-run-legend__in {
+  display: inline-block;
+  width: 1.5rem;
+  border-top: 3px dashed var(--cui-info);
 }

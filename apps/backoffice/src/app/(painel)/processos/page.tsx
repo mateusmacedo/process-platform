@@ -4,6 +4,7 @@ import { appConfig } from '@/core/config/app-config';
 
 import { sampleProcess } from './model/sample-process';
 import { ProcessWorkspace } from './process-workspace';
+import { starterProcess } from './starter-process';
 import { storagePlace } from './storage-place';
 
 export const metadata: Metadata = { title: 'Processos' };
@@ -24,7 +25,7 @@ export default function ProcessesPage() {
           Monte o processo arrastando blocos da biblioteca para o canvas e
           ligando a saída de um bloco à entrada de outro.
         </p>
-        <ProcessWorkspace sample={sampleProcess} />
+        <ProcessWorkspace sample={sampleProcess} starter={starterProcess()} />
       </div>
     </div>
   );

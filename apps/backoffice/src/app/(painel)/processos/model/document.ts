@@ -5,7 +5,7 @@ import {
   hasRole,
   kindOf,
 } from './blocks';
-import { BLOCK_SIZE, snapToGrid } from './geometry';
+import { BLOCK_SIZE, GRID_STEP, snapToGrid } from './geometry';
 import type { ProcessIssue } from './issues';
 
 /** Coluna de um papel responsável; as raias ficam lado a lado a partir de x = 0, na ordem da lista. */
@@ -29,6 +29,15 @@ export interface ProcessDocument<
 }
 
 export const LANE_WIDTH = 256;
+
+/** Folga entre o bloco e a borda da raia, de cada lado. */
+const LANE_PADDING = GRID_STEP;
+
+/** Menor largura de uma raia: um bloco com a folga dos dois lados, arredondada para a grade. */
+export const MIN_LANE_WIDTH = 224;
+
+/** Maior largura que se pede a uma raia; só o conteúdo dela a deixa passar disso. */
+export const MAX_LANE_WIDTH = 1600;
 
 export interface LaneBand {
   readonly lane: Lane;
@@ -193,6 +202,174 @@ export function moveLane<N extends GraphNode, E extends GraphEdge>(
     nodes.push({ ...node, position });
   }
   return { ...document, lanes, graph: { ...document.graph, nodes } };
+}
+
+/** Valor arredondado para cima até a grade, para a folga nunca ficar menor que a pedida. */
+function snapUp(value: number): number {
+  return Math.ceil(value / GRID_STEP) * GRID_STEP;
+}
+
+function centerOf(node: GraphNode): number {
+  return node.position.x + BLOCK_SIZE.width / 2;
+}
+
+interface WidenLaneParams<N extends GraphNode, E extends GraphEdge>
+  extends DocumentParams<N, E> {
+  readonly laneId: string;
+  /** Quanto a largura muda; negativo estreita. */
+  readonly delta: number;
+  /** Os blocos com o centro daqui para a direita acompanham a mudança. */
+  readonly from: number;
+}
+
+/**
+ * Muda a largura da raia e desloca os blocos que estão de `from` para a direita, para cada um continuar na coluna em
+ * que estava. O evento preso a um bloco tem posição relativa ao dono e vai junto sem ser mexido.
+ */
+function widenLane<N extends GraphNode, E extends GraphEdge>(
+  params: WidenLaneParams<N, E>,
+): ProcessDocument<N, E> {
+  const { document, laneId, delta, from } = params;
+  const lanes = document.lanes.map((lane) =>
+    lane.id === laneId ? { ...lane, width: lane.width + delta } : lane,
+  );
+  const nodes: N[] = [];
+  for (const node of document.graph.nodes) {
+    if (node.parentId || centerOf(node) < from) {
+      nodes.push(node);
+      continue;
+    }
+    const position = { x: node.position.x + delta, y: node.position.y };
+    nodes.push({ ...node, position });
+  }
+  return { ...document, lanes, graph: { ...document.graph, nodes } };
+}
+
+interface LaneContentParams {
+  readonly nodes: readonly GraphNode[];
+  readonly band: LaneBand;
+}
+
+/** Largura que a raia precisa para conter, com a folga, os blocos cujo centro está nela. */
+function contentWidth({ nodes, band }: LaneContentParams): number {
+  const right = band.left + band.lane.width;
+  let needed = MIN_LANE_WIDTH;
+  for (const node of nodes) {
+    const center = centerOf(node);
+    const inside = !node.parentId && center >= band.left && center < right;
+    if (inside) {
+      const end = node.position.x + BLOCK_SIZE.width + LANE_PADDING;
+      needed = Math.max(needed, end - band.left);
+    }
+  }
+  return snapUp(needed);
+}
+
+export interface ResizeLaneParams<N extends GraphNode, E extends GraphEdge>
+  extends DocumentParams<N, E> {
+  readonly laneId: string;
+  /** Largura pedida, em pixels do canvas. */
+  readonly width: number;
+}
+
+/**
+ * Muda a largura da raia, e as colunas à direita acompanham com os blocos delas. A largura fica na grade, até o teto,
+ * e nunca menor que o mínimo nem que os blocos que a raia contém: um bloco para fora da coluna trocaria de papel sem
+ * ninguém pedir.
+ */
+export function resizeLane<N extends GraphNode, E extends GraphEdge>(
+  params: ResizeLaneParams<N, E>,
+): ProcessDocument<N, E> {
+  const { document, laneId, width } = params;
+  const band = laneBands(document.lanes).find(
+    (candidate) => candidate.lane.id === laneId,
+  );
+  if (!band) {
+    return document;
+  }
+  const minimum = contentWidth({ nodes: document.graph.nodes, band });
+  const asked = Math.min(MAX_LANE_WIDTH, snapToGrid(width));
+  const next = Math.max(minimum, asked);
+  const delta = next - band.lane.width;
+  if (delta === 0) {
+    return document;
+  }
+  const from = band.left + band.lane.width;
+  return widenLane({ document, laneId, delta, from });
+}
+
+interface GrowLaneForParams<N extends GraphNode, E extends GraphEdge>
+  extends DocumentParams<N, E> {
+  readonly nodeId: string;
+}
+
+interface BandOfBlockParams {
+  readonly lanes: readonly Lane[];
+  readonly node: GraphNode;
+}
+
+/** A raia em que o bloco está, com a borda esquerda dela. */
+function bandOfBlock({ lanes, node }: BandOfBlockParams): LaneBand | undefined {
+  const lane = laneAtBlock({ lanes, x: node.position.x });
+  if (!lane) {
+    return undefined;
+  }
+  return laneBands(lanes).find((candidate) => candidate.lane.id === lane.id);
+}
+
+/** A raia do bloco cresce do lado em que ele passou da borda; o lado esquerdo empurra também o conteúdo da raia. */
+function growLaneFor<N extends GraphNode, E extends GraphEdge>(
+  params: GrowLaneForParams<N, E>,
+): ProcessDocument<N, E> {
+  const { nodeId } = params;
+  let document = params.document;
+  const dropped = document.graph.nodes.find((node) => node.id === nodeId);
+  if (!dropped || dropped.parentId) {
+    return document;
+  }
+  const band = bandOfBlock({ lanes: document.lanes, node: dropped });
+  if (!band) {
+    return document;
+  }
+  const laneId = band.lane.id;
+  const overLeft = band.left + LANE_PADDING - dropped.position.x;
+  if (overLeft > 0) {
+    const delta = snapUp(overLeft);
+    document = widenLane({ document, laneId, delta, from: band.left });
+  }
+  const placed = document.graph.nodes.find((node) => node.id === nodeId);
+  const current = laneBands(document.lanes).find(
+    (candidate) => candidate.lane.id === laneId,
+  );
+  if (!placed || !current) {
+    return document;
+  }
+  const right = current.left + current.lane.width;
+  const overRight = placed.position.x + BLOCK_SIZE.width + LANE_PADDING - right;
+  if (overRight > 0) {
+    const delta = snapUp(overRight);
+    document = widenLane({ document, laneId, delta, from: right });
+  }
+  return document;
+}
+
+export interface GrowLanesParams<N extends GraphNode, E extends GraphEdge>
+  extends DocumentParams<N, E> {
+  readonly nodeIds: readonly string[];
+}
+
+/**
+ * Depois de um arraste: a raia cresce para conter o bloco que passou da borda dela sem mudar de raia, e as colunas à
+ * direita se deslocam junto. Quem decide a raia do bloco continua sendo o centro dele.
+ */
+export function growLanesToFit<N extends GraphNode, E extends GraphEdge>(
+  params: GrowLanesParams<N, E>,
+): ProcessDocument<N, E> {
+  let document = params.document;
+  for (const nodeId of params.nodeIds) {
+    document = growLaneFor({ document, nodeId });
+  }
+  return document;
 }
 
 export interface AssignLaneParams<N extends GraphNode, E extends GraphEdge>

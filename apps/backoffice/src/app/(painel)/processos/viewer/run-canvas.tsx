@@ -1,13 +1,24 @@
-import { Background, Controls, MiniMap, ReactFlow } from '@xyflow/react';
-import { useMemo } from 'react';
+import {
+  Background,
+  Controls,
+  MiniMap,
+  type OnNodesChange,
+  ReactFlow,
+  useReactFlow,
+} from '@xyflow/react';
+import { useEffect, useMemo } from 'react';
 
 import { type CanvasActions, CanvasActionsProvider } from '../canvas-actions';
 import { EdgeDisplayProvider } from '../edges/edge-display-context';
 import { IssuesProvider } from '../issues-context';
-import { LanesLayer } from '../lanes-layer';
+import { type LaneResize, LanesLayer } from '../lanes-layer';
 import type { Lane } from '../model/document';
 import { GRID_STEP } from '../model/geometry';
-import { edgeDisplays, type ProcessGraph } from '../process-graph';
+import {
+  edgeDisplays,
+  type ProcessGraph,
+  type ProcessNode,
+} from '../process-graph';
 import { runEdgeTypes } from './run-edge';
 import { NO_ISSUES, runEdges, runNodes } from './run-graph';
 import { type LevelMarks, RunMarksProvider } from './run-marks-context';
@@ -16,33 +27,85 @@ import { viewerAriaLabels } from './viewer-aria-labels';
 
 const FIT_VIEW = { maxZoom: 1.2 };
 
+/**
+ * Menor zoom do diagrama. WHY: o padrão do React Flow é 0,5, e com ele um processo grande não cabe na tela nem no
+ * "Ajustar à tela"; aqui a visão geral vem primeiro, e o painel leva ao bloco que interessa.
+ */
+const MIN_ZOOM = 0.1;
+
+/** Tempo, em milissegundos, do deslocamento até o bloco pedido: curto, só para a pessoa ver para onde a tela foi. */
+const FOCUS_DURATION = 300;
+
+/** Pedido para enquadrar o diagrama: um bloco ou, sem ele, o nível inteiro. */
+export interface FocusRequest {
+  readonly nodeId?: string;
+  /** Muda a cada pedido, para o mesmo bloco poder ser pedido de novo. */
+  readonly tick: number;
+}
+
+interface RunFocusProps {
+  readonly request: FocusRequest | null;
+}
+
+/** Leva a tela ao bloco pedido de fora do diagrama, como pelo painel; o clique no próprio bloco não desloca nada. */
+function RunFocus({ request }: Readonly<RunFocusProps>) {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    if (request === null) {
+      return;
+    }
+    const nodes = request.nodeId ? [{ id: request.nodeId }] : undefined;
+    void fitView({ ...FIT_VIEW, nodes, duration: FOCUS_DURATION });
+  }, [request, fitView]);
+  return null;
+}
+
 export interface RunCanvasProps {
-  /** Blocos e conexões do nível mostrado. */
+  /** Blocos e conexões do nível mostrado, como estão no desenho da versão. */
   readonly level: ProcessGraph;
+  /** Os blocos do nível como a pessoa os arrumou nesta tela: com a posição e a seleção dela. */
+  readonly nodes: readonly ProcessNode[];
   /** Raias ao fundo; vazio dentro de um subprocesso. */
   readonly lanes: readonly Lane[];
   readonly marks: LevelMarks;
+  /** Bloco selecionado, cujas conexões se destacam. */
+  readonly selectedId: string | null;
+  readonly focus: FocusRequest | null;
+  readonly onNodesChange: OnNodesChange<ProcessNode>;
+  /** Pedido de nova largura para uma raia, que também só vale nesta tela. */
+  readonly onResizeLane: (change: LaneResize) => void;
   readonly onOpenSubprocess: (nodeId: string) => void;
 }
 
 /**
- * Um nível do processo no React Flow, somente leitura: os blocos do editor com as marcas da execução, sem arrastar,
- * ligar, selecionar nem remover. Dos comandos do editor, só "abrir subprocesso" age.
+ * Um nível do processo no React Flow: os blocos do editor com as marcas da execução. Dá para selecionar um bloco,
+ * arrastá-lo e mudar a largura das raias para ler melhor, sem ligar, remover nem mudar o desenho da versão. Dos
+ * comandos do editor, só "abrir subprocesso" age.
  */
 export function RunCanvas({
   level,
+  nodes: arranged,
   lanes,
   marks,
+  selectedId,
+  focus,
+  onNodesChange,
+  onResizeLane,
   onOpenSubprocess,
 }: Readonly<RunCanvasProps>) {
   const displays = useMemo(() => edgeDisplays(level), [level]);
   const nodes = useMemo(
-    () => runNodes({ nodes: level.nodes, marks: marks.nodes }),
-    [level.nodes, marks.nodes],
+    () => runNodes({ nodes: arranged, marks: marks.nodes }),
+    [arranged, marks.nodes],
   );
   const edges = useMemo(
-    () => runEdges({ graph: level, takenEdges: marks.takenEdges }),
-    [level, marks.takenEdges],
+    () =>
+      runEdges({
+        graph: level,
+        takenEdges: marks.takenEdges,
+        focusId: selectedId,
+      }),
+    [level, marks.takenEdges, selectedId],
   );
   // NOTE: os blocos do editor pedem estes comandos; aqui não há conexão para inserir bloco nem ligação para explicar.
   const actions = useMemo<CanvasActions>(
@@ -65,20 +128,22 @@ export function RunCanvas({
               edges={edges}
               nodeTypes={runNodeTypes}
               edgeTypes={runEdgeTypes}
-              nodesDraggable={false}
+              onNodesChange={onNodesChange}
+              // WHY: arrastar aqui é só arrumar a tela; quem abre os detalhes é o clique ou o Enter no bloco.
+              selectNodesOnDrag={false}
               nodesConnectable={false}
-              elementsSelectable={false}
               edgesReconnectable={false}
               deleteKeyCode={null}
-              disableKeyboardA11y
+              minZoom={MIN_ZOOM}
               fitView
               fitViewOptions={FIT_VIEW}
               ariaLabelConfig={viewerAriaLabels}
             >
-              <LanesLayer lanes={lanes} />
+              <LanesLayer lanes={lanes} onResizeLane={onResizeLane} />
               <Background gap={GRID_STEP} />
               <Controls showInteractive={false} fitViewOptions={FIT_VIEW} />
               <MiniMap pannable zoomable />
+              <RunFocus request={focus} />
             </ReactFlow>
           </RunMarksProvider>
         </EdgeDisplayProvider>

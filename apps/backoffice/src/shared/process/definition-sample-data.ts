@@ -392,6 +392,10 @@ export const SAMPLE_DRAFT_TEXT = SAMPLE_PUBLISHED_TEXT.replace(
   '"Preencher o pedido de compra"',
 );
 
+/** Como o catálogo identifica o processo da amostra; a amostra do quadro guarda os mesmos dados no card. */
+export const SAMPLE_DEFINITION_ID = 'process-1';
+export const SAMPLE_DEFINITION_NAME = 'Pedido de compra';
+
 /** Roteiro compilado do desenho publicado. */
 export const samplePlan: ProcessPlan = {
   startId: 'start',

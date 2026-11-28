@@ -18,6 +18,7 @@ import {
 import { createCatalogActions } from './catalog-actions';
 import { type CatalogDialog, CatalogDialogs } from './catalog-dialogs';
 import { createCatalogDraftStore } from './catalog-draft-store';
+import type { StarterProcess } from './catalog-seed';
 import { createBrowserDraftStore, type DraftStore } from './draft-store';
 import type { Graph } from './model/blocks';
 import { ProcessEditor } from './process-editor';
@@ -30,8 +31,10 @@ import {
 import { WorkspaceNotices } from './workspace-notices';
 
 export interface ProcessWorkspaceProps {
-  /** Desenho do processo de exemplo, aberto em processo sem rascunho e publicado na primeira carga. */
+  /** Desenho com que abre o processo que ainda não tem rascunho: o menor fluxo completo. */
   readonly sample: Graph;
+  /** Processo que entra publicado na primeira carga do catálogo do navegador; com a API do painel, não é usado. */
+  readonly starter: StarterProcess;
   /** Onde o catálogo é guardado; por padrão, a API do painel ou, sem ela, o `localStorage` do navegador. */
   readonly catalogStore?: CatalogStore;
   /** Rascunho da versão anterior do editor, levado para o catálogo na primeira carga. */
@@ -133,6 +136,7 @@ function WorkspaceOpening({ workspace }: Readonly<WorkspaceOpeningProps>) {
  */
 export function ProcessWorkspace({
   sample,
+  starter,
   catalogStore,
   legacyStore,
   activeStore,
@@ -149,7 +153,7 @@ export function ProcessWorkspace({
   }));
   const workspace = useProcessWorkspace({
     ...stores,
-    sample,
+    starter,
     remote: api !== null,
   });
   const actions = createCatalogActions(workspace);

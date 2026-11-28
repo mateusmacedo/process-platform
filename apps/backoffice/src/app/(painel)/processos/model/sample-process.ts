@@ -1,6 +1,6 @@
 import { type Graph, INPUT_HANDLE, OUTPUT_HANDLE } from './blocks';
 
-/** Processo inicial do editor enquanto não há onde salvar: o menor fluxo completo. */
+/** Desenho com que o editor abre o processo que ainda não tem rascunho: o menor fluxo completo. */
 export const sampleProcess: Graph = {
   nodes: [
     {

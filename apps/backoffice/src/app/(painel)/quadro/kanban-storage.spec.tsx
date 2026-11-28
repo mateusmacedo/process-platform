@@ -65,6 +65,7 @@ describe('KanbanBoard: quadro gravado no navegador', () => {
       expect(storedLaneTitles()).toEqual([
         'A fazer',
         'Em andamento',
+        'Aguardando',
         'Concluído',
       ]),
     );
@@ -112,7 +113,7 @@ describe('KanbanBoard: quadro gravado no navegador', () => {
     expect(document.querySelector('[aria-live="assertive"]')?.textContent).toBe(
       'Quadro de exemplo restaurado.',
     );
-    await waitFor(() => expect(storedLaneTitles()).toHaveLength(3));
+    await waitFor(() => expect(storedLaneTitles()).toHaveLength(4));
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Restaurar exemplo' }),

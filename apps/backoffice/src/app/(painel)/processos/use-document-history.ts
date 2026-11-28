@@ -8,7 +8,7 @@ import {
   updateLevel,
   validPath,
 } from './editor-document';
-import { syncLanesFromPosition } from './model/document';
+import { growLanesToFit, syncLanesFromPosition } from './model/document';
 import {
   commit,
   commitSince,
@@ -62,13 +62,25 @@ function movedNodeIds(params: MovedNodesParams): string[] {
   return moved;
 }
 
+interface SettleLanesParams {
+  readonly document: EditorDocument;
+  readonly nodeIds: readonly string[];
+}
+
 interface FinishDragParams {
   readonly history: History<EditorDocument>;
   readonly before: EditorDocument;
   readonly path: ProcessPath;
 }
 
-/** Fecha um arraste como um passo só; no nível raiz, o bloco solto noutra raia passa a ser dela. */
+/** No nível raiz, o bloco solto noutra raia passa a ser dela, e a raia cresce se ele passou da borda. */
+function settleLanes(params: SettleLanesParams): EditorDocument {
+  const { document, nodeIds } = params;
+  const synced = syncLanesFromPosition({ document, nodeIds });
+  return growLanesToFit({ document: synced, nodeIds });
+}
+
+/** Fecha um arraste como um passo só, já com as raias acertadas pelo lugar em que os blocos caíram. */
 function finishDrag(params: FinishDragParams): History<EditorDocument> {
   const { history, before, path } = params;
   const moved = movedNodeIds({
@@ -80,7 +92,7 @@ function finishDrag(params: FinishDragParams): History<EditorDocument> {
   }
   const present =
     path.length === 0
-      ? syncLanesFromPosition({ document: history.present, nodeIds: moved })
+      ? settleLanes({ document: history.present, nodeIds: moved })
       : history.present;
   return commitSince({ history: { ...history, present }, before });
 }

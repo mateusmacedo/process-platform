@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
-import { SAMPLE_PROCESS_NAME } from './catalog-seed';
 import { mockReactFlow } from './react-flow-test-setup';
 import {
   button,
@@ -11,6 +10,7 @@ import {
   processSelect,
   purchaseGraph,
   renderWorkspace,
+  TEST_STARTER,
   twoProcessCatalog,
 } from './workspace-test-kit';
 
@@ -26,7 +26,7 @@ describe('ProcessWorkspace: abertura', () => {
 
     await findCanvasText('Primeira etapa');
     expect(processSelect().selectedOptions[0].textContent).toBe(
-      SAMPLE_PROCESS_NAME,
+      TEST_STARTER.name,
     );
     expect(screen.getByText('Publicada v1')).toBeTruthy();
     expect(draftStatus()).toBe('Rascunho salvo neste navegador.');
@@ -39,7 +39,7 @@ describe('ProcessWorkspace: abertura', () => {
 
     await findCanvasText('Etapa de compras');
     const options = [...processSelect().options].map((item) => item.text);
-    expect(options).toEqual(['Meu processo', SAMPLE_PROCESS_NAME]);
+    expect(options).toEqual(['Meu processo', TEST_STARTER.name]);
     expect(screen.getByText('Rascunho')).toBeTruthy();
   });
 

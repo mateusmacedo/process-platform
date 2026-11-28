@@ -21,6 +21,7 @@ import {
   type LaneDirection,
   moveLane,
   renameLane,
+  resizeLane,
 } from './model/document';
 import type { ProcessPath } from './model/subprocess';
 import type { ProcessNode } from './process-graph';
@@ -66,6 +67,12 @@ export interface RenameLaneChange {
 export interface MoveLaneChange {
   readonly laneId: string;
   readonly direction: LaneDirection;
+}
+
+export interface ResizeLaneChange {
+  readonly laneId: string;
+  /** Largura pedida, em pixels do canvas. */
+  readonly width: number;
 }
 
 export interface MoveToLaneChange {
@@ -177,6 +184,14 @@ export function createStructureCommands(params: StructureCommandsParams) {
     });
   }
 
+  function resizeLaneTo({ laneId, width }: Readonly<ResizeLaneChange>) {
+    changeDocument({
+      update: (document) => resizeLane({ document, laneId, width }),
+      // WHY: o arraste da borda pede uma largura a cada movimento; com a mesma chave, o gesto inteiro é um passo só.
+      key: `lane:${laneId}:width`,
+    });
+  }
+
   function moveToLane({ nodeId, laneId }: Readonly<MoveToLaneChange>) {
     changeDocument({
       update: (document) => assignLane({ document, nodeId, laneId }),
@@ -194,6 +209,7 @@ export function createStructureCommands(params: StructureCommandsParams) {
     addLane: createLane,
     renameLane: renameLaneTo,
     moveLane: reorderLane,
+    resizeLane: resizeLaneTo,
     moveToLane,
   };
 }

@@ -17,9 +17,8 @@ import type { CatalogStore } from '@/shared/process/catalog-store';
 import type { ProcessCatalogAccess } from '@/shared/process/use-process-catalog';
 
 import type { ActiveProcessStore } from './active-process-store';
-import { seedCatalog } from './catalog-seed';
+import { type StarterProcess, seedCatalog } from './catalog-seed';
 import type { DraftStore } from './draft-store';
-import type { Graph } from './model/blocks';
 import {
   liveDefinitions,
   openDefinition,
@@ -35,10 +34,10 @@ export interface UseProcessWorkspaceParams {
   /** Rascunho que o editor gravava antes do catálogo, levado para ele na primeira carga. */
   readonly legacyStore: DraftStore;
   readonly activeStore: ActiveProcessStore;
-  /** Desenho do processo de exemplo. */
-  readonly sample: Graph;
+  /** Processo que entra publicado na primeira carga do catálogo do navegador. */
+  readonly starter: StarterProcess;
   /**
-   * O catálogo fica na API do painel: não há primeira carga (o exemplo vem dos dados do servidor), e a tela relê o
+   * O catálogo fica na API do painel: não há primeira carga (os processos vêm dos dados do servidor), e a tela relê o
    * catálogo quando a pessoa volta para a aba.
    */
   readonly remote: boolean;
@@ -96,7 +95,7 @@ function nowIso(): string {
 export function useProcessWorkspace(
   params: UseProcessWorkspaceParams,
 ): ProcessWorkspace {
-  const { catalogStore, legacyStore, activeStore, sample, remote } = params;
+  const { catalogStore, legacyStore, activeStore, starter, remote } = params;
   const [ready, setReady] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -119,14 +118,14 @@ export function useProcessWorkspace(
 
   const openFirst = useEffectEvent(() => {
     // NOTE: a carga confere o catálogo dentro da mudança; repetida (StrictMode, outra aba), não duplica nada. Com a
-    // API não há carga: o exemplo vem dos dados do servidor.
+    // API não há carga: os processos vêm dos dados do servidor.
     const seeded = remote
       ? { catalog: update(readCatalog).catalog, legacyUnreadable: false }
       : update((stored) =>
           seedCatalog({
             catalog: stored,
             legacyDraft: legacyStore.load(),
-            sample,
+            starter,
             at: nowIso(),
           }),
         );

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 
 import type { ProcessCatalog } from '@/shared/process/catalog';
@@ -204,30 +204,40 @@ describe('RunDiagram', () => {
     ).toBeTruthy();
   });
 
-  it('lista, depois do diagrama, o que as etapas produziram', async () => {
+  it('mostra no painel, ao selecionar o bloco, o que a etapa produziu', async () => {
     const withData: ProcessRun = {
       ...run,
       data: { a: { values: { volumes: 3 }, note: 'Conferido' } },
     };
     render(diagram({ view: viewOf({ run: withData }) }));
 
-    const toggle = await screen.findByRole('button', {
-      name: 'Dados do processo (1 etapa)',
-    });
+    fireEvent.click(
+      await screen.findByRole('group', { name: 'Etapa: Separar, etapa atual' }),
+    );
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('volumes')).toBeTruthy();
-    expect(screen.getByText('Conferido')).toBeTruthy();
-  });
-
-  it('sem dados na execução, não mostra a lista', async () => {
-    render(diagram());
-
-    await screen.findByText('Atendimento');
-
+    const panel = await screen.findByRole('complementary', { name: 'Separar' });
+    expect(within(panel).getByText('volumes')).toBeTruthy();
+    expect(within(panel).getByText('Conferido')).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: /Dados do processo/ }),
     ).toBeNull();
+  });
+
+  it('sem bloco selecionado, o painel lista as etapas da execução e leva a cada uma', async () => {
+    render(diagram());
+
+    // NOTE: o índice usa os nomes do roteiro, que neste teste são os ids das etapas (`start`, `a`, `b`).
+    const index = await screen.findByRole('complementary', {
+      name: 'Etapas da execução',
+    });
+    expect(within(index).getByRole('button', { name: 'start' })).toBeTruthy();
+    expect(within(index).queryByRole('button', { name: 'b' })).toBeNull();
+
+    fireEvent.click(within(index).getByRole('button', { name: 'a' }));
+
+    expect(
+      await screen.findByRole('complementary', { name: 'Separar' }),
+    ).toBeTruthy();
   });
 
   it('diz o desfecho da execução encerrada', async () => {

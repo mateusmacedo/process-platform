@@ -1,0 +1,136 @@
+import { stepStates } from '@/shared/process/engine-states';
+import { begin, tokenAt } from '@/shared/process/engine-test-kit';
+import { linearPlan } from '@/shared/process/engine-test-plans';
+import type { ProcessRun } from '@/shared/process/run';
+
+import { block, decisionBranches, link } from '../model/test-graph';
+import { edgeDisplays, toProcessGraph } from '../process-graph';
+import type { RunMark } from './run-marks';
+import {
+  blockInfoOf,
+  locateStep,
+  stepDetailsOf,
+  touchedSteps,
+} from './step-details';
+
+/** Execução parada na etapa `a` do roteiro em linha (start > a > b > end), com um dado e um registro nela. */
+const started = begin(linearPlan);
+const run: ProcessRun = {
+  ...started,
+  data: { a: { values: { volumes: 3 }, note: 'Conferido' } },
+  log: [
+    ...started.log,
+    {
+      at: '2026-11-26T12:00:00.000Z',
+      kind: 'rule',
+      stepRef: 'a',
+      label: 'A',
+      detail: 'Prazo perto do fim.',
+    },
+  ],
+};
+
+function detailsOf(source: ProcessRun) {
+  const { states } = stepStates({ plan: linearPlan, run: source });
+  return stepDetailsOf({ plan: linearPlan, run: source, states });
+}
+
+describe('stepDetailsOf', () => {
+  it('junta, por etapa, o estado, os dados e os registros da trilha', () => {
+    const details = detailsOf(run);
+    const current = details.get(tokenAt({ run, stepRef: 'a' }).stepRef);
+
+    expect(current?.state).toBe('active');
+    expect(current?.entries.map((entry) => entry.label)).toEqual([
+      'volumes',
+      'Observação',
+    ]);
+    expect(current?.events.map((event) => event.kind)).toEqual(['rule']);
+  });
+
+  it('traz também a etapa que a execução ainda não alcançou, sem estado nem dados', () => {
+    const untouched = detailsOf(run).get('b');
+
+    expect(untouched).toMatchObject({ stepRef: 'b', entries: [], events: [] });
+    expect(untouched?.state).toBeUndefined();
+  });
+});
+
+describe('touchedSteps', () => {
+  it('lista só as etapas com estado, dado ou registro, na ordem do roteiro', () => {
+    const touched = touchedSteps(detailsOf(run));
+
+    expect(touched.map((step) => step.stepRef)).toEqual(['start', 'a']);
+  });
+});
+
+describe('locateStep', () => {
+  it('separa o endereço da etapa nos subprocessos a abrir e no bloco dela', () => {
+    expect(locateStep('review')).toEqual({ path: [], nodeId: 'review' });
+    expect(locateStep('payment/pay-check')).toEqual({
+      path: ['payment'],
+      nodeId: 'pay-check',
+    });
+  });
+});
+
+describe('blockInfoOf', () => {
+  const yes = link({ source: 'choice', target: 'review', sourceHandle: 'yes' });
+  const no = link({ source: 'choice', target: 'done', sourceHandle: 'no' });
+  const next = link({ source: 'review', target: 'done' });
+  const level = toProcessGraph({
+    nodes: [
+      block({
+        id: 'choice',
+        type: 'decision',
+        data: { label: 'Aprovado?', branches: decisionBranches },
+      }),
+      block({ id: 'review', type: 'task', data: { label: 'Analisar' } }),
+      block({ id: 'done', type: 'end', data: { label: '' } }),
+    ],
+    edges: [yes, no, next],
+  });
+  const marks = {
+    nodes: new Map<string, RunMark>([['review', 'active']]),
+    takenEdges: new Set([yes.id]),
+  };
+  const displays = edgeDisplays(level);
+
+  it('diz quem é o bloco, o estado dele e as ligações que chegam e saem', () => {
+    const info = blockInfoOf({ level, nodeId: 'review', marks, displays });
+
+    expect(info).toMatchObject({
+      name: 'Analisar',
+      kindLabel: 'Etapa',
+      mark: 'active',
+    });
+    expect(info?.incoming).toEqual([
+      {
+        edgeId: yes.id,
+        nodeId: 'choice',
+        name: 'Aprovado?',
+        label: 'Sim',
+        taken: true,
+      },
+    ]);
+    expect(info?.outgoing).toEqual([
+      { edgeId: next.id, nodeId: 'done', name: 'Fim', label: '', taken: false },
+    ]);
+  });
+
+  it('nomeia cada saída da decisão pelo ramo', () => {
+    const info = blockInfoOf({ level, nodeId: 'choice', marks, displays });
+
+    expect(info?.outgoing.map((connection) => connection.label)).toEqual([
+      'Sim',
+      'Não',
+    ]);
+    expect(info?.mark).toBeUndefined();
+  });
+
+  it('não devolve nada para um bloco que não está no nível', () => {
+    expect(
+      blockInfoOf({ level, nodeId: 'x', marks, displays }),
+    ).toBeUndefined();
+  });
+});

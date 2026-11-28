@@ -7,6 +7,7 @@ import type {
   MoveLaneChange,
   MoveToLaneChange,
   RenameLaneChange,
+  ResizeLaneChange,
 } from '../structure-commands';
 
 export interface UpdateBlockChange {
@@ -70,6 +71,7 @@ export interface LaneCommands {
   readonly addLane: () => void;
   readonly renameLane: (change: RenameLaneChange) => void;
   readonly moveLane: (change: MoveLaneChange) => void;
+  readonly resizeLane: (change: ResizeLaneChange) => void;
 }
 
 /** O que o painel de propriedades pede ao editor; o estado do `useProcessEditor` já tem esse formato. */

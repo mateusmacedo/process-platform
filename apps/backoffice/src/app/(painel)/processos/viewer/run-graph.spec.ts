@@ -83,4 +83,42 @@ describe('runEdges', () => {
     expect(other?.ariaLabel).toBe('Conexão de Aprovado? para Fim, Não');
     expect(other?.className).toBeUndefined();
   });
+
+  it('com um bloco selecionado, destaca as conexões que saem dele, as que chegam e recua as outras', () => {
+    const edges = runEdges({
+      graph,
+      takenEdges: new Set([yes.id]),
+      focusId: 'review',
+    });
+    const reaching = edges.find((edge) => edge.id === yes.id);
+    const other = edges.find((edge) => edge.id === no.id);
+
+    expect(reaching?.className).toBe(
+      'process-run-edge--taken process-run-edge--in',
+    );
+    expect(reaching?.ariaLabel).toContain('chega ao bloco selecionado');
+    expect(reaching?.zIndex).toBe(1);
+    expect(other?.className).toBe('process-run-edge--dim');
+    expect(other?.ariaLabel).not.toContain('bloco selecionado');
+  });
+
+  it('diz no nome da conexão que ela sai do bloco selecionado', () => {
+    const edges = runEdges({
+      graph,
+      takenEdges: new Set(),
+      focusId: 'choice',
+    });
+
+    expect(edges.map((edge) => edge.className)).toEqual([
+      'process-run-edge--out',
+      'process-run-edge--out',
+    ]);
+    expect(edges[0]?.ariaLabel).toContain('sai do bloco selecionado');
+  });
+
+  it('só os blocos se selecionam: nenhuma conexão aceita seleção', () => {
+    const edges = runEdges({ graph, takenEdges: new Set() });
+
+    expect(edges.every((edge) => edge.selectable === false)).toBe(true);
+  });
 });

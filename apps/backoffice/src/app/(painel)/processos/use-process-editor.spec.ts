@@ -244,6 +244,52 @@ describe('useProcessEditor', () => {
     expect(result.current.canUndo).toBe(false);
   });
 
+  it('a raia cresce quando o bloco é solto além da borda dela, no mesmo passo do arraste', () => {
+    const createId = sequentialIds();
+    const { result } = renderHook(() =>
+      useProcessEditor({
+        initial: sampleProcess,
+        lanes: [{ id: 'lane-a', name: 'Vendas', width: 256 }],
+        createId,
+      }),
+    );
+
+    act(() => result.current.onDragStart());
+    moveNode({
+      result,
+      id: 'task-1',
+      position: { x: 120, y: 120 },
+      dragging: false,
+    });
+    act(() => result.current.onDragStop());
+
+    expect(result.current.lanes[0]?.width).toBe(320);
+    expect(result.current.graph.nodes[1]?.data.laneId).toBe('lane-a');
+
+    act(() => result.current.undo());
+    expect(result.current.lanes[0]?.width).toBe(256);
+    expect(result.current.graph.nodes[1]?.position).toEqual({ x: 0, y: 120 });
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it('a largura pedida pela borda da raia vira um passo só do desfazer', () => {
+    const createId = sequentialIds();
+    const { result } = renderHook(() =>
+      useProcessEditor({
+        initial: sampleProcess,
+        lanes: [{ id: 'lane-a', name: 'Vendas', width: 256 }],
+        createId,
+      }),
+    );
+
+    act(() => result.current.resizeLane({ laneId: 'lane-a', width: 300 }));
+    act(() => result.current.resizeLane({ laneId: 'lane-a', width: 352 }));
+
+    expect(result.current.lanes[0]?.width).toBe(352);
+    act(() => result.current.undo());
+    expect(result.current.lanes[0]?.width).toBe(256);
+  });
+
   it('grava remoções vindas do React Flow', () => {
     const { result } = setup();
     act(() =>

@@ -115,6 +115,8 @@ A execução fica **congelada na versão** em que começou: o quadro guarda o ro
 
 A rota `/processos` é o editor visual de processos, feito com o React Flow ([ADR 0016](../../docs/adr/0016-react-flow-no-editor-de-processos.md)): blocos arrastados da biblioteca para o canvas e ligados por conexões. O bloco "Aprovação" tem uma saída para aprovar e outra para rejeitar. Os blocos "Etapa", "Tarefa humana" e "Aprovação" aceitam campos a preencher (texto curto, texto longo, número, data, lista de opções e caixa de marcação), que podem ser obrigatórios. "Tarefa automatizada" e "Enviar mensagem" têm os mesmos campos com o nome "Campos do resultado": é o que a etapa registra ao ser concluída.
 
+As raias são colunas por papel responsável, criadas no painel "Raias". A largura de cada uma muda arrastando a borda direita dela (ou com as setas, com a borda em foco), pelo campo de largura do painel, ou sozinha quando um bloco é solto além da borda sem mudar de raia. As colunas à direita acompanham com os blocos delas, e a raia nunca fica mais estreita que o que contém.
+
 ### Dados entre etapas
 
 O que uma etapa produz fica disponível para as seguintes ([ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)). As expressões são escritas em CEL e leem um dado como `etapas.<chave do bloco>.<chave do dado>`.
@@ -146,10 +148,10 @@ O editor trabalha sobre um catálogo com vários processos. O seletor "Processo"
 
 A rota `/processos/execucao` tem duas telas, conforme o endereço:
 
-| Endereço                           | Tela                                                                                                                                                                                                                                                |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sem `ref`, como o menu a abre      | A lista das execuções em andamento de todos os quadros: processo e versão, card, quadro, etapa atual, progresso, início e o link "Ver diagrama". As atrasadas vêm primeiro; depois, as iniciadas há mais tempo.                                     |
-| `?ref=<id do quadro>:<id do card>` | O diagrama daquela execução, somente leitura, com cada bloco marcado como etapa atual, em espera, concluída ou com exceção acionada, os links "Voltar ao card" e "Todas as execuções" e, abaixo, "Dados do processo" com o que cada etapa produziu. |
+| Endereço                           | Tela                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sem `ref`, como o menu a abre      | A lista das execuções em andamento de todos os quadros: processo e versão, card, quadro, etapa atual, progresso, início e o link "Ver diagrama". As atrasadas vêm primeiro; depois, as iniciadas há mais tempo.                                                                                                                                                                                                                                                                                                                                                                 |
+| `?ref=<id do quadro>:<id do card>` | O diagrama daquela execução, com cada bloco marcado como etapa atual, em espera, concluída ou com exceção acionada, e os links "Voltar ao card" e "Todas as execuções". O processo inteiro cabe na abertura. Selecionar um bloco abre, ao lado, o painel dele: a situação, os dados e os registros da etapa, e as ligações que chegam e saem, que levam ao bloco vizinho. Sem seleção, o painel lista as etapas da execução. Os blocos e as bordas das raias se arrastam, e "Organizar" rearruma tudo: vale só na tela, com "Voltar ao desenho", e a versão publicada não muda. |
 
 O diagrama mora na rota do editor, e não no card, para o quadro não carregar o React Flow ([ADR 0017](../../docs/adr/0017-diagrama-da-execucao-em-processos-execucao.md)).
 
@@ -161,6 +163,13 @@ Os quadros e os processos ficam em um de dois lugares, conforme `NEXT_PUBLIC_API
 | --------- | -------------- | ---------------------------------------------------------------- |
 | Navegador | Sem a variável | No `localStorage`                                                |
 | API       | Com a variável | Na API do painel, um documento inteiro por quadro e por processo |
+
+Os dois modos começam com exemplos da mesma loja de móveis:
+
+| Modo      | Com o que começa                                                                                                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Navegador | Um quadro de compras nas colunas de estado do trabalho (A fazer, Em andamento, Aguardando, Concluído), sem processo em execução, e o catálogo com o "Pedido de compra" publicado, pronto para ser iniciado num card |
+| API       | O que o servidor guarda. No mock, os três quadros e os cinco processos dos [dados iniciais](../backoffice-mock/README.md#dados-iniciais). Sem nenhum quadro no servidor, o painel cria o quadro do modo navegador   |
 
 O [guia da API do backoffice](../../docs/guides/backoffice-api.md) compara os dois modos (gravação, mudança feita em outro lugar, releitura ao voltar para a aba) e mostra como ligar a API, subir o mock e simular falhas.
 
@@ -211,7 +220,7 @@ apps/backoffice/
     │       ├── processos/    # editor e catálogo de processos (React Flow, ADR 0016)
     │       │   ├── model/    # regras puras do desenho, validação e compilação para o roteiro
     │       │   ├── nodes/, edges/, properties/   # blocos, conexões e painel de propriedades
-    │       │   ├── viewer/   # diagrama somente leitura da execução
+    │       │   ├── viewer/   # diagrama da execução e o painel do bloco selecionado
     │       │   └── execucao/ # rota /processos/execucao: lista de execuções e diagrama (ADR 0017)
     │       └── sem-acesso/   # destino de quem não tem nenhuma permissão
     ├── core/
@@ -295,7 +304,7 @@ Vitest com jsdom, em arquivos `*.spec.ts` e `*.spec.tsx` ao lado do código. A m
 
 ### Amostras de conformidade
 
-Dois testes montam, com o código do painel, um documento de quadro e um de processo e os comparam com os arquivos de `apps/backoffice-mock/samples/`, que o projeto do mock valida contra o contrato. Quando o formato gravado muda, o teste falha e diz como regravar a amostra, com `UPDATE_SAMPLES=1`. O passo a passo está no [`README.md` do mock](../backoffice-mock/README.md#amostras-gravadas-pelo-painel).
+Dois testes montam, com o código do painel, um documento de quadro e um de processo e os comparam com os arquivos de `apps/backoffice-mock/samples/`, que o projeto do mock valida contra o contrato. Quando o formato gravado muda, o teste falha e diz como regravar a amostra, com `UPDATE_SAMPLES=1`. As duas amostras contam a mesma história: o card da amostra do quadro executa a versão publicada do "Pedido de compra" da amostra de processo. O passo a passo está no [`README.md` do mock](../backoffice-mock/README.md#amostras-gravadas-pelo-painel).
 
 ### E2E
 

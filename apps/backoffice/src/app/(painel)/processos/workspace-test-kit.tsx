@@ -9,7 +9,7 @@ import {
 } from '@/shared/process/definitions-api-fake';
 
 import type { ActiveProcessStore } from './active-process-store';
-import { seedCatalog } from './catalog-seed';
+import { type StarterProcess, seedCatalog } from './catalog-seed';
 import {
   type MemoryCatalogStore,
   memoryCatalogStore,
@@ -20,6 +20,12 @@ import { DOCUMENT_VERSION } from './model/document';
 import { serializeDocument } from './model/draft';
 import { sampleProcess } from './model/sample-process';
 import { ProcessWorkspace } from './process-workspace';
+
+/** Processo inicial dos testes: o menor fluxo completo, com o nome que os testes procuram no seletor. */
+export const TEST_STARTER: StarterProcess = {
+  name: 'Processo de exemplo',
+  drawing: { version: DOCUMENT_VERSION, lanes: [], graph: sampleProcess },
+};
 
 /** O exemplo com outro nome na etapa, para distinguir os dois processos no canvas. */
 export const purchaseGraph: Graph = {
@@ -40,7 +46,7 @@ export function twoProcessCatalog(): ProcessCatalog {
   return seedCatalog({
     catalog: { definitions: [] },
     legacyDraft: documentText(purchaseGraph),
-    sample: sampleProcess,
+    starter: TEST_STARTER,
     at: '2026-11-20T10:00:00.000Z',
   }).catalog;
 }
@@ -78,6 +84,7 @@ export async function renderWorkspace(
   render(
     <ProcessWorkspace
       sample={sampleProcess}
+      starter={TEST_STARTER}
       catalogStore={catalogStore}
       legacyStore={legacyStore}
       activeStore={activeStore}
@@ -128,6 +135,7 @@ export async function renderRemoteWorkspace(
     >
       <ProcessWorkspace
         sample={sampleProcess}
+        starter={TEST_STARTER}
         legacyStore={legacyStore}
         activeStore={activeStore}
       />

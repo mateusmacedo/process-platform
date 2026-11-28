@@ -2,14 +2,17 @@ import type { GraphNode } from './blocks';
 import {
   addLane,
   assignLane,
+  growLanesToFit,
   LANE_WIDTH,
   type Lane,
   laneAtBlock,
   laneBands,
   laneIssues,
+  MAX_LANE_WIDTH,
   moveLane,
   type ProcessDocument,
   renameLane,
+  resizeLane,
   syncLanesFromPosition,
 } from './document';
 import { block } from './test-graph';
@@ -220,6 +223,127 @@ describe('syncLanesFromPosition', () => {
     expect(syncLanesFromPosition({ document, nodeIds: ['review'] })).toBe(
       document,
     );
+  });
+});
+
+/** Vendas ocupa de 0 a 256 e Financeiro de 256 a 512; cada bloco cabe com folga na raia dele. */
+const roomy: ProcessDocument = {
+  version: 2,
+  lanes,
+  graph: {
+    nodes: [
+      at(block({ id: 'sell', type: 'task', data: { laneId: 'sales' } }), 32),
+      at(block({ id: 'bill', type: 'task', data: { laneId: 'finance' } }), 288),
+      {
+        ...block({ id: 'late', type: 'exception' }),
+        parentId: 'bill',
+        position: { x: 150, y: -10 },
+      },
+      at(block({ id: 'loose', type: 'task' }), 800),
+    ],
+    edges: [],
+  },
+};
+
+function widths(source: ProcessDocument): number[] {
+  return source.lanes.map((lane) => lane.width);
+}
+
+function xOf(source: ProcessDocument, id: string): number | undefined {
+  return nodeOf(source, id)?.position.x;
+}
+
+interface DroppedParams {
+  readonly id: string;
+  readonly x: number;
+}
+
+/** O documento com o bloco solto na posição `x`, como fica no fim de um arraste. */
+function dropped({ id, x }: DroppedParams): ProcessDocument {
+  const nodes = roomy.graph.nodes.map((node) =>
+    node.id === id ? at(node, x) : node,
+  );
+  return { ...roomy, graph: { ...roomy.graph, nodes } };
+}
+
+describe('resizeLane', () => {
+  it('alarga a raia e leva junto as colunas à direita com os blocos delas', () => {
+    const result = resizeLane({ document: roomy, laneId: 'sales', width: 320 });
+
+    expect(widths(result)).toEqual([320, LANE_WIDTH]);
+    expect(xOf(result, 'sell')).toBe(32);
+    expect(xOf(result, 'bill')).toBe(352);
+    expect(xOf(result, 'loose')).toBe(864);
+  });
+
+  it('não mexe no evento preso a um bloco, que acompanha o dono', () => {
+    const result = resizeLane({ document: roomy, laneId: 'sales', width: 320 });
+
+    expect(nodeOf(result, 'late')?.position).toEqual({ x: 150, y: -10 });
+  });
+
+  it('estreita só até o que os blocos da raia ocupam, com a folga', () => {
+    const result = resizeLane({ document: roomy, laneId: 'sales', width: 100 });
+
+    expect(widths(result)).toEqual([240, LANE_WIDTH]);
+    expect(xOf(result, 'bill')).toBe(272);
+  });
+
+  it('ajusta a largura pedida à grade e ao teto', () => {
+    const snapped = resizeLane({
+      document: roomy,
+      laneId: 'finance',
+      width: 301,
+    });
+    const capped = resizeLane({
+      document: roomy,
+      laneId: 'finance',
+      width: 99999,
+    });
+
+    expect(widths(snapped)).toEqual([LANE_WIDTH, 304]);
+    expect(widths(capped)).toEqual([LANE_WIDTH, MAX_LANE_WIDTH]);
+  });
+
+  it('devolve o mesmo documento quando a largura não muda ou a raia não existe', () => {
+    expect(
+      resizeLane({ document: roomy, laneId: 'sales', width: LANE_WIDTH }),
+    ).toBe(roomy);
+    expect(resizeLane({ document: roomy, laneId: 'x', width: 400 })).toBe(
+      roomy,
+    );
+  });
+});
+
+describe('growLanesToFit', () => {
+  it('cresce para a direita quando o bloco passa da borda sem mudar de raia', () => {
+    const result = growLanesToFit({
+      document: dropped({ id: 'sell', x: 120 }),
+      nodeIds: ['sell'],
+    });
+
+    expect(widths(result)).toEqual([320, LANE_WIDTH]);
+    expect(xOf(result, 'sell')).toBe(120);
+    expect(xOf(result, 'bill')).toBe(352);
+  });
+
+  it('cresce para a esquerda empurrando o conteúdo da própria raia', () => {
+    const result = growLanesToFit({
+      document: dropped({ id: 'bill', x: 200 }),
+      nodeIds: ['bill'],
+    });
+
+    expect(widths(result)).toEqual([LANE_WIDTH, 336]);
+    expect(xOf(result, 'sell')).toBe(32);
+    expect(xOf(result, 'bill')).toBe(280);
+    expect(xOf(result, 'loose')).toBe(880);
+  });
+
+  it('não muda nada com o bloco dentro da raia, fora de todas ou preso a outro', () => {
+    expect(growLanesToFit({ document: roomy, nodeIds: ['sell'] })).toBe(roomy);
+    expect(growLanesToFit({ document: roomy, nodeIds: ['loose'] })).toBe(roomy);
+    expect(growLanesToFit({ document: roomy, nodeIds: ['late'] })).toBe(roomy);
+    expect(growLanesToFit({ document: roomy, nodeIds: ['x'] })).toBe(roomy);
   });
 });
 

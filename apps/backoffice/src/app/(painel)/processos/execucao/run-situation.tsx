@@ -4,11 +4,10 @@ import { useMemo } from 'react';
 import type { ProcessVersion } from '@/shared/process/catalog';
 import { stepStates } from '@/shared/process/engine-states';
 import type { RunStatus } from '@/shared/process/run';
-import { RunDataList } from '@/shared/process/run-data-list';
-import { runDataViews } from '@/shared/process/run-data-view';
 import type { RunView } from '@/shared/process/run-view-store';
 
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
+import { stepDetailsOf } from '../viewer/step-details';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -27,15 +26,18 @@ export interface RunSituationProps {
   readonly version: ProcessVersion;
 }
 
-/** A situação de uma execução sobre o desenho da versão: de que processo e card ela é, de quando, e o diagrama. */
+/**
+ * A situação de uma execução sobre o desenho da versão: de que processo e card ela é, de quando, e o diagrama, com os
+ * dados de cada etapa no painel do bloco selecionado.
+ */
 export function RunSituation({ view, version }: Readonly<RunSituationProps>) {
   const { states, takenExits } = useMemo(
     () => stepStates({ plan: version.plan, run: view.run }),
     [version.plan, view.run],
   );
-  const dataViews = useMemo(
-    () => runDataViews({ plan: version.plan, data: view.run.data ?? {} }),
-    [version.plan, view.run],
+  const details = useMemo(
+    () => stepDetailsOf({ plan: version.plan, run: view.run, states }),
+    [version.plan, view.run, states],
   );
 
   return (
@@ -58,8 +60,8 @@ export function RunSituation({ view, version }: Readonly<RunSituationProps>) {
         documentText={version.documentText}
         states={states}
         takenExits={takenExits}
+        details={details}
       />
-      <RunDataList steps={dataViews} open />
     </div>
   );
 }

@@ -1,9 +1,15 @@
 import { cilArrowLeft, cilArrowRight, cilPlus } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton, CFormInput } from '@coreui/react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
-import { type Lane, laneKey } from '../model/document';
+import {
+  type Lane,
+  laneKey,
+  MAX_LANE_WIDTH,
+  MIN_LANE_WIDTH,
+} from '../model/document';
+import { GRID_STEP } from '../model/geometry';
 import type { LaneCommands } from './panel-commands';
 
 export interface LanesEditorProps {
@@ -28,7 +34,62 @@ function laneProblem({ lanes, index }: LaneProblemParams): string | null {
   return earlier ? 'Já existe uma raia com este nome.' : null;
 }
 
-/** Raias por papel responsável: criar, renomear e mudar a ordem; o canvas as mostra como colunas, nessa ordem. */
+function parseWidth(text: string): number | null {
+  if (!/^\d+$/.test(text)) {
+    return null;
+  }
+  const width = Number(text);
+  return width >= MIN_LANE_WIDTH && width <= MAX_LANE_WIDTH ? width : null;
+}
+
+interface LaneWidthInputProps {
+  readonly lane: Lane;
+  readonly index: number;
+  readonly onResize: LaneCommands['resizeLane'];
+}
+
+/**
+ * Largura da raia em pixels do canvas. O que a pessoa digita fica no campo até ela sair dele; cada valor válido já
+ * muda a raia, que o ajusta à grade e ao que ela contém.
+ */
+function LaneWidthInput({
+  lane,
+  index,
+  onResize,
+}: Readonly<LaneWidthInputProps>) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const invalid = draft !== null && parseWidth(draft) === null;
+  return (
+    <CFormInput
+      size="sm"
+      type="number"
+      inputMode="numeric"
+      className="process-lane-width"
+      aria-label={`Largura da raia ${index + 1}, em pixels`}
+      min={MIN_LANE_WIDTH}
+      max={MAX_LANE_WIDTH}
+      step={GRID_STEP}
+      value={draft ?? String(lane.width)}
+      invalid={invalid}
+      feedbackInvalid={
+        invalid ? `De ${MIN_LANE_WIDTH} a ${MAX_LANE_WIDTH}.` : undefined
+      }
+      onChange={(event) => {
+        setDraft(event.target.value);
+        const width = parseWidth(event.target.value);
+        if (width !== null) {
+          onResize({ laneId: lane.id, width });
+        }
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
+/**
+ * Raias por papel responsável: criar, renomear, mudar a ordem e a largura; o canvas as mostra como colunas, nessa
+ * ordem, e a borda de cada uma também se arrasta.
+ */
 export function LanesEditor({ lanes, commands }: Readonly<LanesEditorProps>) {
   const headingId = useId();
   return (
@@ -56,6 +117,11 @@ export function LanesEditor({ lanes, commands }: Readonly<LanesEditorProps>) {
                   name: event.target.value,
                 })
               }
+            />
+            <LaneWidthInput
+              lane={lane}
+              index={index}
+              onResize={commands.resizeLane}
             />
             <CButton
               color="secondary"

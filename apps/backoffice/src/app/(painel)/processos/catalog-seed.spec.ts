@@ -3,7 +3,7 @@ import { testDefinition } from '@/shared/process/catalog-test-data';
 
 import {
   LEGACY_PROCESS_NAME,
-  SAMPLE_PROCESS_NAME,
+  type StarterProcess,
   seedCatalog,
 } from './catalog-seed';
 import { DOCUMENT_VERSION } from './model/document';
@@ -12,26 +12,29 @@ import { sampleProcess } from './model/sample-process';
 
 const AT = '2026-11-26T12:00:00.000Z';
 
-const legacyText = serializeDocument({
-  version: DOCUMENT_VERSION,
-  lanes: [],
-  graph: sampleProcess,
-});
+const starter: StarterProcess = {
+  name: 'Pedido de compra',
+  description: 'Do pedido ao recebimento.',
+  drawing: { version: DOCUMENT_VERSION, lanes: [], graph: sampleProcess },
+};
+
+const legacyText = serializeDocument(starter.drawing);
 
 describe('seedCatalog', () => {
-  it('cria o processo de exemplo publicado como versão 1', () => {
+  it('cria o processo inicial publicado como versão 1, com o nome e a descrição dele', () => {
     const seeded = seedCatalog({
       catalog: EMPTY_CATALOG,
       legacyDraft: null,
-      sample: sampleProcess,
+      starter,
       at: AT,
     });
 
-    const [sample] = seeded.catalog.definitions;
+    const [first] = seeded.catalog.definitions;
     expect(seeded.catalog.definitions).toHaveLength(1);
-    expect(sample.name).toBe(SAMPLE_PROCESS_NAME);
-    expect(sample.versions.map((version) => version.version)).toEqual([1]);
-    expect(hasUnpublishedChanges(sample)).toBe(false);
+    expect(first.name).toBe('Pedido de compra');
+    expect(first.description).toBe('Do pedido ao recebimento.');
+    expect(first.versions.map((version) => version.version)).toEqual([1]);
+    expect(hasUnpublishedChanges(first)).toBe(false);
     expect(seeded.legacyUnreadable).toBe(false);
   });
 
@@ -39,12 +42,12 @@ describe('seedCatalog', () => {
     const seeded = seedCatalog({
       catalog: EMPTY_CATALOG,
       legacyDraft: legacyText,
-      sample: sampleProcess,
+      starter,
       at: AT,
     });
 
     const names = seeded.catalog.definitions.map((item) => item.name);
-    expect(names).toEqual([LEGACY_PROCESS_NAME, SAMPLE_PROCESS_NAME]);
+    expect(names).toEqual([LEGACY_PROCESS_NAME, 'Pedido de compra']);
     expect(seeded.catalog.definitions[0].draftText).toBe(legacyText);
     expect(seeded.catalog.definitions[0].versions).toEqual([]);
   });
@@ -53,21 +56,26 @@ describe('seedCatalog', () => {
     const seeded = seedCatalog({
       catalog: EMPTY_CATALOG,
       legacyDraft: '{quebrado',
-      sample: sampleProcess,
+      starter,
       at: AT,
     });
 
     expect(seeded.legacyUnreadable).toBe(true);
     expect(seeded.catalog.definitions.map((item) => item.name)).toEqual([
-      SAMPLE_PROCESS_NAME,
+      'Pedido de compra',
     ]);
   });
 
-  it('não publica o exemplo que tem erro de validação', () => {
+  it('não publica o processo inicial que tem erro de validação', () => {
+    const broken: StarterProcess = {
+      ...starter,
+      drawing: { ...starter.drawing, graph: { nodes: [], edges: [] } },
+    };
+
     const seeded = seedCatalog({
       catalog: EMPTY_CATALOG,
       legacyDraft: null,
-      sample: { nodes: [], edges: [] },
+      starter: broken,
       at: AT,
     });
 
@@ -81,7 +89,7 @@ describe('seedCatalog', () => {
     const seeded = seedCatalog({
       catalog,
       legacyDraft: legacyText,
-      sample: sampleProcess,
+      starter,
       at: AT,
     });
 

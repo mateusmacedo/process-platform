@@ -9,6 +9,8 @@ import { createCatalogSession } from './catalog-session';
 import { contractProjectFile } from './contract-project-file';
 import { definitionContent, readDefinition } from './definition-documents';
 import {
+  SAMPLE_DEFINITION_ID,
+  SAMPLE_DEFINITION_NAME,
   SAMPLE_DRAFT_TEXT,
   SAMPLE_PUBLISHED_TEXT,
   samplePlan,
@@ -32,7 +34,7 @@ const HOW_TO_UPDATE = [
   'Se o contrato recusar a amostra nova, o que muda é o apps/backoffice-mock/openapi.yaml, não a amostra.',
 ].join('\n');
 
-const DEFINITION_ID = 'process-1';
+const DEFINITION_ID = SAMPLE_DEFINITION_ID;
 const CREATED_AT = '2026-11-20T10:00:00.000Z';
 const PUBLISHED_AT = '2026-11-21T14:30:00.000Z';
 const DRAFT_AT = '2026-11-22T09:15:00.000Z';
@@ -67,7 +69,7 @@ async function sampleDocument(): Promise<ProcessDefinitionDocument> {
   await session.commit((catalog) =>
     createDefinition({
       catalog,
-      name: 'Pedido de compra',
+      name: SAMPLE_DEFINITION_NAME,
       description: 'Do pedido à compra feita, com a aprovação da diretoria.',
       draftText: SAMPLE_PUBLISHED_TEXT,
       at: CREATED_AT,

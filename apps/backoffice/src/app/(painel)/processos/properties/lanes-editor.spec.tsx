@@ -4,7 +4,12 @@ import { LANE_WIDTH } from '../model/document';
 import { LanesEditor } from './lanes-editor';
 
 function commandsMock() {
-  return { addLane: vi.fn(), renameLane: vi.fn(), moveLane: vi.fn() };
+  return {
+    addLane: vi.fn(),
+    renameLane: vi.fn(),
+    moveLane: vi.fn(),
+    resizeLane: vi.fn(),
+  };
 }
 
 describe('LanesEditor', () => {
@@ -60,6 +65,49 @@ describe('LanesEditor', () => {
 
     expect(screen.getByText('Já existe uma raia com este nome.')).toBeTruthy();
     expect(screen.getByText('Dê um nome à raia.')).toBeTruthy();
+  });
+
+  it('muda a largura da raia quando o valor digitado é válido', () => {
+    const commands = commandsMock();
+    render(
+      <LanesEditor
+        lanes={[{ id: 'a', name: 'Vendas', width: LANE_WIDTH }]}
+        commands={commands}
+      />,
+    );
+    const width = screen.getByLabelText(
+      'Largura da raia 1, em pixels',
+    ) as HTMLInputElement;
+
+    expect(width.value).toBe(String(LANE_WIDTH));
+    fireEvent.change(width, { target: { value: '320' } });
+
+    expect(commands.resizeLane).toHaveBeenCalledWith({
+      laneId: 'a',
+      width: 320,
+    });
+  });
+
+  it('segura a largura fora da faixa no campo e volta à da raia ao sair dele', () => {
+    const commands = commandsMock();
+    render(
+      <LanesEditor
+        lanes={[{ id: 'a', name: 'Vendas', width: LANE_WIDTH }]}
+        commands={commands}
+      />,
+    );
+    const width = screen.getByLabelText(
+      'Largura da raia 1, em pixels',
+    ) as HTMLInputElement;
+
+    fireEvent.change(width, { target: { value: '30' } });
+
+    expect(commands.resizeLane).not.toHaveBeenCalled();
+    expect(width.value).toBe('30');
+    expect(screen.getByText('De 224 a 1600.')).toBeTruthy();
+
+    fireEvent.blur(width);
+    expect(width.value).toBe(String(LANE_WIDTH));
   });
 
   it('explica quando ainda não há raias', () => {

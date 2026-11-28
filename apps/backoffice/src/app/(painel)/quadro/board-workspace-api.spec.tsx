@@ -353,6 +353,7 @@ describe('BoardWorkspace com a API ligada', () => {
     expect(serverLaneTitles(api)).toEqual([
       'A fazer',
       'Em andamento',
+      'Aguardando',
       'Concluído',
     ]);
   });

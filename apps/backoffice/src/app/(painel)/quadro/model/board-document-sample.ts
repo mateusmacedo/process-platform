@@ -1,12 +1,16 @@
 import type { BoardDocument } from '@/shared/api/contract';
+import {
+  SAMPLE_DEFINITION_ID,
+  SAMPLE_DEFINITION_NAME,
+  samplePlan,
+} from '@/shared/process/definition-sample-data';
 import { tokenAt } from '@/shared/process/engine-test-kit';
 
 import { archiveCard } from './archive';
 import { addAttachment } from './attachments';
-import type { Board } from './board';
+import type { Board, BoardProcess, CardRelation } from './board';
 import { applyChange } from './board-change';
 import { toBoardDocument } from './board-document';
-import { sampleProcess } from './board-document-sample-process';
 import { configureBoard } from './board-settings';
 import { createBoard } from './board-state';
 import { addCard } from './cards';
@@ -22,6 +26,7 @@ import {
   startProcess,
 } from './process-run';
 import { cardOf, runOf } from './process-test-data';
+import { addRelation } from './relations';
 import { BOARD_RULES } from './rules';
 import { sampleLabels, sampleLanes } from './sample-board';
 import { delegateStep } from './step-delegation';
@@ -53,6 +58,30 @@ function tokenId(params: TokenIdParams): string {
   return tokenAt({ run, stepRef: params.stepRef }).id;
 }
 
+const ANA = 'Ana Lima';
+const BRUNO = 'Bruno Reis';
+const CARLA = 'Carla Nunes';
+
+/**
+ * Versão de processo que o card da amostra segue: o Pedido de compra da amostra de definição, na versão publicada.
+ * Assim as duas amostras do contrato contam a mesma história.
+ */
+const sampleProcess: BoardProcess = {
+  definitionId: SAMPLE_DEFINITION_ID,
+  version: 1,
+  name: SAMPLE_DEFINITION_NAME,
+  plan: samplePlan,
+};
+
+/** O card do quadro Pessoas que vai usar as cadeiras, como a relação o guarda. */
+const analystOnboarding: CardRelation = {
+  boardId: 'board-2',
+  boardName: 'Pessoas',
+  cardId: 'card-2',
+  key: 'PES-2',
+  title: 'Admissão: Rafael Teixeira, analista financeiro',
+};
+
 const changes: readonly SampleChange[] = [
   {
     minute: 1,
@@ -62,8 +91,8 @@ const changes: readonly SampleChange[] = [
         board,
         doneLaneId: 'done',
         people: [
-          { id: 'person-1', name: 'Ana' },
-          { id: 'person-2', name: 'Bruno' },
+          { id: 'person-1', name: ANA },
+          { id: 'person-2', name: BRUNO },
         ],
         rules,
       });
@@ -81,7 +110,11 @@ const changes: readonly SampleChange[] = [
       lanes: addCard({
         lanes: board.lanes,
         laneId: 'todo',
-        card: { id: 'card-5', title: 'Preparar o contrato', number: 5 },
+        card: {
+          id: 'card-5',
+          title: 'Levantar o volume enviado no ano',
+          number: 5,
+        },
       }),
       nextNumber: 6,
     }),
@@ -94,7 +127,7 @@ const changes: readonly SampleChange[] = [
         cardId: 'item-1',
         process: sampleProcess,
         at,
-        by: 'Ana',
+        by: ANA,
       }),
   },
   {
@@ -104,17 +137,18 @@ const changes: readonly SampleChange[] = [
         board,
         cardId: 'item-1',
         at,
-        by: 'Ana',
+        by: ANA,
         action: {
           kind: 'complete',
-          tokenId: tokenId({ board, stepRef: 'triage' }),
+          tokenId: tokenId({ board, stepRef: 'request' }),
           note: 'Pedido completo.',
           values: {
-            summary: 'Troca de titularidade',
-            amount: '1250',
-            received: '2026-11-25',
-            priority: 'Alta',
-            complete: true,
+            item: 'Doze cadeiras ergonômicas',
+            reason: 'Trocar as quebradas e montar o posto do analista novo.',
+            amount: '3200',
+            wanted: '2026-12-15',
+            origin: 'Loja',
+            urgent: false,
           },
         },
       }),
@@ -122,29 +156,60 @@ const changes: readonly SampleChange[] = [
   {
     minute: 6,
     update: ({ board, at }) =>
-      delegateStep({
+      advanceProcess({
         board,
         cardId: 'item-1',
-        tokenId: tokenId({ board, stepRef: 'analysis' }),
-        newId: 'card-6',
         at,
-        by: 'Ana',
+        by: CARLA,
+        action: {
+          kind: 'choose',
+          tokenId: tokenId({ board, stepRef: 'approve' }),
+          exitIds: ['approved'],
+          values: { opinion: 'Cabe no orçamento do mês.' },
+        },
       }),
   },
   {
     minute: 7,
+    update: ({ board, at }) =>
+      advanceProcess({
+        board,
+        cardId: 'item-1',
+        at,
+        by: ANA,
+        action: {
+          kind: 'choose',
+          tokenId: tokenId({ board, stepRef: 'high' }),
+          exitIds: ['yes'],
+        },
+      }),
+  },
+  {
+    minute: 8,
+    update: ({ board, at }) =>
+      delegateStep({
+        board,
+        cardId: 'item-1',
+        tokenId: tokenId({ board, stepRef: 'quote' }),
+        newId: 'card-6',
+        at,
+        by: ANA,
+      }),
+  },
+  {
+    minute: 9,
     update: ({ board }) =>
       addBlocker({ board, cardId: 'item-4', blockerId: 'card-5' }),
   },
   {
-    minute: 8,
+    minute: 10,
     update: ({ board, at }) => ({
       ...board,
       lanes: addAttachment({
         lanes: board.lanes,
         cardId: 'item-4',
         attachment: {
-          name: 'nota.txt',
+          name: 'proposta.txt',
           url: 'data:text/plain;base64,T2zDoQ==',
           at,
           size: 4,
@@ -153,18 +218,22 @@ const changes: readonly SampleChange[] = [
     }),
   },
   {
-    minute: 9,
+    minute: 11,
     update: ({ board, at }) => ({
       ...board,
       lanes: addAttachment({
         lanes: board.lanes,
         cardId: 'item-4',
-        attachment: { name: 'Guia', url: 'https://example.com/guia', at },
+        attachment: {
+          name: 'Tabela de frete',
+          url: 'https://example.com/tabela-de-frete',
+          at,
+        },
       }),
     }),
   },
   {
-    minute: 10,
+    minute: 12,
     update: ({ board }) => ({
       ...board,
       lanes: toggleCardLabel({
@@ -175,18 +244,22 @@ const changes: readonly SampleChange[] = [
     }),
   },
   {
-    minute: 11,
+    minute: 13,
     update: ({ board, at }) => ({
       ...board,
       lanes: addComment({
         lanes: board.lanes,
         cardId: 'item-4',
-        comment: { at, author: 'Bruno', text: 'Aguardando o contrato.' },
+        comment: {
+          at,
+          author: BRUNO,
+          text: 'Aguardando o volume enviado no ano para pedir as propostas.',
+        },
       }),
     }),
   },
   {
-    minute: 12,
+    minute: 14,
     update: ({ board, at }) =>
       convertChecklistItem({
         board,
@@ -197,8 +270,19 @@ const changes: readonly SampleChange[] = [
       }),
   },
   {
-    minute: 13,
+    minute: 15,
     update: ({ board, at }) => archiveCard({ board, cardId: 'item-3', at }),
+  },
+  {
+    minute: 16,
+    update: ({ board }) => ({
+      ...board,
+      lanes: addRelation({
+        lanes: board.lanes,
+        cardId: 'item-1',
+        relation: analystOnboarding,
+      }),
+    }),
   },
 ];
 
@@ -231,8 +315,9 @@ export function applyChanges(params: ApplyChangesParams): Board {
 }
 
 /**
- * Quadro com um pouco de tudo o que o painel grava: processo em andamento com etapa resolvida, card filho de etapa,
- * dependência, anexos, comentário, etiquetas, pessoas, regras ligadas, item de checklist convertido e card arquivado.
+ * Quadro com um pouco de tudo o que o painel grava, na história da loja de móveis: processo em andamento com etapas
+ * resolvidas, card filho de etapa, dependência, anexos, comentário, etiquetas, pessoas, regras ligadas, item de
+ * checklist convertido, card arquivado e relação com card de outro quadro.
  */
 export function sampleBoard(): Board {
   const start = createBoard({ lanes: sampleLanes, labels: sampleLabels });

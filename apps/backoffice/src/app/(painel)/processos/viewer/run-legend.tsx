@@ -13,7 +13,7 @@ const MARK_MEANINGS: readonly MarkMeaning[] = [
   { mark: 'raised', meaning: 'o desvio por exceção aconteceu' },
 ];
 
-/** Legenda do diagrama da execução: o que cada selo e o traço reforçado querem dizer. */
+/** Legenda do diagrama da execução: o que cada selo, o traço reforçado e o destaque do bloco selecionado querem dizer. */
 export function RunLegend() {
   return (
     <ul aria-label="Legenda do diagrama" className="process-run-legend">
@@ -31,6 +31,12 @@ export function RunLegend() {
       <li className="process-run-legend__item">
         <strong>Sem selo</strong>
         <span>a execução ainda não chegou ao bloco</span>
+      </li>
+      <li className="process-run-legend__item">
+        <span className="process-run-legend__out" aria-hidden="true" />
+        <span>sai do bloco selecionado</span>
+        <span className="process-run-legend__in" aria-hidden="true" />
+        <span>chega nele</span>
       </li>
     </ul>
   );

@@ -162,6 +162,112 @@ describe('ProcessRunViewer', () => {
     expect(screen.queryByText('Biblioteca de blocos')).toBeNull();
   });
 
+  it('ao selecionar um bloco, mostra de onde se chega nele e para onde se segue', async () => {
+    render(viewer({ states: { start: 'done', review: 'active' } }));
+
+    fireEvent.click(await findBlock('Etapa: Analisar, etapa atual'));
+
+    const panel = await screen.findByRole('complementary', {
+      name: 'Analisar',
+    });
+    expect(within(panel).getByText('Etapa')).toBeTruthy();
+    expect(within(panel).getByText('Etapa atual')).toBeTruthy();
+    const from = within(panel).getByRole('region', { name: 'Chega de' });
+    const to = within(panel).getByRole('region', { name: 'Segue para' });
+    expect(within(from).getByRole('button', { name: 'Início' })).toBeTruthy();
+
+    fireEvent.click(within(to).getByRole('button', { name: 'Cobrança' }));
+
+    expect(
+      await screen.findByRole('complementary', { name: 'Cobrança' }),
+    ).toBeTruthy();
+  });
+
+  it('destaca as conexões que chegam ao bloco selecionado e as que saem dele', async () => {
+    render(viewer());
+
+    fireEvent.click(await findBlock('Etapa: Analisar'));
+
+    expect(
+      await screen.findByRole('group', {
+        name: 'Conexão de Início para Analisar, chega ao bloco selecionado',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('group', {
+        name: 'Conexão de Analisar para Cobrança, sai do bloco selecionado',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('seleciona o bloco pelo teclado e fecha os detalhes pelo botão do painel', async () => {
+    render(viewer());
+
+    fireEvent.keyDown(await findBlock('Etapa: Analisar'), { key: 'Enter' });
+    await screen.findByRole('complementary', { name: 'Analisar' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fechar os detalhes do bloco' }),
+    );
+
+    expect(
+      await screen.findByRole('complementary', { name: 'Etapas da execução' }),
+    ).toBeTruthy();
+  });
+
+  it('diz que a execução ainda não chegou ao bloco sem estado', async () => {
+    render(viewer());
+
+    fireEvent.click(await findBlock('Fim'));
+
+    const panel = await screen.findByRole('complementary', { name: 'Fim' });
+    expect(
+      within(panel).getByText('A execução ainda não chegou a este bloco.'),
+    ).toBeTruthy();
+  });
+
+  it('organiza os blocos só nesta tela e volta ao desenho publicado', async () => {
+    render(viewer());
+    await findBlock('Etapa: Analisar');
+    const restore = screen.getByRole('button', {
+      name: 'Voltar ao desenho',
+    }) as HTMLButtonElement;
+
+    expect(restore.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Organizar' }));
+    expect(restore.disabled).toBe(false);
+
+    fireEvent.click(restore);
+    expect(restore.disabled).toBe(true);
+  });
+
+  it('muda a largura da raia só nesta tela e volta à do desenho', async () => {
+    render(viewer({ documentText: drawingText({ lanes }) }));
+    const handle = await screen.findByRole('separator', {
+      name: 'Largura da raia Financeiro',
+    });
+    const restore = screen.getByRole('button', {
+      name: 'Voltar ao desenho',
+    }) as HTMLButtonElement;
+
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+
+    expect(
+      screen
+        .getByRole('separator', { name: 'Largura da raia Financeiro' })
+        .getAttribute('aria-valuenow'),
+    ).toBe('272');
+    expect(restore.disabled).toBe(false);
+
+    fireEvent.click(restore);
+
+    expect(
+      screen
+        .getByRole('separator', { name: 'Largura da raia Financeiro' })
+        .getAttribute('aria-valuenow'),
+    ).toBe('256');
+    expect(restore.disabled).toBe(true);
+  });
+
   it('oferece ajustar o diagrama à tela', async () => {
     render(viewer());
     await findBlock('Etapa: Analisar');

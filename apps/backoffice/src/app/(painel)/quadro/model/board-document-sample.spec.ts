@@ -62,6 +62,15 @@ describe('applyChanges', () => {
 describe('amostra do documento do quadro', () => {
   const board = sampleBoard();
 
+  it('usa as colunas de estado do trabalho dos quadros de demonstração', () => {
+    expect(board.lanes.map((lane) => lane.title)).toEqual([
+      'A fazer',
+      'Em andamento',
+      'Aguardando',
+      'Concluído',
+    ]);
+  });
+
   it('tem o que o painel grava num quadro em uso', () => {
     const owner = cardOf({ board, cardId: 'item-1' });
     const run = runOf(owner);
@@ -74,21 +83,25 @@ describe('amostra do documento do quadro', () => {
     );
 
     expect(run.status).toBe('running');
+    expect(run.name).toBe('Pedido de compra');
     expect(run.log.some((event) => event.values !== undefined)).toBe(true);
+    expect(run.data?.approve?.exit).toBe('Aprovado');
+    expect(run.data?.high?.exit).toBe('Sim');
     expect(child.stepOf).toEqual({
       cardId: 'item-1',
       tokenId: run.tokens.find((token) => token.delegateId === 'card-6')?.id,
     });
     expect(blocked.blockedBy).toEqual(['card-5']);
     expect(blocked.attachments?.map((item) => item.name)).toEqual([
-      'nota.txt',
-      'Guia',
+      'proposta.txt',
+      'Tabela de frete',
     ]);
     expect(blocked.labelIds).toEqual(['label-1', 'label-3']);
     expect(blocked.comments).toHaveLength(1);
     expect(owner.assigneeId).toBe('person-1');
     expect(cardOf({ board, cardId: 'card-7' }).parentId).toBe('item-1');
     expect(archivedCards(board).map((card) => card.id)).toEqual(['item-3']);
+    expect(owner.relations?.map((relation) => relation.key)).toEqual(['PES-2']);
     expect(board.processes).toHaveLength(1);
     expect(Object.keys(board.config.rules ?? {})).toEqual([...BOARD_RULES]);
     expect([...kinds]).toEqual(
@@ -102,6 +115,7 @@ describe('amostra do documento do quadro', () => {
         'labels',
         'assignee',
         'archived',
+        'relation-added',
       ]),
     );
   });

@@ -233,7 +233,6 @@ export interface BoardConfig {
   readonly keyPrefix: string;
   /** A coluna automática dos arquivados está oculta. */
   readonly archiveLaneHidden?: boolean;
-  /** Pessoas que podem ser responsáveis pelos cards. */
   readonly people?: readonly BoardPerson[];
   /** Coluna que conta como concluída no progresso dos filhos de um card. */
   readonly doneLaneId?: string;
