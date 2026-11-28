@@ -4,6 +4,8 @@ import { useMemo } from 'react';
 import type { ProcessVersion } from '@/shared/process/catalog';
 import { stepStates } from '@/shared/process/engine-states';
 import type { RunStatus } from '@/shared/process/run';
+import { RunDataList } from '@/shared/process/run-data-list';
+import { runDataViews } from '@/shared/process/run-data-view';
 import type { RunView } from '@/shared/process/run-view-store';
 
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
@@ -31,6 +33,10 @@ export function RunSituation({ view, version }: Readonly<RunSituationProps>) {
     () => stepStates({ plan: version.plan, run: view.run }),
     [version.plan, view.run],
   );
+  const dataViews = useMemo(
+    () => runDataViews({ plan: version.plan, data: view.run.data ?? {} }),
+    [version.plan, view.run],
+  );
 
   return (
     <div className="process-run">
@@ -53,6 +59,7 @@ export function RunSituation({ view, version }: Readonly<RunSituationProps>) {
         states={states}
         takenExits={takenExits}
       />
+      <RunDataList steps={dataViews} open />
     </div>
   );
 }

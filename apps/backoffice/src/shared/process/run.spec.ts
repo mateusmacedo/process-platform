@@ -217,3 +217,34 @@ describe('appendLog', () => {
     expect(result.slice(-2)).toEqual(added);
   });
 });
+
+describe('parseRun: dados das etapas', () => {
+  it('lê os dados que as etapas produziram', () => {
+    const data = {
+      pedido: { values: { valor: 1500, urgente: true } },
+      analise: { values: {}, exit: 'Aprovado', note: 'ok' },
+    };
+
+    const parsed = parseRun(stored({ ...run, data }));
+
+    expect(parsed?.data).toEqual(data);
+  });
+
+  it('lê sem dados a execução anterior a esse recurso e a de dados ilegíveis', () => {
+    expect(parseRun(stored(run))?.data).toBeUndefined();
+    expect(parseRun(stored({ ...run, data: 'texto' }))?.data).toBeUndefined();
+  });
+
+  it('lê a entrada de regra da trilha', () => {
+    const event: RunEvent = {
+      at: MOVED_AT,
+      kind: 'rule',
+      label: 'Decisão',
+      detail: 'Nenhuma condição foi atendida.',
+    };
+
+    const parsed = parseRun(stored({ ...run, log: [event] }));
+
+    expect(parsed?.log).toEqual([event]);
+  });
+});

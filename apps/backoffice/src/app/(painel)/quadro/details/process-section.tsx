@@ -4,6 +4,7 @@ import type { CatalogStore } from '@/shared/process/catalog-store';
 
 import type { Announce } from '../board-notices';
 import type { Board, BoardCard, CardLocation } from '../model/board';
+import { processData } from '../model/process-data';
 import { PLAN_MISSING } from '../model/process-run';
 import { processSummary } from '../model/process-summary';
 import {
@@ -56,12 +57,14 @@ function ProcessState({
     );
   }
   const summary = processSummary({ board, card, now });
+  const data = processData({ board, card });
   if (run.status === 'running' && summary) {
     return (
       <ProcessRunning
         card={card}
         run={run}
         summary={summary}
+        data={data}
         lanes={board.lanes}
         doneLaneId={board.config.doneLaneId}
         keyPrefix={keyPrefix}
@@ -82,6 +85,7 @@ function ProcessState({
       // NOTE: em andamento e sem resumo, o quadro perdeu o roteiro da execução, e ela não tem como andar.
       stuck={run.status === 'running' ? PLAN_MISSING : undefined}
       catalogStore={catalogStore}
+      data={data}
     />
   );
 }

@@ -77,7 +77,7 @@ interface StepRowProps {
 }
 
 function StepRow({ step, keyPrefix, onOpen }: Readonly<StepRowProps>) {
-  const { card, lane, active } = step;
+  const { card, lane, active, delegate } = step;
   const trail = active.trail.map((parent) => parent.label).join(' › ');
   return (
     <tr className={step.overdue ? 'table-danger' : undefined}>
@@ -99,6 +99,19 @@ function StepRow({ step, keyPrefix, onOpen }: Readonly<StepRowProps>) {
         {step.label}
         {trail ? (
           <span className="d-block small text-body-secondary">em {trail}</span>
+        ) : null}
+        {delegate ? (
+          <span className="d-block small">
+            Resolvida no card filho{' '}
+            <button
+              type="button"
+              className="btn btn-link btn-sm p-0 align-baseline"
+              data-card-open={delegate.id}
+              onClick={() => onOpen(delegate.id)}
+            >
+              {delegate.title}
+            </button>
+          </span>
         ) : null}
       </th>
       <td>{stepKindText(step.kind)}</td>

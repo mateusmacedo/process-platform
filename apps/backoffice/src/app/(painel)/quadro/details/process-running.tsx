@@ -4,7 +4,9 @@ import type { RefObject } from 'react';
 import type { CatalogStore } from '@/shared/process/catalog-store';
 import type { ProcessRun } from '@/shared/process/run';
 
+import { RunDataList } from '@/shared/process/run-data-list';
 import type { BoardCard, BoardLane } from '../model/board';
+import { NO_PROCESS_DATA, type ProcessData } from '../model/process-data';
 import type { ProcessSummary } from '../model/process-summary';
 import type { CardProcessActions } from '../use-card-process';
 import { ProcessDiagramLink } from './process-diagram-link';
@@ -18,6 +20,8 @@ export interface ProcessRunningProps {
   readonly card: BoardCard;
   readonly run: ProcessRun;
   readonly summary: ProcessSummary;
+  /** O que as etapas produziram e como os campos das etapas ativas começam. */
+  readonly data?: ProcessData;
   readonly lanes: readonly BoardLane[];
   /** Coluna de conclusão do quadro, quando ele tem uma. */
   readonly doneLaneId: string | undefined;
@@ -40,6 +44,7 @@ export function ProcessRunning({
   card,
   run,
   summary,
+  data = NO_PROCESS_DATA,
   lanes,
   doneLaneId,
   keyPrefix,
@@ -69,6 +74,7 @@ export function ProcessRunning({
               doneLaneId={doneLaneId}
               actions={actions}
               onOpenCard={onOpenCard}
+              initial={data.initials[step.active.token.id]}
             />
           ))}
         </ul>
@@ -78,6 +84,7 @@ export function ProcessRunning({
         </p>
       )}
       <ProcessDiagramLink card={card} run={run} keyPrefix={keyPrefix} />
+      <RunDataList steps={data.steps} />
       <ProcessTrail log={run.log} />
       <div>
         <CButton

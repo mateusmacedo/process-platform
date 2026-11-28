@@ -3,8 +3,8 @@ import { useId } from 'react';
 
 import type { ActiveEvent, ActiveStep } from '@/shared/process/engine-active';
 import { exitName } from '@/shared/process/engine-kinds';
+import type { FieldValues } from '@/shared/process/fields';
 import type { ExitMeaning, PlanExit } from '@/shared/process/plan';
-
 import { CheckField } from '@/shared/ui/check-field';
 import { choiceText, raiseText } from '../model/process-text';
 import type { CardProcessActions } from '../use-card-process';
@@ -132,6 +132,8 @@ function RaiseButtons({ events, form }: Readonly<RaiseButtonsProps>) {
 export interface ProcessStepActionsProps {
   readonly active: ActiveStep;
   readonly actions: Pick<CardProcessActions, 'advance'>;
+  /** Valores com que os campos começam, calculados com os dados das etapas anteriores. */
+  readonly initial?: FieldValues;
 }
 
 /**
@@ -142,8 +144,9 @@ export interface ProcessStepActionsProps {
 export function ProcessStepActions({
   active,
   actions,
+  initial,
 }: Readonly<ProcessStepActionsProps>) {
-  const form = useStepForm({ active, actions });
+  const form = useStepForm({ active, actions, initial });
   const noteId = useId();
   const { step, resolution, choices, multiple, events } = active;
   const fields = step.fields ?? [];

@@ -26,6 +26,15 @@ function treeBoard(): Board {
         parentId: 'card-1',
         number: 2,
         blockedBy: ['card-9'],
+        relations: [
+          {
+            boardId: 'board-2',
+            boardName: 'Pessoas',
+            cardId: 'card-3',
+            key: 'PES-3',
+            title: 'Admissão',
+          },
+        ],
         process: begin(linearPlan),
         stepOf: { cardId: 'card-9', tokenId: 't-1' },
         comments: [{ id: 'c-1', at: CHANGED_AT, author: 'Ana', text: 'Oi' }],
@@ -92,6 +101,8 @@ describe('duplicateCardTree', () => {
     expect(copy.process).toBeUndefined();
     expect(copy.stepOf).toBeUndefined();
     expect(copy.blockedBy).toBeUndefined();
+    expect(copy.relations).toBeUndefined();
+    expect(cardOf({ board: next, cardId: 'card-2' }).relations).toHaveLength(1);
     expect(cardOf({ board: next, cardId: 'card-2' }).blockedBy).toEqual([
       'card-9',
     ]);

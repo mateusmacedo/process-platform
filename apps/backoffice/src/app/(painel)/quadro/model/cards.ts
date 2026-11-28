@@ -188,6 +188,8 @@ export function duplicateCard(params: DuplicateCardParams): Board {
     process: undefined,
     stepOf: undefined,
     blockedBy: undefined,
+    // WHY: a relação mora nos dois cards; a cópia que a levasse ficaria com uma ponta que o outro quadro não tem.
+    relations: undefined,
     activity: [
       {
         at,

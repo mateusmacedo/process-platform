@@ -45,7 +45,7 @@ const agreed: StepField = {
 
 describe('validateValues', () => {
   it('aceita a etapa sem campos', () => {
-    expect(validateValues({})).toEqual({ ok: true, entries: [] });
+    expect(validateValues({})).toEqual({ ok: true, entries: [], data: {} });
   });
 
   it('devolve os valores preenchidos na ordem dos campos, sem espaços nas pontas', () => {
@@ -59,6 +59,7 @@ describe('validateValues', () => {
         { label: 'Observação', value: 'Urgente' },
         { label: 'Motivo', value: 'Cliente pediu' },
       ],
+      data: { note: 'Urgente', reason: 'Cliente pediu' },
     });
   });
 
@@ -67,7 +68,7 @@ describe('validateValues', () => {
       fields: [note, amount],
       values: { note: '   ' },
     });
-    expect(check).toEqual({ ok: true, entries: [] });
+    expect(check).toEqual({ ok: true, entries: [], data: {} });
   });
 
   it('recusa o campo obrigatório vazio, com o rótulo dele', () => {
@@ -83,6 +84,7 @@ describe('validateValues', () => {
     expect(accepted).toEqual({
       ok: true,
       entries: [{ label: 'Valor', value: '12.5' }],
+      data: { amount: 12.5 },
     });
     for (const text of ['doze', 'Infinity', '1,5']) {
       const refused = validateValues({
@@ -101,6 +103,7 @@ describe('validateValues', () => {
     expect(check).toEqual({
       ok: true,
       entries: [{ label: 'Entrega', value: '26/11/2026' }],
+      data: { delivery: '2026-11-26' },
     });
   });
 
@@ -122,6 +125,7 @@ describe('validateValues', () => {
     expect(accepted).toEqual({
       ok: true,
       entries: [{ label: 'Canal', value: 'Telefone' }],
+      data: { channel: 'Telefone' },
     });
     const refused = validateValues({
       fields: [channel],
@@ -146,6 +150,7 @@ describe('validateValues', () => {
     expect(checked).toEqual({
       ok: true,
       entries: [{ label: 'De acordo', value: 'Sim' }],
+      data: { agreed: true },
     });
     const unchecked = validateValues({
       fields: [agreed],
@@ -154,6 +159,7 @@ describe('validateValues', () => {
     expect(unchecked).toEqual({
       ok: true,
       entries: [{ label: 'De acordo', value: 'Não' }],
+      data: { agreed: false },
     });
   });
 
@@ -161,6 +167,7 @@ describe('validateValues', () => {
     expect(validateValues({ fields: [agreed], values: {} })).toEqual({
       ok: true,
       entries: [],
+      data: {},
     });
   });
 
@@ -211,6 +218,7 @@ describe('validateValues', () => {
     expect(check).toEqual({
       ok: true,
       entries: [{ label: 'Observação', value: 'ok' }],
+      data: { note: 'ok' },
     });
   });
 
@@ -219,11 +227,55 @@ describe('validateValues', () => {
       fields: [{ ...note, id: 'constructor' }],
       values: {},
     });
-    expect(check).toEqual({ ok: true, entries: [] });
+    expect(check).toEqual({ ok: true, entries: [], data: {} });
+  });
+
+  it('devolve os dados com o tipo do campo, pela chave dele quando ela existe', () => {
+    const check = validateValues({
+      fields: [
+        { ...amount, key: 'valor' },
+        { ...agreed, key: 'de_acordo' },
+        note,
+      ],
+      values: { amount: '1500', agreed: true, note: 'ok' },
+    });
+
+    expect(check).toMatchObject({
+      ok: true,
+      data: { valor: 1500, de_acordo: true, note: 'ok' },
+    });
   });
 });
 
 describe('parseFields', () => {
+  it('lê a chave e a expressão do valor inicial, e descarta a chave fora do formato', () => {
+    const fields = parseFields([
+      { ...amount, key: 'valor', initial: ' etapas.pedido.total ' },
+      { ...note, key: 'Com Espaço' },
+      { ...reason, key: 'in' },
+    ]);
+
+    expect(fields).toMatchObject([
+      { id: 'amount', key: 'valor', initial: 'etapas.pedido.total' },
+      { id: 'note', key: undefined },
+      { id: 'reason', key: undefined },
+    ]);
+  });
+
+  it('tira a chave repetida do segundo campo, que passa a valer pelo id', () => {
+    const fields = parseFields([
+      { ...amount, key: 'valor' },
+      { ...note, key: 'valor' },
+      { ...reason, key: 'amount' },
+    ]);
+
+    expect(fields?.map((field) => field.key)).toEqual([
+      'valor',
+      undefined,
+      'amount',
+    ]);
+  });
+
   it('lê os campos gravados como estão', () => {
     const fields: StepField[] = [note, reason, amount, delivery, channel];
     const stored: unknown = JSON.parse(JSON.stringify(fields));

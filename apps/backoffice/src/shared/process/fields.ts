@@ -1,8 +1,11 @@
+import { isDataKey } from './data-keys';
+import type { DataValue, StepValues } from './run-data';
 import {
   isFilledText,
   isRecord,
   keepValid,
   knownOption,
+  optionalText,
 } from './stored-values';
 
 export type FieldType =
@@ -31,6 +34,15 @@ export interface StepField {
   readonly required: boolean;
   /** Opções da lista; só o tipo `choice` tem. */
   readonly options?: readonly string[];
+  /** Nome do campo nas expressões (`etapas.<etapa>.<chave>`); sem ele, vale o id. */
+  readonly key?: string;
+  /** Expressão que calcula o valor com que o campo começa; a pessoa pode alterar. */
+  readonly initial?: string;
+}
+
+/** Nome do campo nas expressões e nos dados da execução. */
+export function fieldKey(field: StepField): string {
+  return field.key ?? field.id;
 }
 
 /** Valores preenchidos, pelo id do campo: o texto digitado ou a marca da caixa. */
@@ -51,6 +63,8 @@ export interface AcceptedValues {
   readonly ok: true;
   /** Só os campos preenchidos, na ordem dos campos da etapa. */
   readonly entries: readonly FieldEntry[];
+  /** Os mesmos valores com o tipo do campo, pela chave dele: é o que as etapas seguintes leem. */
+  readonly data: StepValues;
 }
 
 export interface RefusedValues {
@@ -72,13 +86,21 @@ const UNCHECKED_TEXT = 'Não';
 interface Reading {
   readonly state: 'empty' | 'invalid' | 'filled';
   readonly text: string;
+  /** Valor com o tipo do campo; só o aceito tem. */
+  readonly data?: DataValue;
 }
 
 const EMPTY: Reading = { state: 'empty', text: '' };
 const INVALID: Reading = { state: 'invalid', text: '' };
 
-function filled(text: string): Reading {
-  return { state: 'filled', text };
+interface FilledParams {
+  /** Texto do histórico. */
+  readonly text: string;
+  readonly data: DataValue;
+}
+
+function filled(params: FilledParams): Reading {
+  return { state: 'filled', text: params.text, data: params.data };
 }
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -113,10 +135,10 @@ function readCheckbox(params: FieldValue): Reading {
     return INVALID;
   }
   if (value) {
-    return filled(CHECKED_TEXT);
+    return filled({ text: CHECKED_TEXT, data: true });
   }
   // NOTE: a caixa obrigatória só vale marcada; desmarcada, conta como sem valor.
-  return field.required ? EMPTY : filled(UNCHECKED_TEXT);
+  return field.required ? EMPTY : filled({ text: UNCHECKED_TEXT, data: false });
 }
 
 interface FieldText {
@@ -127,18 +149,20 @@ interface FieldText {
 function readText(params: FieldText): Reading {
   const { field, text } = params;
   if (field.type === 'number') {
-    return Number.isFinite(Number(text)) ? filled(text) : INVALID;
+    const amount = Number(text);
+    return Number.isFinite(amount) ? filled({ text, data: amount }) : INVALID;
   }
   if (field.type === 'date') {
     const date = calendarDate(text);
-    return date === undefined ? INVALID : filled(date);
+    // NOTE: nos dados a data segue como `AAAA-MM-DD`, que compara certo como texto.
+    return date === undefined ? INVALID : filled({ text: date, data: text });
   }
   if (field.type === 'choice') {
     const options = field.options ?? [];
     const listed = options.some((option) => option.trim() === text);
-    return listed ? filled(text) : INVALID;
+    return listed ? filled({ text, data: text }) : INVALID;
   }
-  return filled(text);
+  return filled({ text, data: text });
 }
 
 function readValue(params: FieldValue): Reading {
@@ -164,6 +188,7 @@ function readValue(params: FieldValue): Reading {
 export function validateValues(params: ValidateValuesParams): ValuesCheck {
   const { fields = [], values = {} } = params;
   const entries: FieldEntry[] = [];
+  const data: Record<string, DataValue> = {};
   const missing: string[] = [];
   const invalid: string[] = [];
   for (const field of fields) {
@@ -174,6 +199,9 @@ export function validateValues(params: ValidateValuesParams): ValuesCheck {
     const reading = readValue({ field, value });
     if (reading.state === 'filled') {
       entries.push({ label: field.label, value: reading.text });
+      if (reading.data !== undefined) {
+        data[fieldKey(field)] = reading.data;
+      }
     } else if (reading.state === 'invalid') {
       invalid.push(field.label);
     } else if (field.required) {
@@ -183,7 +211,7 @@ export function validateValues(params: ValidateValuesParams): ValuesCheck {
   if (missing.length > 0 || invalid.length > 0) {
     return { ok: false, missing, invalid };
   }
-  return { ok: true, entries };
+  return { ok: true, entries, data };
 }
 
 function toOptions(value: unknown): string[] | undefined {
@@ -211,6 +239,8 @@ function toField(value: unknown): StepField | null {
     label: value.label.trim(),
     type,
     required: value.required === true,
+    key: isDataKey(value.key) ? value.key : undefined,
+    initial: optionalText(value.initial)?.trim(),
   };
   if (type !== 'choice') {
     return field;
@@ -222,7 +252,8 @@ function toField(value: unknown): StepField | null {
 
 /**
  * Campos de uma etapa lidos do armazenamento. O campo ilegível, a lista sem opção e o id repetido (fica o primeiro)
- * saem, sem derrubar os outros; `undefined` quando não sobra nenhum.
+ * saem, sem derrubar os outros; `undefined` quando não sobra nenhum. A chave repetida sai do segundo campo, que
+ * passa a valer pelo id: dois campos com o mesmo nome gravariam um por cima do outro nos dados da execução.
  */
 export function parseFields(value: unknown): StepField[] | undefined {
   const fields = keepValid({ value, parse: toField });
@@ -230,13 +261,17 @@ export function parseFields(value: unknown): StepField[] | undefined {
     return undefined;
   }
   const ids = new Set<string>();
+  const keys = new Set<string>();
   const unique: StepField[] = [];
   for (const field of fields) {
     if (ids.has(field.id)) {
       continue;
     }
     ids.add(field.id);
-    unique.push(field);
+    const repeated = field.key !== undefined && keys.has(field.key);
+    const kept: StepField = repeated ? { ...field, key: undefined } : field;
+    keys.add(fieldKey(kept));
+    unique.push(kept);
   }
   return unique;
 }

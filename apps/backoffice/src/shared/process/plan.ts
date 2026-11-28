@@ -79,11 +79,26 @@ export interface PlanOutcome {
   readonly label: string;
 }
 
+/** Um dado calculado por uma expressão: a entrada ou a saída de um subprocesso. */
+export interface PlanMapping {
+  /** Nome do dado: `entrada.<chave>` dentro do subprocesso, `etapas.<subprocesso>.<chave>` fora dele. */
+  readonly key: string;
+  readonly expression: string;
+}
+
 export interface PlanStep {
   /** Id do bloco do desenho, único no nível. */
   readonly id: string;
   readonly kind: StepKind;
   readonly label: string;
+  /** Nome da etapa nas expressões (`etapas.<chave>`), único no nível; sem ele, vale o id. */
+  readonly key?: string;
+  /** A decisão segue sozinha pelas condições das saídas; sem isso, uma pessoa escolhe. */
+  readonly automatic?: boolean;
+  /** Entradas do subprocesso, calculadas com os dados do nível de fora quando ele começa. */
+  readonly dataInputs?: readonly PlanMapping[];
+  /** Saídas do subprocesso, calculadas com os dados de dentro quando ele termina. */
+  readonly dataOutputs?: readonly PlanMapping[];
   readonly description?: string;
   /** Papel do bloco ou, sem ele, o nome da raia. */
   readonly role?: string;
@@ -103,6 +118,11 @@ export interface PlanStep {
   /** Processo interno do subprocesso; sem ele, o subprocesso vale como tarefa simples. */
   readonly inner?: ProcessPlan;
   readonly outcome?: PlanOutcome;
+}
+
+/** Nome da etapa nas expressões e nos dados que elas leem. */
+export function stepKey(step: PlanStep): string {
+  return step.key ?? step.id;
 }
 
 /** Roteiro de um nível (o processo ou um subprocesso): as etapas e por onde começa. */

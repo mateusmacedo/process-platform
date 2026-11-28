@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { type PendingStep, pendingSteps } from './model/pending-steps';
+import {
+  boardProcess,
+  delegatedPair,
+  processBoard,
+} from './model/process-test-data';
 import { PendingStepsTable } from './pending-steps-table';
 import { STEPS_NOW, stepsBoard } from './pending-steps-test-data';
 
@@ -115,6 +120,22 @@ describe('PendingStepsTable', () => {
     expect(onOpen).toHaveBeenCalledWith('proposta');
     expect(title.getAttribute('data-card-open')).toBe('proposta');
     expect(within(row('Proposta')).getByText('QD-1')).toBeTruthy();
+  });
+
+  it('na etapa entregue, abre o card filho, que é onde ela se resolve', () => {
+    const pair = delegatedPair({ ownerId: 'c1', childId: 'c2', stepRef: 'a' });
+    const board = processBoard({
+      todo: [pair.owner],
+      doing: [pair.child],
+      processes: [boardProcess()],
+    });
+    const onOpen = setup(pendingSteps({ board, now: STEPS_NOW }));
+
+    fireEvent.click(
+      within(row('Card c1')).getByRole('button', { name: 'Card c2' }),
+    );
+
+    expect(onOpen).toHaveBeenCalledWith('c2');
   });
 
   it('deixa o título do card ao alcance do teclado, como botão nativo', () => {

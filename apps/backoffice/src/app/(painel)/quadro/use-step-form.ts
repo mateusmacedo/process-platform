@@ -16,7 +16,7 @@ export interface FieldChange {
 
 /** O que a pessoa preencheu numa etapa ativa e as ações que o tipo da etapa aceita. */
 export interface StepForm {
-  /** Só os campos em que a pessoa mexeu. */
+  /** Os campos que começaram com valor calculado e os que a pessoa mexeu. */
   readonly values: FieldValues;
   readonly note: string;
   /** Saídas marcadas, na etapa que aceita mais de uma. */
@@ -35,6 +35,8 @@ export interface StepForm {
 export interface UseStepFormParams {
   readonly active: ActiveStep;
   readonly actions: Pick<CardProcessActions, 'advance'>;
+  /** Valores com que os campos começam, calculados com os dados das etapas anteriores. */
+  readonly initial?: FieldValues;
 }
 
 /**
@@ -42,10 +44,10 @@ export interface UseStepFormParams {
  * processo volta como texto, para aparecer junto da etapa.
  */
 export function useStepForm(params: UseStepFormParams): StepForm {
-  const { active, actions } = params;
+  const { active, actions, initial } = params;
   const tokenId = active.token.id;
   const name = stepName(active.step.label);
-  const [values, setValues] = useState<FieldValues>({});
+  const [values, setValues] = useState<FieldValues>(initial ?? {});
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [refusal, setRefusal] = useState<string>();

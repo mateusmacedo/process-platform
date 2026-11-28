@@ -123,6 +123,15 @@ export interface CardStepLink {
   readonly tokenId: string;
 }
 
+/** Card de outro quadro, gravado nos dois cards; código, título e quadro são cópias, para mostrar sem ler o outro. */
+export interface CardRelation {
+  readonly boardId: string;
+  readonly boardName: string;
+  readonly cardId: string;
+  readonly key: string;
+  readonly title: string;
+}
+
 /** Card do quadro sem saber o que representa: identidade, texto e os dados genéricos de qualquer quadro. */
 export interface BoardCard {
   readonly id: string;
@@ -149,6 +158,7 @@ export interface BoardCard {
   /** Ids dos cards que bloqueiam este. */
   readonly blockedBy?: readonly string[];
   readonly stepOf?: CardStepLink;
+  readonly relations?: readonly CardRelation[];
 }
 
 /** Coluna do quadro; a ordem de `cards` é a ordem na tela. */

@@ -204,6 +204,32 @@ describe('RunDiagram', () => {
     ).toBeTruthy();
   });
 
+  it('lista, depois do diagrama, o que as etapas produziram', async () => {
+    const withData: ProcessRun = {
+      ...run,
+      data: { a: { values: { volumes: 3 }, note: 'Conferido' } },
+    };
+    render(diagram({ view: viewOf({ run: withData }) }));
+
+    const toggle = await screen.findByRole('button', {
+      name: 'Dados do processo (1 etapa)',
+    });
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('volumes')).toBeTruthy();
+    expect(screen.getByText('Conferido')).toBeTruthy();
+  });
+
+  it('sem dados na execução, não mostra a lista', async () => {
+    render(diagram());
+
+    await screen.findByText('Atendimento');
+
+    expect(
+      screen.queryByRole('button', { name: /Dados do processo/ }),
+    ).toBeNull();
+  });
+
   it('diz o desfecho da execução encerrada', async () => {
     const cancelled: ProcessRun = { ...run, status: 'cancelled', tokens: [] };
 

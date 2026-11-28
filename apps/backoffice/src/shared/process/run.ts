@@ -1,6 +1,7 @@
 import { type FieldEntry, parseEntries } from './fields';
 import type { ExitKey, PlanOutcome, StepRef } from './plan';
 import { parseOutcome } from './plan-parse';
+import { parseRunData, type RunData } from './run-data';
 import {
   allValid,
   isCount,
@@ -38,7 +39,8 @@ export type RunEventKind =
   | 'path-ended'
   | 'finished'
   | 'cancelled'
-  | 'delegated';
+  | 'delegated'
+  | 'rule';
 
 /** Entrada da trilha da execução. */
 export interface RunEvent {
@@ -77,6 +79,8 @@ export interface ProcessRun {
    * é daqui que saem as etapas concluídas e os caminhos percorridos do diagrama.
    */
   readonly takenExits: readonly ExitKey[];
+  /** O que cada etapa produziu, para as seguintes usarem; a execução anterior a esse recurso não tem. */
+  readonly data?: RunData;
 }
 
 /** Máximo de entradas do log de uma execução. */
@@ -117,6 +121,7 @@ const EVENT_KINDS: readonly RunEventKind[] = [
   'finished',
   'cancelled',
   'delegated',
+  'rule',
 ];
 
 function toToken(value: unknown): RunToken | null {
@@ -206,5 +211,6 @@ export function parseRun(value: unknown): ProcessRun | undefined {
     nextToken: value.nextToken,
     outcome: parseOutcome(value.outcome),
     takenExits: toTakenExits(value.takenExits),
+    data: parseRunData(value.data),
   };
 }

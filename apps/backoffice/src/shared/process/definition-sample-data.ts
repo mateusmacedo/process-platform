@@ -418,6 +418,7 @@ export const samplePlan: ProcessPlan = {
       id: 'request',
       kind: 'human-task',
       label: 'Preencher o pedido',
+      key: 'preencher_o_pedido',
       description: 'Reúne os dados da compra.',
       role: 'Solicitante',
       exits: [
@@ -437,30 +438,35 @@ export const samplePlan: ProcessPlan = {
         {
           id: 'item',
           label: 'Item',
+          key: 'item',
           type: 'text',
           required: true,
         },
         {
           id: 'reason',
           label: 'Justificativa',
+          key: 'justificativa',
           type: 'long-text',
           required: false,
         },
         {
           id: 'amount',
           label: 'Valor',
+          key: 'valor',
           type: 'number',
           required: true,
         },
         {
           id: 'wanted',
           label: 'Data desejada',
+          key: 'data_desejada',
           type: 'date',
           required: false,
         },
         {
           id: 'origin',
           label: 'Origem',
+          key: 'origem',
           type: 'choice',
           required: true,
           options: ['Loja', 'Site'],
@@ -468,6 +474,7 @@ export const samplePlan: ProcessPlan = {
         {
           id: 'urgent',
           label: 'Urgente',
+          key: 'urgente',
           type: 'checkbox',
           required: false,
         },
@@ -477,6 +484,7 @@ export const samplePlan: ProcessPlan = {
       id: 'approve',
       kind: 'approval',
       label: 'Aprovar a compra',
+      key: 'aprovar_a_compra',
       description: 'Decide se a compra segue.',
       role: 'Diretoria',
       exits: [
@@ -502,6 +510,7 @@ export const samplePlan: ProcessPlan = {
         {
           id: 'opinion',
           label: 'Parecer',
+          key: 'parecer_2',
           type: 'long-text',
           required: true,
         },
@@ -511,6 +520,7 @@ export const samplePlan: ProcessPlan = {
       id: 'high',
       kind: 'decision',
       label: 'Valor alto?',
+      key: 'valor_alto',
       exits: [
         {
           id: 'yes',
@@ -552,6 +562,7 @@ export const samplePlan: ProcessPlan = {
       id: 'quote',
       kind: 'task',
       label: 'Pedir cotações',
+      key: 'pedir_cotacoes',
       exits: [
         {
           id: 'out',
@@ -564,6 +575,7 @@ export const samplePlan: ProcessPlan = {
       id: 'reserve',
       kind: 'task',
       label: 'Reservar o orçamento',
+      key: 'reservar_o_orcamento',
       exits: [
         {
           id: 'out',
@@ -600,6 +612,7 @@ export const samplePlan: ProcessPlan = {
       id: 'payment',
       kind: 'subprocess',
       label: 'Pagamento',
+      key: 'pagamento',
       exits: [
         {
           id: 'out',
@@ -638,6 +651,7 @@ export const samplePlan: ProcessPlan = {
             id: 'pay-check',
             kind: 'task',
             label: 'Conferir os dados',
+            key: 'conferir_os_dados',
             exits: [
               {
                 id: 'out',

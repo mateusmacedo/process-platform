@@ -1,5 +1,5 @@
 import { eventDueAt, isBeforeDue, stepDueAt } from './engine-due';
-import { depart, openFlow, record, withoutTokens } from './engine-flow';
+import { depart, keep, openFlow, record, withoutTokens } from './engine-flow';
 import {
   allowsManyChoices,
   choicesOf,
@@ -25,6 +25,7 @@ import {
   UNKNOWN_EVENT,
 } from './engine-result';
 import { conclude } from './engine-settle';
+import type { ExpressionEngine } from './expression';
 import {
   type FieldEntry,
   type FieldValues,
@@ -33,6 +34,7 @@ import {
 } from './fields';
 import { isWithin, type PlanStep, type ProcessPlan } from './plan';
 import type { ProcessRun, RunEvent, RunEventKind, RunToken } from './run';
+import type { StepData } from './run-data';
 
 /** Conclui a etapa: tarefas, envio de mensagem, temporizador e subprocesso sem processo interno. */
 export interface CompleteAction {
@@ -67,6 +69,7 @@ export interface StepTarget {
   readonly by?: string;
   readonly token: RunToken;
   readonly place: Place;
+  readonly expressions?: ExpressionEngine;
 }
 
 /** Observação do motor para o que foi feito antes da hora marcada. */
@@ -107,12 +110,14 @@ interface MoveParams {
   readonly ways: readonly (Way | undefined)[];
   /** Diz se a ficha sai da etapa; a exceção que não interrompe deixa a ficha onde está. */
   readonly consume: boolean;
+  /** O que a etapa produziu para as seguintes; a exceção não produz nada. */
+  readonly stepData?: StepData;
 }
 
 function moveOn(params: MoveParams): RunResult {
-  const { target, event, ways, consume } = params;
-  const { plan, run, at, token, place } = target;
-  const opened = openFlow({ plan, run, at });
+  const { target, event, ways, consume, stepData } = params;
+  const { plan, run, at, token, place, expressions } = target;
+  const opened = openFlow({ plan, run, at, expressions });
   // NOTE: com a ficha de escopo saem também as fichas de dentro do subprocesso.
   const freed = withoutTokens({
     flow: opened,
@@ -122,6 +127,9 @@ function moveOn(params: MoveParams): RunResult {
         isWithin({ stepRef: item.stepRef, scope: token.stepRef })),
   });
   let flow = record({ flow: freed, event });
+  if (stepData !== undefined) {
+    flow = keep({ flow, stepRef: place.stepRef, stepData });
+  }
   for (const way of ways) {
     flow = depart({ flow, place, way });
   }
@@ -187,7 +195,13 @@ export function completeStep(params: CompleteParams): RunResult {
     note: action.note,
     entries: check.entries,
   });
-  return moveOn({ target, event, ways: [step.exits.at(0)], consume: true });
+  return moveOn({
+    target,
+    event,
+    ways: [step.exits.at(0)],
+    consume: true,
+    stepData: { values: check.data, note: cleanText(action.note) },
+  });
 }
 
 interface ExitIdsParams {
@@ -247,7 +261,13 @@ export function chooseExits(params: ChooseParams): RunResult {
     note: action.note,
     entries: check.entries,
   });
-  return moveOn({ target, event, ways: chosen, consume: true });
+  return moveOn({
+    target,
+    event,
+    ways: chosen,
+    consume: true,
+    stepData: { values: check.data, exit: names, note: cleanText(action.note) },
+  });
 }
 
 interface RaiseParams {

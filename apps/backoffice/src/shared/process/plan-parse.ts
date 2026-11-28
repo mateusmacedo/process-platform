@@ -1,3 +1,4 @@
+import { isDataKey } from './data-keys';
 import { parseFields } from './fields';
 import {
   type ExitMeaning,
@@ -8,11 +9,13 @@ import {
   type PlanEvent,
   type PlanEventTrigger,
   type PlanExit,
+  type PlanMapping,
   type PlanOutcome,
   type PlanStep,
   type ProcessPlan,
   STEP_REF_SEPARATOR,
   type StepKind,
+  stepKey,
 } from './plan';
 import {
   allValid,
@@ -130,6 +133,31 @@ function toDetail(value: unknown): PlanDetail | null {
     : null;
 }
 
+function toMapping(value: unknown): PlanMapping | null {
+  return isRecord(value) &&
+    isDataKey(value.key) &&
+    isFilledText(value.expression)
+    ? { key: value.key, expression: value.expression.trim() }
+    : null;
+}
+
+/** Entradas ou saídas de um subprocesso; a de chave repetida sai, e fica a primeira. */
+function toMappings(value: unknown): PlanMapping[] | undefined {
+  const mappings = keepValid({ value, parse: toMapping });
+  if (!mappings) {
+    return undefined;
+  }
+  const keys = new Set<string>();
+  const unique: PlanMapping[] = [];
+  for (const mapping of mappings) {
+    if (!keys.has(mapping.key)) {
+      keys.add(mapping.key);
+      unique.push(mapping);
+    }
+  }
+  return unique;
+}
+
 /** Desfecho lido do armazenamento; `undefined` quando o tipo ou o nome não são legíveis. */
 export function parseOutcome(value: unknown): PlanOutcome | undefined {
   if (!isRecord(value) || typeof value.label !== 'string') {
@@ -142,6 +170,10 @@ export function parseOutcome(value: unknown): PlanOutcome | undefined {
 /** Dados opcionais da etapa: o que vier fora do formato é descartado, sem invalidar a etapa. */
 function optionalStepData(value: UnknownRecord): Partial<PlanStep> {
   return {
+    key: isDataKey(value.key) ? value.key : undefined,
+    automatic: value.automatic === true ? true : undefined,
+    dataInputs: toMappings(value.dataInputs),
+    dataOutputs: toMappings(value.dataOutputs),
     description: optionalText(value.description),
     role: optionalText(value.role),
     instructions: optionalText(value.instructions),
@@ -222,8 +254,15 @@ export function parsePlan(value: unknown): ProcessPlan | null {
   if (typeof startId !== 'string' || !ids.has(startId)) {
     return null;
   }
-  return {
-    startId,
-    steps: steps.map((step) => withKnownTargets({ step, ids })),
-  };
+  const keys = new Set<string>();
+  const known: PlanStep[] = [];
+  for (const step of steps) {
+    // NOTE: a chave repetida sai da segunda etapa, que passa a valer pelo id; duas etapas com o mesmo nome
+    // apareceriam como uma só nas expressões.
+    const repeated = step.key !== undefined && keys.has(step.key);
+    const kept: PlanStep = repeated ? { ...step, key: undefined } : step;
+    keys.add(stepKey(kept));
+    known.push(withKnownTargets({ step: kept, ids }));
+  }
+  return { startId, steps: known };
 }

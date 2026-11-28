@@ -1,8 +1,10 @@
 import type { StepField } from '@/shared/process/fields';
+import { isRecord } from '@/shared/process/stored-values';
 
 import type {
   BlockData,
   Branch,
+  DataMapping,
   Duration,
   DurationUnit,
   EndOutcome,
@@ -197,6 +199,39 @@ function readBranches(value: unknown): Reading<readonly Branch[]> {
   return { value: branches, adjusted: branches.length !== value.length };
 }
 
+function toMapping(value: unknown): DataMapping | null {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    value.id === '' ||
+    typeof value.key !== 'string' ||
+    typeof value.expression !== 'string'
+  ) {
+    return null;
+  }
+  return { id: value.id, key: value.key, expression: value.expression };
+}
+
+/** Entradas ou saídas de dados: sai o que não dá para editar, e o que ainda está incompleto fica para a validação. */
+function readMappings(value: unknown): Reading<readonly DataMapping[]> {
+  if (value === undefined) {
+    return ABSENT;
+  }
+  if (!Array.isArray(value)) {
+    return DROPPED;
+  }
+  const ids = new Set<string>();
+  const mappings: DataMapping[] = [];
+  for (const item of value) {
+    const mapping = toMapping(item);
+    if (mapping !== null && !ids.has(mapping.id)) {
+      ids.add(mapping.id);
+      mappings.push(mapping);
+    }
+  }
+  return { value: mappings, adjusted: mappings.length !== value.length };
+}
+
 /** Campos a preencher: sai o que não dá para editar, e o campo ainda incompleto fica para a validação apontar. */
 function readFields(value: unknown): Reading<readonly StepField[]> {
   if (value === undefined) {
@@ -292,6 +327,10 @@ export function sanitizeBlockData({
     outcome: take(outcome.outcome),
     outcomeLabel: take(outcome.outcomeLabel),
     fields: take(readFields(raw.fields)),
+    key: take(readText(raw.key)),
+    automatic: take(readBoolean(raw.automatic)),
+    dataInputs: take(readMappings(raw.dataInputs)),
+    dataOutputs: take(readMappings(raw.dataOutputs)),
   };
   return { data: withoutEmpty(data), adjusted };
 }

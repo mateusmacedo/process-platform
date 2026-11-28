@@ -24,6 +24,7 @@ import {
   raiseEvent,
   type StepTarget,
 } from './engine-steps';
+import type { ExpressionEngine } from './expression';
 import type { ProcessPlan } from './plan';
 import {
   appendLog,
@@ -71,6 +72,8 @@ export interface StartRunParams {
   /** Instante do início (ISO 8601); o motor nunca lê o relógio. */
   readonly at: string;
   readonly by?: string;
+  /** Linguagem das condições e dos mapeamentos; sem ela, as decisões automáticas ficam manuais. */
+  readonly expressions?: ExpressionEngine;
 }
 
 /**
@@ -78,7 +81,7 @@ export interface StartRunParams {
  * roteiro sem Início e o que entra num laço sem etapa que espere uma ação.
  */
 export function startRun(params: StartRunParams): RunResult {
-  const { definitionId, version, name, plan, at, by } = params;
+  const { definitionId, version, name, plan, at, by, expressions } = params;
   const start = placeIn({ level: plan, id: plan.startId });
   if (start === undefined) {
     return refused(INVALID_PLAN);
@@ -100,7 +103,7 @@ export function startRun(params: StartRunParams): RunResult {
     nextToken: FIRST_TOKEN,
     takenExits: [],
   };
-  const flow = openFlow({ plan, run, at });
+  const flow = openFlow({ plan, run, at, expressions });
   return conclude({ run, flow: { ...flow, arrivals: [start] } });
 }
 
@@ -112,6 +115,8 @@ export interface AdvanceParams {
   /** Instante da ação (ISO 8601); o motor nunca lê o relógio. */
   readonly at: string;
   readonly by?: string;
+  /** Linguagem das condições e dos mapeamentos; sem ela, as decisões automáticas ficam manuais. */
+  readonly expressions?: ExpressionEngine;
 }
 
 interface CancelParams extends AdvanceParams {
@@ -220,7 +225,7 @@ function undelegateStep(target: StepTarget): RunResult {
  * a recebida; o que a execução não aceita volta como recusa, com código e mensagem, nunca como exceção.
  */
 export function advance(params: AdvanceParams): RunResult {
-  const { plan, run, action, at, by } = params;
+  const { plan, run, action, at, by, expressions } = params;
   if (run.status !== 'running') {
     return refused(NOT_RUNNING);
   }
@@ -235,7 +240,7 @@ export function advance(params: AdvanceParams): RunResult {
   if (place === undefined) {
     return refused(UNKNOWN_STEP);
   }
-  const target: StepTarget = { plan, run, at, by, token, place };
+  const target: StepTarget = { plan, run, at, by, token, place, expressions };
   switch (action.kind) {
     case 'complete':
       return completeStep({ target, action });

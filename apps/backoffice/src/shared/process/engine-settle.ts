@@ -15,6 +15,11 @@ import {
   type RunResult,
   refused,
 } from './engine-result';
+import {
+  decideByRule,
+  enterWithInputs,
+  leaveWithOutputs,
+} from './engine-rules';
 import { isWithin } from './plan';
 import {
   appendLog,
@@ -66,7 +71,8 @@ function arrive(params: StopParams): Flow {
   }
   const entry = innerStart(place);
   if (entry !== undefined) {
-    const entered = rest({ flow, place, mark: { scope: true } });
+    const prepared = enterWithInputs({ flow, place });
+    const entered = rest({ flow: prepared, place, mark: { scope: true } });
     return { ...entered, arrivals: [...entered.arrivals, entry] };
   }
   if (isJoin(step)) {
@@ -78,7 +84,7 @@ function arrive(params: StopParams): Flow {
     return depart({ flow, place });
   }
   if (resolution !== undefined) {
-    return rest({ flow, place });
+    return decideByRule({ flow, place }) ?? rest({ flow, place });
   }
   return passThrough({ flow, place });
 }
@@ -128,7 +134,8 @@ function leaveScope(params: LeaveScopeParams): Flow {
       detail: SUBPROCESS_DONE_TEXT,
     },
   });
-  return depart({ flow: logged, place, way: place.step.exits.at(0) });
+  const left = leaveWithOutputs({ flow: logged, place });
+  return depart({ flow: left, place, way: place.step.exits.at(0) });
 }
 
 interface FireJoinParams {
@@ -196,6 +203,8 @@ function closeFlow(params: ConcludeParams): ProcessRun {
     tokens: flow.tokens,
     nextToken: flow.nextToken,
     takenExits: flow.takenExits,
+    // NOTE: a execução que não produziu dado nenhum segue sem o campo, como as anteriores a esse recurso.
+    data: Object.keys(flow.data).length > 0 ? flow.data : run.data,
   };
   if (flow.tokens.length > 0) {
     return { ...moved, log: appendLog({ log: run.log, events: flow.events }) };

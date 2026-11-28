@@ -173,3 +173,40 @@ describe('useBoard e o processo do card', () => {
     );
   });
 });
+
+describe('useBoard e as relações com outros quadros', () => {
+  const relation = {
+    boardId: 'board-2',
+    boardName: 'Pessoas',
+    cardId: 'card-3',
+    key: 'PES-3',
+    title: 'Admissão da Marina',
+  };
+
+  it('grava e tira a relação, e o desfazer recomeça, porque a outra ponta está em outro quadro', () => {
+    const { result } = renderBoard();
+    act(() => {
+      result.current.commands.updateCard({
+        cardId: 'a',
+        patch: { title: 'Contrato novo' },
+      });
+    });
+    expect(result.current.canUndo).toBe(true);
+
+    act(() => {
+      result.current.commands.addRelation({ cardId: 'a', relation });
+    });
+    const card = cardOf({ board: result.current.board, cardId: 'a' });
+    expect(card.relations).toEqual([relation]);
+    expect(card.activity?.at(-1)?.kind).toBe('relation-added');
+    expect(result.current.canUndo).toBe(false);
+
+    act(() => {
+      result.current.commands.removeRelation({ cardId: 'a', target: relation });
+    });
+    expect(
+      cardOf({ board: result.current.board, cardId: 'a' }).relations,
+    ).toBeUndefined();
+    expect(result.current.canUndo).toBe(false);
+  });
+});

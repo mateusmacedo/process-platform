@@ -56,17 +56,18 @@ O código da API fica em `src/shared/api`: o cliente HTTP (tempo limite, Problem
 
 ## Quadro
 
-A rota `/quadro` é um quadro kanban. Há vários quadros, cada um com nome e prefixo próprio no código dos cards (`QD-12`). As colunas podem ser ocultas ou bloqueadas, e os cards arquivados ficam numa coluna própria. O card tem responsável, etiquetas, prazo, checklist, comentários, anexos e histórico. A barra do quadro tem busca, filtro por etiqueta, desfazer e refazer. O endereço guarda o quadro e o card abertos (`?quadro=<id>&card=QD-12`).
+A rota `/quadro` é um quadro kanban. Há vários quadros, cada um com nome e prefixo próprio no código dos cards (`QD-12`). As colunas podem ser ocultas ou bloqueadas, e os cards arquivados ficam numa coluna própria. O card tem responsável, etiquetas, prazo, checklist, comentários, anexos e histórico. A barra do quadro tem busca, filtro por etiqueta, desfazer e refazer. O endereço guarda o quadro e o card abertos (`?quadro=<id>&card=QD-12`), e o quadro obedece a ele: o link que chega pedindo outro quadro, como os da lista de execuções e os das relações, troca o quadro e abre o card pedido, mesmo com outro card aberto antes.
 
-### Cards filhos e dependências
+### Cards filhos, dependências e relações
 
-| Recurso             | Como funciona                                                                                                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Card filho          | Um card pode ter um card pai, e o filho também pode ter filhos. Pai e filho podem estar em colunas diferentes.                                                                                                                 |
-| Progresso           | O card pai mostra quantos descendentes estão na coluna de conclusão, e não só os filhos diretos: "2/5 filhos" ou, quando há netos, "2/5 descendentes". Sem coluna de conclusão no quadro, mostra só quantos filhos o card tem. |
-| Item de checklist   | "Converter em card filho" tira o item do checklist e cria o card filho na coluna do pai.                                                                                                                                       |
-| Duplicar com filhos | Copia o card com todos os descendentes. As cópias não levam processo, dependências nem histórico. O botão aparece no card que tem filhos.                                                                                      |
-| Dependência         | A seção "Dependências" do card lista quem o bloqueia e quem ele bloqueia. O quadro recusa a dependência que fecharia um ciclo. O card leva o selo "Bloqueado" enquanto houver bloqueador fora da coluna de conclusão.          |
+| Recurso                  | Como funciona                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Card filho               | Um card pode ter um card pai, e o filho também pode ter filhos. Pai e filho podem estar em colunas diferentes.                                                                                                                                                                                                                                                        |
+| Progresso                | O card pai mostra quantos descendentes estão na coluna de conclusão, e não só os filhos diretos: "2/5 filhos" ou, quando há netos, "2/5 descendentes". Sem coluna de conclusão no quadro, mostra só quantos filhos o card tem.                                                                                                                                        |
+| Item de checklist        | "Converter em card filho" tira o item do checklist e cria o card filho na coluna do pai.                                                                                                                                                                                                                                                                              |
+| Duplicar com filhos      | Copia o card com todos os descendentes. As cópias não levam processo, dependências, relações com outros quadros nem histórico. O botão aparece no card que tem filhos.                                                                                                                                                                                                |
+| Dependência              | A seção "Dependências" do card lista quem o bloqueia e quem ele bloqueia. O quadro recusa a dependência que fecharia um ciclo. O card leva o selo "Bloqueado" enquanto houver bloqueador fora da coluna de conclusão.                                                                                                                                                 |
+| Relação com outro quadro | A seção "Relações com outros quadros" do card escolhe um quadro e um card dele. A relação fica gravada nos dois cards: primeiro no outro quadro, depois no aberto, e o desfazer recomeça. Cada relação é um link que abre o card no quadro dele, e o card leva um selo com a contagem ([ADR 0020](../../docs/adr/0020-relacao-entre-cards-de-quadros-diferentes.md)). |
 
 ### Regras do quadro
 
@@ -95,14 +96,16 @@ O filtro "Filtrar por hierarquia" (só cards pai, só filhos ou só de topo) som
 
 A seção "Processo" do card liga o card a um processo publicado em `/processos`.
 
-| Passo               | O que a tela faz                                                                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Iniciar             | "Escolher processo" lista os processos publicados, cada um na última versão, e "Iniciar processo" começa a execução.                                                                                                                  |
-| Etapas              | Cada etapa ativa aparece com o tipo, o papel, as instruções, o prazo e a ação do tipo dela: concluir, seguir por um caminho, aprovar ou rejeitar, registrar o evento ou uma exceção. A etapa parada numa junção só espera.            |
-| Campos              | A etapa pede os campos que o processo definiu para ela. Campo obrigatório vazio recusa a conclusão, e a rejeição de uma aprovação exige a observação.                                                                                 |
-| Card filho de etapa | "Criar card filho para esta etapa" cria um card filho com o nome da etapa. Quando ele chega à coluna de conclusão, a etapa é concluída; a etapa que pede campo obrigatório ou uma escolha continua aberta, e é resolvida no card pai. |
-| Trilha              | "Trilha da execução" guarda cada passo, com quem o fez, a observação e os valores dos campos.                                                                                                                                         |
-| Diagrama            | "Ver diagrama" abre `/processos/execucao?ref=<id do quadro>:<id do card>`, com a etapa atual marcada no desenho.                                                                                                                      |
+| Passo               | O que a tela faz                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Iniciar             | "Escolher processo" lista os processos publicados, cada um na última versão, e "Iniciar processo" começa a execução.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Etapas              | Cada etapa ativa aparece com o tipo, o papel, as instruções, o prazo e a ação do tipo dela: concluir, seguir por um caminho, aprovar ou rejeitar, registrar o evento ou uma exceção. A etapa parada numa junção só espera.                                                                                                                                                                                                                                                                                                                                                             |
+| Campos              | A etapa pede os campos que o processo definiu para ela. Campo obrigatório vazio recusa a conclusão, e a rejeição de uma aprovação exige a observação.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Card filho de etapa | "Criar card filho para esta etapa" cria um card filho com o nome da etapa. A etapa entregue é resolvida **só no card filho**: ele ganha a seção "Etapa do processo", com as instruções, os campos e os botões, e o card pai mostra a etapa só para leitura, com o link para o filho. Resolver a etapa segue o processo do card pai e leva o filho para a coluna de conclusão. Levar o filho à conclusão à mão conclui a etapa que não pede nada; a que pede campo obrigatório ou uma escolha recusa o movimento, com o motivo. A visão "Etapas" aponta o card filho da etapa entregue. |
+| Dados               | O campo com valor inicial já abre preenchido com o que as etapas anteriores produziram, e a pessoa pode alterar. "Dados do processo" lista o que cada etapa produziu até ali.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Decisão automática  | A decisão marcada como automática segue sozinha pelo ramo cuja condição for atendida. Quando nenhuma condição serve, ou uma delas não pode ser calculada, a etapa espera a escolha de uma pessoa, e a trilha diz o motivo.                                                                                                                                                                                                                                                                                                                                                             |
+| Trilha              | "Trilha da execução" guarda cada passo, com quem o fez, a observação e os valores dos campos.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Diagrama            | "Ver diagrama" abre `/processos/execucao?ref=<id do quadro>:<id do card>`, com a etapa atual marcada no desenho.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 O processo em andamento pode ser cancelado. O encerrado pode ser removido do card ou dar lugar a outro. O card mostra o selo do processo, com as etapas feitas e o total, e avisa quando há etapa atrasada.
 
@@ -110,7 +113,22 @@ A execução fica **congelada na versão** em que começou: o quadro guarda o ro
 
 ## Processos
 
-A rota `/processos` é o editor visual de processos, feito com o React Flow ([ADR 0016](../../docs/adr/0016-react-flow-no-editor-de-processos.md)): blocos arrastados da biblioteca para o canvas e ligados por conexões. O bloco "Aprovação" tem uma saída para aprovar e outra para rejeitar. Os blocos "Etapa", "Tarefa humana" e "Aprovação" aceitam campos a preencher (texto curto, texto longo, número, data, lista de opções e caixa de marcação), que podem ser obrigatórios.
+A rota `/processos` é o editor visual de processos, feito com o React Flow ([ADR 0016](../../docs/adr/0016-react-flow-no-editor-de-processos.md)): blocos arrastados da biblioteca para o canvas e ligados por conexões. O bloco "Aprovação" tem uma saída para aprovar e outra para rejeitar. Os blocos "Etapa", "Tarefa humana" e "Aprovação" aceitam campos a preencher (texto curto, texto longo, número, data, lista de opções e caixa de marcação), que podem ser obrigatórios. "Tarefa automatizada" e "Enviar mensagem" têm os mesmos campos com o nome "Campos do resultado": é o que a etapa registra ao ser concluída.
+
+### Dados entre etapas
+
+O que uma etapa produz fica disponível para as seguintes ([ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)). As expressões são escritas em CEL e leem um dado como `etapas.<chave do bloco>.<chave do dado>`.
+
+| Parte              | Como funciona                                                                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chave              | Todo bloco que produz dado e todo campo têm uma chave: a escrita em "Chave nas expressões" ou, com o campo vazio, a sugerida pelo nome. Toda etapa que escolhe um caminho oferece `saida`; a aprovação, também `parecer`. |
+| Decisão automática | "Decidir sozinho pelas condições" faz a condição de cada ramo ser calculada. A condição pode ser escrita ou montada pelo construtor: um dado, a comparação e o valor.                                                     |
+| Valor inicial      | Cada campo aceita uma expressão que calcula o valor com que ele começa.                                                                                                                                                   |
+| Subprocesso        | "Dados de entrada" são calculados com os dados do canvas de fora e lidos dentro como `entrada.<chave>`. "Dados de saída" são calculados com os dados de dentro e lidos fora como dados do bloco.                          |
+| Dados disponíveis  | Lista o que os blocos anteriores oferecem, com a referência pronta para copiar.                                                                                                                                           |
+| Problemas          | O editor aponta a chave que não serve ou se repete, o erro de escrita da expressão e o dado que não existe. Ler um bloco que pode não ter rodado antes é um aviso.                                                        |
+
+Renomear um bloco ou um campo sem chave escrita muda a chave sugerida, e a expressão que a citava passa a ser apontada como problema. Escolher o dado no construtor ou copiá-lo de "Dados disponíveis" grava a chave, e ela deixa de mudar.
 
 ### Catálogo
 
@@ -128,10 +146,10 @@ O editor trabalha sobre um catálogo com vários processos. O seletor "Processo"
 
 A rota `/processos/execucao` tem duas telas, conforme o endereço:
 
-| Endereço                           | Tela                                                                                                                                                                                                            |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sem `ref`, como o menu a abre      | A lista das execuções em andamento de todos os quadros: processo e versão, card, quadro, etapa atual, progresso, início e o link "Ver diagrama". As atrasadas vêm primeiro; depois, as iniciadas há mais tempo. |
-| `?ref=<id do quadro>:<id do card>` | O diagrama daquela execução, somente leitura, com cada bloco marcado como etapa atual, em espera, concluída ou com exceção acionada, e os links "Voltar ao card" e "Todas as execuções".                        |
+| Endereço                           | Tela                                                                                                                                                                                                                                                |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sem `ref`, como o menu a abre      | A lista das execuções em andamento de todos os quadros: processo e versão, card, quadro, etapa atual, progresso, início e o link "Ver diagrama". As atrasadas vêm primeiro; depois, as iniciadas há mais tempo.                                     |
+| `?ref=<id do quadro>:<id do card>` | O diagrama daquela execução, somente leitura, com cada bloco marcado como etapa atual, em espera, concluída ou com exceção acionada, os links "Voltar ao card" e "Todas as execuções" e, abaixo, "Dados do processo" com o que cada etapa produziu. |
 
 O diagrama mora na rota do editor, e não no card, para o quadro não carregar o React Flow ([ADR 0017](../../docs/adr/0017-diagrama-da-execucao-em-processos-execucao.md)).
 
@@ -159,6 +177,7 @@ O [guia da API do backoffice](../../docs/guides/backoffice-api.md) compara os do
 - No editor, a ação do catálogo (criar, renomear, arquivar) que não chega ao servidor mostra "O catálogo de processos não pôde ser gravado no servidor.", com "Tentar de novo".
 - No editor, se "Recarregar do servidor" falha, o aviso "Os processos não puderam ser recarregados." traz o motivo, e a tela continua com o que tinha.
 - A lista de execuções e o diagrama também mostram a espera e o erro de leitura com "Tentar de novo". A lista lê todos os quadros: se um deles falha, ela mostra os outros e avisa que pode estar incompleta.
+- A relação com um card de outro quadro grava o outro quadro antes do aberto. Na API, a revisão recusada faz ler o outro quadro de novo e reaplicar, até três vezes; se ainda assim falhar, nada muda no quadro aberto e o card mostra o motivo.
 
 ### Aviso de saída
 
@@ -261,15 +280,15 @@ Hoje o `SessionProvider` entrega uma sessão fixa: pronta, com o usuário "Usuá
 
 Vitest com jsdom, em arquivos `*.spec.ts` e `*.spec.tsx` ao lado do código. A meta é cobertura acima de 90% em linhas e ramos, conferida quando a cobertura é pedida (`VITEST_COVERAGE=1`).
 
-| Pasta                               | O que os testes cobrem                                                             |
-| ----------------------------------- | ---------------------------------------------------------------------------------- |
-| `src/layout`                        | Menu (permissão, hierarquia e item ativo), breadcrumb, cabeçalho, rodapé e tema    |
-| `src/shared/api`                    | Cliente HTTP, erros como valor, revisão e `If-Match`, gravação em série            |
-| `src/shared/process`                | Roteiro, motor da execução, campos por etapa, catálogo e as portas, nos dois modos |
-| `src/app/(painel)/quadro`           | Modelo e comandos do quadro, portas de armazenamento e as telas, nos dois modos    |
-| `src/app/(painel)/processos`        | Modelo do desenho, editor, catálogo, diagrama da execução e lista de execuções     |
-| `src/shared/ui`, `src/shared/hooks` | Estados de tela, toast, modal de confirmação, caixa de marcação e os hooks         |
-| `src/core`, `src/app`               | Configuração pública, sessão, telas de erro e página 404                           |
+| Pasta                               | O que os testes cobrem                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src/layout`                        | Menu (permissão, hierarquia e item ativo), breadcrumb, cabeçalho, rodapé e tema                                     |
+| `src/shared/api`                    | Cliente HTTP, erros como valor, revisão e `If-Match`, gravação em série                                             |
+| `src/shared/process`                | Roteiro, motor da execução, campos por etapa, dados entre etapas e expressões, catálogo e as portas, nos dois modos |
+| `src/app/(painel)/quadro`           | Modelo e comandos do quadro, portas de armazenamento e as telas, nos dois modos                                     |
+| `src/app/(painel)/processos`        | Modelo do desenho, editor, catálogo, diagrama da execução e lista de execuções                                      |
+| `src/shared/ui`, `src/shared/hooks` | Estados de tela, toast, modal de confirmação, caixa de marcação e os hooks                                          |
+| `src/core`, `src/app`               | Configuração pública, sessão, telas de erro e página 404                                                            |
 
 - Sem `NEXT_PUBLIC_API_URL`, a tela do teste guarda no navegador. Para testar com a API, envolva a tela em `<PanelApiProvider>` com as APIs simuladas: `createFakeBoardsApi` (`quadro/store/boards-api-test-kit.ts`) e `fakeDefinitionsApi` (`src/shared/process/definitions-api-fake.ts`).
 - Os testes do editor no jsdom usam os mocks de `processos/react-flow-test-setup.ts`; o arraste e a conexão reais ficam no e2e.

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-
+import type { GraphNode } from '../model/blocks';
 import type { Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
 import type { ProcessGraph } from '../process-graph';
@@ -25,6 +25,7 @@ interface PanelContentProps {
   readonly lanes: readonly Lane[];
   readonly issues: readonly ProcessIssue[];
   readonly commands: PanelCommands;
+  readonly owner?: GraphNode;
 }
 
 function PanelContent({
@@ -32,6 +33,7 @@ function PanelContent({
   lanes,
   issues,
   commands,
+  owner,
 }: Readonly<PanelContentProps>) {
   const nodes = graph.nodes.filter((node) => node.selected);
   const edges = graph.edges.filter((edge) => edge.selected);
@@ -91,6 +93,7 @@ function PanelContent({
         lanes={lanes}
         issues={issuesOf(node.id)}
         commands={commands}
+        owner={owner}
       />
     );
   }
@@ -111,6 +114,8 @@ export interface PropertiesPanelProps {
   readonly lanes: readonly Lane[];
   readonly issues: readonly ProcessIssue[];
   readonly commands: PanelCommands;
+  /** Subprocesso dono do canvas aberto; sem ele, o canvas é o do processo. */
+  readonly owner?: GraphNode;
 }
 
 /** Painel contextual: resumo do processo, seleção múltipla ou as propriedades do elemento selecionado. */

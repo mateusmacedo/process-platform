@@ -1,4 +1,8 @@
-import { blockerChanges, checklistChange } from './activity-links';
+import {
+  blockerChanges,
+  checklistChange,
+  relationChanges,
+} from './activity-links';
 import { processChanges } from './activity-process';
 import type { Board, BoardCard, BoardLabel, CardActivity } from './board';
 import { personName } from './people';
@@ -168,6 +172,7 @@ export function changesOf(params: ChangesOfParams): readonly CardActivity[] {
     changes.push(attachment);
   }
   changes.push(...blockerChanges({ before, after, titles, at }));
+  changes.push(...relationChanges({ before, after, at }));
   changes.push(...processChanges({ before, after, at }));
   return changes;
 }

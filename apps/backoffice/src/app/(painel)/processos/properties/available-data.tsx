@@ -1,0 +1,125 @@
+import { CButton } from '@coreui/react';
+import { useState } from 'react';
+
+import { INPUT_ROOT, STEPS_ROOT } from '@/shared/process/expression';
+
+import type { OfferedStep } from '../model/data-catalog';
+import type { DataPick } from './condition-builder';
+
+export interface AvailableDataProps {
+  /** Blocos anteriores e o que cada um oferece. */
+  readonly steps: readonly OfferedStep[];
+  /** Entradas do subprocesso dono do canvas; vazio no processo principal. */
+  readonly inputs: readonly string[];
+  /** Avisa o dado copiado, para o editor fixar as chaves que a expressão passa a citar. */
+  readonly onPick: (pick: DataPick) => void;
+}
+
+interface ReferenceRowProps {
+  readonly reference: string;
+  readonly label: string;
+  readonly copied: boolean;
+  readonly onCopy: () => void;
+}
+
+function ReferenceRow({
+  reference,
+  label,
+  copied,
+  onCopy,
+}: Readonly<ReferenceRowProps>) {
+  return (
+    <li className="d-flex align-items-center justify-content-between gap-2">
+      <span className="small text-break">
+        <code>{reference}</code>
+        <span className="text-body-secondary"> {label}</span>
+      </span>
+      <CButton
+        color="secondary"
+        variant="ghost"
+        size="sm"
+        aria-label={`Copiar ${reference}`}
+        onClick={onCopy}
+      >
+        {copied ? 'Copiado' : 'Copiar'}
+      </CButton>
+    </li>
+  );
+}
+
+/**
+ * Dados que as expressões deste bloco podem ler: os dos blocos por onde o fluxo passa antes e, dentro de um
+ * subprocesso, as entradas dele. Copiar põe a referência na área de transferência, pronta para colar numa expressão.
+ */
+export function AvailableData({
+  steps,
+  inputs,
+  onPick,
+}: Readonly<AvailableDataProps>) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const offering = steps.filter((step) => step.data.length > 0);
+
+  function copy(reference: string) {
+    setCopied(reference);
+    // WHY: a área de transferência pode ser negada pelo navegador; a referência continua visível para digitar.
+    void navigator.clipboard?.writeText(reference).catch(() => undefined);
+  }
+
+  return (
+    <details className="mb-3">
+      <summary className="fs-6 fw-semibold">Dados disponíveis</summary>
+      {offering.length === 0 && inputs.length === 0 ? (
+        <p className="small text-body-secondary mt-2 mb-0">
+          Nenhum bloco anterior oferece dados. Um bloco oferece os campos que
+          tem, o caminho que seguiu ou as saídas do subprocesso.
+        </p>
+      ) : null}
+      {inputs.length > 0 ? (
+        <>
+          <p className="small fw-semibold mt-2 mb-1">Entradas do subprocesso</p>
+          <ul className="list-unstyled d-grid gap-1 mb-0">
+            {inputs.map((key) => {
+              const reference = `${INPUT_ROOT}.${key}`;
+              return (
+                <ReferenceRow
+                  key={reference}
+                  reference={reference}
+                  label=""
+                  copied={copied === reference}
+                  onCopy={() => copy(reference)}
+                />
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
+      {offering.map((step) => (
+        <div key={step.nodeId}>
+          <p className="small fw-semibold mt-2 mb-1">{step.name}</p>
+          <ul className="list-unstyled d-grid gap-1 mb-0">
+            {step.data.map((data) => {
+              const reference = `${STEPS_ROOT}.${step.key}.${data.key}`;
+              return (
+                <ReferenceRow
+                  key={reference}
+                  reference={reference}
+                  label={data.label}
+                  copied={copied === reference}
+                  onCopy={() => {
+                    copy(reference);
+                    onPick({
+                      nodeId: step.nodeId,
+                      stepKey: step.key,
+                      dataKey: data.key,
+                      fieldId: data.fieldId,
+                    });
+                  }}
+                />
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </details>
+  );
+}

@@ -238,6 +238,7 @@ function EditorLayout({
             lanes={editor.path.length === 0 ? editor.lanes : []}
             issues={editor.issues}
             commands={commands}
+            owner={editor.owner}
           />
         </div>
       </div>

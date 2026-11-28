@@ -3,7 +3,9 @@ import { CButton } from '@coreui/react';
 import type { CatalogStore } from '@/shared/process/catalog-store';
 import type { ProcessRun } from '@/shared/process/run';
 
+import { RunDataList } from '@/shared/process/run-data-list';
 import type { BoardCard } from '../model/board';
+import { NO_PROCESS_DATA, type ProcessData } from '../model/process-data';
 import type { CardProcessActions } from '../use-card-process';
 import { ProcessDiagramLink } from './process-diagram-link';
 import { ProcessHeading } from './process-heading';
@@ -21,6 +23,8 @@ export interface ProcessEndedProps {
   /** Por que a execução não tem como andar, quando ela não acabou mas ficou sem o roteiro. */
   readonly stuck?: string;
   readonly catalogStore?: CatalogStore;
+  /** O que as etapas produziram durante a execução. */
+  readonly data?: ProcessData;
 }
 
 /**
@@ -34,6 +38,7 @@ export function ProcessEnded({
   actions,
   stuck,
   catalogStore,
+  data = NO_PROCESS_DATA,
 }: Readonly<ProcessEndedProps>) {
   return (
     <div className="d-grid gap-2">
@@ -54,6 +59,7 @@ export function ProcessEnded({
         ) : null}
       </div>
       <ProcessDiagramLink card={card} run={run} keyPrefix={keyPrefix} />
+      <RunDataList steps={data.steps} />
       <ProcessTrail log={run.log} open />
       <div>
         <CButton

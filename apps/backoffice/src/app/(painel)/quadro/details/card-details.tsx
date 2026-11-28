@@ -7,6 +7,7 @@ import type { Board, CardLocation } from '../model/board';
 import { cardKey } from '../model/card-key';
 import { aggregateProgress } from '../model/completion';
 import { ancestorsOf } from '../model/hierarchy';
+import { useRelationsScope } from '../relations-scope';
 import { ActivityList } from './activity-list';
 import { AssigneeField } from './assignee-field';
 import { AttachmentsSection } from './attachments-section';
@@ -15,12 +16,14 @@ import { CardHeader } from './card-header';
 import { ChecklistSection } from './checklist-section';
 import { ChildrenSection } from './children-section';
 import { CommentsSection } from './comments-section';
+import { DelegatedStepSection } from './delegated-step-section';
 import { DependenciesSection } from './dependencies-section';
 import { DueField } from './due-field';
 import { duplicateTreeAction } from './duplicate-tree';
 import { LabelsField } from './labels-field';
 import { PlacementFields } from './placement-fields';
 import { ProcessSection } from './process-section';
+import { RelationsSection } from './relations-section';
 import { TitleField } from './title-field';
 
 /** Ações do card que passam pelo quadro (confirmação, foco, anúncio). */
@@ -53,6 +56,7 @@ export function CardDetails({
   author,
 }: Readonly<CardDetailsProps>) {
   const descriptionId = useId();
+  const relationsScope = useRelationsScope();
   const { card } = location;
   const { lanes } = board;
   const cardId = card.id;
@@ -104,6 +108,14 @@ export function CardDetails({
         commands={commands}
         onAnnounce={actions.onAnnounce}
       />
+      <DelegatedStepSection
+        card={card}
+        board={board}
+        commands={commands}
+        author={author}
+        onOpenCard={actions.onOpenCard}
+        onAnnounce={actions.onAnnounce}
+      />
       <ProcessSection
         location={location}
         board={board}
@@ -127,6 +139,15 @@ export function CardDetails({
         onOpenCard={actions.onOpenCard}
         onAnnounce={actions.onAnnounce}
       />
+      {relationsScope ? (
+        <RelationsSection
+          card={card}
+          board={board}
+          scope={relationsScope}
+          commands={commands}
+          onAnnounce={actions.onAnnounce}
+        />
+      ) : null}
       <AttachmentsSection card={card} commands={commands} />
       <CommentsSection card={card} author={author} commands={commands} />
       <ActivityList activity={card.activity ?? []} />

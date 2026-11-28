@@ -2,6 +2,7 @@ import { archiveCard, deleteArchived, restoreArchived } from './archive';
 import type { Board } from './board';
 import { createBoard } from './board-state';
 import { duplicateCard } from './cards';
+import { addRelation } from './relations';
 
 // Hierarquia: p > a > b; a e b em colunas diferentes.
 const board: Board = createBoard({
@@ -96,5 +97,32 @@ describe('duplicateCard', () => {
     expect(
       duplicateCard({ board, cardId: 'x', newId: 'card-9', at: 'agora' }),
     ).toBe(board);
+  });
+
+  it('não leva para a cópia a relação com o card de outro quadro', () => {
+    const related = {
+      ...board,
+      lanes: addRelation({
+        lanes: board.lanes,
+        cardId: 'p',
+        relation: {
+          boardId: 'board-2',
+          boardName: 'Pessoas',
+          cardId: 'card-3',
+          key: 'PES-3',
+          title: 'Admissão',
+        },
+      }),
+    };
+
+    const next = duplicateCard({
+      board: related,
+      cardId: 'p',
+      newId: 'card-9',
+      at: 'agora',
+    });
+
+    expect(next.lanes[0]?.cards[0]?.relations).toHaveLength(1);
+    expect(next.lanes[0]?.cards[1]?.relations).toBeUndefined();
   });
 });

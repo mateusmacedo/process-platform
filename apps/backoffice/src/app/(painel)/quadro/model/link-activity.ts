@@ -14,6 +14,12 @@ export type LinkActivity =
     }
   | {
       readonly at: string;
+      readonly kind: 'relation-added' | 'relation-removed';
+      /** O card do outro quadro, como `relationText` o escreve. */
+      readonly relation: string;
+    }
+  | {
+      readonly at: string;
       readonly kind: 'checklist-converted';
       /** Texto do item, que virou o título do card filho. */
       readonly item: string;

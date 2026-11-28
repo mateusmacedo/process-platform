@@ -200,3 +200,48 @@ describe('sanitizeBlockData nos tipos errados', () => {
     expect(result.adjusted).toBe(1);
   });
 });
+
+describe('sanitizeBlockData: dados entre etapas', () => {
+  it('lê a chave, a decisão automática e as entradas e saídas, ainda incompletas', () => {
+    const raw = {
+      label: 'Análise',
+      key: 'analise',
+      automatic: true,
+      dataInputs: [
+        { id: 'i1', key: 'minimo', expression: 'etapas.pedido.valor' },
+        { id: 'i2', key: '', expression: '' },
+      ],
+      dataOutputs: [{ id: 'o1', key: 'passou', expression: 'true' }],
+    };
+
+    const { data, adjusted } = sanitizeBlockData({ label: 'Análise', raw });
+
+    expect(data).toEqual(raw);
+    expect(adjusted).toBe(0);
+  });
+
+  it('descarta o dado sem id, o de id repetido e a lista fora do formato, contando o ajuste', () => {
+    const { data, adjusted } = sanitizeBlockData({
+      label: 'Análise',
+      raw: {
+        label: 'Análise',
+        key: 12,
+        automatic: 'sim',
+        dataInputs: [
+          { id: 'i1', key: 'minimo', expression: 'a' },
+          { id: 'i1', key: 'outro', expression: 'b' },
+          { key: 'sem_id', expression: 'c' },
+          { id: 'i4', key: 4, expression: 'd' },
+          'texto',
+        ],
+        dataOutputs: 'nada',
+      },
+    });
+
+    expect(data).toEqual({
+      label: 'Análise',
+      dataInputs: [{ id: 'i1', key: 'minimo', expression: 'a' }],
+    });
+    expect(adjusted).toBe(4);
+  });
+});

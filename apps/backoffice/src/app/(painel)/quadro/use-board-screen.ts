@@ -52,8 +52,13 @@ export interface BoardScreen {
   readonly today: string | undefined;
 }
 
+export interface UseBoardScreenParams extends UseBoardParams {
+  /** Id do quadro desta tela, quando ela é um de vários quadros: o endereço que pede outro não é dela. */
+  readonly boardId?: string;
+}
+
 /** Monta o estado da tela do quadro, ligando cada parte às que ela precisa. */
-export function useBoardScreen(params: UseBoardParams): BoardScreen {
+export function useBoardScreen(params: UseBoardScreenParams): BoardScreen {
   const feedback = useBoardFeedback();
   const { board, canUndo, canRedo, loaded, storage, commands } = useBoard({
     ...params,
@@ -108,6 +113,7 @@ export function useBoardScreen(params: UseBoardParams): BoardScreen {
   useCardUrl({
     ready: loaded,
     board,
+    boardId: params.boardId,
     openKey: shownCard
       ? cardKey({ card: shownCard, prefix: keyPrefix })
       : undefined,

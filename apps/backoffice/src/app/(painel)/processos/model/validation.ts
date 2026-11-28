@@ -1,6 +1,7 @@
 import { blockName, type Graph, type GraphNode, kindOf } from './blocks';
 import { CONNECTION_PROBLEM_TEXT, connectionProblem } from './connections';
 import { countIssues, type ProcessIssue } from './issues';
+import { dataIssues } from './validation-data';
 import {
   blocksReachingEnd,
   isOnCycle,
@@ -104,7 +105,7 @@ function subprocessIssues(flowNodes: readonly GraphNode[]): ProcessIssue[] {
     if (kindOf(node) !== 'subprocess' || node.data.process === undefined) {
       continue;
     }
-    const inner = findIssues(node.data.process);
+    const inner = levelIssues({ graph: node.data.process, owner: node });
     if (inner.length === 0) {
       continue;
     }
@@ -120,8 +121,15 @@ function subprocessIssues(flowNodes: readonly GraphNode[]): ProcessIssue[] {
   return issues;
 }
 
-/** Tudo o que impede o processo de fazer sentido ou de ser operado, na ordem: Início, blocos, pares e conexões. */
-export function findIssues(graph: Graph): readonly ProcessIssue[] {
+export interface LevelParams {
+  readonly graph: Graph;
+  /** Subprocesso dono do canvas; sem ele, o canvas é o principal. */
+  readonly owner?: GraphNode;
+}
+
+/** Problemas de um canvas: o principal ou o interno de um subprocesso, que lê as entradas declaradas pelo dono. */
+export function levelIssues(params: LevelParams): ProcessIssue[] {
+  const { graph, owner } = params;
   const flowNodes = graph.nodes.filter((node) => kindOf(node) !== 'annotation');
   const starts = flowNodes.filter((node) => kindOf(node) === 'start');
 
@@ -135,5 +143,14 @@ export function findIssues(graph: Graph): readonly ProcessIssue[] {
   issues.push(...subprocessIssues(flowNodes));
   issues.push(...pairIssues(graph));
   issues.push(...edgeIssues(graph));
+  issues.push(...dataIssues({ graph, owner }));
   return issues;
+}
+
+/**
+ * Tudo o que impede o processo de fazer sentido ou de ser operado, na ordem: Início, blocos, pares, conexões e os
+ * dados que passam de um bloco a outro.
+ */
+export function findIssues(graph: Graph): readonly ProcessIssue[] {
+  return levelIssues({ graph });
 }

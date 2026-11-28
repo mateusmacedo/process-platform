@@ -85,16 +85,19 @@ export function useBoard(params: UseBoardParams): BoardState {
       refuse(refusal);
       return;
     }
-    setHistory((current) =>
-      applyChange({
+    setHistory((current) => {
+      const next = applyChange({
         history: current,
         next: change.update(current.present),
         key,
         log: change.log ?? true,
         at: new Date().toISOString(),
         rules,
-      }),
-    );
+      });
+      return change.fresh && next !== current
+        ? startHistory(next.present)
+        : next;
+    });
   }
 
   function commitLanes(change: LanesOnlyChange) {

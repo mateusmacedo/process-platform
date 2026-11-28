@@ -1,7 +1,9 @@
 import type { Way } from './engine-kinds';
 import { type Place, placeIn } from './engine-places';
-import { type ExitKey, exitKey, type ProcessPlan } from './plan';
+import type { ExpressionEngine } from './expression';
+import { type ExitKey, exitKey, type ProcessPlan, type StepRef } from './plan';
 import type { ProcessRun, RunEvent, RunOutcome, RunToken } from './run';
+import { type RunData, type StepData, withStepData } from './run-data';
 
 /** Desfecho do caminho que termina sem chegar a um Fim. */
 const DEAD_END_OUTCOME: RunOutcome = {
@@ -26,16 +28,21 @@ export interface Flow {
   readonly outcome: RunOutcome;
   /** Etapas a que uma ficha acabou de chegar e que ainda não foram tratadas, na ordem de chegada. */
   readonly arrivals: readonly Place[];
+  /** O que cada etapa produziu até aqui, para as seguintes usarem. */
+  readonly data: RunData;
+  /** Linguagem das condições e dos mapeamentos; sem ela, nenhuma regra é calculada e as decisões ficam manuais. */
+  readonly expressions?: ExpressionEngine;
 }
 
 export interface OpenFlowParams {
   readonly plan: ProcessPlan;
   readonly run: ProcessRun;
   readonly at: string;
+  readonly expressions?: ExpressionEngine;
 }
 
 export function openFlow(params: OpenFlowParams): Flow {
-  const { plan, run, at } = params;
+  const { plan, run, at, expressions } = params;
   return {
     plan,
     at,
@@ -45,6 +52,23 @@ export function openFlow(params: OpenFlowParams): Flow {
     takenExits: run.takenExits,
     outcome: DEAD_END_OUTCOME,
     arrivals: [],
+    data: run.data ?? {},
+    expressions,
+  };
+}
+
+export interface KeepParams {
+  readonly flow: Flow;
+  readonly stepRef: StepRef;
+  readonly stepData: StepData;
+}
+
+/** Guarda o que a etapa produziu, no lugar do que ela tinha deixado numa passagem anterior. */
+export function keep(params: KeepParams): Flow {
+  const { flow, stepRef, stepData } = params;
+  return {
+    ...flow,
+    data: withStepData({ data: flow.data, stepRef, stepData }),
   };
 }
 

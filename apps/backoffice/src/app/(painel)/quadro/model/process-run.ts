@@ -1,3 +1,4 @@
+import { celExpressions } from '@/shared/process/cel-expressions';
 import { advance, type RunAction, startRun } from '@/shared/process/engine';
 import type { RunResult } from '@/shared/process/engine-result';
 import type { ProcessPlan } from '@/shared/process/plan';
@@ -86,7 +87,15 @@ export function startProcess(params: StartProcessParams): ProcessChange {
     return refusedChange(ALREADY_RUNNING);
   }
   const { definitionId, version, name, plan } = process;
-  const result = startRun({ definitionId, version, name, plan, at, by });
+  const result = startRun({
+    definitionId,
+    version,
+    name,
+    plan,
+    at,
+    by,
+    expressions: celExpressions,
+  });
   return withRunResult({
     board: keepProcess({ board, process }),
     cardId,
@@ -147,7 +156,14 @@ export function advanceProcess(params: AdvanceProcessParams): ProcessChange {
     return found;
   }
   const { run, plan } = found;
-  const result = advance({ plan, run, action, at, by });
+  const result = advance({
+    plan,
+    run,
+    action,
+    at,
+    by,
+    expressions: celExpressions,
+  });
   return withRunResult({ board, cardId, result });
 }
 

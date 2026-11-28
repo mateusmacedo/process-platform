@@ -42,6 +42,7 @@ src/
 - O menu é hierárquico: a rota filha de outra entra em `nav.ts` como filho do grupo do pai, e não como link solto. Se o pai ainda é um link, ele vira o grupo, e a rota dele passa a ser o primeiro filho.
 - A dependência aponta para dentro: `app` depende de `layout` e `shared`, que não dependem de `app`.
 - `quadro` e `processos` não se importam, em nenhum sentido, e o React Flow (`@xyflow/react`) só entra em `src/app/(painel)/processos`. O que os dois dividem mora em `src/shared/process` e `src/shared/board`. O diagrama da execução de um card mora em `/processos/execucao` por causa disso (ADRs [0016](../../docs/adr/0016-react-flow-no-editor-de-processos.md) e [0017](../../docs/adr/0017-diagrama-da-execucao-em-processos-execucao.md)).
+- As expressões (condição de um ramo, valor inicial de um campo, entradas e saídas de um subprocesso) passam pela porta `ExpressionEngine` (`src/shared/process/expression.ts`). A biblioteca do CEL (`@bufbuild/cel`) só entra em `src/shared/process/cel-expressions.ts`, e as regras do dialeto estão no [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md).
 
 ## Autorização, sessão e erros
 

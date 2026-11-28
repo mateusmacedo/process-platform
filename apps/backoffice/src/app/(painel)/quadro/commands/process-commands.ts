@@ -4,14 +4,18 @@ import {
   removeProcess,
   startProcess,
 } from '../model/process-run';
-import { delegateStep } from '../model/step-delegation';
+import { delegateStep, resolveDelegatedStep } from '../model/step-delegation';
 import { attemptChange } from './attempt-change';
 import { nextCardId } from './card-commands';
 import type { CommandContext } from './command-context';
 
 export type ProcessCommands = Pick<
   BoardCommands,
-  'startProcess' | 'advanceProcess' | 'removeProcess' | 'delegateStep'
+  | 'startProcess'
+  | 'advanceProcess'
+  | 'removeProcess'
+  | 'delegateStep'
+  | 'resolveDelegatedStep'
 >;
 
 /** Comandos do processo do card: iniciar, agir numa etapa, tirar a execução encerrada e entregar a etapa a um filho. */
@@ -31,6 +35,14 @@ export function processCommands(context: CommandContext): ProcessCommands {
       return attemptChange({
         context,
         change: (current) => advanceProcess({ board: current, ...change, at }),
+      });
+    },
+    resolveDelegatedStep: (change) => {
+      const at = new Date().toISOString();
+      return attemptChange({
+        context,
+        change: (current) =>
+          resolveDelegatedStep({ board: current, ...change, at }),
       });
     },
     removeProcess: (cardId) =>

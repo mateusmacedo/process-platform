@@ -12,6 +12,7 @@ import {
 import type { Lane } from '../model/document';
 import { CHANNELS, isChannel, OUTCOMES } from '../model/fields';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
+import { AutomaticField, KeyField } from './data-fields';
 import { EVENT_FIELDS, EventField } from './event-fields';
 import {
   Choice,
@@ -24,14 +25,16 @@ import type { PanelCommands } from './panel-commands';
 import { OptionalDuration } from './time-inputs';
 
 /**
- * Campos que o painel desenha à parte: os ramos no editor de ramos, os campos a preencher no editor deles e o canvas
- * interno pela navegação.
+ * Campos que o painel desenha à parte: os ramos no editor de ramos, os campos a preencher e as entradas e saídas de
+ * dados nos editores deles, e o canvas interno pela navegação.
  */
 const SEPARATE_FIELDS = new Set<BlockField>([
   'branches',
   'defaultBranchId',
   'process',
   'fields',
+  'dataInputs',
+  'dataOutputs',
 ]);
 
 /** Campos que são de fato texto: nomes de sistema, operação, destinatário, evento e objetivo. */
@@ -162,6 +165,10 @@ function FieldControl(props: Readonly<FieldProps>) {
       );
     case 'outcomeLabel':
       return <OutcomeLabelField {...props} />;
+    case 'key':
+      return <KeyField {...props} />;
+    case 'automatic':
+      return <AutomaticField {...props} />;
     default:
       return TEXT_FIELDS.has(field) || TEXTAREA_FIELDS.has(field) ? (
         <TextField {...props} />

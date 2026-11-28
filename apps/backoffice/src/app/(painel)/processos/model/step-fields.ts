@@ -7,6 +7,7 @@ import {
   isFilledText,
   isRecord,
   knownOption,
+  type UnknownRecord,
 } from '@/shared/process/stored-values';
 
 import type { Graph, GraphEdge, GraphNode } from './blocks';
@@ -39,6 +40,20 @@ export function stepFieldName(params: StepFieldNameParams): string {
   return field.label.trim() || `${FIELD_PREFIX} ${position}`;
 }
 
+/** Chave e valor inicial como estão no rascunho, mesmo ainda errados: é a validação que os aponta. */
+function optionalData(
+  value: UnknownRecord,
+): Pick<StepField, 'key' | 'initial'> {
+  const data: { key?: string; initial?: string } = {};
+  if (typeof value.key === 'string' && value.key !== '') {
+    data.key = value.key;
+  }
+  if (typeof value.initial === 'string' && value.initial !== '') {
+    data.initial = value.initial;
+  }
+  return data;
+}
+
 function textsOf(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
@@ -64,6 +79,7 @@ function toStepField(value: unknown): StepField | null {
     label: value.label,
     type,
     required: value.required === true,
+    ...optionalData(value),
   };
   return type === 'choice'
     ? { ...field, options: textsOf(value.options) }
@@ -149,12 +165,19 @@ interface PatchedFieldParams {
 /** Só a lista de opções tem opções: trocar o tipo cria a lista vazia ou tira as opções que sobraram. */
 function patchedField({ field, patch }: PatchedFieldParams): StepField {
   const changed = { ...field, ...patch };
-  const base: StepField = {
+  let base: StepField = {
     id: field.id,
     label: changed.label,
     type: changed.type,
     required: changed.required,
   };
+  // NOTE: a chave e o valor inicial apagados saem do campo, em vez de ficarem como texto vazio.
+  if (changed.key) {
+    base = { ...base, key: changed.key };
+  }
+  if (changed.initial) {
+    base = { ...base, initial: changed.initial };
+  }
   return changed.type === 'choice'
     ? { ...base, options: changed.options ?? [] }
     : base;

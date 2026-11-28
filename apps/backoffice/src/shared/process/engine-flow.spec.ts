@@ -60,6 +60,7 @@ describe('openFlow', () => {
       takenExits: [],
       outcome: DEAD_END,
       arrivals: [],
+      data: {},
     });
     expect(flow.tokens).toBe(run.tokens);
   });

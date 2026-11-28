@@ -1,3 +1,4 @@
+import { isDataKey } from '@/shared/process/data-keys';
 import { parseFields, type StepField } from '@/shared/process/fields';
 import type {
   ExitMeaning,
@@ -5,12 +6,14 @@ import type {
   PlanDuration,
   PlanEvent,
   PlanExit,
+  PlanMapping,
   PlanStep,
   ProcessPlan,
 } from '@/shared/process/plan';
 import {
   type BlockKind,
   blockName,
+  type DataMapping,
   type Duration,
   type Graph,
   type GraphNode,
@@ -20,6 +23,7 @@ import {
 } from './blocks';
 import { sourceHandleOf } from './connections';
 import { type BlockField, FIELD_LABEL } from './conversion';
+import { fieldKeys, stepKeys } from './data-catalog';
 import type { Lane, ProcessDocument } from './document';
 import {
   channelLabel,
@@ -89,7 +93,31 @@ function detailsOf(sources: readonly DetailSource[]): PlanDetail[] | undefined {
  * que a validação aponta (sem nome, lista sem opções) fica de fora, para o roteiro só levar o que dá para preencher.
  */
 function fieldsOf(node: GraphNode): readonly StepField[] | undefined {
-  return parseFields(node.data.fields);
+  const drawn = node.data.fields ?? [];
+  const keys = fieldKeys(drawn);
+  const keyed: StepField[] = [];
+  for (const field of drawn) {
+    // NOTE: todo campo vai para o roteiro com a chave já resolvida, a escrita ou a sugerida pelo nome.
+    keyed.push({ ...field, key: keys.get(field.id) });
+  }
+  return parseFields(keyed);
+}
+
+/** Entradas ou saídas de dados como o roteiro as guarda: só as de chave válida e expressão escrita. */
+function mappingsOf(
+  mappings: readonly DataMapping[] | undefined,
+): readonly PlanMapping[] | undefined {
+  const kept: PlanMapping[] = [];
+  const keys = new Set<string>();
+  for (const mapping of mappings ?? []) {
+    const key = mapping.key.trim();
+    const expression = mapping.expression.trim();
+    if (isDataKey(key) && expression !== '' && !keys.has(key)) {
+      keys.add(key);
+      kept.push({ key, expression });
+    }
+  }
+  return kept.length > 0 ? kept : undefined;
 }
 
 const TRIGGER_TEXT: Readonly<Record<StartTrigger, string>> = {
@@ -148,6 +176,7 @@ function automatedTaskData({ node }: LevelNode): KindData {
       { field: 'inputs', value: data.inputs },
       { field: 'outputs', value: data.outputs },
     ]),
+    fields: fieldsOf(node),
   };
 }
 
@@ -160,6 +189,7 @@ function messageData({ node }: LevelNode): KindData {
       { field: 'channel', value: channel },
       { field: 'content', value: data.content },
     ]),
+    fields: fieldsOf(node),
   };
 }
 
@@ -184,7 +214,10 @@ function timerData({ node }: LevelNode): KindData {
 function choiceData({ node }: LevelNode): KindData {
   const { branches = [], defaultBranchId } = node.data;
   const isBranch = branches.some((branch) => branch.id === defaultBranchId);
-  return { defaultExitId: isBranch ? defaultBranchId : undefined };
+  return {
+    defaultExitId: isBranch ? defaultBranchId : undefined,
+    automatic: node.data.automatic === true ? true : undefined,
+  };
 }
 
 function subprocessData({ level, node }: LevelNode): KindData {
@@ -199,6 +232,8 @@ function subprocessData({ level, node }: LevelNode): KindData {
     inner: data.process
       ? compileLevel({ graph: data.process, lanes: level.lanes })
       : undefined,
+    dataInputs: mappingsOf(data.dataInputs),
+    dataOutputs: mappingsOf(data.dataOutputs),
   };
 }
 
@@ -318,15 +353,18 @@ function eventsOf({ level, node }: LevelNode): PlanEvent[] | undefined {
 
 interface StepSource extends LevelNode {
   readonly kind: StepBlockKind;
+  /** Chave do bloco nas expressões; o tipo que não produz dado não tem. */
+  readonly key: string | undefined;
 }
 
-function toStep({ level, node, kind }: StepSource): PlanStep {
+function toStep({ level, node, kind, key }: StepSource): PlanStep {
   const { data } = node;
   const lane = level.lanes.find((candidate) => candidate.id === data.laneId);
   return {
     id: node.id,
     kind,
     label: blockName(node),
+    key,
     description: filledText(data.description),
     role: filledText(data.role) ?? filledText(lane?.name),
     exits: exitsOf({ level, node }),
@@ -342,11 +380,12 @@ function compileLevel(level: Level): ProcessPlan | undefined {
   if (!start) {
     return undefined;
   }
+  const keys = stepKeys(level.graph);
   const steps: PlanStep[] = [];
   for (const node of nodes) {
     const kind = kindOf(node);
     if (isStepKind(kind)) {
-      steps.push(toStep({ level, node, kind }));
+      steps.push(toStep({ level, node, kind, key: keys.get(node.id) }));
     }
   }
   return { startId: start.id, steps };

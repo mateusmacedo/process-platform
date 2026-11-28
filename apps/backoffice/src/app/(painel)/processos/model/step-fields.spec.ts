@@ -259,3 +259,69 @@ describe('removeStepField', () => {
     );
   });
 });
+
+describe('chave e valor inicial do campo', () => {
+  const keyed: StepField = {
+    id: 'f1',
+    label: 'Total',
+    type: 'number',
+    required: false,
+    key: 'soma',
+    initial: 'etapas.pedido.valor * 2',
+  };
+
+  function fieldsAfter(patch: Partial<Omit<StepField, 'id'>>) {
+    const local: Graph = {
+      nodes: [block({ id: 'a', type: 'task', data: { fields: [keyed] } })],
+      edges: [],
+    };
+    const result = updateStepField({
+      graph: local,
+      nodeId: 'a',
+      fieldId: 'f1',
+      patch,
+    });
+    return result.nodes[0]?.data.fields;
+  }
+
+  it('lê do rascunho a chave e o valor inicial, mesmo os que a validação ainda vai apontar', () => {
+    const fields = readStepFields([
+      keyed,
+      {
+        id: 'f2',
+        label: 'Outro',
+        type: 'text',
+        key: 'Não Serve',
+        initial: 'x +',
+      },
+      { id: 'f3', label: 'Sem nada', type: 'text', key: '', initial: 7 },
+    ]);
+
+    expect(fields).toEqual([
+      keyed,
+      {
+        id: 'f2',
+        label: 'Outro',
+        type: 'text',
+        required: false,
+        key: 'Não Serve',
+        initial: 'x +',
+      },
+      { id: 'f3', label: 'Sem nada', type: 'text', required: false },
+    ]);
+  });
+
+  it('mantém a chave e o valor inicial ao mudar outra coisa do campo', () => {
+    expect(fieldsAfter({ label: 'Soma' })).toEqual([
+      { ...keyed, label: 'Soma' },
+    ]);
+  });
+
+  it('tira do campo a chave e o valor inicial apagados', () => {
+    const fields = fieldsAfter({ key: '', initial: '' });
+
+    expect(fields).toEqual([
+      { id: 'f1', label: 'Total', type: 'number', required: false },
+    ]);
+  });
+});

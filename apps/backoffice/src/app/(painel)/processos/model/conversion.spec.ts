@@ -37,9 +37,10 @@ const withFields: Graph = {
 };
 
 describe('campos de cada tipo', () => {
-  it('dá à Aprovação papel, instruções, prazo, descrição e campos a preencher', () => {
+  it('dá à Aprovação descrição, chave, papel, instruções, prazo e campos a preencher', () => {
     expect(FIELDS_BY_KIND.approval).toEqual([
       'description',
+      'key',
       'role',
       'instructions',
       'dueIn',
@@ -74,7 +75,7 @@ describe('conversionReport', () => {
     expect(report.lostEdgeIds).toEqual(['start-out-step']);
   });
 
-  it('mantém os campos a preencher na Tarefa humana e avisa a perda na automatizada', () => {
+  it('mantém os campos na Tarefa humana e na automatizada, e avisa a perda no tipo que não os tem', () => {
     const toHuman = conversionReport({
       graph: withFields,
       nodeId: 'step',
@@ -85,9 +86,15 @@ describe('conversionReport', () => {
       nodeId: 'step',
       to: 'automated-task',
     });
+    const toStart = conversionReport({
+      graph: withFields,
+      nodeId: 'step',
+      to: 'start',
+    });
 
     expect(toHuman.lostFields).toEqual([]);
-    expect(toAutomated.lostFields).toEqual(['Campos a preencher']);
+    expect(toAutomated.lostFields).toEqual([]);
+    expect(toStart.lostFields).toEqual(['Campos a preencher']);
   });
 
   it('usa o nome que o campo tem no tipo de origem', () => {
@@ -169,10 +176,22 @@ describe('convertBlock', () => {
     const result = convertBlock({
       graph: withFields,
       nodeId: 'step',
-      to: 'automated-task',
+      to: 'start',
     });
 
     expect(result.nodes[0]?.data.fields).toBeUndefined();
+  });
+
+  it('leva os campos para a Tarefa automatizada, onde passam a ser os campos do resultado', () => {
+    const result = convertBlock({
+      graph: withFields,
+      nodeId: 'step',
+      to: 'automated-task',
+    });
+
+    expect(result.nodes[0]?.data.fields).toEqual(
+      withFields.nodes[0]?.data.fields,
+    );
   });
 
   it('devolve o mesmo grafo quando o tipo não muda', () => {

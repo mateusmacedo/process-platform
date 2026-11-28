@@ -1,3 +1,4 @@
+import { celExpressions } from '@/shared/process/cel-expressions';
 import { advance } from '@/shared/process/engine';
 import { activeSteps } from '@/shared/process/engine-active';
 import type { ProcessRun } from '@/shared/process/run';
@@ -66,6 +67,7 @@ function completedRun(params: StepCompletion): ProcessRun | undefined {
       note: `Concluída pelo card filho ${child.title}.`,
     },
     at,
+    expressions: celExpressions,
   });
   return result.ok ? result.run : undefined;
 }

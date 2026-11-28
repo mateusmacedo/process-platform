@@ -12,6 +12,11 @@ export interface BoardChange {
    * ausente. Só a troca do quadro inteiro dispensa.
    */
   readonly rules?: boolean;
+  /**
+   * Recomeça o desfazer depois da mudança. WHY: a relação entre quadros também é gravada no outro quadro, e desfazer
+   * só a ponta deste deixaria a outra sozinha.
+   */
+  readonly fresh?: boolean;
 }
 
 /** Mudança que só mexe nas colunas e nos cards delas. */

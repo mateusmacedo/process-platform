@@ -66,6 +66,14 @@ export type EndOutcome =
   | 'expired'
   | 'other';
 
+/** Um dado calculado por uma expressão: a entrada ou a saída de um subprocesso. */
+export interface DataMapping {
+  readonly id: string;
+  /** Nome do dado nas expressões. */
+  readonly key: string;
+  readonly expression: string;
+}
+
 /** Grafo interno de um subprocesso, salvo dentro do próprio bloco. */
 export type InnerProcess = {
   readonly nodes: readonly GraphNode[];
@@ -114,6 +122,14 @@ export type BlockData = {
   readonly outcomeLabel?: string;
   /** Campos que a pessoa preenche ao resolver a etapa. */
   readonly fields?: readonly StepField[];
+  /** Nome do bloco nas expressões (`etapas.<chave>`); sem ele, vale o sugerido pelo título. */
+  readonly key?: string;
+  /** A decisão segue sozinha pelas condições dos ramos, em vez de esperar a escolha de uma pessoa. */
+  readonly automatic?: boolean;
+  /** Entradas do subprocesso, calculadas com os dados do canvas de fora quando ele começa. */
+  readonly dataInputs?: readonly DataMapping[];
+  /** Saídas do subprocesso, calculadas com os dados do canvas interno quando ele termina. */
+  readonly dataOutputs?: readonly DataMapping[];
 };
 
 /** Dados próprios da conexão; o rótulo de um ramo vem do ramo, não daqui. */
@@ -395,9 +411,16 @@ export function acceptsExceptions(kind: BlockKind): boolean {
   return hasRole(kind) || kind === 'automated-task' || kind === 'subprocess';
 }
 
+/** Atividades sem papel que também têm campos: a Etapa e as que registram um resultado ao concluir. */
+const STEP_FIELD_KINDS: readonly BlockKind[] = [
+  'task',
+  'automated-task',
+  'send-message',
+];
+
 /** Tipos de atividade em que a pessoa preenche campos ao resolver a etapa. */
 export function hasStepFields(kind: BlockKind): boolean {
-  return hasRole(kind) || kind === 'task';
+  return hasRole(kind) || STEP_FIELD_KINDS.includes(kind);
 }
 
 /** Par de cada tipo que referencia uma abertura: a sincronização aponta a abertura paralela; a junção, a inclusiva. */

@@ -2,13 +2,19 @@ import type { BoardCommands } from '../board-commands';
 import { duplicateCardTree } from '../model/card-tree-copy';
 import { convertChecklistItem } from '../model/checklist-convert';
 import { addBlocker, removeBlocker } from '../model/dependencies';
+import { addRelation, removeRelation } from '../model/relations';
 import { attemptChange } from './attempt-change';
 import { nextCardId } from './card-commands';
 import type { CommandContext } from './command-context';
 
 export type LinkCommands = Pick<
   BoardCommands,
-  'addBlocker' | 'removeBlocker' | 'convertChecklistItem' | 'duplicateCardTree'
+  | 'addBlocker'
+  | 'removeBlocker'
+  | 'addRelation'
+  | 'removeRelation'
+  | 'convertChecklistItem'
+  | 'duplicateCardTree'
 >;
 
 /** Comandos que ligam cards: dependência entre eles, item de checklist que vira filho e cópia do card com os filhos. */
@@ -24,6 +30,22 @@ export function linkCommands(context: CommandContext): LinkCommands {
     removeBlocker: (change) =>
       commit({
         update: (current) => removeBlocker({ board: current, ...change }),
+      }),
+    addRelation: (change) =>
+      commit({
+        fresh: true,
+        update: (current) => ({
+          ...current,
+          lanes: addRelation({ lanes: current.lanes, ...change }),
+        }),
+      }),
+    removeRelation: (change) =>
+      commit({
+        fresh: true,
+        update: (current) => ({
+          ...current,
+          lanes: removeRelation({ lanes: current.lanes, ...change }),
+        }),
       }),
     convertChecklistItem: (change) => {
       const newId = nextCardId(board);

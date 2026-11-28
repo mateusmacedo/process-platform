@@ -1,0 +1,66 @@
+import { CFormInput } from '@coreui/react';
+import { useId } from 'react';
+
+import type { ProcessIssue } from '../model/issues';
+
+export interface ItemIssueParams {
+  readonly issues: readonly ProcessIssue[];
+  /** Códigos dos problemas que interessam, como `rule-condition`. */
+  readonly codes: readonly string[];
+  readonly nodeId: string;
+  /** Item do bloco: o campo, o ramo, a entrada ou a saída. */
+  readonly itemId: string;
+}
+
+/** O primeiro problema de um item do bloco entre os códigos dados. */
+export function itemIssue(params: ItemIssueParams): ProcessIssue | undefined {
+  const { issues, codes, nodeId, itemId } = params;
+  const keys = codes.map((code) => `${code}:${nodeId}:${itemId}`);
+  return issues.find((issue) => keys.includes(issue.key));
+}
+
+export interface ExpressionInputProps {
+  /** Nome do campo para leitor de tela. */
+  readonly name: string;
+  readonly value: string;
+  readonly placeholder?: string;
+  readonly issue?: ProcessIssue;
+  readonly onChange: (value: string) => void;
+}
+
+/** Campo de uma expressão, com o problema dela logo abaixo: o erro em vermelho e o aviso em texto comum. */
+export function ExpressionInput({
+  name,
+  value,
+  placeholder,
+  issue,
+  onChange,
+}: Readonly<ExpressionInputProps>) {
+  const noteId = useId();
+  const failed = issue?.severity === 'error';
+  return (
+    <div className="mt-1">
+      <CFormInput
+        size="sm"
+        className="font-monospace"
+        aria-label={name}
+        aria-describedby={issue ? noteId : undefined}
+        placeholder={placeholder}
+        invalid={failed}
+        aria-invalid={failed ? true : undefined}
+        spellCheck={false}
+        autoCapitalize="none"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {issue ? (
+        <div
+          id={noteId}
+          className={failed ? 'invalid-feedback d-block' : 'form-text'}
+        >
+          {issue.message}
+        </div>
+      ) : null}
+    </div>
+  );
+}

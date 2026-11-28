@@ -6,9 +6,11 @@ import {
   createEditCommands,
 } from './edit-commands';
 import { createEditorDocument } from './editor-document';
+import { createMappingCommands } from './mapping-commands';
 import type { Graph } from './model/blocks';
 import { type Lane, laneIssues } from './model/document';
-import { findIssues } from './model/validation';
+import { ownerAt } from './model/subprocess';
+import { levelIssues } from './model/validation';
 import { createStepFieldCommands } from './step-field-commands';
 import { createStructureCommands } from './structure-commands';
 import { useConnectionCommands } from './use-connection-commands';
@@ -31,17 +33,26 @@ export function useProcessEditor(params: UseProcessEditorParams) {
     createEditorDocument({ graph: params.initial, lanes: params.lanes }),
   );
   const clipboard: ClipboardRef = useRef(null);
-  const { graph, change, changeDocument, path, lanes } = history;
+  const { document, graph, change, changeDocument, path, lanes } = history;
   const atRoot = path.length === 0;
+  /** Subprocesso dono do canvas aberto: as expressões de dentro leem as entradas que ele declara. */
+  const owner = useMemo(
+    () => ownerAt({ root: document.graph, path }),
+    [document, path],
+  );
   // NOTE: as raias são do processo principal; os subprocessos não têm raias próprias.
   const issues = useMemo(
-    () => [...(atRoot ? laneIssues(lanes) : []), ...findIssues(graph)],
-    [atRoot, lanes, graph],
+    () => [
+      ...(atRoot ? laneIssues(lanes) : []),
+      ...levelIssues({ graph, owner }),
+    ],
+    [atRoot, lanes, graph, owner],
   );
   const connections = useConnectionCommands({ graph, change, createId });
   const commands = createEditCommands({ change, createId, graph, clipboard });
   const branches = createBranchCommands({ change, createId });
   const stepFields = createStepFieldCommands({ change, createId });
+  const mappings = createMappingCommands({ change, createId });
   const structure = createStructureCommands({
     change,
     changeDocument,
@@ -56,7 +67,9 @@ export function useProcessEditor(params: UseProcessEditorParams) {
     ...commands,
     ...branches,
     ...stepFields,
+    ...mappings,
     ...structure,
+    owner,
   };
 }
 

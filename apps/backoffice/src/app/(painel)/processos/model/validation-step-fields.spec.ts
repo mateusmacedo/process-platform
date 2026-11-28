@@ -152,7 +152,7 @@ describe('findIssues nos campos a preencher', () => {
 
   it('ignora campos que sobraram num tipo de bloco sem campos a preencher', () => {
     const fields: StepField[] = [{ ...amount, label: '' }];
-    const graph = stepGraph({ type: 'automated-task', fields });
+    const graph = stepGraph({ type: 'timer', fields });
 
     const keys = findIssues(graph).map((issue) => issue.key);
 

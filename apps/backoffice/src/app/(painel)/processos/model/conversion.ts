@@ -19,28 +19,59 @@ export const FIELDS_BY_KIND: Readonly<
   Record<BlockKind, readonly BlockField[]>
 > = {
   start: ['trigger', 'schedule', 'triggerMessage'],
-  task: ['description', 'fields'],
+  task: ['description', 'key', 'fields'],
   'human-task': [
     'description',
+    'key',
     'role',
     'instructions',
     'expectedResult',
     'dueIn',
     'fields',
   ],
-  approval: ['description', 'role', 'instructions', 'dueIn', 'fields'],
-  'automated-task': ['description', 'system', 'operation', 'inputs', 'outputs'],
-  'send-message': ['description', 'recipient', 'channel', 'content'],
-  'wait-event': ['description', 'eventName', 'deadline'],
+  approval: ['description', 'key', 'role', 'instructions', 'dueIn', 'fields'],
+  'automated-task': [
+    'description',
+    'key',
+    'system',
+    'operation',
+    'inputs',
+    'outputs',
+    'fields',
+  ],
+  'send-message': [
+    'description',
+    'key',
+    'recipient',
+    'channel',
+    'content',
+    'fields',
+  ],
+  'wait-event': ['description', 'key', 'eventName', 'deadline'],
   timer: ['description', 'timerMode', 'duration', 'until'],
-  decision: ['description', 'branches', 'defaultBranchId'],
+  decision: ['description', 'key', 'automatic', 'branches', 'defaultBranchId'],
   merge: ['description'],
-  'inclusive-split': ['description', 'branches', 'defaultBranchId'],
+  'inclusive-split': [
+    'description',
+    'key',
+    'automatic',
+    'branches',
+    'defaultBranchId',
+  ],
   'inclusive-join': ['description', 'pairId'],
   'parallel-split': ['description', 'branches'],
   'parallel-join': ['description', 'pairId'],
   exception: ['exceptionTrigger', 'timeout', 'interrupting'],
-  subprocess: ['description', 'goal', 'inputs', 'outputs', 'process'],
+  subprocess: [
+    'description',
+    'key',
+    'goal',
+    'inputs',
+    'outputs',
+    'dataInputs',
+    'dataOutputs',
+    'process',
+  ],
   end: ['outcome', 'outcomeLabel'],
   annotation: [],
 };
@@ -77,6 +108,10 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   outcome: 'Desfecho',
   outcomeLabel: 'Nome do desfecho',
   fields: 'Campos a preencher',
+  key: 'Chave nas expressões',
+  automatic: 'Decidir sozinho pelas condições',
+  dataInputs: 'Dados de entrada',
+  dataOutputs: 'Dados de saída',
 };
 
 /** Nome que o campo ganha num tipo específico, quando o nome geral não descreve o papel dele ali. */
@@ -84,6 +119,8 @@ const KIND_FIELD_LABEL: Readonly<
   Partial<Record<BlockKind, Partial<Record<BlockField, string>>>>
 > = {
   approval: { role: 'Papel aprovador' },
+  'automated-task': { fields: 'Campos do resultado' },
+  'send-message': { fields: 'Campos do resultado' },
 };
 
 export interface FieldLabelParams {

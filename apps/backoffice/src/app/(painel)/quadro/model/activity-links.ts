@@ -1,5 +1,6 @@
 import type { BoardCard, CardActivity } from './board';
 import { checklistProgress } from './checklist';
+import { isSameTarget, relationText } from './relations';
 
 /** Cada card do quadro, pelo id, antes e depois da mudança. */
 export interface CardsPair {
@@ -47,6 +48,50 @@ export function blockerChanges(
     if (!after.includes(cardId)) {
       const blocker = titleIn({ cardId, titles });
       changes.push({ at, kind: 'blocker-removed', blocker });
+    }
+  }
+  return changes;
+}
+
+interface RelationChangesParams {
+  readonly before: BoardCard;
+  readonly after: BoardCard;
+  readonly at: string;
+}
+
+/** Relações com cards de outros quadros que entraram e que saíram do card, um registro por relação. */
+export function relationChanges(
+  params: RelationChangesParams,
+): readonly CardActivity[] {
+  const { at } = params;
+  const before = params.before.relations ?? [];
+  const after = params.after.relations ?? [];
+  if (before === after) {
+    return [];
+  }
+  const changes: CardActivity[] = [];
+  for (const relation of after) {
+    const isNew = !before.some((item) =>
+      isSameTarget({ relation: item, target: relation }),
+    );
+    if (isNew) {
+      changes.push({
+        at,
+        kind: 'relation-added',
+        relation: relationText(relation),
+      });
+    }
+  }
+  for (const relation of before) {
+    const isGone = !after.some((item) =>
+      isSameTarget({ relation: item, target: relation }),
+    );
+    if (isGone) {
+      changes.push({
+        at,
+        kind: 'relation-removed',
+        relation: relationText(relation),
+      });
     }
   }
   return changes;

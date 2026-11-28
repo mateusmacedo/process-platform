@@ -1,4 +1,5 @@
 import type { BlockData, Branch } from '../model/blocks';
+import type { MappingList, MappingPatch } from '../model/data-mappings';
 import type { ProcessIssue } from '../model/issues';
 import type { StepFieldPatch } from '../model/step-fields';
 import type {
@@ -46,6 +47,20 @@ export interface RemoveStepFieldChange {
   readonly fieldId: string;
 }
 
+export interface AddMappingChange {
+  readonly nodeId: string;
+  readonly list: MappingList;
+}
+
+export interface UpdateMappingChange extends AddMappingChange {
+  readonly mappingId: string;
+  readonly patch: MappingPatch;
+}
+
+export interface RemoveMappingChange extends AddMappingChange {
+  readonly mappingId: string;
+}
+
 export interface UpdateEdgeLabelChange {
   readonly edgeId: string;
   readonly label: string;
@@ -69,6 +84,10 @@ export interface PanelCommands {
   readonly addStepField: (nodeId: string) => void;
   readonly updateStepField: (change: UpdateStepFieldChange) => void;
   readonly removeStepField: (change: RemoveStepFieldChange) => void;
+  /** Entrada ou saída de dados nova no fim da lista do subprocesso. */
+  readonly addMapping: (change: AddMappingChange) => void;
+  readonly updateMapping: (change: UpdateMappingChange) => void;
+  readonly removeMapping: (change: RemoveMappingChange) => void;
   readonly updateEdgeLabel: (change: UpdateEdgeLabelChange) => void;
   readonly duplicateSelected: () => void;
   readonly deleteSelected: () => void;
@@ -80,6 +99,12 @@ export interface PanelCommands {
   /** Seleciona e enquadra o elemento do problema. */
   readonly focusIssue: (issue: ProcessIssue) => void;
 }
+
+/** A parte dos comandos que o editor de entradas e saídas de dados usa. */
+export type MappingCommands = Pick<
+  PanelCommands,
+  'addMapping' | 'updateMapping' | 'removeMapping'
+>;
 
 /** A parte dos comandos que o editor de campos a preencher usa. */
 export type StepFieldCommands = Pick<

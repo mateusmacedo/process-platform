@@ -7,8 +7,10 @@ import type {
   BoardProcess,
   BoardRules,
   CardAttachment,
+  CardRelation,
 } from './model/board';
 import type { CardPatch } from './model/cards';
+import type { RelationTarget } from './model/relations';
 
 export interface SetLanesChange {
   readonly lanes: readonly BoardLane[];
@@ -167,6 +169,16 @@ export interface BlockerChange {
   readonly blockerId: string;
 }
 
+export interface AddRelationChange {
+  readonly cardId: string;
+  readonly relation: CardRelation;
+}
+
+export interface RemoveRelationChange {
+  readonly cardId: string;
+  readonly target: RelationTarget;
+}
+
 /** O que as telas do quadro pedem; cada comando vira um passo do desfazer e um registro no histórico do card. */
 export interface BoardCommands {
   /** Fecha o passo atual: o próximo registro vira um passo novo. */
@@ -229,6 +241,13 @@ export interface BoardCommands {
   readonly removeProcess: (cardId: string) => void;
   /** Entrega a etapa a um card filho novo. Devolve o id dele, ou `undefined` quando o quadro recusou e avisou. */
   readonly delegateStep: (change: DelegateStepChange) => string | undefined;
+  /**
+   * Age, a partir do card filho, na etapa que ele executa; `cardId` é o do filho. A etapa resolvida leva o filho para
+   * a coluna de conclusão. Devolve o motivo da recusa, ou `undefined` quando aplicou.
+   */
+  readonly resolveDelegatedStep: (
+    change: AdvanceProcessChange,
+  ) => string | undefined;
 
   /**
    * Faz um card bloquear outro. Devolve o motivo da recusa (o próprio card, card fora das colunas, ciclo de
@@ -236,6 +255,9 @@ export interface BoardCommands {
    */
   readonly addBlocker: (change: BlockerChange) => string | undefined;
   readonly removeBlocker: (change: BlockerChange) => void;
+  /** Grava a ponta deste quadro de uma relação cuja outra ponta já foi gravada; o desfazer recomeça. */
+  readonly addRelation: (change: AddRelationChange) => void;
+  readonly removeRelation: (change: RemoveRelationChange) => void;
   /** O item do checklist vira card filho. Devolve o id dele, ou `undefined` quando o quadro recusou e avisou. */
   readonly convertChecklistItem: (
     change: ChecklistItemChange,

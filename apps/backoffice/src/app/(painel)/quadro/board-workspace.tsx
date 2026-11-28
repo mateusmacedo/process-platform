@@ -19,6 +19,7 @@ import {
   DEFAULT_BOARD_ID,
   validBoardName,
 } from './model/workspace';
+import { RelationsProvider, useRelatedBoards } from './relations-scope';
 import { useWorkspaceStore } from './store/use-workspace-store';
 import { readRequestedBoard, useBoardAddress } from './use-board-address';
 import { NEW_BOARD_LANES, useWorkspace } from './use-workspace';
@@ -44,6 +45,7 @@ export function BoardWorkspace({
     defaultContent: () =>
       createBoard({ lanes: sampleLanes, labels: sampleLabels }),
   });
+  const related = useRelatedBoards();
   const workspace = useWorkspace({
     store,
     readRequestedId: readRequestedBoard,
@@ -54,7 +56,17 @@ export function BoardWorkspace({
   const active = boards.find((board) => board.id === activeId);
   const isMainBoard = active?.id === DEFAULT_BOARD_ID;
 
-  useBoardAddress({ ready: loaded, boardId: activeId });
+  useBoardAddress({
+    ready: loaded,
+    boardId: activeId,
+    onRequested: (requested) => {
+      const known = boards.some((board) => board.id === requested);
+      if (known) {
+        commands.select(requested);
+      }
+      return known;
+    },
+  });
 
   if (phase.kind !== 'ready') {
     return (
@@ -94,21 +106,31 @@ export function BoardWorkspace({
       {/* NOTE: antes de ler a lista gravada, mostra o quadro principal, que já vem pronto do servidor; se o aberto for
           outro, a troca acontece no mesmo passo em que a lista é lida. */}
       {active ? (
-        <KanbanBoard
-          key={active.id}
-          initialLanes={isMainBoard ? sampleLanes : NEW_BOARD_LANES}
-          initialLabels={isMainBoard ? sampleLabels : undefined}
-          storageKey={boardStorageKey(active.id)}
-          store={store.board(active.id)}
-          canReset={isMainBoard}
-          author={author}
-          settings={{
-            name: active.name,
-            validateName: (name) =>
-              validBoardName({ boards, name, boardId: active.id }),
-            onRename: (name) => commands.rename({ boardId: active.id, name }),
+        <RelationsProvider
+          scope={{
+            boardId: active.id,
+            boardName: active.name,
+            otherBoards: boards.filter((board) => board.id !== active.id),
+            related,
           }}
-        />
+        >
+          <KanbanBoard
+            key={active.id}
+            boardId={active.id}
+            initialLanes={isMainBoard ? sampleLanes : NEW_BOARD_LANES}
+            initialLabels={isMainBoard ? sampleLabels : undefined}
+            storageKey={boardStorageKey(active.id)}
+            store={store.board(active.id)}
+            canReset={isMainBoard}
+            author={author}
+            settings={{
+              name: active.name,
+              validateName: (name) =>
+                validBoardName({ boards, name, boardId: active.id }),
+              onRename: (name) => commands.rename({ boardId: active.id, name }),
+            }}
+          />
+        </RelationsProvider>
       ) : null}
       <WorkspaceDialogs
         dialog={workspaceDialog.dialog}

@@ -76,5 +76,10 @@ export function runEventText(event: RunEvent): string {
       return detail ? `Processo cancelado. ${detail}.` : 'Processo cancelado.';
     case 'delegated':
       return `Etapa ${name} entregue a um card filho.`;
+    case 'rule':
+      // NOTE: o motor registra aqui o que uma regra não conseguiu fazer, já em frases completas.
+      return detail
+        ? `Regra da etapa ${name}. ${detail}`
+        : `Regra da etapa ${name}.`;
   }
 }

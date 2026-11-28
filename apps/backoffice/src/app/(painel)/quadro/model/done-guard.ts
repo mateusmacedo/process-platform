@@ -6,7 +6,9 @@ import {
   type BoardLane,
   type BoardRules,
 } from './board';
+import { delegatedStepOf, needsInput } from './delegated-step';
 import { doneLaneOf, enteredDone } from './done-lane';
+import { stepName } from './process-text';
 
 /** O card que entrou na coluna de conclusão, com o quadro e a coluna de depois da mudança. */
 interface Entry {
@@ -55,6 +57,17 @@ function blockersRefusal(entry: Entry): string | undefined {
   return `O card ${card.title} está bloqueado por ${titles}: conclua o que o bloqueia antes de levar o card para ${done.title}.`;
 }
 
+/** O card que executa uma etapa que ainda pede escolha ou campo obrigatório não é dado por concluído. */
+function stepRefusal(entry: Entry): string | undefined {
+  const { board, card, done } = entry;
+  const delegated = delegatedStepOf({ board, card });
+  if (delegated === undefined || !needsInput(delegated.active)) {
+    return undefined;
+  }
+  const step = stepName(delegated.active.step.label);
+  return `O card ${card.title} executa a etapa ${step} de ${delegated.owner.title}, que ainda pede dados: resolva a etapa no card antes de levá-lo para ${done.title}.`;
+}
+
 interface RuledEntry extends Entry {
   readonly rules: BoardRules;
 }
@@ -73,19 +86,21 @@ function entryRefusal(params: RuledEntry): string | undefined {
 }
 
 /**
- * Motivo, em uma frase para a tela, que faz o quadro recusar a mudança: algum card entrou na coluna de conclusão com
- * processo em andamento, com filho fora dela ou com bloqueador pendente, e a regra correspondente está ligada.
- * `undefined` quando a mudança pode seguir.
+ * Motivo, em uma frase para a tela, que faz o quadro recusar a mudança: algum card entrou na coluna de conclusão
+ * executando uma etapa que ainda pede dados ou, com a regra correspondente ligada, com processo em andamento, com
+ * filho fora dela ou com bloqueador pendente. `undefined` quando a mudança pode seguir.
  */
 export function doneRefusal(pair: BoardPair): string | undefined {
   const board = pair.after;
   const done = doneLaneOf(board);
-  const { rules } = board.config;
-  if (!done || !rules) {
+  if (!done) {
     return undefined;
   }
+  const { rules } = board.config;
   for (const card of enteredDone(pair)) {
-    const refusal = entryRefusal({ board, done, card, rules });
+    const entry = { board, done, card };
+    const byRules = rules ? entryRefusal({ ...entry, rules }) : undefined;
+    const refusal = stepRefusal(entry) ?? byRules;
     if (refusal) {
       return refusal;
     }

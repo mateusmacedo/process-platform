@@ -24,6 +24,8 @@ export interface KanbanBoardProps {
   readonly canReset?: boolean;
   /** Nome de quem comenta nos cards. */
   readonly author?: string;
+  /** Id do quadro, quando ele é um de vários: o card do endereço só vale se o endereço pedir este quadro. */
+  readonly boardId?: string;
 }
 
 /**
@@ -42,12 +44,14 @@ export function KanbanBoard({
   settings,
   canReset = true,
   author = 'Você',
+  boardId,
 }: Readonly<KanbanBoardProps>) {
   const screen = useBoardScreen({
     initialLanes,
     initialLabels,
     storageKey,
     store,
+    boardId,
   });
   const { feedback, storage } = screen;
 

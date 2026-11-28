@@ -18,6 +18,9 @@ function commandsMock() {
     addStepField: vi.fn(),
     updateStepField: vi.fn(),
     removeStepField: vi.fn(),
+    addMapping: vi.fn(),
+    updateMapping: vi.fn(),
+    removeMapping: vi.fn(),
     updateEdgeLabel: vi.fn(),
     duplicateSelected: vi.fn(),
     deleteSelected: vi.fn(),
@@ -461,7 +464,21 @@ describe('BlockProperties nos campos que dependem do modo', () => {
     },
   );
 
-  it('não oferece campos a preencher no bloco que ninguém resolve à mão', () => {
+  it('não oferece campos a preencher no bloco de passagem', () => {
+    renderBlock({
+      graph: {
+        nodes: [block({ id: 'wait', type: 'timer' })],
+        edges: [],
+      },
+      nodeId: 'wait',
+    });
+
+    expect(
+      screen.queryByRole('button', { name: 'Adicionar campo' }),
+    ).toBeNull();
+  });
+
+  it('oferece os campos do resultado na Tarefa automatizada', () => {
     renderBlock({
       graph: {
         nodes: [block({ id: 'bot', type: 'automated-task' })],
@@ -471,7 +488,10 @@ describe('BlockProperties nos campos que dependem do modo', () => {
     });
 
     expect(
-      screen.queryByRole('button', { name: 'Adicionar campo' }),
-    ).toBeNull();
+      screen.getByRole('group', { name: 'Campos do resultado' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Adicionar campo' }),
+    ).toBeTruthy();
   });
 });

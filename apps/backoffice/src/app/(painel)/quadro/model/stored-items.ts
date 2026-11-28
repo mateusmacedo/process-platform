@@ -14,6 +14,7 @@ import type {
 } from './board';
 import { DEFAULT_CONFIG, isValidKeyPrefix } from './config';
 import { isDateOnly } from './due';
+import { toRelations } from './relations';
 import { processCardData, toRules } from './stored-process';
 
 const LABEL_COLORS: readonly LabelColor[] = [
@@ -134,6 +135,7 @@ function optionalCardData(value: UnknownRecord): Partial<BoardCard> {
     comments: keepValid({ value: value.comments, parse: toComment }),
     attachments: keepValid({ value: value.attachments, parse: toAttachment }),
     ...processCardData(value),
+    relations: toRelations(value.relations),
   };
 }
 

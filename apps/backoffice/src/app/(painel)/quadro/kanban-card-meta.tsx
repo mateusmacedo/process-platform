@@ -1,4 +1,9 @@
-import { cilCheckAlt, cilCommentBubble, cilPaperclip } from '@coreui/icons';
+import {
+  cilCheckAlt,
+  cilCommentBubble,
+  cilLink,
+  cilPaperclip,
+} from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 
 import { BlockedBadge } from './blocked-badge';
@@ -59,6 +64,7 @@ export function KanbanCardMeta({
   const status = today ? dueStatus({ card, today }) : undefined;
   const comments = card.comments?.length ?? 0;
   const attachments = card.attachments?.length ?? 0;
+  const relations = card.relations?.length ?? 0;
   const hasMeta =
     blocked ||
     labels.length > 0 ||
@@ -67,6 +73,7 @@ export function KanbanCardMeta({
     childCount > 0 ||
     comments > 0 ||
     attachments > 0 ||
+    relations > 0 ||
     assignee !== undefined ||
     card.process !== undefined;
   if (!hasMeta) {
@@ -99,6 +106,12 @@ export function KanbanCardMeta({
         count={attachments}
         singular="anexo"
         plural="anexos"
+      />
+      <CountBadge
+        icon={cilLink}
+        count={relations}
+        singular="relação com outro quadro"
+        plural="relações com outros quadros"
       />
       {assignee ? <AssigneeBadge name={assignee} /> : null}
     </div>

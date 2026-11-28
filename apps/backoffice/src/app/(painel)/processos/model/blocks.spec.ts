@@ -101,7 +101,13 @@ describe('catálogo de blocos', () => {
     expect(acceptsExceptions('subprocess')).toBe(true);
     expect(hasStepFields('approval')).toBe(true);
     expect(hasStepFields('task')).toBe(true);
-    expect(hasStepFields('automated-task')).toBe(false);
+  });
+
+  it('dá campos do resultado às atividades que registram o que voltou, e não ao bloco de passagem', () => {
+    expect(hasStepFields('automated-task')).toBe(true);
+    expect(hasStepFields('send-message')).toBe(true);
+    expect(hasStepFields('timer')).toBe(false);
+    expect(hasStepFields('decision')).toBe(false);
   });
 
   it('usa o nome do tipo quando o título está vazio', () => {

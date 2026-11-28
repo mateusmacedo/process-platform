@@ -1,13 +1,26 @@
 import { CFormInput, CFormTextarea } from '@coreui/react';
 import { useId } from 'react';
 
-import { hasBranches, hasStepFields, kindOf, specOf } from '../model/blocks';
+import { isDataKey } from '@/shared/process/data-keys';
+
+import {
+  type GraphNode,
+  hasBranches,
+  hasStepFields,
+  kindOf,
+  specOf,
+} from '../model/blocks';
+import { hasDataKey, offeredSteps, upstreamIds } from '../model/data-catalog';
 import type { Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
+import { declaredInputs } from '../model/validation-data';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
+import { AvailableData } from './available-data';
 import { BlockActions } from './block-actions';
 import { BlockFields } from './block-fields';
-import { BranchEditor } from './branch-editor';
+import { BranchEditor, type RuleSupport } from './branch-editor';
+import type { DataPick } from './condition-builder';
+import { DataMappingsEditor } from './data-mappings-editor';
 import { IssueList } from './issue-list';
 import type { PanelCommands } from './panel-commands';
 import { SelectionActions } from './selection-actions';
@@ -19,11 +32,13 @@ export interface BlockPropertiesProps {
   readonly lanes: readonly Lane[];
   readonly issues: readonly ProcessIssue[];
   readonly commands: PanelCommands;
+  /** Subprocesso dono do canvas aberto; sem ele, o canvas é o do processo. */
+  readonly owner?: GraphNode;
 }
 
 /**
- * Propriedades do bloco selecionado: tipo, título, campos do tipo, campos a preencher, ramos, ações, problemas,
- * duplicar e excluir.
+ * Propriedades do bloco selecionado: tipo, título, campos do tipo, campos a preencher, entradas e saídas de dados,
+ * ramos, os dados que as expressões dele podem ler, ações, problemas, duplicar e excluir.
  */
 export function BlockProperties({
   node,
@@ -31,12 +46,64 @@ export function BlockProperties({
   lanes,
   issues,
   commands,
+  owner,
 }: Readonly<BlockPropertiesProps>) {
   const kind = kindOf(node);
   const spec = specOf(kind);
   const labelId = useId();
   const updateLabel = (label: string) =>
     commands.updateBlock({ nodeId: node.id, patch: { label } });
+  const upstream = upstreamIds({ graph, nodeId: node.id });
+  const available = offeredSteps(graph).filter((step) =>
+    upstream.has(step.nodeId),
+  );
+  const inputs = owner === undefined ? [] : [...declaredInputs(owner)];
+
+  /**
+   * Fixa as chaves que uma expressão passou a citar: a sugerida pelo nome vira a escrita, e renomear o bloco ou o
+   * campo depois não quebra a expressão.
+   */
+  function pinKeys(pick: DataPick) {
+    const picked = graph.nodes.find(
+      (candidate) => candidate.id === pick.nodeId,
+    );
+    if (picked === undefined) {
+      return;
+    }
+    if (!isDataKey(picked.data.key?.trim())) {
+      commands.updateBlock({
+        nodeId: picked.id,
+        patch: { key: pick.stepKey },
+      });
+    }
+    const field = picked.data.fields?.find(
+      (candidate) => candidate.id === pick.fieldId,
+    );
+    if (field !== undefined && !isDataKey(field.key?.trim())) {
+      commands.updateStepField({
+        nodeId: picked.id,
+        fieldId: field.id,
+        patch: { key: pick.dataKey },
+      });
+    }
+  }
+
+  function optionsOf(fieldId: string | undefined): readonly string[] {
+    for (const candidate of graph.nodes) {
+      const field = candidate.data.fields?.find((item) => item.id === fieldId);
+      if (field !== undefined) {
+        return (field.options ?? []).filter((option) => option.trim() !== '');
+      }
+    }
+    return [];
+  }
+
+  const rules: RuleSupport = {
+    steps: available,
+    optionsOf,
+    issues,
+    onPick: pinKeys,
+  };
 
   return (
     <>
@@ -68,10 +135,29 @@ export function BlockProperties({
         commands={commands}
       />
       {hasStepFields(kind) ? (
-        <StepFieldsEditor node={node} commands={commands} />
+        <StepFieldsEditor node={node} issues={issues} commands={commands} />
+      ) : null}
+      {kind === 'subprocess' ? (
+        <>
+          <DataMappingsEditor
+            node={node}
+            list="dataInputs"
+            issues={issues}
+            commands={commands}
+          />
+          <DataMappingsEditor
+            node={node}
+            list="dataOutputs"
+            issues={issues}
+            commands={commands}
+          />
+        </>
       ) : null}
       {hasBranches(kind) ? (
-        <BranchEditor node={node} commands={commands} />
+        <BranchEditor node={node} commands={commands} rules={rules} />
+      ) : null}
+      {hasDataKey(kind) ? (
+        <AvailableData steps={available} inputs={inputs} onPick={pinKeys} />
       ) : null}
       <BlockActions
         node={node}

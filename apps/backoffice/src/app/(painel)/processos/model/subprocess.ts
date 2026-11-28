@@ -36,6 +36,23 @@ export function graphAt(params: GraphAtParams): Graph | undefined {
   return current;
 }
 
+/**
+ * Subprocesso dono do canvas indicado pelo caminho; `undefined` no processo principal e quando o caminho não leva
+ * mais a um subprocesso.
+ */
+export function ownerAt(params: GraphAtParams): GraphNode | undefined {
+  const { root, path } = params;
+  const ownerId = path.at(-1);
+  if (ownerId === undefined) {
+    return undefined;
+  }
+  const parent = graphAt({ root, path: path.slice(0, -1) });
+  const owner = parent?.nodes.find((candidate) => candidate.id === ownerId);
+  return owner !== undefined && kindOf(owner) === 'subprocess'
+    ? owner
+    : undefined;
+}
+
 export interface Crumb {
   readonly nodeId: string;
   readonly name: string;

@@ -315,3 +315,85 @@ describe('parseOutcome', () => {
     expect(parseOutcome({ kind: 'sumiu', label: 'X' })).toBeUndefined();
   });
 });
+
+describe('parsePlan: dados entre etapas', () => {
+  function levelOf(steps: readonly unknown[]): ProcessPlan | null {
+    return parsePlan({ startId: 'a', steps });
+  }
+
+  const exits = [{ id: 'out', meaning: 'next' }];
+
+  it('lê a chave, a decisão automática e as entradas e saídas do subprocesso', () => {
+    const plan = levelOf([
+      {
+        id: 'a',
+        kind: 'subprocess',
+        label: 'Análise',
+        exits,
+        key: 'analise',
+        automatic: true,
+        dataInputs: [
+          { key: 'minimo', expression: ' etapas.pedido.valor / 100 ' },
+        ],
+        dataOutputs: [
+          {
+            key: 'passou',
+            expression: 'etapas.avaliar.nota >= entrada.minimo',
+          },
+        ],
+      },
+    ]);
+
+    expect(plan?.steps[0]).toMatchObject({
+      key: 'analise',
+      automatic: true,
+      dataInputs: [{ key: 'minimo', expression: 'etapas.pedido.valor / 100' }],
+      dataOutputs: [
+        { key: 'passou', expression: 'etapas.avaliar.nota >= entrada.minimo' },
+      ],
+    });
+  });
+
+  it('descarta a chave fora do formato, o mapeamento ilegível e o de chave repetida', () => {
+    const plan = levelOf([
+      {
+        id: 'a',
+        kind: 'subprocess',
+        label: 'Análise',
+        exits,
+        key: 'Minha Chave',
+        automatic: 'sim',
+        dataInputs: [
+          { key: 'minimo', expression: 'etapas.pedido.valor' },
+          { key: 'minimo', expression: 'etapas.pedido.outro' },
+          { key: 'sem expressão' },
+          { key: 'vazia', expression: '   ' },
+          'texto',
+        ],
+        dataOutputs: 'nada',
+      },
+    ]);
+
+    const step = plan?.steps[0];
+    expect(step?.key).toBeUndefined();
+    expect(step?.automatic).toBeUndefined();
+    expect(step?.dataInputs).toEqual([
+      { key: 'minimo', expression: 'etapas.pedido.valor' },
+    ]);
+    expect(step?.dataOutputs).toBeUndefined();
+  });
+
+  it('tira a chave repetida da segunda etapa do nível, que passa a valer pelo id', () => {
+    const plan = levelOf([
+      { id: 'a', kind: 'task', label: 'A', exits, key: 'pedido' },
+      { id: 'b', kind: 'task', label: 'B', exits, key: 'pedido' },
+      { id: 'c', kind: 'task', label: 'C', exits, key: 'b' },
+    ]);
+
+    expect(plan?.steps.map((step) => step.key)).toEqual([
+      'pedido',
+      undefined,
+      undefined,
+    ]);
+  });
+});

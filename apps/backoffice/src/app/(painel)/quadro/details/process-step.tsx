@@ -2,7 +2,7 @@ import { CButton } from '@coreui/react';
 import { useId } from 'react';
 
 import type { ActiveStep } from '@/shared/process/engine-active';
-
+import type { FieldValues } from '@/shared/process/fields';
 import { type BoardLane, findCard } from '../model/board';
 import type { SummaryStep } from '../model/process-summary';
 import { stepName } from '../model/process-text';
@@ -11,12 +11,12 @@ import type { CardProcessActions } from '../use-card-process';
 import { ProcessMoment } from './process-moment';
 import { ProcessStepActions } from './process-step-actions';
 
-interface StepFactsProps {
+export interface StepFactsProps {
   readonly step: SummaryStep;
 }
 
 /** O que a etapa traz do desenho do processo: instruções, resultado esperado, dados do bloco e prazo. */
-function StepFacts({ step }: Readonly<StepFactsProps>) {
+export function StepFacts({ step }: Readonly<StepFactsProps>) {
   const { active, overdue } = step;
   const { instructions, expectedResult, details = [] } = active.step;
   const facts = [
@@ -73,9 +73,9 @@ function StepDelegation({
     : undefined;
 
   if (child) {
-    // WHY: o filho concluído só conclui a etapa que não pede mais nada. A que tem campo obrigatório ou escolha
-    // continua aberta, e sem este aviso parece que o processo travou.
-    const waitsHere = child.lane.id === doneLaneId;
+    // WHY: o quadro gravado antes de a etapa passar a ser resolvida no filho pode ter o filho já concluído com a
+    // etapa aberta; sem este aviso parece que o processo travou.
+    const alreadyDone = child.lane.id === doneLaneId;
     return (
       <p className="small mb-0">
         Card filho desta etapa:{' '}
@@ -87,12 +87,11 @@ function StepDelegation({
           {child.card.title}
         </button>{' '}
         <span className="text-body-secondary">({child.lane.title})</span>
-        {waitsHere ? (
-          <span className="d-block">
-            O card filho já foi concluído. A etapa continua aberta porque pede
-            campo obrigatório ou uma escolha: resolva-a aqui.
-          </span>
-        ) : null}
+        <span className="d-block">
+          {alreadyDone
+            ? 'O card filho está concluído, mas a etapa ainda pede dados: resolva-a no card filho.'
+            : 'A etapa é resolvida no card filho: os campos e os botões dela estão lá.'}
+        </span>
       </p>
     );
   }
@@ -123,6 +122,8 @@ export interface ProcessStepProps {
   readonly doneLaneId: string | undefined;
   readonly actions: CardProcessActions;
   readonly onOpenCard: (cardId: string) => void;
+  /** Valores com que os campos da etapa começam, calculados com os dados das etapas anteriores. */
+  readonly initial?: FieldValues;
 }
 
 /**
@@ -135,13 +136,20 @@ export function ProcessStep({
   doneLaneId,
   actions,
   onOpenCard,
+  initial,
 }: Readonly<ProcessStepProps>) {
   const headingId = useId();
   const { active } = step;
   const { state, trail } = active;
   const planStep = active.step;
   const where = trail.map((outer) => stepName(outer.label)).join(' › ');
-  const actionable = state === 'pending' || active.events.length > 0;
+  const { delegateId } = active.token;
+  // WHY: a etapa entregue a um card filho é resolvida só nele, para os dados não terem dois lugares.
+  const handedOver =
+    delegateId !== undefined &&
+    findCard({ lanes, cardId: delegateId }) !== undefined;
+  const actionable =
+    !handedOver && (state === 'pending' || active.events.length > 0);
 
   return (
     <li
@@ -178,7 +186,11 @@ export function ProcessStep({
         onOpenCard={onOpenCard}
       />
       {actionable ? (
-        <ProcessStepActions active={active} actions={actions} />
+        <ProcessStepActions
+          active={active}
+          actions={actions}
+          initial={initial}
+        />
       ) : null}
     </li>
   );

@@ -86,6 +86,10 @@ export function activityText(entry: CardActivity): string {
       return `Passou a ser bloqueado por ${entry.blocker}.`;
     case 'blocker-removed':
       return `Deixou de ser bloqueado por ${entry.blocker}.`;
+    case 'relation-added':
+      return `Passou a se relacionar com ${entry.relation}.`;
+    case 'relation-removed':
+      return `Deixou de se relacionar com ${entry.relation}.`;
     case 'checklist-converted':
       return `Item "${entry.item}" do checklist convertido em card filho.`;
     case 'from-checklist':

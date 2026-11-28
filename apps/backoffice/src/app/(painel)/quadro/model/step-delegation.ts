@@ -1,10 +1,18 @@
-import { advance } from '@/shared/process/engine';
+import { advance, type RunAction } from '@/shared/process/engine';
 import { activeSteps } from '@/shared/process/engine-active';
 
-import { type Board, updateCardIn } from './board';
+import { type Board, findCard, updateCardIn } from './board';
 import { addCard } from './cards';
 import { inheritedFromParent } from './child-inherit';
-import { cardRunOf, type ProcessChange, refusedChange } from './process-run';
+import { delegatedStepOf } from './delegated-step';
+import { doneRefusal } from './done-guard';
+import { moveToDone } from './done-lane';
+import {
+  advanceProcess,
+  cardRunOf,
+  type ProcessChange,
+  refusedChange,
+} from './process-run';
 
 /** Título do card filho quando a etapa não tem nome. */
 export const UNNAMED_STEP_TITLE = 'Etapa do processo';
@@ -78,4 +86,56 @@ export function delegateStep(params: DelegateStepParams): ProcessChange {
     ok: true,
     board: { ...board, lanes, nextNumber: board.nextNumber + 1 },
   };
+}
+
+export const STEP_NOT_DELEGATED = 'Este card não executa mais nenhuma etapa.';
+
+export interface ResolveDelegatedStepParams {
+  readonly board: Board;
+  /** Card filho em que a pessoa agiu. */
+  readonly cardId: string;
+  /** O que a pessoa fez na etapa: concluir, escolher uma saída ou acionar uma exceção. */
+  readonly action: RunAction;
+  /** Instante da ação, ISO 8601. */
+  readonly at: string;
+  readonly by?: string;
+}
+
+/**
+ * Aplica no processo do card dono a ação feita no card filho. A etapa concluída ou com a saída escolhida leva o filho
+ * para a coluna de conclusão, na mesma mudança; a exceção acionada, não, porque o trabalho do filho não terminou.
+ * Recusa o que o motor recusa e o que as regras do quadro não deixam entrar na coluna de conclusão.
+ */
+export function resolveDelegatedStep(
+  params: ResolveDelegatedStepParams,
+): ProcessChange {
+  const { board, cardId, action, at, by } = params;
+  const child = findCard({ lanes: board.lanes, cardId })?.card;
+  if (child === undefined) {
+    return refusedChange(STEP_NOT_DELEGATED);
+  }
+  const delegated = delegatedStepOf({ board, card: child });
+  if (delegated === undefined) {
+    return refusedChange(STEP_NOT_DELEGATED);
+  }
+  const advanced = advanceProcess({
+    board,
+    cardId: delegated.owner.id,
+    action,
+    at,
+    by,
+  });
+  if (!advanced.ok) {
+    return advanced;
+  }
+  const finishesWork = action.kind === 'complete' || action.kind === 'choose';
+  if (!finishesWork) {
+    return advanced;
+  }
+  const moved = moveToDone({ board: advanced.board, cardId });
+  const refusal = doneRefusal({ before: board, after: moved });
+  if (refusal !== undefined) {
+    return refusedChange(refusal);
+  }
+  return { ok: true, board: moved };
 }
