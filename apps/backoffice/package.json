@@ -14,6 +14,8 @@
     ]
   },
   "dependencies": {
+    "@bufbuild/cel": "catalog:",
+    "@bufbuild/protobuf": "catalog:",
     "@coreui/coreui": "5.9.1",
     "@coreui/icons": "3.1.0",
     "@coreui/icons-react": "2.3.0",
