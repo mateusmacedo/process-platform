@@ -71,9 +71,67 @@ A concorrência é otimista. A leitura de um documento e toda gravação devolve
 
 ## Dados iniciais
 
-O mock sobe com o quadro padrão do painel (`board-1`, "Quadro principal") e o processo de exemplo já publicado (`process-1`, "Processo de exemplo", versão 1), os dois na revisão 1. Eles ficam em [`seed/boards.json`](./seed/boards.json) e [`seed/process-definitions.json`](./seed/process-definitions.json) e foram produzidos pelo código do próprio painel, que os lê sem perda.
+O mock sobe com um conjunto de demonstração: o back office de uma loja de móveis, com as mesmas pessoas e os mesmos processos nos três quadros. Tudo começa na revisão 1.
 
-Para mudar os dados iniciais, edite os arquivos de `seed/` e rode `pnpm nx run backoffice-mock:generate-environment`. Os dados não podem conter `{{`, que o Mockoon executaria como template.
+| Processo                                      | O que demonstra                                                                                                                                                                                                  |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pedido de compra (`process-1`, versões 1 e 2) | Regra de alçada pelo valor, aprovação com exceção de prazo, cotação e orçamento em paralelo, subprocesso de pagamento com dados e, na versão 2, o registro de patrimônio só quando a compra é de bem patrimonial |
+| Admissão de colaborador (`process-2`)         | Início por mensagem, decisão inclusiva com caminho padrão, tarefa automatizada, mensagem, temporizador e o patrimônio do equipamento no envio e no termo de recebimento                                          |
+| Reclamação de cliente (`process-3`)           | Espera por evento com prazo, decisão de uma pessoa, valor inicial calculado e exceção de erro no estorno                                                                                                         |
+| Relatório mensal de compras (`process-4`)     | Início agendado, sem raias, com volta para correção                                                                                                                                                              |
+| Desligamento de colaborador (`process-5`)     | Acessos, equipamento e rescisão em paralelo, com a devolução conferida pelo número de patrimônio                                                                                                                 |
+
+Juntos, os processos usam todos os tipos de bloco do editor, e todo caminho de toda versão publicada tem um card que passou por ele ou está parado nele. Os quadros são Compras (`board-1`, o que o painel abre), Pessoas (`board-2`) e Atendimento (`board-3`): cada card é um caso de um processo, parado num ponto diferente ou já encerrado, e alguns cards são trabalho sem processo.
+
+As colunas são as mesmas nos três quadros e dizem o **estado do trabalho**, não a fase de um processo:
+
+| Coluna       | O que o card está fazendo ali                                                          |
+| ------------ | -------------------------------------------------------------------------------------- |
+| A fazer      | Ninguém começou: o card acabou de chegar ou está bloqueado por outro                   |
+| Em andamento | A equipe do quadro tem o que fazer no card agora                                       |
+| Aguardando   | O card depende de alguém de fora da equipe, de um prazo ou de outro card               |
+| Concluído    | A execução terminou (a regra do quadro traz o card para cá) ou o trabalho foi entregue |
+
+Por isso o mesmo quadro recebe cards de processos diferentes, como as admissões e os desligamentos em Pessoas, e cards sem processo. Onde o processo está aparece no selo e no painel do card, e não na coluna.
+
+O que um processo produz é o que o outro pede. O número de patrimônio nasce no registro da compra, vai para o termo de recebimento da admissão e volta na devolução do desligamento:
+
+| Situação                            | Card                         | O que mostra                                                                                                          |
+| ----------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Compra de bem patrimonial concluída | CMP-11, notebook do analista | O Financeiro registrou `PAT-2026-0517`, o mesmo número do termo que o analista assinou no primeiro dia (PES-2)        |
+| Compra de serviço concluída         | CMP-12, impressão do termo   | A decisão automática pulou o registro, e a compra encerrou no recebimento                                             |
+| Compra recebida, ainda sem número   | CMP-9, estantes do depósito  | Parada em "Registrar no patrimônio": só encerra quando o Financeiro etiquetar                                         |
+| Compra ainda na diretoria           | CMP-1, notebooks             | O envio do notebook da designer (PES-8) pede o patrimônio e espera esta compra                                        |
+| Desligamento concluído              | PES-6, vendedor              | O notebook `PAT-2025-0311` voltou conferido pelo número, com defeito; por isso não havia equipamento livre no estoque |
+| Desligamento em andamento           | PES-7, atendente             | A rescisão já foi calculada; acessos e equipamento ficam para o último dia                                            |
+
+O motor não liga uma execução à outra: quem trabalha digita o número na etapa que o pede, e a relação entre os cards mostra de onde ele vem.
+
+Os três quadros contam a mesma história, e **todo card se relaciona com pelo menos um card de outro quadro** ([ADR 0020](../../docs/adr/0020-relacao-entre-cards-de-quadros-diferentes.md)):
+
+| Ligação                                | Exemplo                                                                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Compras atende às admissões            | Os notebooks (CMP-1) e as licenças (CMP-3) são da designer remota (PES-3); o notebook (CMP-11) e as cadeiras (CMP-2) são do analista financeiro (PES-2)     |
+| Compras atende às reclamações          | Frete (CMP-7), caminhão recusado (CMP-5) e embalagens (CMP-8) respondem aos atrasos e riscos de entrega                                                     |
+| Reclamações geram admissões            | O conferente do depósito (PES-4) vem da cadeira mal montada (ATD-1) e do sofá trocado (ATD-2)                                                               |
+| Pessoas ajuda o atendimento            | O analista financeiro novo (PES-2) confere a cobrança em duplicidade (ATD-5)                                                                                |
+| Desligamentos mexem nos outros quadros | O notebook devolvido com defeito (PES-6) entra na compra dos notebooks (CMP-1); as respostas prontas (ATD-7) mudam de mãos com a saída da atendente (PES-7) |
+| O guia de boas-vindas liga os três     | O termo impresso (CMP-12) segue o modelo do guia (PES-5), que também ensina os cuidados com tecido da poltrona (ATD-8)                                      |
+
+As relações dos exemplos ficam em `apps/backoffice/src/app/(painel)/quadro/demo/demo-links.ts`.
+
+Os arquivos [`seed/process-definitions.json`](./seed/process-definitions.json) e [`seed/boards.json`](./seed/boards.json) são **gerados pelo código do painel**: os desenhos passam pelo compilador de roteiros, e os quadros são montados com as mesmas funções da tela, na ordem do roteiro de cada card. Não edite à mão. Para mudar os exemplos, altere `apps/backoffice/src/app/(painel)/processos/demo` (processos) ou `apps/backoffice/src/app/(painel)/quadro/demo` (quadros) e regrave, nesta ordem, porque os quadros leem os roteiros do arquivo dos processos:
+
+```bash
+UPDATE_SAMPLES=1 pnpm nx test backoffice --skip-nx-cache -- 'src/app/(painel)/processos/demo/demo-definitions.spec.ts'
+UPDATE_SAMPLES=1 pnpm nx test backoffice --skip-nx-cache -- 'src/app/(painel)/quadro/demo/demo-boards.spec.ts'
+pnpm exec biome format --write apps/backoffice-mock/seed
+pnpm nx run backoffice-mock:generate-environment
+```
+
+Os dados não podem conter `{{`, que o Mockoon executaria como template. O container só lê os dados novos depois de reiniciado (`down` e `up`).
+
+Os testes de ponta a ponta não dependem deste conjunto: cada teste troca as duas coleções pela base própria do e2e (`apps/backoffice-e2e/src/support/baseline`).
 
 ## Voltar ao estado inicial
 

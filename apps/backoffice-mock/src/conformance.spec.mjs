@@ -59,20 +59,40 @@ describe('dados iniciais', () => {
   it('trazem o quadro padrão do painel, que também serve de item da lista', () => {
     const [board] = seeds.boards;
 
-    expect(board).toMatchObject({ id: 'board-1', name: 'Quadro principal' });
+    expect(board).toMatchObject({ id: 'board-1', name: 'Compras' });
     expect(
       validate({ pointer: schemaPointer('BoardSummary'), value: board }),
     ).toEqual([]);
   });
 
-  it('trazem um processo publicado, com o id repetido no envelope', () => {
-    const [document] = seeds['process-definitions'];
+  it.each(seeds['process-definitions'])(
+    'o processo $id tem o id repetido no envelope e o rascunho igual à última versão publicada',
+    (document) => {
+      const { versions } = document.definition;
 
-    expect(document.definition.id).toBe(document.id);
-    expect(document.definition.versions).toHaveLength(1);
-    expect(document.definition.draftText).toBe(
-      document.definition.versions[0].documentText,
-    );
+      expect(document.definition.id).toBe(document.id);
+      expect(versions.length).toBeGreaterThan(0);
+      expect(document.definition.draftText).toBe(versions.at(-1).documentText);
+    },
+  );
+
+  it('todo card que executa um processo segue uma versão publicada nos dados iniciais', () => {
+    const published = new Set();
+    for (const document of seeds['process-definitions']) {
+      for (const version of document.definition.versions) {
+        published.add(`${document.id}@${version.version}`);
+      }
+    }
+
+    const followed = [];
+    for (const document of seeds.boards) {
+      for (const process of document.board.processes ?? []) {
+        followed.push(`${process.definitionId}@${process.version}`);
+      }
+    }
+
+    expect(followed.length).toBeGreaterThan(0);
+    expect(followed.filter((key) => !published.has(key))).toEqual([]);
   });
 });
 

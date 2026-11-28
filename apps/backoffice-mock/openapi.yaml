@@ -609,6 +609,34 @@ components:
             minLength: 1
         stepOf:
           $ref: '#/components/schemas/CardStepLink'
+        relations:
+          description: >-
+            Cards de outros quadros com que este se relaciona, sem repetir o
+            mesmo card. A relação fica gravada nos dois cards.
+          type: array
+          items:
+            $ref: '#/components/schemas/CardRelation'
+    CardRelation:
+      description: >-
+        Card de outro quadro. O código, o título e o nome do quadro são cópias
+        do momento em que a relação foi feita, para mostrar sem ler o outro
+        quadro.
+      type: object
+      required: [boardId, boardName, cardId, key, title]
+      properties:
+        boardId:
+          type: string
+          minLength: 1
+        boardName:
+          type: string
+        cardId:
+          type: string
+          minLength: 1
+        key:
+          description: Código do card no quadro dele, como `PES-3`.
+          type: string
+        title:
+          type: string
     ChecklistItem:
       description: Item do checklist; o id só precisa ser único dentro do card.
       type: object
@@ -633,6 +661,7 @@ components:
         `process-step` (`step`, `detail`), `process-finished` (`name`,
         `outcome`), `process-cancelled` (`name`), `process-removed` (`name`),
         `blocker-added` (`blocker`), `blocker-removed` (`blocker`),
+        `relation-added` (`relation`), `relation-removed` (`relation`),
         `checklist-converted` (`item`) e `from-checklist` (`lane`, `parent`).
       type: object
       additionalProperties: true
@@ -914,6 +943,36 @@ components:
           items:
             type: string
             minLength: 1
+        key:
+          description: |
+            Nome do campo nas expressões (`etapas.<etapa>.<chave>`), único na
+            etapa; sem ele, vale o id.
+          $ref: '#/components/schemas/DataKey'
+        initial:
+          description: |
+            Expressão que calcula o valor com que o campo começa; a pessoa pode
+            alterar.
+          type: string
+          minLength: 1
+    DataKey:
+      description: |
+        Nome de um dado numa expressão: começa por letra minúscula e segue com
+        letras minúsculas, dígitos e `_`, com até 40 caracteres.
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,39}$'
+    PlanMapping:
+      description: |
+        Um dado calculado por uma expressão: a entrada ou a saída de um
+        subprocesso.
+      type: object
+      required: [key, expression]
+      properties:
+        key:
+          $ref: '#/components/schemas/DataKey'
+        expression:
+          description: Expressão na linguagem CEL.
+          type: string
+          minLength: 1
     StepKind:
       description: Tipo da etapa, o mesmo do bloco do desenho que a originou.
       type: string
@@ -948,6 +1007,30 @@ components:
           $ref: '#/components/schemas/StepKind'
         label:
           type: string
+        key:
+          description: |
+            Nome da etapa nas expressões (`etapas.<chave>`), único no nível;
+            sem ele, vale o id.
+          $ref: '#/components/schemas/DataKey'
+        automatic:
+          description: |
+            A decisão segue sozinha pelas condições das saídas; sem isso, uma
+            pessoa escolhe.
+          type: boolean
+        dataInputs:
+          description: |
+            Entradas do subprocesso, calculadas com os dados do nível de fora
+            quando ele começa. Sem chave repetida.
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanMapping'
+        dataOutputs:
+          description: |
+            Saídas do subprocesso, calculadas com os dados de dentro quando ele
+            termina. Sem chave repetida.
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanMapping'
         description:
           type: string
         role:
@@ -1072,6 +1155,7 @@ components:
             - finished
             - cancelled
             - delegated
+            - rule
         stepRef:
           type: string
         label:
@@ -1090,6 +1174,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/FieldEntry'
+    StepValues:
+      description: |
+        Valores pela chave: texto (a data vai como `AAAA-MM-DD`), número ou
+        verdadeiro/falso. O que não tem valor fica ausente.
+      type: object
+      additionalProperties:
+        type: [string, number, boolean]
+    StepData:
+      description: O que uma etapa deixou na execução.
+      type: object
+      required: [values]
+      properties:
+        values:
+          description: |
+            Valores dos campos da etapa ou, no subprocesso, das saídas
+            declaradas.
+          $ref: '#/components/schemas/StepValues'
+        exit:
+          description: Nome da saída por onde a etapa seguiu.
+          type: string
+        note:
+          description: Observação de quem agiu, como o parecer da aprovação.
+          type: string
+        inputs:
+          description: Entradas que o subprocesso recebeu ao começar.
+          $ref: '#/components/schemas/StepValues'
     ProcessRun:
       description: |
         Execução de uma versão publicada de um processo, guardada no card. Ela
@@ -1151,6 +1261,14 @@ components:
           items:
             type: string
             minLength: 1
+        data:
+          description: |
+            O que cada etapa produziu, pelo endereço dela, para as seguintes
+            usarem. Fica fora da trilha, que tem limite de entradas. A execução
+            anterior a esse recurso não tem.
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StepData'
     ProcessVersion:
       description: Versão publicada de um processo. Depois de publicada, não muda.
       type: object
@@ -1341,6 +1459,12 @@ components:
                   stepOf:
                     cardId: item-1
                     tokenId: token-1
+                  relations:
+                    - boardId: board-2
+                      boardName: Pessoas
+                      cardId: card-3
+                      key: PES-3
+                      title: 'Admissão: Marina Duarte'
             - id: doing
               title: Em andamento
               cards:

@@ -45,6 +45,7 @@
                   "to": "approve"
                 }
               ],
+              "key": "preencher_o_pedido",
               "description": "Reúne os dados da compra.",
               "role": "Solicitante",
               "instructions": "Informe o item, o valor e a data desejada.",
@@ -58,38 +59,44 @@
                   "id": "item",
                   "label": "Item",
                   "type": "text",
-                  "required": true
+                  "required": true,
+                  "key": "item"
                 },
                 {
                   "id": "reason",
                   "label": "Justificativa",
                   "type": "long-text",
-                  "required": false
+                  "required": false,
+                  "key": "justificativa"
                 },
                 {
                   "id": "amount",
                   "label": "Valor",
                   "type": "number",
-                  "required": true
+                  "required": true,
+                  "key": "valor"
                 },
                 {
                   "id": "wanted",
                   "label": "Data desejada",
                   "type": "date",
-                  "required": false
+                  "required": false,
+                  "key": "data_desejada"
                 },
                 {
                   "id": "origin",
                   "label": "Origem",
                   "type": "choice",
                   "required": true,
+                  "key": "origem",
                   "options": ["Loja", "Site"]
                 },
                 {
                   "id": "urgent",
                   "label": "Urgente",
                   "type": "checkbox",
-                  "required": false
+                  "required": false,
+                  "key": "urgente"
                 }
               ]
             },
@@ -111,6 +118,7 @@
                   "to": "refused"
                 }
               ],
+              "key": "aprovar_a_compra",
               "description": "Decide se a compra segue.",
               "role": "Diretoria",
               "instructions": "Confira o orçamento do mês.",
@@ -123,7 +131,8 @@
                   "id": "opinion",
                   "label": "Parecer",
                   "type": "long-text",
-                  "required": true
+                  "required": true,
+                  "key": "parecer_2"
                 }
               ]
             },
@@ -147,7 +156,8 @@
                   "to": "merge"
                 }
               ],
-              "defaultExitId": "no"
+              "defaultExitId": "no",
+              "key": "valor_alto"
             },
             {
               "id": "split",
@@ -178,7 +188,8 @@
                   "meaning": "next",
                   "to": "join"
                 }
-              ]
+              ],
+              "key": "pedir_cotacoes"
             },
             {
               "id": "reserve",
@@ -190,7 +201,8 @@
                   "meaning": "next",
                   "to": "join"
                 }
-              ]
+              ],
+              "key": "reservar_o_orcamento"
             },
             {
               "id": "join",
@@ -227,6 +239,7 @@
                   "to": "end"
                 }
               ],
+              "key": "pagamento",
               "details": [
                 {
                   "label": "Objetivo",
@@ -264,7 +277,8 @@
                         "meaning": "next",
                         "to": "pay-end"
                       }
-                    ]
+                    ],
+                    "key": "conferir_os_dados"
                   },
                   {
                     "id": "pay-end",

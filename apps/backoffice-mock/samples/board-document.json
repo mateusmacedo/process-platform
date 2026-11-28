@@ -104,7 +104,19 @@
                 }
               ],
               "nextToken": 3,
-              "takenExits": ["start:out", "triage:out"]
+              "takenExits": ["start:out", "triage:out"],
+              "data": {
+                "triage": {
+                  "values": {
+                    "summary": "Troca de titularidade",
+                    "amount": 1250,
+                    "received": "2026-11-25",
+                    "priority": "Alta",
+                    "complete": true
+                  },
+                  "note": "Pedido completo."
+                }
+              }
             }
           },
           {
