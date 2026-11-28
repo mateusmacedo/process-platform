@@ -47,3 +47,5 @@ Cada ADR registra **uma** decisão que o time precisa entender daqui a seis mese
 | [0016](./0016-react-flow-no-editor-de-processos.md)                | React Flow no editor de processos                              | Aceito   |
 | [0017](./0017-diagrama-da-execucao-em-processos-execucao.md)       | Diagrama da execução em `/processos/execucao`                  | Aceito   |
 | [0018](./0018-contrato-openapi-e-mock-da-api-do-backoffice.md)     | Contrato OpenAPI por documento inteiro e mock Mockoon da API   | Aceito   |
+| [0019](./0019-dados-entre-etapas-e-expressoes-em-cel.md)           | Dados entre etapas e expressões em CEL                         | Aceito   |
+| [0020](./0020-relacao-entre-cards-de-quadros-diferentes.md)        | Relação entre cards de quadros diferentes, gravada nos dois    | Aceito   |

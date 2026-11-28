@@ -22,7 +22,7 @@ pnpm nx run backoffice-mock:reset    # volta os dados ao estado inicial
 pnpm nx run backoffice-mock:down     # para e remove o container
 ```
 
-Ele responde em `http://127.0.0.1:4010`, só em loopback, com um quadro e um processo de exemplo. O estado fica em memória e volta ao inicial quando o container reinicia. Use sempre a forma `nx run backoffice-mock:<target>`: `nx reset` é um comando do próprio Nx.
+Ele responde em `http://127.0.0.1:4010`, só em loopback, com os exemplos de demonstração: três quadros ligados entre si (Compras, Pessoas e Atendimento), com as mesmas colunas de estado do trabalho, e cinco processos publicados, descritos nos [dados iniciais do mock](../../apps/backoffice-mock/README.md#dados-iniciais). O estado fica em memória e volta ao inicial quando o container reinicia. Use sempre a forma `nx run backoffice-mock:<target>`: `nx reset` é um comando do próprio Nx.
 
 ## Ligar o painel à API
 
@@ -51,6 +51,8 @@ Nos dois modos ficam só no navegador: qual quadro e qual processo estão aberto
 O painel não chama `fetch` espalhado pelo código. As telas pedem a API por `usePanelApi()` (`src/shared/api/panel-api-context.tsx`), que devolve `null` quando a variável não está definida, e todo erro volta como valor, com o tipo da falha e a mensagem pronta para a tela.
 
 A concorrência é otimista. O painel guarda a revisão do documento que leu e a manda no `If-Match` ao gravar; se alguém gravou antes, a API responde 412 e a tela entra em conflito, em vez de sobrescrever em silêncio.
+
+A relação entre cards de quadros diferentes é a única mudança que grava dois documentos: o quadro do outro card (lido, alterado e gravado na hora, com nova leitura em caso de 412) e depois o quadro aberto, pelo envio normal. Não há gravação dos dois numa chamada só ([ADR 0020](../adr/0020-relacao-entre-cards-de-quadros-diferentes.md)).
 
 O que cada tela mostra com a API (carregando, erro de leitura com nova tentativa, falha de gravação e conflito, com os botões de cada aviso) e o aviso de saída do quadro estão no [`README.md` do painel](../../apps/backoffice/README.md#estados-de-tela-com-a-api).
 
@@ -97,7 +99,7 @@ pnpm nx e2e backoffice-e2e
 - Um servidor do painel já aberto na porta 3000 é reaproveitado. Ele precisa ter sido iniciado com `NEXT_PUBLIC_API_URL`; se não foi, pare-o antes de rodar o e2e.
 - Quem muda `BACKOFFICE_MOCK_PORT` ou `BACKOFFICE_MOCK_ADMIN_TOKEN` no `.env` do mock exporta os mesmos valores para o e2e.
 
-O spec que depende dos dados da API importa o `test` de `src/support/mock-test.ts`. Com ele, o mock volta aos dados iniciais antes de cada teste, e o teste recebe dois apoios:
+O spec que depende dos dados da API importa o `test` de `src/support/mock-test.ts`. Com ele, antes de cada teste o mock volta à **base do e2e** (`src/support/baseline`: o quadro `board-1`, "Quadro principal", e o processo `process-1`, "Processo de exemplo"), e não aos dados iniciais do mock, que são um conjunto de demonstração e podem mudar. O teste recebe dois apoios:
 
 | Apoio          | O que faz                                                                                                                              |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
