@@ -24,6 +24,29 @@ async function cardBackground(page: Page): Promise<string> {
   );
 }
 
+interface Grip {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Um ponto da alça da primeira raia dentro do canvas. WHY: a alça tem a altura da raia, muito maior que a tela, então
+ * o centro dela pode ficar fora do canvas; o ponto usado fica logo abaixo do topo visível da alça.
+ */
+async function laneGrip(page: Page): Promise<Grip> {
+  const handle = await page
+    .getByRole('separator', { name: 'Largura da raia Raia 1' })
+    .boundingBox();
+  const area = await canvas(page).boundingBox();
+  if (!handle || !area) {
+    throw new Error('A alça da raia não está na tela.');
+  }
+  return {
+    x: handle.x + handle.width / 2,
+    y: Math.max(handle.y, area.y) + 24,
+  };
+}
+
 /** Solta um bloco da biblioteca numa área vazia do canvas, à direita do exemplo. */
 async function dropBlock(page: Page, label: string) {
   const item = page
@@ -174,6 +197,32 @@ test.describe('editor de processos: canvas', () => {
     const darkBackground = await cardBackground(page);
     expect(darkBackground).not.toBe(lightBackground);
     await expect(canvas(page)).toHaveCSS('background-color', darkBackground);
+  });
+
+  test('a borda da raia se arrasta para mudar a largura, e o painel acompanha', async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await page.getByRole('button', { name: 'Adicionar raia' }).click();
+    const handle = page.getByRole('separator', {
+      name: 'Largura da raia Raia 1',
+    });
+    const width = page.getByLabel('Largura da raia 1, em pixels');
+    await expect(width).toHaveValue('256');
+    const grip = await laneGrip(page);
+
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 120, grip.y, { steps: 10 });
+    await page.mouse.up();
+
+    await expect
+      .poll(async () => Number(await handle.getAttribute('aria-valuenow')))
+      .toBeGreaterThan(256);
+    await expect(width).not.toHaveValue('256');
+
+    await width.fill('320');
+    await expect(handle).toHaveAttribute('aria-valuenow', '320');
   });
 });
 

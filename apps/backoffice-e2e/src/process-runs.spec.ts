@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { dragToArea } from './flow-drag';
 import { boardOf } from './support/board-documents';
 import { closeCard, openBoard, openCard } from './support/board-screen';
 import { savedProcessStatus } from './support/board-setup';
@@ -8,7 +9,10 @@ import {
   PURCHASE_PROCESS,
   purchaseDefinition,
 } from './support/process-documents';
-import { completePurchaseRequest } from './support/purchase-flow';
+import {
+  completePurchaseRequest,
+  PURCHASE_REQUEST,
+} from './support/purchase-flow';
 import { menuLink, openByMenu, sideMenu } from './support/side-menu';
 
 const CARD = 'Item 4';
@@ -216,6 +220,55 @@ test.describe('processos: diagrama da execução do card', () => {
     );
     const details = page.getByRole('dialog', { name: 'Detalhes do card' });
     await expect(details.getByLabel('Título')).toHaveValue(CARD);
+  });
+
+  test('no diagrama, organizar separa os blocos, o selecionado mostra os dados da etapa e arrastar só arruma a tela', async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const section = await startProcess({
+      page,
+      cardTitle: CARD,
+      processName: PURCHASE_PROCESS,
+    });
+    await completePurchaseRequest(section);
+    await section.getByRole('link', { name: 'Ver diagrama' }).click();
+    await expectCurrentStep(page, 'Aprovar a compra');
+    const restore = page.getByRole('button', { name: 'Voltar ao desenho' });
+    await expect(restore).toBeDisabled();
+
+    // WHY: no desenho deste processo dois blocos se sobrepõem, e o clique cairia no vizinho; "Organizar" os separa.
+    await page.getByRole('button', { name: 'Organizar' }).click();
+    await expect(restore).toBeEnabled();
+    const request = diagram(page).getByLabel(/Preencher o pedido, concluída$/);
+    await request.click();
+
+    const panel = page.getByRole('complementary', {
+      name: 'Preencher o pedido',
+    });
+    await expect(
+      panel.getByText(PURCHASE_REQUEST.item, { exact: true }),
+    ).toBeVisible();
+    await expect(panel.getByText(PURCHASE_REQUEST.wantedText)).toBeVisible();
+    await expect(
+      panel
+        .getByRole('region', { name: 'Segue para' })
+        .getByRole('button', { name: 'Aprovar a compra' }),
+    ).toBeVisible();
+
+    const before = await request.boundingBox();
+    await dragToArea({
+      page,
+      from: request,
+      area: diagram(page),
+      offset: { x: 90, y: 90 },
+    });
+    await expect
+      .poll(async () => (await request.boundingBox())?.x)
+      .not.toBe(before?.x);
+
+    await restore.click();
+    await expect(restore).toBeDisabled();
   });
 });
 
