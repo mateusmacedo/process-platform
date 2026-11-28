@@ -10,13 +10,13 @@
         "cards": [
           {
             "id": "item-1",
-            "title": "Item 1",
-            "description": "Card de exemplo, sem tipo definido.",
+            "title": "Cadeiras ergonômicas para o escritório",
+            "description": "Doze cadeiras: as quebradas e o posto do analista financeiro novo.",
             "labelIds": ["label-2"],
             "checklist": [
               {
                 "id": "item-1",
-                "text": "Primeiro passo",
+                "text": "Medir os postos de trabalho",
                 "done": true
               }
             ],
@@ -26,108 +26,183 @@
               {
                 "at": "2026-11-26T12:02:00.000Z",
                 "kind": "assignee",
-                "to": "Ana"
+                "to": "Ana Lima"
               },
               {
                 "at": "2026-11-26T12:04:00.000Z",
                 "kind": "process-started",
-                "name": "Atendimento de pedido"
+                "name": "Pedido de compra"
               },
               {
                 "at": "2026-11-26T12:05:00.000Z",
                 "kind": "process-step",
-                "step": "Triar o pedido"
+                "step": "Preencher o pedido"
               },
               {
-                "at": "2026-11-26T12:12:00.000Z",
+                "at": "2026-11-26T12:06:00.000Z",
+                "kind": "process-step",
+                "step": "Aprovar a compra",
+                "detail": "Aprovado"
+              },
+              {
+                "at": "2026-11-26T12:07:00.000Z",
+                "kind": "process-step",
+                "step": "Valor alto?",
+                "detail": "Sim"
+              },
+              {
+                "at": "2026-11-26T12:14:00.000Z",
                 "kind": "checklist-converted",
-                "item": "Segundo passo"
+                "item": "Pedir três cotações"
+              },
+              {
+                "at": "2026-11-26T12:16:00.000Z",
+                "kind": "relation-added",
+                "relation": "PES-2 Admissão: Rafael Teixeira, analista financeiro (Pessoas)"
               }
             ],
             "process": {
               "definitionId": "process-1",
-              "version": 2,
-              "name": "Atendimento de pedido",
+              "version": 1,
+              "name": "Pedido de compra",
               "status": "running",
               "startedAt": "2026-11-26T12:04:00.000Z",
               "tokens": [
                 {
-                  "id": "token-2",
-                  "stepRef": "analysis",
-                  "since": "2026-11-26T12:05:00.000Z",
+                  "id": "token-4",
+                  "stepRef": "quote",
+                  "since": "2026-11-26T12:07:00.000Z",
                   "delegateId": "card-6"
+                },
+                {
+                  "id": "token-5",
+                  "stepRef": "reserve",
+                  "since": "2026-11-26T12:07:00.000Z"
                 }
               ],
               "log": [
                 {
                   "at": "2026-11-26T12:04:00.000Z",
                   "kind": "started",
-                  "label": "Atendimento de pedido",
-                  "by": "Ana"
+                  "label": "Pedido de compra",
+                  "by": "Ana Lima"
                 },
                 {
                   "at": "2026-11-26T12:05:00.000Z",
                   "kind": "step",
-                  "stepRef": "triage",
-                  "label": "Triar o pedido",
+                  "stepRef": "request",
+                  "label": "Preencher o pedido",
                   "note": "Pedido completo.",
-                  "by": "Ana",
+                  "by": "Ana Lima",
                   "values": [
                     {
-                      "label": "Resumo",
-                      "value": "Troca de titularidade"
+                      "label": "Item",
+                      "value": "Doze cadeiras ergonômicas"
+                    },
+                    {
+                      "label": "Justificativa",
+                      "value": "Trocar as quebradas e montar o posto do analista novo."
                     },
                     {
                       "label": "Valor",
-                      "value": "1250"
+                      "value": "3200"
                     },
                     {
-                      "label": "Recebido em",
-                      "value": "25/11/2026"
+                      "label": "Data desejada",
+                      "value": "15/12/2026"
                     },
                     {
-                      "label": "Prioridade",
-                      "value": "Alta"
+                      "label": "Origem",
+                      "value": "Loja"
                     },
                     {
-                      "label": "Completo",
-                      "value": "Sim"
+                      "label": "Urgente",
+                      "value": "Não"
                     }
                   ]
                 },
                 {
                   "at": "2026-11-26T12:06:00.000Z",
+                  "kind": "approval",
+                  "stepRef": "approve",
+                  "label": "Aprovar a compra",
+                  "detail": "Aprovado",
+                  "by": "Carla Nunes",
+                  "values": [
+                    {
+                      "label": "Parecer",
+                      "value": "Cabe no orçamento do mês."
+                    }
+                  ]
+                },
+                {
+                  "at": "2026-11-26T12:07:00.000Z",
+                  "kind": "choice",
+                  "stepRef": "high",
+                  "label": "Valor alto?",
+                  "detail": "Sim",
+                  "by": "Ana Lima"
+                },
+                {
+                  "at": "2026-11-26T12:08:00.000Z",
                   "kind": "delegated",
-                  "stepRef": "analysis",
-                  "label": "Analisar o pedido",
-                  "by": "Ana"
+                  "stepRef": "quote",
+                  "label": "Pedir cotações",
+                  "by": "Ana Lima"
                 }
               ],
-              "nextToken": 3,
-              "takenExits": ["start:out", "triage:out"],
+              "nextToken": 6,
+              "takenExits": [
+                "start:out",
+                "request:out",
+                "approve:approved",
+                "high:yes",
+                "split:quotes",
+                "split:budget"
+              ],
               "data": {
-                "triage": {
+                "request": {
                   "values": {
-                    "summary": "Troca de titularidade",
-                    "amount": 1250,
-                    "received": "2026-11-25",
-                    "priority": "Alta",
-                    "complete": true
+                    "item": "Doze cadeiras ergonômicas",
+                    "justificativa": "Trocar as quebradas e montar o posto do analista novo.",
+                    "valor": 3200,
+                    "data_desejada": "2026-12-15",
+                    "origem": "Loja",
+                    "urgente": false
                   },
                   "note": "Pedido completo."
+                },
+                "approve": {
+                  "values": {
+                    "parecer_2": "Cabe no orçamento do mês."
+                  },
+                  "exit": "Aprovado"
+                },
+                "high": {
+                  "values": {},
+                  "exit": "Sim"
                 }
               }
-            }
+            },
+            "relations": [
+              {
+                "boardId": "board-2",
+                "boardName": "Pessoas",
+                "cardId": "card-2",
+                "key": "PES-2",
+                "title": "Admissão: Rafael Teixeira, analista financeiro"
+              }
+            ]
           },
           {
             "id": "item-2",
-            "title": "Item 2",
+            "title": "Levantar as cadeiras quebradas",
             "parentId": "item-1",
             "number": 2
           },
           {
             "id": "card-5",
-            "title": "Preparar o contrato",
+            "title": "Levantar o volume enviado no ano",
             "number": 5,
             "activity": [
               {
@@ -139,18 +214,18 @@
           },
           {
             "id": "card-6",
-            "title": "Analisar o pedido",
+            "title": "Pedir cotações",
             "parentId": "item-1",
             "number": 6,
             "assigneeId": "person-1",
             "labelIds": ["label-2"],
             "stepOf": {
               "cardId": "item-1",
-              "tokenId": "token-2"
+              "tokenId": "token-4"
             },
             "activity": [
               {
-                "at": "2026-11-26T12:06:00.000Z",
+                "at": "2026-11-26T12:08:00.000Z",
                 "kind": "created",
                 "lane": "A fazer"
               }
@@ -158,17 +233,17 @@
           },
           {
             "id": "card-7",
-            "title": "Segundo passo",
+            "title": "Pedir três cotações",
             "parentId": "item-1",
             "number": 7,
             "assigneeId": "person-1",
             "labelIds": ["label-2"],
             "activity": [
               {
-                "at": "2026-11-26T12:12:00.000Z",
+                "at": "2026-11-26T12:14:00.000Z",
                 "kind": "from-checklist",
                 "lane": "A fazer",
-                "parent": "Item 1"
+                "parent": "Cadeiras ergonômicas para o escritório"
               }
             ]
           }
@@ -180,58 +255,64 @@
         "cards": [
           {
             "id": "item-4",
-            "title": "Item 4",
+            "title": "Renegociar o frete com a transportadora",
+            "description": "O contrato vence em dezembro, e os atrasos viraram reclamação.",
             "labelIds": ["label-1", "label-3"],
-            "number": 4,
+            "number": 3,
             "blockedBy": ["card-5"],
             "activity": [
               {
-                "at": "2026-11-26T12:07:00.000Z",
-                "kind": "blocker-added",
-                "blocker": "Preparar o contrato"
-              },
-              {
-                "at": "2026-11-26T12:08:00.000Z",
-                "kind": "attachment",
-                "added": "nota.txt"
-              },
-              {
                 "at": "2026-11-26T12:09:00.000Z",
-                "kind": "attachment",
-                "added": "Guia"
+                "kind": "blocker-added",
+                "blocker": "Levantar o volume enviado no ano"
               },
               {
                 "at": "2026-11-26T12:10:00.000Z",
+                "kind": "attachment",
+                "added": "proposta.txt"
+              },
+              {
+                "at": "2026-11-26T12:11:00.000Z",
+                "kind": "attachment",
+                "added": "Tabela de frete"
+              },
+              {
+                "at": "2026-11-26T12:12:00.000Z",
                 "kind": "labels",
-                "added": ["Revisar"],
+                "added": ["Logística"],
                 "removed": []
               }
             ],
             "attachments": [
               {
-                "name": "nota.txt",
+                "name": "proposta.txt",
                 "url": "data:text/plain;base64,T2zDoQ==",
-                "at": "2026-11-26T12:08:00.000Z",
+                "at": "2026-11-26T12:10:00.000Z",
                 "size": 4,
                 "id": "attachment-1"
               },
               {
-                "name": "Guia",
-                "url": "https://example.com/guia",
-                "at": "2026-11-26T12:09:00.000Z",
+                "name": "Tabela de frete",
+                "url": "https://example.com/tabela-de-frete",
+                "at": "2026-11-26T12:11:00.000Z",
                 "id": "attachment-2"
               }
             ],
             "comments": [
               {
-                "at": "2026-11-26T12:11:00.000Z",
-                "author": "Bruno",
-                "text": "Aguardando o contrato.",
+                "at": "2026-11-26T12:13:00.000Z",
+                "author": "Bruno Reis",
+                "text": "Aguardando o volume enviado no ano para pedir as propostas.",
                 "id": "comment-1"
               }
             ]
           }
         ]
+      },
+      {
+        "id": "waiting",
+        "title": "Aguardando",
+        "cards": []
       },
       {
         "id": "done",
@@ -242,22 +323,22 @@
     "archive": [
       {
         "id": "item-3",
-        "archivedAt": "2026-11-26T12:13:00.000Z",
+        "archivedAt": "2026-11-26T12:15:00.000Z",
         "cards": [
           {
             "card": {
               "id": "item-3",
-              "title": "Item 3",
+              "title": "Confirmar a verba com o Financeiro",
               "parentId": "item-1",
-              "number": 3,
+              "number": 4,
               "activity": [
                 {
-                  "at": "2026-11-26T12:13:00.000Z",
+                  "at": "2026-11-26T12:15:00.000Z",
                   "kind": "archived"
                 }
               ]
             },
-            "laneId": "todo"
+            "laneId": "waiting"
           }
         ]
       }
@@ -270,12 +351,12 @@
       },
       {
         "id": "label-2",
-        "name": "Ideia",
+        "name": "Administrativo",
         "color": "info"
       },
       {
         "id": "label-3",
-        "name": "Revisar",
+        "name": "Logística",
         "color": "warning"
       }
     ],
@@ -294,19 +375,19 @@
       "people": [
         {
           "id": "person-1",
-          "name": "Ana"
+          "name": "Ana Lima"
         },
         {
           "id": "person-2",
-          "name": "Bruno"
+          "name": "Bruno Reis"
         }
       ]
     },
     "processes": [
       {
         "definitionId": "process-1",
-        "version": 2,
-        "name": "Atendimento de pedido",
+        "version": 1,
+        "name": "Pedido de compra",
         "plan": {
           "startId": "start",
           "steps": [
@@ -318,148 +399,293 @@
                 {
                   "id": "out",
                   "meaning": "next",
-                  "to": "triage"
+                  "to": "request"
+                }
+              ],
+              "details": [
+                {
+                  "label": "Gatilho",
+                  "value": "Manual"
                 }
               ]
             },
             {
-              "id": "triage",
+              "id": "request",
               "kind": "human-task",
-              "label": "Triar o pedido",
-              "description": "Confere se o pedido tem o que precisa para seguir.",
-              "role": "Atendimento",
-              "instructions": "Leia o pedido e anote o que falta.",
-              "expectedResult": "Pedido pronto para a análise.",
+              "label": "Preencher o pedido",
+              "key": "preencher_o_pedido",
+              "description": "Reúne os dados da compra.",
+              "role": "Solicitante",
+              "exits": [
+                {
+                  "id": "out",
+                  "meaning": "next",
+                  "to": "approve"
+                }
+              ],
+              "instructions": "Informe o item, o valor e a data desejada.",
+              "expectedResult": "Pedido completo.",
               "dueIn": {
                 "amount": 2,
                 "unit": "days"
               },
-              "details": [
-                {
-                  "label": "Canal",
-                  "value": "Portal"
-                }
-              ],
               "fields": [
                 {
-                  "id": "summary",
-                  "label": "Resumo",
+                  "id": "item",
+                  "label": "Item",
+                  "key": "item",
                   "type": "text",
                   "required": true
                 },
                 {
-                  "id": "notes",
-                  "label": "Observações",
+                  "id": "reason",
+                  "label": "Justificativa",
+                  "key": "justificativa",
                   "type": "long-text",
                   "required": false
                 },
                 {
                   "id": "amount",
                   "label": "Valor",
+                  "key": "valor",
                   "type": "number",
-                  "required": false
+                  "required": true
                 },
                 {
-                  "id": "received",
-                  "label": "Recebido em",
+                  "id": "wanted",
+                  "label": "Data desejada",
+                  "key": "data_desejada",
                   "type": "date",
                   "required": false
                 },
                 {
-                  "id": "priority",
-                  "label": "Prioridade",
+                  "id": "origin",
+                  "label": "Origem",
+                  "key": "origem",
                   "type": "choice",
                   "required": true,
-                  "options": ["Normal", "Alta"]
+                  "options": ["Loja", "Site"]
                 },
                 {
-                  "id": "complete",
-                  "label": "Completo",
+                  "id": "urgent",
+                  "label": "Urgente",
+                  "key": "urgente",
                   "type": "checkbox",
-                  "required": true
-                }
-              ],
-              "exits": [
-                {
-                  "id": "out",
-                  "meaning": "next",
-                  "to": "analysis"
-                }
-              ],
-              "events": [
-                {
-                  "id": "late",
-                  "label": "Triagem atrasada",
-                  "trigger": "timeout",
-                  "interrupting": false,
-                  "timeout": {
-                    "amount": 3,
-                    "unit": "days"
-                  },
-                  "to": "end-expired"
+                  "required": false
                 }
               ]
             },
             {
-              "id": "analysis",
-              "kind": "task",
-              "label": "Analisar o pedido",
-              "exits": [
-                {
-                  "id": "out",
-                  "meaning": "next",
-                  "to": "approval"
-                }
-              ]
-            },
-            {
-              "id": "approval",
+              "id": "approve",
               "kind": "approval",
-              "label": "Aprovar o pedido",
-              "role": "Gestão",
+              "label": "Aprovar a compra",
+              "key": "aprovar_a_compra",
+              "description": "Decide se a compra segue.",
+              "role": "Diretoria",
               "exits": [
                 {
                   "id": "approved",
                   "meaning": "approved",
                   "label": "Aprovado",
-                  "to": "end"
+                  "to": "high"
                 },
                 {
                   "id": "rejected",
                   "meaning": "rejected",
-                  "label": "Recusado",
-                  "to": "end-rejected"
+                  "label": "Rejeitado",
+                  "to": "refused"
+                }
+              ],
+              "instructions": "Confira o orçamento do mês.",
+              "dueIn": {
+                "amount": 1,
+                "unit": "days"
+              },
+              "fields": [
+                {
+                  "id": "opinion",
+                  "label": "Parecer",
+                  "key": "parecer_2",
+                  "type": "long-text",
+                  "required": true
                 }
               ]
             },
             {
+              "id": "high",
+              "kind": "decision",
+              "label": "Valor alto?",
+              "key": "valor_alto",
+              "exits": [
+                {
+                  "id": "yes",
+                  "meaning": "branch",
+                  "label": "Sim",
+                  "condition": "valor > 1000",
+                  "to": "split"
+                },
+                {
+                  "id": "no",
+                  "meaning": "branch",
+                  "label": "Não",
+                  "description": "Segue direto para o pagamento.",
+                  "to": "merge"
+                }
+              ],
+              "defaultExitId": "no"
+            },
+            {
+              "id": "split",
+              "kind": "parallel-split",
+              "label": "Em paralelo",
+              "exits": [
+                {
+                  "id": "quotes",
+                  "meaning": "branch",
+                  "label": "Cotações",
+                  "to": "quote"
+                },
+                {
+                  "id": "budget",
+                  "meaning": "branch",
+                  "label": "Orçamento",
+                  "to": "reserve"
+                }
+              ]
+            },
+            {
+              "id": "quote",
+              "kind": "task",
+              "label": "Pedir cotações",
+              "key": "pedir_cotacoes",
+              "exits": [
+                {
+                  "id": "out",
+                  "meaning": "next",
+                  "to": "join"
+                }
+              ]
+            },
+            {
+              "id": "reserve",
+              "kind": "task",
+              "label": "Reservar o orçamento",
+              "key": "reservar_o_orcamento",
+              "exits": [
+                {
+                  "id": "out",
+                  "meaning": "next",
+                  "to": "join"
+                }
+              ]
+            },
+            {
+              "id": "join",
+              "kind": "parallel-join",
+              "label": "Juntar",
+              "exits": [
+                {
+                  "id": "out",
+                  "meaning": "next",
+                  "to": "merge"
+                }
+              ]
+            },
+            {
+              "id": "merge",
+              "kind": "merge",
+              "label": "Seguir para o pagamento",
+              "exits": [
+                {
+                  "id": "out",
+                  "meaning": "next",
+                  "to": "payment"
+                }
+              ]
+            },
+            {
+              "id": "payment",
+              "kind": "subprocess",
+              "label": "Pagamento",
+              "key": "pagamento",
+              "exits": [
+                {
+                  "id": "out",
+                  "meaning": "next",
+                  "to": "end"
+                }
+              ],
+              "details": [
+                {
+                  "label": "Objetivo",
+                  "value": "Pagar o fornecedor"
+                }
+              ],
+              "inner": {
+                "startId": "pay-start",
+                "steps": [
+                  {
+                    "id": "pay-start",
+                    "kind": "start",
+                    "label": "Início",
+                    "exits": [
+                      {
+                        "id": "out",
+                        "meaning": "next",
+                        "to": "pay-check"
+                      }
+                    ],
+                    "details": [
+                      {
+                        "label": "Gatilho",
+                        "value": "Manual"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pay-check",
+                    "kind": "task",
+                    "label": "Conferir os dados",
+                    "key": "conferir_os_dados",
+                    "exits": [
+                      {
+                        "id": "out",
+                        "meaning": "next",
+                        "to": "pay-end"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pay-end",
+                    "kind": "end",
+                    "label": "Fim",
+                    "exits": [],
+                    "outcome": {
+                      "kind": "completed",
+                      "label": "Concluído"
+                    }
+                  }
+                ]
+              }
+            },
+            {
               "id": "end",
               "kind": "end",
-              "label": "Atendido",
+              "label": "Compra feita",
               "exits": [],
               "outcome": {
                 "kind": "completed",
-                "label": "Pedido atendido"
+                "label": "Concluído"
               }
             },
             {
-              "id": "end-rejected",
+              "id": "refused",
               "kind": "end",
-              "label": "Recusado",
+              "label": "Compra recusada",
               "exits": [],
               "outcome": {
                 "kind": "rejected",
-                "label": "Pedido recusado"
-              }
-            },
-            {
-              "id": "end-expired",
-              "kind": "end",
-              "label": "Fora do prazo",
-              "exits": [],
-              "outcome": {
-                "kind": "expired",
-                "label": "Pedido fora do prazo"
+                "label": "Recusado"
               }
             }
           ]

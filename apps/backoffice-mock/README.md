@@ -180,10 +180,10 @@ Os schemas seguem os tipos do painel e não são mais restritos que a leitura de
 
 A pasta `samples/` é gravada pelos testes do painel, com documentos produzidos pelo código dele, e não à mão. É assim que uma mudança de formato no painel aparece aqui como falha de contrato.
 
-| Amostra                            | Teste do painel que a monta, em `apps/backoffice/src`     | O que ela traz                                                                                                                               |
-| ---------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `board-document.json`              | `app/(painel)/quadro/model/board-document-sample.spec.ts` | Um quadro em uso: card com processo em andamento, card filho de etapa, dependência, as regras do quadro, anexos, comentário e card arquivado |
-| `process-definition-document.json` | `shared/process/definition-document-sample.spec.ts`       | Um processo com versão publicada e rascunho alterado depois dela, com aprovação, campos por etapa, decisão, paralelo e subprocesso           |
+| Amostra                            | Teste do painel que a monta, em `apps/backoffice/src`     | O que ela traz                                                                                                                                                                                                                        |
+| ---------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `board-document.json`              | `app/(painel)/quadro/model/board-document-sample.spec.ts` | Um quadro de compras em uso: card que executa a versão publicada do "Pedido de compra" da outra amostra, card filho de etapa, dependência, as regras do quadro, anexos, comentário, card arquivado e relação com card de outro quadro |
+| `process-definition-document.json` | `shared/process/definition-document-sample.spec.ts`       | Um processo com versão publicada e rascunho alterado depois dela, com aprovação, campos por etapa, decisão, paralelo e subprocesso                                                                                                    |
 
 A amostra é conferida dos dois lados:
 
