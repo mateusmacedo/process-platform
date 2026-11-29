@@ -1,4 +1,9 @@
-import type { Board, BoardLabel, BoardPerson } from '../model/board';
+import type {
+  Board,
+  BoardCardType,
+  BoardLabel,
+  BoardPerson,
+} from '../model/board';
 import { createBoard } from '../model/board-state';
 import { STATE_LANES, STATE_RULES } from './state-lanes';
 
@@ -24,6 +29,15 @@ const labels: readonly BoardLabel[] = [
   { id: 'label-4', name: 'Administrativo', color: 'secondary' },
 ];
 
+/** Tipos de card de Compras; o relatório e o termo ficam no tipo padrão. */
+const cardTypes: readonly BoardCardType[] = [
+  { id: 'type-1', name: 'Pedido', color: 'primary' },
+  { id: 'type-2', name: 'Negociação', color: 'info' },
+];
+
+const ORDER = 'type-1';
+const NEGOTIATION = 'type-2';
+
 /**
  * O quadro de Compras antes de qualquer processo começar. Cada card está na coluna do estado em que o trabalho dele
  * ficou; o card cujo processo termina sai daqui para a coluna de conclusão, pela regra do quadro.
@@ -34,6 +48,7 @@ export function purchasesStart(): Board {
     config: {
       keyPrefix: 'CMP',
       people,
+      cardTypes,
       doneLaneId: STATE_LANES.done.id,
       rules: STATE_RULES,
     },
@@ -43,6 +58,7 @@ export function purchasesStart(): Board {
         cards: [
           {
             id: 'card-8',
+            typeId: NEGOTIATION,
             number: 8,
             title: 'Trocar o fornecedor de embalagens',
             description:
@@ -58,6 +74,7 @@ export function purchasesStart(): Board {
         cards: [
           {
             id: 'card-7',
+            typeId: NEGOTIATION,
             number: 7,
             title: 'Renegociar o frete com a transportadora',
             description:
@@ -85,6 +102,7 @@ export function purchasesStart(): Board {
           },
           {
             id: 'card-2',
+            typeId: ORDER,
             number: 2,
             title: 'Cadeiras ergonômicas para o escritório',
             description:
@@ -95,6 +113,7 @@ export function purchasesStart(): Board {
           },
           {
             id: 'card-3',
+            typeId: ORDER,
             number: 3,
             title: 'Licenças do editor de imagens',
             description:
@@ -105,6 +124,7 @@ export function purchasesStart(): Board {
           },
           {
             id: 'card-9',
+            typeId: ORDER,
             number: 9,
             title: 'Estantes porta-paletes para o depósito',
             description:
@@ -114,6 +134,7 @@ export function purchasesStart(): Board {
           },
           {
             id: 'card-4',
+            typeId: ORDER,
             number: 4,
             title: 'Uniformes e crachás da loja e do depósito',
             description: 'Kit das contratações de outubro e novembro.',
@@ -130,6 +151,7 @@ export function purchasesStart(): Board {
           },
           {
             id: 'card-11',
+            typeId: ORDER,
             number: 11,
             title: 'Notebook do analista financeiro',
             description:
@@ -153,6 +175,7 @@ export function purchasesStart(): Board {
         cards: [
           {
             id: 'card-1',
+            typeId: ORDER,
             number: 1,
             title: 'Notebooks para as novas contratações',
             description:
@@ -163,6 +186,7 @@ export function purchasesStart(): Board {
           },
           {
             id: 'card-10',
+            typeId: ORDER,
             number: 10,
             title: 'Tablets para registrar a entrega',
             description:
@@ -172,6 +196,7 @@ export function purchasesStart(): Board {
           },
           {
             id: 'card-5',
+            typeId: ORDER,
             number: 5,
             title: 'Caminhão próprio para entregas',
             description:

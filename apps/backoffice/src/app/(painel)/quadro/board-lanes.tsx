@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-
 import { InlineAddForm } from './inline-add-form';
 import type { RenderCard } from './kanban-card';
 import { KanbanLane, type NewCard } from './kanban-lane';
 import type { LaneHeaderActions } from './kanban-lane-header';
 import type { BoardLane } from './model/board';
+import { usesLimit } from './model/lanes';
 import type { BoardDrags } from './use-board-drags';
 
 export interface BoardLanesProps {
@@ -12,6 +12,8 @@ export interface BoardLanesProps {
   readonly lanes: readonly BoardLane[];
   /** Quantas colunas o quadro tem, contando as ocultas; a última não pode ser excluída. */
   readonly totalLanes: number;
+  /** Coluna de conclusão do quadro, que nunca usa limite. */
+  readonly doneLaneId: string | undefined;
   readonly collapsed: ReadonlySet<string>;
   readonly drags: BoardDrags;
   /** Coluna pega pelo teclado, esperando as setas. */
@@ -29,6 +31,7 @@ export interface BoardLanesProps {
 export function BoardLanes({
   lanes,
   totalLanes,
+  doneLaneId,
   collapsed,
   drags,
   grabbedLaneId,
@@ -68,6 +71,7 @@ export function BoardLanes({
             }}
             canRemove={totalLanes > 1}
             canHide={lanes.length > 1}
+            canLimit={usesLimit({ lane, doneLaneId })}
             instructionsId={instructionsId}
             headerActions={headerActions}
             onDragOver={(event, target) => {

@@ -5,6 +5,7 @@ import type { BoardFocus } from '../use-board-focus';
 import type { ListDialogKind } from '../use-list-dialogs';
 import { ArchiveDialog } from './archive-dialog';
 import { ArchivedCardDialog } from './archived-card-dialog';
+import { CardTypesDialog } from './card-types-dialog';
 import { LabelsDialog } from './labels-dialog';
 
 export interface BoardListDialogsProps {
@@ -17,7 +18,7 @@ export interface BoardListDialogsProps {
   readonly onClose: () => void;
 }
 
-/** Janelas de lista do quadro: os cards arquivados, o card arquivado aberto para leitura e as etiquetas. */
+/** Janelas de lista do quadro: os cards arquivados, o card arquivado aberto para leitura, as etiquetas e os tipos. */
 export function BoardListDialogs({
   open,
   board,
@@ -69,6 +70,15 @@ export function BoardListDialogs({
         onClose={onClose}
         onClosed={() =>
           focus.focusMarked({ attribute: 'data-board-labels', id: '' })
+        }
+      />
+      <CardTypesDialog
+        visible={open === 'card-types'}
+        board={board}
+        commands={commands}
+        onClose={onClose}
+        onClosed={() =>
+          focus.focusMarked({ attribute: 'data-board-types', id: '' })
         }
       />
     </>

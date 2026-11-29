@@ -14,12 +14,18 @@ const lanes: readonly BoardLane[] = [
   {
     id: 'todo',
     title: 'A fazer',
+    wipEnabled: true,
     cards: [
       { id: 'a', title: 'Item A' },
       { id: 'b', title: 'Item B' },
     ],
   },
-  { id: 'doing', title: 'Em andamento', cards: [{ id: 'c', title: 'Item C' }] },
+  {
+    id: 'doing',
+    title: 'Em andamento',
+    wipEnabled: true,
+    cards: [{ id: 'c', title: 'Item C' }],
+  },
   { id: 'done', title: 'Concluído', cards: [] },
 ];
 
@@ -298,6 +304,75 @@ describe('KanbanBoard: colunas', () => {
     expect(lane('A fazer').classList.contains('kanban-lane--over-limit')).toBe(
       false,
     );
+  });
+
+  it('bloqueia a coluna cheia: recusa o card pelo teclado e pelo painel e troca o adicionar por um aviso', async () => {
+    render(<KanbanBoard initialLanes={lanes} />);
+    openLaneMenu('Em andamento', 'Limite de cards');
+    const strict = await screen.findByRole('checkbox', {
+      name: 'Bloquear a entrada de cards com a coluna cheia',
+    });
+    expect((strict as HTMLInputElement).disabled).toBe(true);
+    fireEvent.change(
+      screen.getByRole('spinbutton', { name: 'Máximo de cards' }),
+      {
+        target: { value: '1' },
+      },
+    );
+    fireEvent.click(strict);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(lane('Em andamento').querySelector('.badge')?.textContent).toBe(
+      '1 de 1 card, coluna cheia',
+    );
+    expect(
+      within(lane('Em andamento')).getByText(/Coluna cheia: 1 de 1 cards/),
+    ).toBeTruthy();
+    expect(
+      within(lane('Em andamento')).queryByRole('button', {
+        name: 'Adicionar card',
+      }),
+    ).toBeNull();
+
+    let handle = screen.getByRole('button', { name: 'Mover Item A' });
+    fireEvent.click(handle);
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    handle = screen.getByRole('button', { name: 'Mover Item A' });
+    fireEvent.click(handle);
+    expect(cardTitles('Em andamento')).toEqual(['Item C']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Item B' }));
+    const details = await screen.findByRole('dialog', {
+      name: 'Detalhes do card',
+    });
+    fireEvent.change(within(details).getByLabelText('Coluna'), {
+      target: { value: 'doing' },
+    });
+    expect(
+      screen.getByText(
+        'A coluna Em andamento está com 1 de 1 cards: o card continua onde está.',
+      ),
+    ).toBeTruthy();
+    expect(cardTitles('Em andamento')).toEqual(['Item C']);
+
+    openLaneMenu('Em andamento', 'Limite de cards');
+    const again = await screen.findByRole('checkbox', {
+      name: 'Bloquear a entrada de cards com a coluna cheia',
+    });
+    expect((again as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('só oferece o limite na coluna que usa o recurso', () => {
+    render(<KanbanBoard initialLanes={lanes} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ações da coluna Concluído' }),
+    );
+
+    expect(
+      within(lane('Concluído')).queryByRole('button', {
+        name: 'Limite de cards',
+      }),
+    ).toBeNull();
   });
 
   it('cancela o limite sem mudar a coluna', async () => {

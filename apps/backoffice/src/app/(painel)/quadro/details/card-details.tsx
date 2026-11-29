@@ -5,6 +5,7 @@ import type { BoardCommands } from '../board-commands';
 import type { Announce } from '../board-notices';
 import type { Board, CardLocation } from '../model/board';
 import { cardKey } from '../model/card-key';
+import { cardTypesOf } from '../model/card-types';
 import { aggregateProgress } from '../model/completion';
 import { ancestorsOf } from '../model/hierarchy';
 import { useRelationsScope } from '../relations-scope';
@@ -13,6 +14,7 @@ import { AssigneeField } from './assignee-field';
 import { AttachmentsSection } from './attachments-section';
 import { CardActionButtons } from './card-action-buttons';
 import { CardHeader } from './card-header';
+import { CardTypeField } from './card-type-field';
 import { ChecklistSection } from './checklist-section';
 import { ChildrenSection } from './children-section';
 import { CommentsSection } from './comments-section';
@@ -95,6 +97,11 @@ export function CardDetails({
             patch: { description: event.target.value },
           })
         }
+      />
+      <CardTypeField
+        card={card}
+        types={cardTypesOf(board)}
+        commands={commands}
       />
       <LabelsField card={card} labels={board.labels} commands={commands} />
       <AssigneeField

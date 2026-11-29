@@ -2,6 +2,7 @@ import { isWebLink } from './attachments';
 import type {
   ArchiveEntry,
   BoardCard,
+  BoardCardType,
   BoardConfig,
   BoardLabel,
   BoardLane,
@@ -132,6 +133,7 @@ function optionalCardData(value: UnknownRecord): Partial<BoardCard> {
     activity: keepValid({ value: value.activity, parse: toActivity }),
     assigneeId:
       typeof value.assigneeId === 'string' ? value.assigneeId : undefined,
+    typeId: typeof value.typeId === 'string' ? value.typeId : undefined,
     comments: keepValid({ value: value.comments, parse: toComment }),
     attachments: keepValid({ value: value.attachments, parse: toAttachment }),
     ...processCardData(value),
@@ -183,7 +185,10 @@ function toLane(value: unknown): BoardLane | null {
     id: value.id,
     title: value.title,
     cards,
+    wipEnabled: value.wipEnabled === true ? true : undefined,
     wipLimit,
+    wipStrict:
+      wipLimit !== undefined && value.wipStrict === true ? true : undefined,
     hidden: value.hidden === true ? true : undefined,
     locked: value.locked === true ? true : undefined,
   };
@@ -204,6 +209,29 @@ export function toLabel(value: unknown): BoardLabel | null {
     LABEL_COLORS.includes(value.color as LabelColor)
     ? { id: value.id, name: value.name, color: value.color as LabelColor }
     : null;
+}
+
+function toCardType(value: unknown): BoardCardType | null {
+  const label = toLabel(value);
+  return label?.name.trim() ? label : null;
+}
+
+/** Tipos sem id repetido: o primeiro com cada id fica. */
+function uniqueTypes(
+  types: readonly BoardCardType[] | undefined,
+): readonly BoardCardType[] | undefined {
+  if (!types || types.length === 0) {
+    return undefined;
+  }
+  const seen = new Set<string>();
+  const unique: BoardCardType[] = [];
+  for (const type of types) {
+    if (!seen.has(type.id)) {
+      seen.add(type.id);
+      unique.push(type);
+    }
+  }
+  return unique;
 }
 
 export function toArchiveEntry(value: unknown): ArchiveEntry | null {
@@ -244,6 +272,9 @@ export function toConfig(value: unknown): BoardConfig {
         : DEFAULT_CONFIG.keyPrefix,
     archiveLaneHidden: value.archiveLaneHidden === true ? true : undefined,
     people: uniquePeople(keepValid({ value: value.people, parse: toPerson })),
+    cardTypes: uniqueTypes(
+      keepValid({ value: value.cardTypes, parse: toCardType }),
+    ),
     doneLaneId:
       typeof value.doneLaneId === 'string' ? value.doneLaneId : undefined,
     rules: toRules(value.rules),

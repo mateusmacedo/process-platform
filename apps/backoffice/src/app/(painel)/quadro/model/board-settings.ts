@@ -1,5 +1,6 @@
 import type { Board, BoardPerson, BoardRules } from './board';
 import { setDoneLane, setKeyPrefix } from './config';
+import { setLimitLanes, usesLimit } from './lanes';
 import { setPeople } from './people';
 import { setRules } from './rules';
 
@@ -24,6 +25,33 @@ export interface ConfigureBoardParams {
   readonly people?: readonly BoardPerson[];
   /** O conjunto inteiro das regras: a que não vier ligada fica desligada. */
   readonly rules?: BoardRules;
+  /** Colunas que usam limite de cards; as outras perdem o limite e o bloqueio. */
+  readonly limitLaneIds?: readonly string[];
+}
+
+interface WithLimitLanesParams {
+  readonly board: Board;
+  readonly params: ConfigureBoardParams;
+}
+
+/**
+ * As colunas com o recurso de limite como a janela pediu. WHY: trocar a coluna de conclusão também passa por aqui,
+ * porque a coluna que vira a de conclusão perde o limite mesmo sem a lista de colunas na chamada.
+ */
+function withLimitLanes({ board, params }: WithLimitLanesParams): Board {
+  if (params.limitLaneIds === undefined && params.doneLaneId === undefined) {
+    return board;
+  }
+  const doneLaneId = board.config.doneLaneId;
+  const current = board.lanes
+    .filter((lane) => usesLimit({ lane, doneLaneId }))
+    .map((lane) => lane.id);
+  const lanes = setLimitLanes({
+    lanes: board.lanes,
+    laneIds: params.limitLaneIds ?? current,
+    doneLaneId,
+  });
+  return lanes === board.lanes ? board : { ...board, lanes };
 }
 
 /**
@@ -46,7 +74,8 @@ export function configureBoard(params: ConfigureBoardParams): Board {
   if (params.rules !== undefined) {
     config = setRules({ config, rules: params.rules });
   }
-  const next = config === board.config ? board : { ...board, config };
+  const configured = config === board.config ? board : { ...board, config };
+  const next = withLimitLanes({ board: configured, params });
   return params.people && !samePeople(params.people, board.config.people ?? [])
     ? setPeople({ board: next, people: params.people })
     : next;

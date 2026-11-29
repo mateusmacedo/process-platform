@@ -5,12 +5,15 @@ import {
 } from './activity-links';
 import { processChanges } from './activity-process';
 import type { Board, BoardCard, BoardLabel, CardActivity } from './board';
+import { cardTypeName, cardTypesOf } from './card-types';
 import { personName } from './people';
 
 /** Onde o card está: numa coluna (com o nome dela) ou no arquivo. */
 export interface Placement {
   readonly card: BoardCard;
   readonly laneTitle?: string;
+  /** A coluna bloqueia pelo limite e está acima dele. */
+  readonly overStrictLimit?: boolean;
 }
 
 /** O quadro antes e depois de uma mudança. */
@@ -137,6 +140,10 @@ export function changesOf(params: ChangesOfParams): readonly CardActivity[] {
   if (place) {
     changes.push(place);
   }
+  // WHY: a pessoa não consegue pôr o card numa coluna cheia; se ele entrou acima do limite, foi regra ou processo.
+  if (place && params.after.overStrictLimit && params.after.laneTitle) {
+    changes.push({ at, kind: 'wip-exceeded', lane: params.after.laneTitle });
+  }
   if (before.title !== after.title) {
     changes.push({ at, kind: 'renamed', from: before.title, to: after.title });
   }
@@ -162,6 +169,14 @@ export function changesOf(params: ChangesOfParams): readonly CardActivity[] {
   }
   if (before.checklist !== after.checklist) {
     changes.push(checklistChange({ before, after, titles, at }));
+  }
+  if (before.typeId !== after.typeId) {
+    const types = cardTypesOf(boards.after);
+    changes.push({
+      at,
+      kind: 'type',
+      to: cardTypeName({ card: after, types }),
+    });
   }
   if (before.assigneeId !== after.assigneeId) {
     const to = personName({ board: boards.after, personId: after.assigneeId });

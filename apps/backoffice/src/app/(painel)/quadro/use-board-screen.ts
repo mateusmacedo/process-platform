@@ -1,11 +1,10 @@
 import { type RefObject, useId, useRef } from 'react';
-
 import { useIsClient } from '@/shared/hooks/use-is-client';
-
 import type { BoardCommands } from './board-commands';
 import { type LockWarning, lockWarning } from './lock-warning';
 import type { Board, BoardLane } from './model/board';
 import { cardKey } from './model/card-key';
+import { cardTypesOf } from './model/card-types';
 import { todayIso } from './model/due';
 import { visibleLanes } from './model/lane-state';
 import { type UseBoardParams, useBoard } from './use-board';
@@ -72,7 +71,12 @@ export function useBoardScreen(params: UseBoardScreenParams): BoardScreen {
   const instructionsId = useId();
 
   const focus = useBoardFocus();
-  const filter = useBoardFilter({ labels: board.labels, keyPrefix, lanes });
+  const filter = useBoardFilter({
+    labels: board.labels,
+    types: cardTypesOf(board),
+    keyPrefix,
+    lanes,
+  });
   const { view, setView } = useBoardView(params.storageKey);
   const listSort = useListSort();
   const collapsedLanes = useCollapsedLanes(params.storageKey);

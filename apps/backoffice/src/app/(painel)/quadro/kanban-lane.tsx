@@ -9,7 +9,7 @@ import {
   type LaneHeaderActions,
 } from './kanban-lane-header';
 import type { BoardLane } from './model/board';
-import { isOverLimit } from './model/lanes';
+import { isFull, isOverLimit } from './model/lanes';
 
 /** Estado visual da coluna durante o arraste e o movimento pelo teclado. */
 export interface LaneMoveState {
@@ -39,6 +39,8 @@ export interface KanbanLaneProps {
   readonly moveState: LaneMoveState;
   readonly canRemove: boolean;
   readonly canHide: boolean;
+  /** A coluna usa limite de cards. */
+  readonly canLimit: boolean;
   readonly instructionsId: string;
   readonly headerActions: LaneHeaderActions;
   readonly onDragOver: (event: DragEvent<HTMLElement>, lane: BoardLane) => void;
@@ -90,6 +92,7 @@ export function KanbanLane({
   moveState,
   canRemove,
   canHide,
+  canLimit,
   instructionsId,
   headerActions,
   onDragOver,
@@ -138,6 +141,7 @@ export function KanbanLane({
           moveState={moveState}
           canRemove={canRemove}
           canHide={canHide}
+          canLimit={canLimit}
           instructionsId={instructionsId}
           headerActions={headerActions}
           onAddCard={onAddCard}
@@ -165,6 +169,7 @@ function LaneContent({
   moveState,
   canRemove,
   canHide,
+  canLimit,
   instructionsId,
   headerActions,
   onAddCard,
@@ -179,6 +184,7 @@ function LaneContent({
         grabbed={moveState.grabbed}
         canRemove={canRemove}
         canHide={canHide}
+        canLimit={canLimit}
         instructionsId={instructionsId}
         actions={headerActions}
       />
@@ -198,7 +204,13 @@ function LaneContent({
           <p className="small text-body-secondary text-center mb-0">
             Coluna bloqueada: libere para mover ou criar cards.
           </p>
-        ) : (
+        ) : null}
+        {!lane.locked && isFull(lane) ? (
+          <p className="small text-body-secondary text-center mb-0">
+            {`Coluna cheia: ${lane.cards.length} de ${lane.wipLimit} cards. Tire um card daqui para trazer ou criar outro.`}
+          </p>
+        ) : null}
+        {lane.locked || isFull(lane) ? null : (
           <InlineAddForm
             buttonLabel="Adicionar card"
             inputLabel={`Título do novo card em ${lane.title}`}

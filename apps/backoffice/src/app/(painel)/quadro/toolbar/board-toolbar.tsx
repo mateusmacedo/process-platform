@@ -7,12 +7,14 @@ import { HierarchySelect, type HierarchySelectProps } from './hierarchy-select';
 import { HistoryButtons, type HistoryButtonsProps } from './history-buttons';
 import { LabelFilter, type LabelFilterProps } from './label-filter';
 import { SearchBox, type SearchBoxProps } from './search-box';
+import { TypeFilter, type TypeFilterProps } from './type-filter';
 import { ViewSwitch, type ViewSwitchProps } from './view-switch';
 
 export interface BoardToolbarProps {
   readonly instructionsId: string;
   readonly search: SearchBoxProps;
   readonly filter: LabelFilterProps;
+  readonly typeFilter: TypeFilterProps;
   readonly hierarchy: HierarchySelectProps;
   readonly history: HistoryButtonsProps;
   readonly view: ViewSwitchProps;
@@ -30,6 +32,7 @@ export function BoardToolbar({
   instructionsId,
   search,
   filter,
+  typeFilter,
   hierarchy,
   history,
   view,
@@ -44,6 +47,7 @@ export function BoardToolbar({
       <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
         <SearchBox {...search} />
         <LabelFilter {...filter} />
+        <TypeFilter {...typeFilter} />
         <HierarchySelect {...hierarchy} />
         <ViewSwitch {...view} />
         <div className="d-flex flex-wrap gap-2 ms-auto">

@@ -4,7 +4,7 @@ import { announcementText, laneAnnouncementText } from './model/announcements';
 import type { BoardLane } from './model/board';
 import { type StepDirection, stepCard } from './model/card-moves';
 import { mergeVisible, respectsLocks } from './model/lane-state';
-import { type LaneDirection, stepLane } from './model/lanes';
+import { type LaneDirection, overfilledLane, stepLane } from './model/lanes';
 import type { CollapsedLanes } from './use-collapsed-lanes';
 import {
   CARD_STEP_KEYS,
@@ -18,14 +18,16 @@ import {
 /** Passos do teclado entram no mesmo passo do desfazer até o item ser solto. */
 const KEYBOARD_MOVE = 'keyboard';
 
-/** Passo do card pelo teclado; o passo que mexe numa coluna bloqueada não acontece. */
+/** Passo do card pelo teclado; o passo que mexe numa coluna bloqueada, ou entra numa coluna cheia, não acontece. */
 function stepCardById(move: MoveStep<StepDirection>): readonly BoardLane[] {
   const next = stepCard({
     lanes: move.lanes,
     cardId: move.id,
     direction: move.direction,
   });
-  return respectsLocks({ before: move.lanes, after: next }) ? next : move.lanes;
+  const change = { before: move.lanes, after: next };
+  const allowed = respectsLocks(change) && overfilledLane(change) === undefined;
+  return allowed ? next : move.lanes;
 }
 
 function stepLaneById(move: MoveStep<LaneDirection>): readonly BoardLane[] {

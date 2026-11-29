@@ -134,6 +134,8 @@ export interface SetWipLimitParams {
   readonly lanes: readonly BoardLane[];
   readonly laneId: string;
   readonly limit: number | undefined;
+  /** O limite bloqueia a entrada manual; sem limite, não vale. */
+  readonly strict?: boolean;
 }
 
 /** Define o limite de cards da coluna; `undefined` tira o limite, e um valor que não é inteiro positivo é ignorado. */
@@ -141,14 +143,129 @@ export function setWipLimit(params: SetWipLimitParams): readonly BoardLane[] {
   const { lanes, laneId, limit } = params;
   const lane = lanes.find((candidate) => candidate.id === laneId);
   const valid = limit === undefined || (Number.isInteger(limit) && limit > 0);
-  if (!lane || !valid || lane.wipLimit === limit) {
+  const wipStrict = limit !== undefined && params.strict ? true : undefined;
+  const unchanged = lane?.wipLimit === limit && lane?.wipStrict === wipStrict;
+  if (!lane || !valid || unchanged) {
     return lanes;
   }
   return lanes.map((candidate) =>
-    candidate.id === laneId ? { ...candidate, wipLimit: limit } : candidate,
+    candidate.id === laneId
+      ? { ...candidate, wipLimit: limit, wipStrict }
+      : candidate,
   );
 }
 
 export function isOverLimit(lane: BoardLane): boolean {
   return lane.wipLimit !== undefined && lane.cards.length > lane.wipLimit;
+}
+
+/** A coluna bloqueia pelo limite e não tem vaga: recusa a entrada de card movido por pessoa. */
+export function isFull(lane: BoardLane): boolean {
+  return (
+    lane.wipStrict === true &&
+    lane.wipLimit !== undefined &&
+    lane.cards.length >= lane.wipLimit
+  );
+}
+
+export interface FullLaneOfParams {
+  readonly lanes: readonly BoardLane[];
+  readonly laneId: string;
+  /** Card que entra; sem ele, é um card novo. O card que já está na coluna não conta como entrada. */
+  readonly cardId?: string;
+}
+
+/** A coluna de destino, quando ela está cheia e o card vem de fora dela. */
+export function fullLaneOf(params: FullLaneOfParams): BoardLane | undefined {
+  const target = params.lanes.find((lane) => lane.id === params.laneId);
+  if (!target || !isFull(target)) {
+    return undefined;
+  }
+  const inside = target.cards.some((card) => card.id === params.cardId);
+  return inside ? undefined : target;
+}
+
+export interface LanesBeforeAfter {
+  readonly before: readonly BoardLane[];
+  readonly after: readonly BoardLane[];
+}
+
+/**
+ * Coluna cheia que bloqueia e que a mudança fez receber um card de fora, passando do limite; devolve a coluna como
+ * era antes. Reordenar dentro da coluna não conta.
+ */
+export function overfilledLane(
+  change: LanesBeforeAfter,
+): BoardLane | undefined {
+  for (const lane of change.after) {
+    if (!lane.wipStrict || lane.wipLimit === undefined) {
+      continue;
+    }
+    if (lane.cards.length <= lane.wipLimit) {
+      continue;
+    }
+    const previous = change.before.find(
+      (candidate) => candidate.id === lane.id,
+    );
+    const previousIds = new Set(previous?.cards.map((card) => card.id));
+    const entered = lane.cards.some((card) => !previousIds.has(card.id));
+    if (entered) {
+      return previous ?? lane;
+    }
+  }
+  return undefined;
+}
+
+export interface UsesLimitParams {
+  readonly lane: BoardLane;
+  /** Coluna de conclusão do quadro, que nunca usa limite. */
+  readonly doneLaneId: string | undefined;
+}
+
+/** A coluna usa limite de cards: ligou o recurso ou já tem um limite gravado, e não é a de conclusão. */
+export function usesLimit({ lane, doneLaneId }: UsesLimitParams): boolean {
+  if (lane.id === doneLaneId) {
+    return false;
+  }
+  return lane.wipEnabled === true || lane.wipLimit !== undefined;
+}
+
+export interface SetLimitLanesParams {
+  readonly lanes: readonly BoardLane[];
+  /** Colunas que usam limite; as outras perdem o limite e o bloqueio. */
+  readonly laneIds: readonly string[];
+  readonly doneLaneId: string | undefined;
+}
+
+/** Liga o recurso de limite nas colunas pedidas e o desliga, com o limite e o bloqueio, nas demais e na de conclusão. */
+export function setLimitLanes(
+  params: SetLimitLanesParams,
+): readonly BoardLane[] {
+  const { lanes, laneIds, doneLaneId } = params;
+  let changed = false;
+  const next = lanes.map((lane) => {
+    const enabled = laneIds.includes(lane.id) && lane.id !== doneLaneId;
+    if (enabled) {
+      if (lane.wipEnabled === true || lane.wipLimit !== undefined) {
+        return lane;
+      }
+      changed = true;
+      return { ...lane, wipEnabled: true };
+    }
+    const hasLimit =
+      lane.wipEnabled !== undefined ||
+      lane.wipLimit !== undefined ||
+      lane.wipStrict !== undefined;
+    if (!hasLimit) {
+      return lane;
+    }
+    changed = true;
+    return {
+      ...lane,
+      wipEnabled: undefined,
+      wipLimit: undefined,
+      wipStrict: undefined,
+    };
+  });
+  return changed ? next : lanes;
 }

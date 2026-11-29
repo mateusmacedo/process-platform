@@ -12,6 +12,7 @@ import type {
   BoardLane,
   CardActivity,
 } from './board';
+import { isOverLimit } from './lanes';
 
 /** Quantos registros o histórico de um card guarda; os mais antigos saem primeiro. */
 export const ACTIVITY_LIMIT = 50;
@@ -20,7 +21,11 @@ function placements(board: Board): ReadonlyMap<string, Placement> {
   const map = new Map<string, Placement>();
   for (const lane of board.lanes) {
     for (const card of lane.cards) {
-      map.set(card.id, { card, laneTitle: lane.title });
+      map.set(card.id, {
+        card,
+        laneTitle: lane.title,
+        overStrictLimit: lane.wipStrict === true && isOverLimit(lane),
+      });
     }
   }
   for (const entry of board.archive) {

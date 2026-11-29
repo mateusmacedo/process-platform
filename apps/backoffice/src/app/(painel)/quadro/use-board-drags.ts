@@ -3,6 +3,7 @@ import type { Announce } from './board-notices';
 import { announcementText, laneAnnouncementText } from './model/announcements';
 import type { BoardLane } from './model/board';
 import { brokenLock, mergeVisible } from './model/lane-state';
+import { overfilledLane } from './model/lanes';
 import { type DragAndDrop, useDragAndDrop } from './use-drag-and-drop';
 import { type LaneDrag, useLaneDrag } from './use-lane-drag';
 
@@ -34,6 +35,13 @@ export function useBoardDrags(params: UseBoardDragsParams): BoardDrags {
       const locked = brokenLock({ before: lanes, after: next });
       if (locked) {
         announce(`A coluna ${locked.title} está bloqueada.`);
+        return;
+      }
+      const full = overfilledLane({ before: lanes, after: next });
+      if (full) {
+        announce(
+          `A coluna ${full.title} está com ${full.cards.length} de ${full.wipLimit} cards: o card continua onde está.`,
+        );
         return;
       }
       commands.setLanes({ lanes: next });

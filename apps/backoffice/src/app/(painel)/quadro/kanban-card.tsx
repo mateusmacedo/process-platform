@@ -3,7 +3,12 @@ import CIcon from '@coreui/icons-react';
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
 
 import { KanbanCardMeta } from './kanban-card-meta';
-import type { BoardCard, BoardLabel, BoardLane } from './model/board';
+import type {
+  BoardCard,
+  BoardCardType,
+  BoardLabel,
+  BoardLane,
+} from './model/board';
 import { cardKey } from './model/card-key';
 import type { ChildProgress } from './model/completion';
 import type { HandleRegistration } from './use-keyboard-move';
@@ -36,6 +41,8 @@ export interface KanbanCardProps {
   readonly assignee?: string;
   /** O card tem bloqueador fora da coluna de conclusão. */
   readonly blocked?: boolean;
+  /** Tipo do card, quando não é o padrão. */
+  readonly cardType?: BoardCardType;
   /** Etiquetas do card, na ordem do catálogo. */
   readonly labels: readonly BoardLabel[];
   /** Hoje (`AAAA-MM-DD`), só depois de montar no navegador. */
@@ -102,6 +109,7 @@ export function KanbanCard({
   progress,
   assignee,
   blocked,
+  cardType,
   labels,
   today,
   dimmed,
@@ -164,6 +172,7 @@ export function KanbanCard({
           ) : null}
           <KanbanCardMeta
             card={card}
+            cardType={cardType}
             labels={labels}
             childCount={childCount}
             today={today}

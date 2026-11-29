@@ -7,6 +7,7 @@ export type FocusTarget =
   | 'data-board-reset'
   | 'data-board-archive'
   | 'data-board-labels'
+  | 'data-board-types'
   | 'data-board-settings'
   | 'data-archive-lane'
   | 'data-board-undo';

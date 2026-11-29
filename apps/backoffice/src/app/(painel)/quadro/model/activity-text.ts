@@ -64,6 +64,10 @@ export function activityText(entry: CardActivity): string {
       return `Duplicado de ${entry.from}.`;
     case 'assignee':
       return entry.to ? `Responsável: ${entry.to}.` : 'Responsável retirado.';
+    case 'type':
+      return `Tipo alterado para ${entry.to}.`;
+    case 'wip-exceeded':
+      return `Entrou em ${entry.lane} acima do limite da coluna, por regra do quadro ou do processo.`;
     case 'attachment':
       return entry.added
         ? `Anexo ${entry.added} adicionado.`

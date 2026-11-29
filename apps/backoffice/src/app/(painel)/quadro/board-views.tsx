@@ -7,6 +7,7 @@ import type { NewCard } from './kanban-lane';
 import { laneHeaderActions } from './lane-header-actions';
 import { listTree } from './list-tree';
 import { type CardLookups, cardLookups } from './model/card-lookups';
+import { cardTypesOf } from './model/card-types';
 import { groupByParent, listRows, sortRows } from './model/views';
 import { PendingStepsView } from './pending-steps-view';
 import { Swimlanes } from './swimlanes';
@@ -50,6 +51,7 @@ export function BoardViews({ screen }: Readonly<BoardViewsProps>) {
   const renderCard = cardRenderer({
     lookups,
     labels: board.labels,
+    cardTypes: cardTypesOf(board),
     keyPrefix: board.config.keyPrefix,
     today: screen.today,
     filter: screen.filter,
@@ -176,6 +178,7 @@ function LanesView({ screen, renderCard }: Readonly<LanesViewProps>) {
     <BoardLanes
       lanes={shown}
       totalLanes={board.lanes.length}
+      doneLaneId={board.config.doneLaneId}
       collapsed={collapsedLanes.collapsed}
       drags={moves.drags}
       grabbedLaneId={moves.keyboard.lane.grabbedId}

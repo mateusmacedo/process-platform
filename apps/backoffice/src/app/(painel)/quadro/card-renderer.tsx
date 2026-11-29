@@ -4,14 +4,17 @@ import {
   type KanbanCardActions,
   type RenderCard,
 } from './kanban-card';
-import type { BoardLabel } from './model/board';
+import type { BoardCardType, BoardLabel } from './model/board';
 import type { CardLookups } from './model/card-lookups';
+import { cardTypeOf } from './model/card-types';
 import { cardLabels } from './model/labels';
 import type { BoardFilter } from './use-board-filter';
 
 export interface CardRendererParams {
   readonly lookups: CardLookups;
   readonly labels: readonly BoardLabel[];
+  /** Tipos de card do quadro. */
+  readonly cardTypes: readonly BoardCardType[];
   /** Prefixo do código dos cards do quadro. */
   readonly keyPrefix: string;
   /** Hoje (`AAAA-MM-DD`), só depois de montar no navegador. */
@@ -52,6 +55,7 @@ export function cardRenderer(params: CardRendererParams): RenderCard {
         progress={lookups.progress.get(card.id)}
         assignee={assignee}
         blocked={lookups.blocked.has(card.id)}
+        cardType={cardTypeOf({ card, types: params.cardTypes })}
         labels={cardLabels({ card, labels: params.labels })}
         today={params.today}
         dimmed={outsideFilter}

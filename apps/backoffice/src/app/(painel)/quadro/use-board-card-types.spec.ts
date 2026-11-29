@@ -1,0 +1,83 @@
+import { act, renderHook } from '@testing-library/react';
+
+import type { BoardLane } from './model/board';
+import { cardTypesOf } from './model/card-types';
+import { type UseBoardParams, useBoard } from './use-board';
+
+const initialLanes: readonly BoardLane[] = [
+  { id: 'todo', title: 'A fazer', cards: [{ id: 'a', title: 'Notebooks' }] },
+];
+
+function renderBoard(params: Partial<UseBoardParams> = {}) {
+  return renderHook(() =>
+    useBoard({ initialLanes, onRefused: vi.fn(), ...params }),
+  );
+}
+
+describe('useBoard e os tipos de card', () => {
+  it('cria o tipo, põe no card, renomeia e não exclui enquanto está em uso', () => {
+    const hook = renderBoard();
+
+    let typeId: string | undefined;
+    act(() => {
+      typeId = hook.result.current.commands.createCardType({
+        name: 'Pedido',
+        color: 'primary',
+      });
+    });
+    expect(typeId).toBe('type-1');
+    act(() => {
+      hook.result.current.commands.setCardType({ cardId: 'a', typeId });
+      hook.result.current.commands.updateCardType({
+        typeId: 'type-1',
+        patch: { name: 'Pedido de compra' },
+      });
+    });
+    act(() => {
+      hook.result.current.commands.removeCardType('type-1');
+    });
+
+    const { board } = hook.result.current;
+    expect(cardTypesOf(board)).toEqual([
+      { id: 'type-1', name: 'Pedido de compra', color: 'primary' },
+    ]);
+    expect(board.lanes[0]?.cards[0]?.typeId).toBe('type-1');
+  });
+
+  it('não cria tipo com nome vazio nem repetido', () => {
+    const hook = renderBoard();
+
+    act(() => {
+      hook.result.current.commands.createCardType({
+        name: 'Pedido',
+        color: 'info',
+      });
+    });
+    let refused: string | undefined = 'x';
+    act(() => {
+      refused = hook.result.current.commands.createCardType({
+        name: 'pedido',
+        color: 'info',
+      });
+    });
+
+    expect(refused).toBeUndefined();
+    expect(cardTypesOf(hook.result.current.board)).toHaveLength(1);
+  });
+
+  it('exclui o tipo que nenhum card usa', () => {
+    const hook = renderBoard();
+
+    act(() => {
+      hook.result.current.commands.createCardType({
+        name: 'Pedido',
+        color: 'info',
+      });
+    });
+    act(() => {
+      hook.result.current.commands.removeCardType('type-1');
+    });
+
+    expect(hook.result.current.board.config.cardTypes).toBeUndefined();
+  });
+});

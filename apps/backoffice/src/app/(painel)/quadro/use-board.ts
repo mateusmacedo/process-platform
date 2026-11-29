@@ -4,6 +4,7 @@ import type { BoardCommands } from './board-commands';
 import { archiveCommands } from './commands/archive-commands';
 import { cardCommands } from './commands/card-commands';
 import { cardDataCommands } from './commands/card-data-commands';
+import { cardTypeCommands } from './commands/card-type-commands';
 import type {
   BoardChange,
   CommandContext,
@@ -119,6 +120,7 @@ export function useBoard(params: UseBoardParams): BoardState {
     ...cardCommands(context),
     ...cardDataCommands(context),
     ...labelCommands(context),
+    ...cardTypeCommands(context),
     ...archiveCommands(context),
     ...processCommands(context),
     ...linkCommands(context),

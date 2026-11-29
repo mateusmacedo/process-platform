@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-/** Janelas abertas pela barra do quadro: lista de arquivados, etiquetas e configuração. */
-export type ListDialogKind = 'archive' | 'labels' | 'settings';
+/** Janelas abertas pela barra do quadro: lista de arquivados, etiquetas, tipos de card e configuração. */
+export type ListDialogKind = 'archive' | 'labels' | 'card-types' | 'settings';
 
 export interface ListDialogs {
   /** Janela aberta agora; só uma por vez. */

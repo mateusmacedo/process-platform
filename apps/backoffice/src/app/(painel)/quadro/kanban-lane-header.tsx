@@ -5,7 +5,7 @@ import type { DragEvent, KeyboardEvent } from 'react';
 
 import { LaneMenu } from './lane-menu';
 import type { BoardLane } from './model/board';
-import { isOverLimit } from './model/lanes';
+import { isFull, isOverLimit } from './model/lanes';
 import type { HandleRegistration } from './use-keyboard-move';
 import { useLaneRename } from './use-lane-rename';
 
@@ -48,6 +48,8 @@ export interface KanbanLaneHeaderProps {
   readonly canRemove: boolean;
   /** A última coluna visível não pode ser ocultada. */
   readonly canHide: boolean;
+  /** A coluna usa limite de cards. */
+  readonly canLimit: boolean;
   readonly instructionsId: string;
   readonly actions: LaneHeaderActions;
 }
@@ -56,17 +58,25 @@ export interface CardCountProps {
   readonly lane: BoardLane;
 }
 
-/** Contador de cards da coluna, com o limite e o aviso de excesso para o leitor de tela. */
+/** Contador de cards da coluna, com o limite e o aviso de excesso, ou de coluna cheia que bloqueia, para o leitor de tela. */
 export function CardCount({ lane }: Readonly<CardCountProps>) {
   const count = lane.cards.length;
   const over = isOverLimit(lane);
+  const full = !over && isFull(lane);
+  let color = 'text-bg-secondary';
+  if (over) {
+    color = 'text-bg-danger';
+  } else if (full) {
+    color = 'text-bg-warning';
+  }
   return (
-    <span className={`badge ${over ? 'text-bg-danger' : 'text-bg-secondary'}`}>
+    <span className={`badge ${color}`}>
       {count}
       {lane.wipLimit === undefined ? null : ` de ${lane.wipLimit}`}
       <span className="visually-hidden">
         {count === 1 ? ' card' : ' cards'}
         {over ? ', acima do limite' : ''}
+        {full ? ', coluna cheia' : ''}
       </span>
     </span>
   );
@@ -79,6 +89,7 @@ export function KanbanLaneHeader({
   grabbed,
   canRemove,
   canHide,
+  canLimit,
   instructionsId,
   actions,
 }: Readonly<KanbanLaneHeaderProps>) {
@@ -139,6 +150,7 @@ export function KanbanLaneHeader({
         lane={lane}
         canRemove={canRemove}
         canHide={canHide}
+        canLimit={canLimit}
         onRename={rename.start}
         onRequestLimit={() => actions.onRequestLimit(laneId)}
         onToggleCollapse={() => actions.onToggleCollapse(laneId)}

@@ -34,6 +34,7 @@ export interface BoardDialog {
 export interface LaneLimitChange {
   readonly laneId: string;
   readonly limit: number | undefined;
+  readonly strict: boolean;
 }
 
 export interface BoardDialogHandlers {
@@ -94,8 +95,8 @@ export function BoardDialogs({
           key={key}
           visible={open}
           lane={request.lane}
-          onSave={(limit) =>
-            handlers.onSaveLimit({ laneId: request.lane.id, limit })
+          onSave={({ limit, strict }) =>
+            handlers.onSaveLimit({ laneId: request.lane.id, limit, strict })
           }
           onCancel={handlers.onCancel}
         >

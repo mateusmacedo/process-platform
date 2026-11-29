@@ -15,6 +15,8 @@ export interface LaneMenuProps {
   readonly canRemove: boolean;
   /** A última coluna visível não pode ser ocultada. */
   readonly canHide: boolean;
+  /** A coluna usa limite de cards; sem ele, o menu não oferece o limite. */
+  readonly canLimit: boolean;
   readonly onRename: () => void;
   readonly onRequestLimit: () => void;
   readonly onToggleCollapse: () => void;
@@ -28,6 +30,7 @@ export function LaneMenu({
   lane,
   canRemove,
   canHide,
+  canLimit,
   onRename,
   onRequestLimit,
   onToggleCollapse,
@@ -53,9 +56,11 @@ export function LaneMenu({
         <CDropdownItem as="button" type="button" onClick={onRename}>
           Renomear
         </CDropdownItem>
-        <CDropdownItem as="button" type="button" onClick={onRequestLimit}>
-          Limite de cards
-        </CDropdownItem>
+        {canLimit ? (
+          <CDropdownItem as="button" type="button" onClick={onRequestLimit}>
+            Limite de cards
+          </CDropdownItem>
+        ) : null}
         <CDropdownItem as="button" type="button" onClick={onToggleCollapse}>
           Recolher coluna
         </CDropdownItem>

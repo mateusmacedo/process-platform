@@ -83,6 +83,12 @@ export type CardActivity =
   | { readonly at: string; readonly kind: 'restored'; readonly lane: string }
   | { readonly at: string; readonly kind: 'duplicated'; readonly from: string }
   | { readonly at: string; readonly kind: 'assignee'; readonly to?: string }
+  | { readonly at: string; readonly kind: 'type'; readonly to: string }
+  | {
+      readonly at: string;
+      readonly kind: 'wip-exceeded';
+      readonly lane: string;
+    }
   | {
       readonly at: string;
       readonly kind: 'attachment';
@@ -150,6 +156,8 @@ export interface BoardCard {
   readonly activity?: readonly CardActivity[];
   /** Pessoa do quadro responsável pelo card. */
   readonly assigneeId?: string;
+  /** Tipo do catálogo do quadro; sem ele, o card é do tipo padrão. */
+  readonly typeId?: string;
   /** Do mais antigo para o mais recente. */
   readonly comments?: readonly CardComment[];
   readonly attachments?: readonly CardAttachment[];
@@ -166,8 +174,18 @@ export interface BoardLane {
   readonly id: string;
   readonly title: string;
   readonly cards: readonly BoardCard[];
-  /** Máximo de cards esperado na coluna (o limite de WIP); passar dele só gera destaque, não bloqueia. */
+  /**
+   * A coluna usa limite de cards; desligado, o menu da coluna não oferece o limite. A coluna que já tem `wipLimit`
+   * conta como ligada, e a coluna de conclusão nunca usa limite.
+   */
+  readonly wipEnabled?: boolean;
+  /** Máximo de cards esperado na coluna (o limite de WIP); sem `wipStrict`, passar dele só gera destaque. */
   readonly wipLimit?: number;
+  /**
+   * Com o limite, a coluna cheia recusa a entrada de card movido por pessoa. Regras do quadro e processo continuam
+   * movendo, e o histórico do card registra a entrada acima do limite.
+   */
+  readonly wipStrict?: boolean;
   /** Fora da tela até alguém mostrar de novo; os cards continuam no quadro. */
   readonly hidden?: boolean;
   /** Não recebe nem solta cards, e a ordem deles não muda; editar o conteúdo dos cards continua valendo. */
@@ -184,6 +202,13 @@ export type LabelColor =
 
 /** Etiqueta do catálogo do quadro; os cards guardam só o id. */
 export interface BoardLabel {
+  readonly id: string;
+  readonly name: string;
+  readonly color: LabelColor;
+}
+
+/** Tipo de card do catálogo do quadro, como "Pedido" ou "Patrimônio"; os cards guardam só o id. */
+export interface BoardCardType {
   readonly id: string;
   readonly name: string;
   readonly color: LabelColor;
@@ -234,6 +259,8 @@ export interface BoardConfig {
   /** A coluna automática dos arquivados está oculta. */
   readonly archiveLaneHidden?: boolean;
   readonly people?: readonly BoardPerson[];
+  /** Tipos de card do quadro; o card sem tipo é do tipo padrão, "Cartão". */
+  readonly cardTypes?: readonly BoardCardType[];
   /** Coluna que conta como concluída no progresso dos filhos de um card. */
   readonly doneLaneId?: string;
   readonly rules?: BoardRules;

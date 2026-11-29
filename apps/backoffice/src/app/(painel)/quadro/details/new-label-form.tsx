@@ -9,12 +9,34 @@ export interface NewLabel {
   color: LabelColor;
 }
 
+/** Textos do formulário, que serve à etiqueta e ao tipo de card. */
+export interface NewLabelTexts {
+  readonly nameLabel: string;
+  readonly placeholder: string;
+  readonly colorLabel: string;
+  readonly emptyName: string;
+  readonly takenName: string;
+}
+
+const LABEL_TEXTS: NewLabelTexts = {
+  nameLabel: 'Nome da nova etiqueta',
+  placeholder: 'Nova etiqueta',
+  colorLabel: 'Cor da nova etiqueta',
+  emptyName: 'Dê um nome à etiqueta.',
+  takenName: 'Já existe uma etiqueta com esse nome.',
+};
+
 export interface NewLabelFormProps {
   readonly onCreate: (label: NewLabel) => boolean;
+  /** Sem eles, os textos são os da etiqueta. */
+  readonly texts?: NewLabelTexts;
 }
 
 /** Nome e cor de uma etiqueta nova; `onCreate` diz se ela foi criada (nome repetido não é). */
-export function NewLabelForm({ onCreate }: Readonly<NewLabelFormProps>) {
+export function NewLabelForm({
+  onCreate,
+  texts = LABEL_TEXTS,
+}: Readonly<NewLabelFormProps>) {
   const [name, setName] = useState('');
   const [color, setColor] = useState<LabelColor>('primary');
   const [error, setError] = useState('');
@@ -22,14 +44,14 @@ export function NewLabelForm({ onCreate }: Readonly<NewLabelFormProps>) {
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
-      setError('Dê um nome à etiqueta.');
+      setError(texts.emptyName);
       return;
     }
     if (onCreate({ name, color })) {
       setName('');
       setError('');
     } else {
-      setError('Já existe uma etiqueta com esse nome.');
+      setError(texts.takenName);
     }
   }
 
@@ -41,8 +63,8 @@ export function NewLabelForm({ onCreate }: Readonly<NewLabelFormProps>) {
       <CFormInput
         size="sm"
         className="kanban-label-name"
-        aria-label="Nome da nova etiqueta"
-        placeholder="Nova etiqueta"
+        aria-label={texts.nameLabel}
+        placeholder={texts.placeholder}
         value={name}
         invalid={error !== ''}
         feedbackInvalid={error}
@@ -54,7 +76,7 @@ export function NewLabelForm({ onCreate }: Readonly<NewLabelFormProps>) {
       <CFormSelect
         size="sm"
         className="w-auto"
-        aria-label="Cor da nova etiqueta"
+        aria-label={texts.colorLabel}
         value={color}
         onChange={(event) => setColor(event.target.value as LabelColor)}
       >

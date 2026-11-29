@@ -7,7 +7,7 @@ import {
 import CIcon from '@coreui/icons-react';
 
 import { BlockedBadge } from './blocked-badge';
-import type { BoardCard, BoardLabel } from './model/board';
+import type { BoardCard, BoardCardType, BoardLabel } from './model/board';
 import { checklistProgress } from './model/checklist';
 import {
   type ChildProgress,
@@ -36,6 +36,8 @@ const DUE_TEXT: Readonly<Record<DueStatus, string>> = {
 
 export interface KanbanCardMetaProps {
   readonly card: BoardCard;
+  /** Tipo do card, quando não é o padrão; o padrão não ganha selo, para não repetir a mesma palavra em todo card. */
+  readonly cardType?: BoardCardType;
   readonly labels: readonly BoardLabel[];
   readonly childCount: number;
   readonly today: string | undefined;
@@ -48,11 +50,12 @@ export interface KanbanCardMetaProps {
 }
 
 /**
- * Selos do card: etiquetas, prazo, checklist e filhos. A situação do prazo depende do dia de hoje, então só aparece
+ * Selos do card: tipo, etiquetas, prazo, checklist e filhos. A situação do prazo depende do dia de hoje, então só aparece
  * quando `today` chega, depois de montar no navegador.
  */
 export function KanbanCardMeta({
   card,
+  cardType,
   labels,
   childCount,
   today,
@@ -67,6 +70,7 @@ export function KanbanCardMeta({
   const relations = card.relations?.length ?? 0;
   const hasMeta =
     blocked ||
+    cardType !== undefined ||
     labels.length > 0 ||
     card.dueDate !== undefined ||
     checklist.total > 0 ||
@@ -82,6 +86,12 @@ export function KanbanCardMeta({
   return (
     <div className="d-flex flex-wrap gap-1 mt-2">
       {blocked ? <BlockedBadge /> : null}
+      {cardType ? (
+        <span className={`badge rounded-pill text-bg-${cardType.color}`}>
+          <span className="visually-hidden">Tipo: </span>
+          {cardType.name}
+        </span>
+      ) : null}
       {labels.map((label) => (
         <span key={label.id} className={`badge text-bg-${label.color}`}>
           {label.name}

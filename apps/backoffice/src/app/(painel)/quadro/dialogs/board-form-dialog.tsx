@@ -1,7 +1,5 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
-
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import type { BoardLane, BoardPerson, BoardRules } from '../model/board';
 import {
   isValidKeyPrefix,
@@ -11,6 +9,7 @@ import {
 import { BoardIdentityFields } from './board-identity-fields';
 import { BoardRulesField } from './board-rules-field';
 import { DoneLaneField } from './done-lane-field';
+import { LimitLanesField } from './limit-lanes-field';
 import { PeopleEditor } from './people-editor';
 
 export interface BoardFormValues {
@@ -22,6 +21,8 @@ export interface BoardFormValues {
   readonly people?: readonly BoardPerson[];
   /** Só na configuração de um quadro existente: o conjunto inteiro das regras. */
   readonly rules?: BoardRules;
+  /** Só na configuração de um quadro existente: as colunas que usam limite de cards. */
+  readonly limitLaneIds?: readonly string[];
 }
 
 export interface BoardFormDialogProps {
@@ -66,6 +67,7 @@ export function BoardFormDialog({
   const [doneLaneId, setDoneLaneId] = useState(initial.doneLaneId ?? '');
   const [people, setPeople] = useState(initial.people ?? []);
   const [rules, setRules] = useState(initial.rules ?? {});
+  const [limitLaneIds, setLimitLaneIds] = useState(initial.limitLaneIds ?? []);
 
   const validName = validateName(name);
   const keyPrefix = normalizeKeyPrefix(prefix);
@@ -97,6 +99,7 @@ export function BoardFormDialog({
         doneLaneId: doneLaneId || undefined,
         people,
         rules,
+        limitLaneIds,
       });
     } else {
       onSave({ name: validName, keyPrefix });
@@ -135,6 +138,12 @@ export function BoardFormDialog({
               rules={rules}
               hasDoneLane={lanes.some((lane) => lane.id === doneLaneId)}
               onChange={setRules}
+            />
+            <LimitLanesField
+              lanes={lanes}
+              doneLaneId={doneLaneId}
+              laneIds={limitLaneIds}
+              onChange={setLimitLaneIds}
             />
             <PeopleEditor people={people} onChange={setPeople} />
           </>

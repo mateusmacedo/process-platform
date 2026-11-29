@@ -1,6 +1,7 @@
 import type { BoardCommands } from '../board-commands';
 import type { Announce } from '../board-notices';
 import type { Board } from '../model/board';
+import { usesLimit } from '../model/lanes';
 import { BoardFormDialog, type BoardFormValues } from './board-form-dialog';
 import { OnClosed } from './on-closed';
 
@@ -23,7 +24,7 @@ export interface BoardSettingsDialogProps {
   readonly onClosed: () => void;
 }
 
-/** Janela "Configurar quadro": nome, prefixo do código, coluna de conclusão, regras e pessoas. */
+/** Janela "Configurar quadro": nome, prefixo do código, coluna de conclusão, regras, colunas com limite e pessoas. */
 export function BoardSettingsDialog({
   visible,
   settings,
@@ -40,6 +41,7 @@ export function BoardSettingsDialog({
       doneLaneId: values.doneLaneId ?? null,
       people: values.people,
       rules: values.rules,
+      limitLaneIds: values.limitLaneIds,
     });
     onClose();
     announce('Configuração do quadro salva.');
@@ -56,6 +58,11 @@ export function BoardSettingsDialog({
         doneLaneId: board.config.doneLaneId,
         people: board.config.people,
         rules: board.config.rules,
+        limitLaneIds: board.lanes
+          .filter((lane) =>
+            usesLimit({ lane, doneLaneId: board.config.doneLaneId }),
+          )
+          .map((lane) => lane.id),
       }}
       lanes={board.lanes}
       validateName={settings.validateName}

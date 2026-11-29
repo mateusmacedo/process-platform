@@ -1,6 +1,7 @@
 import type { RunAction } from '@/shared/process/engine';
 
 import type {
+  BoardCardType,
   BoardLabel,
   BoardLane,
   BoardPerson,
@@ -31,6 +32,8 @@ export interface RemoveLaneChange {
 export interface SetWipLimitChange {
   readonly laneId: string;
   readonly limit: number | undefined;
+  /** O limite bloqueia a entrada manual de cards na coluna cheia. */
+  readonly strict?: boolean;
 }
 
 export interface SetLaneHiddenChange {
@@ -127,6 +130,22 @@ export interface UpdateLabelChange {
   readonly patch: Partial<Pick<BoardLabel, 'name' | 'color'>>;
 }
 
+export interface SetCardTypeChange {
+  readonly cardId: string;
+  /** Tipo do catálogo; `undefined` volta o card ao tipo padrão. */
+  readonly typeId: string | undefined;
+}
+
+export interface CreateCardTypeInput {
+  readonly name: string;
+  readonly color: BoardCardType['color'];
+}
+
+export interface UpdateCardTypeChange {
+  readonly typeId: string;
+  readonly patch: Partial<Pick<BoardCardType, 'name' | 'color'>>;
+}
+
 export interface ConfigureSettings {
   /** Prefixo do código dos cards; inválido não muda nada. */
   readonly keyPrefix?: string;
@@ -136,6 +155,8 @@ export interface ConfigureSettings {
   readonly people?: readonly BoardPerson[];
   /** O conjunto inteiro das regras do quadro: a que não vier ligada fica desligada. */
   readonly rules?: BoardRules;
+  /** Colunas que usam limite de cards; as outras perdem o limite e o bloqueio. */
+  readonly limitLaneIds?: readonly string[];
 }
 
 export interface StartProcessChange {
@@ -228,6 +249,13 @@ export interface BoardCommands {
   readonly createLabel: (label: CreateLabelInput) => string | undefined;
   readonly updateLabel: (change: UpdateLabelChange) => void;
   readonly removeLabel: (labelId: string) => void;
+
+  readonly setCardType: (change: SetCardTypeChange) => void;
+  /** Devolve o id do tipo criado, ou `undefined` quando o nome veio vazio ou repetido. */
+  readonly createCardType: (input: CreateCardTypeInput) => string | undefined;
+  readonly updateCardType: (change: UpdateCardTypeChange) => void;
+  /** Exclui o tipo que nenhum card usa; o tipo em uso continua no catálogo. */
+  readonly removeCardType: (typeId: string) => void;
 
   readonly archiveCard: (cardId: string) => void;
   readonly restoreArchived: (entryId: string) => void;

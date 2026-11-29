@@ -1,6 +1,7 @@
 import { CFormInput, CFormSelect } from '@coreui/react';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 
+import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import type { BoardLane } from '../model/board';
@@ -15,10 +16,16 @@ function parseLimit(value: string): number | undefined | null {
   return Number.isInteger(limit) && limit > 0 ? limit : null;
 }
 
+/** O que a janela do limite grava: o número e se ele bloqueia a entrada. */
+export interface LaneLimit {
+  readonly limit: number | undefined;
+  readonly strict: boolean;
+}
+
 export interface LaneLimitDialogProps {
   readonly visible: boolean;
   readonly lane: BoardLane;
-  readonly onSave: (limit: number | undefined) => void;
+  readonly onSave: (change: LaneLimit) => void;
   readonly onCancel: () => void;
   /** Conteúdo extra da janela, depois do campo. */
   readonly children?: ReactNode;
@@ -32,13 +39,15 @@ export function LaneLimitDialog({
   children,
 }: Readonly<LaneLimitDialogProps>) {
   const [value, setValue] = useState(lane.wipLimit?.toString() ?? '');
+  const [strict, setStrict] = useState(lane.wipStrict === true);
   const inputId = useId();
+  const strictId = useId();
   const limit = parseLimit(value);
 
   function save(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (limit !== null) {
-      onSave(limit);
+      onSave({ limit, strict: limit !== undefined && strict });
     }
   }
 
@@ -53,8 +62,7 @@ export function LaneLimitDialog({
     >
       <form onSubmit={save}>
         <p>
-          Passar do limite só destaca a coluna, sem impedir o movimento dos
-          cards. Deixe vazio para tirar o limite.
+          Passar do limite destaca a coluna. Deixe vazio para tirar o limite.
         </p>
         <CFormInput
           id={inputId}
@@ -68,6 +76,21 @@ export function LaneLimitDialog({
           feedbackInvalid="Use um número inteiro maior que zero."
           onChange={(event) => setValue(event.target.value)}
         />
+        <div className="mt-3">
+          <CheckField
+            id={strictId}
+            label="Bloquear a entrada de cards com a coluna cheia"
+            checked={strict && limit !== undefined}
+            disabled={limit === undefined || limit === null}
+            onChange={() => setStrict((current) => !current)}
+          />
+          <p className="small text-body-secondary mb-0 mt-1">
+            Com o bloqueio, quem arrasta ou cria um card numa coluna cheia vê o
+            aviso e o card fica onde está. Regras do quadro e processos
+            continuam movendo, e o histórico do card registra a entrada acima do
+            limite.
+          </p>
+        </div>
       </form>
       {children}
     </ConfirmModal>

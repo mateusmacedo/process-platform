@@ -1,4 +1,5 @@
 import { allCards } from './model/board';
+import { cardTypesOf } from './model/card-types';
 import { BoardToolbar } from './toolbar/board-toolbar';
 import { hiddenLanesProps } from './toolbar/hidden-lanes-props';
 import type { BoardScreen } from './use-board-screen';
@@ -40,6 +41,13 @@ export function BoardToolbarArea({
         onToggle: filter.toggleLabel,
         onClear: filter.clearLabels,
         onManage: () => listDialogs.show('labels'),
+      }}
+      typeFilter={{
+        types: cardTypesOf(board),
+        selected: filter.activeTypes,
+        onToggle: filter.toggleType,
+        onClear: filter.clearTypes,
+        onManage: () => listDialogs.show('card-types'),
       }}
       hierarchy={{ value: filter.hierarchy, onChange: filter.setHierarchy }}
       history={{
