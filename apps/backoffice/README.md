@@ -14,6 +14,7 @@ Projeto Nx `backoffice`, com tags `scope:backoffice` e `type:app`. Os testes de 
 | `/quadro`             | Quadro                | Quadro de tarefas: cada tarefa é um card, que pode ter cards filhos e seguir um processo.        |
 | `/processos`          | Processos › Editor    | Editor visual e catálogo de processos.                                                           |
 | `/processos/execucao` | Processos › Execuções | Lista dos processos em andamento nos cards; com `?ref=` no endereço, o diagrama de uma execução. |
+| `/processos/tarefas`  | Processos › Tarefas   | Caixa de tarefas: as etapas que esperam uma pessoa nos cards de todos os quadros.                |
 | `/sem-acesso`         | fora do menu          | Destino de quem não tem nenhuma permissão.                                                       |
 
 "Quadro" e "Processos" levam o selo "Beta" no menu. O processo é desenhado e publicado em `/processos` e executado nos cards de `/quadro`. As seções [Quadro](#quadro), [Processos](#processos) e [Onde os dados ficam](#onde-os-dados-ficam) detalham cada parte.
@@ -56,7 +57,7 @@ O código da API fica em `src/shared/api`: o cliente HTTP (tempo limite, Problem
 
 ## Quadro
 
-A rota `/quadro` é um quadro kanban. Há vários quadros, cada um com nome e prefixo próprio no código dos cards (`QD-12`). As colunas podem ser ocultas ou bloqueadas, e os cards arquivados ficam numa coluna própria. Em "Configurar quadro", "Limite de cards" marca as colunas de trabalho que usam limite (a de conclusão nunca usa), e só nelas o menu da coluna oferece o limite. Por padrão, passar dele só destaca a coluna; com "Bloquear a entrada de cards com a coluna cheia", quem arrasta, move pelo teclado ou pelo painel, ou cria um card numa coluna cheia recebe o aviso e o card fica onde está. Regras do quadro e processos continuam movendo, e o histórico do card registra a entrada acima do limite. O card tem tipo, responsável, etiquetas, prazo, checklist, comentários, anexos e histórico. Os tipos ("Pedido", "Negociação") são um catálogo de cada quadro, mantido em "Gerenciar tipos": o card sem tipo escolhido é do tipo padrão, "Cartão", e só os outros ganham selo no card. Um tipo usado por algum card, inclusive arquivado, só sai do catálogo depois que esses cards mudam de tipo. A barra do quadro tem busca (que também acha o card pelo nome do tipo), filtro por etiqueta e por tipo, desfazer e refazer. O endereço guarda o quadro e o card abertos (`?quadro=<id>&card=QD-12`), e o quadro obedece a ele: o link que chega pedindo outro quadro, como os da lista de execuções e os das relações, troca o quadro e abre o card pedido, mesmo com outro card aberto antes.
+A rota `/quadro` é um quadro kanban. Há vários quadros, cada um com nome e prefixo próprio no código dos cards (`QD-12`). As colunas podem ser ocultas ou bloqueadas, e os cards arquivados ficam numa coluna própria. Em "Configurar quadro", "Limite de cards" marca as colunas de trabalho que usam limite (a de conclusão nunca usa), e só nelas o menu da coluna oferece o limite. Por padrão, passar dele só destaca a coluna; com "Bloquear a entrada de cards com a coluna cheia", quem arrasta, move pelo teclado ou pelo painel, ou cria um card numa coluna cheia recebe o aviso e o card fica onde está. Regras do quadro e processos continuam movendo, e o histórico do card registra a entrada acima do limite. "Início automático de processo", também em "Configurar quadro", liga um tipo de card (ou qualquer tipo) e uma coluna a um processo publicado: o card que uma pessoa põe na coluna, por arraste, teclado, painel ou criação, e que não tem processo em andamento, começa o processo na versão guardada no quadro. Movimento feito por regra do quadro e card criado por um processo não iniciam, e a coluna de conclusão não entra. Quando o processo vinculado tem marcos, o mesmo vínculo mostra a coluna de destino de cada um: ao chegar ao bloco do marco, a execução registra o marco na trilha e o card vai para a coluna escolhida. Isso vale para a execução da versão vinculada em card do tipo do vínculo, iniciada pelo quadro ou pela pessoa. Marco sem coluna não move o card, coluna bloqueada não o recebe, e a regra que leva o card do processo concluído para a coluna de conclusão, quando ligada, prevalece sobre o marco do bloco de Fim. O vínculo também marca colunas protegidas: nelas, o card do tipo do vínculo só entra levado pelo processo (marco ou fim) ou por regra do quadro, e quem tenta arrastá-lo, movê-lo pelo teclado ou pelo painel, ou criar um card ali recebe o motivo e o card fica onde está. Sair da coluna protegida e mudar de posição nela continuam livres; o card que volta do arquivo e o card criado por um processo para executar uma etapa não são barrados, e a coluna de entrada do vínculo não pode ser protegida. O card tem tipo, responsável, etiquetas, prazo, checklist, comentários, anexos e histórico. Os tipos ("Pedido", "Negociação") são um catálogo de cada quadro, mantido em "Gerenciar tipos": o card sem tipo escolhido é do tipo padrão, "Cartão", e só os outros ganham selo no card. Um tipo usado por algum card, inclusive arquivado, só sai do catálogo depois que esses cards mudam de tipo. A barra do quadro tem busca (que também acha o card pelo nome do tipo), filtro por etiqueta e por tipo, desfazer e refazer. O endereço guarda o quadro e o card abertos (`?quadro=<id>&card=QD-12`), e o quadro obedece a ele: o link que chega pedindo outro quadro, como os da lista de execuções e os das relações, troca o quadro e abre o card pedido, mesmo com outro card aberto antes.
 
 ### Cards filhos, dependências e relações
 
@@ -143,6 +144,7 @@ O editor trabalha sobre um catálogo com vários processos. O seletor "Processo"
 | Rascunho           | O desenho em edição, um por processo. É gravado por "Salvar rascunho", completo ou incompleto.                                                                                                                                                                                                                                                                                                                                     |
 | Versões publicadas | "Publicar versão" confere os erros do desenho, compila-o no roteiro que o quadro executa e grava a versão seguinte. A versão publicada não muda. "Versões" lista as publicadas e abre uma delas como rascunho. "Comparar revisões" mostra, entre duas versões ou entre uma versão e o rascunho salvo, os blocos, conexões e raias acrescentados, removidos e alterados, e o que mudou em cada bloco; posição e largura não contam. |
 | Simulação          | "Simular", na barra do editor, roda o desenho como ele está no próprio motor, sem gravar nada e sem card: a pessoa preenche os campos, escolhe os caminhos e aciona as exceções etapa por etapa, e o diagrama mostra o caminho percorrido. O processo com erro não simula.                                                                                                                                                         |
+| Marco do quadro    | "Marco do quadro", nos blocos de tarefa, aprovação, mensagem, espera, temporizador, subprocesso e fim, dá um nome ao ponto do processo. O nome vai para o roteiro publicado; no quadro, o início automático dessa versão liga cada marco a uma coluna, e o card segue para ela quando a execução chega ao bloco.                                                                                                                   |
 | Arquivamento       | "Arquivar processo" tira o processo do seletor e dos processos que o quadro oferece. As versões continuam guardadas, e "Arquivados" o restaura. Não há exclusão.                                                                                                                                                                                                                                                                   |
 
 "Novo processo" e "Ações do processo" criam, renomeiam, descrevem e duplicam um processo.
@@ -157,6 +159,12 @@ A rota `/processos/execucao` tem duas telas, conforme o endereço:
 | `?ref=<id do quadro>:<id do card>` | O diagrama daquela execução, com cada bloco marcado como etapa atual, em espera, concluída ou com exceção acionada, e os links "Voltar ao card" e "Todas as execuções". O processo inteiro cabe na abertura. Selecionar um bloco abre, ao lado, o painel dele: a situação, os dados e os registros da etapa, e as ligações que chegam e saem, que levam ao bloco vizinho. A etapa com Evento de exceção lista as exceções dela (o gatilho, se a execução desviou por ela e para onde leva), e a exceção diz a que etapa está presa; no diagrama, selecionar uma destaca a outra. Sem seleção, o painel lista as etapas da execução. Os blocos e as bordas das raias se arrastam, e "Organizar" rearruma tudo: vale só na tela, com "Voltar ao desenho", e a versão publicada não muda. |
 
 O diagrama mora na rota do editor, e não no card, para o quadro não carregar o React Flow ([ADR 0017](../../docs/adr/0017-diagrama-da-execucao-em-processos-execucao.md)).
+
+### Tarefas
+
+A rota `/processos/tarefas` é a caixa de tarefas: uma linha para cada etapa em que um processo em andamento espera uma ação, nos cards de todos os quadros. A etapa parada numa junção não entra, porque espera os outros caminhos, e não uma pessoa. Cada linha traz a etapa, o processo e a versão, o card, o quadro, o papel da etapa, o responsável pelo card, desde quando ela espera e o prazo; o atraso, a pausa do processo e a entrega a um card filho vêm escritos na linha. As atrasadas vêm primeiro; depois, as que esperam há mais tempo.
+
+Os filtros são por papel, por responsável (com "Sem responsável") e "Só atrasadas", e a escolha fica lembrada no navegador. O painel ainda não tem usuário autenticado, então "minhas tarefas" é o filtro de responsável. A tarefa é resolvida no card: o link da linha abre o card no quadro. A lista lê os quadros pela mesma porta da lista de execuções, nos dois modos, e também avisa quando algum quadro não pôde ser lido.
 
 ## Onde os dados ficam
 
@@ -224,7 +232,8 @@ apps/backoffice/
     │       │   ├── model/    # regras puras do desenho, validação e compilação para o roteiro
     │       │   ├── nodes/, edges/, properties/   # blocos, conexões e painel de propriedades
     │       │   ├── viewer/   # diagrama da execução e o painel do bloco selecionado
-    │       │   └── execucao/ # rota /processos/execucao: lista de execuções e diagrama (ADR 0017)
+    │       │   ├── execucao/ # rota /processos/execucao: lista de execuções e diagrama (ADR 0017)
+    │       │   └── tarefas/  # rota /processos/tarefas: caixa de tarefas
     │       └── sem-acesso/   # destino de quem não tem nenhuma permissão
     ├── core/
     │   ├── config/           # configuração pública (NEXT_PUBLIC_*)
@@ -238,7 +247,7 @@ apps/backoffice/
     │   └── app-*.tsx             # sidebar, header, breadcrumb, footer
     ├── shared/
     │   ├── api/              # cliente HTTP da API do painel, tipos do contrato e usePanelApi
-    │   ├── board/            # chaves do localStorage do quadro, lidas pelo quadro e pela lista de execuções
+    │   ├── board/            # chaves do localStorage do quadro, lidas pelo quadro e pelas listas de execuções e de tarefas
     │   ├── process/          # roteiro, execução, motor, campos por etapa, catálogo e as portas entre quadro e processos
     │   ├── ui/               # EmptyState, ErrorState, LoadingState, toast, ConfirmModal, CheckField
     │   └── hooks/            # useIsClient, useColorMode, useReloadOnFocus
@@ -261,7 +270,7 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 - **Layout do painel**: toda página em `src/app/(painel)` passa por `DefaultLayout`. Rotas fora do grupo, como a 404, não têm menu nem cabeçalho.
 - **Sessão**: `DefaultLayout` consulta `useSession()` e troca a página pelo estado da sessão enquanto ela não está `ready` (`loading`, `error` e `expired` mostram `LoadingState` ou `ErrorState`; sem `signIn`, a sessão expirada oferece só "Recarregar"). O `error` da sessão é um texto seguro para o usuário.
 - **Menu**: `navItems` (em `nav.ts`) é filtrado por `buildNav(items, permissions)`. Item sem `permission` aparece para todos; grupo sem filhos e título sem itens somem.
-  - **Hierarquia**: a rota filha de outra entra como filho do grupo do pai. "Processos" é um grupo, com os filhos "Editor" (`/processos`) e "Execuções" (`/processos/execucao`).
+  - **Hierarquia**: a rota filha de outra entra como filho do grupo do pai. "Processos" é um grupo, com os filhos "Editor" (`/processos`), "Execuções" (`/processos/execucao`) e "Tarefas" (`/processos/tarefas`).
   - **Item ativo**: só um item fica ativo, o de endereço mais longo entre os que casam com a rota (`activeHref`). Em `/processos/execucao` é "Execuções", e não "Editor". O grupo abre quando um filho está ativo.
   - **Menu estreito**: enquanto o foco do teclado está dentro dele, o menu fica inteiro, para os filhos do grupo ficarem ao alcance de quem não usa o ponteiro.
 - **Breadcrumb**: calculado a partir da URL e dos títulos de `routes.ts`. Segmentos `:id` aceitam qualquer valor, e a rota fixa vence a parametrizada.
@@ -298,7 +307,7 @@ Vitest com jsdom, em arquivos `*.spec.ts` e `*.spec.tsx` ao lado do código. A m
 | `src/shared/api`                    | Cliente HTTP, erros como valor, revisão e `If-Match`, gravação em série                                             |
 | `src/shared/process`                | Roteiro, motor da execução, campos por etapa, dados entre etapas e expressões, catálogo e as portas, nos dois modos |
 | `src/app/(painel)/quadro`           | Modelo e comandos do quadro, portas de armazenamento e as telas, nos dois modos                                     |
-| `src/app/(painel)/processos`        | Modelo do desenho, editor, catálogo, diagrama da execução e lista de execuções                                      |
+| `src/app/(painel)/processos`        | Modelo do desenho, editor, catálogo, diagrama da execução, lista de execuções e caixa de tarefas                    |
 | `src/shared/ui`, `src/shared/hooks` | Estados de tela, toast, modal de confirmação, caixa de marcação e os hooks                                          |
 | `src/core`, `src/app`               | Configuração pública, sessão, telas de erro e página 404                                                            |
 
