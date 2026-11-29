@@ -4,6 +4,7 @@ import {
   cilCheckCircle,
   cilClone,
   cilFullscreen,
+  cilMediaPlay,
   cilTrash,
   cilWarning,
   cilXCircle,
@@ -25,6 +26,8 @@ export interface EditorToolbarProps extends ArrangeGroupProps {
   readonly onDelete: () => void;
   readonly onFitView: () => void;
   readonly onClear: () => void;
+  /** Abre a simulação; o processo com erro não simula. */
+  readonly onSimulate: () => void;
 }
 
 interface ToolbarAction {
@@ -131,10 +134,18 @@ function selectionActions({
 
 function canvasActions({
   isEmpty,
+  issueCount,
   onFitView,
   onClear,
+  onSimulate,
 }: Readonly<EditorToolbarProps>): ToolbarAction[] {
   return [
+    {
+      label: 'Simular',
+      icon: cilMediaPlay,
+      onClick: onSimulate,
+      disabled: isEmpty || issueCount.errors > 0,
+    },
     {
       label: 'Ajustar à tela',
       icon: cilFullscreen,

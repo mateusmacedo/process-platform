@@ -214,3 +214,16 @@ $process-run-mark-colors: (
   width: 1.5rem;
   border-top: 3px dashed var(--cui-info);
 }
+
+// Simulação no editor: o diagrama da execução ao lado das etapas ativas; em tela estreita, um embaixo do outro.
+.process-simulation {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 991.98px) {
+  .process-simulation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

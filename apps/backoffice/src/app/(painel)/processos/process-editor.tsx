@@ -27,6 +27,7 @@ import { ProcessSearch } from './process-search';
 import { LanesEditor } from './properties/lanes-editor';
 import { PropertiesPanel } from './properties/properties-panel';
 import type { EditorPublication } from './publication';
+import { SimulationDialog } from './simulation-dialog';
 import { SubprocessBreadcrumb } from './subprocess-breadcrumb';
 import { useDraft } from './use-draft';
 import { useEditorFocus } from './use-editor-focus';
@@ -103,27 +104,37 @@ interface EditorTopProps {
   readonly onFitView: () => void;
 }
 
-/** Barra de ações e o resumo da validação, acima do editor. */
+/** Barra de ações e o resumo da validação, acima do editor, e a simulação que ela abre. */
 function EditorTop({ editor, dialogs, onFitView }: Readonly<EditorTopProps>) {
   const { graph } = editor;
+  const [simulating, setSimulating] = useState(false);
   return (
-    <EditorToolbar
-      canUndo={editor.canUndo}
-      canRedo={editor.canRedo}
-      hasSelection={hasSelectedItem(graph)}
-      selectedNodes={graph.nodes.filter((node) => node.selected).length}
-      isEmpty={graph.nodes.length === 0}
-      issueCount={countIssues(editor.issues)}
-      onUndo={editor.undo}
-      onRedo={editor.redo}
-      onDuplicate={editor.duplicateSelected}
-      onDelete={editor.deleteSelected}
-      onAlign={editor.align}
-      onDistribute={editor.distribute}
-      onAutoLayout={editor.autoLayout}
-      onFitView={onFitView}
-      onClear={dialogs.askClear}
-    />
+    <>
+      <EditorToolbar
+        canUndo={editor.canUndo}
+        canRedo={editor.canRedo}
+        hasSelection={hasSelectedItem(graph)}
+        selectedNodes={graph.nodes.filter((node) => node.selected).length}
+        isEmpty={graph.nodes.length === 0}
+        issueCount={countIssues(editor.issues)}
+        onUndo={editor.undo}
+        onRedo={editor.redo}
+        onDuplicate={editor.duplicateSelected}
+        onDelete={editor.deleteSelected}
+        onAlign={editor.align}
+        onDistribute={editor.distribute}
+        onAutoLayout={editor.autoLayout}
+        onFitView={onFitView}
+        onClear={dialogs.askClear}
+        onSimulate={() => setSimulating(true)}
+      />
+      {simulating ? (
+        <SimulationDialog
+          document={editor.document}
+          onClose={() => setSimulating(false)}
+        />
+      ) : null}
+    </>
   );
 }
 

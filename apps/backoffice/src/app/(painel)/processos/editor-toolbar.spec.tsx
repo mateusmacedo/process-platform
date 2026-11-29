@@ -13,6 +13,7 @@ function renderToolbar(props: Partial<EditorToolbarProps> = {}) {
     onAlign: vi.fn(),
     onDistribute: vi.fn(),
     onAutoLayout: vi.fn(),
+    onSimulate: vi.fn(),
   };
   render(
     <EditorToolbar
@@ -57,6 +58,20 @@ describe('EditorToolbar', () => {
     expect(button('Desfazer').getAttribute('aria-keyshortcuts')).toBe(
       'Control+Z Meta+Z',
     );
+  });
+
+  it('abre a simulação, que fica desligada com o processo vazio ou com erro', () => {
+    const handlers = renderToolbar();
+    fireEvent.click(button('Simular'));
+    expect(handlers.onSimulate).toHaveBeenCalled();
+    cleanup();
+
+    renderToolbar({ issueCount: { errors: 1, warnings: 0 } });
+    expect(button('Simular').disabled).toBe(true);
+    cleanup();
+
+    renderToolbar({ isEmpty: true });
+    expect(button('Simular').disabled).toBe(true);
   });
 
   it('desliga o que não se aplica ao estado atual', () => {
