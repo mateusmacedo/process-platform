@@ -15,6 +15,8 @@ import type {
   ProcessVersion,
 } from '@/shared/process/catalog';
 
+import { RevisionCompare } from './revision-compare';
+
 interface ListModalProps {
   readonly title: string;
   readonly onClose: () => void;
@@ -91,14 +93,17 @@ export function publishedAtText(iso: string): string {
 export interface ProcessVersionsDialogProps {
   readonly processName: string;
   readonly versions: readonly ProcessVersion[];
+  /** Texto do rascunho salvo, que também entra na comparação; `null` quando nada foi salvo. */
+  readonly draftText: string | null;
   readonly onOpenVersion: (version: ProcessVersion) => void;
   readonly onClose: () => void;
 }
 
-/** Versões publicadas do processo, da mais nova para a mais antiga, com "Abrir como rascunho". */
+/** Versões publicadas do processo, da mais nova para a mais antiga, com "Abrir como rascunho" e a comparação. */
 export function ProcessVersionsDialog({
   processName,
   versions,
+  draftText,
   onOpenVersion,
   onClose,
 }: Readonly<ProcessVersionsDialogProps>) {
@@ -130,6 +135,7 @@ export function ProcessVersionsDialog({
           </CListGroupItem>
         ))}
       </CListGroup>
+      <RevisionCompare versions={versions} draftText={draftText} />
     </ListModal>
   );
 }

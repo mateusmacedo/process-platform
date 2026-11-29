@@ -99,6 +99,7 @@ export function CatalogDialogs({
         <ProcessVersionsDialog
           processName={active.name}
           versions={active.versions}
+          draftText={active.draftText}
           onOpenVersion={(version) =>
             onDialog({ kind: 'open-version', version })
           }
