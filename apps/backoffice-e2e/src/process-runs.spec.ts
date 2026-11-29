@@ -181,6 +181,52 @@ test.describe('processos: diagrama da execução do card', () => {
     ).toHaveValue(CARD);
   });
 
+  test('a caixa de tarefas lista a etapa que espera uma pessoa, filtra e leva ao card', async ({
+    page,
+    mock,
+  }) => {
+    await openBoard(page);
+    await startProcess({
+      page,
+      cardTitle: CARD,
+      processName: PURCHASE_PROCESS,
+    });
+    await expect
+      .poll(() => savedProcessStatus({ mock, cardId: CARD_ID }))
+      .toBe('running');
+
+    await openByMenu({ page, group: 'Processos', item: 'Tarefas' });
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Tarefas' }),
+    ).toBeVisible();
+    const table = page.getByRole('table', { name: 'Tarefas esperando ação' });
+    const row = table.getByRole('row').filter({ hasText: CARD_LINK });
+    await expect(row.getByRole('rowheader')).toContainText(
+      'Preencher o pedido',
+    );
+    await expect(row).toContainText(`${PURCHASE_PROCESS} Versão 1`);
+    await expect(row).toContainText('Quadro principal');
+
+    // WHY: o painel do card aberto antes continua montado, escondido, com o próprio campo "Responsável".
+    const filters = page.getByRole('group', { name: 'Filtrar as tarefas' });
+    await filters
+      .getByLabel('Responsável')
+      .selectOption({ label: 'Sem responsável' });
+    await expect(row).toBeVisible();
+    await filters.getByRole('checkbox', { name: 'Só atrasadas' }).check();
+    await expect(
+      page.getByText('Nenhuma tarefa passa nos filtros escolhidos.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Limpar filtros' }).click();
+
+    await row.getByRole('link', { name: CARD_LINK, exact: true }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Detalhes do card' })
+        .getByLabel('Título'),
+    ).toHaveValue(CARD);
+  });
+
   test('da lista de execuções, o link do card abre o quadro dele, mesmo com outro quadro e outro card abertos antes', async ({
     page,
     mock,

@@ -3,7 +3,9 @@ import { expect } from '@playwright/test';
 import {
   announcement,
   card,
+  cardTitles,
   closeCard,
+  lane,
   openBoard,
   openCard,
 } from './support/board-screen';
@@ -13,6 +15,7 @@ import {
   processSection,
   startProcess,
 } from './support/card-process-screen';
+import { MAIN_PROCESS_ID } from './support/definition-documents';
 import { test } from './support/mock-test';
 import {
   EXAMPLE_PROCESS,
@@ -20,6 +23,12 @@ import {
   purchaseDefinition,
   unpublishedInitialDefinition,
 } from './support/process-documents';
+import {
+  openEditor,
+  properties,
+  selectNode,
+} from './support/process-editor-screen';
+import { publish } from './support/process-workspace-screen';
 
 const CARD = 'Item 4';
 const NO_PROCESS = 'Este card não segue nenhum processo.';
@@ -57,6 +66,88 @@ test.describe('quadro kanban: processo no card', () => {
       section.getByText('Em andamento', { exact: true }),
     ).toBeVisible();
     await expect(activeStep(section, 'Preencher o pedido')).toBeVisible();
+  });
+
+  test('o card arrastado para a coluna com início automático começa o processo', async ({
+    page,
+  }) => {
+    await openBoard(page);
+    await page.getByRole('button', { name: 'Configurar quadro' }).click();
+    const settings = page.getByRole('dialog', { name: 'Configurar quadro' });
+    const binding = settings.getByRole('group', {
+      name: 'Início automático de processo',
+    });
+    await binding
+      .getByRole('button', { name: 'Adicionar início automático' })
+      .click();
+    await binding
+      .getByLabel('Coluna de entrada')
+      .selectOption({ label: 'Em andamento' });
+    await binding
+      .getByRole('button', { name: 'Adicionar', exact: true })
+      .click();
+    await expect(
+      binding.getByText(
+        `Qualquer card que entra em Em andamento inicia ${EXAMPLE_PROCESS}`,
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await settings.getByRole('button', { name: 'Salvar' }).click();
+
+    await card(page, 'Item 1').dragTo(lane(page, 'Em andamento'));
+    await expect(card(page, 'Item 1')).toContainText(EXAMPLE_PROCESS);
+    await expect(card(page, CARD)).not.toContainText(EXAMPLE_PROCESS);
+  });
+
+  test('o marco do processo leva o card, e a coluna protegida recusa o arraste', async ({
+    page,
+    mock,
+  }) => {
+    // WHY: o painel de propriedades do editor só cabe ao lado do canvas numa tela larga.
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await openEditor(page);
+    await selectNode(page, 'Primeira etapa');
+    await properties(page).getByLabel('Marco do quadro').fill('Entregue');
+    await publish(page, 2);
+    await expect
+      .poll(async () => {
+        const stored = await mock.readDefinition(MAIN_PROCESS_ID);
+        return stored?.definition.versions.length;
+      })
+      .toBe(2);
+
+    await openBoard(page);
+    await page.getByRole('button', { name: 'Configurar quadro' }).click();
+    const settings = page.getByRole('dialog', { name: 'Configurar quadro' });
+    const binding = settings.getByRole('group', {
+      name: 'Início automático de processo',
+    });
+    await binding
+      .getByRole('button', { name: 'Adicionar início automático' })
+      .click();
+    await binding
+      .getByLabel('Coluna de entrada')
+      .selectOption({ label: 'Em andamento' });
+    await binding
+      .getByRole('button', { name: 'Adicionar', exact: true })
+      .click();
+    await binding
+      .getByLabel('Marco Entregue: coluna de destino')
+      .selectOption({ label: 'Concluído' });
+    await binding.getByRole('checkbox', { name: 'Proteger Concluído' }).check();
+    await settings.getByRole('button', { name: 'Salvar' }).click();
+
+    await card(page, 'Item 1').dragTo(lane(page, 'Concluído'));
+    await expect(
+      page
+        .getByRole('alert')
+        .filter({ hasText: 'A coluna Concluído é protegida' }),
+    ).toBeVisible();
+    await expect(cardTitles(page, 'A fazer')).toContainText(['Item 1']);
+
+    await card(page, 'Item 1').dragTo(lane(page, 'Em andamento'));
+    await expect(cardTitles(page, 'Concluído')).toHaveText(['Item 1']);
+    await expect(card(page, 'Item 1')).toContainText(EXAMPLE_PROCESS);
   });
 
   test('mostra o selo do processo no card e na lista', async ({
