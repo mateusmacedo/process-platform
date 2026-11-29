@@ -81,7 +81,7 @@ O mock sobe com um conjunto de demonstração: o back office de uma loja de móv
 | Relatório mensal de compras (`process-4`)     | Início agendado, sem raias, com volta para correção                                                                                                                                                              |
 | Desligamento de colaborador (`process-5`)     | Acessos, equipamento e rescisão em paralelo, com a devolução conferida pelo número de patrimônio                                                                                                                 |
 
-Juntos, os processos usam todos os tipos de bloco do editor, e todo caminho de toda versão publicada tem um card que passou por ele ou está parado nele. Os quadros são Compras (`board-1`, o que o painel abre), Pessoas (`board-2`) e Atendimento (`board-3`): cada card é um caso de um processo, parado num ponto diferente ou já encerrado, e alguns cards são trabalho sem processo.
+Juntos, os processos usam todos os tipos de bloco do editor, e todo caminho de toda versão publicada tem um card que passou por ele ou está parado nele. Os quadros são Compras (`board-1`, o que o painel abre), Pessoas (`board-2`) e Atendimento (`board-3`): cada card é um caso de um processo, parado num ponto diferente ou já encerrado, e alguns cards são trabalho sem processo. No quadro de Compras, os cards têm os tipos "Pedido" e "Negociação", e o relatório e o termo ficam no tipo padrão.
 
 As colunas são as mesmas nos três quadros e dizem o **estado do trabalho**, não a fase de um processo:
 

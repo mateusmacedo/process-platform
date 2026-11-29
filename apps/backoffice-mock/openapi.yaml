@@ -532,12 +532,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BoardCard'
+        wipEnabled:
+          description: |
+            A coluna usa limite de cards. A coluna com `wipLimit` conta como
+            ligada; a coluna de conclusão (`config.doneLaneId`) nunca usa.
+          type: boolean
         wipLimit:
           description: |
-            Máximo de cards esperado na coluna. Passar dele só gera destaque,
-            não bloqueia.
+            Máximo de cards esperado na coluna. Sem `wipStrict`, passar dele
+            só gera destaque.
           type: integer
           minimum: 1
+        wipStrict:
+          description: |
+            Com `wipLimit`, a coluna cheia recusa a entrada de card movido ou
+            criado por pessoa. Regras do quadro e processos continuam movendo,
+            e o card registra `wip-exceeded` no histórico. Sem `wipLimit`, é
+            ignorado.
+          type: boolean
         hidden:
           description: Fora da tela; os cards continuam no quadro.
           type: boolean
@@ -589,6 +601,11 @@ components:
             $ref: '#/components/schemas/CardActivity'
         assigneeId:
           description: Id de uma pessoa de `config.people`.
+          type: string
+        typeId:
+          description: |
+            Id de um tipo de `config.cardTypes`. Sem ele, ou com um id que não
+            está no catálogo, o card é do tipo padrão, "Cartão".
           type: string
         comments:
           description: Comentários, do mais antigo para o mais recente.
@@ -657,7 +674,7 @@ components:
         `parent` (`from`, `to`), `labels` (`added`, `removed`), `due` (`to`),
         `due-done` (`done`), `checklist` (`done`, `total`), `archived`,
         `restored` (`lane`), `duplicated` (`from`), `assignee` (`to`),
-        `attachment` (`added`, `removed`), `process-started` (`name`),
+        `type` (`to`), `wip-exceeded` (`lane`), `attachment` (`added`, `removed`), `process-started` (`name`),
         `process-step` (`step`, `detail`), `process-finished` (`name`,
         `outcome`), `process-cancelled` (`name`), `process-removed` (`name`),
         `blocker-added` (`blocker`), `blocker-removed` (`blocker`),
@@ -735,6 +752,18 @@ components:
         id:
           type: string
         name:
+          type: string
+        color:
+          $ref: '#/components/schemas/LabelColor'
+    BoardCardType:
+      description: Tipo de card do catálogo do quadro, como "Pedido" ou "Patrimônio".
+      type: object
+      required: [id, name, color]
+      properties:
+        id:
+          type: string
+        name:
+          description: Nome não vazio, único no quadro e diferente de "Cartão".
           type: string
         color:
           $ref: '#/components/schemas/LabelColor'
@@ -836,6 +865,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BoardPerson'
+        cardTypes:
+          description: |
+            Tipos de card do quadro, sem id repetido. O tipo usado por algum
+            card, inclusive arquivado, não sai do catálogo.
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardCardType'
         doneLaneId:
           description: Coluna que conta como concluída.
           type: string
@@ -1156,6 +1192,8 @@ components:
             - cancelled
             - delegated
             - rule
+            - paused
+            - resumed
         stepRef:
           type: string
         label:
@@ -1251,6 +1289,13 @@ components:
           description: Número da próxima ficha a criar.
           type: integer
           minimum: 0
+        pausedAt:
+          description: |
+            Desde quando a execução em andamento está pausada (ISO 8601).
+            Pausada, nenhuma etapa avança até a retomada; os prazos continuam
+            correndo.
+          type: string
+          format: date-time
         outcome:
           $ref: '#/components/schemas/PlanOutcome'
         takenExits:
