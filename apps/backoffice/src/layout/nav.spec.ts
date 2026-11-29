@@ -46,7 +46,7 @@ describe('navItems', () => {
     expect(board).toMatchObject({ badge: { text: 'Beta', color: 'info' } });
   });
 
-  it('agrupa as rotas de processos em "Processos", marcado como beta, com o editor e as execuções como filhos', () => {
+  it('agrupa as rotas de processos em "Processos", marcado como beta, com o editor, as execuções e as tarefas como filhos', () => {
     const processes = navItems.find(
       (item) => item.kind === 'group' && item.name === 'Processos',
     );
@@ -56,6 +56,7 @@ describe('navItems', () => {
       items: [
         { kind: 'link', name: 'Editor', href: '/processos' },
         { kind: 'link', name: 'Execuções', href: '/processos/execucao' },
+        { kind: 'link', name: 'Tarefas', href: '/processos/tarefas' },
       ],
     });
   });

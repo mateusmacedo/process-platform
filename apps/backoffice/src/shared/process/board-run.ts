@@ -180,6 +180,25 @@ export interface BoardContentParams {
   readonly board: unknown;
 }
 
+/** Nome do responsável pelo card, entre as pessoas do quadro; `undefined` sem responsável ou sem a pessoa. */
+function assigneeOf(params: CardKeyParams): string | undefined {
+  const { config } = params.board;
+  const { assigneeId } = params.card;
+  if (!isRecord(config) || !isFilledText(assigneeId)) {
+    return undefined;
+  }
+  for (const person of listOf(config.people)) {
+    if (
+      isRecord(person) &&
+      person.id === assigneeId &&
+      isFilledText(person.name)
+    ) {
+      return person.name;
+    }
+  }
+  return undefined;
+}
+
 /** Card das colunas com processo em andamento. */
 export interface RunningCard {
   readonly cardId: string;
@@ -187,6 +206,8 @@ export interface RunningCard {
   readonly cardLabel: string;
   /** Endereço do card no quadro. */
   readonly cardHref: string;
+  /** Nome do responsável pelo card, quando ele tem um. */
+  readonly assignee?: string;
   readonly run: ProcessRun;
   /** Roteiro da versão em que a execução começou, como o quadro o guarda. */
   readonly plan: ProcessPlan;
@@ -223,6 +244,7 @@ export function readRunningCards(
       cardId: card.id,
       cardLabel: label,
       cardHref: href,
+      assignee: assigneeOf({ board, card }),
       run,
       plan,
     });

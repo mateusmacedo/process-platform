@@ -1,48 +1,13 @@
 'use client';
 
-import { CAlert, CButton } from '@coreui/react';
 import Link from 'next/link';
 
 import { BOARD_HREF } from '@/shared/process/run-view-store';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
+import { IncompleteNotice } from '../incomplete-notice';
 import { RunListTable } from './run-list-table';
 import { useBoardRuns } from './use-board-runs';
-
-interface IncompleteNoticeProps {
-  /** Nomes dos quadros que não deu para ler. */
-  readonly boards: readonly string[];
-  readonly onRetry: () => void;
-}
-
-/** Algum quadro não pôde ser lido: a lista mostra os outros, e o aviso diz que ela pode estar incompleta. */
-function IncompleteNotice({
-  boards,
-  onRetry,
-}: Readonly<IncompleteNoticeProps>) {
-  const names = boards.join(', ');
-  const subject = boards.length === 1 ? 'o quadro' : 'os quadros';
-  return (
-    <CAlert
-      className="d-flex flex-wrap align-items-center gap-2 py-2 small"
-      color="warning"
-    >
-      <span>
-        {`Não foi possível ler ${subject} ${names}. A lista pode estar incompleta.`}
-      </span>
-      <CButton
-        className="ms-auto"
-        color="secondary"
-        onClick={onRetry}
-        size="sm"
-        type="button"
-        variant="outline"
-      >
-        Tentar de novo
-      </CButton>
-    </CAlert>
-  );
-}
 
 /**
  * Lista das execuções em andamento dos cards de todos os quadros. Enquanto lê, mostra o carregamento; quando a leitura

@@ -62,6 +62,7 @@ export const navItems: readonly NavItem[] = [
     items: [
       { kind: 'link', name: 'Editor', href: '/processos' },
       { kind: 'link', name: 'Execuções', href: '/processos/execucao' },
+      { kind: 'link', name: 'Tarefas', href: '/processos/tarefas' },
     ],
   },
 ];

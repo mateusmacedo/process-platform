@@ -63,17 +63,26 @@ function stepLabel(active: ActiveStep): string {
   return names.join(TRAIL_SEPARATOR);
 }
 
-interface CardAtParams {
+export interface CardAtParams {
   readonly card: RunningCard;
   /** Instante da consulta (ISO 8601), para dizer o que está atrasado. */
   readonly at: string;
+}
+
+/** Etapa em que a execução está parada, com o nome e o atraso já calculados. */
+export interface StoppedStep {
+  readonly active: ActiveStep;
+  /** Nome da etapa, precedido dos subprocessos que a contêm. */
+  readonly label: string;
+  /** O prazo da etapa, ou o de um subprocesso que a contém, já passou. */
+  readonly overdue: boolean;
 }
 
 /**
  * Etapas em que a execução do card está parada. O subprocesso aberto não vira linha própria: ele aparece no nome das
  * etapas de dentro, e o atraso dele vale para elas.
  */
-function stepsOf(params: CardAtParams): readonly BoardRunStep[] {
+export function stoppedSteps(params: CardAtParams): readonly StoppedStep[] {
   const { card, at } = params;
   const active = activeSteps({ plan: card.plan, run: card.run });
   const lateScopes: StepRef[] = [];
@@ -82,7 +91,7 @@ function stepsOf(params: CardAtParams): readonly BoardRunStep[] {
       lateScopes.push(item.token.stepRef);
     }
   }
-  const steps: BoardRunStep[] = [];
+  const steps: StoppedStep[] = [];
   for (const item of active) {
     if (item.state === 'scope') {
       continue;
@@ -92,13 +101,30 @@ function stepsOf(params: CardAtParams): readonly BoardRunStep[] {
       isWithin({ stepRef, scope }),
     );
     steps.push({
-      tokenId: item.token.id,
+      active: item,
       label: stepLabel(item),
-      waiting: item.state === 'waiting',
       overdue: insideLateScope || isOverdue({ at, dueAt: item.dueAt }),
     });
   }
   return steps;
+}
+
+function stepsOf(params: CardAtParams): readonly BoardRunStep[] {
+  const steps: BoardRunStep[] = [];
+  for (const stopped of stoppedSteps(params)) {
+    steps.push({
+      tokenId: stopped.active.token.id,
+      label: stopped.label,
+      waiting: stopped.active.state === 'waiting',
+      overdue: stopped.overdue,
+    });
+  }
+  return steps;
+}
+
+/** Nome do processo da execução, com o texto de quando ela não tem nome. */
+export function runName(card: RunningCard): string {
+  return named({ name: card.run.name, fallback: UNNAMED_PROCESS });
 }
 
 export interface BoardRunsParams {
@@ -124,7 +150,7 @@ export function boardRunsOf(params: BoardRunsParams): readonly BoardRun[] {
       boardName,
       cardLabel: card.cardLabel,
       cardHref: card.cardHref,
-      processName: named({ name: card.run.name, fallback: UNNAMED_PROCESS }),
+      processName: runName(card),
       version: card.run.version,
       steps,
       progress: runProgress({ plan: card.plan, run: card.run }),

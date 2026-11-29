@@ -16,16 +16,22 @@ export interface LoadedBoardRuns {
   readonly unreadBoards: readonly string[];
 }
 
-export type BoardRunsReading =
-  | LoadedBoardRuns
+/** O que a leitura de todos os quadros devolve: o que ela achou, no formato `L`, ou a falha da leitura inteira. */
+export type BoardsReading<L> =
+  | L
   /** A leitura inteira falhou (rede, servidor); dá para tentar de novo. */
   | { readonly kind: 'failed'; readonly message: string };
 
-/** Por onde a lista de execuções lê os quadros: a API do painel ou o que o quadro gravou neste navegador. */
-export interface BoardRunsSource {
-  /** Lê as execuções em andamento de todos os quadros; `at` é o instante da leitura (ISO 8601). */
-  readonly load: (at: string) => Promise<BoardRunsReading>;
+/** Por onde uma lista lê os quadros: a API do painel ou o que o quadro gravou neste navegador. */
+export interface BoardsSource<L> {
+  /** Lê todos os quadros; `at` é o instante da leitura (ISO 8601). */
+  readonly load: (at: string) => Promise<BoardsReading<L>>;
 }
+
+export type BoardRunsReading = BoardsReading<LoadedBoardRuns>;
+
+/** Por onde a lista de execuções lê os quadros. */
+export type BoardRunsSource = BoardsSource<LoadedBoardRuns>;
 
 /** O que a leitura conseguiu de um quadro. */
 export type BoardContent =
@@ -46,6 +52,9 @@ export interface CollectRunsParams {
   /** Instante da leitura (ISO 8601), para dizer o que está atrasado. */
   readonly at: string;
 }
+
+/** Como juntar os quadros lidos no que uma lista mostra. */
+export type CollectBoards<L> = (params: CollectRunsParams) => L;
 
 /** Junta as execuções em andamento dos quadros lidos, na ordem da lista, e os nomes dos que não deu para ler. */
 export function collectRuns(params: CollectRunsParams): LoadedBoardRuns {
@@ -139,15 +148,22 @@ function storedContent(boardId: string): BoardContent {
   return { kind: 'read', board: data.board };
 }
 
-/** As execuções lidas do que o quadro gravou no `localStorage`: a lista de quadros e o conteúdo de cada um. */
-export function createBrowserBoardRunsSource(): BoardRunsSource {
+/** Os quadros lidos do que o quadro gravou no `localStorage`, a lista e o conteúdo de cada um, juntados por `collect`. */
+export function createBrowserBoardsSource<L>(
+  collect: CollectBoards<L>,
+): BoardsSource<L> {
   return {
     async load(at) {
       const entries: BoardEntry[] = [];
       for (const board of storedBoards()) {
         entries.push({ ...board, content: storedContent(board.id) });
       }
-      return collectRuns({ entries, at });
+      return collect({ entries, at });
     },
   };
+}
+
+/** As execuções lidas do que o quadro gravou no `localStorage`. */
+export function createBrowserBoardRunsSource(): BoardRunsSource {
+  return createBrowserBoardsSource(collectRuns);
 }

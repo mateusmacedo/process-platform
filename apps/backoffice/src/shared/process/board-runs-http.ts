@@ -4,6 +4,8 @@ import type { BoardSummary } from '@/shared/api/contract';
 import {
   type BoardEntry,
   type BoardRunsSource,
+  type BoardsSource,
+  type CollectBoards,
   collectRuns,
 } from './board-runs-source';
 
@@ -68,12 +70,20 @@ async function readBoard(params: ReadBoardParams): Promise<BoardRead> {
   };
 }
 
+export interface HttpBoardsSourceParams<L> {
+  readonly api: BoardsApi;
+  readonly collect: CollectBoards<L>;
+}
+
 /**
- * As execuções lidas da API do painel: a lista de quadros e, depois, cada quadro. A falha de um quadro não derruba a
- * lista: os outros aparecem, e o nome dele vai para os que não deu para ler. A leitura só falha inteira quando a lista
- * de quadros falha, ou quando nenhum quadro pôde ser lido.
+ * Os quadros lidos da API do painel, a lista e, depois, cada quadro, juntados por `collect`. A falha de um quadro não
+ * derruba a lista: os outros aparecem, e o nome dele vai para os que não deu para ler. A leitura só falha inteira
+ * quando a lista de quadros falha, ou quando nenhum quadro pôde ser lido.
  */
-export function createHttpBoardRunsSource(api: BoardsApi): BoardRunsSource {
+export function createHttpBoardsSource<L>(
+  params: HttpBoardsSourceParams<L>,
+): BoardsSource<L> {
+  const { api, collect } = params;
   return {
     async load(at) {
       const list = await api.list();
@@ -91,7 +101,12 @@ export function createHttpBoardRunsSource(api: BoardsApi): BoardRunsSource {
         return { kind: 'failed', message: failure };
       }
       const entries = reads.map((read) => read.entry);
-      return collectRuns({ entries, at });
+      return collect({ entries, at });
     },
   };
+}
+
+/** As execuções lidas da API do painel. */
+export function createHttpBoardRunsSource(api: BoardsApi): BoardRunsSource {
+  return createHttpBoardsSource({ api, collect: collectRuns });
 }
