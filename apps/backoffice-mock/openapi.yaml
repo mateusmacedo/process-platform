@@ -755,6 +755,55 @@ components:
           type: string
         color:
           $ref: '#/components/schemas/LabelColor'
+    BoardStartBinding:
+      description: Início automático de processo numa coluna do quadro.
+      type: object
+      required: [id, laneId, process]
+      properties:
+        id:
+          type: string
+        laneId:
+          description: Coluna cuja entrada inicia o processo; nunca a de conclusão.
+          type: string
+        typeKey:
+          description: |
+            Id de um tipo de `config.cardTypes`, ou vazio para o tipo padrão.
+            Ausente, o vínculo vale para qualquer tipo.
+          type: string
+        process:
+          $ref: '#/components/schemas/BoardProcess'
+        milestones:
+          description: |
+            Marcos da versão vinculada que movem o card. Vale para a execução
+            dessa versão em card do tipo do vínculo, iniciada pelo quadro ou
+            pela pessoa. O marco que não está aqui não move o card.
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardMilestoneLane'
+        guardedLaneIds:
+          description: |
+            Colunas protegidas. O card do tipo do vínculo só entra nelas levado
+            pelo processo ou por regra do quadro: a pessoa que o move ou cria
+            ali é recusada. Ficam de fora o card que volta do arquivo e o card
+            criado por um processo para executar uma etapa. A coluna de entrada
+            do vínculo nunca é protegida.
+          type: array
+          items:
+            type: string
+    BoardMilestoneLane:
+      description: Coluna para onde um marco do processo leva o card.
+      type: object
+      required: [milestone, laneId]
+      properties:
+        milestone:
+          description: Nome do marco, como está em `milestone` da etapa do roteiro.
+          type: string
+        laneId:
+          description: |
+            Coluna de destino; pode ser a de conclusão. Coluna bloqueada não
+            recebe o card, e o limite da coluna não segura o movimento: o card
+            entra e registra `wip-exceeded` no histórico.
+          type: string
     BoardCardType:
       description: Tipo de card do catálogo do quadro, como "Pedido" ou "Patrimônio".
       type: object
@@ -877,6 +926,14 @@ components:
           type: string
         rules:
           $ref: '#/components/schemas/BoardRules'
+        startBindings:
+          description: |
+            Inícios automáticos de processo, um por coluna e tipo de card. O
+            card que uma pessoa põe na coluna, e que não tem processo em
+            andamento, começa a seguir a versão guardada no vínculo.
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardStartBinding'
     PlanDuration:
       description: Intervalo de tempo.
       type: object
@@ -1076,6 +1133,12 @@ components:
           type: string
         expectedResult:
           type: string
+        milestone:
+          description: |
+            Marco do quadro. Quando a execução chega à etapa, ela registra o
+            marco em `milestone` da execução, e o quadro vinculado leva o card
+            para a coluna que liga a esse nome.
+          type: string
         dueIn:
           $ref: '#/components/schemas/PlanDuration'
         details:
@@ -1194,13 +1257,14 @@ components:
             - rule
             - paused
             - resumed
+            - milestone
         stepRef:
           type: string
         label:
           description: Nome da etapa ou, sem etapa, do que aconteceu.
           type: string
         detail:
-          description: Ramo escolhido, desfecho ou observação do motor.
+          description: Ramo escolhido, desfecho, nome do marco ou observação do motor.
           type: string
         note:
           description: Observação de quem agiu.
@@ -1296,6 +1360,24 @@ components:
             correndo.
           type: string
           format: date-time
+        milestone:
+          description: |
+            Último marco do quadro alcançado pela execução. O quadro compara
+            `count` com o da gravação anterior para saber se o marco é novo.
+          type: object
+          required: [name, at, count]
+          properties:
+            name:
+              description: Nome do marco, como está na etapa do roteiro.
+              type: string
+            at:
+              description: Quando a execução chegou à etapa do marco (ISO 8601).
+              type: string
+              format: date-time
+            count:
+              description: Quantos marcos a execução já alcançou.
+              type: integer
+              minimum: 1
         outcome:
           $ref: '#/components/schemas/PlanOutcome'
         takenExits:
