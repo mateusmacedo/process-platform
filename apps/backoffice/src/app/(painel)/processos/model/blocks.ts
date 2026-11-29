@@ -80,6 +80,13 @@ export type InnerProcess = {
   readonly edges: readonly GraphEdge[];
 };
 
+/** Versão publicada de outro processo que o subprocesso chama; o desenho dela vai copiado em `process`. */
+export type CalledProcess = {
+  readonly definitionId: string;
+  readonly name: string;
+  readonly version: number;
+};
+
 // WHY: `type`, e não `interface`, porque o React Flow exige `data` atribuível a `Record<string, unknown>`, e só alias
 // de tipo ganha a assinatura de índice implícita. Os campos são opcionais e planos: cada tipo de bloco usa os seus
 // (lista em `conversion.ts`), e a conversão entre tipos só precisa saber quais deles somem.
@@ -117,6 +124,8 @@ export type BlockData = {
   readonly interrupting?: boolean;
   readonly goal?: string;
   readonly process?: InnerProcess;
+  /** O subprocesso chama esta versão publicada; editar o desenho de dentro desliga a chamada. */
+  readonly called?: CalledProcess;
   readonly outcome?: EndOutcome;
   /** Nome do desfecho quando ele é "Outro". */
   readonly outcomeLabel?: string;

@@ -2,9 +2,9 @@ import type { ProcessVersion } from '@/shared/process/catalog';
 import { publishVersion } from '@/shared/process/catalog-changes';
 import type { CatalogSession } from '@/shared/process/catalog-session-contract';
 import type { ProcessPlan } from '@/shared/process/plan';
-
 import { laneIssues, type ProcessDocument } from './model/document';
 import { countIssues } from './model/issues';
+import type { CallableProcess } from './model/subprocess-call';
 import { findIssues } from './model/validation';
 
 /** O que o editor entrega para publicar: o documento como está na tela e o roteiro compilado dele. */
@@ -69,6 +69,8 @@ export interface EditorPublication {
   readonly versionCount: number;
   readonly publish: (request: PublishRequest) => Promise<PublishOutcome>;
   readonly onShowVersions: () => void;
+  /** Os outros processos com versão publicada, que um subprocesso pode chamar. */
+  readonly callable?: readonly CallableProcess[];
 }
 
 /** Erros do processo inteiro (raias, nível principal e subprocessos), que impedem a publicação. */

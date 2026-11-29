@@ -9,6 +9,7 @@ import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { useIsClient } from '@/shared/hooks/use-is-client';
 
 import { BlockPalette } from './block-palette';
+import { CallableProcessesProvider } from './callable-processes';
 import { createBrowserDraftStore, type DraftStore } from './draft-store';
 import {
   EditorDialogs,
@@ -274,12 +275,14 @@ function OpenedEditor({
   const [opening] = useState(() => openEditor({ store, sample: initial }));
   return (
     <ReactFlowProvider>
-      <EditorLayout
-        opening={opening}
-        store={store}
-        publication={publication}
-        guardRef={guardRef}
-      />
+      <CallableProcessesProvider value={publication?.callable ?? []}>
+        <EditorLayout
+          opening={opening}
+          store={store}
+          publication={publication}
+          guardRef={guardRef}
+        />
+      </CallableProcessesProvider>
     </ReactFlowProvider>
   );
 }

@@ -107,9 +107,13 @@ export function withInnerGraph<N extends GraphNode, E extends GraphEdge>(
   if (process === current) {
     return root;
   }
+  // WHY: o desenho de dentro de uma chamada é a cópia de uma versão publicada; mudá-lo faz do bloco um subprocesso embutido.
   const nodes = root.nodes.map((candidate) =>
     candidate.id === first
-      ? { ...candidate, data: { ...candidate.data, process } }
+      ? {
+          ...candidate,
+          data: { ...candidate.data, process, called: undefined },
+        }
       : candidate,
   );
   return { nodes, edges: root.edges };

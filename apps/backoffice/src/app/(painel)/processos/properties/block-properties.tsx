@@ -25,6 +25,7 @@ import { IssueList } from './issue-list';
 import type { PanelCommands } from './panel-commands';
 import { SelectionActions } from './selection-actions';
 import { StepFieldsEditor } from './step-fields-editor';
+import { SubprocessCallField } from './subprocess-call-field';
 
 export interface BlockPropertiesProps {
   readonly node: ProcessNode;
@@ -139,6 +140,7 @@ export function BlockProperties({
       ) : null}
       {kind === 'subprocess' ? (
         <>
+          <SubprocessCallField node={node} commands={commands} />
           <DataMappingsEditor
             node={node}
             list="dataInputs"

@@ -1,16 +1,17 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-
 import { usePanelApi } from '@/shared/api/panel-api-context';
-import { latestVersion } from '@/shared/process/catalog';
+import {
+  latestVersion,
+  type ProcessDefinition,
+} from '@/shared/process/catalog';
 import { createHttpCatalogStore } from '@/shared/process/catalog-http-store';
 import {
   type CatalogStore,
   createBrowserCatalogStore,
 } from '@/shared/process/catalog-store';
 import { ErrorState } from '@/shared/ui/states';
-
 import {
   type ActiveProcessStore,
   createSessionActiveProcessStore,
@@ -21,6 +22,7 @@ import { createCatalogDraftStore } from './catalog-draft-store';
 import type { StarterProcess } from './catalog-seed';
 import { createBrowserDraftStore, type DraftStore } from './draft-store';
 import type { Graph } from './model/blocks';
+import type { CallableProcess } from './model/subprocess-call';
 import { ProcessEditor } from './process-editor';
 import { ProcessSwitcher } from './process-switcher';
 import { type EditorPublication, publishDraft } from './publication';
@@ -45,6 +47,31 @@ export interface ProcessWorkspaceProps {
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+interface CallableParams {
+  readonly definitions: readonly ProcessDefinition[];
+  /** O processo aberto, que não chama a si mesmo. */
+  readonly exceptId: string;
+}
+
+/** Os outros processos ativos que têm versão publicada, na ordem do catálogo. */
+function callableProcesses(params: CallableParams): CallableProcess[] {
+  const callable: CallableProcess[] = [];
+  for (const definition of params.definitions) {
+    const usable =
+      definition.id !== params.exceptId &&
+      !definition.archived &&
+      definition.versions.length > 0;
+    if (usable) {
+      callable.push({
+        definitionId: definition.id,
+        name: definition.name,
+        versions: definition.versions,
+      });
+    }
+  }
+  return callable;
 }
 
 interface OpenProcessProps {
@@ -93,6 +120,10 @@ function OpenProcess({
         at: nowIso(),
       }),
     onShowVersions,
+    callable: callableProcesses({
+      definitions: workspace.current().definitions,
+      exceptId: active.id,
+    }),
   };
   return (
     <ProcessEditor
