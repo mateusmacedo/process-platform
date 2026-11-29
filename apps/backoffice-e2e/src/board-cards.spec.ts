@@ -82,6 +82,64 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await expect(card(page, 'Item 4')).not.toHaveClass(/kanban-card--dimmed/);
   });
 
+  test('cria um tipo de card, põe no card e filtra pelo tipo', async ({
+    page,
+  }) => {
+    await openBoard(page);
+    await page.getByRole('button', { name: /^Tipos/ }).click();
+    await page.getByRole('button', { name: 'Gerenciar tipos' }).click();
+    const types = page.getByRole('dialog', { name: 'Tipos de card do quadro' });
+    await types.getByLabel('Nome do novo tipo').fill('Pedido');
+    await types.getByRole('button', { name: 'Criar' }).click();
+    await expect(types.getByLabel('Nome do tipo Pedido')).toBeVisible();
+    await types.getByRole('button', { name: 'Fechar', exact: true }).click();
+
+    await openCard(page, 'Item 1');
+    const details = page.getByRole('dialog', { name: 'Detalhes do card' });
+    await details.getByLabel('Tipo').selectOption({ label: 'Pedido' });
+    await expect(card(page, 'Item 1')).toContainText('Tipo: Pedido');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: /^Tipos/ }).click();
+    await page
+      .getByRole('group', { name: 'Mostrar cards do tipo' })
+      .getByRole('checkbox', { name: 'Pedido' })
+      .check();
+    await expect(card(page, 'Item 1')).not.toHaveClass(/kanban-card--dimmed/);
+    await expect(card(page, 'Item 2')).toHaveClass(/kanban-card--dimmed/);
+  });
+
+  test('a coluna cheia com bloqueio recusa o card arrastado', async ({
+    page,
+  }) => {
+    await openBoard(page);
+    await page.getByRole('button', { name: 'Configurar quadro' }).click();
+    const settings = page.getByRole('dialog', { name: 'Configurar quadro' });
+    await settings
+      .getByRole('group', { name: 'Limite de cards' })
+      .getByRole('checkbox', { name: 'Em andamento' })
+      .check();
+    await settings.getByRole('button', { name: 'Salvar' }).click();
+
+    const doing = lane(page, 'Em andamento');
+    await page
+      .getByRole('button', { name: 'Ações da coluna Em andamento' })
+      .click();
+    await doing.getByRole('button', { name: 'Limite de cards' }).click();
+    await page.getByLabel('Máximo de cards').fill('1');
+    await page
+      .getByRole('checkbox', {
+        name: 'Bloquear a entrada de cards com a coluna cheia',
+      })
+      .check();
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(doing.getByText(/^Coluna cheia: 1 de 1 cards/)).toBeVisible();
+
+    await card(page, 'Item 1').dragTo(doing);
+    await expect(cardTitles(page, 'Em andamento')).toHaveText(['Item 4']);
+    await expect(cardTitles(page, 'A fazer')).toContainText(['Item 1']);
+  });
+
   test('cria outro quadro com prefixo próprio e volta ao principal', async ({
     page,
     mock,

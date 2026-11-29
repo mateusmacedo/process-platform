@@ -124,6 +124,33 @@ test.describe('editor de processos: publicação e versões', () => {
     ).toBeVisible();
   });
 
+  test('compara duas versões e mostra o bloco que mudou', async ({
+    page,
+    mock,
+  }) => {
+    await openEditor(page);
+    await renameFirstStep(page);
+    await publish(page, 2);
+    await expect.poll(() => savedVersions(mock)).toEqual([1, 2]);
+
+    await versionsButton(page).click();
+    const versions = dialog(page, `Versões de ${EXAMPLE_PROCESS}`);
+    await versions.getByRole('button', { name: 'Comparar revisões' }).click();
+    await versions
+      .getByLabel('Comparar', { exact: true })
+      .selectOption({ label: 'Versão 1' });
+    await versions
+      .getByLabel('com', { exact: true })
+      .selectOption({ label: 'Versão 2' });
+    await versions
+      .getByRole('button', { name: 'Comparar', exact: true })
+      .click();
+
+    const blocks = versions.getByRole('region', { name: 'Blocos (1)' });
+    await expect(blocks).toContainText(RENAMED_STEP);
+    await expect(blocks).toContainText('Mudou: título');
+  });
+
   test('oferece a versão publicada mais nova ao card do quadro', async ({
     page,
     mock,

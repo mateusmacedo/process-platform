@@ -17,6 +17,34 @@ import {
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 test.describe('editor de processos: reconexão, barra e foco', () => {
+  test('simula o processo e conclui a primeira etapa sem gravar nada', async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await toolbar(page).getByRole('button', { name: 'Simular' }).click();
+    const simulation = page.getByRole('dialog', { name: 'Simular o processo' });
+    const active = simulation.getByRole('list', { name: 'Etapas ativas' });
+    await expect(
+      active.getByRole('heading', { name: 'Primeira etapa' }),
+    ).toBeVisible();
+
+    await active.getByRole('button', { name: 'Concluir' }).first().click();
+    await expect(
+      active.getByRole('heading', { name: 'Primeira etapa' }),
+    ).toHaveCount(0);
+    await simulation
+      .getByRole('button', { name: 'Fechar', exact: true })
+      .click();
+    await expect(simulation).toHaveCount(0);
+    // NOTE: o canvas do editor continua com os blocos depois de fechar, por botão ou clicando fora.
+    await expect(nodes(page).first()).toBeVisible();
+    await toolbar(page).getByRole('button', { name: 'Simular' }).click();
+    await expect(simulation).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(simulation).toHaveCount(0);
+    await expect(nodes(page).first()).toBeVisible();
+  });
+
   test('religa a ponta da conexão e explica quando recusa', async ({
     page,
   }) => {
