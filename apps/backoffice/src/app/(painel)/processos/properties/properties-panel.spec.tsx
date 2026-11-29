@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ProcessIssue } from '../model/issues';
 import { block, decisionBranches, link } from '../model/test-graph';
 import { type ProcessGraph, toProcessGraph } from '../process-graph';
-import type { PanelCommands } from './panel-commands';
+import { panelCommandsMock } from './panel-commands-test-kit';
 import { PropertiesPanel } from './properties-panel';
 
 const base = toProcessGraph({
@@ -51,40 +51,13 @@ function selecting({
   };
 }
 
-function commandsMock() {
-  return {
-    updateBlock: vi.fn(),
-    addBranch: vi.fn(),
-    renameBranch: vi.fn(),
-    removeBranch: vi.fn(),
-    addStepField: vi.fn(),
-    updateStepField: vi.fn(),
-    removeStepField: vi.fn(),
-    addMapping: vi.fn(),
-    updateMapping: vi.fn(),
-    removeMapping: vi.fn(),
-    updateEdgeLabel: vi.fn(),
-    duplicateSelected: vi.fn(),
-    deleteSelected: vi.fn(),
-    updateBranch: vi.fn(),
-    convert: vi.fn(),
-    addException: vi.fn(),
-    moveToLane: vi.fn(),
-    openSubprocess: vi.fn(),
-    requestInsertOnEdge: vi.fn(),
-    focusIssue: vi.fn(),
-    focusBlock: vi.fn(),
-    setDefaultBranch: vi.fn(),
-  } satisfies PanelCommands;
-}
-
 interface RenderPanelParams {
   readonly graph: ProcessGraph;
   readonly issues?: readonly ProcessIssue[];
 }
 
 function renderPanel({ graph, issues = [] }: Readonly<RenderPanelParams>) {
-  const commands = commandsMock();
+  const commands = panelCommandsMock();
   render(
     <PropertiesPanel
       graph={graph}

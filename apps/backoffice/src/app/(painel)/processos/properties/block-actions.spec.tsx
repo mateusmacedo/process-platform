@@ -4,34 +4,7 @@ import type { GraphNode } from '../model/blocks';
 import { block } from '../model/test-graph';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
 import { BlockActions } from './block-actions';
-import type { PanelCommands } from './panel-commands';
-
-function commandsMock() {
-  return {
-    updateBlock: vi.fn(),
-    addBranch: vi.fn(),
-    renameBranch: vi.fn(),
-    updateBranch: vi.fn(),
-    removeBranch: vi.fn(),
-    addStepField: vi.fn(),
-    updateStepField: vi.fn(),
-    removeStepField: vi.fn(),
-    addMapping: vi.fn(),
-    updateMapping: vi.fn(),
-    removeMapping: vi.fn(),
-    updateEdgeLabel: vi.fn(),
-    duplicateSelected: vi.fn(),
-    deleteSelected: vi.fn(),
-    convert: vi.fn(),
-    addException: vi.fn(),
-    moveToLane: vi.fn(),
-    openSubprocess: vi.fn(),
-    requestInsertOnEdge: vi.fn(),
-    focusIssue: vi.fn(),
-    focusBlock: vi.fn(),
-    setDefaultBranch: vi.fn(),
-  } satisfies PanelCommands;
-}
+import { panelCommandsMock } from './panel-commands-test-kit';
 
 interface AttachedParams {
   readonly id: string;
@@ -76,7 +49,7 @@ function renderActions(nodeId: string) {
   const node = graph.nodes.find(
     (candidate) => candidate.id === nodeId,
   ) as ProcessNode;
-  const commands = commandsMock();
+  const commands = panelCommandsMock();
   render(
     <BlockActions node={node} graph={graph} lanes={[]} commands={commands} />,
   );
