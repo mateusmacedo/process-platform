@@ -1,7 +1,9 @@
 import type { BoardCommands } from '../board-commands';
 import type { Announce } from '../board-notices';
 import type { Board } from '../model/board';
+import { cardTypesOf } from '../model/card-types';
 import { usesLimit } from '../model/lanes';
+import { activeBindings } from '../model/start-bindings';
 import { BoardFormDialog, type BoardFormValues } from './board-form-dialog';
 import { OnClosed } from './on-closed';
 
@@ -24,7 +26,7 @@ export interface BoardSettingsDialogProps {
   readonly onClosed: () => void;
 }
 
-/** Janela "Configurar quadro": nome, prefixo do código, coluna de conclusão, regras, colunas com limite e pessoas. */
+/** Janela "Configurar quadro": nome, prefixo do código, coluna de conclusão, regras, colunas com limite, inícios automáticos de processo e pessoas. */
 export function BoardSettingsDialog({
   visible,
   settings,
@@ -42,6 +44,7 @@ export function BoardSettingsDialog({
       people: values.people,
       rules: values.rules,
       limitLaneIds: values.limitLaneIds,
+      startBindings: values.startBindings,
     });
     onClose();
     announce('Configuração do quadro salva.');
@@ -63,8 +66,10 @@ export function BoardSettingsDialog({
             usesLimit({ lane, doneLaneId: board.config.doneLaneId }),
           )
           .map((lane) => lane.id),
+        startBindings: activeBindings(board),
       }}
       lanes={board.lanes}
+      cardTypes={cardTypesOf(board)}
       validateName={settings.validateName}
       prefixHelp="Os links copiados com o prefixo antigo deixam de abrir o card."
       onSave={save}

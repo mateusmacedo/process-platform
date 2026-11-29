@@ -178,6 +178,7 @@ function optionalStepData(value: UnknownRecord): Partial<PlanStep> {
     role: optionalText(value.role),
     instructions: optionalText(value.instructions),
     expectedResult: optionalText(value.expectedResult),
+    milestone: optionalText(value.milestone),
     dueIn: toDuration(value.dueIn),
     details: keepValid({ value: value.details, parse: toDetail }),
     fields: parseFields(value.fields),

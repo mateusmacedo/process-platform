@@ -1,4 +1,5 @@
 import { withActivity } from './activity';
+import type { BoardPair } from './activity-changes';
 import type { Board, BoardLane } from './board';
 import { pruneProcesses } from './board-processes';
 import { pruneBlockers } from './dependencies';
@@ -9,6 +10,7 @@ import {
   isCoalescing,
   recordChange,
 } from './history';
+import { guardRefusal } from './lane-guard';
 import { respectsLocks } from './lane-state';
 import { settleBoard } from './reactions';
 
@@ -62,6 +64,11 @@ function returnsToStepStart(params: ChangeCheckParams): boolean {
   );
 }
 
+/** A recusa da guarda da coluna de conclusão ou, sem ela, a das colunas protegidas pelos vínculos. */
+function rulesRefusal(pair: BoardPair): string | undefined {
+  return doneRefusal(pair) ?? guardRefusal(pair);
+}
+
 /**
  * Motivo, em uma frase para a tela, pelo qual as regras do quadro recusam a mudança. `undefined` quando ela pode
  * seguir e quando o que a barra é outra coisa: nada mudou, ou a coluna está bloqueada, que tem aviso próprio.
@@ -71,7 +78,7 @@ export function changeRefusal(params: ChangeCheckParams): string | undefined {
   if (isIdle(params) || returnsToStepStart(params)) {
     return undefined;
   }
-  return doneRefusal({ before: params.history.present, after: params.next });
+  return rulesRefusal({ before: params.history.present, after: params.next });
 }
 
 export interface ApplyChangeParams extends ChangeCheckParams {
@@ -80,7 +87,7 @@ export interface ApplyChangeParams extends ChangeCheckParams {
   /** Data e hora da mudança, ISO 8601. */
   readonly at: string;
   /**
-   * Passa a mudança pelas regras do quadro: a guarda da coluna de conclusão e o que a mudança provoca. Só a troca do
+   * Passa a mudança pelas regras do quadro: as guardas das colunas e o que a mudança provoca. Só a troca do
    * quadro inteiro (restaurar o exemplo) dispensa; ausente, vale ligado.
    */
   readonly rules?: boolean;
@@ -105,7 +112,7 @@ export function applyChange(params: ApplyChangeParams): History<Board> {
     return dropCoalesced(history);
   }
   const refusal = ruled
-    ? doneRefusal({ before: current, after: params.next })
+    ? rulesRefusal({ before: current, after: params.next })
     : undefined;
   if (refusal !== undefined) {
     return history;

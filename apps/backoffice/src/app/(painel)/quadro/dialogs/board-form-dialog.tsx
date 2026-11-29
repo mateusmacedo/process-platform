@@ -1,6 +1,12 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-import type { BoardLane, BoardPerson, BoardRules } from '../model/board';
+import type {
+  BoardCardType,
+  BoardLane,
+  BoardPerson,
+  BoardRules,
+  BoardStartBinding,
+} from '../model/board';
 import {
   isValidKeyPrefix,
   normalizeKeyPrefix,
@@ -11,6 +17,7 @@ import { BoardRulesField } from './board-rules-field';
 import { DoneLaneField } from './done-lane-field';
 import { LimitLanesField } from './limit-lanes-field';
 import { PeopleEditor } from './people-editor';
+import { StartBindingsField } from './start-bindings-field';
 
 export interface BoardFormValues {
   readonly name: string;
@@ -23,6 +30,8 @@ export interface BoardFormValues {
   readonly rules?: BoardRules;
   /** Só na configuração de um quadro existente: as colunas que usam limite de cards. */
   readonly limitLaneIds?: readonly string[];
+  /** Só na configuração de um quadro existente: o conjunto inteiro dos inícios automáticos. */
+  readonly startBindings?: readonly BoardStartBinding[];
 }
 
 export interface BoardFormDialogProps {
@@ -38,6 +47,8 @@ export interface BoardFormDialogProps {
   readonly prefixHelp?: string;
   /** Colunas do quadro; com elas, a janela também configura a coluna de conclusão, as regras e as pessoas. */
   readonly lanes?: readonly BoardLane[];
+  /** Tipos de card do quadro, para o início automático de processo. */
+  readonly cardTypes?: readonly BoardCardType[];
   readonly onSave: (values: BoardFormValues) => void;
   readonly onCancel: () => void;
   /** Conteúdo extra da janela, depois dos campos. */
@@ -57,6 +68,7 @@ export function BoardFormDialog({
   validateName,
   prefixHelp,
   lanes,
+  cardTypes = [],
   onSave,
   onCancel,
   children,
@@ -68,6 +80,9 @@ export function BoardFormDialog({
   const [people, setPeople] = useState(initial.people ?? []);
   const [rules, setRules] = useState(initial.rules ?? {});
   const [limitLaneIds, setLimitLaneIds] = useState(initial.limitLaneIds ?? []);
+  const [startBindings, setStartBindings] = useState(
+    initial.startBindings ?? [],
+  );
 
   const validName = validateName(name);
   const keyPrefix = normalizeKeyPrefix(prefix);
@@ -100,6 +115,7 @@ export function BoardFormDialog({
         people,
         rules,
         limitLaneIds,
+        startBindings,
       });
     } else {
       onSave({ name: validName, keyPrefix });
@@ -144,6 +160,13 @@ export function BoardFormDialog({
               doneLaneId={doneLaneId}
               laneIds={limitLaneIds}
               onChange={setLimitLaneIds}
+            />
+            <StartBindingsField
+              lanes={lanes}
+              doneLaneId={doneLaneId}
+              cardTypes={cardTypes}
+              bindings={startBindings}
+              onChange={setStartBindings}
             />
             <PeopleEditor people={people} onChange={setPeople} />
           </>

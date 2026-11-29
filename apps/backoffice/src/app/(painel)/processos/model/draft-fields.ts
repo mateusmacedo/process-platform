@@ -302,6 +302,7 @@ export function sanitizeBlockData({
     role: take(readText(raw.role)),
     instructions: take(readText(raw.instructions)),
     expectedResult: take(readText(raw.expectedResult)),
+    milestone: take(readText(raw.milestone)),
     dueIn: take(readDuration(raw.dueIn)),
     system: take(readText(raw.system)),
     operation: take(readText(raw.operation)),

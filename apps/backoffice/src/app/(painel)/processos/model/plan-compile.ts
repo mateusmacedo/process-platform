@@ -367,6 +367,7 @@ function toStep({ level, node, kind, key }: StepSource): PlanStep {
     key,
     description: filledText(data.description),
     role: filledText(data.role) ?? filledText(lane?.name),
+    milestone: filledText(data.milestone),
     exits: exitsOf({ level, node }),
     events: eventsOf({ level, node }),
     ...KIND_DATA[kind]({ level, node }),

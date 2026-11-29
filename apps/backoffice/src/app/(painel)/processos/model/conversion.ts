@@ -19,7 +19,7 @@ export const FIELDS_BY_KIND: Readonly<
   Record<BlockKind, readonly BlockField[]>
 > = {
   start: ['trigger', 'schedule', 'triggerMessage'],
-  task: ['description', 'key', 'fields'],
+  task: ['description', 'key', 'milestone', 'fields'],
   'human-task': [
     'description',
     'key',
@@ -27,9 +27,18 @@ export const FIELDS_BY_KIND: Readonly<
     'instructions',
     'expectedResult',
     'dueIn',
+    'milestone',
     'fields',
   ],
-  approval: ['description', 'key', 'role', 'instructions', 'dueIn', 'fields'],
+  approval: [
+    'description',
+    'key',
+    'role',
+    'instructions',
+    'dueIn',
+    'milestone',
+    'fields',
+  ],
   'automated-task': [
     'description',
     'key',
@@ -37,6 +46,7 @@ export const FIELDS_BY_KIND: Readonly<
     'operation',
     'inputs',
     'outputs',
+    'milestone',
     'fields',
   ],
   'send-message': [
@@ -45,10 +55,11 @@ export const FIELDS_BY_KIND: Readonly<
     'recipient',
     'channel',
     'content',
+    'milestone',
     'fields',
   ],
-  'wait-event': ['description', 'key', 'eventName', 'deadline'],
-  timer: ['description', 'timerMode', 'duration', 'until'],
+  'wait-event': ['description', 'key', 'eventName', 'deadline', 'milestone'],
+  timer: ['description', 'timerMode', 'duration', 'until', 'milestone'],
   decision: ['description', 'key', 'automatic', 'branches', 'defaultBranchId'],
   merge: ['description'],
   'inclusive-split': [
@@ -72,8 +83,9 @@ export const FIELDS_BY_KIND: Readonly<
     'dataOutputs',
     'process',
     'called',
+    'milestone',
   ],
-  end: ['outcome', 'outcomeLabel'],
+  end: ['outcome', 'outcomeLabel', 'milestone'],
   annotation: [],
 };
 
@@ -114,6 +126,7 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   automatic: 'Decidir sozinho pelas condições',
   dataInputs: 'Dados de entrada',
   dataOutputs: 'Dados de saída',
+  milestone: 'Marco do quadro',
 };
 
 /** Nome que o campo ganha num tipo específico, quando o nome geral não descreve o papel dele ali. */

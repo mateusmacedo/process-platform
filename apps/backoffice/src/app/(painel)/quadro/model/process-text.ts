@@ -80,6 +80,8 @@ export function runEventText(event: RunEvent): string {
       return 'Processo pausado.';
     case 'resumed':
       return 'Processo retomado.';
+    case 'milestone':
+      return sentence({ text: `Marco alcançado em ${name}`, detail });
     case 'rule':
       // NOTE: o motor registra aqui o que uma regra não conseguiu fazer, já em frases completas.
       return detail

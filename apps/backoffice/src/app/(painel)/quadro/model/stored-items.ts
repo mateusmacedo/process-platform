@@ -16,6 +16,7 @@ import type {
 import { DEFAULT_CONFIG, isValidKeyPrefix } from './config';
 import { isDateOnly } from './due';
 import { toRelations } from './relations';
+import { toStartBinding } from './stored-bindings';
 import { processCardData, toRules } from './stored-process';
 
 const LABEL_COLORS: readonly LabelColor[] = [
@@ -278,6 +279,10 @@ export function toConfig(value: unknown): BoardConfig {
     doneLaneId:
       typeof value.doneLaneId === 'string' ? value.doneLaneId : undefined,
     rules: toRules(value.rules),
+    startBindings: keepValid({
+      value: value.startBindings,
+      parse: toStartBinding,
+    }),
   };
 }
 

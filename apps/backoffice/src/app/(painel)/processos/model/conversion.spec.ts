@@ -37,13 +37,14 @@ const withFields: Graph = {
 };
 
 describe('campos de cada tipo', () => {
-  it('dá à Aprovação descrição, chave, papel, instruções, prazo e campos a preencher', () => {
+  it('dá à Aprovação descrição, chave, papel, instruções, prazo, marco do quadro e campos a preencher', () => {
     expect(FIELDS_BY_KIND.approval).toEqual([
       'description',
       'key',
       'role',
       'instructions',
       'dueIn',
+      'milestone',
       'fields',
     ]);
   });

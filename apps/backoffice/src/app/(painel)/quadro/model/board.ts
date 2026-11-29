@@ -154,7 +154,6 @@ export interface BoardCard {
   readonly checklist?: readonly ChecklistItem[];
   /** Histórico do card, do mais antigo para o mais recente. */
   readonly activity?: readonly CardActivity[];
-  /** Pessoa do quadro responsável pelo card. */
   readonly assigneeId?: string;
   /** Tipo do catálogo do quadro; sem ele, o card é do tipo padrão. */
   readonly typeId?: string;
@@ -163,7 +162,6 @@ export interface BoardCard {
   readonly attachments?: readonly CardAttachment[];
   /** Execução do processo deste card; o roteiro dela fica em `Board.processes`. */
   readonly process?: ProcessRun;
-  /** Ids dos cards que bloqueiam este. */
   readonly blockedBy?: readonly string[];
   readonly stepOf?: CardStepLink;
   readonly relations?: readonly CardRelation[];
@@ -222,7 +220,6 @@ export interface ArchivedCard {
 
 /** Um arquivamento: o card escolhido (o primeiro da lista) e os descendentes, que saem e voltam juntos. */
 export interface ArchiveEntry {
-  /** Id do card escolhido. */
   readonly id: string;
   readonly archivedAt: string;
   readonly cards: readonly ArchivedCard[];
@@ -234,6 +231,31 @@ export interface BoardProcess {
   readonly version: number;
   readonly name: string;
   readonly plan: ProcessPlan;
+}
+
+/** Coluna para onde um marco do processo leva o card. */
+export interface BoardMilestoneLane {
+  /** Nome do marco, como está na etapa do roteiro. */
+  readonly milestone: string;
+  readonly laneId: string;
+}
+
+/**
+ * Início automático: o card do tipo que uma pessoa põe na coluna, e que não tem processo em andamento, começa a
+ * seguir a versão guardada aqui.
+ */
+export interface BoardStartBinding {
+  readonly id: string;
+  /** Coluna cuja entrada inicia o processo; nunca a de conclusão. */
+  readonly laneId: string;
+  /** Tipo de card: o id do catálogo, ou vazio para o tipo padrão. Ausente, vale para qualquer tipo. */
+  readonly typeKey?: string;
+  /** Versão publicada que o card passa a seguir, com o roteiro dela congelado. */
+  readonly process: BoardProcess;
+  /** Marcos dessa versão que movem o card; o marco que não está aqui não move. */
+  readonly milestones?: readonly BoardMilestoneLane[];
+  /** Colunas protegidas: o card do tipo do vínculo só entra nelas levado pelo processo ou por regra do quadro. */
+  readonly guardedLaneIds?: readonly string[];
 }
 
 /** Regras opcionais do quadro; ausente vale desligada. Todas, menos `childInherits`, dependem da coluna de conclusão. */
@@ -256,7 +278,6 @@ export interface BoardRules {
 export interface BoardConfig {
   /** Prefixo do código dos cards (`QD` em `QD-12`). */
   readonly keyPrefix: string;
-  /** A coluna automática dos arquivados está oculta. */
   readonly archiveLaneHidden?: boolean;
   readonly people?: readonly BoardPerson[];
   /** Tipos de card do quadro; o card sem tipo é do tipo padrão, "Cartão". */
@@ -264,6 +285,8 @@ export interface BoardConfig {
   /** Coluna que conta como concluída no progresso dos filhos de um card. */
   readonly doneLaneId?: string;
   readonly rules?: BoardRules;
+  /** Inícios automáticos de processo, um por coluna e tipo de card. */
+  readonly startBindings?: readonly BoardStartBinding[];
 }
 
 /** O quadro inteiro: colunas, arquivados, etiquetas, configuração e o próximo número de card, que nunca volta atrás. */

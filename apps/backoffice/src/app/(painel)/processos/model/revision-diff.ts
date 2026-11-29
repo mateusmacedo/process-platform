@@ -51,6 +51,7 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   role: 'papel',
   instructions: 'instruções',
   expectedResult: 'resultado esperado',
+  milestone: 'marco do quadro',
   dueIn: 'prazo',
   system: 'sistema',
   operation: 'operação',

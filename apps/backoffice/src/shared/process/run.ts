@@ -42,7 +42,8 @@ export type RunEventKind =
   | 'delegated'
   | 'rule'
   | 'paused'
-  | 'resumed';
+  | 'resumed'
+  | 'milestone';
 
 /** Entrada da trilha da execução. */
 export interface RunEvent {
@@ -61,6 +62,16 @@ export interface RunEvent {
 
 /** Desfecho da execução: o do último Fim alcançado. */
 export type RunOutcome = PlanOutcome;
+
+/** Marco do quadro que a execução alcançou. */
+export interface RunMilestone {
+  /** Nome do marco, como está na etapa do roteiro. */
+  readonly name: string;
+  /** Quando a execução chegou à etapa do marco (ISO 8601). */
+  readonly at: string;
+  /** Quantos marcos a execução já alcançou; separa o mesmo marco alcançado de novo, numa volta do processo. */
+  readonly count: number;
+}
 
 /** Execução de uma versão publicada de um processo. */
 export interface ProcessRun {
@@ -88,6 +99,8 @@ export interface ProcessRun {
    * ser retomada; os prazos continuam correndo.
    */
   readonly pausedAt?: string;
+  /** Último marco alcançado; é por ele que o quadro vinculado sabe para onde levar o card. */
+  readonly milestone?: RunMilestone;
 }
 
 /** Máximo de entradas do log de uma execução. */
@@ -131,7 +144,20 @@ const EVENT_KINDS: readonly RunEventKind[] = [
   'rule',
   'paused',
   'resumed',
+  'milestone',
 ];
+
+function toMilestone(value: unknown): RunMilestone | undefined {
+  if (
+    !isRecord(value) ||
+    !isFilledText(value.name) ||
+    !isTimestamp(value.at) ||
+    !isPositiveInteger(value.count)
+  ) {
+    return undefined;
+  }
+  return { name: value.name, at: value.at, count: value.count };
+}
 
 function toToken(value: unknown): RunToken | null {
   if (
@@ -225,5 +251,6 @@ export function parseRun(value: unknown): ProcessRun | undefined {
       status === 'running' && isTimestamp(value.pausedAt)
         ? value.pausedAt
         : undefined,
+    milestone: toMilestone(value.milestone),
   };
 }

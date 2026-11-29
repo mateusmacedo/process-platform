@@ -62,6 +62,8 @@ function eventText(event: RunEvent): string {
       return 'Processo pausado';
     case 'resumed':
       return 'Processo retomado';
+    case 'milestone':
+      return withDetail({ text: 'Marco alcançado', detail });
     case 'rule':
       return withDetail({ text: 'Regra', detail });
   }

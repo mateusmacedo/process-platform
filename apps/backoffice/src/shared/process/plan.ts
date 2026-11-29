@@ -118,6 +118,23 @@ export interface PlanStep {
   /** Processo interno do subprocesso; sem ele, o subprocesso vale como tarefa simples. */
   readonly inner?: ProcessPlan;
   readonly outcome?: PlanOutcome;
+  /** Marco do quadro: quando a execução chega aqui, o quadro vinculado leva o card para a coluna deste nome. */
+  readonly milestone?: string;
+}
+
+/** Marcos do roteiro, na ordem das etapas e sem repetição; os de dentro dos subprocessos entram também. */
+export function planMilestones(plan: ProcessPlan): readonly string[] {
+  const names = new Set<string>();
+  for (const step of plan.steps) {
+    if (step.milestone !== undefined) {
+      names.add(step.milestone);
+    }
+    const inner = step.inner ? planMilestones(step.inner) : [];
+    for (const name of inner) {
+      names.add(name);
+    }
+  }
+  return [...names];
 }
 
 /** Nome da etapa nas expressões e nos dados que elas leem. */

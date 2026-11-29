@@ -2,6 +2,7 @@ import {
   depart,
   endPath,
   type Flow,
+  reachMilestone,
   record,
   rest,
   withoutTokens,
@@ -63,8 +64,9 @@ function passThrough(params: StopParams): Flow {
 
 /** Trata a chegada de uma ficha à etapa: o caminho termina, a ficha para ali ou segue adiante sozinha. */
 function arrive(params: StopParams): Flow {
-  const { flow, place } = params;
+  const { place } = params;
   const { step } = place;
+  const flow = reachMilestone(params);
   if (step.kind === 'end') {
     const outcome = step.outcome ?? DEFAULT_OUTCOME;
     return endPath({ flow, place, outcome });
@@ -205,6 +207,7 @@ function closeFlow(params: ConcludeParams): ProcessRun {
     takenExits: flow.takenExits,
     // NOTE: a execução que não produziu dado nenhum segue sem o campo, como as anteriores a esse recurso.
     data: Object.keys(flow.data).length > 0 ? flow.data : run.data,
+    milestone: flow.milestone,
   };
   if (flow.tokens.length > 0) {
     return { ...moved, log: appendLog({ log: run.log, events: flow.events }) };

@@ -2,7 +2,13 @@ import type { Way } from './engine-kinds';
 import { type Place, placeIn } from './engine-places';
 import type { ExpressionEngine } from './expression';
 import { type ExitKey, exitKey, type ProcessPlan, type StepRef } from './plan';
-import type { ProcessRun, RunEvent, RunOutcome, RunToken } from './run';
+import type {
+  ProcessRun,
+  RunEvent,
+  RunMilestone,
+  RunOutcome,
+  RunToken,
+} from './run';
 import { type RunData, type StepData, withStepData } from './run-data';
 
 /** Desfecho do caminho que termina sem chegar a um Fim. */
@@ -30,6 +36,8 @@ export interface Flow {
   readonly arrivals: readonly Place[];
   /** O que cada etapa produziu até aqui, para as seguintes usarem. */
   readonly data: RunData;
+  /** Último marco do quadro alcançado: o da execução ou, se houve, o deste avanço. */
+  readonly milestone?: RunMilestone;
   /** Linguagem das condições e dos mapeamentos; sem ela, nenhuma regra é calculada e as decisões ficam manuais. */
   readonly expressions?: ExpressionEngine;
 }
@@ -53,6 +61,7 @@ export function openFlow(params: OpenFlowParams): Flow {
     outcome: DEAD_END_OUTCOME,
     arrivals: [],
     data: run.data ?? {},
+    milestone: run.milestone,
     expressions,
   };
 }
@@ -81,6 +90,33 @@ export interface RecordParams {
 export function record(params: RecordParams): Flow {
   const { flow, event } = params;
   return { ...flow, events: [...flow.events, event] };
+}
+
+export interface ReachMilestoneParams {
+  readonly flow: Flow;
+  /** Etapa a que a ficha acabou de chegar. */
+  readonly place: Place;
+}
+
+/** Marca o marco da etapa como o último alcançado e o registra no log; etapa sem marco deixa o avanço como está. */
+export function reachMilestone(params: ReachMilestoneParams): Flow {
+  const { flow, place } = params;
+  const name = place.step.milestone;
+  if (name === undefined) {
+    return flow;
+  }
+  const recorded = record({
+    flow,
+    event: {
+      at: flow.at,
+      kind: 'milestone',
+      stepRef: place.stepRef,
+      label: place.step.label,
+      detail: name,
+    },
+  });
+  const count = (flow.milestone?.count ?? 0) + 1;
+  return { ...recorded, milestone: { name, at: flow.at, count } };
 }
 
 export interface WithoutTokensParams {

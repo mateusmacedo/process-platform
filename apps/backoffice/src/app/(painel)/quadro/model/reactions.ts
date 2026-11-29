@@ -13,6 +13,8 @@ import {
 } from './board';
 import { planFor, sameRun } from './board-processes';
 import { doneLaneOf, movedIntoDone, moveToDone } from './done-lane';
+import { followMilestones } from './milestone-moves';
+import { startBoundProcesses } from './start-bindings';
 import { syncStepLinks } from './step-links';
 
 /** Rodadas de reação por mudança; uma reação pode disparar outra, e o limite corta o que não estabilizar. */
@@ -155,10 +157,14 @@ function followDoneChildren(round: Round): Board {
   return board;
 }
 
-/** As três reações, uma vez, cada uma já vendo o que a anterior fez; depois, as ligações de etapa acertadas. */
+/**
+ * As reações, uma vez, cada uma já vendo o que a anterior fez; depois, as ligações de etapa acertadas. WHY: o marco
+ * vem antes do fim do processo para a regra da coluna de conclusão prevalecer quando os dois movem o mesmo card.
+ */
 function react(round: Round): Board {
   const rules = round.current.config.rules ?? {};
   let board = completeDelegatedSteps(round);
+  board = followMilestones({ previous: round.previous, current: board });
   if (rules.processEndMovesCard) {
     board = followEndedProcesses({ ...round, current: board });
   }
@@ -178,15 +184,17 @@ export interface SettleBoardParams {
 }
 
 /**
- * Aplica ao quadro mudado o que a mudança provoca, para tudo valer como um passo só do desfazer: o card filho que
- * chegou à coluna de conclusão conclui a etapa que executa; com as regras ligadas, o processo concluído e a última
- * filha concluída levam o card para a coluna de conclusão. Repete até nada mais mudar, porque uma reação pode
+ * Aplica ao quadro mudado o que a mudança provoca, para tudo valer como um passo só do desfazer: o card posto numa
+ * coluna com início automático começa o processo dela; o card filho que
+ * chegou à coluna de conclusão conclui a etapa que executa; o marco alcançado pela execução leva o card para a coluna
+ * que o vínculo liga a ele; com as regras ligadas, o processo concluído e a última filha concluída levam o card para
+ * a coluna de conclusão. Repete até nada mais mudar, porque uma reação pode
  * disparar outra. Sem nada a fazer, devolve o próprio `after`.
  */
 export function settleBoard(params: SettleBoardParams): Board {
   const { at } = params;
   let previous = params.before;
-  let current = params.after;
+  let current = startBoundProcesses(params);
   for (let round = 0; round < SETTLE_LIMIT; round += 1) {
     const next = react({ previous, current, at });
     if (next === current) {

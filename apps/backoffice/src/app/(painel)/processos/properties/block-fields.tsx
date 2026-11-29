@@ -21,6 +21,7 @@ import {
   TextField,
   type Update,
 } from './field-controls';
+import { MilestoneField } from './milestone-field';
 import type { PanelCommands } from './panel-commands';
 import { OptionalDuration } from './time-inputs';
 
@@ -169,6 +170,8 @@ function FieldControl(props: Readonly<FieldProps>) {
       return <KeyField {...props} />;
     case 'automatic':
       return <AutomaticField {...props} />;
+    case 'milestone':
+      return <MilestoneField {...props} />;
     default:
       return TEXT_FIELDS.has(field) || TEXTAREA_FIELDS.has(field) ? (
         <TextField {...props} />

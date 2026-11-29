@@ -7,6 +7,7 @@ import type {
   BoardPerson,
   BoardProcess,
   BoardRules,
+  BoardStartBinding,
   CardAttachment,
   CardRelation,
 } from './model/board';
@@ -157,6 +158,8 @@ export interface ConfigureSettings {
   readonly rules?: BoardRules;
   /** Colunas que usam limite de cards; as outras perdem o limite e o bloqueio. */
   readonly limitLaneIds?: readonly string[];
+  /** O conjunto inteiro dos inícios automáticos de processo. */
+  readonly startBindings?: readonly BoardStartBinding[];
 }
 
 export interface StartProcessChange {

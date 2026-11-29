@@ -139,6 +139,8 @@ export type BlockData = {
   readonly dataInputs?: readonly DataMapping[];
   /** Saídas do subprocesso, calculadas com os dados do canvas interno quando ele termina. */
   readonly dataOutputs?: readonly DataMapping[];
+  /** Marco do quadro: nome que o quadro vinculado liga a uma coluna, para mover o card quando a execução chega aqui. */
+  readonly milestone?: string;
 };
 
 /** Dados próprios da conexão; o rótulo de um ramo vem do ramo, não daqui. */
