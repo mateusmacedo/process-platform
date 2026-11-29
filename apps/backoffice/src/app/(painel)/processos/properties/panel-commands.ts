@@ -100,6 +100,8 @@ export interface PanelCommands {
   readonly requestInsertOnEdge: (edgeId: string) => void;
   /** Seleciona e enquadra o elemento do problema. */
   readonly focusIssue: (issue: ProcessIssue) => void;
+  /** Seleciona e enquadra o bloco, como a etapa a que uma exceção está presa. */
+  readonly focusBlock: (nodeId: string) => void;
 }
 
 /** A parte dos comandos que o editor de entradas e saídas de dados usa. */

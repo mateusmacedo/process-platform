@@ -123,9 +123,33 @@ describe('ProcessRunViewer', () => {
     render(viewer({ taken: [exitKey({ stepRef: 'review', exitId: 'late' })] }));
 
     const raised = await findBlock(
-      'Evento de exceção: Atrasou, exceção acionada',
+      'Evento de exceção: Atrasou, presa a Analisar, exceção acionada',
     );
     expect(within(raised).getByText('Exceção acionada')).toBeTruthy();
+  });
+
+  it('liga a etapa às exceções dela pelo painel, nos dois sentidos', async () => {
+    render(viewer({ taken: [exitKey({ stepRef: 'review', exitId: 'late' })] }));
+
+    fireEvent.click(await findBlock('Etapa: Analisar'));
+    const step = await screen.findByRole('complementary', { name: 'Analisar' });
+    const exceptions = within(step).getByRole('region', {
+      name: 'Exceções desta etapa',
+    });
+    expect(exceptions.textContent).toContain('acionada');
+    expect(exceptions.textContent).toContain('Leva a Fim');
+
+    fireEvent.click(
+      within(exceptions).getByRole('button', { name: 'Atrasou' }),
+    );
+
+    const exception = await screen.findByRole('complementary', {
+      name: 'Atrasou',
+    });
+    expect(within(exception).getByText('Presa à etapa:')).toBeTruthy();
+    expect(
+      within(exception).getByRole('button', { name: 'Analisar' }),
+    ).toBeTruthy();
   });
 
   it('diz no nome da conexão que a execução passou por ela', async () => {

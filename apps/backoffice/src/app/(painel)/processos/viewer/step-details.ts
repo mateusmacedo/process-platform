@@ -9,7 +9,8 @@ import type { ProcessRun, RunEvent } from '@/shared/process/run';
 import { type DataEntry, runDataViews } from '@/shared/process/run-data-view';
 
 import { blockName, kindOf, specOf } from '../model/blocks';
-import type { EdgeDisplay, ProcessGraph } from '../process-graph';
+import { exceptionsOf, exceptionTriggerText } from '../model/exceptions';
+import type { EdgeDisplay, ProcessGraph, ProcessNode } from '../process-graph';
 import type { RunMark } from './run-marks';
 import type { LevelMarks } from './run-marks-context';
 
@@ -105,6 +106,22 @@ export interface StepConnection {
   readonly taken: boolean;
 }
 
+/** Um bloco citado pelo painel, pelo que basta para nomeá-lo e selecioná-lo. */
+export interface BlockRef {
+  readonly nodeId: string;
+  readonly name: string;
+}
+
+/** Uma exceção presa à etapa selecionada. */
+export interface AttachedException extends BlockRef {
+  /** O gatilho em poucas palavras, como "Tempo esgotado, após 3 dias". */
+  readonly trigger: string;
+  /** A execução desviou por esta exceção. */
+  readonly raised: boolean;
+  /** Nomes dos blocos para onde a exceção leva. */
+  readonly leadsTo: readonly string[];
+}
+
 /** O bloco selecionado como o painel o mostra: quem é, em que estado está, de onde se chega nele e para onde vai. */
 export interface BlockInfo {
   readonly nodeId: string;
@@ -113,6 +130,10 @@ export interface BlockInfo {
   readonly mark?: RunMark;
   readonly incoming: readonly StepConnection[];
   readonly outgoing: readonly StepConnection[];
+  /** Etapa a que o bloco está preso, quando ele é um Evento de exceção. */
+  readonly owner?: BlockRef;
+  /** Exceções presas ao bloco, da direita para a esquerda na borda dele. */
+  readonly exceptions: readonly AttachedException[];
 }
 
 export interface BlockInfoParams {
@@ -132,7 +153,57 @@ function connectionLabel(display: EdgeDisplay | undefined): string {
   return display.meaning === 'next' ? '' : display.meaningText;
 }
 
-/** O bloco do nível com as ligações que chegam nele e as que saem dele; `undefined` quando o bloco não existe mais. */
+interface LevelNamesParams {
+  readonly level: ProcessGraph;
+  /** Nome de cada bloco do nível, pelo id. */
+  readonly names: ReadonlyMap<string, string>;
+}
+
+interface AttachedParams extends LevelNamesParams {
+  readonly ownerId: string;
+  readonly marks: LevelMarks;
+}
+
+/** As exceções presas à etapa, com o gatilho, o desvio da execução e os blocos a que cada uma leva. */
+function attachedExceptions(params: AttachedParams): AttachedException[] {
+  const { level, names, ownerId, marks } = params;
+  const exceptions: AttachedException[] = [];
+  for (const exception of exceptionsOf({ nodes: level.nodes, ownerId })) {
+    const leadsTo: string[] = [];
+    for (const edge of level.edges) {
+      if (edge.source === exception.id) {
+        leadsTo.push(names.get(edge.target) ?? UNNAMED_STEP);
+      }
+    }
+    exceptions.push({
+      nodeId: exception.id,
+      name: blockName(exception),
+      trigger: exceptionTriggerText(exception),
+      raised: marks.nodes.get(exception.id) === 'raised',
+      leadsTo,
+    });
+  }
+  return exceptions;
+}
+
+interface OwnerParams {
+  readonly node: ProcessNode;
+  readonly names: ReadonlyMap<string, string>;
+}
+
+/** A etapa a que o Evento de exceção está preso; outro tipo de bloco, e a exceção solta, não têm dona. */
+function ownerOf({ node, names }: OwnerParams): BlockRef | undefined {
+  if (kindOf(node) !== 'exception' || node.parentId === undefined) {
+    return undefined;
+  }
+  const name = names.get(node.parentId);
+  return name === undefined ? undefined : { nodeId: node.parentId, name };
+}
+
+/**
+ * O bloco do nível com as ligações que chegam nele e as que saem dele, as exceções presas a ele e, se ele é uma
+ * exceção, a etapa dona; `undefined` quando o bloco não existe mais.
+ */
 export function blockInfoOf(params: BlockInfoParams): BlockInfo | undefined {
   const { level, nodeId, marks, displays } = params;
   const node = level.nodes.find((candidate) => candidate.id === nodeId);
@@ -172,5 +243,7 @@ export function blockInfoOf(params: BlockInfoParams): BlockInfo | undefined {
     mark: marks.nodes.get(nodeId),
     incoming,
     outgoing,
+    owner: ownerOf({ node, names }),
+    exceptions: attachedExceptions({ level, names, ownerId: nodeId, marks }),
   };
 }

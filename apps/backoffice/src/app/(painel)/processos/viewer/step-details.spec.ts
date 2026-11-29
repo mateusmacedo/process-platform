@@ -133,4 +133,93 @@ describe('blockInfoOf', () => {
       blockInfoOf({ level, nodeId: 'x', marks, displays }),
     ).toBeUndefined();
   });
+
+  it('deixa sem dona e sem exceções o bloco que não tem nenhuma das duas', () => {
+    const info = blockInfoOf({ level, nodeId: 'review', marks, displays });
+
+    expect(info?.owner).toBeUndefined();
+    expect(info?.exceptions).toEqual([]);
+  });
+});
+
+describe('blockInfoOf com exceções presas', () => {
+  const escalate = link({ source: 'late', target: 'boss' });
+  const level = toProcessGraph({
+    nodes: [
+      block({ id: 'approve', type: 'approval', data: { label: 'Aprovar' } }),
+      {
+        ...block({
+          id: 'late',
+          type: 'exception',
+          data: {
+            label: 'Sem resposta',
+            exceptionTrigger: 'timeout',
+            timeout: { amount: 3, unit: 'days' },
+          },
+        }),
+        parentId: 'approve',
+        position: { x: 100, y: 44 },
+      },
+      {
+        ...block({ id: 'broken', type: 'exception', data: { label: 'Falha' } }),
+        parentId: 'approve',
+        position: { x: 60, y: 44 },
+      },
+      block({ id: 'boss', type: 'task', data: { label: 'Escalar' } }),
+    ],
+    edges: [escalate],
+  });
+  const marks = {
+    nodes: new Map<string, RunMark>([['late', 'raised']]),
+    takenEdges: new Set([escalate.id]),
+  };
+  const displays = edgeDisplays(level);
+
+  it('lista as exceções da etapa com o gatilho, se foram acionadas e para onde levam', () => {
+    const info = blockInfoOf({ level, nodeId: 'approve', marks, displays });
+
+    expect(info?.exceptions).toEqual([
+      {
+        nodeId: 'late',
+        name: 'Sem resposta',
+        trigger: 'Tempo esgotado, após 3 dias',
+        raised: true,
+        leadsTo: ['Escalar'],
+      },
+      {
+        nodeId: 'broken',
+        name: 'Falha',
+        trigger: 'Erro técnico',
+        raised: false,
+        leadsTo: [],
+      },
+    ]);
+    expect(info?.owner).toBeUndefined();
+  });
+
+  it('diz a etapa a que a exceção selecionada está presa', () => {
+    const info = blockInfoOf({ level, nodeId: 'late', marks, displays });
+
+    expect(info?.owner).toEqual({ nodeId: 'approve', name: 'Aprovar' });
+    expect(info?.exceptions).toEqual([]);
+    expect(info?.mark).toBe('raised');
+  });
+
+  it('deixa sem dona a exceção solta e a que aponta para uma etapa fora do nível', () => {
+    const loose = toProcessGraph({
+      nodes: [
+        block({ id: 'loose', type: 'exception' }),
+        { ...block({ id: 'orphan', type: 'exception' }), parentId: 'gone' },
+      ],
+      edges: [],
+    });
+    const unmarked = {
+      nodes: new Map<string, RunMark>(),
+      takenEdges: new Set<string>(),
+    };
+    const common = { level: loose, marks: unmarked, displays: new Map() };
+
+    expect(blockInfoOf({ ...common, nodeId: 'loose' })?.owner).toBeUndefined();
+    expect(blockInfoOf({ ...common, nodeId: 'orphan' })?.owner).toBeUndefined();
+  });
 });

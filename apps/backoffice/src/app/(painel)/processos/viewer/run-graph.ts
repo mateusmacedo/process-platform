@@ -30,9 +30,13 @@ export function runNodes(params: RunNodesParams): ProcessNode[] {
     if (mark === undefined) {
       return node;
     }
+    const classes = ['process-run-node', `process-run-node--${mark}`];
+    if (node.className) {
+      classes.push(node.className);
+    }
     return {
       ...node,
-      className: `process-run-node process-run-node--${mark}`,
+      className: classes.join(' '),
       ariaLabel: `${node.ariaLabel}, ${MARK_TEXT[mark].toLowerCase()}`,
     };
   });

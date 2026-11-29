@@ -15,6 +15,7 @@ import {
 } from '../model/blocks';
 import { CONVERSIONS, conversionReport } from '../model/conversion';
 import type { Lane } from '../model/document';
+import { exceptionsOf, exceptionTriggerText } from '../model/exceptions';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import type { PanelCommands } from './panel-commands';
 
@@ -152,11 +153,66 @@ function ExpectedArrivals({
   );
 }
 
+/** A etapa a que a exceção está presa, com o atalho para selecioná-la. */
+function ExceptionOwner({ node, graph, commands }: Readonly<ActionProps>) {
+  const owner = graph.nodes.find((candidate) => candidate.id === node.parentId);
+  if (kindOf(node) !== 'exception' || !owner) {
+    return null;
+  }
+  return (
+    <p className="small mb-3">
+      <span className="fw-semibold">Presa à etapa: </span>
+      <button
+        type="button"
+        className="btn btn-link btn-sm p-0 align-baseline"
+        onClick={() => commands.focusBlock(owner.id)}
+      >
+        {blockName(owner)}
+      </button>
+    </p>
+  );
+}
+
+/** As exceções presas à etapa, cada uma com o gatilho e o atalho para selecioná-la. */
+function AttachedExceptions({ node, graph, commands }: Readonly<ActionProps>) {
+  const titleId = useId();
+  const attached = exceptionsOf({ nodes: graph.nodes, ownerId: node.id });
+  if (attached.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby={titleId} className="mb-3">
+      <h3 id={titleId} className="small fw-semibold mb-1">
+        Exceções desta etapa
+      </h3>
+      <ul className="list-unstyled small mb-0">
+        {attached.map((exception) => (
+          <li key={exception.id}>
+            <button
+              type="button"
+              className="btn btn-link btn-sm p-0 align-baseline"
+              onClick={() => commands.focusBlock(exception.id)}
+            >
+              {blockName(exception)}
+            </button>
+            <span className="text-body-secondary">
+              {` · ${exceptionTriggerText(exception)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export interface BlockActionsProps extends ActionProps {
   readonly lanes: readonly Lane[];
 }
 
-/** Ações que dependem do tipo: converter, prender exceção, abrir subprocesso, raia e chegadas esperadas. */
+/**
+ * Ações que dependem do tipo: converter, prender exceção, abrir subprocesso, raia e chegadas esperadas. Também diz a
+ * que etapa a exceção está presa e quais exceções a etapa tem, que é o que o desenho sozinho não deixa claro.
+ */
 export function BlockActions(props: Readonly<BlockActionsProps>) {
   const { node, commands } = props;
   const kind = kindOf(node);
@@ -165,6 +221,8 @@ export function BlockActions(props: Readonly<BlockActionsProps>) {
       <LaneSelect node={node} lanes={props.lanes} commands={commands} />
       <ExpectedArrivals node={node} graph={props.graph} />
       <Conversions {...props} />
+      <ExceptionOwner {...props} />
+      <AttachedExceptions {...props} />
       {acceptsExceptions(kind) ? (
         <CButton
           color="secondary"

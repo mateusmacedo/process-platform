@@ -1,5 +1,9 @@
 import { block, decisionBranches, link } from '../model/test-graph';
-import { type ProcessGraph, toProcessGraph } from '../process-graph';
+import {
+  LINKED_CLASS,
+  type ProcessGraph,
+  toProcessGraph,
+} from '../process-graph';
 import { RUN_EDGE_TYPE, runEdges, runNodes } from './run-graph';
 import type { RunMark } from './run-marks';
 
@@ -53,6 +57,29 @@ describe('runNodes', () => {
     const review = nodes.find((node) => node.id === 'review');
     expect(review?.ariaLabel).toBe('Etapa: Analisar');
     expect(review?.className).toBeUndefined();
+  });
+
+  it('soma a moldura da marca ao destaque da exceção da etapa selecionada', () => {
+    const late = {
+      ...block({ id: 'late', type: 'exception', data: { label: 'Atrasou' } }),
+      parentId: 'review',
+    };
+    const level = toProcessGraph({ nodes: [...graph.nodes, late], edges: [] });
+    const selected = level.nodes.map((node) => ({
+      ...node,
+      selected: node.id === 'review',
+    }));
+
+    const nodes = runNodes({
+      nodes: selected,
+      marks: new Map([['late', 'raised']]),
+    });
+
+    expect(nodes.find((node) => node.id === 'late')).toMatchObject({
+      ariaLabel:
+        'Evento de exceção: Atrasou, presa a Analisar, exceção acionada',
+      className: `process-run-node process-run-node--raised ${LINKED_CLASS}`,
+    });
   });
 });
 

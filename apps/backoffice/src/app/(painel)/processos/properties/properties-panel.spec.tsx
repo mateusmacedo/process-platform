@@ -73,6 +73,7 @@ function commandsMock() {
     openSubprocess: vi.fn(),
     requestInsertOnEdge: vi.fn(),
     focusIssue: vi.fn(),
+    focusBlock: vi.fn(),
     setDefaultBranch: vi.fn(),
   } satisfies PanelCommands;
 }

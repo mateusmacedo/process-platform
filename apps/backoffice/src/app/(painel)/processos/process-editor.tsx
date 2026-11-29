@@ -163,6 +163,7 @@ function EditorLayout({
   const commands = {
     ...editor,
     focusIssue: focus.focusIssue,
+    focusBlock: focus.focusNode,
     requestInsertOnEdge: (edgeId: string) =>
       dialogs.requestPick({ purpose: 'edge', edgeId }),
   };

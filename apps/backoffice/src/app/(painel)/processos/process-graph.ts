@@ -12,6 +12,7 @@ import {
   specOf,
 } from './model/blocks';
 import { sourceHandleOf } from './model/connections';
+import { exceptionLinks } from './model/exceptions';
 import { BLOCK_SIZE } from './model/geometry';
 import type { ProcessIssue } from './model/issues';
 import {
@@ -152,15 +153,49 @@ export function displayEdges(params: DisplayEdgesParams): ProcessEdge[] {
   });
 }
 
-/** Blocos como aparecem no canvas: com o tipo e o nome em PT-BR para o leitor de tela. */
+/** Classe do bloco em destaque por causa do que está selecionado: a exceção da etapa selecionada, ou a etapa dona. */
+export const LINKED_CLASS = 'process-linked';
+
+/**
+ * Os blocos que se destacam junto com o selecionado: as exceções da etapa selecionada e a etapa dona da exceção
+ * selecionada. É o que torna visível a quem a exceção pertence.
+ */
+function linkedIds(nodes: readonly ProcessNode[]): ReadonlySet<string> {
+  const selected = new Set<string>();
+  for (const node of nodes) {
+    if (node.selected) {
+      selected.add(node.id);
+    }
+  }
+  const linked = new Set<string>();
+  for (const [exceptionId, link] of exceptionLinks(nodes)) {
+    if (selected.has(link.ownerId)) {
+      linked.add(exceptionId);
+    }
+    if (selected.has(exceptionId)) {
+      linked.add(link.ownerId);
+    }
+  }
+  return linked;
+}
+
+/**
+ * Blocos como aparecem no canvas: com o tipo e o nome em PT-BR para o leitor de tela, a etapa dona no nome da exceção
+ * e o destaque de quem está ligado ao bloco selecionado.
+ */
 export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
+  const links = exceptionLinks(nodes);
+  const linked = linkedIds(nodes);
   return nodes.map((node) => {
     const kindLabel = specOf(kindOf(node)).label;
     const name = blockName(node);
-    const ariaLabel = name === kindLabel ? name : `${kindLabel}: ${name}`;
+    const named = name === kindLabel ? name : `${kindLabel}: ${name}`;
+    const link = links.get(node.id);
+    const ariaLabel = link ? `${named}, presa a ${link.ownerName}` : named;
     return {
       ...node,
       ariaLabel,
+      className: linked.has(node.id) ? LINKED_CLASS : undefined,
       domAttributes: { 'aria-roledescription': 'bloco' },
     };
   });

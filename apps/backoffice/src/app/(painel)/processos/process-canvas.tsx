@@ -18,7 +18,9 @@ import { edgeTypes } from './edges/process-edge';
 import { IssuesProvider } from './issues-context';
 import { LanesLayer } from './lanes-layer';
 import { isBlockKind, type Point } from './model/blocks';
+import { exceptionLinks } from './model/exceptions';
 import { GRID_STEP } from './model/geometry';
+import { ExceptionLinksProvider } from './nodes/exception-links-context';
 import { nodeTypes } from './nodes/node-types';
 import {
   blockOrigin,
@@ -58,6 +60,7 @@ export function ProcessCanvas({
   const issuesById = useMemo(() => issuesByElement(issues), [issues]);
   const displays = useMemo(() => edgeDisplays(graph), [graph]);
   const nodes = useMemo(() => displayNodes(graph.nodes), [graph.nodes]);
+  const links = useMemo(() => exceptionLinks(graph.nodes), [graph.nodes]);
   const edges = useMemo(
     () => displayEdges({ graph, issuesById }),
     [graph, issuesById],
@@ -125,45 +128,47 @@ export function ProcessCanvas({
     <CanvasActionsProvider value={actions}>
       <IssuesProvider value={issuesById}>
         <EdgeDisplayProvider value={displays}>
-          <ReactFlow
-            aria-label="Canvas do processo"
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodesChange={editor.onNodesChange}
-            onEdgesChange={editor.onEdgesChange}
-            onNodeDragStart={editor.onDragStart}
-            onNodeDragStop={editor.onDragStop}
-            onSelectionDragStart={editor.onDragStart}
-            onSelectionDragStop={editor.onDragStop}
-            onConnect={editor.onConnect}
-            onConnectEnd={handleConnectEnd}
-            isValidConnection={editor.isValidConnection}
-            onReconnectStart={editor.onReconnectStart}
-            onReconnect={editor.onReconnect}
-            onReconnectEnd={editor.onReconnectEnd}
-            connectionLineComponent={ProcessConnectionLine}
-            deleteKeyCode={null}
-            snapToGrid
-            snapGrid={SNAP_GRID}
-            fitView
-            fitViewOptions={{ maxZoom: 1.2 }}
-            ariaLabelConfig={ariaLabels}
-            onDragOver={handleDragOver}
-            onDrop={handleDrop}
-          >
-            {editor.path.length === 0 ? (
-              <LanesLayer
-                lanes={editor.lanes}
-                onResizeLane={editor.resizeLane}
-              />
-            ) : null}
-            <Background gap={SNAP_GRID[0]} />
-            {/* NOTE: "Ajustar à tela" fica só na barra do editor, sem botão repetido para o leitor de tela. */}
-            <Controls showFitView={false} showInteractive={false} />
-            <MiniMap pannable zoomable />
-          </ReactFlow>
+          <ExceptionLinksProvider value={links}>
+            <ReactFlow
+              aria-label="Canvas do processo"
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              onNodesChange={editor.onNodesChange}
+              onEdgesChange={editor.onEdgesChange}
+              onNodeDragStart={editor.onDragStart}
+              onNodeDragStop={editor.onDragStop}
+              onSelectionDragStart={editor.onDragStart}
+              onSelectionDragStop={editor.onDragStop}
+              onConnect={editor.onConnect}
+              onConnectEnd={handleConnectEnd}
+              isValidConnection={editor.isValidConnection}
+              onReconnectStart={editor.onReconnectStart}
+              onReconnect={editor.onReconnect}
+              onReconnectEnd={editor.onReconnectEnd}
+              connectionLineComponent={ProcessConnectionLine}
+              deleteKeyCode={null}
+              snapToGrid
+              snapGrid={SNAP_GRID}
+              fitView
+              fitViewOptions={{ maxZoom: 1.2 }}
+              ariaLabelConfig={ariaLabels}
+              onDragOver={handleDragOver}
+              onDrop={handleDrop}
+            >
+              {editor.path.length === 0 ? (
+                <LanesLayer
+                  lanes={editor.lanes}
+                  onResizeLane={editor.resizeLane}
+                />
+              ) : null}
+              <Background gap={SNAP_GRID[0]} />
+              {/* NOTE: "Ajustar à tela" fica só na barra do editor, sem botão repetido para o leitor de tela. */}
+              <Controls showFitView={false} showInteractive={false} />
+              <MiniMap pannable zoomable />
+            </ReactFlow>
+          </ExceptionLinksProvider>
         </EdgeDisplayProvider>
       </IssuesProvider>
     </CanvasActionsProvider>

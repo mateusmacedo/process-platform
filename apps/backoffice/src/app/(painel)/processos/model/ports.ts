@@ -37,7 +37,8 @@ export interface OutputPort {
 /** O que as portas de um bloco dependem: o tipo e os dados. */
 export type PortNode = Pick<GraphNode, 'type' | 'data'>;
 
-const EXCEPTION_LABEL = {
+/** Nome de cada gatilho de exceção na tela. */
+export const EXCEPTION_LABEL = {
   error: 'Erro técnico',
   timeout: 'Tempo esgotado',
 } as const;

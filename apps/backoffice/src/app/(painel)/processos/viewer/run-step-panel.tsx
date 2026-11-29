@@ -7,7 +7,13 @@ import type { StepRef } from '@/shared/process/plan';
 import type { RunEvent } from '@/shared/process/run';
 
 import { RunMarkBadge } from './run-mark-badge';
-import type { BlockInfo, StepConnection, StepDetails } from './step-details';
+import type {
+  AttachedException,
+  BlockInfo,
+  BlockRef,
+  StepConnection,
+  StepDetails,
+} from './step-details';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -171,6 +177,74 @@ function Connections({
   );
 }
 
+interface OwnerProps {
+  readonly owner: BlockRef | undefined;
+  readonly onSelectBlock: (nodeId: string) => void;
+}
+
+/** A etapa a que a exceção selecionada está presa. */
+function Owner({ owner, onSelectBlock }: Readonly<OwnerProps>) {
+  if (owner === undefined) {
+    return null;
+  }
+  return (
+    <p className="small mb-2">
+      <span className="fw-semibold">Presa à etapa: </span>
+      <button
+        type="button"
+        className="btn btn-link btn-sm p-0 align-baseline"
+        onClick={() => onSelectBlock(owner.nodeId)}
+      >
+        {owner.name}
+      </button>
+    </p>
+  );
+}
+
+interface ExceptionsProps {
+  readonly exceptions: readonly AttachedException[];
+  readonly onSelectBlock: (nodeId: string) => void;
+}
+
+/** As exceções presas à etapa selecionada: o gatilho de cada uma, se a execução desviou por ela e para onde leva. */
+function Exceptions({ exceptions, onSelectBlock }: Readonly<ExceptionsProps>) {
+  const titleId = useId();
+  if (exceptions.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby={titleId} className="mb-2">
+      <h4 id={titleId} className="process-run-panel__title">
+        Exceções desta etapa
+      </h4>
+      <ul className="list-unstyled d-grid gap-1 small mb-0">
+        {exceptions.map((exception) => (
+          <li key={exception.nodeId}>
+            <button
+              type="button"
+              className="btn btn-link btn-sm p-0 text-start"
+              onClick={() => onSelectBlock(exception.nodeId)}
+            >
+              {exception.name}
+            </button>
+            <span className="text-body-secondary">
+              {` · ${exception.trigger}`}
+            </span>
+            {exception.raised ? (
+              <span className="text-danger-emphasis"> · acionada</span>
+            ) : null}
+            {exception.leadsTo.length > 0 ? (
+              <span className="d-block text-body-secondary">
+                {`Leva a ${exception.leadsTo.join(', ')}`}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 interface StepIndexProps {
   readonly touched: readonly StepDetails[];
   readonly onOpenStep: (stepRef: StepRef) => void;
@@ -274,7 +348,9 @@ export function RunStepPanel({
           </span>
         )}
       </p>
+      <Owner owner={block.owner} onSelectBlock={onSelectBlock} />
       {details ? <StepRecords details={details} /> : null}
+      <Exceptions exceptions={block.exceptions} onSelectBlock={onSelectBlock} />
       <Connections
         title="Chega de"
         connections={block.incoming}

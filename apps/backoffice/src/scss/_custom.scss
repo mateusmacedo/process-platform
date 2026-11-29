@@ -514,6 +514,42 @@ $process-kind-colors: (
   border-style: dashed;
 }
 
+// Nome e gatilho da exceção, à direita do círculo. WHY: as exceções da mesma etapa ficam a 40px uma da outra na borda;
+// o rótulo de cada uma sai para a direita da fila inteira e desce uma linha por posição, para nenhum cobrir o outro.
+.process-exception__caption {
+  position: absolute;
+  top: calc(50% - 0.7rem + var(--exception-slot, 0) * 1.6rem);
+  left: calc(100% + 0.375rem + var(--exception-slot, 0) * 40px);
+  display: flex;
+  flex-direction: column;
+  max-width: 11rem;
+  padding: 0 0.25rem;
+  border-radius: var(--cui-border-radius-sm);
+  background: var(--cui-body-bg);
+  color: var(--cui-body-color);
+  font-size: 0.65rem;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  // WHY: o rótulo só informa; sem os eventos de ponteiro, ele não fica na frente de um bloco ou conexão vizinha.
+  pointer-events: none;
+
+  > strong,
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  > span:last-child {
+    color: var(--cui-secondary-color);
+  }
+}
+
+// Destaque de quem está ligado ao bloco selecionado: as exceções da etapa, ou a etapa dona da exceção.
+.react-flow__node.process-linked > .process-block {
+  box-shadow: 0 0 0 0.25rem rgba(var(--cui-danger-rgb), 0.3);
+}
+
 // Raias: colunas no fundo do canvas, abaixo dos blocos e das conexões.
 .process-lanes {
   position: absolute;

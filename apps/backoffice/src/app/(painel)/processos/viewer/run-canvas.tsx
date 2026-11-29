@@ -13,7 +13,9 @@ import { EdgeDisplayProvider } from '../edges/edge-display-context';
 import { IssuesProvider } from '../issues-context';
 import { type LaneResize, LanesLayer } from '../lanes-layer';
 import type { Lane } from '../model/document';
+import { exceptionLinks } from '../model/exceptions';
 import { GRID_STEP } from '../model/geometry';
+import { ExceptionLinksProvider } from '../nodes/exception-links-context';
 import {
   edgeDisplays,
   type ProcessGraph,
@@ -94,6 +96,7 @@ export function RunCanvas({
   onOpenSubprocess,
 }: Readonly<RunCanvasProps>) {
   const displays = useMemo(() => edgeDisplays(level), [level]);
+  const links = useMemo(() => exceptionLinks(arranged), [arranged]);
   const nodes = useMemo(
     () => runNodes({ nodes: arranged, marks: marks.nodes }),
     [arranged, marks.nodes],
@@ -122,29 +125,31 @@ export function RunCanvas({
       <IssuesProvider value={NO_ISSUES}>
         <EdgeDisplayProvider value={displays}>
           <RunMarksProvider value={marks}>
-            <ReactFlow
-              aria-label="Diagrama da execução"
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={runNodeTypes}
-              edgeTypes={runEdgeTypes}
-              onNodesChange={onNodesChange}
-              // WHY: arrastar aqui é só arrumar a tela; quem abre os detalhes é o clique ou o Enter no bloco.
-              selectNodesOnDrag={false}
-              nodesConnectable={false}
-              edgesReconnectable={false}
-              deleteKeyCode={null}
-              minZoom={MIN_ZOOM}
-              fitView
-              fitViewOptions={FIT_VIEW}
-              ariaLabelConfig={viewerAriaLabels}
-            >
-              <LanesLayer lanes={lanes} onResizeLane={onResizeLane} />
-              <Background gap={GRID_STEP} />
-              <Controls showInteractive={false} fitViewOptions={FIT_VIEW} />
-              <MiniMap pannable zoomable />
-              <RunFocus request={focus} />
-            </ReactFlow>
+            <ExceptionLinksProvider value={links}>
+              <ReactFlow
+                aria-label="Diagrama da execução"
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={runNodeTypes}
+                edgeTypes={runEdgeTypes}
+                onNodesChange={onNodesChange}
+                // WHY: arrastar aqui é só arrumar a tela; quem abre os detalhes é o clique ou o Enter no bloco.
+                selectNodesOnDrag={false}
+                nodesConnectable={false}
+                edgesReconnectable={false}
+                deleteKeyCode={null}
+                minZoom={MIN_ZOOM}
+                fitView
+                fitViewOptions={FIT_VIEW}
+                ariaLabelConfig={viewerAriaLabels}
+              >
+                <LanesLayer lanes={lanes} onResizeLane={onResizeLane} />
+                <Background gap={GRID_STEP} />
+                <Controls showInteractive={false} fitViewOptions={FIT_VIEW} />
+                <MiniMap pannable zoomable />
+                <RunFocus request={focus} />
+              </ReactFlow>
+            </ExceptionLinksProvider>
           </RunMarksProvider>
         </EdgeDisplayProvider>
       </IssuesProvider>

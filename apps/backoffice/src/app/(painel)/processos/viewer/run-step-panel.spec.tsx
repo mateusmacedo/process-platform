@@ -22,6 +22,7 @@ const block: BlockInfo = {
   outgoing: [
     { edgeId: 'e2', nodeId: 'end', name: 'Fim', label: '', taken: false },
   ],
+  exceptions: [],
 };
 
 function eventOf(kind: RunEventKind, detail?: string): RunEvent {
@@ -134,6 +135,67 @@ describe('RunStepPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fim' }));
 
     expect(handlers.onSelectBlock.mock.calls).toEqual([['choice'], ['end']]);
+  });
+
+  it('lista as exceções da etapa com o gatilho, o desvio da execução e para onde cada uma leva', () => {
+    const handlers = renderPanel({
+      block: {
+        ...block,
+        exceptions: [
+          {
+            nodeId: 'late',
+            name: 'Sem resposta',
+            trigger: 'Tempo esgotado, após 3 dias',
+            raised: true,
+            leadsTo: ['Escalar', 'Avisar'],
+          },
+          {
+            nodeId: 'broken',
+            name: 'Falha',
+            trigger: 'Erro técnico',
+            raised: false,
+            leadsTo: [],
+          },
+        ],
+      },
+    });
+    const list = screen.getByRole('region', { name: 'Exceções desta etapa' });
+    const [late, broken] = within(list).getAllByRole('listitem');
+
+    expect(late?.textContent).toBe(
+      'Sem resposta · Tempo esgotado, após 3 dias · acionadaLeva a Escalar, Avisar',
+    );
+    expect(broken?.textContent).toBe('Falha · Erro técnico');
+    fireEvent.click(within(list).getByRole('button', { name: 'Falha' }));
+
+    expect(handlers.onSelectBlock).toHaveBeenCalledWith('broken');
+  });
+
+  it('não mostra a lista de exceções na etapa que não tem nenhuma', () => {
+    renderPanel();
+
+    expect(screen.queryByText('Exceções desta etapa')).toBeNull();
+    expect(screen.queryByText('Presa à etapa:')).toBeNull();
+  });
+
+  it('diz a que etapa a exceção selecionada está presa e leva a seleção a ela', () => {
+    const handlers = renderPanel({
+      block: {
+        nodeId: 'late',
+        name: 'Sem resposta',
+        kindLabel: 'Evento de exceção',
+        mark: 'raised',
+        incoming: [],
+        outgoing: [],
+        owner: { nodeId: 'review', name: 'Analisar' },
+        exceptions: [],
+      },
+    });
+
+    expect(screen.getByText('Presa à etapa:')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Analisar' }));
+
+    expect(handlers.onSelectBlock).toHaveBeenCalledWith('review');
   });
 
   it('fecha os detalhes pelo botão', () => {
