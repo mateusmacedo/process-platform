@@ -13,7 +13,7 @@ import {
 } from './model/blocks';
 import { sourceHandleOf } from './model/connections';
 import { exceptionLinks } from './model/exceptions';
-import { BLOCK_SIZE } from './model/geometry';
+import { BLOCK_SIZE, EXCEPTION_OVERLAP } from './model/geometry';
 import type { ProcessIssue } from './model/issues';
 import {
   findOutputPort,
@@ -179,13 +179,39 @@ function linkedIds(nodes: readonly ProcessNode[]): ReadonlySet<string> {
   return linked;
 }
 
+interface AnchorParams {
+  readonly node: ProcessNode;
+  readonly byId: ReadonlyMap<string, ProcessNode>;
+}
+
 /**
- * Blocos como aparecem no canvas: com o tipo e o nome em PT-BR para o leitor de tela, a etapa dona no nome da exceção
- * e o destaque de quem está ligado ao bloco selecionado.
+ * Posição da exceção presa à borda inferior real da tarefa dona. WHY: a posição gravada supõe a altura padrão do bloco,
+ * e a tarefa mais alta (a Aprovação, com duas saídas) cobriria o círculo; o lado continua o gravado. Antes de a tarefa
+ * ser medida, e para os outros blocos, vale a posição gravada.
+ */
+function anchoredPosition({
+  node,
+  byId,
+}: AnchorParams): ProcessNode['position'] {
+  if (kindOf(node) !== 'exception' || node.parentId === undefined) {
+    return node.position;
+  }
+  const height = byId.get(node.parentId)?.measured?.height;
+  if (height === undefined) {
+    return node.position;
+  }
+  const y = height - EXCEPTION_OVERLAP;
+  return y === node.position.y ? node.position : { x: node.position.x, y };
+}
+
+/**
+ * Blocos como aparecem no canvas: com o tipo e o nome em PT-BR para o leitor de tela, a etapa dona no nome da exceção,
+ * a exceção na borda inferior real da etapa e o destaque de quem está ligado ao bloco selecionado.
  */
 export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
   const links = exceptionLinks(nodes);
   const linked = linkedIds(nodes);
+  const byId = new Map(nodes.map((node) => [node.id, node]));
   return nodes.map((node) => {
     const kindLabel = specOf(kindOf(node)).label;
     const name = blockName(node);
@@ -194,6 +220,7 @@ export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
     const ariaLabel = link ? `${named}, presa a ${link.ownerName}` : named;
     return {
       ...node,
+      position: anchoredPosition({ node, byId }),
       ariaLabel,
       className: linked.has(node.id) ? LINKED_CLASS : undefined,
       domAttributes: { 'aria-roledescription': 'bloco' },

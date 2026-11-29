@@ -107,8 +107,8 @@ export function useKeyboardMoves(
 ): KeyboardMoves {
   const { lanes, shown, collapsedLanes, commands, announce } = params;
 
-  function saveStep(next: readonly BoardLane[]) {
-    commands.setLanes({
+  function saveStep(next: readonly BoardLane[]): boolean {
+    return commands.setLanes({
       lanes: mergeVisible({ all: lanes, visible: next }),
       key: KEYBOARD_MOVE,
     });
@@ -126,7 +126,7 @@ export function useKeyboardMoves(
       if (receiving.length > 0) {
         collapsedLanes.expand(receiving);
       }
-      saveStep(next);
+      return saveStep(next);
     },
     announce,
     keys: CARD_STEP_KEYS,

@@ -296,4 +296,26 @@ describe('a exceção e a etapa dona no canvas', () => {
     expect(drawn.get('approve')?.className).toBeUndefined();
     expect(drawn.get('late')?.className).toBeUndefined();
   });
+
+  it('põe a exceção na borda inferior medida da etapa, mantendo o lado gravado', () => {
+    const late = attached.find((node) => node.id === 'late');
+    const measured = attached.map((node) =>
+      node.id === 'approve'
+        ? { ...node, measured: { width: 180, height: 96 } }
+        : node,
+    );
+
+    const before = new Map(
+      displayNodes(attached).map((node) => [node.id, node]),
+    );
+    const after = new Map(
+      displayNodes(measured).map((node) => [node.id, node]),
+    );
+
+    expect(before.get('late')?.position).toBe(late?.position);
+    expect(after.get('late')?.position).toEqual({ x: late?.position.x, y: 80 });
+    expect(after.get('approve')?.position).toEqual(
+      attached.find((node) => node.id === 'approve')?.position,
+    );
+  });
 });

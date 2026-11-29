@@ -214,8 +214,11 @@ export interface BoardCommands {
   /** Volta às colunas e aos cards iniciais, mantendo a configuração. */
   readonly reset: () => void;
 
-  /** Troca as colunas de uma vez, depois de um arraste ou de um passo pelo teclado. */
-  readonly setLanes: (change: SetLanesChange) => void;
+  /**
+   * Troca as colunas de uma vez, depois de um arraste ou de um passo pelo teclado. `false` quando as regras do quadro
+   * recusaram a troca: nada mudou, e a tela já mostra o motivo.
+   */
+  readonly setLanes: (change: SetLanesChange) => boolean;
   /** Devolve o id da coluna criada, ou `undefined` quando o nome veio vazio. */
   readonly addLane: (title: string) => string | undefined;
   readonly renameLane: (change: RenameLaneChange) => void;

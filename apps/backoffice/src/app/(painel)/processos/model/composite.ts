@@ -9,7 +9,7 @@ import {
 } from './blocks';
 import { type ConnectionRequest, connectionProblem } from './connections';
 import { type LabeledEdge, unselected } from './editing';
-import { BLOCK_SIZE, snapToGrid } from './geometry';
+import { BLOCK_SIZE, EXCEPTION_OVERLAP, snapToGrid } from './geometry';
 import { outputHandles } from './ports';
 
 /** Distância entre exceções presas à mesma tarefa, ao longo da borda inferior dela. */
@@ -160,7 +160,7 @@ export function attachException<N extends GraphNode>(
     parentId: taskId,
     position: {
       x: BLOCK_SIZE.width - EXCEPTION_SPACING * (siblings.length + 1),
-      y: BLOCK_SIZE.height - 16,
+      y: BLOCK_SIZE.height - EXCEPTION_OVERLAP,
     },
     selected: true,
   };

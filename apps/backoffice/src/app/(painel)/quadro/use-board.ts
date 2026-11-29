@@ -74,7 +74,8 @@ export function useBoard(params: UseBoardParams): BoardState {
     onRefused?.(text);
   }
 
-  function commit(change: BoardChange) {
+  /** Pede a mudança; `false` quando as regras do quadro a recusaram, e a tela já recebeu o motivo. */
+  function commit(change: BoardChange): boolean {
     const { key } = change;
     const rules = change.rules ?? true;
     // WHY: a recusa das regras do quadro é conferida aqui, com o quadro da tela, para a tela poder dizer o motivo; o
@@ -84,7 +85,7 @@ export function useBoard(params: UseBoardParams): BoardState {
       : undefined;
     if (refusal !== undefined) {
       refuse(refusal);
-      return;
+      return false;
     }
     setHistory((current) => {
       const next = applyChange({
@@ -99,6 +100,7 @@ export function useBoard(params: UseBoardParams): BoardState {
         ? startHistory(next.present)
         : next;
     });
+    return true;
   }
 
   function commitLanes(change: LanesOnlyChange) {

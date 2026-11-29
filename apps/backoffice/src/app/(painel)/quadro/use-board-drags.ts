@@ -44,7 +44,11 @@ export function useBoardDrags(params: UseBoardDragsParams): BoardDrags {
         );
         return;
       }
-      commands.setLanes({ lanes: next });
+      const accepted = commands.setLanes({ lanes: next });
+      // NOTE: na recusa, o aviso acima do quadro já diz o motivo ao leitor de tela; "solto" contaria o contrário.
+      if (!accepted) {
+        return;
+      }
       announce(
         announcementText({
           kind: 'dropped',

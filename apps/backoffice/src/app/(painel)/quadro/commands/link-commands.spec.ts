@@ -14,7 +14,10 @@ function contextFor(params: { readonly changes: BoardChange[] }) {
   });
   const context: CommandContext = {
     board: shown,
-    commit: (change) => params.changes.push(change),
+    commit: (change) => {
+      params.changes.push(change);
+      return true;
+    },
     commitLanes: vi.fn(),
     refuse: vi.fn(),
   };

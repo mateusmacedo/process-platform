@@ -16,7 +16,10 @@ describe('processCommands', () => {
     const changes: BoardChange[] = [];
     const context: CommandContext = {
       board: shown,
-      commit: (change) => changes.push(change),
+      commit: (change) => {
+        changes.push(change);
+        return true;
+      },
       commitLanes: vi.fn(),
       refuse: vi.fn(),
     };
@@ -42,7 +45,10 @@ describe('processCommands', () => {
     const changes: BoardChange[] = [];
     const context: CommandContext = {
       board: shown,
-      commit: (change) => changes.push(change),
+      commit: (change) => {
+        changes.push(change);
+        return true;
+      },
       commitLanes: vi.fn(),
       refuse: vi.fn(),
     };

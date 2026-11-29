@@ -63,7 +63,8 @@ interface GrabbedStep<Direction extends string> {
 
 export interface UseKeyboardMoveParams<Direction extends string> {
   readonly lanes: readonly BoardLane[];
-  readonly setLanes: (lanes: readonly BoardLane[]) => void;
+  /** Grava as colunas; `false` quando o quadro recusou, e o item fica onde estava. */
+  readonly setLanes: (lanes: readonly BoardLane[]) => boolean;
   readonly announce: (text: string) => void;
   readonly keys: Readonly<Record<string, Direction>>;
   /** Um passo na direção pedida; devolve o próprio `lanes` quando não há para onde ir. */
@@ -114,9 +115,15 @@ export function useKeyboardMove<Direction extends string>(
     }
     // WHY: na troca de lugar o item remonta ou muda de posição no DOM e perde o foco; o render síncrono deixa a alça
     // pronta para recebê-lo de volta.
-    flushSync(() => setLanes(next));
+    let accepted = false;
+    flushSync(() => {
+      accepted = setLanes(next);
+    });
     focusHandle(id);
-    announce(announcementFor({ kind: 'moved', lanes: next, id }));
+    // NOTE: na recusa, o aviso acima do quadro já diz o motivo ao leitor de tela.
+    if (accepted) {
+      announce(announcementFor({ kind: 'moved', lanes: next, id }));
+    }
   }
 
   function onHandleKeyDown(

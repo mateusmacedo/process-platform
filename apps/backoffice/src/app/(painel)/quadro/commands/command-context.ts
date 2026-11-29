@@ -28,7 +28,8 @@ export interface LanesOnlyChange {
 export interface CommandContext {
   /** O quadro como está na tela agora; serve para calcular os ids novos e responder a quem pediu. */
   readonly board: Board;
-  readonly commit: (change: BoardChange) => void;
+  /** Pede a mudança; `false` quando as regras do quadro a recusaram. */
+  readonly commit: (change: BoardChange) => boolean;
   readonly commitLanes: (change: LanesOnlyChange) => void;
   /** Avisa a tela de que o quadro recusou o pedido, com o motivo em uma frase. */
   readonly refuse: (text: string) => void;

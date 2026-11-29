@@ -1,6 +1,9 @@
 /** Tamanho aproximado de um bloco, para centralizar, alinhar e organizar sem medir a tela. */
 export const BLOCK_SIZE = { width: 180, height: 64 } as const;
 
+/** Quanto do círculo da exceção fica para cima da borda inferior da tarefa a que ela está presa. */
+export const EXCEPTION_OVERLAP = 16;
+
 /** Passo da grade do canvas; posições organizadas caem nela. */
 export const GRID_STEP = 16;
 
