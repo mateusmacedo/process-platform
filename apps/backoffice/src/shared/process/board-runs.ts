@@ -37,6 +37,8 @@ export interface BoardRun {
   readonly startedAt: string;
   /** Alguma etapa em que a execução está parada passou do prazo. */
   readonly overdue: boolean;
+  /** A execução está pausada: nenhuma etapa avança até a retomada. */
+  readonly paused: boolean;
 }
 
 const TRAIL_SEPARATOR = ' › ';
@@ -128,6 +130,7 @@ export function boardRunsOf(params: BoardRunsParams): readonly BoardRun[] {
       progress: runProgress({ plan: card.plan, run: card.run }),
       startedAt: card.run.startedAt,
       overdue: steps.some((step) => step.overdue),
+      paused: card.run.pausedAt !== undefined,
     });
   }
   return runs;

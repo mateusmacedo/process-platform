@@ -77,6 +77,12 @@ export function RunListTable({ runs }: Readonly<RunListTableProps>) {
                 <span className="badge text-bg-secondary">
                   Versão {run.version}
                 </span>
+                {run.paused ? (
+                  <>
+                    {' '}
+                    <span className="badge text-bg-warning">Pausada</span>
+                  </>
+                ) : null}
               </th>
               <td>
                 <Link href={run.cardHref}>{run.cardLabel}</Link>

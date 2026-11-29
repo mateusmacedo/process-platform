@@ -16,7 +16,8 @@ export type RefusalCode =
   | 'unknown-event'
   | 'already-delegated'
   | 'delegate-required'
-  | 'endless-loop';
+  | 'endless-loop'
+  | 'paused';
 
 export interface Refusal {
   readonly code: RefusalCode;
@@ -53,6 +54,11 @@ export const INVALID_PLAN: Refusal = {
 export const NOT_RUNNING: Refusal = {
   code: 'not-running',
   message: 'O processo não está em andamento.',
+};
+
+export const PAUSED: Refusal = {
+  code: 'paused',
+  message: 'O processo está pausado: retome para continuar.',
 };
 
 export const UNKNOWN_TOKEN: Refusal = {

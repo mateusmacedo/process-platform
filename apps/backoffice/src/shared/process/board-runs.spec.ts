@@ -72,8 +72,15 @@ describe('boardRunsOf', () => {
         progress: { done: 0, remaining: 2, total: 2 },
         startedAt: STARTED_AT,
         overdue: false,
+        paused: false,
       },
     ]);
+  });
+
+  it('marca a execução pausada', () => {
+    const process = { ...begin(deliveryPlan), pausedAt: STARTED_AT };
+
+    expect(runsOf({ process })[0]?.paused).toBe(true);
   });
 
   it('conta as etapas feitas no progresso e passa à etapa seguinte', () => {

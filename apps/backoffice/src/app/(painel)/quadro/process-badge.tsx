@@ -47,7 +47,7 @@ export interface ProcessBadgeProps {
 
 /**
  * Selo do processo do card, na face do card e na lista: o nome do processo, as etapas feitas do total e a marca de
- * atrasada, que vem com ícone e texto, e não só com a cor. O card sem processo não tem selo.
+ * atrasada, que vem com ícone e texto, e não só com a cor, e a de pausado. O card sem processo não tem selo.
  */
 export function ProcessBadge({ card }: Readonly<ProcessBadgeProps>) {
   const { summaries } = useProcessBoard();
@@ -58,7 +58,13 @@ export function ProcessBadge({ card }: Readonly<ProcessBadgeProps>) {
   const summary = summaries.get(card.id);
   const text = badgeText(summary);
   const overdue = summary?.overdue ?? false;
-  const style = overdue ? 'text-bg-danger' : STATUS_STYLE[run.status];
+  const paused = run.pausedAt !== undefined;
+  let style = STATUS_STYLE[run.status];
+  if (overdue) {
+    style = 'text-bg-danger';
+  } else if (paused) {
+    style = 'text-bg-warning';
+  }
 
   return (
     <span className={`badge kanban-card__process ${style}`}>
@@ -71,9 +77,11 @@ export function ProcessBadge({ card }: Readonly<ProcessBadgeProps>) {
             atrasada
           </>
         ) : null}
+        {paused ? ' · pausado' : null}
       </span>
       <span className="visually-hidden">
         Processo {run.name}: {text.spoken}
+        {paused ? ', pausado' : ''}
       </span>
     </span>
   );

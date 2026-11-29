@@ -58,6 +58,10 @@ function eventText(event: RunEvent): string {
       return withDetail({ text: 'Processo cancelado', detail });
     case 'delegated':
       return 'Entregue a um card filho';
+    case 'paused':
+      return 'Processo pausado';
+    case 'resumed':
+      return 'Processo retomado';
     case 'rule':
       return withDetail({ text: 'Regra', detail });
   }

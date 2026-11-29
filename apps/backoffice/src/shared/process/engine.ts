@@ -8,6 +8,7 @@ import {
   INVALID_PLAN,
   NOT_ACTIONABLE,
   NOT_RUNNING,
+  PAUSED,
   type RunResult,
   refused,
   UNKNOWN_STEP,
@@ -51,18 +52,33 @@ export interface CancelAction {
   readonly note?: string;
 }
 
+/** Para a execução onde ela está: nenhuma etapa avança até a retomada. Os prazos continuam correndo. */
+export interface PauseAction {
+  readonly kind: 'pause';
+  readonly note?: string;
+}
+
+/** Retoma a execução pausada, de onde ela parou. */
+export interface ResumeAction {
+  readonly kind: 'resume';
+}
+
 export type RunAction =
   | CompleteAction
   | ChooseAction
   | RaiseAction
   | DelegateAction
   | UndelegateAction
-  | CancelAction;
+  | CancelAction
+  | PauseAction
+  | ResumeAction;
 
 /** Número da primeira ficha de uma execução. */
 const FIRST_TOKEN = 1;
 
 const CANCELLED_LABEL = 'Processo cancelado';
+const PAUSED_LABEL = 'Processo pausado';
+const RESUMED_LABEL = 'Processo retomado';
 
 export interface StartRunParams {
   readonly definitionId: string;
@@ -155,6 +171,32 @@ function cancelRun(params: CancelParams): ProcessRun {
     endedAt: at,
     tokens: [],
     log: appendLog({ log: run.log, events: [cancelled] }),
+    pausedAt: undefined,
+  };
+}
+
+interface PauseParams extends AdvanceParams {
+  readonly action: PauseAction | ResumeAction;
+}
+
+/** Pausa ou retoma; pedir o estado em que a execução já está não muda nada. */
+function togglePause(params: PauseParams): ProcessRun {
+  const { run, action, at, by } = params;
+  const pausing = action.kind === 'pause';
+  if (pausing === (run.pausedAt !== undefined)) {
+    return run;
+  }
+  const event: RunEvent = {
+    at,
+    kind: pausing ? 'paused' : 'resumed',
+    label: pausing ? PAUSED_LABEL : RESUMED_LABEL,
+    note: action.kind === 'pause' ? cleanText(action.note) : undefined,
+    by: cleanText(by),
+  };
+  return {
+    ...run,
+    pausedAt: pausing ? at : undefined,
+    log: appendLog({ log: run.log, events: [event] }),
   };
 }
 
@@ -231,6 +273,13 @@ export function advance(params: AdvanceParams): RunResult {
   }
   if (action.kind === 'cancel') {
     return accepted(cancelRun({ ...params, action }));
+  }
+  if (action.kind === 'pause' || action.kind === 'resume') {
+    return accepted(togglePause({ ...params, action }));
+  }
+  // WHY: pausada, a execução só aceita retomar ou cancelar; qualquer avanço esperaria a retomada.
+  if (run.pausedAt !== undefined) {
+    return refused(PAUSED);
   }
   const token = run.tokens.find((item) => item.id === action.tokenId);
   if (token === undefined) {

@@ -40,7 +40,9 @@ export type RunEventKind =
   | 'finished'
   | 'cancelled'
   | 'delegated'
-  | 'rule';
+  | 'rule'
+  | 'paused'
+  | 'resumed';
 
 /** Entrada da trilha da execução. */
 export interface RunEvent {
@@ -81,6 +83,11 @@ export interface ProcessRun {
   readonly takenExits: readonly ExitKey[];
   /** O que cada etapa produziu, para as seguintes usarem; a execução anterior a esse recurso não tem. */
   readonly data?: RunData;
+  /**
+   * Desde quando a execução está pausada (ISO 8601). Pausada, ela continua em andamento, mas nenhuma etapa avança até
+   * ser retomada; os prazos continuam correndo.
+   */
+  readonly pausedAt?: string;
 }
 
 /** Máximo de entradas do log de uma execução. */
@@ -122,6 +129,8 @@ const EVENT_KINDS: readonly RunEventKind[] = [
   'cancelled',
   'delegated',
   'rule',
+  'paused',
+  'resumed',
 ];
 
 function toToken(value: unknown): RunToken | null {
@@ -212,5 +221,9 @@ export function parseRun(value: unknown): ProcessRun | undefined {
     outcome: parseOutcome(value.outcome),
     takenExits: toTakenExits(value.takenExits),
     data: parseRunData(value.data),
+    pausedAt:
+      status === 'running' && isTimestamp(value.pausedAt)
+        ? value.pausedAt
+        : undefined,
   };
 }

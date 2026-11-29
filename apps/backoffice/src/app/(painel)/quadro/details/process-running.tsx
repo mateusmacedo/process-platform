@@ -36,9 +36,21 @@ export interface ProcessRunningProps {
   readonly catalogStore?: CatalogStore;
 }
 
+const moment = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+/** Data e hora curtas da pausa; vazio quando o instante é ilegível. */
+function pausedSince(at: string): string {
+  const date = new Date(at);
+  return Number.isNaN(date.getTime()) ? '' : moment.format(date);
+}
+
 /**
  * Processo em andamento no card: qual é, quanto já andou, as etapas em que está parado, com o que cada uma pede e
- * aceita, o diagrama, a trilha do que já aconteceu e o cancelamento.
+ * aceita, o diagrama, a trilha do que já aconteceu, a pausa e o cancelamento. Pausado, as etapas aparecem só pelo
+ * nome, sem as ações, até a retomada.
  */
 export function ProcessRunning({
   card,
@@ -54,6 +66,8 @@ export function ProcessRunning({
   cancelRef,
   catalogStore,
 }: Readonly<ProcessRunningProps>) {
+  const paused = run.pausedAt !== undefined;
+  const since = run.pausedAt ? pausedSince(run.pausedAt) : '';
   return (
     <div className="d-grid gap-2">
       <div>
@@ -61,7 +75,19 @@ export function ProcessRunning({
         <ProcessProgress progress={summary.progress} />
         <ProcessVersionNotice run={run} catalogStore={catalogStore} />
       </div>
-      {summary.steps.length > 0 ? (
+      {paused ? (
+        <div role="status" className="alert alert-warning small py-2 mb-0">
+          {`Processo pausado${since ? ` desde ${since}` : ''}. As etapas não avançam até a retomada, e os prazos continuam correndo.`}
+        </div>
+      ) : null}
+      {paused && summary.steps.length > 0 ? (
+        <ul className="small mb-0" aria-label="Etapas paradas na pausa">
+          {summary.steps.map((step) => (
+            <li key={step.active.token.id}>{step.active.step.label}</li>
+          ))}
+        </ul>
+      ) : null}
+      {!paused && summary.steps.length > 0 ? (
         <ul
           className="list-unstyled d-grid gap-2 mb-0"
           aria-label="Etapas em andamento"
@@ -78,15 +104,32 @@ export function ProcessRunning({
             />
           ))}
         </ul>
-      ) : (
+      ) : null}
+      {summary.steps.length === 0 ? (
         <p className="small text-body-secondary mb-0">
           Nenhuma etapa à espera de ação.
         </p>
-      )}
+      ) : null}
       <ProcessDiagramLink card={card} run={run} keyPrefix={keyPrefix} />
       <RunDataList steps={data.steps} />
       <ProcessTrail log={run.log} />
-      <div>
+      <div className="d-flex flex-wrap gap-2">
+        <CButton
+          type="button"
+          color="secondary"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            actions.advance({
+              action: { kind: paused ? 'resume' : 'pause' },
+              announcement: paused
+                ? `Processo ${run.name} retomado.`
+                : `Processo ${run.name} pausado.`,
+            })
+          }
+        >
+          {paused ? 'Retomar processo' : 'Pausar processo'}
+        </CButton>
         <CButton
           ref={cancelRef}
           type="button"
