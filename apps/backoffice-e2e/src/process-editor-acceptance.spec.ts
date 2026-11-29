@@ -194,6 +194,38 @@ test.describe('editor de processos: aceite da edição', () => {
     await expect(exception).toHaveCSS('border-top-style', 'dashed');
   });
 
+  test('diz a que etapa a exceção está presa e leva de uma à outra pelo painel', async ({
+    page,
+  }) => {
+    await openEditor(page);
+    await page
+      .getByRole('button', { name: 'Inserir Tarefa automatizada' })
+      .click();
+    await properties(page)
+      .getByRole('button', { name: 'Adicionar evento de exceção' })
+      .click();
+
+    await expect(
+      canvas(page).getByRole('group', {
+        name: 'Evento de exceção, presa a Tarefa automatizada',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(properties(page).getByText('Presa à etapa:')).toBeVisible();
+    await properties(page)
+      .getByRole('button', { name: 'Tarefa automatizada', exact: true })
+      .click();
+
+    const attached = properties(page).getByRole('region', {
+      name: 'Exceções desta etapa',
+    });
+    await expect(attached.getByRole('listitem')).toHaveText(
+      'Evento de exceção · Erro técnico',
+    );
+    await attached.getByRole('button', { name: 'Evento de exceção' }).click();
+    await expect(properties(page).getByText('Presa à etapa:')).toBeVisible();
+  });
+
   test('deixa "Duplicar" desabilitado com só conexões selecionadas', async ({
     page,
   }) => {
