@@ -2,8 +2,8 @@
   "editor.defaultFormatter": "fronterior.biome-monorepo",
   "editor.formatOnSave": true,
   "editor.codeActionsOnSave": {
-    "source.fixAll.biome": "explicit",
-    "source.organizeImports.biome": "explicit"
+    "source.fixAll.biome": "always",
+    "source.organizeImports.biome": "always"
   },
   "[typescript]": { "editor.defaultFormatter": "fronterior.biome-monorepo" },
   "[typescriptreact]": {
@@ -19,18 +19,12 @@
   "[scss]": { "editor.defaultFormatter": "fronterior.biome-monorepo" },
   "[yaml]": { "editor.defaultFormatter": "fronterior.biome-monorepo" },
   "[markdown]": {
-    "editor.defaultFormatter": "fronterior.biome-monorepo"
+    "editor.defaultFormatter": "DavidAnson.vscode-markdownlint"
   },
   "java.compile.nullAnalysis.mode": "disabled",
-  "terraform.languageServer.indexing.ignoreDirectoryNames": [
-    "node_modules",
-    ".nx",
-    "tmp",
-    "dist",
-    "build",
-    ".gradle",
-    ".next",
-    ".serverless"
-  ],
-  "java.configuration.updateBuildConfiguration": "automatic"
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "sonarlint.connectedMode.project": {
+    "connectionId": "mateusmacedo",
+    "projectKey": "mateusmacedo_playground"
+  }
 }
