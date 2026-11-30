@@ -4,6 +4,16 @@ import { SessionProvider } from '@/core/session/session-context';
 
 import { SessionGate } from './default-layout';
 
+const navigation = vi.hoisted(() => ({
+  pathname: '/quadro',
+  router: { replace: vi.fn() },
+}));
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => navigation.pathname,
+  useRouter: () => navigation.router,
+}));
+
 function renderGate(session: Partial<Session>) {
   const value: Session = {
     status: 'ready',
@@ -22,10 +32,51 @@ function renderGate(session: Partial<Session>) {
 }
 
 describe('SessionGate', () => {
+  beforeEach(() => {
+    navigation.pathname = '/quadro';
+    navigation.router.replace.mockClear();
+  });
+
   it('mostra a página quando a sessão está pronta', () => {
     renderGate({ status: 'ready' });
 
     expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('leva para a página sem acesso quem não tem workspace, sem mostrar a página pedida', () => {
+    renderGate({ workspaces: [] });
+
+    expect(navigation.router.replace).toHaveBeenCalledWith('/sem-acesso');
+    expect(screen.getByRole('status').textContent).toContain(
+      'Carregando suas permissões…',
+    );
+    expect(screen.queryByText('Conteúdo da página')).toBeNull();
+  });
+
+  it('na página sem acesso, mostra a página a quem não tem workspace', () => {
+    navigation.pathname = '/sem-acesso';
+
+    renderGate({ workspaces: [] });
+
+    expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('deixa no painel quem administra a plataforma sem workspace', () => {
+    renderGate({ workspaces: [], platformAdmin: true });
+
+    expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('mostra a página a quem participa de um workspace', () => {
+    renderGate({
+      workspaces: [{ id: 'w-1', name: 'Jurídico', permissions: [] }],
+    });
+
+    expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+    expect(navigation.router.replace).not.toHaveBeenCalled();
   });
 
   it('mostra o carregamento no lugar da página', () => {

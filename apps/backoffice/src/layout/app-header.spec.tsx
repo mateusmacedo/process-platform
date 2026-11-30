@@ -1,6 +1,6 @@
 import { cilContrast, cilMoon } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -200,6 +200,25 @@ describe('AppHeader', () => {
       renderHeader(sessionOf({}));
 
       expect(screen.queryByRole('button', { name: 'Sair' })).toBeNull();
+    });
+  });
+
+  describe('workspace', () => {
+    it('mostra o workspace em uso dentro do cabeçalho', () => {
+      const workspace = { id: 'w-1', name: 'Jurídico', permissions: [] };
+      renderHeader(
+        sessionOf({ workspaces: [workspace], activeWorkspace: workspace }),
+      );
+
+      expect(
+        within(screen.getByRole('banner')).getByText(/Jurídico/),
+      ).toBeTruthy();
+    });
+
+    it('na sessão fixa, não mostra workspace', () => {
+      renderHeader();
+
+      expect(screen.queryByText(/Espaço de trabalho/)).toBeNull();
     });
   });
 

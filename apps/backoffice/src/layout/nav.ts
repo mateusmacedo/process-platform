@@ -67,13 +67,18 @@ export const navItems: readonly NavItem[] = [
   },
 ];
 
-/** Tira do menu o que a sessão não libera, os grupos que ficaram sem filhos e os títulos que ficaram sem itens. */
+/**
+ * Tira do menu o que a sessão não libera, os grupos que ficaram sem filhos e os títulos que ficaram sem itens.
+ *
+ * NOTE: quem administra a plataforma tem todas as permissões em qualquer workspace, então vê o menu inteiro.
+ */
 export function buildNav(
   items: readonly NavItem[],
   permissions: ReadonlySet<string>,
+  platformAdmin = false,
 ): NavItem[] {
   const allowed = (link: NavLink) =>
-    !link.permission || permissions.has(link.permission);
+    platformAdmin || !link.permission || permissions.has(link.permission);
   const visible = items.flatMap((item): NavItem[] => {
     if (item.kind === 'link') {
       return allowed(item) ? [item] : [];

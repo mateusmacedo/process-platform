@@ -5,6 +5,19 @@ export interface SessionUser {
   readonly organization?: string;
 }
 
+/** As permissões de uma pessoa num workspace, como a API de autorização informa. */
+export interface WorkspaceAccess {
+  readonly id: string;
+  readonly name: string;
+  readonly permissions: readonly string[];
+}
+
+/** O que a API de autorização diz sobre quem está logado. */
+export interface SessionAccess {
+  readonly platformAdmin: boolean;
+  readonly workspaces: readonly WorkspaceAccess[];
+}
+
 /**
  * Contrato que o shell espera da sessão: o menu lateral filtra pelas `permissions`, o cabeçalho mostra o `user` e o
  * layout troca a página pelo estado da sessão enquanto ela não fica pronta.
@@ -14,6 +27,13 @@ export interface Session {
   readonly user: SessionUser | null;
   /** Permissões que liberam áreas do painel, como `quotes:read`. */
   readonly permissions: ReadonlySet<string>;
+  /** Quem administra a plataforma vê o menu inteiro. Sem `platformAdmin`, vale `false`. */
+  readonly platformAdmin?: boolean;
+  /** Sem `workspaces`, a sessão não conhece workspaces e o cabeçalho não mostra o seletor. */
+  readonly workspaces?: readonly WorkspaceAccess[];
+  /** O workspace em uso; as `permissions` são as dele. */
+  readonly activeWorkspace?: WorkspaceAccess;
+  readonly selectWorkspace?: (workspaceId: string) => void;
   /** Texto seguro para mostrar ao usuário: nunca a mensagem crua de uma exceção, nem detalhe interno do servidor. */
   readonly error?: string;
   readonly reload: () => void;

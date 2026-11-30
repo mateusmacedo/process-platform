@@ -47,7 +47,9 @@ src/
 ## Autorização, sessão e erros
 
 - O menu lateral filtra por permissão, mas **não protege a rota**. Autorização de verdade é do servidor.
-- Quando a sessão real existir (hoje `core/session` é só o contrato), o token de sessão fica fora do alcance do JavaScript do navegador: cookie `HttpOnly`, `Secure` e `SameSite`.
+- Na sessão do BFF, `permissions` são as do **workspace ativo**, escolhido no seletor do cabeçalho (`layout/workspace-switcher.tsx`) e guardado no `localStorage`; se o guardado não está mais na lista, vale o primeiro (`core/session/active-workspace.ts`). `platformAdmin` libera o menu inteiro. Quem não administra a plataforma e não participa de nenhum workspace (`core/session/no-workspace.ts`) vai para `/sem-acesso` em qualquer rota, porque o `SessionGate` confere a cada troca de rota, e fica com o menu lateral vazio. Nenhum item do menu declara `permission` ainda: ligar o catálogo de permissões do `access` aos itens é uma decisão à parte.
+- A sessão tem duas origens, e **as duas precisam continuar funcionando**: a fixa (padrão, sem login) e a do BFF (`NEXT_PUBLIC_SESSION=bff`), lida de `GET /auth/session`. O painel nunca vê token: quem guarda os cookies `HttpOnly` é o `backoffice-bff`, alcançado pela própria origem (`/auth/*`). Entrar, criar conta e recuperar senha são páginas do provedor; o painel só tem a página `/entrar` ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)).
+- Chamada ao BFF fica em `src/shared/api/session-api.ts`, e os endereços de login em `src/core/session/session-routes.ts`. `BFF_URL` é variável **do servidor** (o rewrite do `next.config.js`), nunca `NEXT_PUBLIC_*`.
 - Erro esperado é **valor**: estado de erro na tela (`ErrorState` de `shared/ui/states.tsx`); `error.tsx` só para o inesperado.
 
 ## Performance

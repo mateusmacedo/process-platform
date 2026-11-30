@@ -2,7 +2,7 @@
 
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=alert_status)](https://sonarcloud.io/summary/overall?id=mateusmacedo_playground) [Métricas desta pasta no SonarQube Cloud](https://sonarcloud.io/code?id=mateusmacedo_playground&selected=mateusmacedo_playground%3Aapps%2Fbackoffice)
 
-Painel administrativo em **Next.js 16** (App Router) e **React 19**, com o shell do **CoreUI Free 5.x**: menu lateral filtrado por permissão, cabeçalho com tema claro, escuro e automático, breadcrumb e rodapé com o ambiente. As decisões por trás estão nos ADRs [0003](../../docs/adr/0003-coreui-free-no-backoffice-nextjs.md) e [0006](../../docs/adr/0006-next-16-4-6-e-allowed-dev-origins.md).
+Painel administrativo em **Next.js 16** (App Router) e **React 19**, com o shell do **CoreUI Free 5.x**: menu lateral filtrado por permissão, cabeçalho com o espaço de trabalho em uso e tema claro, escuro e automático, breadcrumb e rodapé com o ambiente. As decisões por trás estão nos ADRs [0003](../../docs/adr/0003-coreui-free-no-backoffice-nextjs.md) e [0006](../../docs/adr/0006-next-16-4-6-e-allowed-dev-origins.md).
 
 Projeto Nx `backoffice`, com tags `scope:backoffice` e `type:app`. Os testes de ponta a ponta ficam em [`apps/backoffice-e2e`](../backoffice-e2e).
 
@@ -269,7 +269,7 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 
 - **Layout do painel**: toda página em `src/app/(painel)` passa por `DefaultLayout`. Rotas fora do grupo, como a 404, não têm menu nem cabeçalho.
 - **Sessão**: `DefaultLayout` consulta `useSession()` e troca a página pelo estado da sessão enquanto ela não está `ready` (`loading`, `error` e `expired` mostram `LoadingState` ou `ErrorState`; sem `signIn`, a sessão expirada oferece só "Recarregar"). O `error` da sessão é um texto seguro para o usuário.
-- **Menu**: `navItems` (em `nav.ts`) é filtrado por `buildNav(items, permissions)`. Item sem `permission` aparece para todos; grupo sem filhos e título sem itens somem.
+- **Menu**: `navItems` (em `nav.ts`) é filtrado por `buildNav(items, permissions, platformAdmin)`. Item sem `permission` aparece para todos, e quem administra a plataforma vê o menu inteiro; grupo sem filhos e título sem itens somem.
   - **Hierarquia**: a rota filha de outra entra como filho do grupo do pai. "Processos" é um grupo, com os filhos "Editor" (`/processos`), "Execuções" (`/processos/execucao`) e "Tarefas" (`/processos/tarefas`).
   - **Item ativo**: só um item fica ativo, o de endereço mais longo entre os que casam com a rota (`activeHref`). Em `/processos/execucao` é "Execuções", e não "Editor". O grupo abre quando um filho está ativo.
   - **Menu estreito**: enquanto o foco do teclado está dentro dele, o menu fica inteiro, para os filhos do grupo ficarem ao alcance de quem não usa o ponteiro.
@@ -285,15 +285,30 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 | Avisar o usuário                  | `useToast()` de `@/shared/ui/toast` (`success`, `info`, `warning`, `danger`)                                     |
 | Pedir confirmação                 | `ConfirmModal` de `@/shared/ui/confirm-modal`                                                                    |
 | Pôr uma caixa de marcação         | `CheckField` de `@/shared/ui/check-field`, que mantém o foco na caixa depois de marcar                           |
-| Ligar o login de verdade          | Passar uma `Session` real em `value` ao `SessionProvider`, em `src/app/providers.tsx`                            |
+| Ligar o login de verdade          | `NEXT_PUBLIC_SESSION=bff` e `BFF_URL`, com o `backoffice-bff` no ar (seção "Sessão" abaixo)                      |
 | Trocar a marca                    | `logo` e `signet` em `src/icons/brand.ts`, mantendo o formato do `@coreui/icons`                                 |
 | Ajustar cores e espaçamentos      | `src/scss/_theme.scss` e `src/scss/_custom.scss`                                                                 |
 | Adicionar uma variável pública    | `.env.example` e `src/core/config/app-config.ts`                                                                 |
 | Ler ou gravar pela API do painel  | `usePanelApi()` de `@/shared/api/panel-api-context`; o contrato muda primeiro em `apps/backoffice-mock`          |
 
-### Sessão provisória
+### Sessão
 
-Hoje o `SessionProvider` entrega uma sessão fixa: pronta, com o usuário "Usuário" e **sem permissões**. Itens do menu com `permission` não aparecem, e nada bloqueia o acesso direto a uma URL. O filtro do menu é conveniência de interface, não segurança: a autorização de verdade precisa existir no servidor que serve os dados.
+A sessão tem duas origens, escolhidas por `NEXT_PUBLIC_SESSION`:
+
+- **Fixa (sem a variável, o padrão)**: o `SessionProvider` entrega uma sessão pronta, com o usuário "Usuário" e sem login. É o modo do e2e e de quem só mexe nas telas.
+- **BFF (`NEXT_PUBLIC_SESSION=bff`)**: a sessão vem do [`backoffice-bff`](../services/backoffice-bff/README.md), por `GET /auth/session`. Quem chega sem sessão vai para `/entrar`, que leva ao login do provedor de identidade e volta para o caminho pedido. O "Sair" do menu do usuário encerra a sessão no BFF e no provedor. O painel nunca vê token: os cookies são `HttpOnly` e ficam com o BFF ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)).
+
+O painel alcança o BFF pela **própria origem** (`/auth/*`). No ambiente local, quem faz isso é o rewrite do `next.config.js`, com o endereço do BFF em `BFF_URL` (variável do servidor, não vai para o navegador). Para rodar com login:
+
+```bash
+pnpm nx run infra-local:local:provision      # Floci e a plataforma, com o Cognito
+pnpm nx serve backoffice-bff                 # BFF na porta 4020
+BFF_URL=http://127.0.0.1:4020 NEXT_PUBLIC_SESSION=bff pnpm nx dev backoffice
+```
+
+Abra o painel por `http://localhost:3000`, e não por `127.0.0.1`: o endereço de retorno cadastrado no provedor é o do `localhost`. A pessoa de teste é criada pela administração, com o comando do README do BFF.
+
+Na sessão fixa não há permissões. Na do BFF, elas vêm do serviço de autorização ([`access`](../services/access/README.md)): `permissions` são as do workspace ativo, e `platformAdmin` diz quem administra a plataforma. O cabeçalho mostra o espaço de trabalho em uso: só o nome com um, um menu para trocar com dois ou mais. A escolha fica no navegador, e se o workspace guardado não está mais na lista da pessoa, vale o primeiro. Quem não administra a plataforma e não participa de nenhum workspace vai para `/sem-acesso` em qualquer rota do painel e fica com o menu lateral vazio. Nenhum item do menu declara `permission` ainda. Nada bloqueia o acesso direto a uma URL. O filtro do menu é conveniência de interface, não segurança: a autorização de verdade precisa existir no servidor que serve os dados.
 
 ## Testes
 

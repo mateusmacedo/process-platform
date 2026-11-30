@@ -1,9 +1,12 @@
 'use client';
 
 import { CContainer } from '@coreui/react';
-import type { ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { type ReactNode, useEffect } from 'react';
 
+import { lacksWorkspace } from '@/core/session/no-workspace';
 import { useSession } from '@/core/session/session-context';
+import { NO_ACCESS_PAGE } from '@/core/session/session-routes';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { AppFooter } from './app-footer';
@@ -11,16 +14,47 @@ import { AppHeader } from './app-header';
 import { AppSidebar } from './app-sidebar';
 import { ShellProvider } from './shell-context';
 
+const LOADING_LABEL = 'Carregando suas permissões…';
+
 export interface SessionGateProps {
   readonly children: ReactNode;
 }
 
-/** Enquanto a sessão não fica pronta, o estado dela ocupa o lugar da página. */
+/**
+ * Leva para a página sem acesso quem não tem workspace, em qualquer rota do painel. Devolve `true` enquanto a pessoa
+ * está numa rota que não pode ver.
+ *
+ * WHY: a navegação pelos links do painel não recarrega a página, então a checagem roda a cada troca de rota, e não só
+ * quando a sessão é lida.
+ */
+function useNoAccessRedirect(): boolean {
+  const session = useSession();
+  const pathname = usePathname();
+  const router = useRouter();
+  const mustLeave = lacksWorkspace(session) && pathname !== NO_ACCESS_PAGE;
+
+  useEffect(() => {
+    if (mustLeave) {
+      router.replace(NO_ACCESS_PAGE);
+    }
+  }, [mustLeave, router]);
+
+  return mustLeave;
+}
+
+/**
+ * Enquanto a sessão não fica pronta, o estado dela ocupa o lugar da página. O carregamento também cobre o instante
+ * em que quem não tem workspace é levado para a página sem acesso.
+ */
 export function SessionGate({ children }: Readonly<SessionGateProps>) {
   const { status, error, reload, signIn } = useSession();
+  const leaving = useNoAccessRedirect();
+  if (leaving) {
+    return <LoadingState label={LOADING_LABEL} />;
+  }
   switch (status) {
     case 'loading':
-      return <LoadingState label="Carregando suas permissões…" />;
+      return <LoadingState label={LOADING_LABEL} />;
     case 'error':
       return (
         <ErrorState

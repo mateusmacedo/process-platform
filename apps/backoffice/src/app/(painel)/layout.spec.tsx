@@ -7,6 +7,7 @@ const navigation = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
+  useRouter: () => ({ replace: () => undefined }),
 }));
 
 describe('PainelLayout', () => {

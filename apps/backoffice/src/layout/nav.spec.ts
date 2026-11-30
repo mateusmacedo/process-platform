@@ -88,6 +88,17 @@ describe('buildNav', () => {
     expect(names(nav)).toEqual(['Operação', 'Ocorrências[Abertas,Relatórios]']);
   });
 
+  it('mostra o menu inteiro para quem administra a plataforma', () => {
+    const nav = buildNav(items, new Set(), true);
+
+    expect(names(nav)).toEqual([
+      'Comercial',
+      'Cotações',
+      'Operação',
+      'Ocorrências[Abertas,Relatórios]',
+    ]);
+  });
+
   it('tira do grupo os filhos sem permissão', () => {
     const nav = buildNav(items, new Set());
 

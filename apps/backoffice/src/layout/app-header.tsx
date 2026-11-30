@@ -30,6 +30,7 @@ import { useIsClient } from '@/shared/hooks/use-is-client';
 import { AppBreadcrumb } from './app-breadcrumb';
 import { THEME_STORAGE_KEY } from './color-mode';
 import { useShell } from './shell-context';
+import { WorkspaceSwitcher } from './workspace-switcher';
 
 const COLOR_MODES = [
   { name: 'light', label: 'Claro', icon: cilSun },
@@ -46,8 +47,8 @@ function HeaderDivider() {
 }
 
 /**
- * Cabeçalho do painel, como o do template grátis do CoreUI: mostra e esconde o menu lateral, escolhe o tema (claro,
- * escuro ou automático), mostra o usuário com a saída e o breadcrumb da rota.
+ * Cabeçalho do painel, como o do template grátis do CoreUI: mostra e esconde o menu lateral, mostra e troca o
+ * workspace em uso, escolhe o tema (claro, escuro ou automático), mostra o usuário com a saída e o breadcrumb da rota.
  */
 export function AppHeader() {
   const headerRef = useRef<HTMLDivElement>(null);
@@ -89,6 +90,9 @@ export function AppHeader() {
         >
           <CIcon icon={cilMenu} size="lg" />
         </CHeaderToggler>
+        <CHeaderNav className="ms-2">
+          <WorkspaceSwitcher />
+        </CHeaderNav>
         <CHeaderNav className="ms-auto">
           <HeaderDivider />
           <CDropdown placement="bottom-end" variant="nav-item">

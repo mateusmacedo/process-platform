@@ -1,6 +1,21 @@
 //@ts-check
 const { join } = require('node:path');
 
+/**
+ * WHY: o painel alcança o BFF pela própria origem, para o cookie de sessão ser de primeira parte e não haver CORS.
+ * No ambiente local quem faz isso é este rewrite, com o endereço em `BFF_URL`; fora dele, a borda roteia `/auth/*`
+ * para o BFF e a variável fica sem valor.
+ *
+ * @returns {import('next/dist/lib/load-custom-routes').Rewrite[]}
+ */
+function bffRewrites() {
+  const bffUrl = process.env.BFF_URL?.replace(/\/+$/, '');
+  if (!bffUrl) {
+    return [];
+  }
+  return [{ source: '/auth/:path*', destination: `${bffUrl}/auth/:path*` }];
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // WHY: o build standalone é o artefato de deploy na AWS (Lambda ou container); a raiz do rastreio é a do
@@ -17,6 +32,7 @@ const nextConfig = {
   sassOptions: {
     quietDeps: true,
   },
+  rewrites: async () => bffRewrites(),
 };
 
 module.exports = nextConfig;

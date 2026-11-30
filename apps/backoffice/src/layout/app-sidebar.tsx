@@ -13,11 +13,13 @@ import Link from 'next/link';
 import { type FocusEvent, useMemo, useState } from 'react';
 
 import { appConfig } from '@/core/config/app-config';
+import { lacksWorkspace } from '@/core/session/no-workspace';
+import type { Session } from '@/core/session/session';
 import { useSession } from '@/core/session/session-context';
 import { logo, signet } from '@/icons/brand';
 
 import { AppSidebarNav } from './app-sidebar-nav';
-import { buildNav, navItems } from './nav';
+import { buildNav, type NavItem, navItems } from './nav';
 import { useShell } from './shell-context';
 
 /** O foco chegou pelo teclado, e não por um clique. */
@@ -31,6 +33,14 @@ function focusedByKeyboard(target: Element): boolean {
   }
 }
 
+/** Quem não tem workspace não vê item nenhum: toda rota do painel o devolveria para a página sem acesso. */
+function navFor(session: Session): readonly NavItem[] {
+  if (lacksWorkspace(session)) {
+    return [];
+  }
+  return buildNav(navItems, session.permissions, session.platformAdmin);
+}
+
 /** Menu lateral escuro e fixo, com a marca, os itens que a sessão libera e o botão que estreita o menu no desktop. */
 export function AppSidebar() {
   const {
@@ -39,8 +49,8 @@ export function AppSidebar() {
     sidebarUnfoldable,
     toggleSidebarUnfoldable,
   } = useShell();
-  const { permissions } = useSession();
-  const items = useMemo(() => buildNav(navItems, permissions), [permissions]);
+  const session = useSession();
+  const items = useMemo(() => navFor(session), [session]);
   // WHY: estreito, o menu só mostra os filhos de um grupo com o ponteiro em cima dele. Quem navega pelo teclado não
   // tem ponteiro, então o menu fica inteiro enquanto o foco do teclado está nele e volta a estreitar quando sai.
   const [keyboardInside, setKeyboardInside] = useState(false);

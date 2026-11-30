@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { appConfig } from '@/core/config/app-config';
+import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
 
 import { AppSidebar } from './app-sidebar';
@@ -55,6 +56,27 @@ describe('AppSidebar', () => {
     renderSidebar();
 
     expect(screen.getByRole('link', { name: 'Início' })).toBeTruthy();
+  });
+
+  it('não mostra item nenhum a quem não tem workspace', () => {
+    const session: Session = {
+      status: 'ready',
+      user: { displayName: 'Caio' },
+      permissions: new Set(),
+      workspaces: [],
+      reload: () => undefined,
+    };
+
+    render(
+      <SessionProvider value={session}>
+        <ShellProvider>
+          <AppSidebar />
+        </ShellProvider>
+      </SessionProvider>,
+    );
+
+    expect(screen.queryByRole('link', { name: 'Início' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Quadro/ })).toBeNull();
   });
 
   it('mostra o grupo Processos, fechado, com o editor e as execuções como filhos', () => {
