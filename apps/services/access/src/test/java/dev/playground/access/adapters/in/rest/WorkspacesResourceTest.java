@@ -1,0 +1,286 @@
+package dev.playground.access.adapters.in.rest;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.emptyString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+
+import dev.playground.access.adapters.out.persistence.InMemoryRoles;
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.access.domain.model.Permission;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.oidc.Claim;
+import io.quarkus.test.security.oidc.OidcSecurity;
+import io.quarkus.test.security.oidc.UserInfo;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+import jakarta.inject.Inject;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+@QuarkusTest
+@TestSecurity(user = "sub-root", roles = "platform-admins")
+@OidcSecurity(
+    claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+        @Claim(key = "sub", value = "sub-root")},
+    userinfo = @UserInfo(key = "name", value = "Root"))
+class WorkspacesResourceTest {
+
+  @Inject
+  AccessSeeds seeds;
+
+  @Inject
+  InMemoryRoles roles;
+
+  @AfterEach
+  void forgetInjectedFailures() {
+    roles.failNextSave(null);
+  }
+
+  @Test
+  void createsAWorkspaceWithEveryPermissionForThePlatformAdmin() {
+    given().contentType(ContentType.JSON).body(Map.of("name", "Jurídico"))
+        .when().post("/workspaces").then().statusCode(201)
+        .body("id", not(emptyString())).body("name", is("Jurídico"))
+        .body("permissions", hasSize(Permission.all().size()));
+  }
+
+  @Test
+  void refusesABlankWorkspaceNameNamingTheField() {
+    given().contentType(ContentType.JSON).body(Map.of("name", " ")).when()
+        .post("/workspaces").then().statusCode(400)
+        .body("error.code", is("invalid_input"))
+        .body("error.message", is("Entrada inválida"))
+        .body("error.fields.name", contains("name"))
+        .body("error.requestId", not(emptyString()));
+  }
+
+  @Test
+  void refusesAWorkspaceNameLongerThanTheLimit() {
+    given().contentType(ContentType.JSON)
+        .body(Map.of("name", "x".repeat(81))).when().post("/workspaces")
+        .then().statusCode(400).body("error.fields.name", contains("name"));
+  }
+
+  @Test
+  void refusesAMissingBody() {
+    given().contentType(ContentType.JSON).when().post("/workspaces").then()
+        .statusCode(400).body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void keepsTheStatusOfAnHttpError() {
+    given().contentType(ContentType.TEXT).body("Jurídico").when()
+        .post("/workspaces").then().statusCode(415);
+  }
+
+  @Test
+  void listsEveryWorkspaceForThePlatformAdmin() {
+    String name = AccessSeeds.uniqueName("Lista");
+    seeds.workspace(name);
+
+    given().when().get("/workspaces").then().statusCode(200)
+        .body("name", hasItem(name));
+  }
+
+  @Test
+  void showsTheRolesAndMembersOfAWorkspace() {
+    String workspace = createWorkspace();
+    String person = seeds.person("Bia").value();
+    String role = createRole(workspace, "Leitura", "boards:read");
+    assign(workspace, person, role).then().statusCode(200);
+
+    given().when().get("/workspaces/" + workspace).then().statusCode(200)
+        .body("permissions", hasSize(Permission.all().size()))
+        .body("roles.name", containsInAnyOrder("Administrador", "Leitura"))
+        .body("members.personId", contains(person))
+        .body("members[0].roles", contains(role));
+  }
+
+  @Test
+  void reportsAMissingWorkspace() {
+    given().when().get("/workspaces/" + UUID.randomUUID()).then()
+        .statusCode(404).body("error.code", is("not_found"))
+        .body("error.message", is("Workspace não encontrado"));
+  }
+
+  @Test
+  void refusesABlankWorkspaceIdNamingTheParameter() {
+    given().urlEncodingEnabled(false).when().get("/workspaces/%20").then()
+        .statusCode(400)
+        .body("error.fields.name", contains("id"));
+  }
+
+  @Test
+  void createsARole() {
+    String workspace = createWorkspace();
+
+    given().contentType(ContentType.JSON)
+        .body(role("Leitura", "boards:read", "tasks:read")).when()
+        .post("/workspaces/" + workspace + "/roles").then().statusCode(201)
+        .body("id", not(emptyString())).body("name", is("Leitura"))
+        .body("permissions", containsInAnyOrder("boards:read", "tasks:read"));
+  }
+
+  @Test
+  void updatesARole() {
+    String workspace = createWorkspace();
+    String role = createRole(workspace, "Leitura", "boards:read");
+
+    given().contentType(ContentType.JSON)
+        .body(role("Leitura ampla", "boards:read", "tasks:read")).when()
+        .put("/workspaces/" + workspace + "/roles/" + role).then()
+        .statusCode(200).body("id", is(role))
+        .body("name", is("Leitura ampla"))
+        .body("permissions", containsInAnyOrder("boards:read", "tasks:read"));
+  }
+
+  @Test
+  void reportsAMissingRoleOnUpdate() {
+    String workspace = createWorkspace();
+
+    given().contentType(ContentType.JSON).body(role("Leitura", "boards:read"))
+        .when()
+        .put("/workspaces/" + workspace + "/roles/" + UUID.randomUUID())
+        .then().statusCode(404)
+        .body("error.message", is("Papel não encontrado"));
+  }
+
+  @Test
+  void refusesAnUnknownPermission() {
+    String workspace = createWorkspace();
+
+    given().contentType(ContentType.JSON).body(role("Leitura", "boards:fly"))
+        .when().post("/workspaces/" + workspace + "/roles").then()
+        .statusCode(400).body("error.code", is("invalid_input"))
+        .body("error.message", is("Permissão desconhecida: boards:fly"));
+  }
+
+  @Test
+  void refusesARoleWithoutPermissions() {
+    String workspace = createWorkspace();
+
+    given().contentType(ContentType.JSON).body(role("Leitura")).when()
+        .post("/workspaces/" + workspace + "/roles").then().statusCode(400)
+        .body("error.fields.name", contains("permissions"));
+  }
+
+  @Test
+  void refusesABlankPermission() {
+    String workspace = createWorkspace();
+
+    given().contentType(ContentType.JSON).body(role("Leitura", " ")).when()
+        .post("/workspaces/" + workspace + "/roles").then().statusCode(400)
+        .body("error.fields.name", contains("permissions"));
+  }
+
+  @Test
+  void assignsAMember() {
+    String workspace = createWorkspace();
+    String person = seeds.person("Caio").value();
+    String role = createRole(workspace, "Leitura", "boards:read");
+
+    assign(workspace, person, role).then().statusCode(200)
+        .body("personId", is(person)).body("roles", contains(role));
+  }
+
+  @Test
+  void removesAMember() {
+    String workspace = createWorkspace();
+    String person = seeds.person("Duda").value();
+    String role = createRole(workspace, "Leitura", "boards:read");
+    assign(workspace, person, role).then().statusCode(200);
+
+    given().when().delete("/workspaces/" + workspace + "/members/" + person)
+        .then().statusCode(204);
+    given().when().get("/workspaces/" + workspace).then().statusCode(200)
+        .body("members", empty());
+  }
+
+  @Test
+  void reportsAMissingMemberOnRemoval() {
+    String workspace = createWorkspace();
+
+    given().when()
+        .delete("/workspaces/" + workspace + "/members/" + UUID.randomUUID())
+        .then().statusCode(404)
+        .body("error.message", is("Membro não encontrado"));
+  }
+
+  @Test
+  void reportsAnUnknownPersonOnAssignment() {
+    String workspace = createWorkspace();
+    String role = createRole(workspace, "Leitura", "boards:read");
+
+    assign(workspace, UUID.randomUUID().toString(), role).then()
+        .statusCode(404).body("error.message", is("Pessoa não encontrada"));
+  }
+
+  @Test
+  void refusesAnUnknownRoleOnAssignment() {
+    String workspace = createWorkspace();
+    String person = seeds.person("Edu").value();
+
+    assign(workspace, person, "nope").then().statusCode(400)
+        .body("error.message", is("Papel desconhecido: nope"));
+  }
+
+  @Test
+  void reportsAStaleWriteAsAConflict() {
+    String workspace = createWorkspace();
+    roles.failNextSave(AccessError.conflict("O papel mudou desde a leitura"));
+
+    given().contentType(ContentType.JSON).body(role("Leitura", "boards:read"))
+        .when().post("/workspaces/" + workspace + "/roles").then()
+        .statusCode(409).body("error.code", is("conflict"))
+        .body("error.message", is("O papel mudou desde a leitura"));
+  }
+
+  @Test
+  void hidesAnUnexpectedFailureBehindAnInternalError() {
+    String workspace = createWorkspace();
+    roles.failNextSave(new IllegalStateException("tabela access fora do ar"));
+
+    given().header("X-Request-Id", "req-500").contentType(ContentType.JSON)
+        .body(role("Leitura", "boards:read")).when()
+        .post("/workspaces/" + workspace + "/roles").then().statusCode(500)
+        .body("error.code", is("internal"))
+        .body("error.message", is("Erro interno"))
+        .body("error.requestId", is("req-500"))
+        .body(not(containsString("tabela")));
+  }
+
+  private static String createWorkspace() {
+    return given().contentType(ContentType.JSON)
+        .body(Map.of("name", AccessSeeds.uniqueName("Workspace"))).when()
+        .post("/workspaces").then().statusCode(201).extract().path("id");
+  }
+
+  private static String createRole(String workspace, String name,
+      String permission) {
+    return given().contentType(ContentType.JSON).body(role(name, permission))
+        .when().post("/workspaces/" + workspace + "/roles").then()
+        .statusCode(201).extract().path("id");
+  }
+
+  private static Response assign(String workspace,
+      String person, String role) {
+    return given().contentType(ContentType.JSON)
+        .body(Map.of("roles", List.of(role))).when()
+        .put("/workspaces/" + workspace + "/members/" + person);
+  }
+
+  private static Map<String, Object> role(String name, String... permissions) {
+    return Map.of("name", name, "permissions", List.of(permissions));
+  }
+}

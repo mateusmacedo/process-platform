@@ -19,3 +19,9 @@ project(':example-quarkus').projectDir =
 include ':example-quarkus-core'
 project(':example-quarkus-core').projectDir =
     file('apps/services/example-quarkus/core')
+include ':access'
+project(':access').projectDir =
+    file('apps/services/access')
+include ':access-core'
+project(':access-core').projectDir =
+    file('apps/services/access/core')

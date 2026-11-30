@@ -1,0 +1,146 @@
+package dev.playground.access.core.access.domain.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.AccessError.Code;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+class ValueObjectsTest {
+
+  private static final WorkspaceId WORKSPACE = new WorkspaceId("w-1");
+  private static final PersonId ANA = new PersonId("person-1");
+
+  private static void assertFails(Code code, Executable action) {
+    assertEquals(code, assertThrows(AccessError.class, action).code());
+  }
+
+  @Test
+  void personIdRejectsMissingOrBlankValue() {
+    assertThrows(NullPointerException.class, () -> new PersonId(null));
+    assertThrows(IllegalArgumentException.class, () -> new PersonId(" "));
+  }
+
+  @Test
+  void externalIdentityRejectsMissingOrBlankParts() {
+    assertThrows(NullPointerException.class,
+        () -> new ExternalIdentity(null, "sub"));
+    assertThrows(NullPointerException.class,
+        () -> new ExternalIdentity("issuer", null));
+    assertThrows(IllegalArgumentException.class,
+        () -> new ExternalIdentity(" ", "sub"));
+    assertThrows(IllegalArgumentException.class,
+        () -> new ExternalIdentity("issuer", ""));
+  }
+
+  @Test
+  void profileTreatsMissingPartsAsEmptyAndTrimsTheRest() {
+    Profile profile = new Profile(" Ana ", null);
+
+    assertEquals("Ana", profile.name());
+    assertEquals("", profile.email());
+    assertFalse(profile.isEmpty());
+    assertTrue(new Profile(null, " ").isEmpty());
+    assertFalse(new Profile(null, "ana@example.com").isEmpty());
+  }
+
+  @Test
+  void personRequiresIdAndProfile() {
+    Profile ana = new Profile("Ana", "ana@example.com");
+
+    assertThrows(NullPointerException.class, () -> new Person(null, ana));
+    assertThrows(NullPointerException.class, () -> new Person(ANA, null));
+  }
+
+  @Test
+  void personKeepsTheStoredProfileWhenTheProviderSendsNone() {
+    Person ana = new Person(ANA, new Profile("Ana", "ana@example.com"));
+
+    assertSame(ana, ana.syncedWith(new Profile(null, null)));
+    assertSame(ana, ana.syncedWith(new Profile("Ana", "ana@example.com")));
+  }
+
+  @Test
+  void personTakesTheProfileTheProviderSends() {
+    Person ana = new Person(ANA, new Profile("Ana", "ana@example.com"));
+    Profile renamed = new Profile("Ana Souza", "ana@example.com");
+
+    assertEquals(new Person(ANA, renamed), ana.syncedWith(renamed));
+  }
+
+  @Test
+  void onlyThePlatformAdministratorPassesTheAdministratorCheck() {
+    new Actor(ANA, true).requirePlatformAdmin();
+
+    assertFails(Code.FORBIDDEN,
+        () -> new Actor(ANA, false).requirePlatformAdmin());
+  }
+
+  @Test
+  void workspaceAndRoleIdsRejectBlankValues() {
+    assertThrows(IllegalArgumentException.class, () -> new WorkspaceId(" "));
+    assertThrows(IllegalArgumentException.class, () -> new RoleId(""));
+  }
+
+  @Test
+  void workspaceNameIsTrimmedRequiredAndLimited() {
+    assertEquals("Jurídico", new Workspace(WORKSPACE, " Jurídico ").name());
+    assertFails(Code.INVALID_INPUT, () -> new Workspace(WORKSPACE, null));
+    assertFails(Code.INVALID_INPUT, () -> new Workspace(WORKSPACE, " "));
+    assertFails(Code.INVALID_INPUT, () -> new Workspace(WORKSPACE,
+        "x".repeat(DisplayName.MAX_LENGTH + 1)));
+  }
+
+  @Test
+  void roleNeedsAtLeastOnePermissionAndListsThemInCatalogOrder() {
+    Role role = Role.create(new RoleId("r-1"), "Papel",
+        Set.of(Permission.TASKS_READ, Permission.BOARDS_READ));
+
+    assertEquals(List.of(Permission.BOARDS_READ, Permission.TASKS_READ),
+        List.copyOf(role.permissions()));
+    assertEquals(0, role.version());
+    assertFails(Code.INVALID_INPUT,
+        () -> Role.create(new RoleId("r-1"), "Papel", Set.of()));
+  }
+
+  @Test
+  void administratorRoleHoldsTheWholeCatalog() {
+    Role administrator = Role.administrator(new RoleId("r-admin"));
+
+    assertEquals(Role.ADMINISTRATOR, administrator.name());
+    assertEquals(Permission.all(), administrator.permissions());
+  }
+
+  @Test
+  void membershipNeedsAtLeastOneRole() {
+    assertFails(Code.INVALID_INPUT,
+        () -> Membership.create(WORKSPACE, ANA, Set.of()));
+  }
+
+  @Test
+  void permissionCodesAreTheContractOfTheCatalog() {
+    assertEquals(15, Permission.all().size());
+    assertEquals("tasks:assign", Permission.TASKS_ASSIGN.code());
+    assertEquals(Permission.TASKS_ASSIGN, Permission.fromCode("tasks:assign"));
+    assertFails(Code.INVALID_INPUT, () -> Permission.fromCode("boards:fly"));
+    for (Permission permission : Permission.values()) {
+      assertTrue(permission.code().matches("[a-z]+:[a-z]+"),
+          permission.code());
+    }
+  }
+
+  @Test
+  void errorCodesAreStable() {
+    assertEquals("invalid_input", AccessError.invalidInput("x").code().value());
+    assertEquals("forbidden", AccessError.forbidden("x").code().value());
+    assertEquals("not_found", AccessError.notFound("x").code().value());
+    assertEquals("conflict", AccessError.conflict("x").code().value());
+  }
+}
