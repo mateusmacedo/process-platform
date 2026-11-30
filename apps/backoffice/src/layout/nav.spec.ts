@@ -61,6 +61,22 @@ describe('navItems', () => {
     });
   });
 
+  it('põe a gestão de espaços de trabalho no grupo "Administração"', () => {
+    const administration = navItems.find(
+      (item) => item.kind === 'group' && item.name === 'Administração',
+    );
+
+    expect(administration).toMatchObject({
+      items: [
+        {
+          kind: 'link',
+          name: 'Espaços de trabalho',
+          href: '/administracao/espacos',
+        },
+      ],
+    });
+  });
+
   it('não repete como link solto a rota que já é filha de um grupo', () => {
     const looseLinks = navItems.flatMap((item) =>
       item.kind === 'link' ? [item.href] : [],

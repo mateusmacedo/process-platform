@@ -30,8 +30,11 @@ const UNTYPED_PROBLEM = 'about:blank';
  */
 export function parseProblem(source: ProblemSource): Problem | null {
   const { body, status } = source;
-  if (!isRecord(body) || !isFilledText(body.title)) {
+  if (!isRecord(body)) {
     return null;
+  }
+  if (!isFilledText(body.title)) {
+    return serviceErrorAsProblem({ body: body.error, status });
   }
   const ownStatus = body.status;
   const hasOwnStatus =
@@ -42,5 +45,21 @@ export function parseProblem(source: ProblemSource): Problem | null {
     status: hasOwnStatus ? ownStatus : status,
     detail: optionalText(body.detail),
     instance: optionalText(body.instance),
+  };
+}
+
+/**
+ * WHY: os serviços que o BFF traduz (como o `access`) respondem `{"error":{"code","message"}}`, com a mensagem já
+ * pronta para a tela; o `code` vira o tipo do problema e a mensagem, o título.
+ */
+function serviceErrorAsProblem(source: ProblemSource): Problem | null {
+  const { body, status } = source;
+  if (!isRecord(body) || !isFilledText(body.message)) {
+    return null;
+  }
+  return {
+    type: optionalText(body.code) ?? UNTYPED_PROBLEM,
+    title: body.message,
+    status,
   };
 }

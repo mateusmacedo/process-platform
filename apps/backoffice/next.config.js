@@ -3,8 +3,8 @@ const { join } = require('node:path');
 
 /**
  * WHY: o painel alcança o BFF pela própria origem, para o cookie de sessão ser de primeira parte e não haver CORS.
- * No ambiente local quem faz isso é este rewrite, com o endereço em `BFF_URL`; fora dele, a borda roteia `/auth/*`
- * para o BFF e a variável fica sem valor.
+ * No ambiente local quem faz isso é este rewrite, com o endereço em `BFF_URL`; fora dele, a borda roteia `/auth/*` e
+ * `/access/*` para o BFF e a variável fica sem valor.
  *
  * @returns {import('next/dist/lib/load-custom-routes').Rewrite[]}
  */
@@ -13,7 +13,10 @@ function bffRewrites() {
   if (!bffUrl) {
     return [];
   }
-  return [{ source: '/auth/:path*', destination: `${bffUrl}/auth/:path*` }];
+  return [
+    { source: '/auth/:path*', destination: `${bffUrl}/auth/:path*` },
+    { source: '/access/:path*', destination: `${bffUrl}/access/:path*` },
+  ];
 }
 
 /** @type {import('next').NextConfig} */

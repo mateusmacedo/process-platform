@@ -1,4 +1,4 @@
-import { cilColumns, cilHome, cilSitemap } from '@coreui/icons';
+import { cilColumns, cilHome, cilPeople, cilSitemap } from '@coreui/icons';
 
 /** Ícone no formato do `@coreui/icons` (`[viewBox, svg]`), passado direto ao `CIcon`. */
 export type NavIcon = string[];
@@ -63,6 +63,18 @@ export const navItems: readonly NavItem[] = [
       { kind: 'link', name: 'Editor', href: '/processos' },
       { kind: 'link', name: 'Execuções', href: '/processos/execucao' },
       { kind: 'link', name: 'Tarefas', href: '/processos/tarefas' },
+    ],
+  },
+  {
+    kind: 'group',
+    name: 'Administração',
+    icon: cilPeople,
+    items: [
+      {
+        kind: 'link',
+        name: 'Espaços de trabalho',
+        href: '/administracao/espacos',
+      },
     ],
   },
 ];

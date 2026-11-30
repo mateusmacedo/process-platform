@@ -54,7 +54,37 @@ describe('parseProblem', () => {
     expect(problem?.instance).toBeUndefined();
   });
 
+  it('lê o erro dos serviços: o code vira o tipo e a mensagem, o título', () => {
+    const problem = parseProblem({
+      body: {
+        error: {
+          code: 'forbidden',
+          message: 'Sem permissão para isso',
+          requestId: 'r-1',
+        },
+      },
+      status: 403,
+    });
+
+    expect(problem).toEqual({
+      type: 'forbidden',
+      title: 'Sem permissão para isso',
+      status: 403,
+    });
+  });
+
+  it('no erro dos serviços sem code, o tipo é o padrão do formato', () => {
+    const problem = parseProblem({
+      body: { error: { message: 'Erro interno' } },
+      status: 500,
+    });
+
+    expect(problem?.type).toBe('about:blank');
+  });
+
   it.each([
+    ['um erro de serviço sem mensagem', { error: { code: 'internal' } }],
+    ['um erro de serviço que não é objeto', { error: 'falhou' }],
     ['um objeto sem título', {}],
     ['um título vazio', { title: '  ' }],
     ['uma lista', [{ title: 'Erro' }]],

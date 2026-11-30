@@ -1,0 +1,214 @@
+'use client';
+
+import { CButton } from '@coreui/react';
+import { useState } from 'react';
+
+import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import {
+  displayNameOf,
+  type Person,
+  type WorkspaceDetails,
+  type WorkspaceMember,
+} from '@/shared/api/access-contract';
+import { EmptyState } from '@/shared/ui/states';
+import { useToast } from '@/shared/ui/toast';
+
+import { type MemberDialog, MemberDialogs } from './member-dialogs';
+import { PersonPicker } from './person-picker';
+import { RoleChecklist } from './role-checklist';
+
+export interface MembersPanelProps {
+  readonly api: AccessApi;
+  readonly workspace: WorkspaceDetails;
+  readonly canManage: boolean;
+  readonly onChanged: () => void;
+}
+
+/** Quem participa do espaço e com quais papéis; com `members:manage`, inclui, troca papéis e remove. */
+export function MembersPanel({
+  api,
+  workspace,
+  canManage,
+  onChanged,
+}: Readonly<MembersPanelProps>) {
+  const [dialog, setDialog] = useState<MemberDialog | null>(null);
+
+  return (
+    <>
+      {canManage ? (
+        <AddMember api={api} onAdded={onChanged} workspace={workspace} />
+      ) : (
+        <p className="text-body-secondary">
+          Você pode ver os membros deste espaço, mas não alterá-los.
+        </p>
+      )}
+      <MemberList
+        canManage={canManage}
+        onOpen={setDialog}
+        workspace={workspace}
+      />
+      <MemberDialogs
+        api={api}
+        dialog={dialog}
+        onChanged={onChanged}
+        onClose={() => setDialog(null)}
+        workspace={workspace}
+      />
+    </>
+  );
+}
+
+function roleNames(
+  workspace: WorkspaceDetails,
+  member: WorkspaceMember,
+): string {
+  const names: string[] = [];
+  for (const roleId of member.roles) {
+    const role = workspace.roles.find((candidate) => candidate.id === roleId);
+    names.push(role ? role.name : roleId);
+  }
+  return names.join(', ');
+}
+
+interface MemberListProps {
+  readonly workspace: WorkspaceDetails;
+  readonly canManage: boolean;
+  readonly onOpen: (dialog: MemberDialog) => void;
+}
+
+function MemberList({
+  workspace,
+  canManage,
+  onOpen,
+}: Readonly<MemberListProps>) {
+  if (workspace.members.length === 0) {
+    return <EmptyState message="Ninguém participa deste espaço ainda." />;
+  }
+  return (
+    <table className="table align-middle">
+      <caption className="visually-hidden">Membros de {workspace.name}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Pessoa</th>
+          <th scope="col">Papéis</th>
+          {canManage && <th scope="col">Ações</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {workspace.members.map((member) => (
+          <tr key={member.personId}>
+            <td>
+              <span className="d-block">{displayNameOf(member)}</span>
+              {member.name && member.email && (
+                <span className="small text-body-secondary">
+                  {member.email}
+                </span>
+              )}
+            </td>
+            <td>{roleNames(workspace, member)}</td>
+            {canManage && (
+              <td className="text-nowrap">
+                <CButton
+                  aria-label={`Trocar os papéis de ${displayNameOf(member)}`}
+                  color="secondary"
+                  onClick={() => onOpen({ kind: 'roles', member })}
+                  size="sm"
+                  variant="outline"
+                >
+                  Trocar papéis
+                </CButton>{' '}
+                <CButton
+                  aria-label={`Remover ${displayNameOf(member)}`}
+                  color="danger"
+                  onClick={() => onOpen({ kind: 'remove', member })}
+                  size="sm"
+                  variant="outline"
+                >
+                  Remover
+                </CButton>
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+interface AddMemberProps {
+  readonly api: AccessApi;
+  readonly workspace: WorkspaceDetails;
+  readonly onAdded: () => void;
+}
+
+function AddMember({ api, workspace, onAdded }: Readonly<AddMemberProps>) {
+  const toast = useToast();
+  const [person, setPerson] = useState<Person | null>(null);
+  const [roles, setRoles] = useState<ReadonlySet<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const alreadyMember = workspace.members.some(
+    (member) => member.personId === person?.id,
+  );
+
+  const add = async () => {
+    if (person === null || roles.size === 0 || saving) {
+      return;
+    }
+    setSaving(true);
+    setFailure(null);
+    const result = await api.assignMember({
+      workspaceId: workspace.id,
+      personId: person.id,
+      roles: [...roles],
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setFailure(accessErrorMessage(result.error));
+      return;
+    }
+    toast.success(
+      `${displayNameOf(person)} agora participa de ${workspace.name}.`,
+    );
+    setPerson(null);
+    setRoles(new Set());
+    onAdded();
+  };
+
+  return (
+    <section aria-label="Adicionar membro" className="border rounded p-3 mb-4">
+      <h2 className="h6">Adicionar membro</h2>
+      <PersonPicker api={api} onSelect={setPerson} selected={person} />
+      {person && (
+        <div className="mt-3">
+          {alreadyMember && (
+            <p className="small text-body-secondary">
+              {displayNameOf(person)} já participa; os papéis marcados
+              substituem os atuais.
+            </p>
+          )}
+          <RoleChecklist
+            chosen={roles}
+            legend={`Papéis de ${displayNameOf(person)}`}
+            onChange={setRoles}
+            roles={workspace.roles}
+          />
+          <CButton
+            className="mt-2"
+            color="primary"
+            disabled={saving || roles.size === 0}
+            onClick={add}
+            type="button"
+          >
+            Adicionar ao espaço
+          </CButton>
+        </div>
+      )}
+      {failure && (
+        <div className="alert alert-danger mt-2 mb-0" role="alert">
+          {failure}
+        </div>
+      )}
+    </section>
+  );
+}
