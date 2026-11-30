@@ -130,6 +130,8 @@ test.describe('menu lateral estreito', () => {
     await narrowMenu(page);
 
     await page.keyboard.press('Shift+Tab');
+    await expect(menuLink(page, 'Administração')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     const group = menuLink(page, 'Processos');
     await expect(group).toBeFocused();
     await expect.poll(() => menuWidth(page)).toBeGreaterThan(NARROW_MAX_WIDTH);
