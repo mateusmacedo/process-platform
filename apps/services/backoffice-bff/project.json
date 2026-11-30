@@ -1,0 +1,22 @@
+{
+  "name": "backoffice-bff",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": ["type:app", "stack:go", "platform:serverless", "scope:backoffice"],
+  "targets": {
+    "serve": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "command": "bash {projectRoot}/scripts/serve-local.sh"
+      }
+    },
+    "smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/smoke-local.sh"
+      }
+    }
+  }
+}

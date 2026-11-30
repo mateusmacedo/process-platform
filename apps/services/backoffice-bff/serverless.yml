@@ -1,0 +1,91 @@
+service: backoffice-bff
+
+frameworkVersion: '4'
+
+# WHY: o núcleo do Serverless v4 fala com CloudFormation e S3 pelo AWS SDK v2,
+# que ignora AWS_ENDPOINT_URL; o plugin redireciona essas chamadas ao Floci.
+plugins:
+  - serverless-localstack
+
+# WHY: dentro da Lambda do Floci, `localhost` é o próprio container; o BFF
+# alcança o provedor pelo nome que o DNS do Floci resolve, e o navegador
+# continua indo por `localhost:4566`. Fora do stage local não há troca.
+# NOTE: o endereço do access vem do contrato que ele publica no SSM, então o
+# access é implantado antes do BFF; no stage local, o endereço é montado com o
+# id da API e o nome que o DNS do Floci resolve.
+params:
+  default:
+    oidcBackchannelBaseUrl: ''
+    accessBaseUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+  local:
+    oidcBackchannelBaseUrl: http://localhost.floci.io:4566
+    accessBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+
+# WHY: sem `logRetentionInDays` o grupo de logs da função nunca expira e o
+# custo de armazenamento só cresce; prod guarda mais para investigação.
+custom:
+  localstack:
+    stages:
+      - local
+    host: http://localhost
+    edgePort: 4566
+    autostart: false
+  logRetentionInDays:
+    prod: 30
+  nxServerless:
+    language: go
+    type: http
+    goPackage: cmd/backoffice-bff
+  ssm: /playground/${sls:stage}/${aws:region}
+
+# NOTE: os parâmetros do contrato da plataforma (L1) não têm valor padrão: o
+# deploy falha se eles ainda não estiverem no SSM.
+# WHY: só o ARN do segredo vem pelo ambiente; o segredo é lido do Secrets
+# Manager na partida (ADR 0004).
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: provided.al2023
+  architecture: ${env:SLS_ARCH, 'arm64'}
+  memorySize: 256
+  timeout: 29
+  logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
+  environment:
+    LOG_LEVEL: ${ssm:${self:custom.ssm}/backoffice-bff/config/log-level, 'info'}
+    PUBLIC_BASE_URL: ${ssm:${self:custom.ssm}/backoffice/panel/base-url}
+    OIDC_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    OIDC_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
+    OIDC_CLIENT_SECRET_ARN: ${ssm:${self:custom.ssm}/backoffice/cognito-client/secret-arn}
+    OIDC_LOGOUT_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}/logout
+    OIDC_REVOCATION_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}/oauth2/revoke
+    OIDC_BACKCHANNEL_BASE_URL: ${param:oidcBackchannelBaseUrl}
+    ACCESS_BASE_URL: ${param:accessBaseUrl}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource: ${ssm:${self:custom.ssm}/backoffice/cognito-client/secret-arn}
+
+package:
+  individually: true
+
+functions:
+  handler:
+    handler: bootstrap
+    package:
+      artifact: .bin/bootstrap.zip
+    events:
+      - httpApi:
+          path: /auth/login
+          method: get
+      - httpApi:
+          path: /auth/callback
+          method: get
+      - httpApi:
+          path: /auth/session
+          method: get
+      - httpApi:
+          path: /auth/logout
+          method: post

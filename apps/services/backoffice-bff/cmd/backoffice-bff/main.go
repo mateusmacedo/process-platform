@@ -1,0 +1,87 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/aws/aws-lambda-go/lambda"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
+
+	"apps/services/backoffice-bff/internal/access"
+	"apps/services/backoffice-bff/internal/core"
+	"apps/services/backoffice-bff/internal/oidc"
+)
+
+// WHY: o mesmo router atende os dois runtimes; na Lambda, o adaptador converte
+// o payload 2.0 do HTTP API em requisição net/http.
+func main() {
+	setupLogger()
+	router, err := buildRouter(context.Background(), os.Getenv, secretsManager)
+	if err != nil {
+		slog.Error("startup_failed", "error", err)
+		os.Exit(1)
+	}
+	if runningOnLambda() {
+		lambda.Start(httpadapter.NewV2(router).ProxyWithContext)
+		return
+	}
+	serve(router)
+}
+
+// NOTE: a configuração padrão do SDK respeita AWS_ENDPOINT_URL, que aponta
+// para o Floci no ambiente local.
+func secretsManager(ctx context.Context) (secretReader, error) {
+	awsConfig, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("carregar a configuração da AWS: %w", err)
+	}
+	return secretsmanager.NewFromConfig(awsConfig), nil
+}
+
+// WHY: o provedor responde em milissegundos; o prazo curto mantém a requisição
+// do painel bem abaixo dos 29 s da função quando ele está fora do ar.
+const providerTimeout = 5 * time.Second
+
+// WHY: o access é outra função; o prazo cobre a partida a frio dele e ainda
+// fica bem abaixo dos 29 s desta. Passado o prazo, a sessão responde sem as
+// permissões.
+const accessTimeout = 10 * time.Second
+
+func buildRouter(
+	ctx context.Context,
+	getenv func(string) string,
+	newSecretReader func(context.Context) (secretReader, error),
+) (http.Handler, error) {
+	settings, err := loadConfig(getenv)
+	if err != nil {
+		return nil, fmt.Errorf("configuração inválida: %w", err)
+	}
+	reader, err := newSecretReader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	clientSecret, err := loadClientSecret(ctx, reader, settings.clientSecretARN)
+	if err != nil {
+		return nil, err
+	}
+
+	settings.oidc.ClientSecret = clientSecret
+	provider := oidc.NewProvider(settings.oidc, &http.Client{Timeout: providerTimeout})
+	protection, err := crossOriginProtection(settings.publicBaseURL)
+	if err != nil {
+		return nil, err
+	}
+	authorizations := access.NewClient(settings.accessBaseURL, &http.Client{Timeout: accessTimeout})
+	handlers := authHandlers{
+		sessions:      core.NewSessions(provider, authorizations),
+		cookies:       cookies{secure: settings.secureCookies},
+		publicBaseURL: settings.publicBaseURL,
+	}
+	return newRouter(handlers, protection), nil
+}
