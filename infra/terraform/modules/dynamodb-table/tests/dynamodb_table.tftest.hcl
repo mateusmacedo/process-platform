@@ -1,0 +1,83 @@
+mock_provider "aws" {}
+
+variables {
+  name = "playground-test-access"
+}
+
+run "protected_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_dynamodb_table.this.deletion_protection_enabled
+    error_message = "A tabela nasce protegida contra exclusão."
+  }
+
+  assert {
+    condition     = aws_dynamodb_table.this.point_in_time_recovery[0].enabled
+    error_message = "A recuperação a um ponto no tempo fica ligada."
+  }
+
+  assert {
+    condition     = aws_dynamodb_table.this.server_side_encryption[0].enabled
+    error_message = "A tabela é cifrada em repouso."
+  }
+
+  assert {
+    condition     = aws_dynamodb_table.this.billing_mode == "PAY_PER_REQUEST"
+    error_message = "A cobrança é sob demanda."
+  }
+
+  assert {
+    condition     = aws_dynamodb_table.this.hash_key == "pk" && aws_dynamodb_table.this.range_key == "sk"
+    error_message = "A chave padrão é pk e sk."
+  }
+}
+
+run "without_indexes_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_dynamodb_table.this.global_secondary_index) == 0
+    error_message = "Sem índice declarado, a tabela não ganha índice."
+  }
+}
+
+run "global_secondary_index" {
+  command = apply
+
+  variables {
+    global_secondary_indexes = [
+      { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
+      { name = "by_sk", hash_key = "sk", range_key = "pk" },
+    ]
+  }
+
+  assert {
+    condition     = length(aws_dynamodb_table.this.global_secondary_index) == 2
+    error_message = "Cada índice declarado vira um índice da tabela."
+  }
+
+  assert {
+    condition     = alltrue([for index in aws_dynamodb_table.this.global_secondary_index : index.projection_type == "ALL"])
+    error_message = "O índice projeta todos os atributos."
+  }
+
+  assert {
+    condition     = toset([for attribute in aws_dynamodb_table.this.attribute : attribute.name]) == toset(["pk", "sk", "gsi1pk", "gsi1sk"])
+    error_message = "Cada chave é declarada uma vez, mesmo quando o índice reusa a chave da tabela."
+  }
+}
+
+run "disposable_environment" {
+  command = plan
+
+  variables {
+    deletion_protection    = false
+    point_in_time_recovery = false
+  }
+
+  assert {
+    condition     = !aws_dynamodb_table.this.deletion_protection_enabled
+    error_message = "O ambiente descartável pode apagar a tabela."
+  }
+}

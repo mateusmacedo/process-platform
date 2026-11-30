@@ -1,0 +1,40 @@
+locals {
+  name = "playground-local"
+
+  tags = {
+    app        = "playground"
+    stage      = "local"
+    layer      = "data"
+    managed-by = "terraform"
+  }
+}
+
+# Dados do serviço access (ADR 0021): pessoas, vínculos com o provedor de
+# identidade, workspaces, membros e papéis, numa tabela só. O índice `gsi1`
+# lista todos os workspaces e os workspaces de cada pessoa.
+#
+# NOTE: o Floci é descartável; o destroy local precisa levar a tabela junto, por
+# isso a proteção contra exclusão fica desligada aqui.
+module "access_table" {
+  source = "../../../modules/dynamodb-table"
+
+  name                = "${local.name}-access"
+  deletion_protection = false
+  global_secondary_indexes = [
+    { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
+  ]
+}
+
+# NOTE: o contrato da camada de dados (L2); os serviços leem só daqui (ADR 0004).
+module "contract" {
+  source = "../../../modules/ssm-contract"
+
+  stage  = "local"
+  region = var.region
+  layer  = "L2"
+
+  parameters = {
+    "access/table/name" = module.access_table.name
+    "access/table/arn"  = module.access_table.arn
+  }
+}

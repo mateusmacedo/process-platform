@@ -76,6 +76,8 @@
         "commands": [
           "pnpm nx run infra-local:up",
           "pnpm nx run infra-local-platform:apply",
+          "pnpm nx run infra-local-platform:smoke",
+          "pnpm nx run infra-local-data:apply",
           "pnpm nx run infra-local-services:apply",
           "pnpm nx run infra-local-services:smoke"
         ]
@@ -89,6 +91,7 @@
         "parallel": false,
         "commands": [
           "pnpm nx run infra-local-services:destroy",
+          "pnpm nx run infra-local-data:destroy",
           "pnpm nx run infra-local-platform:destroy"
         ]
       }
