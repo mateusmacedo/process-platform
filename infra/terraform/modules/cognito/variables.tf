@@ -1,0 +1,78 @@
+variable "name" {
+  description = "Nome do user pool."
+  type        = string
+}
+
+variable "self_signup_enabled" {
+  description = "Permite que a pessoa crie a própria conta (SignUp). Desligado, só um administrador cria usuários."
+  type        = bool
+  default     = false
+}
+
+variable "deletion_protection" {
+  description = "Impede apagar o user pool. Desligar só faz sentido em ambiente descartável, como o local."
+  type        = bool
+  default     = true
+}
+
+variable "password_minimum_length" {
+  description = "Tamanho mínimo da senha. A política exige também minúscula, maiúscula e número."
+  type        = number
+  default     = 12
+
+  validation {
+    condition     = var.password_minimum_length >= 12
+    error_message = "A senha precisa de pelo menos 12 caracteres."
+  }
+}
+
+variable "issuer_base_url" {
+  description = "Base do emissor dos tokens. Sem valor, vale o emissor da AWS (https://<endpoint do pool>); no Floci, o endpoint dele."
+  type        = string
+  default     = null
+}
+
+variable "clients" {
+  description = "App clients confidenciais (com segredo), por nome, com as URLs do fluxo OAuth."
+  type = map(object({
+    callback_urls = list(string)
+    logout_urls   = list(string)
+  }))
+}
+
+variable "access_token_validity_minutes" {
+  description = "Validade do access token e do ID token, em minutos."
+  type        = number
+  default     = 60
+
+  validation {
+    condition     = var.access_token_validity_minutes >= 5 && var.access_token_validity_minutes <= 1440
+    error_message = "Use de 5 a 1440 minutos."
+  }
+}
+
+variable "refresh_token_validity_days" {
+  description = "Validade do refresh token, em dias."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.refresh_token_validity_days >= 1 && var.refresh_token_validity_days <= 3650
+    error_message = "Use de 1 a 3650 dias."
+  }
+}
+
+variable "groups" {
+  description = "Grupos do pool por nome. A precedência menor vence quando a pessoa está em mais de um."
+  type = map(object({
+    description = string
+    precedence  = number
+  }))
+  default = {}
+}
+
+variable "tags" {
+  description = "Tags adicionais."
+  type        = map(string)
+  default     = {}
+}

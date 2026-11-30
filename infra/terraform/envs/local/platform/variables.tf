@@ -15,6 +15,12 @@ variable "region" {
   default     = "us-east-1"
 }
 
+variable "backoffice_url" {
+  description = "Endereço do painel, base das URLs de retorno do login."
+  type        = string
+  default     = "http://localhost:3000"
+}
+
 variable "vpc_cidr" {
   description = "CIDR da VPC."
   type        = string

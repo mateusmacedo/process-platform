@@ -13,6 +13,7 @@
       "{workspaceRoot}/infra/terraform/modules/ecr/*.tf",
       "{workspaceRoot}/infra/terraform/modules/alb/*.tf",
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/cognito/*.tf",
       { "runtime": "terraform version -json" }
     ],
     "terraformModuleTests": [
@@ -28,6 +29,9 @@
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/tests/*.tftest.hcl",
+      "{workspaceRoot}/infra/terraform/modules/cognito/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/cognito/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/cognito/tests/*.tftest.hcl",
       { "runtime": "terraform version -json" }
     ]
   },
@@ -49,7 +53,7 @@
       "inputs": ["terraform"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "terraform fmt -check -recursive . ../../../modules/network ../../../modules/ecr ../../../modules/alb ../../../modules/ssm-contract"
+        "command": "terraform fmt -check -recursive . ../../../modules/network ../../../modules/ecr ../../../modules/alb ../../../modules/ssm-contract ../../../modules/cognito"
       }
     },
     "validate": {
@@ -88,7 +92,7 @@
       "inputs": ["terraformModuleTests"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "for m in network ecr alb ssm-contract; do export TF_DATA_DIR=../../../../tmp/terraform/infra-local-platform-$m; terraform -chdir=../../../modules/$m init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/$m test || exit 1; done"
+        "command": "for m in network ecr alb ssm-contract cognito; do export TF_DATA_DIR=../../../../tmp/terraform/infra-local-platform-$m; terraform -chdir=../../../modules/$m init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/$m test || exit 1; done"
       }
     },
     "plan": {
@@ -113,6 +117,13 @@
           "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-platform"
         },
         "command": "terraform apply -input=false -auto-approve"
+      }
+    },
+    "smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash infra/terraform/scripts/cognito-smoke.sh"
       }
     },
     "destroy": {

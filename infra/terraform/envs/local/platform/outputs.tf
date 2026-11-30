@@ -18,6 +18,16 @@ output "ecr_repositories" {
   value       = module.ecr.repositories
 }
 
+output "cognito_user_pool_id" {
+  description = "ID do user pool do Cognito."
+  value       = module.identity.user_pool_id
+}
+
+output "cognito_issuer" {
+  description = "Emissor dos tokens do Cognito."
+  value       = module.identity.issuer
+}
+
 output "eks_cluster_name" {
   description = "Nome do cluster EKS, quando o estágio 3 está ligado."
   value       = try(aws_eks_cluster.this[0].name, null)

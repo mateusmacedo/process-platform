@@ -1,0 +1,114 @@
+mock_provider "aws" {
+  mock_resource "aws_cognito_user_pool" {
+    defaults = {
+      id       = "us-east-1_example"
+      endpoint = "cognito-idp.us-east-1.amazonaws.com/us-east-1_example"
+    }
+  }
+}
+
+variables {
+  name = "playground-test"
+  clients = {
+    backoffice = {
+      callback_urls = ["https://painel.example.com/auth/callback"]
+      logout_urls   = ["https://painel.example.com/entrar"]
+    }
+  }
+  groups = {
+    platform-admins = { description = "Administradores", precedence = 1 }
+  }
+}
+
+run "secure_defaults" {
+  command = plan
+
+  assert {
+    condition     = aws_cognito_user_pool.this.deletion_protection == "ACTIVE"
+    error_message = "O pool nasce protegido contra exclusão."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool.this.admin_create_user_config[0].allow_admin_create_user_only
+    error_message = "Sem pedido explícito, só um administrador cria usuários."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool.this.password_policy[0].minimum_length == 12
+    error_message = "A senha exige 12 caracteres por padrão."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.this["backoffice"].generate_secret
+    error_message = "O app client é confidencial: o segredo fica no servidor."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.this["backoffice"].explicit_auth_flows == toset(["ALLOW_REFRESH_TOKEN_AUTH"])
+    error_message = "Nenhum fluxo de senha por API: o login é o de código com PKCE."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.this["backoffice"].prevent_user_existence_errors == "ENABLED"
+    error_message = "O login não revela se o e-mail existe."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.this["backoffice"].enable_token_revocation
+    error_message = "O refresh token pode ser revogado no sair."
+  }
+
+  assert {
+    condition     = aws_cognito_user_group.this["platform-admins"].precedence == 1
+    error_message = "O grupo leva a precedência pedida."
+  }
+}
+
+run "aws_issuer" {
+  command = apply
+
+  assert {
+    condition     = output.issuer == "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_example"
+    error_message = "Sem base, o emissor é o da AWS, com https."
+  }
+
+  assert {
+    condition     = output.jwks_uri == "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_example/.well-known/jwks.json"
+    error_message = "O JWKS fica sob o emissor."
+  }
+}
+
+run "local_issuer" {
+  command = apply
+
+  variables {
+    issuer_base_url     = "http://localhost:4566/"
+    self_signup_enabled = true
+    deletion_protection = false
+  }
+
+  assert {
+    condition     = output.issuer == "http://localhost:4566/us-east-1_example"
+    error_message = "No Floci, o emissor é o endpoint dele seguido do ID do pool."
+  }
+
+  assert {
+    condition     = !aws_cognito_user_pool.this.admin_create_user_config[0].allow_admin_create_user_only
+    error_message = "Com o cadastro ligado, a pessoa cria a própria conta."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool.this.deletion_protection == "INACTIVE"
+    error_message = "O ambiente descartável pode apagar o pool."
+  }
+}
+
+run "short_password_rejected" {
+  command = plan
+
+  variables {
+    password_minimum_length = 8
+  }
+
+  expect_failures = [var.password_minimum_length]
+}

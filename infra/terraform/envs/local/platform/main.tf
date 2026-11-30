@@ -71,6 +71,8 @@ resource "aws_ecs_cluster" "this" {
 }
 
 # NOTE: o contrato da plataforma (L1); o env services lê só daqui (ADR 0004).
+# O `oauth-base-url` é a base dos endereços de sair e de revogar: no Floci é o
+# próprio endpoint; numa conta real vem do domínio do user pool.
 module "contract" {
   source = "../../../modules/ssm-contract"
 
@@ -80,17 +82,25 @@ module "contract" {
 
   parameters = merge(
     {
-      "platform/vpc/id"                     = module.network.vpc_id
-      "platform/vpc/cidr"                   = module.network.vpc_cidr_block
-      "platform/public-subnets/ids"         = join(",", module.network.public_subnet_ids)
-      "platform/alb/arn"                    = module.alb.arn
-      "platform/alb/dns-name"               = module.alb.dns_name
-      "platform/alb/https-listener-arn"     = module.alb.https_listener_arn
-      "platform/alb/https-listener-port"    = tostring(module.alb.https_listener_port)
-      "platform/alb-security-group/id"      = module.network.alb_security_group_id
-      "platform/services-security-group/id" = module.network.services_security_group_id
-      "platform/ecs-cluster/name"           = aws_ecs_cluster.this.name
-      "platform/ecs-cluster/arn"            = aws_ecs_cluster.this.arn
+      "platform/vpc/id"                           = module.network.vpc_id
+      "platform/vpc/cidr"                         = module.network.vpc_cidr_block
+      "platform/public-subnets/ids"               = join(",", module.network.public_subnet_ids)
+      "platform/alb/arn"                          = module.alb.arn
+      "platform/alb/dns-name"                     = module.alb.dns_name
+      "platform/alb/https-listener-arn"           = module.alb.https_listener_arn
+      "platform/alb/https-listener-port"          = tostring(module.alb.https_listener_port)
+      "platform/alb-security-group/id"            = module.network.alb_security_group_id
+      "platform/services-security-group/id"       = module.network.services_security_group_id
+      "platform/ecs-cluster/name"                 = aws_ecs_cluster.this.name
+      "platform/ecs-cluster/arn"                  = aws_ecs_cluster.this.arn
+      "platform/cognito-user-pool/id"             = module.identity.user_pool_id
+      "platform/cognito-user-pool/arn"            = module.identity.user_pool_arn
+      "platform/cognito-user-pool/issuer"         = module.identity.issuer
+      "platform/cognito-user-pool/jwks-uri"       = module.identity.jwks_uri
+      "platform/cognito-user-pool/oauth-base-url" = "${var.endpoint}/cognito-idp"
+      "backoffice/panel/base-url"                 = var.backoffice_url
+      "backoffice/cognito-client/id"              = module.identity.client_ids["backoffice"]
+      "backoffice/cognito-client/secret-arn"      = aws_secretsmanager_secret.backoffice_cognito_client.arn
     },
     merge([
       for svc in var.container_services : {
