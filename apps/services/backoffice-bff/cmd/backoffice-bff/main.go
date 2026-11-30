@@ -77,11 +77,14 @@ func buildRouter(
 	if err != nil {
 		return nil, err
 	}
-	authorizations := access.NewClient(settings.accessBaseURL, &http.Client{Timeout: accessTimeout})
+	accessClient := access.NewClient(settings.accessBaseURL, &http.Client{Timeout: accessTimeout})
+	sessions := core.NewSessions(provider, accessClient)
+	sessionCookies := cookies{secure: settings.secureCookies}
 	handlers := authHandlers{
-		sessions:      core.NewSessions(provider, authorizations),
-		cookies:       cookies{secure: settings.secureCookies},
+		sessions:      sessions,
+		cookies:       sessionCookies,
 		publicBaseURL: settings.publicBaseURL,
 	}
-	return newRouter(handlers, protection), nil
+	accessRoutes := accessHandlers{sessions: sessions, cookies: sessionCookies, relay: accessClient}
+	return newRouter(handlers, accessRoutes, protection), nil
 }

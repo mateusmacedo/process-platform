@@ -11,6 +11,23 @@ BFF (backend for frontend) do painel, em Go, no runtime `provided.al2023`. Cuida
 | `GET /auth/session`  | Devolve `{ "user": { "displayName", "email" }, "platformAdmin", "workspaces" }`, ou `401` com `unauthenticated`. Com o provedor de identidade ou o `access` fora do ar, `502` com `identity_unavailable` ou `authorization_unavailable`. Renova os tokens quando o ID token ou o access token venceu. |
 | `POST /auth/logout`  | Revoga o refresh token, apaga os cookies e devolve `{ "logoutUrl" }`, o endereço de sair do provedor. Requisição vinda de outro site é recusada.                                                                                                                                                      |
 | `GET /health`        | `204`, para o health check.                                                                                                                                                                                                                                                                           |
+| `/access/*`          | Tradução para o [`access`](../access/README.md), com o `Bearer` de quem está logado (seção abaixo).                                                                                                                                                                                                   |
+
+### Tradução para o access
+
+O painel administra espaços de trabalho, papéis e membros chamando o `access` pelo BFF, em `/access/<caminho do access>`. Só passam as rotas da lista, e o BFF não é um proxy aberto:
+
+| Rota do BFF                                                 | Rota do `access`                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------- |
+| `GET /access/permissions`                                   | `GET /permissions` (catálogo)                        |
+| `GET /access/people?query=`                                 | `GET /people?query=` (busca de pessoas)              |
+| `GET` e `POST /access/workspaces`                           | `GET` e `POST /workspaces`                           |
+| `GET /access/workspaces/{id}`                               | `GET /workspaces/{id}`                               |
+| `POST /access/workspaces/{id}/roles`                        | `POST /workspaces/{id}/roles`                        |
+| `PUT /access/workspaces/{id}/roles/{roleId}`                | `PUT /workspaces/{id}/roles/{roleId}`                |
+| `PUT` e `DELETE /access/workspaces/{id}/members/{personId}` | `PUT` e `DELETE /workspaces/{id}/members/{personId}` |
+
+A resposta volta como veio, com o status e o `code` de erro do `access`, que é quem decide a permissão. Se o `access` recusa o token (`401`), o BFF renova a sessão uma única vez e repete a chamada; sem sessão, responde `401` com `unauthenticated` e apaga os cookies. Com o `access` fora do ar, `502` com `access_unavailable`, e o detalhe vai para o log (`access_relay_failed`). Corpo acima de 64 KiB é recusado com `413`. Escrita vinda de outro site é recusada pela mesma proteção de CSRF.
 
 A proteção contra requisição forjada por outro site (CSRF) é a `http.CrossOriginProtection` da biblioteca padrão do Go, com a origem do painel declarada como confiável.
 
@@ -20,8 +37,8 @@ O painel alcança essas rotas pela **própria origem** (rewrite no ambiente loca
 
 ## Estrutura
 
-- `internal/core/`: a sessão (`Sessions`) e as portas `IdentityProvider` e `Authorizations`. Sem `net/http`, sem ambiente e sem tipo de provedor.
-- `internal/access/`: o adaptador da porta `Authorizations`, com o `net/http` da biblioteca padrão: chama `GET /me` e `GET /workspaces` do `access` em paralelo, com o `Bearer` da pessoa e prazo de 10 s cada; a falha de uma cancela a outra.
+- `internal/core/`: a sessão (`Sessions`), com a renovação do access token antes de repetir uma chamada recusada (`WithAccessToken`), e as portas `IdentityProvider` e `Authorizations`. Sem `net/http`, sem ambiente e sem tipo de provedor.
+- `internal/access/`: o adaptador do `access`, com o `net/http` da biblioteca padrão: a porta `Authorizations` chama `GET /me` e `GET /workspaces` em paralelo, com o `Bearer` da pessoa e prazo de 10 s cada (a falha de uma cancela a outra), e o `Relay` leva as chamadas de `/access/*`.
 - `internal/oidc/`: o adaptador do provedor, sobre duas bibliotecas: `golang.org/x/oauth2` (fluxo de código com PKCE, troca e renovação) e `github.com/coreos/go-oidc` (descoberta pelo `/.well-known/openid-configuration` e verificação do ID token). O código próprio é só o que elas não cobrem: revogar o refresh token, montar o endereço de sair e levar as chamadas do servidor por outra origem no Floci.
 - `cmd/backoffice-bff/`: configuração, cookies, rotas e a partida nos dois runtimes (Lambda e HTTP).
 

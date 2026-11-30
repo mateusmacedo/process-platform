@@ -90,12 +90,13 @@ func newAuthorizedRouter(provider core.IdentityProvider, authorizations core.Aut
 	if err != nil {
 		panic(err)
 	}
+	sessions := core.NewSessions(provider, authorizations)
 	handlers := authHandlers{
-		sessions:      core.NewSessions(provider, authorizations),
+		sessions:      sessions,
 		cookies:       cookies{secure: false},
 		publicBaseURL: panelURL,
 	}
-	return newRouter(handlers, protection)
+	return newRouter(handlers, accessHandlers{sessions: sessions, relay: &stubRelay{}}, protection)
 }
 
 func respond(t *testing.T, provider core.IdentityProvider, request *http.Request) *http.Response {
