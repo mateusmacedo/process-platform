@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { boxOf } from './support/box';
+import { test } from './support/session-test';
 import {
   menuLink,
   openByMenu,

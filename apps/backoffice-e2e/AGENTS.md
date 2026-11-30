@@ -7,6 +7,13 @@ Testes ponta a ponta do painel (`apps/backoffice`) com Playwright. As convençõ
 - O `webServer` sobe o painel: localmente, o `next dev` direto em `apps/backoffice`, em `http://127.0.0.1:3000` (por isso o `allowedDevOrigins`, [ADR 0006](../../docs/adr/0006-next-16-4-6-e-allowed-dev-origins.md)); no CI, `backoffice:start`. Localmente o Nx fica de fora porque o `nx run` abre o painel num grupo de processos próprio, que o Playwright não encerra, e a porta 3000 ficava ocupada depois da rodada.
 - Rode pelo Nx: `pnpm nx e2e backoffice-e2e`.
 
+## Sessão
+
+O painel não abre sem login (rule `login-required` da raiz), e o e2e não sobe o BFF nem o Floci.
+
+- **OBRIGATÓRIO**: todo spec importa o `test` de `src/support/session-test.ts` ou de `src/support/mock-test.ts` (que estende o primeiro), nunca o do `@playwright/test`. A fixture automática responde `/auth/session` no navegador com a pessoa de `SIGNED_IN_ADMIN`, que administra a plataforma.
+- Outra pessoa, ou ninguém logado: `signIn(corpo)` ou `signIn(null)` antes do `goto`. As rotas `/access/*` do BFF que uma tela usa são simuladas no próprio spec, com `page.route`.
+
 ## API e mock
 
 O painel do e2e lê e grava na API, servida pelo mock de [`apps/backoffice-mock`](../backoffice-mock/README.md) ([guia](../../docs/guides/backoffice-api.md), com exemplo de spec).

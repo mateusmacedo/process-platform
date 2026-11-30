@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 
+import { test } from './support/session-test';
 import { openThemeMenu } from './theme-menu';
 
 test.describe('shell do painel', () => {

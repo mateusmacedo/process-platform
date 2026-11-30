@@ -1,8 +1,7 @@
-import { test as base } from '@playwright/test';
-
 import { MOCK_ADDRESS } from './mock-address';
 import { createScenarioSwitch, type ScenarioSwitch } from './mock-scenario';
 import { createMockServer, type MockServer } from './mock-server';
+import { test as base } from './session-test';
 
 export interface MockFixtures {
   /** O mock, já de volta à base do e2e quando o teste começa. */
