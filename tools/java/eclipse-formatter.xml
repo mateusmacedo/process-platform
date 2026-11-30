@@ -16,5 +16,7 @@
     <setting id="org.eclipse.jdt.core.formatter.join_lines_in_comments" value="false"/>
     <!-- WHY: preserva as quebras escolhidas pelo autor em vez de juntar tudo até a largura. -->
     <setting id="org.eclipse.jdt.core.formatter.join_wrapped_lines" value="false"/>
+    <!-- WHY: uma constante de enum por linha; sem isto, constantes com argumento são quebradas em escada. -->
+    <setting id="org.eclipse.jdt.core.formatter.alignment_for_enum_constants" value="49"/>
   </profile>
 </profiles>

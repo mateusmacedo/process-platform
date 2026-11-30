@@ -9,6 +9,11 @@
       "factory": "./src/generators/service-go/generator",
       "schema": "./src/generators/service-go/schema.json",
       "description": "Cria um serviço serverless em Go."
+    },
+    "service-java": {
+      "factory": "./src/generators/service-java/generator",
+      "schema": "./src/generators/service-java/schema.json",
+      "description": "Cria um serviço serverless em Java com Quarkus."
     }
   }
 }

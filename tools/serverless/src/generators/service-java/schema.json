@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "ServiceJava",
+  "title": "Serviço serverless em Java (Quarkus)",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nome do serviço em kebab-case; vira o nome do projeto Nx, do projeto Gradle e o `service` do serverless.yml.",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      },
+      "x-prompt": "Qual o nome do serviço?"
+    },
+    "type": {
+      "type": "string",
+      "description": "Gatilho do serviço. Em Java só existe o modelo http.",
+      "enum": ["http"],
+      "default": "http"
+    },
+    "directory": {
+      "type": "string",
+      "description": "Diretório do serviço (padrão: apps/services/<name>)."
+    },
+    "domain": {
+      "type": "string",
+      "description": "Domínio de negócio; gera a tag Nx scope:<domain>."
+    },
+    "tags": {
+      "type": "string",
+      "description": "Tags Nx extras, separadas por vírgula."
+    },
+    "basePackage": {
+      "type": "string",
+      "description": "Pacote Java base; o serviço fica em <basePackage>.<nome sem hífens>.",
+      "default": "dev.playground",
+      "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)*$"
+    },
+    "memorySize": {
+      "type": "integer",
+      "description": "Memória da Lambda em MB.",
+      "minimum": 128,
+      "maximum": 10240,
+      "default": 256
+    },
+    "timeout": {
+      "type": "integer",
+      "description": "Timeout da Lambda em segundos (o HTTP API corta em 30 s).",
+      "minimum": 1,
+      "maximum": 900,
+      "default": 29
+    },
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Não formata os arquivos gerados.",
+      "default": false
+    },
+    "skipPackageJson": {
+      "type": "boolean",
+      "description": "Não adiciona `serverless` e `serverless-localstack` ao package.json da raiz.",
+      "default": false
+    },
+    "skipGradle": {
+      "type": "boolean",
+      "description": "Não roda o Gradle depois de gerar os arquivos (Spotless e gravação dos locks de dependências).",
+      "default": false
+    }
+  },
+  "required": ["name"]
+}

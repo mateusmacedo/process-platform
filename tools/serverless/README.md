@@ -4,7 +4,7 @@
 
 Plugin Nx local que infere targets para serviços do Serverless Framework v4 a
 partir de cada `serverless.yml` do workspace, com executors de validação e de
-build Go e generators de serviços TypeScript e Go.
+build Go e generators de serviços TypeScript, Go e Java (Quarkus).
 
 ## Registro
 
@@ -28,7 +28,8 @@ o pacote instalado, o comando cai para o `serverless` do PATH.
 
 Os executors e generators são referenciados do mesmo jeito:
 `./tools/serverless:validate`, `./tools/serverless:go-build`,
-`./tools/serverless:service-ts` e `./tools/serverless:service-go`.
+`./tools/serverless:service-ts`, `./tools/serverless:service-go` e
+`./tools/serverless:service-java`.
 
 ## Opções
 
@@ -146,9 +147,11 @@ bit de execução, então o artefato é reprodutível.
 ```bash
 pnpm nx g ./tools/serverless:service-ts orders-api --type=http
 pnpm nx g ./tools/serverless:service-go payments --type=sqs --architecture=arm64
+pnpm nx g ./tools/serverless:service-java access
 ```
 
-Tipos: `http` (HTTP API), `sqs` (fila com DLQ) e `scheduled` (EventBridge). Os
+Tipos: `http` (HTTP API), `sqs` (fila com DLQ) e `scheduled` (EventBridge); o
+`service-java` só tem o `http`. Os
 serviços vão para `apps/services/<nome>`, com `frameworkVersion: '4'`,
 `stage: ${opt:stage, 'local'}` e parâmetros em
 `${ssm:/playground/<stage>/<região>/<serviço>/<recurso>/<atributo>, <padrão>}`.
@@ -163,11 +166,17 @@ Lambda e, no futuro, para container:
   `cmd/<nome>/`. Com `AWS_LAMBDA_RUNTIME_API` definida, ele chama
   `lambda.Start`; sem ela, sobe `net/http` na porta `PORT` (padrão `8080`),
   com health check em `GET /health`.
-- Nas duas linguagens, os entrypoints logam em JSON no stdout, com o nível de
-  `LOG_LEVEL`, e o núcleo não loga. No
-  tipo `http`, o mesmo router atende a Lambda pelo `aws-lambda-go-api-proxy`.
-  O manifesto declara `custom.nxServerless.goPackage: cmd/<nome>`, que o
-  `build` compila; sem a chave, o plugin usa o único `cmd/*/main.go` ou a raiz.
+  No tipo `http`, o mesmo router atende a Lambda pelo
+  `aws-lambda-go-api-proxy`. O manifesto declara
+  `custom.nxServerless.goPackage: cmd/<nome>`, que o `build` compila; sem a
+  chave, o plugin usa o único `cmd/*/main.go` ou a raiz.
+- Java: o caso de uso fica em `core/`, um projeto Gradle em Java puro
+  (`<nome>-core`), e a aplicação Quarkus em `src/`. O runtime é escolhido no
+  build, com `-Pruntime=lambda` (padrão) ou `-Pruntime=container`. O gerador
+  inclui os dois projetos no `settings.gradle` da raiz e cria o `project.json`
+  de cada um.
+- Nas três linguagens, os entrypoints logam em JSON no stdout, com o nível de
+  `LOG_LEVEL`, e o núcleo não loga.
 
 Targets de deploy para ECS, EKS ou EC2 ainda não existem.
 
@@ -188,6 +197,15 @@ Sem `--skipPackageJson`, os generators adicionam `serverless`,
 `serverless-localstack` e, em TypeScript, `@types/aws-lambda` ao `package.json`
 da raiz. O generator Go roda `go mod tidy` ao final, salvo com
 `--skipGoModTidy`.
+
+O generator Java roda o Gradle ao final, pelo wrapper da raiz e em três
+execuções: `spotlessApply` da aplicação e do núcleo, `resolveAndLockAll
+--write-locks` dos dois e o mesmo com `-Pruntime=container`, que grava o
+`gradle-container.lockfile`. `--skipGradle` desliga as três; se uma falhar, o
+gerador avisa qual comando rodar à mão e o serviço continua gerado. O pacote
+Java é `<basePackage>.<nome sem hífens>` (`--basePackage`, padrão
+`dev.playground`), e um nome que vira palavra reservada do Java é recusado.
+O gerador não cria `Dockerfile` nem os targets `docker:*`.
 
 ## Chamando a HTTP API no Floci
 
@@ -220,14 +238,11 @@ de `nx reset`.
   passo seguinte é trocar o comando por `golangci-lint run` com um
   `.golangci.yml` na raiz, o que exige instalar a ferramenta no ambiente local
   e no CI.
-- **Generator `service-java`**: ainda não existe; os serviços Java partem do
-  `example-quarkus`. A proposta é `service-java <nome> --type=http` gerar o
-  app Quarkus e o `core` aninhado, incluir os dois no `settings.gradle` da raiz
-  e criar o `serverless.yml` com `params` de runtime (`java21` no `local`,
-  `provided.al2023` nos demais stages). Depende de fixar com o dono do
-  `example-quarkus` as convenções do template (catálogo de versões, Spotless,
-  layout app + core e configuração do nativo) e de uma geração real
-  coordenada, porque ela altera o `settings.gradle` e roda o Gradle.
+- **Tipos `sqs` e `scheduled` no `service-java`**: hoje ele só gera o `http`,
+  porque não há modelo Java desses gatilhos no repositório. O primeiro serviço
+  Java de fila ou agendado define o modelo, que então vira template.
+- **Imagem de container no `service-java`**: o `Dockerfile` e os targets
+  `docker:*` ainda são copiados do `example-quarkus`.
 
 ## Testes
 

@@ -1,0 +1,48 @@
+# <%= serviceName %>
+
+Serviço serverless em Java 21 com Quarkus, <%= typeDescription %>. O build é o Gradle multi-projeto da raiz do repositório, sempre pelo wrapper `./gradlew`.
+
+## Estrutura
+
+São dois projetos Gradle, que viram dois projetos do Nx:
+
+- `<%= coreProject %>` (`core/`): o domínio e os casos de uso em Java puro, sem Quarkus no classpath. O compilador barra qualquer import do runtime.
+- `<%= serviceName %>` (`src/`): a aplicação Quarkus. O recurso JAX-RS traduz a requisição e chama o caso de uso; `UseCases` entrega os casos de uso do núcleo ao CDI.
+
+Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.
+
+## Adapter de runtime
+
+O runtime é escolhido no build, com `-Pruntime=`:
+
+| Valor             | Artefato                            |
+| ----------------- | ----------------------------------- |
+| `lambda` (padrão) | `build/function.zip`                |
+| `container`       | `build/quarkus-app/quarkus-run.jar` |
+
+```bash
+./gradlew :<%= serviceName %>:quarkusBuild -Pruntime=container
+PORT=8080 java -jar <%= projectRoot %>/build/quarkus-app/quarkus-run.jar
+curl -i localhost:8080/health
+curl localhost:8080/<%= serviceName %>
+```
+
+## Comandos
+
+```bash
+pnpm nx run-many -t test -p <%= serviceName %> <%= coreProject %>
+pnpm nx run-many -t spotlessCheck -p <%= serviceName %> <%= coreProject %>
+pnpm nx build <%= serviceName %>     # zip JVM, para o Floci
+pnpm nx deploy <%= serviceName %>    # deploy no Floci
+```
+
+O `build` usa a configuration `floci` (JVM, `java21`) por padrão e o build nativo nos stages `dev`, `homolog` e `prod`.
+
+## Dependências
+
+Cada projeto tem o próprio lock (`gradle.lockfile`), e o modo container tem o `gradle-container.lockfile`. Depois de mudar uma dependência:
+
+```bash
+./gradlew :<%= serviceName %>:resolveAndLockAll :<%= coreProject %>:resolveAndLockAll --write-locks
+./gradlew -Pruntime=container :<%= serviceName %>:resolveAndLockAll --write-locks
+```

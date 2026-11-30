@@ -1,0 +1,13 @@
+package <%= javaPackage %>.core;
+
+import java.util.Objects;
+
+/** Monta a saudação do serviço para o caminho recebido. */
+public final class SayHello {
+
+  static final String MESSAGE = "Olá de <%= serviceName %>";
+
+  public HelloResponse execute(String path) {
+    return new HelloResponse(MESSAGE, Objects.requireNonNull(path, "path"));
+  }
+}

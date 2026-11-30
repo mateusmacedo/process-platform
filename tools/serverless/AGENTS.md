@@ -1,6 +1,6 @@
 # nx-serverless (tools/serverless): instruções para agentes
 
-Plugin local do Nx que infere os targets dos serviços a partir do `serverless.yml` (TypeScript, Go e Java com Gradle) e traz os executors (`validate`, `go-build`) e os generators (`service-ts`, `service-go`). Registro, opções, targets, configurations, executors e generators: [`README.md`](./README.md).
+Plugin local do Nx que infere os targets dos serviços a partir do `serverless.yml` (TypeScript, Go e Java com Gradle) e traz os executors (`validate`, `go-build`) e os generators (`service-ts`, `service-go`, `service-java`). Registro, opções, targets, configurations, executors e generators: [`README.md`](./README.md).
 
 - O plugin é um pacote do workspace pnpm (`@org/nx-serverless`, pelo `tools/*` do `pnpm-workspace.yaml`), mas o Nx o carrega pelo caminho relativo: ele entra no `nx.json` como `./tools/serverless`, e executors e generators são referenciados do mesmo jeito (`./tools/serverless:validate`).
 - A inferência depende de `custom.nxServerless` no `serverless.yml` de cada serviço. Mudar o formato dessa chave, os nomes dos targets ou as configurations afeta todos os serviços: rode o agente `change-impact-analysis` antes.
