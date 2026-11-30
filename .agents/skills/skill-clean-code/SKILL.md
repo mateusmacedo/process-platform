@@ -1,7 +1,7 @@
 ---
 name: skill-clean-code
 description: >-
-  Código limpo no playground, só o que não é óbvio: nomes, funções pequenas, early return, `unknown` em vez de `any`, comentário apenas do porquê com os marcadores `WHY:` e `NOTE:`, code smells e refatoração segura, em TypeScript (`apps/services`, `apps/backoffice`, `tools/serverless`) e Go. Use ao refatorar, revisar legibilidade, escolher nomes ou decidir se um comentário deve existir. NÃO usar para as convenções de ferramenta e estrutura do repositório (use skill-code-standards) nem para estrutura de camadas (use skill-architecture-patterns).
+  Código limpo no playground, só o que não é óbvio: nomes, funções pequenas, early return, `unknown` em vez de `any`, comentário apenas do porquê, acima da declaração e nunca dentro do corpo, com os marcadores `WHY:` e `NOTE:`, code smells e refatoração segura, em TypeScript (`apps/services`, `apps/backoffice`, `tools/serverless`) e Go. Use ao refatorar, revisar legibilidade, escolher nomes ou decidir se um comentário deve existir. NÃO usar para as convenções de ferramenta e estrutura do repositório (use skill-code-standards) nem para estrutura de camadas (use skill-architecture-patterns).
 ---
 
 # Clean code
@@ -76,9 +76,37 @@ try {
 - `as` só na fronteira, onde o tipo vem de fora e a garantia é de outra camada (um evento montado em teste, por exemplo). No meio do código é sinal de tipo mal modelado.
 - Prefira união de literais (`'draft' | 'placed'`) a `string` solto quando o conjunto é fechado.
 
-## Comentários: só o porquê
+## Comentários: só o porquê, e só no topo
 
-O código diz **o quê**; o comentário diz **por quê**. Use os marcadores do repositório:
+O código diz **o quê** pelos nomes; o comentário diz **por quê**, e só quando o nome não consegue. Antes de comentar, tente nesta ordem: renomear, extrair uma função ou constante com nome revelador, e só então comentar.
+
+**OBRIGATÓRIO**: o comentário fica **acima da declaração** (função, tipo, constante, bloco de configuração) e **nunca dentro do corpo**. Se um trecho no meio de uma função pede explicação, ele vira uma função com nome, e o porquê sobe para o topo dela:
+
+```go
+// Errado: o porquê está no meio do corpo.
+func completeLogin(attempt, returned string) error {
+	// WHY: comparação em tempo constante, para o tempo não revelar o state.
+	if subtle.ConstantTimeCompare([]byte(attempt), []byte(returned)) != 1 {
+		return errInvalidLogin
+	}
+	return nil
+}
+
+// Certo: o nome diz o quê, e o porquê fica no topo de quem o guarda.
+func completeLogin(attempt, returned string) error {
+	if !sameState(attempt, returned) {
+		return errInvalidLogin
+	}
+	return nil
+}
+
+// WHY: tempo constante, para o tempo de resposta não revelar o state.
+func sameState(attempt, returned string) bool {
+	return subtle.ConstantTimeCompare([]byte(attempt), []byte(returned)) == 1
+}
+```
+
+O mesmo vale para campo de tipo, item de lista e chave de configuração: o comentário sobe para o topo do tipo ou do bloco. Use os marcadores do repositório:
 
 | Marcador | Uso | Exemplo real |
 | -------- | --- | ------------ |
@@ -88,6 +116,7 @@ O código diz **o quê**; o comentário diz **por quê**. Use os marcadores do r
 Escreva comentário quando houver: uma restrição externa (limite de serviço, bug de versão), uma decisão contraintuitiva, uma invariante que o tipo não expressa, ou um risco. Não escreva:
 
 - O que o código já diz (`// incrementa o contador`).
+- O que o nome já diz (`// NewSessions cria as sessões`, `// LoginResult é o resultado do login`).
 - Histórico (`// antes era X`): o git guarda.
 - Código comentado: apague.
 - Banners e separadores (`// ======`).
@@ -131,7 +160,7 @@ Contratos públicos do painel levam JSDoc em PT-BR (`/** Um passo do breadcrumb.
 - [ ] Nomes revelam a intenção; identificadores em inglês.
 - [ ] Funções fazem uma coisa; sem aninhamento profundo nem parâmetro booleano ambíguo.
 - [ ] Sem `any`; dado externo entra como `unknown`.
-- [ ] Todo comentário explica o porquê, com `WHY:` ou `NOTE:`; nenhum código comentado.
+- [ ] Todo comentário explica o porquê, com `WHY:` ou `NOTE:`, e está acima da declaração; nenhum comentário dentro de corpo, nenhum que repete o nome, nenhum código comentado.
 - [ ] Sem abstração sem segundo uso; sem regra de negócio na borda.
 - [ ] Referências buscadas antes de renomear ou mover; testes e lint verdes.
 

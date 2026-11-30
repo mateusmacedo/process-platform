@@ -1,0 +1,74 @@
+---
+paths:
+  - "**/*.java"
+  - "**/*.gradle"
+  - "**/application.properties"
+  - "**/gradle*.lockfile"
+---
+
+# Java nos serviços
+
+Vale para todo serviço Java com Quarkus. Referência viva: `example-quarkus`. Detalhes de build, runtime e medidas: [guia](../../../../docs/guides/servico-serverless.md#serviço-java-quarkus).
+
+Prefira o modelo reativo, com Mutiny, **onde ele fizer sentido**: onde há I/O, espera ou composição assíncrona. Ele não é lei: código sem I/O fica síncrono e simples. Os princípios estão na rule global `~/.claude/rules/reactive-event-driven.md` do mantenedor (seção Java): I/O não bloqueante, pipelines com operadores, sem `synchronized` à mão, as 8 falácias da rede.
+
+## Dois projetos por serviço
+
+- Cada serviço Java são dois projetos Gradle, que viram dois projetos do Nx: o `<serviço>-core` (pasta `core/`, Java **puro**, com o domínio e os casos de uso) e o `<serviço>` (a aplicação Quarkus, na pasta do `serverless.yml`).
+- O núcleo **nunca** importa Quarkus: ele não está no classpath do `core`, e o compilador barra o import.
+- **Quando o código é assíncrono, o tipo é o Mutiny, também no núcleo.** Porta e caso de uso que fazem I/O devolvem `Uni` (ou `Multi`, quando há fluxo). O núcleo depende só da biblioteca `io.smallrye.reactive:mutiny`, que não traz o Quarkus ([ADR 0022](../../../../docs/adr/0022-mutiny-no-nucleo-dos-servicos-java.md)).
+- **Use o reativo onde ele paga.** Cálculo, validação, value object e regra sem I/O ficam síncronos: não embrulhe em `Uni` o que não espera por nada. Se o operador deixa o código mais difícil de ler sem ganho, prefira a forma simples.
+- Não use `CompletionStage` nem `CompletableFuture` como tipo assíncrono do serviço: é um contorno para evitar o Mutiny. Biblioteca que só devolve `CompletionStage` é convertida no adaptador, com `Uni.createFrom().completionStage(...)`.
+- Serviço novo nasce do gerador: `pnpm nx g ./tools/serverless:service-java <nome>`.
+
+## Pacotes
+
+**OBRIGATÓRIO** em serviço com domínio. Referência viva: `access`, que tem um contexto só, o `access`. O contexto vira pasta (skill `skill-ddd`) e, dentro dele, as camadas são as da arquitetura hexagonal (skill `skill-architecture-patterns`), com os nomes de pacote usuais em Java.
+
+```text
+access/core  (.../access/core/, Java puro)
+  access/                  o contexto
+    domain/model/          entidades, agregados e value objects
+    domain/port/out/       portas que o domínio declara (repositório, publicação)
+    application/service/   casos de uso
+  AccessError              erro de domínio, na raiz do núcleo
+access  (.../access/, a aplicação Quarkus: a infraestrutura)
+  adapters/in/rest/         recursos JAX-RS, corpos de requisição e resposta, tradução de erro
+  adapters/out/persistence/ adaptadores das portas (DynamoDB) e os itens da tabela
+  config/                   configuração e a raiz de composição (`UseCases`)
+```
+
+- **Um caso de uso por classe, com um único método público `execute`** e nome de ação (`CreateRole`, e não `ManageRoles` com `create` e `update`). O caso de uso carrega, chama o domínio, persiste e devolve; a regra de negócio fica no `domain/model` (skill `skill-ddd`).
+- A dependência aponta para dentro: `adapters` e `config` conhecem o núcleo; `application` conhece `domain`; `domain` não conhece ninguém.
+- Não crie pasta fora desta lista nem nome de camada próprio. Caso que a lista não cobre é levado ao usuário, com as referências, antes de escrever.
+- O `example-quarkus`, que não tem domínio, e o gerador `service-java` ainda não seguem esta estrutura.
+
+## Gradle e Quarkus
+
+- O build é **Gradle 9.7.0 pelo wrapper `./gradlew`**, multi-projeto na **raiz** (`settings.gradle`, `build.gradle` e `gradle.properties`). Não use um Gradle instalado na máquina. Versões do Quarkus e da plataforma ficam no `gradle.properties`.
+- Os targets do Gradle (`test`, `spotlessCheck`, `quarkusDev` e os demais) vêm do `@nx/gradle`; no projeto da aplicação, `build`, `pre-deploy`, `deploy` e `remove` vêm do plugin serverless, que vem **depois** do `@nx/gradle` no `nx.json`. No `<serviço>-core`, o `build` é do Gradle e roda o `check` (testes e Spotless).
+- O `build` usa a configuration `floci` (JVM, `java21`) por padrão e o build **nativo** nos stages `dev`, `homolog` e `prod`. O nativo exige Docker, leva cerca de 8 min e chegou a cerca de 4,3 GB de pico: **rode um build nativo por vez** e pare o daemon depois com `./gradlew --stop`.
+- Não suba os limites de memória de `gradle.properties` nem do `application.properties` (`native-image-xmx`, `--memory`) sem medir: a máquina divide a RAM com o Floci e o editor.
+- O adapter de runtime é escolhido no build (`-Pruntime=lambda|container`), e o artefato de Lambda só roda dentro dela.
+
+## Dependências
+
+**OBRIGATÓRIO**: dependência nova ou atualizada regenera os locks e os checksums, e os arquivos entram no mesmo PR. O build falha se uma dependência resolvida não bater com o lock ou com o `gradle/verification-metadata.xml`.
+
+```bash
+./gradlew resolveAndLockAll --write-locks
+./gradlew -Pruntime=container :<serviço>:resolveAndLockAll --write-locks
+./gradlew --write-verification-metadata sha256 classes testClasses spotlessCheck :<serviço>:quarkusBuild
+./gradlew --write-verification-metadata sha256 -Pcoverage test :<serviço>:quarkusBuild -Pruntime=container
+```
+
+## Formatação (Spotless)
+
+- **O Java é formatado pelo Spotless, e não pelo Biome**: Eclipse 4.41 com o perfil `tools/java/eclipse-formatter.xml` (2 espaços, 80 colunas). Use `pnpm nx spotlessApply <projeto>` para corrigir e `pnpm nx spotlessCheck <projeto>` para verificar.
+- O `spotlessCheck` roda só no nível completo (`release.yml` e `pnpm check:full`); no PR, o `build` do `<serviço>-core` já roda o `check` do Gradle. O `pre-commit` não roda Java: corrija à mão com `./gradlew spotlessApply`.
+
+## Testes
+
+- JUnit 5 nos dois projetos; na aplicação, `@QuarkusTest` com REST Assured. `pnpm nx run-many -t test -p <serviço> <serviço>-core`.
+- A meta de cobertura (acima de 90% em linhas e ramos) é cobrada pelo `jacocoTestCoverageVerification` com `-Pcoverage`.
+- Nomes de teste em inglês, no padrão do `example-quarkus` (`greetsWithTheRequestedPath`), um comportamento por teste.

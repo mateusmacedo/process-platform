@@ -12,13 +12,20 @@ Orientações que valem para qualquer alteração de código. Convenções gerai
 
 ## Antes de escrever
 
-- **Reutilize**: busque implementação parecida no repositório (`rg`, `pnpm nx show projects`, `pnpm nx show project <nome> --json`) antes de criar.
+- **OBRIGATÓRIO: não reinvente a roda.** Antes de escrever uma solução, procure nesta ordem e use a primeira que servir:
+  1. o que o repositório já tem (`rg`, `pnpm nx show projects`, `pnpm nx show project <nome> --json`);
+  2. a biblioteca padrão da linguagem;
+  3. uma biblioteca, pacote ou extensão madura.
+
+  Código próprio só para o que nenhum deles cobre, e do menor tamanho possível.
+- **OBRIGATÓRIO: o que o repositório não oferece, pesquise e apresente.** Antes de adotar uma biblioteca ou ferramenta nova, apresente as opções maduras, bem mantidas e reconhecidas pela comunidade, com a evidência conferida (quem mantém, data da última publicação, versão), a recomendação e a alternativa, e espere a escolha.
+- **OBRIGATÓRIO: desacople por porta e adaptador.** Biblioteca de terceiros, SDK e serviço externo entram pelo adaptador, atrás de uma porta do núcleo escrita na língua do domínio. O núcleo não importa a biblioteca, e trocá-la muda só o adaptador.
 - Decisão de arquitetura (runtime, dono de um recurso, camada, nova ferramenta de base) vai para um ADR em `docs/adr/`, no modelo de `docs/adr/TEMPLATE.md`, junto com a mudança. Número de quatro dígitos, nunca reutilizado.
 - Refatoração ampla (vários projetos ou camadas): alinhe o escopo com o usuário e liste os arquivos afetados antes de começar. Use `pnpm nx show projects --affected` para ver o raio de impacto.
 
 ## Mudança que cruza fronteira
 
-- Serviço que precisa de recurso de dono Terraform muda **dois lugares no mesmo PR**: o módulo e o `serverless.yml` que lê o parâmetro SSM. No ambiente local, o Terraform publica a plataforma (L1) e os serviços de container (L4); fila, tabela e bucket compartilhados ainda vêm do seed do `infra/local`, que então é o segundo lugar. O SSM é o contrato.
+- Serviço que precisa de recurso de dono Terraform muda **dois lugares no mesmo PR**: o módulo e o `serverless.yml` que lê o parâmetro SSM. No ambiente local, o Terraform publica a plataforma (L1), os dados de serviço (L2, hoje a tabela do `access`) e os serviços de container (L4); fila, tabela de exemplo e bucket compartilhados ainda vêm do seed do `infra/local`, que então é o segundo lugar. O SSM é o contrato.
 - Parâmetro novo segue `/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`.
 - Ao mudar convenção, estrutura ou comando, atualize na mesma entrega a documentação que a descreve (`docs/`, `README.md` do projeto, o `AGENTS.md` do escopo certo).
 

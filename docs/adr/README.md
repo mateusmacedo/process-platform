@@ -49,3 +49,5 @@ Cada ADR registra **uma** decisão que o time precisa entender daqui a seis mese
 | [0018](./0018-contrato-openapi-e-mock-da-api-do-backoffice.md)     | Contrato OpenAPI por documento inteiro e mock Mockoon da API   | Aceito   |
 | [0019](./0019-dados-entre-etapas-e-expressoes-em-cel.md)           | Dados entre etapas e expressões em CEL                         | Aceito   |
 | [0020](./0020-relacao-entre-cards-de-quadros-diferentes.md)        | Relação entre cards de quadros diferentes, gravada nos dois    | Aceito   |
+| [0021](./0021-identidade-com-cognito-e-servico-access.md)          | Identidade com Cognito, BFF em Go e serviço access             | Aceito   |
+| [0022](./0022-mutiny-no-nucleo-dos-servicos-java.md)               | Mutiny no núcleo dos serviços Java                             | Aceito   |

@@ -1,15 +1,15 @@
 # apps/services: instruções para agentes
 
-Serviços serverless de exemplo: `example-ts` (TypeScript), `example-go` (Go) e `example-quarkus` com `example-quarkus-core` (Java com Quarkus). Este arquivo vale para todos os serviços; cada um tem o seu `AGENTS.md` com o que é só dele. As convenções gerais estão no [`AGENTS.md`](../../AGENTS.md) da raiz e não se repetem aqui.
+Serviços serverless: os de exemplo `example-ts` (TypeScript), `example-go` (Go) e `example-quarkus` com `example-quarkus-core` (Java com Quarkus), o `backoffice-bff` (Go), o BFF que cuida da sessão do painel, e o `access` com `access-core` (Java com Quarkus), a API de autorização. Este arquivo vale para todos os serviços; cada um tem o seu `AGENTS.md` com o que é só dele. As convenções gerais estão no [`AGENTS.md`](../../AGENTS.md) da raiz e não se repetem aqui.
 
 ## Assets de IA deste escopo
 
-- Rules (`.agents/rules/`, carregam pelos `paths:`): `services-go` (Go), `services-typescript` (TypeScript) e `services-errors` (erros no núcleo e nos entrypoints, em qualquer linguagem).
+- Rules (`.agents/rules/`, carregam pelos `paths:`): `services-go` (Go), `services-java` (Java com Quarkus), `services-typescript` (TypeScript), `services-errors` (erros no núcleo e nos entrypoints, em qualquer linguagem) e `services-bff` (o que cabe num BFF, o que cabe numa API de domínio e como manter o provedor de identidade trocável).
 - Skills (`.agents/skills/`): `skill-go`, `skill-go-http-patterns`, `skill-go-db-patterns`, `skill-go-queue-patterns`, `skill-go-testing`, `skill-ddd`, `skill-error-handling` e `skill-nestjs-patterns` (padrão para quando houver NestJS, que ainda é roadmap).
 
 ## Serviço novo e `serverless.yml`
 
-- Serviço novo nasce do generator do plugin local: `pnpm nx g ./tools/serverless:service-ts <nome> --type=http|sqs|scheduled` (ou `service-go`). Rode com `--dry-run` antes. Para Java ainda **não existe** o `service-java`: parta do `example-quarkus`. Detalhes no [guia](../../docs/guides/servico-serverless.md).
+- Serviço novo nasce do generator do plugin local: `pnpm nx g ./tools/serverless:service-ts <nome> --type=http|sqs|scheduled` (ou `service-go`). Em Java, `service-java <nome>`, que só tem o tipo `http`, gera a aplicação Quarkus e o `<nome>-core` e inclui os dois no `settings.gradle`; as regras de Java, Gradle e Spotless estão na rule `services-java`. Rode com `--dry-run` antes. Detalhes no [guia](../../docs/guides/servico-serverless.md).
 - Todo `serverless.yml` declara `custom.nxServerless` (linguagem e tipo); sem isso o plugin não infere os targets.
 - Dono de cada recurso, pela regra do [ADR 0004](../../docs/adr/0004-serverless-e-terraform.md): o `serverless.yml` declara só o que pertence 1:1 à Lambda e pode morrer com ela. No tipo `sqs`, o gerador usa `--queue=external` por padrão (o serviço só declara o gatilho e lê ARN e URL da fila do SSM); `--queue=owned` cria fila e DLQ no serviço e só serve para fila descartável de um único consumidor.
 
@@ -25,7 +25,7 @@ Serviços serverless de exemplo: `example-ts` (TypeScript), `example-go` (Go) e 
 - NestJS e o adapter `main-http` em TS ainda são **roadmap**: não escreva código que suponha que existem.
 - Contrato de execução: `PORT`, health em `/health`, logs JSON no stdout, shutdown gracioso no `SIGTERM`, serviço stateless e configuração por variável de ambiente e SSM. Consumidor de fila tem dois drivers (lote na Lambda, long-polling no container) sobre o **mesmo** caso de uso.
 - Formato mínimo do log (TypeScript, Go e Quarkus): `time`, `level` em minúsculas, `message` e `requestId`, quando houver; o `requestId` vem do logger (id da invocação da Lambda, ou `X-Request-Id` e um id gerado no container). Campo fora da lista de chaves seguras do logger sai como `[redacted]`. No Quarkus a chave é renomeada, mas o nível sai em maiúsculas e o id da invocação fica em `mdc.AWSRequestId`.
-- Corpo de erro HTTP (templates TypeScript e Go): `{"error":{"code","message","requestId"}}`, com `code` estável, mensagem em PT-BR segura para exibir e o detalhe só no log; o 500 é `internal` com `Erro interno`, e o `requestId` é o mesmo do log. Em Go, o `writeError` do `runtime.go` o escreve; os testes dos templates o fixam.
+- Corpo de erro HTTP (templates TypeScript e Go): `{"error":{"code","message","requestId"}}`, com `code` estável, mensagem em PT-BR segura para exibir e o detalhe só no log; o 500 é `internal` com `Erro interno`, e o `requestId` é o mesmo do log. Na entrada inválida (400, `invalid_input`), o corpo pode trazer também `fields`, a lista de `{"name","message"}` dos campos recusados; nos outros erros, `fields` não aparece (referência: `ErrorMapper` do `access`). Em Go, o `writeError` do `runtime.go` o escreve; os testes dos templates o fixam.
 - Dependência de infraestrutura entra no núcleo como **porta** (interface ou `type` de função) e é montada no entrypoint. Sem container de DI no núcleo.
 - Serviço não importa outro serviço. O que dois serviços compartilham vira lib em `packages/` (gerador do Nx) ou recurso do Terraform em L2.
 - Configuração: leia o ambiente em **um** ponto do entrypoint, valide na partida e falhe cedo se faltar item obrigatório. Não logue a configuração.
@@ -42,7 +42,7 @@ Serviços serverless de exemplo: `example-ts` (TypeScript), `example-go` (Go) e 
   cmd/<svc>/                    main, runtime e router
 ```
 
-O Java tem a estrutura no `AGENTS.md` do `example-quarkus`.
+O Java tem a estrutura na rule `services-java`: aplicação Quarkus em `src/` e núcleo puro no projeto `core/`.
 
 ## Imagens de container
 

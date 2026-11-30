@@ -6,15 +6,15 @@ Em que ordem a infraestrutura e os serviços são criados, promovidos e destruí
 
 ## As camadas
 
-| Camada             | Dono                               | O que cria                                                                       | Existe hoje?                                                                                                |
-| ------------------ | ---------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **L0 bootstrap**   | Terraform                          | Bucket e KMS do state, role OIDC do GitHub, budgets                              | A implementar                                                                                               |
-| **L1 platform**    | Terraform                          | Rede, KMS, Cognito, ACM, Route 53, ECR, clusters ECS e EKS, ALB com listener 404 | Só local: rede, ECR, ALB com listener 404 e clusters ECS e EKS (`infra-local-platform`).                    |
-| **L2 data**        | Terraform                          | DynamoDB, RDS, buckets, SQS, SNS, EventBridge (com `prevent_destroy`)            | A implementar. Localmente, o bootstrap cria buckets, filas e tabelas de exemplo.                            |
-| **L3 artefatos**   | Build do Nx                        | Zip da Lambda, imagem OCI com a tag `sha-<commit>`                               | Parcial: zips de Lambda de Go e Java, e a imagem OCI de `example-go` e `example-quarkus` (`docker:build`).  |
-| **L4 serviços**    | Serverless ou Terraform `services` | Funções, rotas, gatilhos, role do serviço, target group                          | Parcial: Lambdas com Serverless no Floci e containers em EC2, ECS ou EKS do Floci (`infra-local-services`). |
-| **L5 edge**        | Terraform                          | CloudFront, domínios, mapeamentos de API, WAF                                    | A implementar                                                                                               |
-| **L6 verificação** | Nx e CI                            | Smoke tests e `contract:check`                                                   | Parcial: smoke do ALB no Floci (`infra-local-services:smoke`); `contract:check` a implementar.              |
+| Camada             | Dono                               | O que cria                                                                       | Existe hoje?                                                                                                              |
+| ------------------ | ---------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **L0 bootstrap**   | Terraform                          | Bucket e KMS do state, role OIDC do GitHub, budgets                              | A implementar                                                                                                             |
+| **L1 platform**    | Terraform                          | Rede, KMS, Cognito, ACM, Route 53, ECR, clusters ECS e EKS, ALB com listener 404 | Só local: rede, ECR, ALB com listener 404, Cognito e clusters ECS e EKS (`infra-local-platform`).                         |
+| **L2 data**        | Terraform                          | DynamoDB, RDS, buckets, SQS, SNS, EventBridge (com `prevent_destroy`)            | Só local: a tabela do `access` (`infra-local-data`). O bootstrap do Floci ainda cria buckets, filas e tabelas de exemplo. |
+| **L3 artefatos**   | Build do Nx                        | Zip da Lambda, imagem OCI com a tag `sha-<commit>`                               | Parcial: zips de Lambda de Go e Java, e a imagem OCI de `example-go` e `example-quarkus` (`docker:build`).                |
+| **L4 serviços**    | Serverless ou Terraform `services` | Funções, rotas, gatilhos, role do serviço, target group                          | Parcial: Lambdas com Serverless no Floci e containers em EC2, ECS ou EKS do Floci (`infra-local-services`).               |
+| **L5 edge**        | Terraform                          | CloudFront, domínios, mapeamentos de API, WAF                                    | A implementar                                                                                                             |
+| **L6 verificação** | Nx e CI                            | Smoke tests e `contract:check`                                                   | Parcial: smoke do ALB no Floci (`infra-local-services:smoke`); `contract:check` a implementar.                            |
 
 O frontend Next é um serviço de L4 (Lambda `webApps` ou container). O CloudFront fica em L5 e os assets estáticos, em um bucket de L2. **Hoje o backoffice não tem deploy**: roda só com `next dev` e `next start`.
 
@@ -39,7 +39,7 @@ O frontend Next é um serviço de L4 (Lambda `webApps` ou container). O CloudFro
 Regras que valem sempre:
 
 - A dependência aponta **só para baixo**, isto é, para camadas de número menor (L5 usa L4, nunca o contrário), e sempre pelo SSM canônico. Nada de `terraform_remote_state`.
-- **Serviços não dependem de serviços.** Se dois precisam do mesmo recurso, ele sobe para L2.
+- **Serviços não dependem de serviços.** Se dois precisam do mesmo recurso, ele sobe para L2. A exceção é o BFF, que chama as APIs de domínio do frontend que serve ([ADR 0009](../adr/0009-camadas-e-ordem-de-implantacao.md)): a API publica o endereço dela no SSM e é implantada antes do BFF (`pnpm nx deploy access`, depois `pnpm nx deploy backoffice-bff`).
 - O `nx deploy` de um serviço **nunca** aplica infraestrutura como dependência. A ordem de `apply` é explícita no CI e no `local:provision`.
 
 ## Ambiente local (Floci)

@@ -1,6 +1,6 @@
 # Guia: serviço serverless
 
-Como criar, testar e implantar um serviço com o **Serverless Framework v4** neste monorepo, usando o plugin Nx local em `tools/serverless` (projeto `nx-serverless`). Os exemplos de referência estão em `apps/services/example-ts` e `apps/services/example-go`.
+Como criar, testar e implantar um serviço com o **Serverless Framework v4** neste monorepo, usando o plugin Nx local em `tools/serverless` (projeto `nx-serverless`). Os exemplos de referência estão em `apps/services/example-ts`, `apps/services/example-go` e `apps/services/example-quarkus` (Java).
 
 > **Estado atual.** O plugin, os generators e os exemplos existem e o deploy no **Floci** é o caminho suportado. O deploy na **AWS** (stages `dev`, `homolog` e `prod`) está no roadmap: as configurations existem, mas ainda não há conta nem pipeline de deploy no repositório, e o Terraform só existe para o ambiente local ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)). Veja o [ADR 0004](../adr/0004-serverless-e-terraform.md).
 
@@ -11,32 +11,35 @@ O plugin é registrado no `nx.json` por caminho (`"plugin": "./tools/serverless"
 ```yaml
 custom:
   nxServerless:
-    language: typescript # ou go
-    type: http # http, sqs ou scheduled
+    language: typescript # go ou java
+    type: http # http, sqs ou scheduled (em Java, só http)
 ```
 
 A linguagem vem de `custom.nxServerless.language` (`typescript`, `go` ou `java`); sem ela, o plugin olha para o que existe na pasta: `tsconfig.json` indica TypeScript, `go.mod` indica Go e um `build.gradle(.kts)` com o plugin `io.quarkus` indica Java. Se a inferência for ambígua ou não achar nada, ela falha com uma mensagem pedindo a declaração.
 
-O suporte a **Java (Quarkus com Gradle)** está descrito na seção [Serviço Java (Quarkus)](#serviço-java-quarkus) e no [`tools/serverless/README.md`](../../tools/serverless/README.md).
+As três linguagens seguem o mesmo fluxo deste guia. O que só vale para **Java (Quarkus com Gradle)**, como os dois projetos Gradle, o build nativo e o adapter de runtime, está na seção [Serviço Java (Quarkus)](#serviço-java-quarkus) e no [`tools/serverless/README.md`](../../tools/serverless/README.md).
 
 Os targets chamam o CLI do `serverless` instalado na raiz **direto com `node`** (`node .../node_modules/serverless/run.js`), sem passar pelo `pnpm exec`, que roda o check de dependências do pnpm a cada comando. Isso deixa o `package` cerca de 5 vezes mais rápido (de 34,7 s ou 9,8 s para 6,7 s, segundo a medição do plugin). A opção `serverlessCommand` existe só como override, e sem o pacote instalado o comando cai para o `serverless` do PATH.
 
 ### Targets
 
-| Target          | O que faz                                                                                        | Configurations                    |
-| --------------- | ------------------------------------------------------------------------------------------------ | --------------------------------- |
-| `pre-deploy`    | Valida o `serverless.yml` contra as políticas do monorepo (cacheado).                            | `floci`, `dev`, `homolog`, `prod` |
-| `package`       | `serverless package`; depende do `pre-deploy`. Saída em `.serverless` (ignorada pelo git).       | `floci`, `dev`, `homolog`, `prod` |
-| `deploy`        | `serverless deploy`; depende do `pre-deploy`.                                                    | `floci`, `dev`, `homolog`, `prod` |
-| `pre-remove`    | Valida a remoção. **Bloqueia `prod`.**                                                           | `floci`, `dev`, `homolog`         |
-| `remove`        | `serverless remove`; depende do `pre-remove`.                                                    | `floci`, `dev`, `homolog`         |
-| `invoke-local`  | `serverless invoke local`; passe `--function=<nome>`.                                            | `floci`, `dev`, `homolog`         |
-| `build` (só Go) | Compila o binário e gera `.bin/bootstrap.zip`. `package`, `deploy` e `pre-deploy` dependem dele. | `floci`                           |
-| `test` (só Go)  | `go test -race -cover ./...`.                                                                    | -                                 |
+| Target         | O que faz                                                                                              | Configurations                    |
+| -------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `pre-deploy`   | Valida o `serverless.yml` contra as políticas do monorepo (cacheado).                                  | `floci`, `dev`, `homolog`, `prod` |
+| `package`      | `serverless package`; depende do `pre-deploy`. Saída em `.serverless` (ignorada pelo git).             | `floci`, `dev`, `homolog`, `prod` |
+| `deploy`       | `serverless deploy`; depende do `pre-deploy`.                                                          | `floci`, `dev`, `homolog`, `prod` |
+| `pre-remove`   | Valida a remoção. **Bloqueia `prod`.**                                                                 | `floci`, `dev`, `homolog`         |
+| `remove`       | `serverless remove`; depende do `pre-remove`.                                                          | `floci`, `dev`, `homolog`         |
+| `invoke-local` | `serverless invoke local`; passe `--function=<nome>`.                                                  | `floci`, `dev`, `homolog`         |
+| `build` (Go)   | Compila o binário e gera `.bin/bootstrap.zip`. `package`, `deploy` e `pre-deploy` dependem dele.       | `floci`                           |
+| `build` (Java) | `./gradlew :<serviço>:quarkusBuild`, que gera `build/function.zip`: JVM no `floci`, nativo nos demais. | `floci`, `dev`, `homolog`, `prod` |
+| `test` (só Go) | `go test -race -cover ./...`.                                                                          | -                                 |
 
 O `build` de Go tem a própria `defaultConfiguration`: `nx deploy <serviço>` compila para a arquitetura da **sua máquina** (o Floci roda a Lambda em container local), e `nx deploy <serviço> -c prod` compila para a arquitetura do manifesto. Isso vale porque o Nx só repassa às dependências a configuration pedida na linha de comando, e por isso o `build` precisa ter o próprio padrão.
 
 Em TypeScript, `test`, `lint` e `typecheck` vêm dos plugins `@nx/vitest`, `@nx/eslint` e `@nx/js/typescript`, e não existe target `build`: o empacotamento é feito pelo Serverless Framework.
+
+Em Java, `test`, `spotlessCheck`, `spotlessApply`, `quarkusDev` e as demais tasks do Gradle vêm do `@nx/gradle`. O serviço são dois projetos do Nx, `<serviço>` e `<serviço>-core`, e só o primeiro tem os targets do plugin serverless.
 
 Confirme sempre no projeto:
 
@@ -65,21 +68,23 @@ A configuration **padrão é `floci`**: `pnpm nx deploy example-ts` sem `-c` vai
 
 ## Criar um serviço
 
-O plugin traz dois generators. Como o plugin é local, o gerador é chamado pelo caminho:
+O plugin traz três generators, um por linguagem. Como o plugin é local, o gerador é chamado pelo caminho:
 
 ```bash
 pnpm nx g ./tools/serverless:service-ts my-service --type=http --dry-run
 pnpm nx g ./tools/serverless:service-ts my-service --type=http
 
 pnpm nx g ./tools/serverless:service-go my-service --type=sqs
+
+pnpm nx g ./tools/serverless:service-java my-service
 ```
 
 Rode primeiro com `--dry-run` para ver o que será criado. O serviço nasce em `apps/services/<nome>`.
 
 | Opção               | Padrão                 | Descrição                                                                                                                                                              |
 | ------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`              | (obrigatória)          | Nome em kebab-case; vira o nome do projeto Nx e o `service`.                                                                                                           |
-| `--type`            | `http`                 | Gatilho: `http` (API Gateway HTTP API), `sqs` (consumidor de fila) ou `scheduled` (EventBridge, `rate` ou `cron`).                                                     |
+| `name`              | (obrigatória)          | Nome em kebab-case; vira o nome do projeto Nx e o `service`. Em Java, também o nome do projeto Gradle.                                                                 |
+| `--type`            | `http`                 | Gatilho: `http` (API Gateway HTTP API), `sqs` (consumidor de fila) ou `scheduled` (EventBridge, `rate` ou `cron`). O `service-java` só aceita `http`.                  |
 | `--directory`       | `apps/services/<name>` | Onde criar.                                                                                                                                                            |
 | `--domain`          | -                      | Domínio de negócio; gera a tag `scope:<domain>`.                                                                                                                       |
 | `--tags`            | -                      | Tags extras do Nx, separadas por vírgula.                                                                                                                              |
@@ -90,7 +95,7 @@ Rode primeiro com `--dry-run` para ver o que será criado. O serviço nasce em `
 | `--queue`           | `external`             | Só no tipo `sqs`: quem é dono da fila. `external` (padrão): o serviço só declara o gatilho e lê o ARN e a URL do SSM. `owned`: o `serverless.yml` cria a fila e a DLQ. |
 | `--queueParam`      | `<serviço>/queue`      | Só no tipo `sqs` com `--queue=external`: `<domínio>/<recurso>` do contrato SSM da fila. Ex.: `shared/sample-events-queue`.                                             |
 
-Só no `service-ts`: `--runtime` (padrão `nodejs24.x`). Só no `service-go`: `--goVersion` (padrão `1.26`), `--architecture` (`arm64` ou `amd64`, padrão `arm64`), `--modulePath` e `--skipGoModTidy`.
+Só no `service-ts`: `--runtime` (padrão `nodejs24.x`). Só no `service-go`: `--goVersion` (padrão `1.26`), `--architecture` (`arm64` ou `amd64`, padrão `arm64`), `--modulePath` e `--skipGoModTidy`. Só no `service-java`: `--basePackage` (padrão `dev.playground`; o serviço fica em `<pacote base>.<nome sem hífens>`) e `--skipGradle`.
 
 O gerador adiciona ao `package.json` da raiz as dependências do Serverless (`serverless`, `serverless-localstack` e, em TypeScript, `@types/aws-lambda`). Depois de gerar, rode:
 
@@ -100,6 +105,8 @@ pnpm nx sync
 pnpm nx show project my-service --json
 ```
 
+O `service-java` também inclui a aplicação e o núcleo no `settings.gradle` da raiz e, ao final, roda o Gradle três vezes pelo wrapper: o `spotlessApply` dos dois projetos, a gravação dos locks (`gradle.lockfile` da aplicação e do núcleo) e a do lock do modo container (`gradle-container.lockfile`). Na medição desta máquina (8 CPUs), as três execuções somaram 45 s. Com `--skipGradle`, ou se o Gradle falhar, rode os comandos da seção "Dependências" do `README.md` gerado antes de commitar: sem os locks, o build do serviço não é reprodutível.
+
 ### Estrutura gerada
 
 Os templates separam o **núcleo** (o caso de uso) do **entrypoint** de runtime, para o mesmo código poder ir para Lambda e, depois, para container ([ADR 0008](../adr/0008-adapters-de-runtime.md)):
@@ -108,6 +115,7 @@ Os templates separam o **núcleo** (o caso de uso) do **entrypoint** de runtime,
 | -------------- | -------------------------------------- | ----------------------------------------------------------------------------- |
 | **TypeScript** | `src/core/`, sem tipos de `aws-lambda` | `src/entrypoints/lambda.ts`, handler fino para onde o `serverless.yml` aponta |
 | **Go**         | `internal/core/`                       | `cmd/<nome>/`, com `runtime.go` escolhendo o modo                             |
+| **Java**       | `core/`, projeto Gradle sem Quarkus    | `src/`, a aplicação Quarkus, com o recurso JAX-RS e o `UseCases`              |
 
 Em **Go**, o `runtime.go` escolhe o modo pela variável `AWS_LAMBDA_RUNTIME_API`:
 
@@ -118,13 +126,15 @@ No tipo `http`, o **mesmo router** atende os dois modos: na Lambda, pelo `aws-la
 
 Em **TypeScript**, um runtime novo (container, por exemplo) entra como outro arquivo em `src/entrypoints/`, reaproveitando o `src/core/`. Hoje só existe o entrypoint de Lambda.
 
+Em **Java**, o runtime é escolhido **no build**, com `-Pruntime=lambda` (padrão) ou `-Pruntime=container`, e o núcleo é um projeto Gradle à parte (`<serviço>-core`) em Java puro: o compilador barra qualquer import do Quarkus. Detalhes em [Adapter de runtime](#adapter-de-runtime-adr-0008).
+
 Os targets de deploy para ECS, EKS e EC2 **ainda não existem**.
 
 ### O que cada tipo traz
 
 | Tipo        | Evento no `serverless.yml`                                                                                                                               | Recursos do serviço                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `http`      | `httpApi` com `GET /<nome>`.                                                                                                                             | Nenhum.                                                                                                                                                                |
+| `http`      | `httpApi` com `GET /<nome>`. É o único tipo do `service-java`.                                                                                           | Nenhum.                                                                                                                                                                |
 | `sqs`       | Mapeamento da fila para a função, em lotes de 10, com `ReportBatchItemFailures`.                                                                         | Com `--queue=external` (padrão), nenhum: a fila é do Terraform (ou, no Floci, do bootstrap). Com `--queue=owned`, a fila `<serviço>-<stage>` e a DLQ, em `resources:`. |
 | `scheduled` | `schedule` com `rate` lida do SSM (`<serviço>/config/schedule`), padrão `rate(1 hour)`, e `maximumRetryAttempts: 1` e `maximumEventAge: 3600` na função. | Nenhum.                                                                                                                                                                |
 
@@ -142,7 +152,7 @@ pnpm nx g ./tools/serverless:service-ts queue-consumer --type=sqs --queueParam=s
 
 A DLQ e o destino de falha **da própria função** seguem sendo do Serverless.
 
-Cada serviço vem com o núcleo, o entrypoint, testes (`*.spec.ts` em TypeScript, `*_test.go` em Go), `README.md` e `.gitignore`. O generator de Go roda `go mod tidy` ao final, salvo com `--skipGoModTidy`.
+Cada serviço vem com o núcleo, o entrypoint, testes (`*.spec.ts` em TypeScript, `*_test.go` em Go, `*Test.java` em Java), `README.md` e `.gitignore`. O generator de Go roda `go mod tidy` ao final, salvo com `--skipGoModTidy`; o de Java roda o Gradle, salvo com `--skipGradle`.
 
 ## Serviço Java (Quarkus)
 
@@ -246,7 +256,16 @@ São medidas pontuais de uma máquina, para dar ordem de grandeza.
 
 ### Generator `service-java`
 
-**Ainda não existe.** Os serviços Java partem do `example-quarkus`. A proposta do plugin é `service-java <nome> --type=http` gerar o app e o `core`, incluir os dois no `settings.gradle` e criar o `serverless.yml` com os `params` de runtime. Fica **a implementar**, porque altera o `settings.gradle` e roda o Gradle.
+`pnpm nx g ./tools/serverless:service-java <nome>` gera o serviço no mesmo formato do `example-quarkus`:
+
+- a aplicação Quarkus (`src/`) e o núcleo em Java puro (`core/`), cada um com `project.json`, e os dois incluídos no `settings.gradle` da raiz;
+- o `build.gradle` com o adapter de runtime (`-Pruntime=lambda|container`) e um lock por runtime;
+- o `serverless.yml` com o `lambdaRuntime` por stage (`java21` no `local`, `provided.al2023` nos demais);
+- o `application.properties` com a porta `PORT`, o health em `/health`, o log em JSON e os tetos de memória do build nativo.
+
+O que o gerador **não** cria: os tipos `sqs` e `scheduled` (não há modelo Java deles no repositório), o `Dockerfile` e os targets `docker:*` (copie do `example-quarkus` quando o serviço for para container) e o `AGENTS.md` do serviço. As regras de Java, Gradle, dependências e Spotless valem para todo serviço Java e estão na rule `services-java` de `apps/services`.
+
+Um nome que vira palavra reservada do Java no pacote (como `import` ou `new`) é recusado.
 
 ## Dia a dia
 
@@ -254,6 +273,8 @@ São medidas pontuais de uma máquina, para dar ordem de grandeza.
 pnpm nx test example-ts                            # testes
 pnpm nx typecheck example-ts                       # tipos (TypeScript)
 pnpm nx build example-go                           # compila o binário (Go)
+pnpm nx build example-quarkus                      # gera o zip JVM (Java)
+pnpm nx run-many -t test -p example-quarkus example-quarkus-core   # testes (Java)
 
 pnpm nx run example-ts:pre-deploy                  # só valida
 pnpm nx run example-ts:invoke-local --function=handler
@@ -352,7 +373,7 @@ O prefixo `/playground/<stage>/<região>/` e os três segmentos são os mesmos d
 A divisão de donos está no [ADR 0004](../adr/0004-serverless-e-terraform.md). Para quem escreve um `serverless.yml`, o que importa é:
 
 - **Leia** o que o Terraform criou **só pelo SSM**, com `${ssm:/playground/${sls:stage}/${aws:region}/...}`. Não use `${terraform:outputs}` (não lê state local) nem leia o state do outro lado.
-- **Publique** a URL da API e os ARNs que outras camadas precisam como `AWS::SSM::Parameter` em `resources`, para a camada edge do Terraform consumir. Os generators ainda **não** geram esse recurso: é **a implementar**.
+- **Publique** a URL da API e os ARNs que outras camadas precisam como `AWS::SSM::Parameter` em `resources`, para a camada edge do Terraform consumir. Os generators ainda **não** geram esse recurso: é **a implementar**. A referência é o `access`, que publica `access/api/base-url` e `access/api/id` para o BFF do painel.
 - **Não declare** em `resources` o que o Terraform é dono: tabelas, buckets, user pools, filas compartilhadas, rede, IAM base, domínio, CloudFront, WAF.
 - Cada serviço tem **uma** HTTP API própria. Um API Gateway único e compartilhado foi rejeitado, porque acopla os deploys de serviços diferentes.
 - O `contract:check` (a implementar) é um target Nx que falha quando algum `${ssm:...}` de um `serverless.yml` não existe no catálogo de parâmetros publicado pelo Terraform.

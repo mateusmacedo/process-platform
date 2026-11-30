@@ -152,6 +152,8 @@ O `contract:check`, que falharia quando um `${ssm:...}` não existe no catálogo
 
 Um serviço de L4 não chama, importa nem depende de outro de L4. O que é compartilhado mora em L2 (fila, tópico, barramento, tabela), e a conversa entre serviços é por **evento** nesse recurso. Código reutilizável entre serviços vira lib em `packages/`, ligada por dependência de workspace do pnpm.
 
+A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-implantacao.md) e [ADR 0021](../../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)): ele chama as APIs de domínio do frontend que serve, com o `Bearer` da pessoa logada, e lê o endereço delas do SSM. A API de domínio não chama outra API de domínio.
+
 ## Anti-padrões
 
 | Anti-padrão | Correção |
