@@ -17,32 +17,15 @@ function Probe() {
   return <p>dentro</p>;
 }
 
+const READY_SESSION: Session = {
+  status: 'ready',
+  user: { displayName: 'Ana' },
+  permissions: new Set(),
+  reload: () => undefined,
+};
+
 describe('SessionProvider', () => {
-  it('sem sessão informada, entrega a provisória: pronta, sem permissões', () => {
-    const { result } = renderHook(() => useSession(), {
-      wrapper: ({ children }: WrapperProps) => (
-        <SessionProvider>{children}</SessionProvider>
-      ),
-    });
-
-    expect(result.current.status).toBe('ready');
-    expect(result.current.user).toEqual({ displayName: 'Usuário' });
-    expect(result.current.permissions.size).toBe(0);
-    expect(result.current.signIn).toBeUndefined();
-    expect(result.current.signOut).toBeUndefined();
-  });
-
-  it('o reload da sessão provisória não faz nada e não falha', () => {
-    const { result } = renderHook(() => useSession(), {
-      wrapper: ({ children }: WrapperProps) => (
-        <SessionProvider>{children}</SessionProvider>
-      ),
-    });
-
-    expect(result.current.reload()).toBeUndefined();
-  });
-
-  it('entrega a sessão real passada em value', () => {
+  it('entrega a sessão passada em value', () => {
     const session: Session = {
       status: 'loading',
       user: null,
@@ -75,10 +58,10 @@ describe('useSession', () => {
   it('a sessão opcional devolve a sessão dentro do provedor e nada fora dele', () => {
     const inside = renderHook(() => useOptionalSession(), {
       wrapper: ({ children }: WrapperProps) => (
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider value={READY_SESSION}>{children}</SessionProvider>
       ),
     });
-    expect(inside.result.current?.user?.displayName).toBe('Usuário');
+    expect(inside.result.current?.user?.displayName).toBe('Ana');
 
     const outside = renderHook(() => useOptionalSession());
     expect(outside.result.current).toBeNull();

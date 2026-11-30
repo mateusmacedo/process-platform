@@ -3,7 +3,6 @@ import {
   appConfig,
   parseApiBaseUrl,
   parseAppStage,
-  parseSessionSource,
 } from './app-config';
 
 describe('parseAppStage', () => {
@@ -103,26 +102,5 @@ describe('appConfig', () => {
     const loaded = await import('./app-config');
 
     expect(loaded.appConfig.apiBaseUrl).toBe('http://127.0.0.1:4010');
-  });
-});
-
-describe('parseSessionSource', () => {
-  it('sem valor, a sessão é a fixa', () => {
-    expect(parseSessionSource(undefined)).toBe('fixed');
-    expect(parseSessionSource('')).toBe('fixed');
-  });
-
-  it('com bff, a sessão vem do BFF do painel', () => {
-    expect(parseSessionSource('bff')).toBe('bff');
-  });
-
-  it('falha cedo num valor desconhecido', () => {
-    expect(() => parseSessionSource('cognito')).toThrow(
-      'NEXT_PUBLIC_SESSION inválido: "cognito". Use bff ou deixe sem valor.',
-    );
-  });
-
-  it('sem a variável, o painel nasce com a sessão fixa', () => {
-    expect(appConfig.sessionSource).toBe('fixed');
   });
 });

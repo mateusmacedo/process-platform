@@ -6,24 +6,14 @@ import type { Session } from './session';
 
 const SessionContext = createContext<Session | null>(null);
 
-/**
- * Sessão provisória do template: pronta, com um usuário fixo e sem permissões. A integração de login passa a sessão
- * real em `value`.
- */
-const PLACEHOLDER_SESSION: Session = {
-  status: 'ready',
-  user: { displayName: 'Usuário' },
-  permissions: new Set(),
-  reload: () => undefined,
-};
-
+/** NOTE: não existe sessão sem login; quem fornece `value` em produção é o `BffSessionProvider`. */
 export interface SessionProviderProps {
-  readonly value?: Session;
+  readonly value: Session;
   readonly children: ReactNode;
 }
 
 export function SessionProvider({
-  value = PLACEHOLDER_SESSION,
+  value,
   children,
 }: Readonly<SessionProviderProps>) {
   return <SessionContext value={value}>{children}</SessionContext>;

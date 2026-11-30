@@ -10,6 +10,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: () => undefined }),
 }));
 
+const SIGNED_IN_ADMIN = {
+  user: { displayName: 'Ana' },
+  platformAdmin: true,
+  workspaces: [],
+};
+
 describe('PainelLayout', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', () => ({
@@ -17,13 +23,20 @@ describe('PainelLayout', () => {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(SIGNED_IN_ADMIN), { status: 200 }),
+      ),
+    );
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('põe a página dentro do shell: menu lateral, cabeçalho, conteúdo e rodapé', () => {
+  it('põe a página dentro do shell: menu lateral, cabeçalho, conteúdo e rodapé', async () => {
     render(
       <AppProviders>
         <PainelLayout>
@@ -32,6 +45,7 @@ describe('PainelLayout', () => {
       </AppProviders>,
     );
 
+    expect(await screen.findByText('Página do painel')).toBeTruthy();
     expect(
       screen.getByRole('navigation', { name: 'Menu lateral' }),
     ).toBeTruthy();

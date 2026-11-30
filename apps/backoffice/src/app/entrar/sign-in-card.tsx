@@ -25,17 +25,6 @@ export function SignInCard() {
   const parameters = useSearchParams();
   const failure = failureMessage(parameters.get('erro'));
 
-  if (appConfig.sessionSource !== 'bff') {
-    return (
-      <SignInFrame>
-        <p className="text-body-secondary">Este ambiente não usa login.</p>
-        <a className="btn btn-primary" href="/">
-          Ir para o painel
-        </a>
-      </SignInFrame>
-    );
-  }
-
   return (
     <SignInFrame>
       <p className="text-body-secondary">

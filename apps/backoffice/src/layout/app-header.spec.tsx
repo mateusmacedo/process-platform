@@ -29,7 +29,7 @@ interface ProvidersProps {
 
 function Providers({ session, children }: Readonly<ProvidersProps>) {
   return (
-    <SessionProvider value={session}>
+    <SessionProvider value={session ?? sessionOf({})}>
       <ShellProvider>{children}</ShellProvider>
     </SessionProvider>
   );
@@ -215,7 +215,7 @@ describe('AppHeader', () => {
       ).toBeTruthy();
     });
 
-    it('na sessão fixa, não mostra workspace', () => {
+    it('sem workspace ativo na sessão, não mostra workspace', () => {
       renderHeader();
 
       expect(screen.queryByText(/Espaço de trabalho/)).toBeNull();

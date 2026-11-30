@@ -2,8 +2,6 @@
 
 import type { ReactNode } from 'react';
 
-import { appConfig } from '@/core/config/app-config';
-import { SessionProvider } from '@/core/session/session-context';
 import { ToastProvider } from '@/shared/ui/toast';
 
 import { BffSessionProvider } from './bff-session-provider';
@@ -15,14 +13,12 @@ export interface AppProvidersProps {
 /**
  * Provedores do app inteiro, dentro e fora do painel (como na tela de entrar).
  *
- * NOTE: com `NEXT_PUBLIC_SESSION=bff`, a sessão vem do BFF; sem a variável, vale a sessão fixa do `SessionProvider`.
+ * NOTE: a sessão vem sempre do BFF; não há acesso ao painel sem login (rule `login-required`).
  */
 export function AppProviders({ children }: Readonly<AppProvidersProps>) {
-  const Session =
-    appConfig.sessionSource === 'bff' ? BffSessionProvider : SessionProvider;
   return (
-    <Session>
+    <BffSessionProvider>
       <ToastProvider>{children}</ToastProvider>
-    </Session>
+    </BffSessionProvider>
   );
 }

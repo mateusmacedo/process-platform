@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import SignInPage, { metadata } from './page';
 
 vi.mock('@/core/config/app-config', () => ({
-  appConfig: { appName: 'Backoffice', sessionSource: 'bff' },
+  appConfig: { appName: 'Backoffice' },
 }));
 
 vi.mock('next/navigation', () => ({

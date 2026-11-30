@@ -23,10 +23,17 @@ function ShellState() {
   );
 }
 
+const SIGNED_IN_SESSION: Session = {
+  status: 'ready',
+  user: { displayName: 'Ana' },
+  permissions: new Set(),
+  reload: () => undefined,
+};
+
 function renderSidebar(pathname = '/') {
   navigation.pathname = pathname;
   render(
-    <SessionProvider>
+    <SessionProvider value={SIGNED_IN_SESSION}>
       <ShellProvider>
         <AppSidebar />
         <ShellState />

@@ -2,12 +2,9 @@ import { render, screen } from '@testing-library/react';
 
 import { SignInCard } from './sign-in-card';
 
-const config = vi.hoisted(() => ({
-  appName: 'Backoffice',
-  sessionSource: 'bff' as 'bff' | 'fixed',
+vi.mock('@/core/config/app-config', () => ({
+  appConfig: { appName: 'Backoffice' },
 }));
-
-vi.mock('@/core/config/app-config', () => ({ appConfig: config }));
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -20,7 +17,6 @@ function renderAt(address: string) {
 
 describe('SignInCard', () => {
   afterEach(() => {
-    config.sessionSource = 'bff';
     window.history.replaceState({}, '', '/');
   });
 
@@ -63,19 +59,5 @@ describe('SignInCard', () => {
     renderAt(`/entrar?erro=${reason}`);
 
     expect(screen.getByRole('alert').textContent).toBe(message);
-  });
-
-  it('sem login no ambiente, avisa e aponta para o painel', () => {
-    config.sessionSource = 'fixed';
-
-    renderAt('/entrar');
-
-    expect(screen.getByText('Este ambiente não usa login.')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('link', { name: 'Ir para o painel' })
-        .getAttribute('href'),
-    ).toBe('/');
-    expect(screen.queryByRole('link', { name: 'Entrar' })).toBeNull();
   });
 });

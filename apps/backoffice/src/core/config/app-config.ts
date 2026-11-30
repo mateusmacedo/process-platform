@@ -10,13 +10,9 @@ export enum AppStage {
   Prod = 'prod',
 }
 
-/** De onde vem a sessão: `fixed` é a sessão fixa, sem login; `bff` é a sessão real, lida do BFF do painel. */
-export type SessionSource = 'fixed' | 'bff';
-
 export interface AppConfig {
   readonly appName: string;
   readonly appStage: AppStage;
-  readonly sessionSource: SessionSource;
   /** Endereço base da API do painel, sem barra no fim; `null` quando o painel guarda tudo no navegador. */
   readonly apiBaseUrl: string | null;
   /** Crédito do rodapé: quem mantém o painel e o endereço dele. */
@@ -38,22 +34,6 @@ export function parseAppStage(value: string | undefined): AppStage {
   if (!isAppStage(value)) {
     throw new Error(
       `NEXT_PUBLIC_STAGE inválido: "${value}". Use um destes: ${Object.values(AppStage).join(', ')}.`,
-    );
-  }
-  return value;
-}
-
-/**
- * Sem valor, o painel usa a sessão fixa. Um valor diferente de `bff` falha na hora: um erro de digitação deixaria o
- * painel sem login, sem ninguém notar.
- */
-export function parseSessionSource(value: string | undefined): SessionSource {
-  if (!value) {
-    return 'fixed';
-  }
-  if (value !== 'bff') {
-    throw new Error(
-      `NEXT_PUBLIC_SESSION inválido: "${value}". Use bff ou deixe sem valor.`,
     );
   }
   return value;
@@ -106,7 +86,6 @@ export function parseApiBaseUrl(value: string | undefined): string | null {
 export const appConfig: AppConfig = {
   appName: process.env.NEXT_PUBLIC_APP_NAME || 'Backoffice',
   appStage: parseAppStage(process.env.NEXT_PUBLIC_STAGE),
-  sessionSource: parseSessionSource(process.env.NEXT_PUBLIC_SESSION),
   apiBaseUrl: parseApiBaseUrl(process.env.NEXT_PUBLIC_API_URL),
   credit: { name: 'Mateus Macedo', url: 'https://github.com/mateusmacedo' },
 };

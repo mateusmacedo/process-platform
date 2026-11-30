@@ -285,7 +285,7 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 | Avisar o usuário                  | `useToast()` de `@/shared/ui/toast` (`success`, `info`, `warning`, `danger`)                                     |
 | Pedir confirmação                 | `ConfirmModal` de `@/shared/ui/confirm-modal`                                                                    |
 | Pôr uma caixa de marcação         | `CheckField` de `@/shared/ui/check-field`, que mantém o foco na caixa depois de marcar                           |
-| Ligar o login de verdade          | `NEXT_PUBLIC_SESSION=bff` e `BFF_URL`, com o `backoffice-bff` no ar (seção "Sessão" abaixo)                      |
+| Rodar o painel com login          | `BFF_URL`, com o `backoffice-bff` no ar (seção "Sessão" abaixo)                                                  |
 | Trocar a marca                    | `logo` e `signet` em `src/icons/brand.ts`, mantendo o formato do `@coreui/icons`                                 |
 | Ajustar cores e espaçamentos      | `src/scss/_theme.scss` e `src/scss/_custom.scss`                                                                 |
 | Adicionar uma variável pública    | `.env.example` e `src/core/config/app-config.ts`                                                                 |
@@ -293,22 +293,21 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 
 ### Sessão
 
-A sessão tem duas origens, escolhidas por `NEXT_PUBLIC_SESSION`:
+**Nenhum acesso sem login** (rule `login-required` da raiz): a sessão vem sempre do [`backoffice-bff`](../services/backoffice-bff/README.md), por `GET /auth/session`. Quem chega sem sessão vai para `/entrar`, que leva ao login do provedor de identidade e volta para o caminho pedido. O "Sair" do menu do usuário encerra a sessão no BFF e no provedor. O painel nunca vê token: os cookies são `HttpOnly` e ficam com o BFF ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)). Sem o BFF no ar, o painel mostra a sessão como indisponível.
 
-- **Fixa (sem a variável, o padrão)**: o `SessionProvider` entrega uma sessão pronta, com o usuário "Usuário" e sem login. É o modo do e2e e de quem só mexe nas telas.
-- **BFF (`NEXT_PUBLIC_SESSION=bff`)**: a sessão vem do [`backoffice-bff`](../services/backoffice-bff/README.md), por `GET /auth/session`. Quem chega sem sessão vai para `/entrar`, que leva ao login do provedor de identidade e volta para o caminho pedido. O "Sair" do menu do usuário encerra a sessão no BFF e no provedor. O painel nunca vê token: os cookies são `HttpOnly` e ficam com o BFF ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)).
-
-O painel alcança o BFF pela **própria origem** (`/auth/*`). No ambiente local, quem faz isso é o rewrite do `next.config.js`, com o endereço do BFF em `BFF_URL` (variável do servidor, não vai para o navegador). Para rodar com login:
+O painel alcança o BFF pela **própria origem** (`/auth/*` e `/access/*`). No ambiente local, quem faz isso é o rewrite do `next.config.js`, com o endereço do BFF em `BFF_URL` (variável do servidor, não vai para o navegador). Para rodar o painel:
 
 ```bash
 pnpm nx run infra-local:local:provision      # Floci e a plataforma, com o Cognito
 pnpm nx serve backoffice-bff                 # BFF na porta 4020
-BFF_URL=http://127.0.0.1:4020 NEXT_PUBLIC_SESSION=bff pnpm nx dev backoffice
+BFF_URL=http://127.0.0.1:4020 pnpm nx dev backoffice
 ```
+
+O e2e não usa o BFF: a fixture do `apps/backoffice-e2e` responde `/auth/session` no navegador com uma pessoa logada.
 
 Abra o painel por `http://localhost:3000`, e não por `127.0.0.1`: o endereço de retorno cadastrado no provedor é o do `localhost`. A pessoa de teste é criada pela administração, com o comando do README do BFF.
 
-Na sessão fixa não há permissões. Na do BFF, elas vêm do serviço de autorização ([`access`](../services/access/README.md)): `permissions` são as do workspace ativo, e `platformAdmin` diz quem administra a plataforma. O cabeçalho mostra o espaço de trabalho em uso: só o nome com um, um menu para trocar com dois ou mais. A escolha fica no navegador, e se o workspace guardado não está mais na lista da pessoa, vale o primeiro. Quem não administra a plataforma e não participa de nenhum workspace vai para `/sem-acesso` em qualquer rota do painel e fica com o menu lateral vazio. Nenhum item do menu declara `permission` ainda. Nada bloqueia o acesso direto a uma URL. O filtro do menu é conveniência de interface, não segurança: a autorização de verdade precisa existir no servidor que serve os dados.
+As permissões vêm do serviço de autorização ([`access`](../services/access/README.md)): `permissions` são as do workspace ativo, e `platformAdmin` diz quem administra a plataforma. O cabeçalho mostra o espaço de trabalho em uso: só o nome com um, um menu para trocar com dois ou mais. A escolha fica no navegador, e se o workspace guardado não está mais na lista da pessoa, vale o primeiro. Quem não administra a plataforma e não participa de nenhum workspace vai para `/sem-acesso` em qualquer rota do painel e fica com o menu lateral vazio. Nenhum item do menu declara `permission` ainda. Nada bloqueia o acesso direto a uma URL. O filtro do menu é conveniência de interface, não segurança: a autorização de verdade precisa existir no servidor que serve os dados.
 
 ## Testes
 
