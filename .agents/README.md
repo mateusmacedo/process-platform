@@ -35,6 +35,9 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | `error-handling`      | O que vale para todo erro: não vazar detalhe, sem `catch` vazio, logar uma vez |
 | `file-organization`   | Colocalização, sem barrel, dependência para dentro                       |
 | `file-size-limits`    | Tamanho de arquivo e função em TypeScript                                |
+| `frontend-delivery`   | Recurso operado por pessoas é entregue com a tela, na mesma entrega; sem `paths:`, vale sempre |
+| `login-required`      | Nenhum acesso ao painel sem login, e o painel só fala com os serviços pelo BFF; sem `paths:`, vale sempre |
+| `instruction-scope`   | O que o mantenedor define vale só no projeto, salvo pedido explícito de global; sem `paths:`, vale sempre |
 | `performance`         | Medir antes; dados e chamadas externas                                   |
 | `process-enforcement` | Antes de escrever, mudança que cruza fronteira, validação conforme o que mudou |
 | `security`            | Segredos, autorização, entrada e saída, IAM, CI                          |
