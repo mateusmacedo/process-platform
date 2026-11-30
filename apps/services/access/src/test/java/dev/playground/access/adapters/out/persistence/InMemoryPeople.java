@@ -7,6 +7,8 @@ import dev.playground.access.core.access.domain.port.out.People;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -42,5 +44,19 @@ public class InMemoryPeople implements People {
           : current);
       return person;
     });
+  }
+
+  // NOTE: devolve tudo numa página só; a paginação é testada no núcleo e no
+  // adaptador do DynamoDB.
+  @Override
+  public Uni<Results> search(Search search) {
+    String text = search.text().toLowerCase(Locale.ROOT);
+    return Uni.createFrom().item(() -> new Results(linked.values().stream()
+        .filter(person -> person.profile().name().toLowerCase(Locale.ROOT)
+            .contains(text)
+            || person.profile().email().toLowerCase(Locale.ROOT)
+                .contains(text))
+        .sorted(Comparator.comparing(person -> person.id().value()))
+        .toList(), null));
   }
 }

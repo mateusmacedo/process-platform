@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import dev.playground.access.core.AccessError.Code;
 import dev.playground.access.core.access.domain.model.Membership;
 import dev.playground.access.core.access.domain.model.PersonId;
+import dev.playground.access.core.access.domain.model.Profile;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -26,21 +27,25 @@ class AssignMemberTest {
 
   @Test
   void addsAPersonWhoWasNotAMember() {
-    Membership added = await(assignMember.execute(
+    WorkspaceMember added = await(assignMember.execute(
         new AssignMember.Command(actor(BIA), ID, CAIO, Set.of(READER))));
 
-    assertEquals(new Membership(ID, CAIO, Set.of(READER), 1), added);
-    assertEquals(added, await(legal.memberships.find(ID, CAIO)));
+    assertEquals(new Membership(ID, CAIO, Set.of(READER), 1),
+        added.membership());
+    assertEquals(new Profile("Caio Reis", "caio@example.com"),
+        added.profile());
+    assertEquals(added.membership(), await(legal.memberships.find(ID, CAIO)));
   }
 
   @Test
   void changesTheRolesOfAMemberOverTheVersionThatWasRead() {
     legal.join(CAIO, READER);
 
-    Membership changed = await(assignMember.execute(
+    WorkspaceMember changed = await(assignMember.execute(
         new AssignMember.Command(actor(ANA), ID, CAIO, Set.of(MANAGER))));
 
-    assertEquals(new Membership(ID, CAIO, Set.of(MANAGER), 2), changed);
+    assertEquals(new Membership(ID, CAIO, Set.of(MANAGER), 2),
+        changed.membership());
   }
 
   @Test

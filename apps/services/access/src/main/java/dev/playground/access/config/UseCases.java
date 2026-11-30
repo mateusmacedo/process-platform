@@ -8,6 +8,7 @@ import dev.playground.access.core.access.application.service.ListMyWorkspaces;
 import dev.playground.access.core.access.application.service.ListWorkspaces;
 import dev.playground.access.core.access.application.service.RemoveMember;
 import dev.playground.access.core.access.application.service.ResolveGrants;
+import dev.playground.access.core.access.application.service.SearchPeople;
 import dev.playground.access.core.access.application.service.UpdateRole;
 import dev.playground.access.core.access.application.service.ViewWorkspace;
 import dev.playground.access.core.access.domain.model.PersonId;
@@ -68,8 +69,15 @@ public class UseCases {
   @Produces
   @Singleton
   ViewWorkspace viewWorkspace(ResolveGrants resolveGrants,
-      Memberships memberships) {
-    return new ViewWorkspace(resolveGrants, memberships);
+      Memberships memberships, People people) {
+    return new ViewWorkspace(resolveGrants, memberships, people);
+  }
+
+  @Produces
+  @Singleton
+  SearchPeople searchPeople(ListMyWorkspaces listMyWorkspaces,
+      People people) {
+    return new SearchPeople(listMyWorkspaces, people);
   }
 
   @Produces

@@ -8,22 +8,24 @@ Ela responde a duas perguntas: **quem é a pessoa por trás do token** e **o que
 
 Toda rota, menos `/health`, exige o access token; sem token válido, a resposta é `401`.
 
-| Rota                                         | O que faz                                                                                                            |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `GET /me`                                    | `{ "id", "name", "email", "platformAdmin", "workspaces" }`. No primeiro acesso, registra a pessoa.                   |
-| `GET /permissions`                           | O catálogo fixo das 15 permissões (`workspace:manage`, `roles:manage`, `members:manage`, `boards:read` e as demais). |
-| `GET /workspaces`                            | Para quem administra a plataforma, todos os workspaces; para os demais, só aqueles de que a pessoa participa.        |
-| `POST /workspaces`                           | Cria um workspace com o papel inicial `Administrador`. Só quem administra a plataforma. Responde `201`.              |
-| `GET /workspaces/{id}`                       | O workspace com as permissões de quem chama, os papéis e os membros.                                                 |
-| `POST /workspaces/{id}/roles`                | Cria um papel (`name` e `permissions`). Exige `roles:manage`. Responde `201`.                                        |
-| `PUT /workspaces/{id}/roles/{roleId}`        | Altera o nome e as permissões de um papel. Exige `roles:manage`.                                                     |
-| `PUT /workspaces/{id}/members/{personId}`    | Inclui a pessoa como membro ou troca os papéis dela (`roles`). Exige `members:manage`.                               |
-| `DELETE /workspaces/{id}/members/{personId}` | Remove o membro. Exige `members:manage`. Responde `204`.                                                             |
-| `/health`                                    | Saúde do serviço (`/health/live` e `/health/ready`), pelo `quarkus-smallrye-health`.                                 |
+| Rota                                         | O que faz                                                                                                                                                                                                                           |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /me`                                    | `{ "id", "name", "email", "platformAdmin", "workspaces" }`. No primeiro acesso, registra a pessoa.                                                                                                                                  |
+| `GET /people?query=&cursor=`                 | Busca pessoas por trecho do nome ou do e-mail, sem diferenciar maiúsculas: `{ "items": [{ "id", "name", "email" }], "nextCursor" }`, até 20 por página. Só quem administra a plataforma ou tem `members:manage` em algum workspace. |
+| `GET /permissions`                           | O catálogo fixo das 15 permissões (`workspace:manage`, `roles:manage`, `members:manage`, `boards:read` e as demais).                                                                                                                |
+| `GET /workspaces`                            | Para quem administra a plataforma, todos os workspaces; para os demais, só aqueles de que a pessoa participa.                                                                                                                       |
+| `POST /workspaces`                           | Cria um workspace com o papel inicial `Administrador`. Só quem administra a plataforma. Responde `201`.                                                                                                                             |
+| `GET /workspaces/{id}`                       | O workspace com as permissões de quem chama, os papéis e os membros (cada um com `personId`, `name`, `email` e `roles`).                                                                                                            |
+| `POST /workspaces/{id}/roles`                | Cria um papel (`name` e `permissions`). Exige `roles:manage`. Responde `201`.                                                                                                                                                       |
+| `PUT /workspaces/{id}/roles/{roleId}`        | Altera o nome e as permissões de um papel. Exige `roles:manage`.                                                                                                                                                                    |
+| `PUT /workspaces/{id}/members/{personId}`    | Inclui a pessoa como membro ou troca os papéis dela (`roles`). Exige `members:manage`.                                                                                                                                              |
+| `DELETE /workspaces/{id}/members/{personId}` | Remove o membro. Exige `members:manage`. Responde `204`.                                                                                                                                                                            |
+| `/health`                                    | Saúde do serviço (`/health/live` e `/health/ready`), pelo `quarkus-smallrye-health`.                                                                                                                                                |
 
 - `id` é o **ID interno** da pessoa. É ele que os dados de negócio guardam; o `sub` do provedor é só o vínculo, e muda se o provedor mudar.
 - `name` e `email` vêm do endereço de perfil (`userinfo`) do provedor e são atualizados quando mudam lá.
 - `platformAdmin` é `true` para quem está no grupo `platform-admins` do provedor. Quem administra a plataforma tem todas as permissões em qualquer workspace.
+- Em `/people` e nos membros, `name` e `email` são os do último login da pessoa; só aparece na busca quem já entrou ao menos uma vez, porque é aí que o `access` registra a pessoa. A busca vazia ou acima de 100 caracteres é `400`, e o `nextCursor` é opaco: volte com ele em `cursor` para a página seguinte, e um cursor que não foi o serviço que escreveu é `400`.
 - `workspaces` (em `/me` e em `GET /workspaces`) traz, para cada workspace, `id`, `name` e as `permissions` que a pessoa tem nele, a união dos papéis dela.
 
 Regras do domínio:
@@ -75,6 +77,7 @@ A tabela é do Terraform, na camada de dados (`infra-local-data`), e chega ao se
 - A pessoa e o vínculo entram na mesma transação, cada um só se ainda não existir. Duas primeiras chamadas simultâneas da mesma pessoa terminam com um registro só.
 - O workspace e o papel `Administrador` também entram juntos, numa transação.
 - O índice `gsi1` responde ao que a partição não responde: todos os workspaces e os workspaces de uma pessoa. Ele é atualizado logo depois da escrita, e não junto dela: um workspace ou membro recém-criado pode levar um instante para aparecer nessas listas.
+- A busca de pessoas varre os itens `PROFILE` (`Scan` com filtro), uma página por vez, até completar a página da resposta ou somar 10 leituras; o `nextCursor` é a chave do último item lido. Trecho do nome ou do e-mail não cabe numa chave do DynamoDB. Quando o cadastro crescer a ponto de a varredura pesar, o caminho é um índice de busca.
 - Papel e membro têm `version`, conferida pelo cliente do DynamoDB a cada gravação; é ela que transforma a gravação sobre leitura velha em `409`.
 
 ## Trocar de provedor de identidade

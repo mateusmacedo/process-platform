@@ -93,6 +93,9 @@ functions:
           path: /me
           method: get
       - httpApi:
+          path: /people
+          method: get
+      - httpApi:
           path: /permissions
           method: get
       - httpApi:

@@ -18,7 +18,6 @@ import dev.playground.access.core.access.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.time.Duration;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -54,10 +53,9 @@ class LegalWorkspace {
     await(roles.save(ID, Role.create(MANAGER, "Gestor", MANAGER_PERMISSIONS)));
     await(roles.save(ID,
         Role.create(READER, "Leitor", Set.of(Permission.BOARDS_READ))));
-    for (PersonId person : List.of(ANA, BIA, CAIO)) {
-      await(people.register(new Person(person, new Profile("", "")),
-          new ExternalIdentity("https://issuer.test/pool", person.value())));
-    }
+    register(ANA, new Profile("Ana Souza", "ana@example.com"));
+    register(BIA, new Profile("Bia Lima", "bia@example.com"));
+    register(CAIO, new Profile("Caio Reis", "caio@example.com"));
     join(ANA, ADMIN);
     join(BIA, MANAGER);
   }
@@ -73,6 +71,11 @@ class LegalWorkspace {
   static void assertFails(AccessError.Code code, Uni<?> uni) {
     AccessError error = assertThrows(AccessError.class, () -> await(uni));
     assertEquals(code, error.code());
+  }
+
+  private void register(PersonId person, Profile profile) {
+    await(people.register(new Person(person, profile),
+        new ExternalIdentity("https://issuer.test/pool", person.value())));
   }
 
   void join(PersonId person, RoleId... assigned) {

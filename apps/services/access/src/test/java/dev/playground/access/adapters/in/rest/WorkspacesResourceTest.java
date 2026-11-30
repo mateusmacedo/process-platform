@@ -104,6 +104,8 @@ class WorkspacesResourceTest {
         .body("permissions", hasSize(Permission.all().size()))
         .body("roles.name", containsInAnyOrder("Administrador", "Leitura"))
         .body("members.personId", contains(person))
+        .body("members[0].name", is("Bia"))
+        .body("members[0].email", is(""))
         .body("members[0].roles", contains(role));
   }
 
@@ -191,7 +193,8 @@ class WorkspacesResourceTest {
     String role = createRole(workspace, "Leitura", "boards:read");
 
     assign(workspace, person, role).then().statusCode(200)
-        .body("personId", is(person)).body("roles", contains(role));
+        .body("personId", is(person)).body("name", is("Caio"))
+        .body("roles", contains(role));
   }
 
   @Test

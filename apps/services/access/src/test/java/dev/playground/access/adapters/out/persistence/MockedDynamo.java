@@ -1,6 +1,7 @@
 package dev.playground.access.adapters.out.persistence;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,9 +27,12 @@ import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
 import software.amazon.awssdk.services.dynamodb.paginators.QueryPublisher;
+import software.amazon.awssdk.services.dynamodb.paginators.ScanPublisher;
 
 /**
  * WHY: só o cliente de baixo nível é simulado. O cliente enhanced é o de
@@ -48,6 +52,8 @@ final class MockedDynamo {
   MockedDynamo() {
     when(client.queryPaginator(any(QueryRequest.class)))
         .thenAnswer(call -> new QueryPublisher(client, call.getArgument(0)));
+    when(client.scanPaginator(any(ScanRequest.class)))
+        .thenAnswer(call -> new ScanPublisher(client, call.getArgument(0)));
   }
 
   static <T> Map<String, AttributeValue> row(Class<T> type, T item) {
@@ -70,6 +76,19 @@ final class MockedDynamo {
   void queries(List<Map<String, AttributeValue>> rows) {
     when(client.query(any(QueryRequest.class))).thenReturn(CompletableFuture
         .completedFuture(QueryResponse.builder().items(rows).build()));
+  }
+
+  void scans(ScanResponse... pages) {
+    Iterator<ScanResponse> next = Arrays.asList(pages).iterator();
+    when(client.scan(any(ScanRequest.class))).thenAnswer(
+        call -> CompletableFuture.completedFuture(next.next()));
+  }
+
+  List<ScanRequest> scansSent() {
+    ArgumentCaptor<ScanRequest> sent = ArgumentCaptor
+        .forClass(ScanRequest.class);
+    verify(client, atLeastOnce()).scan(sent.capture());
+    return sent.getAllValues();
   }
 
   void acceptsWrites() {

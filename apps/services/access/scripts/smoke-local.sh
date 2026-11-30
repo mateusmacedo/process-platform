@@ -89,6 +89,10 @@ expect "a pessoa mantém o mesmo ID interno" "$(jq -r .id "${body}")" "${person_
 expect "o catálogo de permissões responde 200" "$(authorized GET /permissions)" 200
 expect "o catálogo tem 15 permissões" "$(jq length "${body}")" 15
 
+expect "buscar pessoas pelo e-mail responde 200" "$(authorized GET "/people?query=${email}")" 200
+expect "a busca acha quem já entrou" "$(jq -r '.items[0].id' "${body}")" "${person_id}"
+expect "busca em branco responde 400" "$(authorized GET "/people?query=%20")" 400
+
 expect "nome em branco responde 400" "$(send_json POST /workspaces '{"name":" "}')" 400
 expect "o erro de validação aponta o campo" "$(jq -r '.error.fields[0].name' "${body}")" name
 
@@ -112,6 +116,7 @@ expect "incluir membro responde 200" \
   "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${role_id}\"]}")" 200
 expect "ver o workspace responde 200" "$(authorized GET "/workspaces/${workspace_id}")" 200
 expect "o workspace mostra o membro" "$(jq -r '.members[0].personId' "${body}")" "${person_id}"
+expect "o membro vem com o nome do perfil" "$(jq -r '.members[0].name' "${body}")" "Access Smoke"
 expect "o /me responde 200 para o membro" "$(authorized GET /me)" 200
 expect "o /me traz o workspace de quem é membro" \
   "$(jq -r --arg id "${workspace_id}" '[.workspaces[] | select(.id == $id)] | length' "${body}")" 1

@@ -37,7 +37,12 @@ public class AccessSeeds {
   }
 
   PersonId person(String name) {
-    Person person = new Person(new PersonId(newId()), new Profile(name, ""));
+    return person(name, "");
+  }
+
+  PersonId person(String name, String email) {
+    Person person = new Person(new PersonId(newId()),
+        new Profile(name, email));
     ExternalIdentity identity = new ExternalIdentity(ISSUER, "sub-" + newId());
     return people.register(person, identity).await().indefinitely().id();
   }

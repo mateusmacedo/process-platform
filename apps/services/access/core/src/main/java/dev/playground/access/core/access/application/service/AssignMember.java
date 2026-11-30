@@ -37,13 +37,14 @@ public final class AssignMember {
     this.memberships = Objects.requireNonNull(memberships, "memberships");
   }
 
-  public Uni<Membership> execute(Command command) {
+  public Uni<WorkspaceMember> execute(Command command) {
     return resolveGrants.execute(command.actor(), command.workspace())
         .flatMap(grants -> known(command.person())
-            .flatMap(person -> memberships.find(command.workspace(),
-                command.person()))
-            .map(current -> assigned(grants, command, current)))
-        .flatMap(memberships::save);
+            .flatMap(person -> memberships
+                .find(command.workspace(), command.person())
+                .map(current -> assigned(grants, command, current))
+                .flatMap(memberships::save)
+                .map(saved -> new WorkspaceMember(saved, person.profile()))));
   }
 
   private Uni<Person> known(PersonId person) {

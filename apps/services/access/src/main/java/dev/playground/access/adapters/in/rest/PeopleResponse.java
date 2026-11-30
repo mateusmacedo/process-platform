@@ -1,0 +1,23 @@
+package dev.playground.access.adapters.in.rest;
+
+import dev.playground.access.core.access.domain.model.Person;
+import dev.playground.access.core.access.domain.port.out.People;
+import java.util.List;
+
+/** Uma página da busca de pessoas; {@code nextCursor} é nulo na última. */
+public record PeopleResponse(List<PersonResponse> items, String nextCursor) {
+
+  public record PersonResponse(String id, String name, String email) {
+
+    static PersonResponse of(Person person) {
+      return new PersonResponse(person.id().value(), person.profile().name(),
+          person.profile().email());
+    }
+  }
+
+  static PeopleResponse of(People.Results results) {
+    return new PeopleResponse(
+        results.people().stream().map(PersonResponse::of).toList(),
+        results.nextCursor());
+  }
+}

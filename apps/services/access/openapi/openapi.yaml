@@ -33,10 +33,32 @@ components:
       properties:
         personId:
           type: string
+        name:
+          type: string
+        email:
+          type: string
         roles:
           type: array
           items:
             type: string
+    PeopleResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonResponse"
+        nextCursor:
+          type: string
+    PersonResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
     RoleRequest:
       type: object
       required:
@@ -106,6 +128,7 @@ components:
   securitySchemes:
     SecurityScheme:
       type: openIdConnect
+      openIdConnectUrl: http://localhost:1/pool/.well-known/openid-configuration
       description: Authentication
 paths:
   /me:
@@ -124,6 +147,33 @@ paths:
       summary: Me
       tags:
       - Me Resource
+      security:
+      - SecurityScheme: []
+  /people:
+    get:
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: query
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeopleResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Search
+      tags:
+      - People Resource
       security:
       - SecurityScheme: []
   /permissions:
