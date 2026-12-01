@@ -2,20 +2,21 @@
 
 import { CButton, CFormInput, CFormLabel, CSpinner } from '@coreui/react';
 import Link from 'next/link';
-import { type FormEvent, useCallback, useId, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import {
   ACCESS_NAME_MAX_LENGTH,
-  type WorkspaceSummary,
+  type WorkspacesPage,
 } from '@/shared/api/access-contract';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 
 import { defaultAccessApi } from '../access-api-default';
-import { type AccessLoad, useAccessLoad } from '../use-access-load';
+import type { AccessLoad } from '../use-access-load';
 import { workspaceHref } from './espaco/workspace-screen';
+import { useWorkspaceList } from './use-workspace-list';
 
 export interface WorkspacesScreenProps {
   readonly api?: AccessApi;
@@ -26,48 +27,100 @@ export function WorkspacesScreen({
   api = defaultAccessApi,
 }: Readonly<WorkspacesScreenProps>) {
   const session = useSession();
-  const loadWorkspaces = useCallback(() => api.workspaces(), [api]);
-  const { state, reload } = useAccessLoad(loadWorkspaces);
+  const list = useWorkspaceList(api);
 
   return (
     <>
       {session.platformAdmin && (
-        <NewWorkspaceForm api={api} onCreated={reload} />
+        <NewWorkspaceForm api={api} onCreated={list.reload} />
       )}
-      <WorkspaceList state={state} onRetry={reload} />
+      <WorkspaceList
+        busy={list.busy}
+        moreFailure={list.moreFailure}
+        onMore={list.loadMore}
+        onRetry={list.reload}
+        state={list.state}
+      />
     </>
   );
 }
 
 interface WorkspaceListProps {
-  readonly state: AccessLoad<readonly WorkspaceSummary[]>;
+  readonly state: AccessLoad<WorkspacesPage>;
+  readonly busy: boolean;
+  readonly moreFailure: string | null;
   readonly onRetry: () => void;
+  readonly onMore: () => void;
 }
 
-function WorkspaceList({ state, onRetry }: Readonly<WorkspaceListProps>) {
+function WorkspaceList({
+  state,
+  busy,
+  moreFailure,
+  onRetry,
+  onMore,
+}: Readonly<WorkspaceListProps>) {
   if (state.status === 'loading') {
     return <LoadingState label="Carregando os espaços de trabalho…" />;
   }
   if (state.status === 'error') {
-    return <ErrorState message={state.message} onRetry={onRetry} />;
+    return <ErrorState busy={busy} message={state.message} onRetry={onRetry} />;
   }
-  if (state.value.length === 0) {
+  const page = state.value;
+  if (page.items.length === 0 && page.nextCursor === null) {
     return <EmptyState message="Nenhum espaço de trabalho ainda." />;
   }
   return (
-    <ul className="list-group">
-      {state.value.map((workspace) => (
-        <li
-          className="list-group-item d-flex justify-content-between align-items-center"
-          key={workspace.id}
-        >
-          <Link href={workspaceHref(workspace.id)}>{workspace.name}</Link>
-          <span className="small text-body-secondary">
-            {permissionCount(workspace.permissions.length)}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul
+        aria-busy={busy}
+        aria-label="Espaços de trabalho"
+        className="list-group"
+      >
+        {page.items.map((workspace) => (
+          <li
+            className="list-group-item d-flex justify-content-between align-items-center"
+            key={workspace.id}
+          >
+            <Link href={workspaceHref(workspace.id)}>{workspace.name}</Link>
+            <span className="small text-body-secondary">
+              {permissionCount(workspace.permissions.length)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {page.nextCursor !== null && (
+        <LoadMore busy={busy} failure={moreFailure} onMore={onMore} />
+      )}
+    </>
+  );
+}
+
+interface LoadMoreProps {
+  readonly busy: boolean;
+  readonly failure: string | null;
+  readonly onMore: () => void;
+}
+
+function LoadMore({ busy, failure, onMore }: Readonly<LoadMoreProps>) {
+  return (
+    <div className="mt-2">
+      {failure && (
+        <div className="alert alert-danger mb-2" role="alert">
+          {failure}
+        </div>
+      )}
+      <CButton
+        color="secondary"
+        disabled={busy}
+        onClick={onMore}
+        type="button"
+        variant="ghost"
+      >
+        {busy && <CSpinner aria-hidden="true" className="me-2" size="sm" />}
+        Carregar mais
+      </CButton>
+    </div>
   );
 }
 

@@ -6,10 +6,12 @@ import {
   toRole,
   toWorkspaceDetails,
   toWorkspaceSummary,
+  toWorkspacesPage,
   type WorkspaceDetails,
   type WorkspaceMember,
   type WorkspaceRole,
   type WorkspaceSummary,
+  type WorkspacesPage,
 } from './access-contract';
 import { type ApiError, type ApiResult, failed, succeeded } from './api-result';
 import {
@@ -50,6 +52,10 @@ export interface PeopleSearch {
   readonly cursor?: string;
 }
 
+export interface WorkspacesListing {
+  readonly cursor?: string;
+}
+
 /**
  * A administração de acesso do painel, sempre pelo BFF (`/access/*`, na própria origem): o BFF troca o cookie pelo
  * `Bearer` de quem está logado, e quem decide a permissão é o serviço `access`.
@@ -59,7 +65,9 @@ export interface AccessApi {
   readonly searchPeople: (
     search: PeopleSearch,
   ) => Promise<ApiResult<PeoplePage>>;
-  readonly workspaces: () => Promise<ApiResult<readonly WorkspaceSummary[]>>;
+  readonly workspaces: (
+    listing?: WorkspacesListing,
+  ) => Promise<ApiResult<WorkspacesPage>>;
   readonly createWorkspace: (
     name: string,
   ) => Promise<ApiResult<WorkspaceSummary>>;
@@ -147,6 +155,14 @@ function peoplePath(search: PeopleSearch): string {
   return `/people?${query.toString()}`;
 }
 
+function workspacesPath(listing: WorkspacesListing): string {
+  if (!listing.cursor) {
+    return '/workspaces';
+  }
+  const query = new URLSearchParams({ cursor: listing.cursor });
+  return `/workspaces?${query.toString()}`;
+}
+
 export function createAccessApi(
   client: HttpClient = createHttpClient({ baseUrl: SAME_ORIGIN }),
 ): AccessApi {
@@ -163,11 +179,11 @@ export function createAccessApi(
         request: { method: 'GET', path: peoplePath(search) },
         read: toPeoplePage,
       }),
-    workspaces: () =>
+    workspaces: (listing = {}) =>
       call({
         client,
-        request: { method: 'GET', path: '/workspaces' },
-        read: (body) => listOf(body, toWorkspaceSummary),
+        request: { method: 'GET', path: workspacesPath(listing) },
+        read: toWorkspacesPage,
       }),
     createWorkspace: (name) =>
       call({

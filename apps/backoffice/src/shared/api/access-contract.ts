@@ -41,6 +41,12 @@ export interface PeoplePage {
   readonly nextCursor: string | null;
 }
 
+/** Uma página da lista de espaços; `nextCursor` é `null` na última. */
+export interface WorkspacesPage {
+  readonly items: readonly WorkspaceSummary[];
+  readonly nextCursor: string | null;
+}
+
 function isText(value: unknown): value is string {
   return typeof value === 'string';
 }
@@ -138,6 +144,18 @@ export function toPeoplePage(value: unknown): PeoplePage | null {
     return null;
   }
   const items = listOf(value.items, toPerson);
+  if (items === null) {
+    return null;
+  }
+  const nextCursor = isFilledText(value.nextCursor) ? value.nextCursor : null;
+  return { items, nextCursor };
+}
+
+export function toWorkspacesPage(value: unknown): WorkspacesPage | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const items = listOf(value.items, toWorkspaceSummary);
   if (items === null) {
     return null;
   }

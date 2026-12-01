@@ -66,7 +66,9 @@ export function fakeAccessApi(overrides: Partial<AccessApi> = {}): AccessApi {
   return {
     permissions: vi.fn(async () => succeeded(PERMISSION_CATALOG)),
     searchPeople: vi.fn(async () => succeeded({ items: [], nextCursor: null })),
-    workspaces: vi.fn(async () => succeeded([LEGAL])),
+    workspaces: vi.fn(async () =>
+      succeeded({ items: [LEGAL], nextCursor: null }),
+    ),
     createWorkspace: vi.fn(async (name: string) =>
       succeeded({ id: 'w-new', name, permissions: [] }),
     ),

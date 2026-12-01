@@ -1,6 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
-import { failed, succeeded } from '@/shared/api/api-result';
+import type { WorkspacesPage as WorkspacesPageBody } from '@/shared/api/access-contract';
+import {
+  API_ERROR_MESSAGES,
+  type ApiResult,
+  failed,
+  succeeded,
+} from '@/shared/api/api-result';
 
 import {
   AdminProviders,
@@ -11,6 +17,15 @@ import {
 } from '../access-test-kit';
 import WorkspacesPage from './page';
 import { WorkspacesScreen } from './workspaces-screen';
+
+const SALES = { id: 'w-2', name: 'Vendas', permissions: [] };
+
+function pageOf(
+  items: WorkspacesPageBody['items'],
+  nextCursor: string | null = null,
+): ApiResult<WorkspacesPageBody> {
+  return succeeded({ items, nextCursor });
+}
 
 describe('WorkspacesScreen', () => {
   it('lista os espaços com o link para cada um e as permissões da pessoa', async () => {
@@ -26,12 +41,66 @@ describe('WorkspacesScreen', () => {
       '/administracao/espacos/espaco?id=w-1',
     );
     expect(screen.getByText('2 permissões suas')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();
+  });
+
+  it('carrega a página seguinte, acumula os espaços e some com o botão na última', async () => {
+    const workspaces = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([LEGAL], 'c-2'))
+      .mockResolvedValueOnce(pageOf([SALES]));
+    const api = fakeAccessApi({ workspaces });
+    render(
+      <AdminProviders>
+        <WorkspacesScreen api={api} />
+      </AdminProviders>,
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Carregar mais' }),
+    );
+
+    expect(await screen.findByRole('link', { name: 'Vendas' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Jurídico' })).toBeTruthy();
+    expect(workspaces).toHaveBeenLastCalledWith({ cursor: 'c-2' });
+    expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();
+    expect(
+      screen
+        .getByRole('list', { name: 'Espaços de trabalho' })
+        .getAttribute('aria-busy'),
+    ).toBe('false');
+  });
+
+  it('mostra o erro ao carregar mais sem perder a lista e deixa tentar de novo', async () => {
+    const workspaces = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([LEGAL], 'c-2'))
+      .mockResolvedValueOnce(failed({ kind: 'network' }))
+      .mockResolvedValueOnce(pageOf([SALES]));
+    render(
+      <AdminProviders>
+        <WorkspacesScreen api={fakeAccessApi({ workspaces })} />
+      </AdminProviders>,
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Carregar mais' }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      API_ERROR_MESSAGES.network,
+    );
+    expect(screen.getByRole('link', { name: 'Jurídico' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
+
+    expect(await screen.findByRole('link', { name: 'Vendas' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('conta uma permissão no singular', async () => {
     const api = fakeAccessApi({
       workspaces: vi.fn(async () =>
-        succeeded([{ ...LEGAL, permissions: ['boards:read'] }]),
+        pageOf([{ ...LEGAL, permissions: ['boards:read'] }]),
       ),
     });
 
@@ -45,7 +114,7 @@ describe('WorkspacesScreen', () => {
   });
 
   it('sem espaços, diz que não há nenhum', async () => {
-    const api = fakeAccessApi({ workspaces: vi.fn(async () => succeeded([])) });
+    const api = fakeAccessApi({ workspaces: vi.fn(async () => pageOf([])) });
 
     render(
       <AdminProviders>
@@ -62,7 +131,7 @@ describe('WorkspacesScreen', () => {
     const workspaces = vi
       .fn()
       .mockResolvedValueOnce(failed({ kind: 'network' }))
-      .mockResolvedValueOnce(succeeded([LEGAL]));
+      .mockResolvedValueOnce(pageOf([LEGAL]));
     const api = fakeAccessApi({ workspaces });
 
     render(
@@ -90,8 +159,12 @@ describe('WorkspacesScreen', () => {
     expect(screen.queryByLabelText('Novo espaço de trabalho')).toBeNull();
   });
 
-  it('cria o espaço, avisa e recarrega a lista', async () => {
-    const api = fakeAccessApi();
+  it('cria o espaço, avisa e recarrega a lista da primeira página', async () => {
+    const workspaces = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([LEGAL]))
+      .mockResolvedValueOnce(pageOf([LEGAL, SALES]));
+    const api = fakeAccessApi({ workspaces });
     render(
       <AdminProviders session={sessionWith({ platformAdmin: true })}>
         <WorkspacesScreen api={api} />
@@ -107,11 +180,46 @@ describe('WorkspacesScreen', () => {
 
     expect(await screen.findByText('Espaço "Vendas" criado.')).toBeTruthy();
     expect(api.createWorkspace).toHaveBeenCalledWith('Vendas');
-    expect(api.workspaces).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('link', { name: 'Vendas' })).toBeTruthy();
+    expect(workspaces).toHaveBeenCalledTimes(2);
+    expect(workspaces).toHaveBeenLastCalledWith();
     expect(
       (screen.getByLabelText('Novo espaço de trabalho') as HTMLInputElement)
         .value,
     ).toBe('');
+  });
+
+  it('ao recarregar, descarta a página seguinte que ainda estava a caminho', async () => {
+    let answerMore: (page: ApiResult<WorkspacesPageBody>) => void = () => {};
+    const workspaces = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([LEGAL], 'c-2'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerMore = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(pageOf([LEGAL, { ...SALES, name: 'Novo' }]));
+    render(
+      <AdminProviders session={sessionWith({ platformAdmin: true })}>
+        <WorkspacesScreen api={fakeAccessApi({ workspaces })} />
+      </AdminProviders>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Carregar mais' }),
+    );
+    fireEvent.change(screen.getByLabelText('Novo espaço de trabalho'), {
+      target: { value: 'Novo' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
+    expect(await screen.findByRole('link', { name: 'Novo' })).toBeTruthy();
+
+    await act(async () => {
+      answerMore(pageOf([SALES]));
+    });
+
+    expect(screen.queryByRole('link', { name: 'Vendas' })).toBeNull();
   });
 
   it('mostra a recusa do access ao criar', async () => {
@@ -154,7 +262,7 @@ describe('WorkspacesPage', () => {
   it('tem o título da página', () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('[]', { status: 200 })),
+      vi.fn(async () => new Response('{"items":[]}', { status: 200 })),
     );
 
     render(

@@ -7,6 +7,7 @@ import {
   toRole,
   toWorkspaceDetails,
   toWorkspaceSummary,
+  toWorkspacesPage,
 } from './access-contract';
 
 describe('contrato do access', () => {
@@ -63,6 +64,27 @@ describe('contrato do access', () => {
   it('recusa a página de pessoas fora do formato', () => {
     expect(toPeoplePage('x')).toBeNull();
     expect(toPeoplePage({ items: [{}] })).toBeNull();
+  });
+
+  it('lê a página de espaços com o cursor da próxima', () => {
+    const legal = { id: 'w-1', name: 'Jurídico', permissions: ['boards:read'] };
+
+    expect(toWorkspacesPage({ items: [legal], nextCursor: 'c-2' })).toEqual({
+      items: [legal],
+      nextCursor: 'c-2',
+    });
+    expect(toWorkspacesPage({ items: [] })).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+  });
+
+  it.each([
+    ['que não é objeto', [{ id: 'w-1', name: 'X', permissions: [] }]],
+    ['sem lista de itens', { nextCursor: 'c-2' }],
+    ['com espaço fora do formato', { items: [{ id: 'w-1' }] }],
+  ])('recusa a página de espaços %s', (_caso, value) => {
+    expect(toWorkspacesPage(value)).toBeNull();
   });
 
   it('mostra o nome, o e-mail ou um texto padrão', () => {

@@ -80,13 +80,38 @@ describe('createAccessApi', () => {
     expect(lastSent(fetchMock).url).toBe('/access/people?query=bia');
   });
 
-  it('lista e cria espaços de trabalho', async () => {
-    const listing = apiAnswering(apiResponse({ body: [WORKSPACE] }));
-    expect(await listing.api.workspaces()).toEqual({
-      ok: true,
-      value: [WORKSPACE],
-    });
+  it('lista a primeira página de espaços sem cursor', async () => {
+    const { api, fetchMock } = apiAnswering(
+      apiResponse({ body: { items: [WORKSPACE], nextCursor: 'c-2' } }),
+    );
 
+    const result = await api.workspaces();
+
+    expect(result).toEqual({
+      ok: true,
+      value: { items: [WORKSPACE], nextCursor: 'c-2' },
+    });
+    expect(lastSent(fetchMock)).toMatchObject({
+      url: '/access/workspaces',
+      method: 'GET',
+    });
+  });
+
+  it('lista a página seguinte de espaços com o cursor', async () => {
+    const { api, fetchMock } = apiAnswering(
+      apiResponse({ body: { items: [WORKSPACE] } }),
+    );
+
+    const result = await api.workspaces({ cursor: 'c=2' });
+
+    expect(result).toEqual({
+      ok: true,
+      value: { items: [WORKSPACE], nextCursor: null },
+    });
+    expect(lastSent(fetchMock).url).toBe('/access/workspaces?cursor=c%3D2');
+  });
+
+  it('cria um espaço de trabalho', async () => {
     const creating = apiAnswering(
       apiResponse({ status: 201, body: WORKSPACE }),
     );
@@ -163,8 +188,8 @@ describe('createAccessApi', () => {
     expect(lastSent(removing.fetchMock).method).toBe('DELETE');
   });
 
-  it('recusa a resposta fora do formato', async () => {
-    const { api } = apiAnswering(apiResponse({ body: [{ id: 'w-1' }] }));
+  it('recusa a resposta fora do formato, inclusive a lista sem página', async () => {
+    const { api } = apiAnswering(apiResponse({ body: [WORKSPACE] }));
 
     const result = await api.workspaces();
 
