@@ -12,6 +12,7 @@ BFF (backend for frontend) do painel, em Go, no runtime `provided.al2023`. Cuida
 | `POST /auth/logout`  | Revoga o refresh token, apaga os cookies e devolve `{ "logoutUrl" }`, o endereço de sair do provedor. Requisição vinda de outro site é recusada.                                                                                                                                                      |
 | `GET /health`        | `204`, para o health check.                                                                                                                                                                                                                                                                           |
 | `/access/*`          | Tradução para o [`access`](../access/README.md), com o `Bearer` de quem está logado (seção abaixo).                                                                                                                                                                                                   |
+| `/panel-api/*`       | Tradução para a API do painel (quadros e definições de processo), com o `Bearer` de quem está logado. Só existe com `PANEL_API_BASE_URL` (seção abaixo).                                                                                                                                              |
 
 ### Tradução para o access
 
@@ -29,16 +30,32 @@ O painel administra espaços de trabalho, papéis e membros chamando o `access` 
 
 A resposta volta como veio, com o status e o `code` de erro do `access`, que é quem decide a permissão. Se o `access` recusa o token (`401`), o BFF renova a sessão uma única vez e repete a chamada; sem sessão, responde `401` com `unauthenticated` e apaga os cookies. Com o `access` fora do ar, `502` com `access_unavailable`, e o detalhe vai para o log (`access_relay_failed`). Corpo acima de 64 KiB é recusado com `413`. Escrita vinda de outro site é recusada pela mesma proteção de CSRF.
 
+### Tradução para a API do painel
+
+Os quadros e as definições de processo ficam na API do painel, cujo contrato é o [`openapi.yaml`](../../backoffice-mock/openapi.yaml) do `backoffice-mock`. O painel a chama pelo BFF, em `/panel-api/<caminho da API>`, e só passam as rotas do contrato; o `/health` e a administração do mock (`/mockoon-admin/*`) ficam de fora:
+
+| Rota do BFF                                       | Rota da API                             |
+| ------------------------------------------------- | --------------------------------------- |
+| `GET` e `POST /panel-api/boards`                  | `GET` e `POST /boards`                  |
+| `GET`, `PUT` e `DELETE /panel-api/boards/{id}`    | `GET`, `PUT` e `DELETE /boards/{id}`    |
+| `GET` e `POST /panel-api/process-definitions`     | `GET` e `POST /process-definitions`     |
+| `GET` e `PUT /panel-api/process-definitions/{id}` | `GET` e `PUT /process-definitions/{id}` |
+
+A sessão, a renovação do token e o `401` funcionam como na tradução para o `access`. A concorrência otimista atravessa o BFF: `If-Match` e `If-None-Match` vão para a API, e `ETag` e `Location` voltam ao painel, com o `Location` posto sob `/panel-api`; os demais cabeçalhos não passam. O `412` de revisão desatualizada volta como veio, com o corpo. Com a API fora do ar, `502` com `panel_api_unavailable`, e o detalhe vai para o log (`panel_api_relay_failed`). O corpo do pedido e a resposta vão até 5 MiB, abaixo do limite de 6 MB da Lambda: a gravação leva o quadro inteiro, com os anexos dentro, e a lista de quadros pode trazer cada documento inteiro; acima disso, `413` no pedido e `502` na resposta. Sem `PANEL_API_BASE_URL`, as rotas não existem (`404`).
+
+As duas traduções usam o mesmo `internal/relay`. Nas duas, a resposta acima do teto é falha (`502`), e não um corpo cortado.
+
 A proteção contra requisição forjada por outro site (CSRF) é a `http.CrossOriginProtection` da biblioteca padrão do Go, com a origem do painel declarada como confiável.
 
-`platformAdmin` e `workspaces` (cada um com `id`, `name` e `permissions`) vêm do [`access`](../access/README.md), em duas chamadas feitas juntas com o access token da pessoa: `GET /me` diz quem administra a plataforma, e `GET /workspaces` lista os workspaces que a pessoa pode usar (todos, para quem administra a plataforma). O BFF só junta as duas respostas: quem decide a permissão é a API (rule `services-bff`). Se uma das chamadas falhar ou o `access` não responder no prazo, a resposta é `502` com `authorization_unavailable`, e a falha vai para o log (`authorization_lookup_failed`). A sessão continua válida: os cookies ficam, e os renovados são gravados. O BFF não responde uma sessão sem permissões nesse caso, porque o painel a leria como a de quem não participa de nenhum workspace.
+`platformAdmin` e `workspaces` (cada um com `id`, `name` e `permissions`) vêm do [`access`](../access/README.md), numa única chamada a `GET /me` com o access token da pessoa: ela diz se a pessoa administra a plataforma e traz os workspaces que ela pode usar, com as permissões de cada um (todos, por nome, para quem administra a plataforma). O BFF só repassa a resposta: quem decide a lista e a permissão é a API (rule `services-bff`). Se a chamada falhar ou o `access` não responder no prazo, a resposta é `502` com `authorization_unavailable`, e a falha vai para o log (`authorization_lookup_failed`). A sessão continua válida: os cookies ficam, e os renovados são gravados. O BFF não responde uma sessão sem permissões nesse caso, porque o painel a leria como a de quem não participa de nenhum workspace.
 
 O painel alcança essas rotas pela **própria origem** (rewrite no ambiente local, roteamento por caminho na borda): os cookies são de primeira parte, e não há CORS.
 
 ## Estrutura
 
 - `internal/core/`: a sessão (`Sessions`), com a renovação do access token antes de repetir uma chamada recusada (`WithAccessToken`), e as portas `IdentityProvider` e `Authorizations`. Sem `net/http`, sem ambiente e sem tipo de provedor.
-- `internal/access/`: o adaptador do `access`, com o `net/http` da biblioteca padrão: a porta `Authorizations` chama `GET /me` e `GET /workspaces` em paralelo, com o `Bearer` da pessoa e prazo de 10 s cada (a falha de uma cancela a outra), e o `Relay` leva as chamadas de `/access/*`.
+- `internal/access/`: o adaptador do `access`, com o `net/http` da biblioteca padrão: a porta `Authorizations` chama `GET /me`, com o `Bearer` da pessoa e prazo de 10 s.
+- `internal/relay/`: leva uma chamada a um serviço de domínio com o `Bearer` da pessoa e os cabeçalhos da lista, e devolve a resposta como veio; serve as rotas de `/access/*` e de `/panel-api/*`.
 - `internal/oidc/`: o adaptador do provedor, sobre duas bibliotecas: `golang.org/x/oauth2` (fluxo de código com PKCE, troca e renovação) e `github.com/coreos/go-oidc` (descoberta pelo `/.well-known/openid-configuration` e verificação do ID token). O código próprio é só o que elas não cobrem: revogar o refresh token, montar o endereço de sair e levar as chamadas do servidor por outra origem no Floci.
 - `cmd/backoffice-bff/`: configuração, cookies, rotas e a partida nos dois runtimes (Lambda e HTTP).
 
@@ -59,8 +76,9 @@ Lida do ambiente em um só ponto e validada na partida, com todos os problemas l
 | `OIDC_REVOCATION_URL`       | não         | Endereço de revogação, para o provedor que não publica `revocation_endpoint`.                                             |
 | `OIDC_BACKCHANNEL_BASE_URL` | não         | Origem pela qual o servidor alcança o provedor, quando é outra que a do navegador (a Lambda dentro do Floci).             |
 | `ACCESS_BASE_URL`           | sim         | Endereço da API de autorização (o `access`).                                                                              |
+| `PANEL_API_BASE_URL`        | não         | Endereço da API do painel. Sem ela, as rotas `/panel-api/*` não são registradas.                                          |
 
-No `serverless.yml`, os valores vêm do contrato da plataforma no SSM: `platform/cognito-user-pool/{issuer,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. O endereço do `access` vem do contrato que ele publica, `access/api/base-url` (no stage local, montado com `access/api/id` e o nome que o DNS do Floci resolve); por isso o `access` é implantado antes do BFF.
+No `serverless.yml`, os valores vêm do contrato da plataforma no SSM: `platform/cognito-user-pool/{issuer,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. O endereço do `access` vem do contrato que ele publica, `access/api/base-url` (no stage local, montado com `access/api/id` e o nome que o DNS do Floci resolve); por isso o `access` é implantado antes do BFF. A API do painel ainda não tem serviço nem contrato no SSM, e o mock dela escuta só no loopback do host, fora do alcance da Lambda na rede do Floci: no `serverless.yml`, `PANEL_API_BASE_URL` fica vazia. No modo HTTP (`serve`), o `scripts/local-env.sh` aponta para o mock em `http://127.0.0.1:4010` (`BACKOFFICE_MOCK_PORT` muda a porta; `PANEL_API_BASE_URL=` vazia desliga).
 
 ## Comandos
 

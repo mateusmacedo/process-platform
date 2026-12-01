@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -25,8 +24,8 @@ type stubbedAnswer struct {
 	body   string
 }
 
-// NOTE: as duas chamadas do cliente chegam juntas, então o registro tem trava
-// e a leitura devolve as chamadas em ordem de caminho.
+// NOTE: o servidor de teste registra a chamada em outra goroutine, então o
+// registro tem trava.
 type callLog struct {
 	mu    sync.Mutex
 	calls []recordedCall
@@ -38,47 +37,36 @@ func (l *callLog) record(call recordedCall) {
 	l.calls = append(l.calls, call)
 }
 
-func (l *callLog) sorted() []recordedCall {
+func (l *callLog) all() []recordedCall {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	calls := append([]recordedCall{}, l.calls...)
-	sort.Slice(calls, func(i, j int) bool { return calls[i].path < calls[j].path })
-	return calls
+	return append([]recordedCall{}, l.calls...)
 }
 
-func accessStub(t *testing.T, answers map[string]stubbedAnswer) (*httptest.Server, *callLog) {
+func accessStub(t *testing.T, me stubbedAnswer) (*httptest.Server, *callLog) {
 	t.Helper()
 	log := &callLog{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		log.record(recordedCall{path: r.URL.Path, authorization: r.Header.Get("Authorization")})
-		answer, known := answers[r.URL.Path]
-		if !known {
+		if r.URL.Path != mePath {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
 		w.Header().Set("content-type", "application/json")
-		w.WriteHeader(answer.status)
-		_, _ = w.Write([]byte(answer.body))
+		w.WriteHeader(me.status)
+		_, _ = w.Write([]byte(me.body))
 	}))
 	t.Cleanup(server.Close)
 	return server, log
 }
 
-const meBody = `{"id":"p-1","name":"Ana","email":"ana@example.com","platformAdmin":true,"workspaces":[]}`
+const meBody = `{"id":"p-1","name":"Ana","email":"ana@example.com","platformAdmin":true,` +
+	`"workspaces":[{"id":"w-1","name":"Jurídico","permissions":["boards:read","tasks:read"]}]}`
 
-const workspacesBody = `[{"id":"w-1","name":"Jurídico","permissions":["boards:read","tasks:read"]}]`
+var meOK = stubbedAnswer{http.StatusOK, meBody}
 
-var (
-	meOK         = stubbedAnswer{http.StatusOK, meBody}
-	workspacesOK = stubbedAnswer{http.StatusOK, workspacesBody}
-)
-
-func answersWith(me, workspaces stubbedAnswer) map[string]stubbedAnswer {
-	return map[string]stubbedAnswer{mePath: me, workspacesPath: workspaces}
-}
-
-func TestOfJuntaQuemAdministraComOsWorkspacesQueAPessoaPodeUsar(t *testing.T) {
-	server, log := accessStub(t, answersWith(meOK, workspacesOK))
+func TestOfLeQuemAdministraEOsWorkspacesSoDoMe(t *testing.T) {
+	server, log := accessStub(t, meOK)
 
 	authorization, err := NewClient(server.URL+"/", server.Client()).Of(context.Background(), "token-da-ana")
 
@@ -91,84 +79,71 @@ func TestOfJuntaQuemAdministraComOsWorkspacesQueAPessoaPodeUsar(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(authorization, want) {
 		t.Fatalf("autorização inesperada: %+v, erro %v", authorization, err)
 	}
-	wantCalls := []recordedCall{
-		{path: "/me", authorization: "Bearer token-da-ana"},
-		{path: "/workspaces", authorization: "Bearer token-da-ana"},
-	}
-	if calls := log.sorted(); !reflect.DeepEqual(calls, wantCalls) {
+	wantCalls := []recordedCall{{path: "/me", authorization: "Bearer token-da-ana"}}
+	if calls := log.all(); !reflect.DeepEqual(calls, wantCalls) {
 		t.Fatalf("chamadas esperadas %+v, feitas %+v", wantCalls, calls)
 	}
 }
 
 func TestOfSemWorkspacesDevolveAListaVazia(t *testing.T) {
-	server, _ := accessStub(t, answersWith(meOK, stubbedAnswer{http.StatusOK, `[]`}))
-
-	authorization, err := NewClient(server.URL, server.Client()).Of(context.Background(), "token")
-
-	if err != nil || authorization.Workspaces == nil || len(authorization.Workspaces) != 0 {
-		t.Fatalf("esperava a lista vazia, recebido %+v, erro %v", authorization, err)
+	cases := map[string]string{
+		"lista vazia":   `{"platformAdmin":false,"workspaces":[]}`,
+		"lista ausente": `{"platformAdmin":false}`,
 	}
-}
-
-func TestOfSemAccessTokenNaoChamaAAPI(t *testing.T) {
-	server, log := accessStub(t, answersWith(meOK, workspacesOK))
-
-	_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "")
-
-	if calls := log.sorted(); !errors.Is(err, core.ErrUnauthenticated) || len(calls) != 0 {
-		t.Fatalf("esperava sessão não autenticada sem chamada: erro %v, chamadas %d", err, len(calls))
-	}
-}
-
-func TestOfTrataARecusaDoTokenComoSessaoNaoAutenticada(t *testing.T) {
-	refused := stubbedAnswer{http.StatusUnauthorized, ""}
-	cases := map[string]map[string]stubbedAnswer{
-		"nas duas chamadas": answersWith(refused, refused),
-		"só em /me":         answersWith(refused, workspacesOK),
-		"só em /workspaces": answersWith(meOK, refused),
-	}
-	for name, answers := range cases {
+	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			server, _ := accessStub(t, answers)
+			server, _ := accessStub(t, stubbedAnswer{http.StatusOK, body})
 
-			_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "vencido")
+			authorization, err := NewClient(server.URL, server.Client()).Of(context.Background(), "token")
 
-			if !errors.Is(err, core.ErrUnauthenticated) {
-				t.Fatalf("esperava sessão não autenticada, recebido %v", err)
+			if err != nil || authorization.Workspaces == nil || len(authorization.Workspaces) != 0 {
+				t.Fatalf("esperava a lista vazia, recebido %+v, erro %v", authorization, err)
 			}
 		})
 	}
 }
 
+func TestOfSemAccessTokenNaoChamaAAPI(t *testing.T) {
+	server, log := accessStub(t, meOK)
+
+	_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "")
+
+	if calls := log.all(); !errors.Is(err, core.ErrUnauthenticated) || len(calls) != 0 {
+		t.Fatalf("esperava sessão não autenticada sem chamada: erro %v, chamadas %d", err, len(calls))
+	}
+}
+
+func TestOfTrataARecusaDoTokenComoSessaoNaoAutenticada(t *testing.T) {
+	server, _ := accessStub(t, stubbedAnswer{http.StatusUnauthorized, ""})
+
+	_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "vencido")
+
+	if !errors.Is(err, core.ErrUnauthenticated) {
+		t.Fatalf("esperava sessão não autenticada, recebido %v", err)
+	}
+}
+
 func TestOfFalhaSemConfundirComSessaoExpirada(t *testing.T) {
 	cases := map[string]struct {
-		answers map[string]stubbedAnswer
-		want    string
+		me   stubbedAnswer
+		want string
 	}{
-		"erro interno em /me": {
-			answersWith(stubbedAnswer{http.StatusInternalServerError, `{"error":{"code":"internal"}}`}, workspacesOK),
+		"erro interno": {
+			stubbedAnswer{http.StatusInternalServerError, `{"error":{"code":"internal"}}`},
 			"o access respondeu 500 em /me",
 		},
-		"erro interno em /workspaces": {
-			answersWith(meOK, stubbedAnswer{http.StatusInternalServerError, `{"error":{"code":"internal"}}`}),
-			"o access respondeu 500 em /workspaces",
-		},
-		"resposta de /me que não é JSON": {
-			answersWith(stubbedAnswer{http.StatusOK, "<html>"}, workspacesOK),
-			"ler a resposta do access",
-		},
-		"resposta de /workspaces que não é JSON": {
-			answersWith(meOK, stubbedAnswer{http.StatusOK, "<html>"}),
+		"resposta que não é JSON": {
+			stubbedAnswer{http.StatusOK, "<html>"},
 			"ler a resposta do access",
 		},
 		"recusa por outra condição": {
-			answersWith(stubbedAnswer{http.StatusForbidden, ""}, workspacesOK),
+			stubbedAnswer{http.StatusForbidden, ""},
 			"o access respondeu 403 em /me",
 		},
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			server, _ := accessStub(t, test.answers)
+			server, _ := accessStub(t, test.me)
 
 			_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "token")
 
@@ -197,7 +172,7 @@ func TestOfFalhaQuandoOAccessNaoRespondeNoPrazo(t *testing.T) {
 }
 
 func TestOfDevolveOCancelamentoDeQuemChamou(t *testing.T) {
-	server, _ := accessStub(t, answersWith(meOK, workspacesOK))
+	server, _ := accessStub(t, meOK)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
