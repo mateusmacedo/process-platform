@@ -1,11 +1,14 @@
 package dev.playground.access.core.access.application.service;
 
+import dev.playground.access.core.access.domain.model.Actor;
 import dev.playground.access.core.access.domain.model.Grants;
 import dev.playground.access.core.access.domain.model.Permission;
 import dev.playground.access.core.access.domain.model.Workspace;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 public record WorkspaceAccess(Workspace workspace,
@@ -21,5 +24,10 @@ public record WorkspaceAccess(Workspace workspace,
 
   static WorkspaceAccess of(Grants grants) {
     return new WorkspaceAccess(grants.workspace(), grants.held());
+  }
+
+  static WorkspaceAccess administeredBy(Actor administrator,
+      Workspace workspace) {
+    return of(Grants.of(workspace, List.of(), administrator, Optional.empty()));
   }
 }

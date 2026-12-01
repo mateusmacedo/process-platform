@@ -42,6 +42,24 @@ class ListMyWorkspacesTest {
   }
 
   @Test
+  void ordersByNameIgnoringCaseAndBreaksTiesById() {
+    Workspace lowerAlpha = new Workspace(new WorkspaceId("w-z"), "alpha");
+    RoleId lowerAlphaAdmin = new RoleId("r-alpha-z");
+    await(legal.workspaces.create(lowerAlpha,
+        Role.administrator(lowerAlphaAdmin)));
+    await(legal.workspaces.create(ALPHA, Role.administrator(ALPHA_ADMIN)));
+    await(legal.memberships.save(
+        Membership.create(lowerAlpha.id(), BIA, Set.of(lowerAlphaAdmin))));
+    await(legal.memberships
+        .save(Membership.create(ALPHA.id(), BIA, Set.of(ALPHA_ADMIN))));
+
+    List<String> ids = await(listMyWorkspaces.execute(BIA)).stream()
+        .map(access -> access.workspace().id().value()).toList();
+
+    assertEquals(List.of("w-a", "w-z", WORKSPACE.id().value()), ids);
+  }
+
+  @Test
   void leavesOutWorkspacesThePersonIsNotIn() {
     await(legal.workspaces.create(ALPHA, Role.administrator(ALPHA_ADMIN)));
     legal.join(CAIO, READER);

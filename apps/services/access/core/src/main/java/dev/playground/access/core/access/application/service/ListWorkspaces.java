@@ -1,23 +1,37 @@
 package dev.playground.access.core.access.application.service;
 
+import dev.playground.access.core.AccessError;
 import dev.playground.access.core.access.domain.model.Actor;
-import dev.playground.access.core.access.domain.model.Grants;
-import dev.playground.access.core.access.domain.model.Workspace;
 import dev.playground.access.core.access.domain.port.out.Workspaces;
 import io.smallrye.mutiny.Uni;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
- * NOTE: quem administra a plataforma recebe todos os workspaces; os demais,
- * aqueles de que participam.
+ * Lista os workspaces em páginas, por nome: quem administra a plataforma
+ * percorre todos; os demais recebem, numa página só, aqueles de que participam.
+ *
+ * WHY: esses só recebem página sem cursor seguinte, então um cursor vindo
+ * deles não saiu desta lista e é entrada inválida.
  */
 public final class ListWorkspaces {
 
-  private static final Comparator<WorkspaceAccess> BY_NAME = Comparator
-      .comparing(access -> access.workspace().name());
+  public static final int PAGE_SIZE = 20;
+
+  public record Command(Actor actor, String cursor) {
+
+    public Command {
+      Objects.requireNonNull(actor, "actor");
+    }
+  }
+
+  /** Uma página; {@code nextCursor} é nulo na última. */
+  public record Page(List<WorkspaceAccess> workspaces, String nextCursor) {
+
+    public Page {
+      workspaces = List.copyOf(workspaces);
+    }
+  }
 
   private final Workspaces workspaces;
   private final ListMyWorkspaces listMyWorkspaces;
@@ -29,19 +43,24 @@ public final class ListWorkspaces {
         "listMyWorkspaces");
   }
 
-  public Uni<List<WorkspaceAccess>> execute(Actor actor) {
-    Objects.requireNonNull(actor, "actor");
-    if (!actor.platformAdmin()) {
-      return listMyWorkspaces.execute(actor.person());
+  public Uni<Page> execute(Command command) {
+    Actor actor = command.actor();
+    if (actor.platformAdmin()) {
+      return everyWorkspace(actor, command.cursor());
     }
-    return workspaces.all().map(all -> all.stream()
-        .map(workspace -> accessOf(actor, workspace)).sorted(BY_NAME)
-        .toList());
+    if (command.cursor() != null && !command.cursor().isBlank()) {
+      return Uni.createFrom().failure(
+          AccessError.invalidInput("Cursor da lista de workspaces inválido"));
+    }
+    return listMyWorkspaces.execute(actor.person())
+        .map(mine -> new Page(mine, null));
   }
 
-  private static WorkspaceAccess accessOf(Actor administrator,
-      Workspace workspace) {
-    return WorkspaceAccess.of(
-        Grants.of(workspace, List.of(), administrator, Optional.empty()));
+  private Uni<Page> everyWorkspace(Actor administrator, String cursor) {
+    return workspaces.list(new Workspaces.Listing(cursor, PAGE_SIZE))
+        .map(found -> new Page(found.workspaces().stream()
+            .map(workspace -> WorkspaceAccess.administeredBy(administrator,
+                workspace))
+            .toList(), found.nextCursor()));
   }
 }
