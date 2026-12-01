@@ -148,9 +148,11 @@ Os testes de integração com o Floci ficam em arquivos separados (rule `testing
 ## Decisões pendentes (com recomendação)
 
 - **P07** escopo de execução: (recomendado) paridade com os 18 tipos de nó do painel, com a semântica atual (atividade automática, mensagem, temporizador e espera por evento concluídos por pessoa via callback; subprocesso como cópia congelada embutida; pausa por bloqueio de decisões). Alternativa: só o subconjunto da entrega 1 da proposta, com a publicação recusando os demais tipos até a 05 e a 06 (lacuna para quem já usa esses tipos).
-- **P09** CEL na execução: (recomendado) Lambda avaliadora em Java com a mesma porta do simulador, seguida de `Choice` sobre o resultado; uma implementação da linguagem. Alternativa: traduzir CEL para JSONata da ASL (sem Lambda, menos transições), com risco de dialeto divergente e suporte do Floci não conferido.
-- **P12**: ver 00.14.
+- **P09** CEL na execução: (recomendado, se a P48 escolher o Step Functions) Lambda avaliadora em Java com a mesma porta do simulador, seguida de `Choice` sobre o resultado; uma implementação da linguagem. Alternativa: traduzir CEL para JSONata da ASL (sem Lambda, menos transições), com risco de dialeto divergente e suporte do Floci não conferido. Com Operaton ou Temporal, a CEL roda no mesmo processo do motor, pela porta `ExpressionEngine`, e a Lambda avaliadora deixa de existir.
+- **P12**: ver 00.14; depende também da P49 (com o `workflow` em container, os consumidores usam o driver de container do ADR 0008).
+- **P48** motor de execução (decidido na 00): esta entrega foi escrita para o Step Functions (`StartExecution` pelo ARN da versão, callback `.waitForTaskToken`, `SendTaskSuccess`, reconciliador por evento de status). O adaptador da porta `ExecutionEngine` e as intervenções dependem da P48: com Operaton, a tarefa humana é a user task do BPMN, os marcos e os sinais usam mensagens e sinais nativos e a modificação de instância cobre mover e repetir passo (06); com Temporal, a tarefa humana e os marcos usam sinais e updates sobre o workflow interpretador, e a pausa é nativa. Se a P48 não for o Step Functions, o primeiro passo da entrega é revisar 03.9 a 03.20 e a seção de infra conforme o ADR do motor (00.11); as regras do núcleo (`board`, `run`, `task`), a outbox, as rotas e as telas não mudam. Candidatas da pesquisa: `pesquisa-open-source.md`.
 
 ## Registro
 
 - 01/12/2026: plano criado.
+- 01/12/2026: dependência da P48 (motor) anotada no adaptador de execução, nas intervenções, na P09 e na P12 (esta também da P49); nenhum passo mudou.

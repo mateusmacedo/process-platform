@@ -140,11 +140,13 @@ pnpm nx smoke backoffice-bff
 
 ## Decisões pendentes (com recomendação)
 
-- **P08** CEL em Java: apresentar `cel-java` do Google (grupo `dev.cel`) e o `cel-java` do projeto Nessie (`org.projectnessie.cel`), com mantenedor, versão e data conferidos. Recomendação provável: a do Google, por ser a implementação de referência mantida pelos autores da linguagem; conferir antes de recomendar.
+- **P48** motor de execução (decidido na 00): esta entrega foi escrita para o Step Functions (compilador para ASL em 02.13, adaptador `StateMachines` em 02.15, equivalência contra a ASL em 02.17). O destino do compilador depende da P48: ASL (Step Functions), BPMN XML (Operaton), com `bpmn-moddle` 10.3.1 (MIT, só lê e grava XML BPMN) como apoio se a geração ou a importação e exportação pedirem, ou nenhum artefato compilado, com o grafo interpretado por um workflow genérico (Temporal). Se a P48 não for o Step Functions, o primeiro passo da entrega é revisar 02.13 a 02.17 e a seção de infra conforme o ADR do motor (00.11), sem mudar o resto. A simulação por interpretador Java (P24) vale em qualquer motor.
+- **P08** CEL em Java: (recomendado pela pesquisa de 01/12/2026, `pesquisa-open-source.md`) `dev.cel:cel` 0.15.0 (Apache-2.0, implementação de referência, repositório agora na organização `cel-expr`); alternativa `org.projectnessie.cel` 0.8.0. No Go (se a 07 ou a 10 precisarem), `cel.dev/cel-go` v0.33.4, com `CostLimit`; no painel, o `@bufbuild/cel` 0.6.2 que já está no catálogo. Versões levantadas por pesquisa, não reconferidas: conferir no 02.3 antes de adotar.
 - **P14** permissões novas: (recomendado) `processes:publish` (publicar e desativar versões) e `executions:manage` (cancelar, pausar, intervir; usada na 03 e na 06). Alternativa: reaproveitar `processes:update` para publicar (perde a separação que a proposta, seção 8, pede).
 - **P21**: ver 00.
-- **P24** simulação: (recomendado) interpretador do grafo em Java, puro, no núcleo, com teste de equivalência contra a ASL executada no Floci (02.17). Rápido, sem custo de transição, testável sem I/O. Alternativa: executar a ASL compilada no motor com um adaptador de simulação que responde as tarefas; uma semântica só, porém mais lenta, com custo por transição na AWS e dependente do motor para uma prévia.
+- **P24** simulação: (recomendado, vale em qualquer motor da P48) interpretador do grafo em Java, puro, no núcleo, com teste de equivalência contra a ASL executada no Floci (02.17; com outro motor, contra a definição executada nele). Rápido, sem custo de transição, testável sem I/O. Alternativa: executar a ASL compilada no motor com um adaptador de simulação que responde as tarefas; uma semântica só, porém mais lenta, com custo por transição na AWS e dependente do motor para uma prévia.
 
 ## Registro
 
 - 01/12/2026: plano criado.
+- 01/12/2026: pesquisa de projetos open source anotada: P48 (motor, decidido na 00) muda o destino do compilador e a equivalência; P08 com a recomendação da pesquisa; P24 vale em qualquer motor; nenhum passo mudou.

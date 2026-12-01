@@ -123,7 +123,9 @@ pnpm nx smoke backoffice-bff
 - **P17** telas do provedor: (recomendado) domínio e tema do Cognito no Terraform; no Floci, criação por convite ou administração, com a lacuna documentada. Alternativa: só documentar e esperar a conta AWS real (gatilho do ADR 0021).
 - **P32** excluir espaço com dados: (recomendado) exclusão lógica no `access` com evento `workspace.deleted.v1`, e o `workflow` arquiva os dados do espaço ao consumir. Alternativa: só permitir excluir espaço sem dados, o que exige o `access` saber dos dados de outro serviço (contra o ADR 0009) ou um campo mantido por evento.
 - **P33** convite: (recomendado) o `access` cria a pessoa no provedor com convite por e-mail do próprio provedor e um membro pendente, ligado no primeiro login pelo e-mail confirmado (como a migração sob demanda do ADR 0021, decisão 10). Alternativa: convite próprio com link e token no `access` (mais código, independe do provedor).
+- **Candidatas da pesquisa** (`pesquisa-open-source.md`; levantadas em 01/12/2026, não reconferidas): (recomendado) **não adotar servidor de autorização agora**, porque o catálogo de 15 permissões cabe no `access`. Condicionais, só se surgir permissão por quadro ou por cartão: OpenFGA v1.23.0 (Apache-2.0, CNCF, ReBAC com condições em CEL e `ListObjects`, servidor com Postgres ou MySQL, sem DynamoDB; `quarkus-openfga-client` 3.17.0), que seria exceção ao guardrail, a justificar pelos seis itens do [ADR 0025](../../docs/adr/0025-serverless-como-guardrail-e-excecoes-por-ganho-demonstrado.md); ou Cedar (Apache-2.0, embutido, sem servidor; cedar-java 4.11.0 via JNI e cedar-go 1.9.4; Amazon Verified Permissions aceita Cognito), a provar em Quarkus nativo e em Lambda. Nenhuma pendência nova: nada disso entra nesta entrega.
 
 ## Registro
 
 - 01/12/2026: plano criado.
+- 01/12/2026: candidatas de autorização da pesquisa anotadas (nenhum servidor agora; OpenFGA e Cedar condicionais); nenhum passo mudou.

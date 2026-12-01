@@ -111,7 +111,9 @@ pnpm nx smoke workflow
 
 - **P15** grupo: (recomendado) o papel do workspace (do `access`) é o grupo; nenhuma entidade nova. Alternativa: grupos do provedor (Cognito), que hoje só guarda `platform-admins` (ADR 0021, decisão 1) e exigiria a porta de administração da 09.
 - Política de expiração padrão: (recomendado) seguir o caminho de vencimento desenhado, obrigatório quando há prazo.
+- **P53** formulário da tarefa: (recomendado, pela pesquisa de 01/12/2026, `pesquisa-open-source.md`) o formulário de decisão é um JSON Schema 2020-12 (contrato único, validado no backend pelo validador da P10), renderizado no painel por RJSF 6.11.1 (Apache-2.0, `@rjsf/validator-ajv8` sobre o `ajv` 8.20.0 do catálogo), com valores iniciais e condições em CEL como palavras-chave `x-`, avaliadas no backend pela biblioteca da P08 e no painel pelo `@bufbuild/cel`; alternativa JSON Forms 3.8.0 (MIT). Antes de adotar: paridade entre `ajv` e `networknt` com a suíte oficial do JSON Schema, mensagens em PT-BR, acessibilidade e widgets com CoreUI. A mesma escolha serve aos campos por tipo de cartão (P13, 01) e ao formulário gerado do esquema de entrada da atividade (07). Versões levantadas por pesquisa, não reconferidas.
 
 ## Registro
 
 - 01/12/2026: plano criado.
+- 01/12/2026: P53 (formulário por JSON Schema, RJSF ou JSON Forms) anotada como candidata da pesquisa; nenhum passo mudou.

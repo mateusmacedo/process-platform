@@ -110,7 +110,9 @@ pnpm nx smoke workflow
 
 - **P27** semântica nova de temporizador, espera por evento e subprocesso: (recomendado) vale só para versões publicadas depois desta entrega; as anteriores terminam com a semântica da época (imutabilidade, proposta seção 1, "Para quem modela"). Alternativa: republicar tudo (dados locais são descartáveis, mas a regra de imutabilidade ficaria com exceção).
 - Propagação de cancelamento padrão: (recomendado) cancelar a filha junto; o autor pode escolher "deixar terminar".
+- **P48** motor de execução (decidido na 00): esta entrega foi escrita para o Step Functions, em que pausa em ponto seguro (portões), intervenções (`Catch` e resoluções) e subprocesso (`startExecution.sync:2`) são código nosso. Com Operaton, sinais e mensagens correlacionados, temporizador, call activity com versão fixa (`versionTag`, a conferir) e a modificação de instância (mover ou repetir passo) são nativos, e a entrega encolhe para modelo, rotas, telas e o mapeamento; com Temporal, sinais, updates, pausa, temporizador e child workflow são nativos. Se a P48 não for o Step Functions, o primeiro passo é revisar 06.3 a 06.9 e a infra conforme o ADR do motor (00.11); modelo, rotas e telas não mudam. Candidatas e ressalvas: `pesquisa-open-source.md`.
 
 ## Registro
 
 - 01/12/2026: plano criado.
+- 01/12/2026: dependência da P48 (motor) anotada; nenhum passo mudou.
