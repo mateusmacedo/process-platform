@@ -48,7 +48,7 @@ apps/services/<svc>/
     runtime.go       runningOnLambda, listenAddress, serve, writeJSON
 ```
 
-O caminho do módulo é o caminho da pasta, então o import do núcleo é `apps/services/<svc>/internal/core`. O `internal/` impede que outro serviço importe o núcleo: serviços não dependem de serviços ([ADR 0009](../../../../../docs/adr/0009-camadas-e-ordem-de-implantacao.md)).
+O caminho do módulo é o caminho da pasta, então o import do núcleo é `apps/services/<svc>/internal/core`. O `internal/` impede que outro serviço importe o núcleo: nenhum serviço importa o código de outro ([ADR 0024](../../../../../docs/adr/0024-consulta-entre-servicos-e-operacoes-por-mensagem.md)).
 
 ## Núcleo puro (`internal/core`)
 

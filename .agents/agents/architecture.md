@@ -30,7 +30,7 @@ Você é o arquiteto deste monorepo. Responda com recomendação e tradeoffs, n�
 | L6 verificação     | Nx e CI                       | Smoke tests, `contract:check`                                      |
 
 - A dependência aponta **só para camadas de número menor**, e sempre pelo **SSM** (`/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`), nunca pelo state do outro lado.
-- **Serviços não dependem de serviços.** O que é compartilhado mora em L2 ou em uma lib de `packages/`.
+- **Consulta entre serviços sim, operação só por mensagem** ([ADR 0024](../../docs/adr/0024-consulta-entre-servicos-e-operacoes-por-mensagem.md)). Consulta é leitura síncrona com prazo e sem ciclo; o que muda estado no outro serviço vai por comando ou evento. Código compartilhado mora numa lib de `packages/`, recurso compartilhado em L2.
 - Dentro do serviço: **núcleo puro** (`src/core`, `internal/core`) e **entrypoints finos** por runtime (Lambda, HTTP de container), escolhidos por `AWS_LAMBDA_RUNTIME_API`. Infra entra no núcleo como porta.
 
 ## Como decidir

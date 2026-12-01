@@ -35,7 +35,7 @@ O formato dos erros e a regra de import estão em `skill-error-handling` e `skil
 - **Contexto delimitado**: um modelo, uma linguagem. Se a mesma palavra significa coisas diferentes em duas áreas, são dois contextos.
 - Contexto vira **pasta** (`src/core/<contexto>/`) enquanto compartilha deploy, escala e dados; vira **serviço próprio** quando precisa dos seus.
 - Contextos não importam o interior um do outro. Cruzam fronteira por **evento** ou contrato explícito, e quem traduz o modelo alheio para o seu é um adapter (camada anticorrupção).
-- **Serviços não dependem de serviços** (ADR 0009): a integração entre contextos de serviços diferentes passa por recurso compartilhado de L2 (fila, tópico, barramento), cujo dono é o Terraform (regra 2 do ADR 0004), e nunca por chamada direta.
+- **Consulta sim, operação só por mensagem** (ADR 0024): um contexto pode ler outro serviço por consulta síncrona, atrás de uma porta na língua do domínio; o que muda estado em outro contexto de outro serviço passa por recurso compartilhado de L2 (fila, tópico, barramento), cujo dono é o Terraform (regra 2 do ADR 0004), e nunca por chamada direta.
 
 ## Value object
 

@@ -40,7 +40,7 @@ A migração só é "trocar o destino" enquanto estas condições valem. Cada um
 | Artefato único: uma imagem OCI por SHA em EC2, ECS e EKS; zip na Lambda | "Funciona no ECS, quebra no EKS" | Comparar tag e digest entre destinos (padrão a seguir) |
 | Contrato de container: `PORT`, `/health`, logs JSON no stdout, `SIGTERM` gracioso, stateless | O ALB ou o orquestrador derrubam e reiniciam mal | Smoke test na camada L6 (padrão a seguir) |
 | Configuração por variável de ambiente e SSM canônico; segredos no Secrets Manager | Configuração presa a um destino | `contract:check` (padrão a seguir) |
-| Serviços não dependem de serviços; um único dono por recurso (ADR 0009 e 0004) | Migrar um serviço arrasta outros | Fronteiras do Nx; regra de dono do ADR 0004 |
+| Entre serviços, só consulta de leitura e operação por mensagem; um único dono por recurso (ADR 0024 e 0004) | Migrar um serviço arrasta outros | Fronteiras do Nx; regra de dono do ADR 0004 |
 
 **Pendência declarada, não esconda:** no Floci uma EC2 é um container Docker, e rodar a imagem do serviço dentro dela (Docker dentro do container) **não foi verificado**. Se não funcionar, o estágio 1 roda o binário via systemd e o artefato de EC2 passa a diferir do de container, quebrando o invariante do artefato único nesse estágio. Não afirme que o artefato único vale no estágio 1 antes da PoC do ADR 0008.
 

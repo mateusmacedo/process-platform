@@ -1,7 +1,7 @@
 ---
 name: skill-architecture-patterns
 description: >-
-  Arquitetura dos serviços do playground: hexagonal (núcleo puro, portas e adapters), entrypoints nativos por runtime (Lambda e `main-http`), camadas L0 a L6 com dono único Serverless x Terraform, contrato via SSM e a regra de que serviços não dependem de serviços. Use ao decidir onde colocar código ou recurso em `apps/services`, `src/core`, `src/entrypoints`, `internal/core`, `cmd/<svc>`, `serverless.yml` ou Terraform, ao definir fronteiras entre camadas e ao ligar portas a adapters. NÃO usar para evolução e migração de estágio (use skill-evolutionary-architecture) nem para modelagem do domínio (use skill-ddd).
+  Arquitetura dos serviços do playground: hexagonal (núcleo puro, portas e adapters), entrypoints nativos por runtime (Lambda e `main-http`), camadas L0 a L6 com dono único Serverless x Terraform, contrato via SSM e a regra entre serviços (consulta de leitura sim, operação só por mensagem). Use ao decidir onde colocar código ou recurso em `apps/services`, `src/core`, `src/entrypoints`, `internal/core`, `cmd/<svc>`, `serverless.yml` ou Terraform, ao definir fronteiras entre camadas e ao ligar portas a adapters. NÃO usar para evolução e migração de estágio (use skill-evolutionary-architecture) nem para modelagem do domínio (use skill-ddd).
 ---
 
 # Padrões de arquitetura
@@ -148,11 +148,16 @@ environment:
 
 O `contract:check`, que falharia quando um `${ssm:...}` não existe no catálogo, é roadmap.
 
-### Serviços não dependem de serviços
+### Consulta entre serviços sim, operação só por mensagem
 
-Um serviço de L4 não chama, importa nem depende de outro de L4. O que é compartilhado mora em L2 (fila, tópico, barramento, tabela), e a conversa entre serviços é por **evento** nesse recurso. Código reutilizável entre serviços vira lib em `packages/`, ligada por dependência de workspace do pnpm.
+Regra do [ADR 0024](../../../docs/adr/0024-consulta-entre-servicos-e-operacoes-por-mensagem.md), que revê o item "serviços não dependem de serviços" do ADR 0009.
 
-A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-implantacao.md) e [ADR 0021](../../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)): ele chama as APIs de domínio do frontend que serve, com o `Bearer` da pessoa logada, e lê o endereço delas do SSM. A API de domínio não chama outra API de domínio.
+- **Consulta é permitida.** Um serviço de L4 pode ler outro de L4 por chamada síncrona à API de domínio dele: só leitura, sem efeito, repetível. O endereço vem do SSM canônico, a chamada tem prazo explícito e a indisponibilidade do outro lado vira erro claro ou resposta degradada. No núcleo, a consulta é uma porta na língua do domínio de quem consulta; o cliente HTTP fica no adaptador.
+- **Operação, só por mensagem.** Tudo o que muda estado em outro serviço vai como comando para a fila do destinatário ou como evento no barramento de L2, gravado na mesma transação da mudança local (outbox). Nenhum serviço chama `POST`, `PUT`, `PATCH` ou `DELETE` de outro.
+- **Sem ciclo.** Se A consulta B, B não consulta A, nem por intermédio de outro serviço. Quem consulta é implantado depois de quem é consultado.
+- **Sem import.** Código reutilizável entre serviços vira lib em `packages/`, ligada por dependência de workspace do pnpm; nenhum serviço importa o código de outro.
+
+A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-implantacao.md) e [ADR 0021](../../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)): ele chama as APIs de domínio do frontend que serve, com o `Bearer` da pessoa logada, e lê o endereço delas do SSM, inclusive para operações, porque repassa o pedido da pessoa. Entre APIs de domínio vale a regra acima: consulta sim, operação só por mensagem.
 
 ## Anti-padrões
 
@@ -164,7 +169,8 @@ A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-impla
 | Estado em disco ou na memória da instância | Usar recurso de L2 (o serviço é stateless) |
 | Recurso compartilhado declarado no `serverless.yml` | É do Terraform (regras 1 e 2 do ADR 0004) |
 | Ler `terraform_remote_state` ou o state do outro lado | Ler só o parâmetro SSM |
-| Serviço chamando outro serviço direto | Evento em recurso compartilhado de L2 |
+| Serviço mudando estado de outro por chamada direta | Comando ou evento em recurso de L2, pela outbox (ADR 0024) |
+| Consulta entre serviços sem prazo, ou formando ciclo | Prazo explícito e tratamento da indisponibilidade; desfazer o ciclo (ADR 0024) |
 | Entrypoint Lambda e entrypoint de container com lógica duplicada | Uma função no núcleo, dois entrypoints finos |
 
 ## Checklist
@@ -174,7 +180,7 @@ A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-impla
 - [ ] Configuração lida só no entrypoint, falhando cedo se faltar.
 - [ ] Cada recurso tem um único dono, decidido pela regra em ordem do ADR 0004.
 - [ ] Contrato entre Terraform e Serverless só por SSM, no caminho canônico.
-- [ ] Serviço não depende de outro serviço.
+- [ ] Entre serviços: só consulta de leitura com prazo e sem ciclo; operação só por mensagem; nenhum import de código (ADR 0024).
 - [ ] Nada do roadmap tratado como existente.
 
 ## Veja também

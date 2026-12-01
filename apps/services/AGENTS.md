@@ -28,6 +28,7 @@ Serviços serverless: os de exemplo `example-ts` (TypeScript), `example-go` (Go)
 - Corpo de erro HTTP (templates TypeScript e Go): `{"error":{"code","message","requestId"}}`, com `code` estável, mensagem em PT-BR segura para exibir e o detalhe só no log; o 500 é `internal` com `Erro interno`, e o `requestId` é o mesmo do log. Na entrada inválida (400, `invalid_input`), o corpo pode trazer também `fields`, a lista de `{"name","message"}` dos campos recusados; nos outros erros, `fields` não aparece (referência: `ErrorMapper` do `access`). Em Go, o `writeError` do `runtime.go` o escreve; os testes dos templates o fixam.
 - Dependência de infraestrutura entra no núcleo como **porta** (interface ou `type` de função) e é montada no entrypoint. Sem container de DI no núcleo.
 - Serviço não importa outro serviço. O que dois serviços compartilham vira lib em `packages/` (gerador do Nx) ou recurso do Terraform em L2.
+- **Serviço pode consultar serviço; operação entre eles, só por mensagem** ([ADR 0024](../../docs/adr/0024-consulta-entre-servicos-e-operacoes-por-mensagem.md)). Consulta é leitura síncrona, sem efeito, com prazo, endereço pelo SSM e sem ciclo; o que muda estado no outro serviço vai como comando ou evento, pela outbox. Detalhe na skill `skill-architecture-patterns`.
 - Configuração: leia o ambiente em **um** ponto do entrypoint, valide na partida e falhe cedo se faltar item obrigatório. Não logue a configuração.
 
 ## Estrutura

@@ -1,6 +1,6 @@
 # ADR 0009: Camadas, fronteiras e ordem de implantação
 
-- **Status**: Aceito
+- **Status**: Aceito. A regra entre serviços foi substituída em parte pelo [ADR 0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md): um serviço pode consultar outro, e operações entre eles passam só por mensagem.
 - **Data**: 2026-11-14
 
 ## Contexto
@@ -48,7 +48,7 @@ O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O Clou
 ```
 
 - A dependência só aponta **para baixo**, isto é, para as camadas de número menor (L5 usa L4, nunca o contrário), sempre pelo SSM canônico, sem `terraform_remote_state`, nem entre camadas do próprio Terraform.
-- **Serviços não dependem de serviços.** O que é compartilhado mora em L2.
+- **Serviços não dependem de serviços.** O que é compartilhado mora em L2. Revisto no [ADR 0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md): consulta de leitura entre serviços é permitida, e operação, só por mensagem.
 
 ### Ciclos e como evitá-los
 

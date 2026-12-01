@@ -39,7 +39,7 @@ O frontend Next é um serviço de L4 (Lambda `webApps` ou container). O CloudFro
 Regras que valem sempre:
 
 - A dependência aponta **só para baixo**, isto é, para camadas de número menor (L5 usa L4, nunca o contrário), e sempre pelo SSM canônico. Nada de `terraform_remote_state`.
-- **Serviços não dependem de serviços.** Se dois precisam do mesmo recurso, ele sobe para L2. A exceção é o BFF, que chama as APIs de domínio do frontend que serve ([ADR 0009](../adr/0009-camadas-e-ordem-de-implantacao.md)): a API publica o endereço dela no SSM e é implantada antes do BFF (`pnpm nx deploy access`, depois `pnpm nx deploy backoffice-bff`).
+- **Consulta entre serviços sim, operação só por mensagem** ([ADR 0024](../adr/0024-consulta-entre-servicos-e-operacoes-por-mensagem.md)). Se dois precisam do mesmo recurso, ele sobe para L2. Quem é consultado publica o endereço no SSM e é implantado antes de quem consulta, como o `access` antes do BFF (`pnpm nx deploy access`, depois `pnpm nx deploy backoffice-bff`). As consultas não podem formar ciclo, senão não há ordem de implantação possível.
 - O `nx deploy` de um serviço **nunca** aplica infraestrutura como dependência. A ordem de `apply` é explícita no CI e no `local:provision`.
 
 ## Ambiente local (Floci)
