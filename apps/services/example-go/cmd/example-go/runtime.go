@@ -46,11 +46,12 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 // WHY: lista de permissão, e não de bloqueio: um campo novo nasce redigido e só
 // aparece no log depois que alguém decide que é seguro. O valor de uma chave
 // permitida segue sendo de quem loga, então nunca anexe corpo de requisição,
-// token nem dado de cartão.
+// token nem dado de cartão. Os grupos, em ordem: formato mínimo comum a
+// TypeScript, Go e Quarkus; unidade de trabalho (mensagem, lote, requisição e
+// execução agendada); partida do servidor e configuração; erro.
 var safeKeys = map[string]bool{
-	// formato mínimo comum a TypeScript, Go e Quarkus
 	"requestId": true,
-	// unidade de trabalho: mensagem, lote, requisição e execução agendada
+
 	"messageId":    true,
 	"receiveCount": true,
 	"scheduledAt":  true,
@@ -62,10 +63,10 @@ var safeKeys = map[string]bool{
 	"failed":       true,
 	"durationMs":   true,
 	"permanent":    true,
-	// partida do servidor e configuração
+
 	"addr":     true,
 	"logLevel": true,
-	// erro
+
 	"error": true,
 	"stack": true,
 }
@@ -250,12 +251,15 @@ func health(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// writeJSON escreve o corpo JSON com o status dado.
+//
+// WHY: o cabeçalho de status já foi enviado quando a escrita do corpo falha; o
+// erro costuma ser o cliente que desistiu, e não falha do serviço, então vira
+// aviso no log.
 func writeJSON(w http.ResponseWriter, r *http.Request, status int, body any) {
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(body); err != nil {
-		// WHY: o cabeçalho de status já foi enviado; o erro de escrita costuma
-		// ser o cliente que desistiu, e não falha do serviço.
 		slog.WarnContext(r.Context(), "response_write_failed", "route", routeOf(r), "error", err)
 	}
 }

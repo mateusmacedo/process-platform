@@ -200,13 +200,13 @@ func TestSetupLoggerEscreveJSONNoStdoutComONivelDeLogLevel(t *testing.T) {
 	}
 }
 
+// WHY: o ALB fecha a conexão ociosa em 60 s; o servidor precisa fechar depois.
 func TestNewServerDefinePrazosDeLeituraEscritaEOciosidade(t *testing.T) {
 	server := newServer(http.NotFoundHandler())
 
 	if server.ReadHeaderTimeout <= 0 || server.ReadTimeout <= 0 || server.WriteTimeout <= 0 {
 		t.Fatalf("prazos de leitura e escrita devem estar definidos: %+v", server)
 	}
-	// O ALB fecha a conexão ociosa em 60 s; o servidor precisa fechar depois.
 	if server.IdleTimeout <= 60*time.Second {
 		t.Fatalf("IdleTimeout deve passar dos 60 s do ALB, recebido %s", server.IdleTimeout)
 	}

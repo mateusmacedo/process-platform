@@ -50,13 +50,19 @@ func stdoutLogs(t *testing.T) <-chan map[string]any {
 		os.Stdout = previousStdout
 		slog.SetDefault(previousLogger)
 		_ = writer.Close()
-		// O canal fecha quando o scanner chega ao fim do pipe; drenar evita que a
-		// goroutine fique presa num envio com o buffer cheio.
-		for range lines {
-		}
+		drainLines(lines)
 		_ = reader.Close()
 	})
 	return lines
+}
+
+// drainLines consome o canal até ele fechar.
+//
+// WHY: o canal fecha quando o scanner chega ao fim do pipe; drenar evita que a
+// goroutine fique presa num envio com o buffer cheio.
+func drainLines(lines <-chan map[string]any) {
+	for range lines {
+	}
 }
 
 // awaitMessage lê o log até a linha com o campo message pedido e a devolve.
@@ -149,12 +155,12 @@ func TestServeAtendeEEncerraDeFormaLimpaNoSIGTERM(t *testing.T) {
 	awaitMessage(t, lines, "server_stopped")
 }
 
+// NOTE: o t.Setenv devolve a variável ao estado original no fim do teste,
+// inclusive quando ela não existia; o Unsetenv só garante que ela não esteja
+// definida.
 func TestMainSobeOServidorHTTPForaDaLambda(t *testing.T) {
 	t.Setenv("PORT", "0")
 	t.Setenv("LOG_LEVEL", "info")
-	// NOTE: o t.Setenv devolve a variável ao estado original no fim do teste,
-	// inclusive quando ela não existia; o Unsetenv só garante que ela não esteja
-	// definida.
 	t.Setenv("AWS_LAMBDA_RUNTIME_API", "")
 	if err := os.Unsetenv("AWS_LAMBDA_RUNTIME_API"); err != nil {
 		t.Fatalf("não removeu AWS_LAMBDA_RUNTIME_API: %v", err)
