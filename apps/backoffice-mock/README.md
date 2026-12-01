@@ -2,7 +2,7 @@
 
 Contrato da API do painel [`apps/backoffice`](../backoffice/README.md) e o servidor de mock dela. O contrato é o [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1). O mock é o [Mockoon CLI](https://mockoon.com/cli/) (MIT, versão fixada no `docker-compose.yml`) rodando em container, com estado em memória.
 
-O backend real fica para outra fase. Até lá, o painel fala com este mock, e o contrato é a referência para os dois lados. O mock é só HTTP: não emula serviço da AWS e não faz parte do [`infra/local`](../../infra/local/README.md), onde o Floci continua sendo o único ambiente AWS virtualizado.
+O backend real fica para outra fase. Até lá, o painel fala com este mock, pelo `backoffice-bff`, e o contrato é a referência para os dois lados. O mock é só HTTP: não emula serviço da AWS e não faz parte do [`infra/local`](../../infra/local/README.md), onde o Floci continua sendo o único ambiente AWS virtualizado.
 
 Pré-requisitos: Docker com Compose v2 e, para o `smoke`, `curl`.
 
@@ -30,7 +30,7 @@ O `test` e o `validate` não precisam do container e rodam no CI com os outros p
 
 ## Endereço e variáveis
 
-O mock responde em `http://127.0.0.1:4010`, publicado só em loopback. O painel aponta para ele com `NEXT_PUBLIC_API_URL=http://127.0.0.1:4010`.
+O mock responde em `http://127.0.0.1:4010`, publicado só em loopback. O painel não o chama direto: ele usa `/panel-api/*` na própria origem, e o `backoffice-bff` leva a chamada ao mock (`PANEL_API_BASE_URL`, que no modo HTTP local o `scripts/local-env.sh` aponta para `http://127.0.0.1:4010`; [guia](../../docs/guides/backoffice-api.md)). No e2e, quem faz esse papel é um repasse no navegador, sem BFF.
 
 Sem `.env`, o compose usa os padrões abaixo; para mudar, copie `.env.example` para `.env` (ignorado pelo git).
 
@@ -219,7 +219,7 @@ O teste compara o conteúdo, e não o texto do arquivo, então a formatação do
 
 - **A revisão vem do cliente.** O mock confere o `If-Match` e exige `revision` igual à gravada mais 1, mas grava o número que veio no corpo. O backend real precisa atribuir a revisão ele mesmo.
 - **Só o nível de cima do documento é validado.** O conteúdo de `board` e de `definition` é gravado como veio. O backend real valida o corpo inteiro contra o contrato.
-- **Não há autenticação nem autorização.** O CORS libera qualquer origem, o que só é aceitável porque a porta fica em loopback e os dados são fictícios.
+- **Não há autenticação nem autorização.** O `Bearer` que o BFF manda é ignorado: validar o token fica para a API real. O CORS libera qualquer origem, o que só é aceitável porque a porta fica em loopback e os dados são fictícios.
 - **A conferência e a gravação não são atômicas**, e o estado some quando o container reinicia.
 - **`GET /boards` devolve os documentos inteiros**, e o contrato só garante o resumo de cada um.
 - **Regra de negócio não é conferida**: nome repetido de quadro ou de processo, por exemplo, é barrado pelo painel, não pelo mock.
