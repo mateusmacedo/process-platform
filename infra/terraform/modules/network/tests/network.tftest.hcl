@@ -41,3 +41,37 @@ run "rejects_single_az" {
 
   expect_failures = [var.public_subnets]
 }
+
+run "references_alb_security_group_by_id" {
+  command = plan
+
+  override_resource {
+    target          = aws_security_group.alb
+    values          = { id = "sg-alb" }
+    override_during = plan
+  }
+
+  assert {
+    condition     = aws_vpc_security_group_ingress_rule.services_from_alb.referenced_security_group_id == "sg-alb"
+    error_message = "Na AWS, a regra dos serviços referencia o SG do ALB só pelo id."
+  }
+}
+
+run "qualifies_alb_reference_with_floci_account" {
+  command = plan
+
+  variables {
+    sg_reference_account_id = "000000000000"
+  }
+
+  override_resource {
+    target          = aws_security_group.alb
+    values          = { id = "sg-alb" }
+    override_during = plan
+  }
+
+  assert {
+    condition     = aws_vpc_security_group_ingress_rule.services_from_alb.referenced_security_group_id == "000000000000/sg-alb"
+    error_message = "Com o contorno do Floci ligado, a referência leva a conta, no formato que o provider lê."
+  }
+}
