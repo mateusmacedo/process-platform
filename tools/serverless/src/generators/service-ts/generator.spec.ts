@@ -34,13 +34,13 @@ describe('serviceTsGenerator', () => {
     tree = createTreeWithEmptyWorkspace();
   });
 
-  it('cria o projeto em apps/services com tags e arquivos do tipo http', async () => {
+  it('cria o projeto em apps/backend com tags e arquivos do tipo http', async () => {
     await serviceTsGenerator(tree, { name: 'orders-api', skipFormat: true });
 
     const project = readProjectConfiguration(tree, 'orders-api');
     expect(project).toMatchObject({
-      root: 'apps/services/orders-api',
-      sourceRoot: 'apps/services/orders-api/src',
+      root: 'apps/backend/orders-api',
+      sourceRoot: 'apps/backend/orders-api/src',
       projectType: 'application',
       tags: ['type:app', 'stack:ts', 'platform:serverless'],
     });
@@ -61,7 +61,7 @@ describe('serviceTsGenerator', () => {
       'src/entrypoints/logger.ts',
       'src/entrypoints/logger.spec.ts',
     ]) {
-      expect(tree.exists(`apps/services/orders-api/${file}`)).toBe(true);
+      expect(tree.exists(`apps/backend/orders-api/${file}`)).toBe(true);
     }
   });
 
@@ -69,7 +69,7 @@ describe('serviceTsGenerator', () => {
     await serviceTsGenerator(tree, { name: 'orders-api', skipFormat: true });
 
     const manifest = tree.read(
-      'apps/services/orders-api/serverless.yml',
+      'apps/backend/orders-api/serverless.yml',
       'utf-8',
     );
     expect(manifest).toContain("frameworkVersion: '4'");
@@ -86,7 +86,7 @@ describe('serviceTsGenerator', () => {
     await serviceTsGenerator(tree, { name: 'orders-api', skipFormat: true });
 
     const manifest = parseYamlObject(
-      tree.read('apps/services/orders-api/serverless.yml', 'utf-8') ?? '',
+      tree.read('apps/backend/orders-api/serverless.yml', 'utf-8') ?? '',
     );
     expect(getObject(manifest, 'provider')).toMatchObject({
       logRetentionInDays: '${self:custom.logRetentionInDays.${sls:stage}, 7}',
@@ -102,9 +102,9 @@ describe('serviceTsGenerator', () => {
       const other = createTreeWithEmptyWorkspace();
       await serviceTsGenerator(other, { name: 'svc', type, skipFormat: true });
       const coreFiles = other
-        .children('apps/services/svc/src/core')
+        .children('apps/backend/svc/src/core')
         .map((file) =>
-          other.read(`apps/services/svc/src/core/${file}`, 'utf-8'),
+          other.read(`apps/backend/svc/src/core/${file}`, 'utf-8'),
         );
       expect(coreFiles.length).toBeGreaterThan(0);
       for (const content of coreFiles) {
@@ -112,33 +112,30 @@ describe('serviceTsGenerator', () => {
         expect(content).not.toContain('console.');
         expect(content).not.toContain('process.env');
       }
-      expect(other.read('apps/services/svc/serverless.yml', 'utf-8')).toContain(
+      expect(other.read('apps/backend/svc/serverless.yml', 'utf-8')).toContain(
         'handler: src/entrypoints/lambda.handler',
       );
     }
-    expect(tree.exists('apps/services/orders-api/src/handlers')).toBe(false);
+    expect(tree.exists('apps/backend/orders-api/src/handlers')).toBe(false);
   });
 
   it('usa Vitest e referencia o tsconfig da raiz pelo offset do projeto', async () => {
     await serviceTsGenerator(tree, {
       name: 'billing',
-      directory: 'apps/services/finance/billing',
+      directory: 'apps/backend/finance/billing',
       skipFormat: true,
     });
 
     const tsconfig = readJson(
       tree,
-      'apps/services/finance/billing/tsconfig.json',
+      'apps/backend/finance/billing/tsconfig.json',
     );
     expect(tsconfig.extends).toBe('../../../../tsconfig.base.json');
     expect(
-      tree.read('apps/services/finance/billing/vitest.config.mts', 'utf-8'),
+      tree.read('apps/backend/finance/billing/vitest.config.mts', 'utf-8'),
     ).toContain("name: 'billing'");
     expect(
-      tree.read(
-        'apps/services/finance/billing/src/core/hello.spec.ts',
-        'utf-8',
-      ),
+      tree.read('apps/backend/finance/billing/src/core/hello.spec.ts', 'utf-8'),
     ).toContain("from 'vitest'");
   });
 
@@ -148,8 +145,8 @@ describe('serviceTsGenerator', () => {
   ] as const)('gera o template %s', async (type, handler, manifestSnippet) => {
     await serviceTsGenerator(tree, { name: 'svc', type, skipFormat: true });
 
-    expect(tree.exists(`apps/services/svc/${handler}`)).toBe(true);
-    expect(tree.read('apps/services/svc/serverless.yml', 'utf-8')).toContain(
+    expect(tree.exists(`apps/backend/svc/${handler}`)).toBe(true);
+    expect(tree.read('apps/backend/svc/serverless.yml', 'utf-8')).toContain(
       manifestSnippet,
     );
   });
@@ -162,7 +159,7 @@ describe('serviceTsGenerator', () => {
     });
 
     const manifest = parseYamlObject(
-      tree.read('apps/services/svc/serverless.yml', 'utf-8') ?? '',
+      tree.read('apps/backend/svc/serverless.yml', 'utf-8') ?? '',
     );
     expect(
       getObject(getObject(manifest, 'functions'), 'handler'),
@@ -173,7 +170,7 @@ describe('serviceTsGenerator', () => {
     await serviceTsGenerator(tree, { name: 'svc', skipFormat: true });
 
     const handler =
-      tree.read('apps/services/svc/src/entrypoints/lambda.ts', 'utf-8') ?? '';
+      tree.read('apps/backend/svc/src/entrypoints/lambda.ts', 'utf-8') ?? '';
     expect(handler).toContain("log('error', 'unhandled_error'");
     expect(handler).toContain('statusCode: 500');
     expect(handler).not.toContain('error.message');
@@ -250,7 +247,7 @@ describe('serviceTsGenerator', () => {
         skipFormat: true,
         ...(queue ? { queue } : {}),
       });
-      return local.read('apps/services/svc/serverless.yml', 'utf-8') ?? '';
+      return local.read('apps/backend/svc/serverless.yml', 'utf-8') ?? '';
     };
 
     it('lê ARN e URL do contrato SSM por padrão, sem criar a fila', async () => {
@@ -287,7 +284,7 @@ describe('serviceTsGenerator', () => {
         queueParam: 'shared/sample-events-queue',
         skipFormat: true,
       });
-      const raw = local.read('apps/services/svc/serverless.yml', 'utf-8') ?? '';
+      const raw = local.read('apps/backend/svc/serverless.yml', 'utf-8') ?? '';
 
       expect(raw).toContain(
         'arn: ${ssm:/playground/${sls:stage}/${aws:region}/shared/sample-events-queue/arn}',
@@ -389,23 +386,23 @@ describe('serviceTsGenerator: diretório já ocupado', () => {
   });
 
   it('recusa o diretório que já pertence a outro projeto', async () => {
-    addProjectConfiguration(tree, 'legado', { root: 'apps/services/novo' });
+    addProjectConfiguration(tree, 'legado', { root: 'apps/backend/novo' });
 
     await expect(
       serviceTsGenerator(tree, { name: 'novo', skipFormat: true }),
     ).rejects.toThrow(
-      'O diretório "apps/services/novo" já pertence ao projeto "legado".',
+      'O diretório "apps/backend/novo" já pertence ao projeto "legado".',
     );
   });
 
   it('recusa o diretório que já tem arquivos fora de um projeto', async () => {
-    tree.write('apps/services/novo/anotacoes.md', 'ficou aqui');
+    tree.write('apps/backend/novo/anotacoes.md', 'ficou aqui');
 
     await expect(
       serviceTsGenerator(tree, { name: 'novo', skipFormat: true }),
     ).rejects.toThrow(
-      'O diretório "apps/services/novo" já existe e não está vazio.',
+      'O diretório "apps/backend/novo" já existe e não está vazio.',
     );
-    expect(tree.exists('apps/services/novo/serverless.yml')).toBe(false);
+    expect(tree.exists('apps/backend/novo/serverless.yml')).toBe(false);
   });
 });

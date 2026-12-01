@@ -1,8 +1,8 @@
 # Playground: instruções para agentes
 
-Monorepo **Nx 24 + pnpm 11** (setup TypeScript solution, Node 24). Hoje contém o painel `apps/backoffice` (Next.js 16 com CoreUI), o e2e `apps/backoffice-e2e`, o contrato e o mock da API do painel `apps/backoffice-mock` (Mockoon), o ambiente AWS local `infra/local` (Floci), o plugin Nx `tools/serverless` e dois serviços serverless em `apps/services`: o `backoffice-bff` (Go), o BFF que cuida da sessão do painel, e o `access` (Java com Quarkus), a API de autorização. O mapa completo está em [`docs/README.md`](./docs/README.md).
+Monorepo **Nx 24 + pnpm 11** (setup TypeScript solution, Node 24). Hoje contém o painel `apps/frontend/backoffice` (Next.js 16 com CoreUI), o e2e `apps/frontend/backoffice-e2e`, o contrato e o mock da API do painel `apps/frontend/backoffice-mock` (Mockoon), o ambiente AWS local `infra/local` (Floci), o plugin Nx `tools/serverless` e dois serviços serverless em `apps/backend`: o `backoffice-bff` (Go), o BFF que cuida da sessão do painel, e o `access` (Java com Quarkus), a API de autorização. O mapa completo está em [`docs/README.md`](./docs/README.md).
 
-Este arquivo é a fonte de verdade das convenções **gerais** do repositório. Precedência quando as instruções divergem: o arquivo mais específico vence o geral (por exemplo, o [`AGENTS.md`](./apps/backoffice/AGENTS.md) do backoffice, sobre o Next.js), e os arquivos de configuração executável (`package.json`, `nx.json`, `pnpm-workspace.yaml`, `lefthook.yml`, `commitlint.config.mjs`, `.github/workflows/ci.yml`) prevalecem sobre a prosa.
+Este arquivo é a fonte de verdade das convenções **gerais** do repositório. Precedência quando as instruções divergem: o arquivo mais específico vence o geral (por exemplo, o [`AGENTS.md`](./apps/frontend/backoffice/AGENTS.md) do backoffice, sobre o Next.js), e os arquivos de configuração executável (`package.json`, `nx.json`, `pnpm-workspace.yaml`, `lefthook.yml`, `commitlint.config.mjs`, `.github/workflows/ci.yml`) prevalecem sobre a prosa.
 
 ## Meta
 
@@ -42,10 +42,8 @@ Uma regra sem nível é **RECOMENDADO**.
 
 ```text
 apps/
-  backoffice/       painel Next.js + CoreUI
-  backoffice-e2e/   Playwright
-  backoffice-mock/  contrato OpenAPI e mock da API do painel (Mockoon), projeto Nx `backoffice-mock`
-  services/         serviços serverless (backoffice-bff, access)
+  backend/          serviços: backoffice-bff (Go) e access (Java com Quarkus)
+  frontend/         painel backoffice (Next.js + CoreUI), backoffice-e2e (Playwright) e backoffice-mock (OpenAPI e Mockoon)
 infra/
   local/            Floci (ambiente AWS local), projeto Nx `infra-local`
 packages/           libs compartilhadas
@@ -74,9 +72,9 @@ A seção "Estrutura de pastas" do [`README.md`](./README.md) tem o quadro atual
 ### Código
 
 - **TypeScript estrito** (`strict` no `tsconfig.base.json`). Evite `any`.
-- **Biome** (`biome.json`) formata JS, TS, JSON, CSS, SCSS, YAML e Markdown e linta JS, TS, JSON e CSS (domínios `next`, `react`, `test` e `playwright`; `noImportCycles` como erro). Estilo: aspas simples, 2 espaços, 80 colunas, ponto e vírgula e vírgula final. Formate com `pnpm format`; o `pre-commit` faz o mesmo nos arquivos do commit. O **ESLint é mínimo**: só `@nx/enforce-module-boundaries`. Regra de lint de TypeScript, React, Next ou Playwright é do Biome. Não existe Prettier nem `nx format` ([ADR 0007](./docs/adr/0007-lint-e-formatacao-biome-eslint-minimo.md)). O Java é formatado pelo Spotless (rule `services-java` de `apps/services`) e o Go pelo `gofmt` (rule `services-go`). `.agents/` e `.claude/`, em qualquer nível, ficam **fora** da formatação, porque o formatador de Markdown do Biome estraga o frontmatter das rules, dos agents e das skills.
+- **Biome** (`biome.json`) formata JS, TS, JSON, CSS, SCSS, YAML e Markdown e linta JS, TS, JSON e CSS (domínios `next`, `react`, `test` e `playwright`; `noImportCycles` como erro). Estilo: aspas simples, 2 espaços, 80 colunas, ponto e vírgula e vírgula final. Formate com `pnpm format`; o `pre-commit` faz o mesmo nos arquivos do commit. O **ESLint é mínimo**: só `@nx/enforce-module-boundaries`. Regra de lint de TypeScript, React, Next ou Playwright é do Biome. Não existe Prettier nem `nx format` ([ADR 0007](./docs/adr/0007-lint-e-formatacao-biome-eslint-minimo.md)). O Java é formatado pelo Spotless (rule `services-java` de `apps/backend`) e o Go pelo `gofmt` (rule `services-go`). `.agents/` e `.claude/`, em qualquer nível, ficam **fora** da formatação, porque o formatador de Markdown do Biome estraga o frontmatter das rules, dos agents e das skills.
 - **O código se explica pelos nomes**: antes de comentar, renomeie ou extraia uma função ou constante com nome revelador. Comentário só para o **porquê** que o nome não carrega, com os marcadores `WHY:` e `NOTE:`. **OBRIGATÓRIO**: o comentário fica **acima da declaração** (função, tipo, constante, bloco de configuração), **nunca dentro do corpo**; o que pede comentário no meio do corpo vira função ou constante com nome. Nada de comentário que repete o nome ou o código, banner decorativo ou código comentado. Vale para código novo ou alterado; o que já existia só muda a pedido (skill `skill-clean-code`).
-- Testes `*.spec.ts` ficam ao lado do código; e2e em `apps/backoffice-e2e/src`.
+- Testes `*.spec.ts` ficam ao lado do código; e2e em `apps/frontend/backoffice-e2e/src`.
 
 ### Tags do Nx
 
@@ -86,16 +84,17 @@ Cada projeto declara tags, como `scope:backoffice` e `type:app` no painel, `scop
 
 As instruções são organizadas por escopo ([ADR 0012](./docs/adr/0012-instrucoes-de-ia-por-projeto.md); detalhes em [`.agents/README.md`](./.agents/README.md)). Cada escopo tem um `AGENTS.md` (fonte única do contexto dele) e um `CLAUDE.md` irmão que só contém `@AGENTS.md`, porque o Claude Code lê só o `CLAUDE.md` quando ele existe. As rules e skills do escopo ficam em `<escopo>/.agents/` e chegam ao Claude Code por symlinks relativos em `<escopo>/.claude/`. O `AGENTS.md`, as rules e as skills de um projeto carregam sob demanda, quando o agente lê um arquivo daquela pasta.
 
-| Escopo                                                     | Cobre                                                                                                                                                          |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`apps/backoffice`](./apps/backoffice/AGENTS.md)           | Next.js 16 (rule `nextjs-16`, MCP `next-devtools`), código, estrutura, autorização e testes do painel; skills de React                                         |
-| [`apps/backoffice-e2e`](./apps/backoffice-e2e/AGENTS.md)   | Playwright, o servidor do e2e e o apoio para semear o mock                                                                                                     |
-| [`apps/backoffice-mock`](./apps/backoffice-mock/AGENTS.md) | O contrato OpenAPI da API do painel e o mock dela (Mockoon)                                                                                                    |
-| [`apps/services`](./apps/services/AGENTS.md)               | Todo serviço: serviço novo, `serverless.yml`, núcleo e entrypoints, performance; rules de Go, Java, TypeScript, erros e BFF; skills de Go, DDD, erros e NestJS |
-| [`access`](./apps/services/access/AGENTS.md)               | O que é só do `access` e os arquivos Gradle da raiz; vale também para o `core/`                                                                                |
-| [`tools/serverless`](./tools/serverless/AGENTS.md)         | O plugin `nx-serverless`                                                                                                                                       |
-| [`infra/local`](./infra/local/AGENTS.md)                   | O Floci local                                                                                                                                                  |
-| [`infra/terraform`](./infra/terraform/AGENTS.md)           | O Terraform local: módulos, envs `platform` e `services`, `TF_DATA_DIR` e gatilhos de evolução                                                                 |
+| Escopo                                                                       | Cobre                                                                                                                                                          |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`apps/frontend`](./apps/frontend/AGENTS.md)                                 | Todo app de frontend (hoje o painel, o e2e e o mock; o mobile previsto) e app novo; skills de React                                                            |
+| [`apps/frontend/backoffice`](./apps/frontend/backoffice/AGENTS.md)           | Next.js 16 (rule `nextjs-16`, MCP `next-devtools`), código, estrutura, autorização e testes do painel                                                          |
+| [`apps/frontend/backoffice-e2e`](./apps/frontend/backoffice-e2e/AGENTS.md)   | Playwright, o servidor do e2e e o apoio para semear o mock                                                                                                     |
+| [`apps/frontend/backoffice-mock`](./apps/frontend/backoffice-mock/AGENTS.md) | O contrato OpenAPI da API do painel e o mock dela (Mockoon)                                                                                                    |
+| [`apps/backend`](./apps/backend/AGENTS.md)                                   | Todo serviço: serviço novo, `serverless.yml`, núcleo e entrypoints, performance; rules de Go, Java, TypeScript, erros e BFF; skills de Go, DDD, erros e NestJS |
+| [`access`](./apps/backend/access/AGENTS.md)                                  | O que é só do `access` e os arquivos Gradle da raiz; vale também para o `core/`                                                                                |
+| [`tools/serverless`](./tools/serverless/AGENTS.md)                           | O plugin `nx-serverless`                                                                                                                                       |
+| [`infra/local`](./infra/local/AGENTS.md)                                     | O Floci local                                                                                                                                                  |
+| [`infra/terraform`](./infra/terraform/AGENTS.md)                             | O Terraform local: módulos, envs `platform` e `services`, `TF_DATA_DIR` e gatilhos de evolução                                                                 |
 
 - Na raiz ficam só os assets transversais: as rules de `.agents/rules/`, as skills de arquitetura e de código e os agentes `architecture`, `change-impact-analysis` e `security` (somente leitura). Agente fica **só na raiz**, porque o Claude Code não descobre `.claude/agents` em subpasta. Revisão, depuração, testes e performance usam os agentes do plugin global. As skills do Nx são geradas: não as edite.
 - **OBRIGATÓRIO**: cada instrução vive num único lugar, o escopo mais específico que a cobre; um projeto não repete o que está aqui. Nomes de skill (`skill-<domínio>-<tema>`) e de agente são únicos em todos os escopos e diferentes dos do usuário e dos plugins. O `node tools/ai/check-instructions.mjs`, que roda no `pnpm lint`, confere. Para criar skill, rule ou escopo novo, siga o [`.agents/README.md`](./.agents/README.md).
@@ -125,7 +124,7 @@ A política é **rápida por padrão, completa só no release**. O `ci.yml` (PR 
 
 ### Ambiente local
 
-- **OBRIGATÓRIO**: o **Floci é o único ambiente AWS virtualizado** do repositório. Não introduza outro emulador (LocalStack, moto, DynamoDB Local, SAM local) nem Docker Compose paralelo para serviços AWS. Endpoint `http://localhost:4566`, credenciais fictícias. O mock HTTP da API do painel (`apps/backoffice-mock`) não é emulador de AWS e fica fora do `infra/local` ([ADR 0018](./docs/adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
+- **OBRIGATÓRIO**: o **Floci é o único ambiente AWS virtualizado** do repositório. Não introduza outro emulador (LocalStack, moto, DynamoDB Local, SAM local) nem Docker Compose paralelo para serviços AWS. Endpoint `http://localhost:4566`, credenciais fictícias. O mock HTTP da API do painel (`apps/frontend/backoffice-mock`) não é emulador de AWS e fica fora do `infra/local` ([ADR 0018](./docs/adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
 - **OBRIGATÓRIO**: configuração de stage `local` nunca aponta para uma conta AWS real, e credenciais reais nunca entram em arquivo versionado.
 - Parâmetros SSM seguem o caminho canônico `/playground/local/us-east-1/<dominio>/<recurso>/<atributo>`. O que o Floci provisiona no bootstrap é a referência do que existe no ambiente local.
 
@@ -137,19 +136,19 @@ A política é **rápida por padrão, completa só no release**. O `ci.yml` (PR 
 ### CI e dependências
 
 - **OBRIGATÓRIO**: toda action do GitHub Actions é **fixada pelo SHA do commit** (com o comentário `# vX.Y.Z`), nunca por tag. `bash tools/lint-actions.sh --check-pinning` confere; o Renovate mantém os SHAs.
-- Passos repetidos entre jobs vão para uma action local em `.github/actions/` (hoje, `setup`: pnpm, Node, instalação e, opcionalmente, o JDK Temurin com cache do Gradle via `java-version` (`actions/setup-java`) e o Go do `go.mod` via `go-version-file` (`actions/setup-go`, com cache de `**/go.sum`), ambos fixados por SHA). Os jobs que chamam `nx` (`checks` e `e2e` do `ci.yml`; `checks`, `e2e` e `release` do `release.yml`) instalam o JDK 21, porque o `@nx/gradle` roda o `./gradlew` para montar o grafo do Nx. Os jobs `format` e `checks` (nos dois workflows) e o `release` (no `release.yml`) instalam também o Go do `apps/services/backoffice-bff/go.mod`: o `format` roda o `gofmt` e os demais precisam do Go para os projetos Go. Os jobs `format` e `actionlint` não instalam Java.
+- Passos repetidos entre jobs vão para uma action local em `.github/actions/` (hoje, `setup`: pnpm, Node, instalação e, opcionalmente, o JDK Temurin com cache do Gradle via `java-version` (`actions/setup-java`) e o Go do `go.mod` via `go-version-file` (`actions/setup-go`, com cache de `**/go.sum`), ambos fixados por SHA). Os jobs que chamam `nx` (`checks` e `e2e` do `ci.yml`; `checks`, `e2e` e `release` do `release.yml`) instalam o JDK 21, porque o `@nx/gradle` roda o `./gradlew` para montar o grafo do Nx. Os jobs `format` e `checks` (nos dois workflows) e o `release` (no `release.yml`) instalam também o Go do `apps/backend/backoffice-bff/go.mod`: o `format` roda o `gofmt` e os demais precisam do Go para os projetos Go. Os jobs `format` e `actionlint` não instalam Java.
 - Atualizações do Nx exigem `pnpm nx migrate` depois do merge; por isso o Renovate não faz automerge delas. O Renovate agrupa também `quarkus` (`io.quarkus**` e `io.quarkus.platform**`), `gradle-wrapper` e `aws-lambda-go` (a lib e o api-proxy), e roda `go mod tidy` depois de atualizar um módulo Go (`gomodTidy`).
 
 ### Segredos e configuração
 
 - **OBRIGATÓRIO**: `.env` é ignorado pelo git. Só os `.env.example` são versionados, e sem valores reais.
-- Segredos e configuração do painel (`NEXT_PUBLIC_*`, `app-config.ts`): [`apps/backoffice/AGENTS.md`](./apps/backoffice/AGENTS.md).
+- Segredos e configuração do painel (`NEXT_PUBLIC_*`, `app-config.ts`): [`apps/frontend/backoffice/AGENTS.md`](./apps/frontend/backoffice/AGENTS.md).
 
 ### Arquitetura e infraestrutura
 
 - **OBRIGATÓRIO**: **um único dono por recurso** (Terraform ou Serverless), decidido pela regra em ordem do [ADR 0004](./docs/adr/0004-serverless-e-terraform.md): dado que sobrevive ao código, recurso de 2 ou mais serviços, fundação de rede, segurança ou identidade e backend em container são do **Terraform**; o que pertence 1:1 a uma Lambda e pode morrer com ela é do **Serverless**.
 - **OBRIGATÓRIO**: referência entre os dois lados **só pelo SSM** canônico (`/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`). Não use `${terraform:outputs}`, `terraform_remote_state` nem leia o state do outro lado.
-- Núcleo puro, entrypoints por runtime e contrato de execução de um serviço: [`apps/services/AGENTS.md`](./apps/services/AGENTS.md).
+- Núcleo puro, entrypoints por runtime e contrato de execução de um serviço: [`apps/backend/AGENTS.md`](./apps/backend/AGENTS.md).
 - Camadas L0 a L6. **A dependência só aponta para baixo**: uma camada usa as de número menor (L5 usa L4, nunca o contrário), sempre via SSM canônico, sem `terraform_remote_state` nem entre camadas do próprio Terraform ([ADR 0009](./docs/adr/0009-camadas-e-ordem-de-implantacao.md)). O `nx deploy` local nunca aplica infraestrutura como dependência.
 - Tudo roda no Floci localmente. Os destinos de container (EC2, ECS, EKS) vêm da documentação do Floci e **não foram testados** na versão fixada.
 
@@ -172,7 +171,7 @@ NestJS, Angular, Go via `@nx-go/nx-go`, o entrypoint e a imagem de container em 
 - [`docs/guides/release.md`](./docs/guides/release.md): versionamento e publicação com `nx release` ([ADR 0010](./docs/adr/0010-versionamento-e-publicacao-no-github.md)).
 - [`docs/guides/`](./docs/guides/nx-tarefas.md): página no backoffice, serviço serverless, tarefas do Nx e a [API do backoffice com o mock](./docs/guides/backoffice-api.md).
 - [`docs/runbooks/TEMPLATE.md`](./docs/runbooks/TEMPLATE.md): modelo de runbook.
-- [`apps/backoffice/README.md`](./apps/backoffice/README.md): estrutura e extensão do painel; [`.agents/README.md`](./.agents/README.md): rules, agents e skills de IA.
+- [`apps/frontend/backoffice/README.md`](./apps/frontend/backoffice/README.md): estrutura e extensão do painel; [`.agents/README.md`](./.agents/README.md): rules, agents e skills de IA.
 
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->

@@ -1,14 +1,14 @@
 # Guia: API do backoffice e o mock
 
-O painel [`apps/backoffice`](../../apps/backoffice/README.md) guarda quadros e definições de processo no navegador ou, com `NEXT_PUBLIC_PANEL_API=on`, numa API HTTP, que ele alcança pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). O backend real fica para outra fase; até lá, quem responde é um servidor de mock em container, e o contrato OpenAPI é a referência dos dois lados ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
+O painel [`apps/frontend/backoffice`](../../apps/frontend/backoffice/README.md) guarda quadros e definições de processo no navegador ou, com `NEXT_PUBLIC_PANEL_API=on`, numa API HTTP, que ele alcança pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). O backend real fica para outra fase; até lá, quem responde é um servidor de mock em container, e o contrato OpenAPI é a referência dos dois lados ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
 
-| O quê                             | Onde                                                                                                                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Contrato (OpenAPI 3.1)            | [`apps/backoffice-mock/openapi.yaml`](../../apps/backoffice-mock/openapi.yaml)                                                                   |
-| Mock (Mockoon CLI em container)   | [`apps/backoffice-mock`](../../apps/backoffice-mock/README.md): targets, variáveis, dados iniciais, operações só do mock, limites                |
-| Cliente HTTP do painel            | `apps/backoffice/src/shared/api`                                                                                                                 |
-| Repasse `/panel-api/*` ao mock    | [`apps/services/backoffice-bff`](../../apps/services/backoffice-bff/README.md#tradução-para-a-api-do-painel), com o `Bearer` de quem está logado |
-| Apoio dos testes de ponta a ponta | `apps/backoffice-e2e/src/support`                                                                                                                |
+| O quê                             | Onde                                                                                                                                                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contrato (OpenAPI 3.1)            | [`apps/frontend/backoffice-mock/openapi.yaml`](../../apps/frontend/backoffice-mock/openapi.yaml)                                                    |
+| Mock (Mockoon CLI em container)   | [`apps/frontend/backoffice-mock`](../../apps/frontend/backoffice-mock/README.md): targets, variáveis, dados iniciais, operações só do mock, limites |
+| Cliente HTTP do painel            | `apps/frontend/backoffice/src/shared/api`                                                                                                           |
+| Repasse `/panel-api/*` ao mock    | [`apps/backend/backoffice-bff`](../../apps/backend/backoffice-bff/README.md#tradução-para-a-api-do-painel), com o `Bearer` de quem está logado      |
+| Apoio dos testes de ponta a ponta | `apps/frontend/backoffice-e2e/src/support`                                                                                                          |
 
 O mock é só HTTP: não emula serviço da AWS e fica fora do `infra/local`, onde o Floci segue como o único ambiente AWS virtualizado.
 
@@ -23,13 +23,13 @@ pnpm nx run backoffice-mock:reset    # volta os dados ao estado inicial
 pnpm nx run backoffice-mock:down     # para e remove o container
 ```
 
-Ele responde em `http://127.0.0.1:4010`, só em loopback, com os exemplos de demonstração: três quadros ligados entre si (Compras, Pessoas e Atendimento), com as mesmas colunas de estado do trabalho, e cinco processos publicados, descritos nos [dados iniciais do mock](../../apps/backoffice-mock/README.md#dados-iniciais). O estado fica em memória e volta ao inicial quando o container reinicia. Use sempre a forma `nx run backoffice-mock:<target>`: `nx reset` é um comando do próprio Nx.
+Ele responde em `http://127.0.0.1:4010`, só em loopback, com os exemplos de demonstração: três quadros ligados entre si (Compras, Pessoas e Atendimento), com as mesmas colunas de estado do trabalho, e cinco processos publicados, descritos nos [dados iniciais do mock](../../apps/frontend/backoffice-mock/README.md#dados-iniciais). O estado fica em memória e volta ao inicial quando o container reinicia. Use sempre a forma `nx run backoffice-mock:<target>`: `nx reset` é um comando do próprio Nx.
 
 O painel não chama esse endereço: ele chama `/panel-api/*` na própria origem, e o BFF leva a chamada ao mock (seção abaixo).
 
 ## Ligar o painel à API
 
-O painel não chama a API direto: o cliente usa a própria origem, em `/panel-api/*`, e o `backoffice-bff` leva a chamada à API com o token de quem está logado, como a rule `login-required` exige. A flag `NEXT_PUBLIC_PANEL_API` liga isso no painel. Em `apps/backoffice/.env.local`:
+O painel não chama a API direto: o cliente usa a própria origem, em `/panel-api/*`, e o `backoffice-bff` leva a chamada à API com o token de quem está logado, como a rule `login-required` exige. A flag `NEXT_PUBLIC_PANEL_API` liga isso no painel. Em `apps/frontend/backoffice/.env.local`:
 
 ```bash
 NEXT_PUBLIC_PANEL_API=on
@@ -40,8 +40,8 @@ BFF_URL=http://127.0.0.1:4020
 - A flag entra no bundle no build: depois de mudar, reinicie o `pnpm nx dev backoffice` ou refaça o build. O cache do Nx separa o build com a flag do build sem ela.
 - Ela é pública, como toda `NEXT_PUBLIC_*`: nunca leva segredo.
 - `BFF_URL` é variável do servidor. No ambiente local, o rewrite `/panel-api/:path*` do `next.config.js` leva a chamada ao BFF.
-- O BFF só registra as rotas `/panel-api/*` com `PANEL_API_BASE_URL` definida. No modo HTTP local (`pnpm nx serve backoffice-bff`), o `scripts/local-env.sh` a aponta para o mock, em `http://127.0.0.1:4010` (`BACKOFFICE_MOCK_PORT` muda a porta; `PANEL_API_BASE_URL=` vazia desliga as rotas). O passo a passo de subir o BFF e o painel está na seção [Sessão](../../apps/backoffice/README.md#sessão) do README do painel.
-- Passam só as rotas do contrato, com `If-Match` e `If-None-Match` na ida e `ETag` e `Location` na volta, e o corpo do pedido e a resposta vão até 5 MiB. A tabela de rotas e os códigos de erro (`502` com `panel_api_unavailable`) estão no [README do BFF](../../apps/services/backoffice-bff/README.md#tradução-para-a-api-do-painel).
+- O BFF só registra as rotas `/panel-api/*` com `PANEL_API_BASE_URL` definida. No modo HTTP local (`pnpm nx serve backoffice-bff`), o `scripts/local-env.sh` a aponta para o mock, em `http://127.0.0.1:4010` (`BACKOFFICE_MOCK_PORT` muda a porta; `PANEL_API_BASE_URL=` vazia desliga as rotas). O passo a passo de subir o BFF e o painel está na seção [Sessão](../../apps/frontend/backoffice/README.md#sessão) do README do painel.
+- Passam só as rotas do contrato, com `If-Match` e `If-None-Match` na ida e `ETag` e `Location` na volta, e o corpo do pedido e a resposta vão até 5 MiB. A tabela de rotas e os códigos de erro (`502` com `panel_api_unavailable`) estão no [README do BFF](../../apps/backend/backoffice-bff/README.md#tradução-para-a-api-do-painel).
 
 ### Limites conhecidos
 
@@ -67,7 +67,7 @@ A concorrência é otimista. O painel guarda a revisão do documento que leu e a
 
 A relação entre cards de quadros diferentes é a única mudança que grava dois documentos: o quadro do outro card (lido, alterado e gravado na hora, com nova leitura em caso de 412) e depois o quadro aberto, pelo envio normal. Não há gravação dos dois numa chamada só ([ADR 0020](../adr/0020-relacao-entre-cards-de-quadros-diferentes.md)).
 
-O que cada tela mostra com a API (carregando, erro de leitura com nova tentativa, falha de gravação e conflito, com os botões de cada aviso) e o aviso de saída do quadro estão no [`README.md` do painel](../../apps/backoffice/README.md#estados-de-tela-com-a-api).
+O que cada tela mostra com a API (carregando, erro de leitura com nova tentativa, falha de gravação e conflito, com os botões de cada aviso) e o aviso de saída do quadro estão no [`README.md` do painel](../../apps/frontend/backoffice/README.md#estados-de-tela-com-a-api).
 
 ### Releitura ao voltar para a aba
 
@@ -162,4 +162,4 @@ Os jobs de e2e do `ci.yml` e do `release.yml` sobem o mock antes dos testes, mos
 
 ## Mudar a API
 
-O contrato manda: operação, campo ou erro novo entra primeiro no `openapi.yaml`, e só depois no mock e no painel. O passo a passo e as regras do contrato estão no [`README.md`](../../apps/backoffice-mock/README.md) e no [`AGENTS.md`](../../apps/backoffice-mock/AGENTS.md) do projeto do mock.
+O contrato manda: operação, campo ou erro novo entra primeiro no `openapi.yaml`, e só depois no mock e no painel. O passo a passo e as regras do contrato estão no [`README.md`](../../apps/frontend/backoffice-mock/README.md) e no [`AGENTS.md`](../../apps/frontend/backoffice-mock/AGENTS.md) do projeto do mock.

@@ -40,7 +40,7 @@ Cada ADR registra **uma** decisão que o time precisa entender daqui a seis mese
 | [0009](./0009-camadas-e-ordem-de-implantacao.md)                             | Camadas, fronteiras e ordem de implantação                     | Aceito, regra entre serviços em parte substituída pelo 0024 |
 | [0010](./0010-versionamento-e-publicacao-no-github.md)                       | Versionamento e publicação no GitHub com nx release            | Aceito                                                      |
 | [0011](./0011-estrutura-profissional-do-terraform.md)                        | Terraform enxuto e evolutivo                                   | Aceito                                                      |
-| [0012](./0012-instrucoes-de-ia-por-projeto.md)                               | Instruções de IA por projeto                                   | Aceito                                                      |
+| [0012](./0012-instrucoes-de-ia-por-projeto.md)                               | Instruções de IA por projeto                                   | Aceito, estrutura de pastas alterada pelo 0026              |
 | [0013](./0013-analise-sonarqube-cloud.md)                                    | Análise do SonarQube Cloud com a cobertura dos testes          | Aceito                                                      |
 | [0014](./0014-meta-de-seguranca-a-antecipa-https-e-logs-do-alb.md)           | A meta de segurança A antecipa o HTTPS e os access logs do ALB | Aceito                                                      |
 | [0015](./0015-metas-de-qualidade-e-gate-obrigatorio.md)                      | Metas de qualidade e gate obrigatório do SonarQube             | Aceito                                                      |
@@ -54,3 +54,4 @@ Cada ADR registra **uma** decisão que o time precisa entender daqui a seis mese
 | [0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)     | API do painel pelo BFF e barreira de login no servidor         | Aceito                                                      |
 | [0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md)           | Consulta entre serviços e operações por mensagem               | Aceito                                                      |
 | [0025](./0025-serverless-como-guardrail-e-excecoes-por-ganho-demonstrado.md) | Serverless como guardrail e exceções por ganho demonstrado     | Aceito                                                      |
+| [0026](./0026-apps-agrupados-em-backend-e-frontend.md)                       | Apps agrupados em backend e frontend                           | Aceito                                                      |

@@ -54,7 +54,7 @@ Thumbs.db
 
 # Next.js
 .next
-apps/*/out
+apps/*/*/out
 .env
 .env*.local
 test-output

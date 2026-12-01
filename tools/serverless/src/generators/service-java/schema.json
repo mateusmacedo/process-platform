@@ -21,7 +21,7 @@
     },
     "directory": {
       "type": "string",
-      "description": "Diretório do serviço (padrão: apps/services/<name>)."
+      "description": "Diretório do serviço (padrão: apps/backend/<name>)."
     },
     "domain": {
       "type": "string",

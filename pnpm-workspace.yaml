@@ -1,7 +1,7 @@
 packages:
   - 'packages/*'
-  - 'apps/*'
-  - 'apps/services/*'
+  - 'apps/backend/*'
+  - 'apps/frontend/*'
   - 'tools/*'
 
 # WHY: o pnpm 11 bloqueia scripts de ciclo de vida de dependências por padrão.

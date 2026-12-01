@@ -50,13 +50,13 @@ describe('serviceGoGenerator', () => {
     });
 
   const read = (path: string) =>
-    tree.read(`apps/services/payments/${path}`, 'utf-8');
+    tree.read(`apps/backend/payments/${path}`, 'utf-8');
 
   it('separa o núcleo em internal/core do entrypoint em cmd/<nome>', async () => {
     await generate({ name: 'payments' });
 
     expect(readProjectConfiguration(tree, 'payments')).toMatchObject({
-      root: 'apps/services/payments',
+      root: 'apps/backend/payments',
       projectType: 'application',
       tags: ['type:app', 'stack:go', 'platform:serverless'],
     });
@@ -70,10 +70,10 @@ describe('serviceGoGenerator', () => {
       'cmd/payments/router.go',
       'cmd/payments/router_test.go',
     ]) {
-      expect(tree.exists(`apps/services/payments/${file}`)).toBe(true);
+      expect(tree.exists(`apps/backend/payments/${file}`)).toBe(true);
     }
-    expect(tree.exists('apps/services/payments/tsconfig.json')).toBe(false);
-    expect(tree.exists('apps/services/payments/main.go')).toBe(false);
+    expect(tree.exists('apps/backend/payments/tsconfig.json')).toBe(false);
+    expect(tree.exists('apps/backend/payments/main.go')).toBe(false);
   });
 
   it('escolhe o runtime pela variável AWS_LAMBDA_RUNTIME_API', async () => {
@@ -92,7 +92,7 @@ describe('serviceGoGenerator', () => {
       'lambda.Start(httpadapter.NewV2(router).ProxyWithContext)',
     );
     expect(read('cmd/payments/router.go')).toContain(
-      '"apps/services/payments/internal/core"',
+      '"apps/backend/payments/internal/core"',
     );
     expect(read('cmd/payments/router.go')).toContain(
       'mux.HandleFunc("GET /health", health)',
@@ -130,11 +130,11 @@ describe('serviceGoGenerator', () => {
     await generate({ name: 'queue', type: 'sqs' });
     await generate({ name: 'job', type: 'scheduled' });
 
-    const sqs = tree.read('apps/services/queue/cmd/queue/server.go', 'utf-8');
+    const sqs = tree.read('apps/backend/queue/cmd/queue/server.go', 'utf-8');
     expect(sqs).toContain('X-Message-Id');
     expect(sqs).toContain('http.StatusBadRequest');
     expect(sqs).not.toContain('UnixNano');
-    const job = tree.read('apps/services/job/cmd/job/server.go', 'utf-8');
+    const job = tree.read('apps/backend/job/cmd/job/server.go', 'utf-8');
     expect(job).toContain('X-Scheduled-At');
     expect(job).toContain('http.StatusBadRequest');
     expect(job).not.toContain('time.Now()');
@@ -144,7 +144,7 @@ describe('serviceGoGenerator', () => {
     await generate({ name: 'job', type: 'scheduled' });
 
     const manifest = parseYamlObject(
-      tree.read('apps/services/job/serverless.yml', 'utf-8') ?? '',
+      tree.read('apps/backend/job/serverless.yml', 'utf-8') ?? '',
     );
     expect(
       getObject(getObject(manifest, 'functions'), 'handler'),
@@ -155,7 +155,7 @@ describe('serviceGoGenerator', () => {
     await generate({ name: 'payments' });
     expect(read('go.mod')).toBe(
       [
-        'module apps/services/payments',
+        'module apps/backend/payments',
         '',
         'go 1.26',
         '',
@@ -168,7 +168,7 @@ describe('serviceGoGenerator', () => {
     );
 
     await generate({ name: 'queue', type: 'sqs' });
-    expect(tree.read('apps/services/queue/go.mod', 'utf-8')).not.toContain(
+    expect(tree.read('apps/backend/queue/go.mod', 'utf-8')).not.toContain(
       'aws-lambda-go-api-proxy',
     );
   });
@@ -222,15 +222,15 @@ describe('serviceGoGenerator', () => {
   ] as const)('gera o template %s', async (type, core, lambda, route) => {
     await generate({ name: 'svc', type });
 
-    expect(tree.exists(`apps/services/svc/${core}`)).toBe(true);
-    expect(tree.read(`apps/services/svc/${core}`, 'utf-8')).not.toContain(
+    expect(tree.exists(`apps/backend/svc/${core}`)).toBe(true);
+    expect(tree.read(`apps/backend/svc/${core}`, 'utf-8')).not.toContain(
       'log/slog',
     );
-    expect(tree.exists(`apps/services/svc/${lambda}`)).toBe(true);
-    expect(tree.read('apps/services/svc/cmd/svc/server.go', 'utf-8')).toContain(
+    expect(tree.exists(`apps/backend/svc/${lambda}`)).toBe(true);
+    expect(tree.read('apps/backend/svc/cmd/svc/server.go', 'utf-8')).toContain(
       route,
     );
-    expect(tree.read('apps/services/svc/cmd/svc/server.go', 'utf-8')).toContain(
+    expect(tree.read('apps/backend/svc/cmd/svc/server.go', 'utf-8')).toContain(
       'GET /health',
     );
   });
@@ -242,7 +242,7 @@ describe('serviceGoGenerator', () => {
       queueParam: 'shared/sample-events-queue',
     });
 
-    const raw = tree.read('apps/services/svc/serverless.yml', 'utf-8') ?? '';
+    const raw = tree.read('apps/backend/svc/serverless.yml', 'utf-8') ?? '';
     expect(raw).toContain('/shared/sample-events-queue/arn}');
     expect(raw).toContain('/shared/sample-events-queue/url}');
   });
@@ -282,7 +282,7 @@ describe('serviceGoGenerator', () => {
     async (queue, present, absent) => {
       await generate({ name: 'svc', type: 'sqs', queue });
 
-      const raw = tree.read('apps/services/svc/serverless.yml', 'utf-8') ?? '';
+      const raw = tree.read('apps/backend/svc/serverless.yml', 'utf-8') ?? '';
       expect(parseServerlessManifest(raw).goPackage).toBe('cmd/svc');
       expect(raw).toContain(`queue: ${queue}`);
       expect(raw).toContain(present);
@@ -327,7 +327,7 @@ describe('serviceGoGenerator: formatação e tarefas depois da geração', () =>
     });
 
     expect(goModTidyTask).toHaveBeenCalledWith(
-      join(tree.root, 'apps/services/a'),
+      join(tree.root, 'apps/backend/a'),
     );
     expect(install).not.toHaveBeenCalled();
     expect(tidy).not.toHaveBeenCalled();

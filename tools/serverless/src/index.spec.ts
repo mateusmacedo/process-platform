@@ -142,7 +142,7 @@ describe('pluginSourceHash do próprio plugin', () => {
 
 describe('createNodes inferindo os projetos', () => {
   const [, createNodesFunction] = createNodes;
-  const CONFIG_FILE = 'apps/services/svc/serverless.yml';
+  const CONFIG_FILE = 'apps/backend/svc/serverless.yml';
 
   const manifestFor = (service: string) => `service: ${service}
 custom:
@@ -155,7 +155,7 @@ provider:
 
   const workspaceWith = (manifest: string): string => {
     const workspaceRoot = mkdtempSync(join(tmpdir(), 'nx-serverless-nodes-'));
-    mkdirSync(join(workspaceRoot, 'apps/services/svc'), { recursive: true });
+    mkdirSync(join(workspaceRoot, 'apps/backend/svc'), { recursive: true });
     writeFileSync(join(workspaceRoot, CONFIG_FILE), manifest);
     return workspaceRoot;
   };
@@ -180,9 +180,9 @@ provider:
     expect(results).toHaveLength(1);
     const [file, result] = results[0];
     expect(file).toBe(CONFIG_FILE);
-    expect(Object.keys(result.projects ?? {})).toEqual(['apps/services/svc']);
-    const project = result.projects?.['apps/services/svc'];
-    expect(project?.root).toBe('apps/services/svc');
+    expect(Object.keys(result.projects ?? {})).toEqual(['apps/backend/svc']);
+    const project = result.projects?.['apps/backend/svc'];
+    expect(project?.root).toBe('apps/backend/svc');
     expect(Object.keys(project?.targets ?? {})).toEqual([
       'pre-deploy',
       'package',
@@ -202,7 +202,7 @@ provider:
       serverlessCommand: 'pnpm exec serverless',
     });
 
-    const targets = results[0][1].projects?.['apps/services/svc']?.targets;
+    const targets = results[0][1].projects?.['apps/backend/svc']?.targets;
     expect(targets).toHaveProperty('ship');
     expect(targets).not.toHaveProperty('deploy');
     expect(targets?.ship?.configurations?.dev?.command).toBe(

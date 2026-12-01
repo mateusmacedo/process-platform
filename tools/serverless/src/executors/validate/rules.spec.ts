@@ -60,7 +60,7 @@ function validate({
     operation,
     stage,
     absProjectRoot: projectWith(files ?? defaultFiles),
-    projectRoot: 'apps/services/my-service',
+    projectRoot: 'apps/backend/my-service',
   });
 }
 
@@ -323,7 +323,7 @@ ${provider}${extra}`;
         }),
       }).errors,
     ).toEqual([
-      'Falta a chave "service" em apps/services/my-service/serverless.yml.',
+      'Falta a chave "service" em apps/backend/my-service/serverless.yml.',
     ]);
   });
 

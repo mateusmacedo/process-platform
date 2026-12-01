@@ -79,7 +79,7 @@ infere a mesma raiz; o plugin não os declara para não sobrescrevê-los. Os
 inputs do build incluem `^production`, para que mudanças em projetos Gradle
 aninhados (como um `core`) invalidem o cache. O projeto Gradle vem de
 `custom.nxServerless.gradleProject` ou, sem a chave, do caminho do projeto
-(`apps/services/x` vira `:apps:services:x`).
+(`apps/backend/x` vira `:apps:backend:x`).
 
 - Configuration `floci` (a padrão): build JVM, rápido para o ciclo local.
 - `dev`, `homolog` e `prod`: build nativo, com
@@ -152,7 +152,7 @@ pnpm nx g ./tools/serverless:service-java access
 
 Tipos: `http` (HTTP API), `sqs` (fila com DLQ) e `scheduled` (EventBridge); o
 `service-java` só tem o `http`. Os
-serviços vão para `apps/services/<nome>`, com `frameworkVersion: '4'`,
+serviços vão para `apps/backend/<nome>`, com `frameworkVersion: '4'`,
 `stage: ${opt:stage, 'local'}` e parâmetros em
 `${ssm:/playground/<stage>/<região>/<serviço>/<recurso>/<atributo>, <padrão>}`.
 

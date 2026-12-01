@@ -55,7 +55,7 @@ describe('PROD_DEPLOY_GUARD', () => {
 const PLUGIN_SOURCE_INPUT = '{workspaceRoot}/tools/serverless/src/**/*';
 
 const context = (overrides: Partial<TargetContext> = {}): TargetContext => ({
-  projectRoot: 'apps/services/svc',
+  projectRoot: 'apps/backend/svc',
   options: defaultOptions,
   executorPrefix: './tools/serverless',
   pluginSourceInput: PLUGIN_SOURCE_INPUT,

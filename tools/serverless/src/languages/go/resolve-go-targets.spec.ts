@@ -28,7 +28,7 @@ describe('resolveGoTargets', () => {
   const context = (
     overrides: Partial<TargetContext['options']> = {},
   ): TargetContext => ({
-    projectRoot: 'apps/services/svc',
+    projectRoot: 'apps/backend/svc',
     options: { ...defaultOptions, ...overrides },
     executorPrefix: './tools/serverless',
     pluginSourceInput: undefined,

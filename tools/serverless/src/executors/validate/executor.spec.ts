@@ -15,7 +15,7 @@ import {
 
 import validateExecutor from './executor.js';
 
-const PROJECT_ROOT = 'apps/services/svc';
+const PROJECT_ROOT = 'apps/backend/svc';
 
 const VALID_MANIFEST = `service: svc
 custom:

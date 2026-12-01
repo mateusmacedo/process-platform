@@ -26,5 +26,5 @@ O que é só sistêmico não tem tela: fila, job, integração entre serviços, 
 
 ## Onde cada parte mora
 
-- API de domínio e BFF: rule `services-bff` de `apps/services` (o BFF só faz sessão, tradução e composição).
-- Página, menu e permissão: [`AGENTS.md`](../../apps/backoffice/AGENTS.md) do backoffice e o [guia de página nova](../../docs/guides/backoffice-nova-pagina.md).
+- API de domínio e BFF: rule `services-bff` de `apps/backend` (o BFF só faz sessão, tradução e composição).
+- Página, menu e permissão: [`AGENTS.md`](../../apps/frontend/backoffice/AGENTS.md) do backoffice e o [guia de página nova](../../docs/guides/backoffice-nova-pagina.md).

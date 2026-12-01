@@ -283,7 +283,7 @@ importers:
         specifier: 'catalog:'
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.0.5)(jsdom@27.4.0(supports-color@8.1.1))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(sass@1.97.2)(terser@5.51.2)(yaml@2.9.0))
 
-  apps/backoffice:
+  apps/frontend/backoffice:
     dependencies:
       '@bufbuild/cel':
         specifier: 'catalog:'
@@ -322,9 +322,9 @@ importers:
         specifier: 3.3.2
         version: 3.3.2(react@19.3.1)
 
-  apps/backoffice-e2e: {}
+  apps/frontend/backoffice-e2e: {}
 
-  apps/backoffice-mock:
+  apps/frontend/backoffice-mock:
     devDependencies:
       '@seriousme/openapi-schema-validator':
         specifier: 'catalog:'

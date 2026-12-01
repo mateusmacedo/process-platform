@@ -49,7 +49,7 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
         with:
-          go-version-file: apps/services/backoffice-bff/go.mod
+          go-version-file: apps/backend/backoffice-bff/go.mod
           java-version: '21'
       # NOTE: define NX_BASE e NX_HEAD, que o `nx affected` lê sozinho.
       - name: Definir SHAs base e head

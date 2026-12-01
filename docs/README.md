@@ -47,6 +47,6 @@ docs/
 
 - [`README.md`](../README.md) da raiz: visão geral, stack e início rápido.
 - [`AGENTS.md`](../AGENTS.md): convenções e regras críticas para quem trabalha no código, incluindo agentes de IA.
-- [`apps/backoffice/README.md`](../apps/backoffice/README.md): estrutura do painel e como estendê-lo.
-- [`apps/backoffice-mock/README.md`](../apps/backoffice-mock/README.md): contrato da API do painel e o servidor de mock dela.
+- [`apps/frontend/backoffice/README.md`](../apps/frontend/backoffice/README.md): estrutura do painel e como estendê-lo.
+- [`apps/frontend/backoffice-mock/README.md`](../apps/frontend/backoffice-mock/README.md): contrato da API do painel e o servidor de mock dela.
 - [`.agents/README.md`](../.agents/README.md): instruções de IA por escopo (`AGENTS.md`, rules, agents e skills de cada projeto; o Claude Code as lê por symlinks em `.claude/`), [ADR 0012](./adr/0012-instrucoes-de-ia-por-projeto.md).

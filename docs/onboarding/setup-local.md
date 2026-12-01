@@ -39,12 +39,12 @@ O `pnpm install` também instala os hooks do Git (Lefthook, no `postinstall`) e 
 ## 2. Variáveis de ambiente
 
 ```bash
-cp apps/backoffice/.env.example apps/backoffice/.env.local
+cp apps/frontend/backoffice/.env.example apps/frontend/backoffice/.env.local
 ```
 
 Os padrões já servem (`NEXT_PUBLIC_APP_NAME=Backoffice`, `NEXT_PUBLIC_STAGE=local`). Arquivos `.env` e `.env.local` são ignorados pelo git. **Nunca** coloque segredo em variável `NEXT_PUBLIC_*`: elas vão para o bundle do navegador.
 
-Sem `NEXT_PUBLIC_PANEL_API`, o painel guarda quadros e processos no navegador, e a API não precisa subir. Para ele falar com a API, servida localmente por um mock em container, suba o mock e ponha `NEXT_PUBLIC_PANEL_API=on` no `.env.local`. A flag não leva endereço: o painel chama `/panel-api/*` na própria origem, e o `backoffice-bff` leva a chamada ao mock, então o BFF também precisa estar no ar (modo HTTP, `pnpm nx serve backoffice-bff`; o passo a passo está na seção "Sessão" do [README do painel](../../apps/backoffice/README.md#sessão)):
+Sem `NEXT_PUBLIC_PANEL_API`, o painel guarda quadros e processos no navegador, e a API não precisa subir. Para ele falar com a API, servida localmente por um mock em container, suba o mock e ponha `NEXT_PUBLIC_PANEL_API=on` no `.env.local`. A flag não leva endereço: o painel chama `/panel-api/*` na própria origem, e o `backoffice-bff` leva a chamada ao mock, então o BFF também precisa estar no ar (modo HTTP, `pnpm nx serve backoffice-bff`; o passo a passo está na seção "Sessão" do [README do painel](../../apps/frontend/backoffice/README.md#sessão)):
 
 ```bash
 pnpm nx run backoffice-mock:up     # mock em http://127.0.0.1:4010
@@ -84,7 +84,7 @@ pnpm nx run backoffice-mock:up      # o e2e exige o mock no ar
 pnpm nx e2e backoffice-e2e          # só Chromium por padrão; todos os browsers: pnpm e2e:full
 ```
 
-O e2e sobe o painel sozinho (o `next dev` de `apps/backoffice`, ou `backoffice:start` no CI) e o encerra no fim da rodada, com `NEXT_PUBLIC_PANEL_API=on`, e reaproveita um servidor que já esteja de pé na porta 3000. Ele não sobe o BFF: repassa `/panel-api/*` ao mock no próprio navegador, e por isso exige o mock no ar. O servidor reaproveitado precisa ter sido iniciado com a flag; se não foi, pare-o antes.
+O e2e sobe o painel sozinho (o `next dev` de `apps/frontend/backoffice`, ou `backoffice:start` no CI) e o encerra no fim da rodada, com `NEXT_PUBLIC_PANEL_API=on`, e reaproveita um servidor que já esteja de pé na porta 3000. Ele não sobe o BFF: repassa `/panel-api/*` ao mock no próprio navegador, e por isso exige o mock no ar. O servidor reaproveitado precisa ter sido iniciado com a flag; se não foi, pare-o antes.
 
 ## Editor
 
@@ -112,17 +112,17 @@ Se um hook falhar, corrija a causa. Não use `--no-verify`.
 
 ## Problemas comuns
 
-| Sintoma                                                               | Causa provável                                                       | O que fazer                                                                                                                                              |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Erro de sintaxe ou de módulo logo no `pnpm install` ou no `nx`        | Node diferente do 24.                                                | Troque para o Node 24 (`fnm use 24`, `nvm use 24` ou equivalente).                                                                                       |
-| `pnpm: command not found`, ou versão diferente da do `packageManager` | pnpm ausente ou desatualizado.                                       | Instale o pnpm 11; ele respeita o campo `packageManager`.                                                                                                |
-| `Port 3000 is already in use`                                         | Outro processo na porta.                                             | Pare o outro processo, ou use outra porta: `PORT=3001 pnpm nx dev backoffice`. O e2e espera a 3000.                                                      |
-| Dev server responde 403 em `/_next/*`                                 | Você abriu o painel por um host que não está em `allowedDevOrigins`. | Use `localhost` ou `127.0.0.1`, ou acrescente o host em `apps/backoffice/next.config.js` ([ADR 0006](../adr/0006-next-16-4-6-e-allowed-dev-origins.md)). |
-| Cache do Nx com resultado estranho                                    | Estado local antigo.                                                 | `pnpm nx reset`.                                                                                                                                         |
-| `nx sync:check` falha                                                 | `tsconfig` fora de sincronia com as dependências.                    | `pnpm nx sync` e inclua o resultado no commit.                                                                                                           |
-| Hook `commit-msg` rejeita a mensagem                                  | Fora do padrão (idioma, tempo verbal, scope).                        | Leia o erro do commitlint; ajuste e recomite.                                                                                                            |
-| `playwright` pede o navegador                                         | Navegadores não instalados.                                          | `pnpm exec playwright install chromium`.                                                                                                                 |
-| O e2e para no começo com "O mock da API do painel não respondeu"      | O container do mock não está no ar.                                  | `pnpm nx run backoffice-mock:up`.                                                                                                                        |
+| Sintoma                                                               | Causa provável                                                       | O que fazer                                                                                                                                                       |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Erro de sintaxe ou de módulo logo no `pnpm install` ou no `nx`        | Node diferente do 24.                                                | Troque para o Node 24 (`fnm use 24`, `nvm use 24` ou equivalente).                                                                                                |
+| `pnpm: command not found`, ou versão diferente da do `packageManager` | pnpm ausente ou desatualizado.                                       | Instale o pnpm 11; ele respeita o campo `packageManager`.                                                                                                         |
+| `Port 3000 is already in use`                                         | Outro processo na porta.                                             | Pare o outro processo, ou use outra porta: `PORT=3001 pnpm nx dev backoffice`. O e2e espera a 3000.                                                               |
+| Dev server responde 403 em `/_next/*`                                 | Você abriu o painel por um host que não está em `allowedDevOrigins`. | Use `localhost` ou `127.0.0.1`, ou acrescente o host em `apps/frontend/backoffice/next.config.js` ([ADR 0006](../adr/0006-next-16-4-6-e-allowed-dev-origins.md)). |
+| Cache do Nx com resultado estranho                                    | Estado local antigo.                                                 | `pnpm nx reset`.                                                                                                                                                  |
+| `nx sync:check` falha                                                 | `tsconfig` fora de sincronia com as dependências.                    | `pnpm nx sync` e inclua o resultado no commit.                                                                                                                    |
+| Hook `commit-msg` rejeita a mensagem                                  | Fora do padrão (idioma, tempo verbal, scope).                        | Leia o erro do commitlint; ajuste e recomite.                                                                                                                     |
+| `playwright` pede o navegador                                         | Navegadores não instalados.                                          | `pnpm exec playwright install chromium`.                                                                                                                          |
+| O e2e para no começo com "O mock da API do painel não respondeu"      | O container do mock não está no ar.                                  | `pnpm nx run backoffice-mock:up`.                                                                                                                                 |
 
 ## Próximos passos
 

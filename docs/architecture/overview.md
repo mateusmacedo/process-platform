@@ -49,12 +49,12 @@ flowchart LR
 ```mermaid
 flowchart TB
   subgraph existentes["Existe"]
-    backoffice["backoffice<br/>Next.js 16, React 19 e CoreUI 5<br/>apps/backoffice"]
-    e2e["backoffice-e2e<br/>Playwright<br/>apps/backoffice-e2e"]
-    mock["backoffice-mock<br/>contrato OpenAPI e Mockoon<br/>apps/backoffice-mock"]
+    backoffice["backoffice<br/>Next.js 16, React 19 e CoreUI 5<br/>apps/frontend/backoffice"]
+    e2e["backoffice-e2e<br/>Playwright<br/>apps/frontend/backoffice-e2e"]
+    mock["backoffice-mock<br/>contrato OpenAPI e Mockoon<br/>apps/frontend/backoffice-mock"]
     infralocal["infra-local<br/>Floci e bootstrap idempotente<br/>infra/local"]
     plugin["Plugin Nx de Serverless<br/>tools/serverless"]
-    servicos["Serviços<br/>backoffice-bff (Go) e access (Java, Quarkus)<br/>apps/services"]
+    servicos["Serviços<br/>backoffice-bff (Go) e access (Java, Quarkus)<br/>apps/backend"]
     terraform["Terraform do ambiente local<br/>infra/terraform"]
   end
 
@@ -85,13 +85,13 @@ flowchart TB
 
 | Container                   | Pasta                                        | Tecnologia                                               | Responsabilidade                                                                                                                                                                                                                                                                                                                                                |
 | --------------------------- | -------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **backoffice**              | `apps/backoffice`                            | Next.js 16.4, React 19, CoreUI Free 5.x                  | Painel administrativo: shell com menu por permissão, tema, breadcrumb, estados, toast e modal; quadros kanban com relações entre cards de quadros diferentes, editor de processos e execução dos processos nos cards. Build `standalone`.                                                                                                                       |
-| **backoffice-e2e**          | `apps/backoffice-e2e`                        | Playwright                                               | Testes de ponta a ponta do painel, contra o mock, cada teste a partir da base própria. Por padrão roda só o Chromium.                                                                                                                                                                                                                                           |
-| **backoffice-mock**         | `apps/backoffice-mock`                       | OpenAPI 3.1, Mockoon CLI em container                    | Contrato da API do painel e o mock dela em `127.0.0.1:4010`, com os quadros e processos de demonstração gerados pelo código do painel ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).                                                                                                                                                |
+| **backoffice**              | `apps/frontend/backoffice`                   | Next.js 16.4, React 19, CoreUI Free 5.x                  | Painel administrativo: shell com menu por permissão, tema, breadcrumb, estados, toast e modal; quadros kanban com relações entre cards de quadros diferentes, editor de processos e execução dos processos nos cards. Build `standalone`.                                                                                                                       |
+| **backoffice-e2e**          | `apps/frontend/backoffice-e2e`               | Playwright                                               | Testes de ponta a ponta do painel, contra o mock, cada teste a partir da base própria. Por padrão roda só o Chromium.                                                                                                                                                                                                                                           |
+| **backoffice-mock**         | `apps/frontend/backoffice-mock`              | OpenAPI 3.1, Mockoon CLI em container                    | Contrato da API do painel e o mock dela em `127.0.0.1:4010`, com os quadros e processos de demonstração gerados pelo código do painel ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).                                                                                                                                                |
 | **infra-local**             | `infra/local`                                | Docker Compose, Floci, AWS CLI                           | Sobe o ambiente AWS local e provisiona buckets, filas, tabelas e parâmetros SSM de forma idempotente.                                                                                                                                                                                                                                                           |
 | **Terraform local**         | `infra/terraform`                            | Terraform 1.11 ou mais novo                              | Provisiona no Floci a plataforma (rede, ECR, ALB, cluster ECS e EKS opcional) e os serviços de container em EC2, ECS ou EKS, com o contrato no SSM. Veja o [README](../../infra/terraform/README.md).                                                                                                                                                           |
 | **Plugin Nx de Serverless** | `tools/serverless` (projeto `nx-serverless`) | TypeScript, `@nx/devkit`                                 | Infere os targets de cada serviço (`pre-deploy`, `package`, `deploy`, `remove`, `invoke-local` e, em Go e Java, `build`), com uma configuration por stage (`floci`, `dev`, `homolog`, `prod`). Traz os executors `validate` e `go-build` e os generators `service-ts`, `service-go` e `service-java` (eventos `http`, `sqs` e `scheduled`; em Java, só `http`). |
-| **Serviços**                | `apps/services/backoffice-bff` e `access`    | Serverless Framework v4, Go e Java 21 (Quarkus e Gradle) | O `backoffice-bff` cuida da sessão do painel e o `access` é a API de autorização. O Java é um build Gradle na raiz, com o núcleo em Java puro (`access-core`) e a aplicação Quarkus (`access`). O TypeScript ainda não tem serviço: o modelo é o generator `service-ts`.                                                                                        |
+| **Serviços**                | `apps/backend/backoffice-bff` e `access`     | Serverless Framework v4, Go e Java 21 (Quarkus e Gradle) | O `backoffice-bff` cuida da sessão do painel e o `access` é a API de autorização. O Java é um build Gradle na raiz, com o núcleo em Java puro (`access-core`) e a aplicação Quarkus (`access`). O TypeScript ainda não tem serviço: o modelo é o generator `service-ts`.                                                                                        |
 
 O Java entra no Nx pelo `@nx/gradle` (que também cria o projeto `playground`, a raiz do build Gradle) e usa o Gradle 9.7.0 pelo wrapper `./gradlew`; o build nativo roda em container (Docker). Veja a seção [Serviço Java (Quarkus)](../guides/servico-serverless.md#serviço-java-quarkus).
 
@@ -138,7 +138,7 @@ A regra de dono, aplicada em ordem, está no [ADR 0004](../adr/0004-serverless-e
 ```text
 infra/terraform/modules/*
 infra/terraform/envs/<stage>/{bootstrap,platform,data,services,edge}
-apps/services/<svc>/serverless.yml        (já existe para os serviços)
+apps/backend/<svc>/serverless.yml        (já existe para os serviços)
 ```
 
 No `envs/local`, o provider do Terraform aponta para o Floci. Hoje existem só `modules/*` (8 módulos) e `envs/local/{platform,services}`; o resto da árvore entra por gatilho ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)).

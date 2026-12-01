@@ -15,7 +15,7 @@ rootProject.name = 'playground'
 // os do plugin serverless caírem no mesmo projeto.
 include ':access'
 project(':access').projectDir =
-    file('apps/services/access')
+    file('apps/backend/access')
 include ':access-core'
 project(':access-core').projectDir =
-    file('apps/services/access/core')
+    file('apps/backend/access/core')

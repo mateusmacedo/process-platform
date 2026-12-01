@@ -8,7 +8,7 @@ paths:
 
 # Segurança
 
-Revisão de segurança: agente `security`. As regras OBRIGATÓRIAS de segredo, `.env` e Floci estão no `AGENTS.md` da raiz; as do painel (`NEXT_PUBLIC_*`, `app-config.ts`, menu e sessão), no `AGENTS.md` do backoffice; a leitura de configuração no serviço, no `AGENTS.md` de `apps/services`. Para o que não pode vazar em resposta e log, veja a rule `error-handling` e a `skill-error-handling`; para o painel, a `skill-react-best-practices`.
+Revisão de segurança: agente `security`. As regras OBRIGATÓRIAS de segredo, `.env` e Floci estão no `AGENTS.md` da raiz; as do painel (`NEXT_PUBLIC_*`, `app-config.ts`, menu e sessão), no `AGENTS.md` do backoffice; a leitura de configuração no serviço, no `AGENTS.md` de `apps/backend`. Para o que não pode vazar em resposta e log, veja a rule `error-handling` e a `skill-error-handling`; para o painel, a `skill-react-best-practices`.
 
 ## Segredos
 
