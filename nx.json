@@ -151,8 +151,8 @@
         "inputs": [
           "production",
           "^production",
-          { "env": "NEXT_PUBLIC_API_URL" },
           { "env": "NEXT_PUBLIC_APP_NAME" },
+          { "env": "NEXT_PUBLIC_PANEL_API" },
           { "env": "NEXT_PUBLIC_STAGE" }
         ]
       },
