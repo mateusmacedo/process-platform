@@ -1,5 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 
+import { isPanelApiCall } from './panel-api-relay';
+
 const SCENARIO_HEADER = 'x-mock-scenario';
 
 /** `slow` atrasa só as respostas de sucesso; `error` responde 500 e `unavailable`, 503. */
@@ -12,39 +14,31 @@ export interface ScenarioSwitch {
   readonly stop: () => Promise<void>;
 }
 
-export interface ScenarioSwitchParams {
-  readonly page: Page;
-  /** Endereço base da API, sem barra no fim. */
-  readonly apiUrl: string;
-}
-
 type RouteHandler = (route: Route) => Promise<void>;
 
-// WHY: o cabeçalho entra só nas chamadas ao endereço da API; mandá-lo em todas as requisições da página o levaria
-// também ao servidor do painel, que não é o mock.
-export function createScenarioSwitch({
-  page,
-  apiUrl,
-}: ScenarioSwitchParams): ScenarioSwitch {
-  const apiPrefix = `${apiUrl}/`;
-  const isApiCall = (url: URL): boolean => url.href.startsWith(apiPrefix);
+/**
+ * WHY: o cabeçalho entra só nas chamadas à API do painel (`/panel-api/*`); mandá-lo em todas as requisições da página
+ * o levaria também ao servidor do painel, que não é o mock. O `fallback` entrega a chamada, já com o cabeçalho, ao
+ * repasse do BFF simulado (`panel-api-relay.ts`), que a leva ao mock.
+ */
+export function createScenarioSwitch(page: Page): ScenarioSwitch {
   let active: RouteHandler | null = null;
 
   async function stop(): Promise<void> {
     if (active === null) {
       return;
     }
-    await page.unroute(isApiCall, active);
+    await page.unroute(isPanelApiCall, active);
     active = null;
   }
 
   async function start(scenario: MockScenario): Promise<void> {
     await stop();
     const handler: RouteHandler = (route) =>
-      route.continue({
+      route.fallback({
         headers: { ...route.request().headers(), [SCENARIO_HEADER]: scenario },
       });
-    await page.route(isApiCall, handler);
+    await page.route(isPanelApiCall, handler);
     active = handler;
   }
 

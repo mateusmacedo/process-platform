@@ -3,7 +3,7 @@ const DEFAULT_PORT = '4010';
 const DEFAULT_ADMIN_TOKEN = 'local-mock-token';
 
 export interface MockAddress {
-  /** Sem barra no fim: é o valor que o painel recebe em `NEXT_PUBLIC_API_URL`. */
+  /** Sem barra no fim: é para onde o BFF simulado repassa as chamadas do painel a `/panel-api/*`. */
   readonly apiUrl: string;
   readonly adminToken: string;
 }

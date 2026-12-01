@@ -23,6 +23,6 @@ export const test = base.extend<MockFixtures>({
     { auto: true },
   ],
   mockScenario: async ({ page }, use) => {
-    await use(createScenarioSwitch({ page, apiUrl: MOCK_ADDRESS.apiUrl }));
+    await use(createScenarioSwitch(page));
   },
 });

@@ -3,8 +3,6 @@ import { getReadyUrl, workspaceRoot } from '@nx/devkit';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
-import { MOCK_ADDRESS } from './src/support/mock-address.ts';
-
 const isCI = !!process.env.CI;
 // WHY: por padrão só o Chromium, que é o mais barato; E2E_ALL_BROWSERS=1 liga
 // firefox e webkit (release e `pnpm e2e:full`). A variável entra no hash do Nx.
@@ -58,11 +56,11 @@ export default defineConfig({
     url: webServerAddress,
     reuseExistingServer: true,
     cwd: isCI ? workspaceRoot : join(workspaceRoot, 'apps/backoffice'),
-    // WHY: o painel do e2e fala com a API, servida pelo mock. A variável entra
-    // no bundle no build, então quem sobe o servidor é o próprio Playwright:
-    // com `env` aqui, o Nx não infere o `backoffice:dev` como dependência do
-    // `e2e`, que subiria o painel sem ela.
-    env: { NEXT_PUBLIC_API_URL: MOCK_ADDRESS.apiUrl },
+    // WHY: o painel do e2e fala com a API pelo BFF, simulado no navegador e
+    // servido pelo mock. A variável entra no bundle no build, então quem sobe o
+    // servidor é o próprio Playwright: com `env` aqui, o Nx não infere o
+    // `backoffice:dev` como dependência do `e2e`, que subiria o painel sem ela.
+    env: { NEXT_PUBLIC_PANEL_API: 'on' },
     // WHY: no CI o `backoffice:start` constrói o painel antes de subir, e o
     // padrão de 60 s do Playwright não cobre o build.
     timeout: WEB_SERVER_TIMEOUT_MS,
