@@ -103,7 +103,7 @@ pnpm nx smoke workflow
 
 ## Riscos e como voltar atrás
 
-- **Elegibilidade por papel com projeção eventual** (P03 = A): a revogação de papel vale com atraso de segundos; a decisão confere de novo na escrita.
+- **Elegibilidade por papel com projeção eventual** (só se P03 = B): a revogação de papel vale com atraso de segundos; a decisão confere de novo na escrita.
 - **Índice por papel** pode concentrar escrita em papéis grandes: medir na 08.
 - Voltar atrás: `git revert`; o índice novo pode ficar sem uso.
 

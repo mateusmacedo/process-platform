@@ -114,7 +114,7 @@ pnpm nx smoke backoffice-bff
 ## Riscos e como voltar atrás
 
 - **Floci sem criar conta e recuperar senha** na página de login: no ambiente local, a pessoa entra por convite ou administração; a lacuna fica no `README.md` do `access` e no guia de setup.
-- **Excluir espaço com dados no `workflow`**: o `access` não chama o `workflow` (ADR 0009); a P32 decide entre bloquear e publicar um evento.
+- **Excluir espaço com dados no `workflow`**: excluir é operação, então o `access` não chama o `workflow` e avisa por mensagem (ADR 0024); a P32 decide entre bloquear e publicar um evento.
 - **Escalada de privilégio** por papel mal montado (ADR 0021): os testes de "só concede o que tem" valem também para excluir papel.
 - Voltar atrás: `git revert`; pessoas desativadas são reativadas pela própria tela.
 

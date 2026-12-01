@@ -60,7 +60,7 @@ Cada uma com a recomendação e a entrega que ela bloqueia. O detalhe e os trade
 | --- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
 | P01 | Fronteira de serviço: um Quarkus modular ou serviços separados                                     | Um serviço modular, com os contextos `board`, `process`, `run` e `task` como pastas                                                      | 00                    |
 | P02 | Nomes do serviço e do worker                                                                       | `workflow` e `workflow-core`; `activity-worker` em Go                                                                                    | 00                    |
-| P03 | Como o serviço novo conhece o ID interno da pessoa e as permissões (dono é o `access`)             | Projeção local alimentada por eventos do `access` via EventBridge (ADR 0009 proíbe API chamar API)                                       | 01                    |
+| P03 | Como o serviço novo conhece o ID interno da pessoa e as permissões (dono é o `access`)             | Consultar o `access` com prazo e cache curto, como o ADR 0024 permite; a projeção por eventos vira alternativa                           | 01                    |
 | P04 | Workspace na rota                                                                                  | `/v1/workspaces/{workspaceId}/...` nas coleções; recurso com ID global e workspace conferido no item                                     | 00                    |
 | P05 | E2E com backend real e CI sem Floci                                                                | E2E de tela no CI com o BFF simulado no navegador e respostas validadas contra o OpenAPI; suíte de integração contra o Floci por entrega | 01                    |
 | P06 | Execuções do navegador entre a 01 e a 03 (hoje moram no documento do quadro)                       | Campos de transição opacos no quadro e no cartão, removidos na 03                                                                        | 01                    |
@@ -110,8 +110,13 @@ Cada uma com a recomendação e a entrega que ela bloqueia. O detalhe e os trade
 ## Fontes
 
 - Proposta: `docs/proposals/proposta-backend-kanban-processos-v0.md`.
-- ADRs: `docs/adr/0004`, `0008`, `0009`, `0018`, `0019`, `0020`, `0021`, `0022`, `0023`.
+- ADRs: `docs/adr/0004`, `0008`, `0009`, `0018`, `0019`, `0020`, `0021`, `0022`, `0023`, `0024`.
 - Instruções: `AGENTS.md`, `apps/services/AGENTS.md`, `apps/backoffice/AGENTS.md`, `infra/terraform/AGENTS.md`.
 - Rules: `.agents/rules/{frontend-delivery,login-required,process-enforcement,testing-conventions,instruction-scope,security,performance,error-handling}.md`, `apps/services/.agents/rules/{services-java,services-go,services-bff,services-errors}.md`.
 - Guias: `docs/guides/servico-serverless.md`, `docs/guides/ordem-de-implantacao.md`, `docs/guides/backoffice-api.md`, `docs/architecture/overview.md`.
 - Referência viva de serviço Java: `apps/services/access/README.md`.
+
+## Registro
+
+- 01/12/2026: planos criados.
+- 01/12/2026: regra entre serviços revista pelo mantenedor (ADR 0024: consulta sim, operação só por mensagem); P03 passa a recomendar consultar o `access`.
