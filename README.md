@@ -1,16 +1,16 @@
-# Playground
+# Process Platform
 
-[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=alert_status)](https://sonarcloud.io/summary/overall?id=mateusmacedo_playground)
-[![Confiabilidade](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=reliability_rating)](https://sonarcloud.io/summary/overall?id=mateusmacedo_playground)
-[![Segurança](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=security_rating)](https://sonarcloud.io/summary/overall?id=mateusmacedo_playground)
-[![Manutenibilidade](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=sqale_rating)](https://sonarcloud.io/summary/overall?id=mateusmacedo_playground)
-[![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=coverage)](https://sonarcloud.io/component_measures?id=mateusmacedo_playground&metric=coverage)
-[![Duplicação](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=duplicated_lines_density)](https://sonarcloud.io/component_measures?id=mateusmacedo_playground&metric=duplicated_lines_density)
-[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=bugs)](https://sonarcloud.io/project/issues?id=mateusmacedo_playground&types=BUG&resolved=false)
-[![Vulnerabilidades](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=vulnerabilities)](https://sonarcloud.io/project/issues?id=mateusmacedo_playground&types=VULNERABILITY&resolved=false)
-[![Code smells](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_playground&metric=code_smells)](https://sonarcloud.io/project/issues?id=mateusmacedo_playground&types=CODE_SMELL&resolved=false)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=alert_status)](https://sonarcloud.io/summary/overall?id=mateusmacedo_process-platform)
+[![Confiabilidade](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=reliability_rating)](https://sonarcloud.io/summary/overall?id=mateusmacedo_process-platform)
+[![Segurança](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=security_rating)](https://sonarcloud.io/summary/overall?id=mateusmacedo_process-platform)
+[![Manutenibilidade](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=sqale_rating)](https://sonarcloud.io/summary/overall?id=mateusmacedo_process-platform)
+[![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=coverage)](https://sonarcloud.io/component_measures?id=mateusmacedo_process-platform&metric=coverage)
+[![Duplicação](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=duplicated_lines_density)](https://sonarcloud.io/component_measures?id=mateusmacedo_process-platform&metric=duplicated_lines_density)
+[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=bugs)](https://sonarcloud.io/project/issues?id=mateusmacedo_process-platform&types=BUG&resolved=false)
+[![Vulnerabilidades](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=vulnerabilities)](https://sonarcloud.io/project/issues?id=mateusmacedo_process-platform&types=VULNERABILITY&resolved=false)
+[![Code smells](https://sonarcloud.io/api/project_badges/measure?project=mateusmacedo_process-platform&metric=code_smells)](https://sonarcloud.io/project/issues?id=mateusmacedo_process-platform&types=CODE_SMELL&resolved=false)
 
-Monorepo [Nx](https://nx.dev) para um painel administrativo em Next.js e serviços serverless na AWS, com um ambiente AWS local virtualizado (Floci). Serve de base para crescer em várias stacks sem perder a mesma esteira de qualidade: um jeito de rodar, testar, cachear e publicar tudo.
+Plataforma para organizar o trabalho em quadros e processos: quadro de tarefas, modelagem e execução de processos, espaços de trabalho e controle de acesso, operada pelo painel administrativo. É um monorepo [Nx](https://nx.dev) com o painel em Next.js, o BFF em Go e a API de autorização em Java com Quarkus, sobre serviços serverless na AWS e com um ambiente AWS local virtualizado (Floci). Nasceu do template [`mateusmacedo/playground`](https://github.com/mateusmacedo/playground), de onde herdou a esteira de qualidade: um jeito de rodar, testar, cachear e publicar tudo.
 
 ## Visão geral
 

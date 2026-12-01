@@ -7,7 +7,7 @@ set -euo pipefail
 
 readonly branch="${1:?informe o branch, por exemplo main}"
 readonly revision="${2:-}"
-readonly project="${SONAR_PROJECT_KEY:-mateusmacedo_playground}"
+readonly project="${SONAR_PROJECT_KEY:-mateusmacedo_process-platform}"
 readonly host="${SONAR_HOST_URL:-https://sonarcloud.io}"
 readonly min_coverage=90
 readonly max_duplication=3
