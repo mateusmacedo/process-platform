@@ -10,6 +10,9 @@ const LEGAL = {
 
 const READER = { id: 'r-reader', name: 'Leitor', permissions: ['boards:read'] };
 
+/** WHY: menor que a página de 20 do `access`, para o e2e chegar à segunda página com poucos espaços. */
+const WORKSPACES_PAGE_SIZE = 2;
+
 interface AccessState {
   readonly workspaces: (typeof LEGAL)[];
   readonly roles: (typeof READER)[];
@@ -25,9 +28,12 @@ interface AccessState {
  * WHY: o CI não tem Floci; as rotas `/access/*` do BFF são simuladas no navegador, com o estado guardado aqui, para
  * a tela gravar e reler como faria contra o `access`.
  */
-async function simulateAccess(page: Page): Promise<AccessState> {
+async function simulateAccess(
+  page: Page,
+  workspaces: (typeof LEGAL)[] = [LEGAL],
+): Promise<AccessState> {
   const state: AccessState = {
-    workspaces: [LEGAL],
+    workspaces,
     roles: [READER],
     members: [],
   };
@@ -35,12 +41,27 @@ async function simulateAccess(page: Page): Promise<AccessState> {
   return state;
 }
 
+/** A página da lista como o `access` devolve: `nextCursor` só quando há mais espaços depois dela. */
+function workspacesPage(
+  workspaces: readonly (typeof LEGAL)[],
+  cursor: string | null,
+) {
+  const start = cursor === null ? 0 : Number(cursor);
+  const end = start + WORKSPACES_PAGE_SIZE;
+  const items = workspaces.slice(start, end);
+  if (end >= workspaces.length) {
+    return { items };
+  }
+  return { items, nextCursor: String(end) };
+}
+
 function answer(route: Route, state: AccessState) {
   const request = route.request();
   const { pathname, searchParams } = new URL(request.url());
   const method = request.method();
   if (method === 'GET' && pathname === '/access/workspaces') {
-    return route.fulfill({ json: state.workspaces });
+    const cursor = searchParams.get('cursor');
+    return route.fulfill({ json: workspacesPage(state.workspaces, cursor) });
   }
   if (method === 'POST' && pathname === '/access/workspaces') {
     const created = {
@@ -113,6 +134,26 @@ test.describe('administração de acesso', () => {
 
     await expect(page.getByText('Espaço "Vendas" criado.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Vendas' })).toBeVisible();
+  });
+
+  test('carrega a página seguinte da lista de espaços', async ({ page }) => {
+    await simulateAccess(page, [
+      LEGAL,
+      { ...LEGAL, id: 'w-marketing', name: 'Marketing' },
+      { ...LEGAL, id: 'w-sales', name: 'Vendas' },
+    ]);
+    await page.goto('/administracao/espacos');
+    const list = page.getByRole('list', { name: 'Espaços de trabalho' });
+    await expect(list.getByRole('link', { name: 'Marketing' })).toBeVisible();
+    await expect(list.getByRole('link', { name: 'Vendas' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Carregar mais' }).click();
+
+    await expect(list.getByRole('link', { name: 'Vendas' })).toBeVisible();
+    await expect(list.getByRole('link')).toHaveCount(3);
+    await expect(
+      page.getByRole('button', { name: 'Carregar mais' }),
+    ).toHaveCount(0);
   });
 
   test('inclui uma pessoa achada pelo e-mail e cria um papel', async ({
