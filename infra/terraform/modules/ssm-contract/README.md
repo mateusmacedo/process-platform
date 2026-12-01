@@ -11,7 +11,7 @@ module "contract" {
   layer  = "L1"
   parameters = {
     "platform/vpc/id"               = module.network.vpc_id
-    "example-go/ecr-repository/url" = module.ecr.repositories["playground-example-go"].url
+    "backoffice-bff/ecr-repository/url" = module.ecr.repositories["playground-backoffice-bff"].url
   }
 }
 ```

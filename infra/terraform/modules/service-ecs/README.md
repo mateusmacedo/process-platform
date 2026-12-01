@@ -6,7 +6,7 @@ Estágio 2 de um serviço de container ([ADR 0008](../../../../docs/adr/0008-ada
 module "ecs" {
   source = "../../../modules/service-ecs"
 
-  name               = "example-go"
+  name               = "backoffice-bff"
   cluster_arn        = local.platform.ecs_cluster_arn
   vpc_id             = local.platform.vpc_id
   subnet_ids         = local.platform.subnet_ids

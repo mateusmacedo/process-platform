@@ -14,7 +14,7 @@ variable "priority" {
 }
 
 variable "host_headers" {
-  description = "Hosts roteados para o serviço em qualquer path, por exemplo example-go.playground.local. Lista vazia desliga a regra de host."
+  description = "Hosts roteados para o serviço em qualquer path, por exemplo backoffice-bff.playground.local. Lista vazia desliga a regra de host."
   type        = list(string)
   default     = []
 }

@@ -8,7 +8,7 @@ Precisa do provider `kubernetes` configurado pelo env `services` (endpoint, CA e
 module "eks" {
   source = "../../../modules/service-eks"
 
-  name      = "example-go"
+  name      = "backoffice-bff"
   vpc_id    = local.platform.vpc_id
   image     = "${local.repository_url}:sha-abc1234"
   node_port = 30100 # do registro de faixas

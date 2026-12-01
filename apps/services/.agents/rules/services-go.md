@@ -7,7 +7,7 @@ paths:
 
 # Go nos serviços
 
-Skills: `skill-go` (base), `skill-go-http-patterns`, `skill-go-db-patterns`, `skill-go-queue-patterns` e `skill-go-testing`. Referência viva: `example-go`.
+Skills: `skill-go` (base), `skill-go-http-patterns`, `skill-go-db-patterns`, `skill-go-queue-patterns` e `skill-go-testing`. Referência viva: `backoffice-bff`.
 
 **Obrigatório:** concorrência e event-driven conforme a rule global `~/.claude/rules/reactive-event-driven.md` do mantenedor (princípios e seção Go): `context` com deadline, concorrência limitada como backpressure, pipelines por canais e goroutine com dono e fim.
 
@@ -25,7 +25,7 @@ Skills: `skill-go` (base), `skill-go-http-patterns`, `skill-go-db-patterns`, `sk
 
 ## Testes
 
-- `testing` da stdlib, `httptest` e testes de tabela. No entrypoint, o router sob `httptest` nos dois modos (Lambda e HTTP). Exemplos: `example-go/**/*_test.go`.
+- `testing` da stdlib, `httptest` e testes de tabela. No entrypoint, o router sob `httptest` nos dois modos (Lambda e HTTP). Exemplos: `backoffice-bff/**/*_test.go`.
 - `TestSujeitoCenario` em PT-BR, como `TestRouterRespondeNoModoLambda`, e `t.Run` para variações; `t.Helper()` nos auxiliares, `t.Cleanup` no teardown, fixtures em `testdata/`.
 - Variável de ambiente com `t.Setenv` (não combina com `t.Parallel()`).
 - Teste de integração com o Floci tem sufixo `_integration_test.go` com tag de build, para não entrar no `affected` padrão.

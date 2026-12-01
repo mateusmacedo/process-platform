@@ -15,7 +15,7 @@ inputs:
     required: false
     default: ''
   go-version-file:
-    description: 'go.mod de onde ler a versão do Go (ex.: apps/services/example-go/go.mod); vazio não instala. Os projetos Go e o gofmt precisam dele'
+    description: 'go.mod de onde ler a versão do Go (ex.: apps/services/backoffice-bff/go.mod); vazio não instala. Os projetos Go e o gofmt precisam dele'
     required: false
     default: ''
   terraform:

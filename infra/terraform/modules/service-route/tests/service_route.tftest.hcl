@@ -3,11 +3,11 @@ mock_provider "aws" {}
 variables {
   listener_arn  = "arn:aws:elasticloadbalancing:us-east-1:111122223333:listener/app/x/1/2"
   priority      = 100
-  host_headers  = ["example-go.playground.local"]
-  path_patterns = ["/example-go", "/example-go/*"]
+  host_headers  = ["backoffice-bff.playground.local"]
+  path_patterns = ["/backoffice-bff", "/backoffice-bff/*"]
   target_groups = {
-    ec2 = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/example-go-ec2/1", weight = 50 }
-    ecs = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/example-go-ecs/2", weight = 50 }
+    ec2 = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/backoffice-bff-ec2/1", weight = 50 }
+    ecs = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/backoffice-bff-ecs/2", weight = 50 }
   }
 }
 
@@ -48,7 +48,7 @@ run "rejects_zero_weight_sum" {
   command = plan
 
   variables {
-    target_groups = { ecs = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/example-go-ecs/2", weight = 0 } }
+    target_groups = { ecs = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/backoffice-bff-ecs/2", weight = 0 } }
   }
 
   expect_failures = [var.target_groups]

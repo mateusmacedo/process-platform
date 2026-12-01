@@ -34,7 +34,7 @@ Sempre pelo Nx, na raiz:
 - `fmt`, `validate`, `lint` e `test` usam o cache do Nx; as entradas são os `.tf` do env e dos módulos que ele chama, o lock, a versão do Terraform e, no `lint`, o `.tflint.hcl` e a versão do tflint. `init`, `plan`, `apply`, `destroy` e `smoke` não usam cache.
 - O `test` roda o `terraform test` (provider simulado, sem Floci) nos módulos que o env chama: `network`, `ecr`, `alb`, `ssm-contract` e `cognito` no `platform`; `dynamodb-table` e `ssm-contract` no `data`; `service-route`, `service-ec2`, `service-ecs` e `service-eks` no `services`. Cada módulo tem o próprio `.terraform.lock.hcl` versionado, porque o `init` do teste usa `-lockfile=readonly` (o mesmo `TF_CLI_ARGS_init` do CI) e o Renovate atualiza os locks dos módulos e dos envs juntos. Módulo novo com teste entra na lista do `test` e nas entradas `terraformModuleTests` do `project.json` do env que o chama.
 - Todo target roda o Terraform com `TF_DATA_DIR=tmp/terraform/<projeto>`, para não haver `.terraform/` no repositório; o `test` usa `<projeto>-<módulo>`. Com `-chdir`, o `TF_DATA_DIR` relativo vale a partir da pasta do módulo, e não da do env. À mão, exporte o mesmo valor (por exemplo `TF_DATA_DIR=$PWD/tmp/terraform/infra-local-platform`). O `.terraform.lock.hcl` fica na pasta do env.
-- O `apply` do `services` publica antes as imagens (`docker:push-floci` de `example-go` e `example-quarkus`). A tag sai de `tools/container/image-tag.sh`, a mesma regra do push.
+- Hoje o env `services` não tem serviço (`services = {}` no `services.auto.tfvars` e `container_services = []` no `platform`). O serviço que for para container entra nos dois registros e no `dependsOn` do `apply` do `services` (`docker:push-floci` do projeto), para o `apply` publicar a imagem antes. A tag sai de `tools/container/image-tag.sh`, a mesma regra do push.
 - O state é um `terraform.tfstate` em cada env, ignorado pelo git. O `infra-local:reset` apaga o emulador, mas não o state: depois dele, mande os `terraform.tfstate*` dos dois envs para a lixeira antes do próximo `local:provision`.
 - O provider usa as credenciais `test`/`test` e só aceita endpoint em loopback: estes envs não alcançam uma conta real.
 
@@ -53,7 +53,7 @@ Peso 0 tira o target group da regra, e só o passo seguinte o destrói; num appl
 
 ## Validação no Floci 2.4.0
 
-A PoC (2026-11-14) passou pelos três estágios com `example-go` e `example-quarkus`:
+A PoC (2026-11-14) passou pelos três estágios com `example-go` e `example-quarkus`, os serviços de exemplo do template, removidos depois:
 
 | Estágio         | Requisição                                                   | Resultado                            | Apply               |
 | --------------- | ------------------------------------------------------------ | ------------------------------------ | ------------------- |
@@ -74,7 +74,7 @@ Memória: a instância EC2 (t3.micro) usou cerca de 93 MiB, a task do `example-g
 | ECR (repositório, lifecycle, IMMUTABLE)                 | Sim             | `registry:2` atrás de `*.dkr.ecr.us-east-1.localhost:4566`, sem autenticação.                                                                                                                                         |
 | ALB, listener com resposta fixa, regras por host e path | Sim             | O listener abre dentro do container do Floci; do host, só com a porta publicada no compose.                                                                                                                           |
 | ACM (certificado importado) e listener HTTPS            | Sim             | TLS 1.3 real com o certificado importado; HTTP na porta do HTTPS é recusado.                                                                                                                                          |
-| Redirecionamento HTTP para HTTPS (301)                  | Sim, com desvio | O `Location` duplica a barra do path (`https://localhost:443//example-go`) e leva a porta interna (443), não a publicada no host.                                                                                     |
+| Redirecionamento HTTP para HTTPS (301)                  | Sim, com desvio | O `Location` duplica a barra do path (`https://localhost:443//<serviço>`) e leva a porta interna (443), não a publicada no host.                                                                                      |
 | Access logs do ALB no S3                                | Parcial         | O atributo e o bucket são aceitos, mas o Floci não entrega os arquivos de log.                                                                                                                                        |
 | Regra com target groups ponderados                      | Sim             | A divisão segue os pesos (medida acima).                                                                                                                                                                              |
 | Tirar um target group de uma regra                      | Parcial         | `ModifyRule` não libera o target group, e o `DeleteTargetGroup` dá `ResourceInUse`. Contorno: `replace_on_target_group_change` recria a regra.                                                                        |

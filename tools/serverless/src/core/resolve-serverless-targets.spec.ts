@@ -326,13 +326,13 @@ ${extra}provider:
   it('usa o projeto Gradle e o comando declarados', () => {
     const custom = resolve(
       {
-        'serverless.yml': javaManifest('    gradleProject: example-quarkus\n'),
+        'serverless.yml': javaManifest('    gradleProject: access\n'),
       },
       context({ gradleCommand: 'gradle' }),
     ).targets;
 
     expect(custom.build?.command).toBe(
-      'gradle :example-quarkus:quarkusBuild --console=plain',
+      'gradle :access:quarkusBuild --console=plain',
     );
     expect(custom.build?.inputs).toContain('^production');
   });

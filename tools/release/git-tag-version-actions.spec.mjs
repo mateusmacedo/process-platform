@@ -23,9 +23,9 @@ function newActions(finalConfigForProject = {}) {
   return new GitTagVersionActions(
     { name: 'services-git-tag' },
     {
-      name: 'example-go',
+      name: 'backoffice-bff',
       type: 'app',
-      data: { root: 'apps/services/example-go' },
+      data: { root: 'apps/services/backoffice-bff' },
     },
     finalConfigForProject,
   );
@@ -100,7 +100,7 @@ describe('GitTagVersionActions', () => {
     const result = await newActions().readCurrentVersionOfDependency(
       treeThatMustNotBeTouched(),
       { nodes: {}, dependencies: {} },
-      'example-ts',
+      'backoffice',
     );
 
     expect(result).toEqual({
@@ -113,7 +113,7 @@ describe('GitTagVersionActions', () => {
     const result = await newActions().updateProjectDependencies(
       treeThatMustNotBeTouched(),
       { nodes: {}, dependencies: {} },
-      { 'example-ts': '1.2.3' },
+      { backoffice: '1.2.3' },
     );
 
     expect(result).toEqual([]);

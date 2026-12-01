@@ -9,23 +9,23 @@ description: >-
 
 # Testes em Go
 
-Só a biblioteca `testing` da stdlib: o `go.mod` dos serviços não traz testify nem gomock, e o repositório não os usa. Dependência nova de teste precisa de justificativa. Os testes de referência são `internal/core/hello_test.go`, `cmd/example-go/router_test.go` e `cmd/example-go/runtime_test.go`, e os gerados pelo `service-go` (`messages_test.go`, `adapters_test.go`).
+Só a biblioteca `testing` da stdlib: o `go.mod` dos serviços não traz testify nem gomock, e o repositório não os usa. Dependência nova de teste precisa de justificativa. Os testes de referência são `cmd/backoffice-bff/router_test.go` e `cmd/backoffice-bff/runtime_test.go`, no `backoffice-bff`, e os gerados pelo `service-go` (`hello_test.go`, `router_test.go`, `messages_test.go`, `adapters_test.go`).
 
 ## Execução pelo Nx
 
 O target `test` é inferido pelo plugin `tools/serverless` e roda `go test -race -cover ./...` na pasta do serviço, com cache (entradas: `*.go`, `go.mod`, `go.sum` e a versão do Go). Não existem targets de fuzz, benchmark nem integração: esses são comandos diretos, abaixo.
 
 ```bash
-pnpm nx test example-go                      # o gate: com -race e -cover
-pnpm nx test example-go --skip-nx-cache      # força rodar de novo
+pnpm nx test backoffice-bff                  # o gate: com -race e -cover
+pnpm nx test backoffice-bff --skip-nx-cache  # força rodar de novo
 pnpm nx affected -t test                     # o que o pre-push e o CI usam
-pnpm nx show project example-go --json       # confira os targets antes de supor outros
+pnpm nx show project backoffice-bff --json   # confira os targets antes de supor outros
 ```
 
 Para iterar num teste, rode direto na pasta do serviço (atalho local, não substitui o target):
 
 ```bash
-cd apps/services/example-go
+cd apps/services/backoffice-bff
 go test -run TestRouter ./cmd/...            # filtra por nome
 go test -run 'TestX/subnome' -v ./...        # um subteste
 go test -count=1 ./...                       # ignora o cache do Go
@@ -44,7 +44,7 @@ go test -count=1 ./...                       # ignora o cache do Go
 
 ## Núcleo: tabela e subtests
 
-O núcleo é puro, então os testes são rápidos e sem mock. Caso por linha, `t.Run` por caso:
+O núcleo é puro, então os testes são rápidos e sem mock. Caso por linha, `t.Run` por caso (sobre o `SayHello` que o `service-go --type=http` gera, num serviço `meu-servico`):
 
 ```go
 func TestSayHello(t *testing.T) {
@@ -53,8 +53,8 @@ func TestSayHello(t *testing.T) {
 		path string
 		want HelloResponse
 	}{
-		{"raiz", "/", HelloResponse{Message: "Olá de example-go", Path: "/"}},
-		{"caminho do serviço", "/example-go", HelloResponse{Message: "Olá de example-go", Path: "/example-go"}},
+		{"raiz", "/", HelloResponse{Message: "Olá de meu-servico", Path: "/"}},
+		{"caminho do serviço", "/meu-servico", HelloResponse{Message: "Olá de meu-servico", Path: "/meu-servico"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -125,13 +125,13 @@ func lambdaRequest(method, path, body string) events.APIGatewayV2HTTPRequest {
 func TestRouterNosDoisRuntimes(t *testing.T) {
 	t.Run("container", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		newRouter().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/example-go", nil))
+		newRouter().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/meu-servico", nil))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status esperado 200, recebido %d", rec.Code)
 		}
 	})
 	t.Run("lambda", func(t *testing.T) {
-		resp, err := httpadapter.NewV2(newRouter()).ProxyWithContext(t.Context(), lambdaRequest(http.MethodGet, "/example-go", ""))
+		resp, err := httpadapter.NewV2(newRouter()).ProxyWithContext(t.Context(), lambdaRequest(http.MethodGet, "/meu-servico", ""))
 		if err != nil {
 			t.Fatalf("erro inesperado: %v", err)
 		}

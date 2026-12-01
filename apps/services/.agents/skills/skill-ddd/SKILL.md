@@ -6,7 +6,7 @@ description: >-
 
 # DDD no núcleo puro
 
-> **O repositório ainda não tem domínio de negócio.** Os serviços de exemplo só têm o `sayHello`. Os exemplos abaixo usam um `Order` **fictício** para ilustrar o padrão; não o trate como modelo do produto nem o crie em código real sem um pedido. DDD só compensa onde as regras são complexas: um handler que traduz e delega fica melhor com uma função pura, como `src/core/hello.ts`.
+> **Só o `access` tem domínio de negócio** (Java, no `access-core`: pessoas, workspaces, papéis e permissões); o `backoffice-bff` só cuida da sessão, e o TypeScript ainda não tem serviço. Os exemplos abaixo usam um `Order` **fictício** para ilustrar o padrão; não o trate como modelo do produto nem o crie em código real sem um pedido. DDD só compensa onde as regras são complexas: um handler que traduz e delega fica melhor com uma função pura, como o `src/core/hello.ts` do template HTTP do gerador `service-ts`.
 
 ## Quando usar
 

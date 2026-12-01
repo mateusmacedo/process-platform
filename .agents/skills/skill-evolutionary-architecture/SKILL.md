@@ -6,7 +6,7 @@ description: >-
 
 # Arquitetura evolutiva
 
-> **Status: modelo aceito e provado só no Floci.** O ADR 0008 decidiu o modelo evolutivo, e o Terraform local ([`infra/terraform`](../../../infra/terraform/README.md), ADR 0011) já roda os três estágios (EC2, ECS e EKS) no mesmo ALB, com blue/green por pesos, para `example-go` e `example-quarkus`. Não há ambiente na AWS nem `contract:check`. Neste documento, **Existe** é o que está no repositório e **Padrão a seguir** é roadmap: não escreva código nem docs que suponham que existe.
+> **Status: modelo aceito e provado só no Floci.** O ADR 0008 decidiu o modelo evolutivo, e o Terraform local ([`infra/terraform`](../../../infra/terraform/README.md), ADR 0011) já roda os três estágios (EC2, ECS e EKS) no mesmo ALB, com blue/green por pesos; a prova foi feita com os serviços de exemplo do template, já removidos, e hoje o env de L4 não tem serviço. Não há ambiente na AWS nem `contract:check`. Neste documento, **Existe** é o que está no repositório e **Padrão a seguir** é roadmap: não escreva código nem docs que suponham que existe.
 
 **Obrigatório:** toda mudança fácil de desfazer (feature flag, rollout gradual, deploy pequeno, migração em passos compatíveis), como define a seção 2 da rule global `~/.claude/rules/senior-engineering.md` do mantenedor. O blue/green por pesos no ALB, abaixo, é a forma dela neste repositório.
 
@@ -85,7 +85,7 @@ Em Go, cada serviço tem o próprio `go.mod`, e `internal/` só é importável d
 
 1. Ache a parte pura (entrada vira saída, sem I/O) no handler.
 2. Crie a função em `src/core/` (ou `internal/core/`) com o teste ao lado.
-3. O entrypoint passa a só traduzir. O exemplo é `src/entrypoints/lambda.ts`, que chama `sayHello` de `src/core/hello.ts` e devolve a resposta.
+3. O entrypoint passa a só traduzir. O exemplo é o `src/entrypoints/lambda.ts` do template HTTP do gerador `service-ts`, que chama `sayHello` de `src/core/hello.ts` e devolve a resposta.
 4. Confirme que o núcleo não ganhou import de runtime.
 
 ### Strangler Fig

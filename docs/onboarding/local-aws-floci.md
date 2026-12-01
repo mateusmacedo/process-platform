@@ -55,7 +55,7 @@ Tabelas DynamoDB não são criadas por padrão (`FLOCI_SEED_TABLES` vazia). Quan
 /playground/local/us-east-1/backoffice/app/name
 ```
 
-Os serviços seguem a mesma forma: a configuração de um serviço é `<serviço>/config/<chave>`, por exemplo `/playground/local/us-east-1/example-ts/config/log-level` ([guia de serviço serverless](../guides/servico-serverless.md#parâmetros-ssm)).
+Os serviços seguem a mesma forma: a configuração de um serviço é `<serviço>/config/<chave>`, por exemplo `/playground/local/us-east-1/backoffice-bff/config/log-level` ([guia de serviço serverless](../guides/servico-serverless.md#parâmetros-ssm)).
 
 No `.env`, o seed recebe só o trecho `dominio/recurso/atributo=valor`, separado por vírgula quando houver mais de um; o prefixo é montado pelo bootstrap. O valor não pode conter vírgula.
 

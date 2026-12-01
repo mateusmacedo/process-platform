@@ -6,15 +6,15 @@ Em que ordem a infraestrutura e os serviços são criados, promovidos e destruí
 
 ## As camadas
 
-| Camada             | Dono                               | O que cria                                                                       | Existe hoje?                                                                                                              |
-| ------------------ | ---------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **L0 bootstrap**   | Terraform                          | Bucket e KMS do state, role OIDC do GitHub, budgets                              | A implementar                                                                                                             |
-| **L1 platform**    | Terraform                          | Rede, KMS, Cognito, ACM, Route 53, ECR, clusters ECS e EKS, ALB com listener 404 | Só local: rede, ECR, ALB com listener 404, Cognito e clusters ECS e EKS (`infra-local-platform`).                         |
-| **L2 data**        | Terraform                          | DynamoDB, RDS, buckets, SQS, SNS, EventBridge (com `prevent_destroy`)            | Só local: a tabela do `access` (`infra-local-data`). O bootstrap do Floci ainda cria buckets, filas e tabelas de exemplo. |
-| **L3 artefatos**   | Build do Nx                        | Zip da Lambda, imagem OCI com a tag `sha-<commit>`                               | Parcial: zips de Lambda de Go e Java, e a imagem OCI de `example-go` e `example-quarkus` (`docker:build`).                |
-| **L4 serviços**    | Serverless ou Terraform `services` | Funções, rotas, gatilhos, role do serviço, target group                          | Parcial: Lambdas com Serverless no Floci e containers em EC2, ECS ou EKS do Floci (`infra-local-services`).               |
-| **L5 edge**        | Terraform                          | CloudFront, domínios, mapeamentos de API, WAF                                    | A implementar                                                                                                             |
-| **L6 verificação** | Nx e CI                            | Smoke tests e `contract:check`                                                   | Parcial: smoke do ALB no Floci (`infra-local-services:smoke`); `contract:check` a implementar.                            |
+| Camada             | Dono                               | O que cria                                                                       | Existe hoje?                                                                                                                                                  |
+| ------------------ | ---------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **L0 bootstrap**   | Terraform                          | Bucket e KMS do state, role OIDC do GitHub, budgets                              | A implementar                                                                                                                                                 |
+| **L1 platform**    | Terraform                          | Rede, KMS, Cognito, ACM, Route 53, ECR, clusters ECS e EKS, ALB com listener 404 | Só local: rede, ECR, ALB com listener 404, Cognito e clusters ECS e EKS (`infra-local-platform`).                                                             |
+| **L2 data**        | Terraform                          | DynamoDB, RDS, buckets, SQS, SNS, EventBridge (com `prevent_destroy`)            | Só local: a tabela do `access` (`infra-local-data`). O bootstrap do Floci ainda cria buckets, filas e tabelas de exemplo.                                     |
+| **L3 artefatos**   | Build do Nx                        | Zip da Lambda, imagem OCI com a tag `sha-<commit>`                               | Parcial: zips de Lambda de Go e Java. Nenhum serviço tem imagem OCI hoje (o `docker:build` foi provado com os serviços de exemplo do template, já removidos). |
+| **L4 serviços**    | Serverless ou Terraform `services` | Funções, rotas, gatilhos, role do serviço, target group                          | Parcial: Lambdas com Serverless no Floci e containers em EC2, ECS ou EKS do Floci (`infra-local-services`).                                                   |
+| **L5 edge**        | Terraform                          | CloudFront, domínios, mapeamentos de API, WAF                                    | A implementar                                                                                                                                                 |
+| **L6 verificação** | Nx e CI                            | Smoke tests e `contract:check`                                                   | Parcial: smoke do ALB no Floci (`infra-local-services:smoke`); `contract:check` a implementar.                                                                |
 
 O frontend Next é um serviço de L4 (Lambda `webApps` ou container). O CloudFront fica em L5 e os assets estáticos, em um bucket de L2. **Hoje o backoffice não tem deploy**: roda só com `next dev` e `next start`.
 
@@ -48,8 +48,9 @@ Regras que valem sempre:
 
 ```bash
 pnpm nx up infra-local                     # sobe o Floci e roda o bootstrap (bucket, fila, SSM)
-pnpm nx run infra-local:local:provision    # L1, push das imagens (L3), L4 em container e smoke (L6)
-pnpm nx deploy example-ts                  # L4: Lambda no Floci, configuration floci
+pnpm nx run infra-local:local:provision    # L1, L2, L4 em container (hoje sem serviço) e smoke (L6)
+pnpm nx deploy access                      # L4: Lambda no Floci, configuration floci
+pnpm nx deploy backoffice-bff
 ```
 
 **Alvo** (a implementar): o `local:provision` cobrir também L2 e L5 quando existirem. Aí o bucket de uploads e a fila `sample-events` saem do bootstrap de `infra/local` para o Terraform.

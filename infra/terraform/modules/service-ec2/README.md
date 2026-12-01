@@ -8,7 +8,7 @@ O user data ([`templates/user-data.sh.tftpl`](./templates/user-data.sh.tftpl)) i
 module "ec2" {
   source = "../../../modules/service-ec2"
 
-  name               = "example-go"
+  name               = "backoffice-bff"
   vpc_id             = local.platform.vpc_id
   subnet_ids         = local.platform.subnet_ids
   security_group_ids = [local.platform.services_security_group_id]

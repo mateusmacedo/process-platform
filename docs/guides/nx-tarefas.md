@@ -24,18 +24,17 @@ pnpm nx show project backoffice --json
 
 Quadro atual dos principais targets:
 
-| Projeto                | Targets                                                                                                                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backoffice`           | `dev`, `build`, `start`, `serve-static`, `lint`, `test`, `test-ci`                                                                                                                                |
-| `backoffice-e2e`       | `e2e`, `e2e-ci`, `lint`, `typecheck`                                                                                                                                                              |
-| `backoffice-mock`      | `up`, `down`, `reset`, `logs`, `status`, `smoke`, `validate`, `test`, `generate-environment`, `lint`                                                                                              |
-| `infra-local`          | `up`, `down`, `reset`, `logs`, `status`, `validate`                                                                                                                                               |
-| `example-ts`           | `test`, `typecheck`, `lint`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`, `invoke-local`                                                                                            |
-| `example-go`           | `test`, `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`, `invoke-local`                                                                                                        |
-| `example-quarkus`      | `test`, `spotlessCheck`, `quarkusDev` e as demais tasks do Gradle (**93 targets**), mais `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove` e `invoke-local` do plugin serverless |
-| `example-quarkus-core` | Tasks do Gradle (`test`, `spotlessCheck`, `build`...); o `build` é o do Gradle e roda o `check`                                                                                                   |
-| `playground`           | Raiz do build Gradle, sem targets úteis                                                                                                                                                           |
-| `nx-serverless`        | `test`, `typecheck`, `lint`                                                                                                                                                                       |
+| Projeto           | Targets                                                                                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backoffice`      | `dev`, `build`, `start`, `serve-static`, `lint`, `test`, `test-ci`                                                                                                                                                      |
+| `backoffice-e2e`  | `e2e`, `e2e-ci`, `lint`, `typecheck`                                                                                                                                                                                    |
+| `backoffice-mock` | `up`, `down`, `reset`, `logs`, `status`, `smoke`, `validate`, `test`, `generate-environment`, `lint`                                                                                                                    |
+| `infra-local`     | `up`, `down`, `reset`, `logs`, `status`, `validate`                                                                                                                                                                     |
+| `backoffice-bff`  | `test`, `lint`, `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`, `invoke-local`, `serve`, `smoke`                                                                                                    |
+| `access`          | `test`, `spotlessCheck`, `quarkusDev` e as demais tasks do Gradle (**124 targets** no total), mais `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove` e `invoke-local` do plugin serverless e o `smoke` |
+| `access-core`     | Tasks do Gradle (`test`, `spotlessCheck`, `build`...); o `build` é o do Gradle e roda o `check`                                                                                                                         |
+| `playground`      | Raiz do build Gradle, sem targets úteis                                                                                                                                                                                 |
+| `nx-serverless`   | `test`, `typecheck`, `lint`                                                                                                                                                                                             |
 
 `build-deps` e `watch-deps` também existem para os projetos com dependências construíveis. O `backoffice` não tem `typecheck`: o `next build` faz a checagem de tipos. Os targets de serviço (`pre-deploy`, `deploy`...) vêm do plugin local `tools/serverless`; veja o [guia de serviço serverless](./servico-serverless.md). Os do `backoffice-mock` (o mock da API do painel) estão no [guia da API do backoffice](./backoffice-api.md); rode-os sempre como `pnpm nx run backoffice-mock:<target>`, porque `nx reset` e `nx generate` são comandos do próprio Nx.
 
@@ -93,7 +92,7 @@ O `^` em `^build` significa "o target `build` dos projetos de que este depende".
 
 **Por que o `test` tem filtro.** O `dependsOn: ["^build"]` do `test` já valeu para todos os plugins. Nos projetos Java, isso fazia o `nx affected -t test` **ignorar os testes do Gradle**. Com o `filter.plugin: "@nx/vitest"`, ele vale só para os testes do Vitest, e os testes Java rodam normalmente. Ao acrescentar um plugin que infere `test`, decida se o padrão deve valer para ele.
 
-**O que o `targetDefaults` não faz.** Ele ajusta targets que já existem, mas **não cria** target. É por isso que o `spotlessCheck` (que só existe nos projetos Java) não pode ser mapeado para o `lint` por aqui: ele é pedido pelo nome (`nx run-many -t lint typecheck test build spotlessCheck`, no nível completo), e o Nx o pula nos projetos que não o têm. No PR, o `build` do `example-quarkus-core` já roda o `check` do Gradle, que inclui o Spotless.
+**O que o `targetDefaults` não faz.** Ele ajusta targets que já existem, mas **não cria** target. É por isso que o `spotlessCheck` (que só existe nos projetos Java) não pode ser mapeado para o `lint` por aqui: ele é pedido pelo nome (`nx run-many -t lint typecheck test build spotlessCheck`, no nível completo), e o Nx o pula nos projetos que não o têm. No PR, o `build` do `access-core` já roda o `check` do Gradle, que inclui o Spotless.
 
 Para mudar o comportamento de **um** projeto, configure o target no `package.json` (campo `nx`) ou no `project.json` dele. Para mudar o de todos os projetos de um plugin, use `targetDefaults` com `filter.plugin`.
 
@@ -112,17 +111,17 @@ O `nx.json` tem `sync.applyChanges: true`: ao rodar um target, o Nx aplica as co
 
 Cada projeto declara tags:
 
-| Projeto           | Tags                                            | Onde estão                        |
-| ----------------- | ----------------------------------------------- | --------------------------------- |
-| `backoffice`      | `scope:backoffice`, `type:app`                  | campo `nx.tags` do `package.json` |
-| `backoffice-mock` | `scope:backoffice`, `type:tool`                 | `project.json`                    |
-| `infra-local`     | `scope:infra`, `type:tool`                      | `project.json`                    |
-| `example-ts`      | `type:app`, `stack:ts`, `platform:serverless`   | `project.json`                    |
-| `example-go`      | `type:app`, `stack:go`, `platform:serverless`   | `project.json`                    |
-| `example-quarkus` | `type:app`, `stack:java`, `platform:serverless` | `project.json`                    |
-| `nx-serverless`   | `type:tool`, `scope:shared`                     | `project.json`                    |
+| Projeto           | Tags                                                              | Onde estão                        |
+| ----------------- | ----------------------------------------------------------------- | --------------------------------- |
+| `backoffice`      | `scope:backoffice`, `type:app`                                    | campo `nx.tags` do `package.json` |
+| `backoffice-mock` | `scope:backoffice`, `type:tool`                                   | `project.json`                    |
+| `infra-local`     | `scope:infra`, `type:tool`                                        | `project.json`                    |
+| `backoffice-bff`  | `type:app`, `stack:go`, `platform:serverless`, `scope:backoffice` | `project.json`                    |
+| `access`          | `type:app`, `stack:java`, `platform:serverless`, `scope:access`   | `project.json`                    |
+| `access-core`     | `type:lib`, `stack:java`                                          | `project.json`                    |
+| `nx-serverless`   | `type:tool`, `scope:shared`                                       | `project.json`                    |
 
-Os projetos do Gradle (`example-quarkus-core` e `playground`) vêm do `@nx/gradle` e não declaram tags. Use as tags para filtrar:
+O `playground`, a raiz do Gradle, vem do `@nx/gradle` e não declara tags. Use as tags para filtrar:
 
 ```bash
 pnpm nx run-many -t lint --projects=tag:type:app

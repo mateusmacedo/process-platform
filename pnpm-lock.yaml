@@ -336,8 +336,6 @@ importers:
         specifier: 'catalog:'
         version: 2.9.0
 
-  apps/services/example-ts: {}
-
   tools/serverless:
     dependencies:
       '@nx/devkit':

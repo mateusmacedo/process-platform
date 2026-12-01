@@ -10,9 +10,6 @@
       "path": "./apps/backoffice"
     },
     {
-      "path": "./apps/services/example-ts"
-    },
-    {
       "path": "./tools/serverless"
     }
   ],

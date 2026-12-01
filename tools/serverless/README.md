@@ -241,8 +241,10 @@ de `nx reset`.
 - **Tipos `sqs` e `scheduled` no `service-java`**: hoje ele só gera o `http`,
   porque não há modelo Java desses gatilhos no repositório. O primeiro serviço
   Java de fila ou agendado define o modelo, que então vira template.
-- **Imagem de container no `service-java`**: o `Dockerfile` e os targets
-  `docker:*` ainda são copiados do `example-quarkus`.
+- **Imagem de container no `service-java`**: o gerador não cria o
+  `Dockerfile` nem os targets `docker:*`, e hoje nenhum serviço do repositório
+  tem imagem. O primeiro serviço Java em container define o modelo, que então
+  vira template.
 
 ## Testes
 

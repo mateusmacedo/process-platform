@@ -6,40 +6,39 @@ Como o repositório transforma Conventional Commits em versões, changelogs e Gi
 
 ## Como funciona
 
-| Peça                         | O que faz                                                                                                                                                                                                                   |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Conventional Commits**     | Definem a versão (já garantidos pelo commitlint no `commit-msg`).                                                                                                                                                           |
-| **Releases independentes**   | Cada projeto tem a própria versão e muda só quando tem mudança.                                                                                                                                                             |
-| **Tag `{projeto}@{versão}`** | Uma tag por projeto e versão, por exemplo `example-ts@0.1.0`.                                                                                                                                                               |
-| **Changelog por projeto**    | Gerado em `<pasta-do-projeto>/CHANGELOG.md`, por exemplo `apps/services/example-ts/CHANGELOG.md`. Fica fora do Biome (`biome.json`): o `nx release` o reescreve a cada versão, no commit do bot, que não passa pelos hooks. |
-| **GitHub Release**           | Uma por projeto e versão (`createRelease: github`), com o texto do changelog.                                                                                                                                               |
-| **Commit do release**        | `chore(release): publish [skip ci]`, feito pelo `github-actions[bot]`. O `[skip ci]` evita disparar o CI.                                                                                                                   |
+| Peça                         | O que faz                                                                                                                                                                                                               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conventional Commits**     | Definem a versão (já garantidos pelo commitlint no `commit-msg`).                                                                                                                                                       |
+| **Releases independentes**   | Cada projeto tem a própria versão e muda só quando tem mudança.                                                                                                                                                         |
+| **Tag `{projeto}@{versão}`** | Uma tag por projeto e versão, por exemplo `access@0.1.0`.                                                                                                                                                               |
+| **Changelog por projeto**    | Gerado em `<pasta-do-projeto>/CHANGELOG.md`, por exemplo `apps/services/access/CHANGELOG.md`. Fica fora do Biome (`biome.json`): o `nx release` o reescreve a cada versão, no commit do bot, que não passa pelos hooks. |
+| **GitHub Release**           | Uma por projeto e versão (`createRelease: github`), com o texto do changelog.                                                                                                                                           |
+| **Commit do release**        | `chore(release): publish [skip ci]`, feito pelo `github-actions[bot]`. O `[skip ci]` evita disparar o CI.                                                                                                               |
 
 ### Como a mensagem de commit vira versão
 
 O `nx release` lê os commits desde a última tag de cada projeto:
 
-| Commit                                                | Efeito                       |
-| ----------------------------------------------------- | ---------------------------- |
-| `fix(example-ts): ...`                                | Patch (`1.2.0` para `1.2.1`) |
-| `feat(example-ts): ...`                               | Minor (`1.2.0` para `1.3.0`) |
-| `feat(example-ts)!: ...` ou rodapé `BREAKING CHANGE:` | Major (`1.2.0` para `2.0.0`) |
-| `docs`, `chore`, `test`, `ci`, `refactor`...          | **Não geram release**        |
+| Commit                                            | Efeito                       |
+| ------------------------------------------------- | ---------------------------- |
+| `fix(access): ...`                                | Patch (`1.2.0` para `1.2.1`) |
+| `feat(access): ...`                               | Minor (`1.2.0` para `1.3.0`) |
+| `feat(access)!: ...` ou rodapé `BREAKING CHANGE:` | Major (`1.2.0` para `2.0.0`) |
+| `docs`, `chore`, `test`, `ci`, `refactor`...      | **Não geram release**        |
 
 O **scope** do commit é o nome do projeto Nx (veja o `commitlint.config.mjs`), e é por ele que o commit se associa a um projeto. Um commit que mexe em um projeto deve levar o scope dele, e nunca `workspace` ou outro genérico, quando a mudança é daquele projeto.
 
 ### Primeiro release
 
-Sem tag anterior, o Nx parte da **versão em disco** (`0.0.0` no `package.json`) ou de `0.0.0` quando o projeto não tem manifesto, e calcula o próximo número pelos commits. **Não é preciso** `--first-release`. No dry-run de hoje, os serviços (`example-ts`, `example-go` e `example-quarkus`) saem como `0.0.1`.
+Sem tag anterior, o Nx parte da **versão em disco** (`0.0.0` no `package.json`) ou de `0.0.0` quando o projeto não tem manifesto, e calcula o próximo número pelos commits. **Não é preciso** `--first-release`. No dry-run de hoje, os serviços (`backoffice-bff` e `access`) saem como `0.0.1`.
 
 ## Grupos de release (hoje)
 
-A chave `release.groups` do `nx.json` tem dois grupos, ambos de serviços serverless:
+A chave `release.groups` do `nx.json` tem um grupo, de serviços serverless. O grupo `services-js` (`tag:stack:ts`, com a versão no `package.json`) saiu junto com o último serviço TypeScript, porque o `nx release` falha com um grupo que não casa nenhum projeto; ele volta com o primeiro serviço TypeScript novo.
 
-| Grupo              | Projetos                                                                                 | Onde mora a versão                                                                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services-js`      | `tag:stack:ts` (hoje, o `example-ts`)                                                    | No `package.json` do projeto.                                                                                                                                                   |
-| `services-git-tag` | `tag:platform:serverless` e `!tag:stack:ts` (hoje, o `example-go` e o `example-quarkus`) | **Só na tag git.** Projetos sem manifesto não têm onde guardar a versão, e `tools/release/git-tag-version-actions.cjs` faz da tag `{projectName}@{version}` a fonte da verdade. |
+| Grupo              | Projetos                                                                            | Onde mora a versão                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services-git-tag` | `tag:platform:serverless` e `!tag:stack:ts` (hoje, o `backoffice-bff` e o `access`) | **Só na tag git.** Projetos sem manifesto não têm onde guardar a versão, e `tools/release/git-tag-version-actions.cjs` faz da tag `{projectName}@{version}` a fonte da verdade. |
 
 Projetos **fora dos grupos** (`backoffice`, `nx-serverless` e `infra-local`) **não entram** no release.
 
@@ -160,7 +159,7 @@ A imagem é construída **uma vez** e recebe a tag imutável **`sha-<commit>`** 
 ## Limitações
 
 - **Arquivos na Release**: o Nx **não anexa** arquivos (o zip da Lambda, o `bootstrap.zip`) a uma GitHub Release. Isso exige um passo `gh release upload <projeto>@<versão> <arquivo>` no workflow, depois do `nx release` (**a avaliar**).
-- **Zips de Lambda**: o `serverless package` precisa de credenciais AWS ou do Floci, então os zips de TypeScript não saem offline. O zip de Go sai de `nx run example-go:build`, em `apps/services/example-go/.bin/bootstrap.zip`.
+- **Zips de Lambda**: o `serverless package` precisa de credenciais AWS ou do Floci, então os zips de TypeScript não saem offline. O zip de Go sai de `nx run backoffice-bff:build`, em `apps/services/backoffice-bff/.bin/bootstrap.zip`.
 - **Docker no Nx** é experimental.
 
 ## Antes de disparar um release

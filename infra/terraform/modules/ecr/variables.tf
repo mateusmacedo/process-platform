@@ -1,5 +1,5 @@
 variable "repositories" {
-  description = "Nomes dos repositórios, um por serviço de container (por exemplo playground-example-go)."
+  description = "Nomes dos repositórios, um por serviço de container (por exemplo playground-backoffice-bff)."
   type        = set(string)
 }
 

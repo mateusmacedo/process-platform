@@ -9,9 +9,9 @@ description: >-
 
 # HTTP em Go (stdlib)
 
-O router é um `http.Handler` da stdlib, sem framework. O mesmo router atende a **Lambda** (via `aws-lambda-go-api-proxy`) e o **container** (`http.Server`), como no `apps/services/example-go` ([ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md)). A estrutura do serviço, o `main.go` e o `serve` estão na skill-go.
+O router é um `http.Handler` da stdlib, sem framework. O mesmo router atende a **Lambda** (via `aws-lambda-go-api-proxy`) e o **container** (`http.Server`), como no `apps/services/backoffice-bff` ([ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md)). A estrutura do serviço, o `main.go` e o `serve` estão na skill-go.
 
-> **Status.** O que existe hoje é a Lambda HTTP com o router `net/http` do `example-go`. O `example-go` já tem `writeJSON`, `writeError`, o health, uma rota e os middlewares `assignRequestID`, `logRequest` e `recoverPanic` (`runtime.go` e `router.go`); o `chain`, o mapa de erros do núcleo e a leitura de corpo abaixo são **padrão a seguir**. O destino em container é roadmap.
+> **Status.** O que existe hoje é a Lambda HTTP com o router `net/http` do `backoffice-bff`. Ele já tem `writeJSON`, `writeError`, o health, as rotas e os middlewares `assignRequestID`, `logRequest` e `recoverPanic` (`runtime.go` e `router.go`); o `chain`, o mapa de erros do núcleo e a leitura de corpo abaixo são **padrão a seguir**. O destino em container é roadmap.
 
 Frameworks web (chi, gin, echo, fiber) não são usados no repositório. Desde o Go 1.22 o `ServeMux` cobre método e parâmetro de caminho; trazer um framework exige registrar a decisão. Se um dia houver grupos de rota, chi é a opção mais próxima da stdlib (handlers continuam `http.Handler` e passam pelo `httpadapter` sem mudança).
 
@@ -172,7 +172,7 @@ func health(w http.ResponseWriter, _ *http.Request) {
 }
 ```
 
-- O contrato é `GET /health` ([ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md)). O `example-go` e os templates do `service-go` ainda expõem `/healthz` e respondem 204; alinhe ao contrato ao mexer no router.
+- O contrato é `GET /health` ([ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md)). O `backoffice-bff` e os templates do `service-go` já o expõem e respondem 204.
 - Devolva **200**: o health check do ALB aceita só 200 por padrão (o intervalo 200 a 499 é configurável), então um 204 reprovaria o alvo sem configuração extra.
 - É liveness: não consulte banco nem fila aqui. Uma dependência fora do ar derrubaria todos os alvos ao mesmo tempo.
 - Na Lambda o health só serve para teste local; o `serverless.yml` não precisa de evento para ele.
@@ -181,11 +181,11 @@ func health(w http.ResponseWriter, _ *http.Request) {
 
 | Armadilha | Prefira |
 | --- | --- |
-| `http.ListenAndServe` ou `Server` sem `ReadHeaderTimeout` | `Server` com `ReadHeaderTimeout` (o `serve` do `example-go` já faz) |
+| `http.ListenAndServe` ou `Server` sem `ReadHeaderTimeout` | `Server` com `ReadHeaderTimeout` (o `serve` do `backoffice-bff` já faz) |
 | Lógica de negócio no handler | Caso de uso em `internal/core` |
 | Comparar status ou mensagem de erro por string | `errors.Is` e `errors.As` na borda |
 | Escrever header depois do corpo | `Header().Set` antes de `WriteHeader` e do primeiro `Write` |
-| Ignorar o erro do `Encode` | Logar (como o `writeJSON` do `example-go`); o cliente já recebeu o status |
+| Ignorar o erro do `Encode` | Logar (como o `writeJSON` do `backoffice-bff`); o cliente já recebeu o status |
 | Estado em variável de pacote | Injeção por construtor; o container atende requisições em paralelo |
 | Rota nova só no router | Evento `httpApi` correspondente no `serverless.yml` |
 
@@ -198,4 +198,4 @@ func health(w http.ResponseWriter, _ *http.Request) {
 - [ ] `GET /health` com 200, sem dependências externas.
 - [ ] Toda rota exposta na Lambda tem evento `httpApi` no `serverless.yml`.
 
-Veja também: skill-go, skill-go-testing (testes com `httptest` e pelo `httpadapter`), [`docs/adr/0008-adapters-de-runtime.md`](../../../../../docs/adr/0008-adapters-de-runtime.md), [`docs/guides/servico-serverless.md`](../../../../../docs/guides/servico-serverless.md) e `apps/services/example-go/cmd/example-go`.
+Veja também: skill-go, skill-go-testing (testes com `httptest` e pelo `httpadapter`), [`docs/adr/0008-adapters-de-runtime.md`](../../../../../docs/adr/0008-adapters-de-runtime.md), [`docs/guides/servico-serverless.md`](../../../../../docs/guides/servico-serverless.md) e `apps/services/backoffice-bff/cmd/backoffice-bff`.

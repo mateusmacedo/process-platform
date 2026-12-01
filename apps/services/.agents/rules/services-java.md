@@ -8,7 +8,7 @@ paths:
 
 # Java nos serviços
 
-Vale para todo serviço Java com Quarkus. Referência viva: `example-quarkus`. Detalhes de build, runtime e medidas: [guia](../../../../docs/guides/servico-serverless.md#serviço-java-quarkus).
+Vale para todo serviço Java com Quarkus. Referência viva: `access` (com o núcleo em `access-core`). Detalhes de build, runtime e medidas: [guia](../../../../docs/guides/servico-serverless.md#serviço-java-quarkus).
 
 Prefira o modelo reativo, com Mutiny, **onde ele fizer sentido**: onde há I/O, espera ou composição assíncrona. Ele não é lei: código sem I/O fica síncrono e simples. Os princípios estão na rule global `~/.claude/rules/reactive-event-driven.md` do mantenedor (seção Java): I/O não bloqueante, pipelines com operadores, sem `synchronized` à mão, as 8 falácias da rede.
 
@@ -41,7 +41,7 @@ access  (.../access/, a aplicação Quarkus: a infraestrutura)
 - **Um caso de uso por classe, com um único método público `execute`** e nome de ação (`CreateRole`, e não `ManageRoles` com `create` e `update`). O caso de uso carrega, chama o domínio, persiste e devolve; a regra de negócio fica no `domain/model` (skill `skill-ddd`).
 - A dependência aponta para dentro: `adapters` e `config` conhecem o núcleo; `application` conhece `domain`; `domain` não conhece ninguém.
 - Não crie pasta fora desta lista nem nome de camada próprio. Caso que a lista não cobre é levado ao usuário, com as referências, antes de escrever.
-- O `example-quarkus`, que não tem domínio, e o gerador `service-java` ainda não seguem esta estrutura.
+- O gerador `service-java` ainda não segue esta estrutura.
 
 ## Gradle e Quarkus
 
@@ -71,4 +71,4 @@ access  (.../access/, a aplicação Quarkus: a infraestrutura)
 
 - JUnit 5 nos dois projetos; na aplicação, `@QuarkusTest` com REST Assured. `pnpm nx run-many -t test -p <serviço> <serviço>-core`.
 - A meta de cobertura (acima de 90% em linhas e ramos) é cobrada pelo `jacocoTestCoverageVerification` com `-Pcoverage`.
-- Nomes de teste em inglês, no padrão do `example-quarkus` (`greetsWithTheRequestedPath`), um comportamento por teste.
+- Nomes de teste em inglês, no padrão do `access` (`listsTheMembersOfAWorkspace`), um comportamento por teste.

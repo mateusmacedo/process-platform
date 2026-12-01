@@ -16,7 +16,7 @@ description: >-
 
 ## A ideia
 
-O Nest é um **adapter de entrada**, não a casa da regra de negócio. O domínio e os casos de uso ficam em `src/core`, sem import de `@nestjs/*` (ADR 0008), exatamente como no `example-ts`. O Nest cuida de HTTP, módulos, injeção de dependência e ciclo de vida.
+O Nest é um **adapter de entrada**, não a casa da regra de negócio. O domínio e os casos de uso ficam em `src/core`, sem import de `@nestjs/*` (ADR 0008), exatamente como no template do gerador `service-ts`. O Nest cuida de HTTP, módulos, injeção de dependência e ciclo de vida.
 
 ```text
 apps/services/<nome>/
@@ -190,7 +190,7 @@ A escolha do modo por `AWS_LAMBDA_RUNTIME_API`, citada no ADR 0008, **não foi v
 
 ## Testes com Vitest
 
-Vitest, nunca Jest (o Nest 12 já gera projetos ESM com Vitest). Teste o **núcleo** sem Nest; teste a **composição** com `Test.createTestingModule`, trocando a porta por um fake; teste a **ponte** chamando o `handler` com um evento mínimo do HTTP API, como o `lambda.spec.ts` do `example-ts`.
+Vitest, nunca Jest (o Nest 12 já gera projetos ESM com Vitest). Teste o **núcleo** sem Nest; teste a **composição** com `Test.createTestingModule`, trocando a porta por um fake; teste a **ponte** chamando o `handler` com um evento mínimo do HTTP API, como o `lambda.spec.ts` do template do `service-ts`.
 
 ```ts
 const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
