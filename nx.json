@@ -118,9 +118,6 @@
       "commitMessage": "chore(release): publish [skip ci]"
     },
     "groups": {
-      "services-js": {
-        "projects": ["tag:stack:ts"]
-      },
       "services-git-tag": {
         "projects": ["tag:platform:serverless", "!tag:stack:ts"],
         "version": {

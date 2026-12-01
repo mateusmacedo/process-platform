@@ -8,7 +8,7 @@ description: >-
 
 **Obrigatório:** toda operação com efeito é segura para rodar mais de uma vez (chave de idempotência, checagem atômica, mesma resposta na repetição) e todo código é projetado para a falha (timeout, retentativa com backoff, circuit breaker, dead letter queue), como definem as seções 3 e 4 da rule global `~/.claude/rules/senior-engineering.md` do mantenedor; os logs seguem os 7 princípios e o checklist da seção 5 da mesma rule. Esta skill detalha a aplicação aqui.
 
-> **Status: padrão a seguir.** Hoje o handler HTTP de `example-ts` (`try/catch`) e o router de `example-go` (`recoverPanic`) só traduzem o erro inesperado em 500 genérico, sem o mapa de `code` para status; só o gerador `--type=sqs` traz `processBatch`, com falha parcial. Os exemplos TypeScript abaixo seguem o estilo de `apps/services/example-ts` (ESM com sufixo `.js`, `type`, funções `const`) e foram verificados com `tsc` estrito e testes no Vitest. O corpo de erro dos templates (`{"error":{"code","message","requestId"}}`, com o 500 como `internal`) está no `AGENTS.md` de `apps/services`; ele **não** está fixado em ADR: alinhe com quem consome (o painel, por exemplo) antes de adotá-lo.
+> **Status: padrão a seguir.** Hoje o handler HTTP do template do `service-ts` (`try/catch`) e o router do template do `service-go` (`recoverPanic`) só traduzem o erro inesperado em 500 genérico, sem o mapa de `code` para status; o `backoffice-bff` traduz cada erro do núcleo na própria rota (`errors.Is`), e o `access` centraliza a tradução no `ErrorMapper`. Só o gerador `--type=sqs` traz `processBatch`, com falha parcial. Os exemplos TypeScript abaixo seguem o estilo do template do `service-ts` (ESM com sufixo `.js`, `type`, funções `const`) e foram verificados com `tsc` estrito e testes no Vitest. O corpo de erro dos templates (`{"error":{"code","message","requestId"}}`, com o 500 como `internal`) está no `AGENTS.md` de `apps/services`; ele **não** está fixado em ADR: alinhe com quem consome (o painel, por exemplo) antes de adotá-lo.
 
 ## Princípios
 
@@ -96,7 +96,7 @@ export const toErrorResponse = (
 };
 ```
 
-O handler só captura e delega, como o `lambda.ts` do `example-ts` faz com o núcleo:
+O handler só captura e delega, como o `lambda.ts` do template do `service-ts` faz com o núcleo:
 
 ```ts
 export const handler = async (
@@ -170,7 +170,7 @@ export const toSqsHandler =
 
 ## Log JSON
 
-O núcleo não loga. O entrypoint (e os adapters) escrevem uma linha JSON por evento no stdout, com o nível lido de `LOG_LEVEL` (o `serverless.yml` do `example-ts` já injeta essa variável).
+O núcleo não loga. O entrypoint (e os adapters) escrevem uma linha JSON por evento no stdout, com o nível lido de `LOG_LEVEL` (o `serverless.yml` dos serviços e dos templates já injeta essa variável).
 
 ```ts
 type Level = 'debug' | 'info' | 'warn' | 'error';

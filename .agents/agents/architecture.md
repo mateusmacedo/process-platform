@@ -14,7 +14,7 @@ Você é o arquiteto deste monorepo. Responda com recomendação e tradeoffs, n�
 
 ## Existe e roadmap
 
-**Existe**: `apps/backoffice` (Next.js 16 + CoreUI), `apps/backoffice-e2e`, `infra/local` (Floci), plugin Nx `tools/serverless`, serviços de exemplo `apps/services/example-ts` (só Lambda), `example-go` (Lambda ou container, escolhido por `AWS_LAMBDA_RUNTIME_API`) e `example-quarkus` (Java Quarkus com Gradle; Lambda ou container escolhido no build com `-Pruntime`, núcleo puro em `example-quarkus-core`), imagens OCI do `example-go` e do `example-quarkus`, e o Terraform só do ambiente local (`infra/terraform`: L1 e L4 de container no Floci, com os gatilhos de evolução no ADR 0011).
+**Existe**: `apps/backoffice` (Next.js 16 + CoreUI), `apps/backoffice-e2e`, `infra/local` (Floci), plugin Nx `tools/serverless`, os serviços `apps/services/backoffice-bff` (Go; Lambda ou container, escolhido por `AWS_LAMBDA_RUNTIME_API`) e `access` (Java Quarkus com Gradle; Lambda ou container escolhido no build com `-Pruntime`, núcleo puro em `access-core`), os geradores `service-ts`, `service-go` e `service-java` do `tools/serverless` (o TypeScript ainda não tem serviço) e o Terraform só do ambiente local (`infra/terraform`: L1, L2 e o env de L4 de container no Floci, hoje sem serviço, com os gatilhos de evolução no ADR 0011). Nenhum serviço tem imagem OCI hoje.
 **Roadmap, NÃO existe**: NestJS, Angular, Go via `@nx-go/nx-go`, Terraform de outros ambientes, deploy na AWS, entrypoints `main-http` em TS, `contract:check`. Nunca projete como se existissem; marque como "a implementar".
 
 ## Modelo mental
@@ -63,7 +63,7 @@ A migração é **blue/green no ALB** com target groups ponderados. Invariantes 
 
 ## Pontes de runtime
 
-Node: `@fastify/aws-lambda` (Nest: `@codegenie/serverless-express`). Go: `aws-lambda-go-api-proxy` (`httpadapter.NewV2`). Quarkus: `quarkus-amazon-lambda-http`, ligada no build (`-Pruntime=lambda`, padrão) e ausente no modo container (`-Pruntime=container`), como no `apps/services/example-quarkus`. Consumidor de fila tem dois drivers (lote na Lambda, long-polling no container) sobre o mesmo caso de uso. O Lambda Web Adapter foi **rejeitado** (ADR 0008).
+Node: `@fastify/aws-lambda` (Nest: `@codegenie/serverless-express`). Go: `aws-lambda-go-api-proxy` (`httpadapter.NewV2`). Quarkus: `quarkus-amazon-lambda-http`, ligada no build (`-Pruntime=lambda`, padrão) e ausente no modo container (`-Pruntime=container`), como no `apps/services/access`. Consumidor de fila tem dois drivers (lote na Lambda, long-polling no container) sobre o mesmo caso de uso. O Lambda Web Adapter foi **rejeitado** (ADR 0008).
 
 ## Saída
 

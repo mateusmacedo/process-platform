@@ -1,8 +1,8 @@
 # Guia: serviço serverless
 
-Como criar, testar e implantar um serviço com o **Serverless Framework v4** neste monorepo, usando o plugin Nx local em `tools/serverless` (projeto `nx-serverless`). Os exemplos de referência estão em `apps/services/example-ts`, `apps/services/example-go` e `apps/services/example-quarkus` (Java).
+Como criar, testar e implantar um serviço com o **Serverless Framework v4** neste monorepo, usando o plugin Nx local em `tools/serverless` (projeto `nx-serverless`). Os serviços de referência são o `apps/services/backoffice-bff` (Go) e o `apps/services/access` (Java); para TypeScript, que ainda não tem serviço, a referência é o que o generator `service-ts` gera.
 
-> **Estado atual.** O plugin, os generators e os exemplos existem e o deploy no **Floci** é o caminho suportado. O deploy na **AWS** (stages `dev`, `homolog` e `prod`) está no roadmap: as configurations existem, mas ainda não há conta nem pipeline de deploy no repositório, e o Terraform só existe para o ambiente local ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)). Veja o [ADR 0004](../adr/0004-serverless-e-terraform.md).
+> **Estado atual.** O plugin, os generators e os serviços existem e o deploy no **Floci** é o caminho suportado. O deploy na **AWS** (stages `dev`, `homolog` e `prod`) está no roadmap: as configurations existem, mas ainda não há conta nem pipeline de deploy no repositório, e o Terraform só existe para o ambiente local ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)). Veja o [ADR 0004](../adr/0004-serverless-e-terraform.md).
 
 ## Como funciona
 
@@ -44,7 +44,7 @@ Em Java, `test`, `spotlessCheck`, `spotlessApply`, `quarkusDev` e as demais task
 Confirme sempre no projeto:
 
 ```bash
-pnpm nx show project example-ts --json
+pnpm nx show project backoffice-bff --json
 ```
 
 ### Configurations por stage
@@ -56,14 +56,14 @@ pnpm nx show project example-ts --json
 | `homolog`     | `homolog` | `--stage homolog`, idem.                                                                                                                                                              |
 | `prod`        | `prod`    | `--stage prod`, idem. Sem `remove` nem `invoke-local`.                                                                                                                                |
 
-A configuration **padrão é `floci`**: `pnpm nx deploy example-ts` sem `-c` vai para o ambiente local, nunca para uma conta real. Para outro stage, passe `-c` de forma explícita.
+A configuration **padrão é `floci`**: `pnpm nx deploy backoffice-bff` sem `-c` vai para o ambiente local, nunca para uma conta real. Para outro stage, passe `-c` de forma explícita.
 
 ## Pré-requisitos
 
 - Ambiente local no ar: `pnpm nx up infra-local` ([guia do Floci](../onboarding/local-aws-floci.md)).
 - **Serverless Framework v4** com login: `serverless login` ou a variável `SERVERLESS_ACCESS_KEY`. O `serverless` é dependência da raiz (os generators a adicionam ao `package.json`), e o plugin o chama direto, sem `npx`.
 - **TypeScript**: Node 24 (o runtime padrão da Lambda é `nodejs24.x`).
-- **Go**: toolchain Go instalada; o `go.mod` dos exemplos usa Go 1.26.
+- **Go**: toolchain Go instalada; o `go.mod` do `backoffice-bff` usa Go 1.26.
 - **Java (Quarkus)**: JDK 21 e o wrapper `./gradlew` da raiz (Gradle 9.7.0). O **build nativo** (stages `dev`, `homolog` e `prod`) exige também Docker, porque o Mandrel roda em container.
 
 ## Criar um serviço
@@ -156,7 +156,7 @@ Cada serviço vem com o núcleo, o entrypoint, testes (`*.spec.ts` em TypeScript
 
 ## Serviço Java (Quarkus)
 
-O `apps/services/example-quarkus` é o exemplo de referência: Java 21 com Quarkus, HTTP acionado pelo API Gateway (HTTP API), com build **Gradle** a partir da **raiz** do repositório. O README do próprio serviço ([`apps/services/example-quarkus/README.md`](../../apps/services/example-quarkus/README.md)) é a fonte dos detalhes; abaixo fica o que muda em relação aos serviços TypeScript e Go.
+O `apps/services/access` é a referência: Java 21 com Quarkus, HTTP acionado pelo API Gateway (HTTP API), com build **Gradle** a partir da **raiz** do repositório. O README do próprio serviço ([`apps/services/access/README.md`](../../apps/services/access/README.md)) é a fonte dos detalhes; abaixo fica o que muda em relação aos serviços TypeScript e Go.
 
 ### Build e projetos
 
@@ -170,27 +170,27 @@ O `apps/services/example-quarkus` é o exemplo de referência: Java 21 com Quark
 
 O serviço são **dois projetos Gradle**, que viram dois projetos do Nx:
 
-- `example-quarkus-core` (pasta `core/`): o domínio e os casos de uso em **Java puro**, **sem Quarkus no classpath**. É o que impede o núcleo de depender do runtime: o compilador barra o import.
-- `example-quarkus` (pasta `src/`): a aplicação Quarkus. O recurso JAX-RS `HelloResource` traduz a requisição e chama o caso de uso; `UseCases` entrega os casos de uso do núcleo ao CDI.
+- `access-core` (pasta `core/`): o domínio e os casos de uso em **Java puro**, **sem Quarkus no classpath**. É o que impede o núcleo de depender do runtime: o compilador barra o import.
+- `access` (pasta `src/`): a aplicação Quarkus. Os recursos JAX-RS de `adapters/in/rest` traduzem a requisição e chamam os casos de uso; `config/UseCases` os entrega ao CDI.
 
 O nome do projeto Gradle vira o nome do projeto no Nx, e a aplicação fica **na mesma pasta do `serverless.yml`**, para os targets do Gradle e os do plugin serverless caírem no mesmo projeto. O `@nx/gradle` também cria um projeto `playground`, que é a raiz do build Gradle e não tem código de serviço.
 
 ### Targets
 
-| Origem                | Targets                                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`@nx/gradle`**      | `test`, `spotlessCheck`, `spotlessApply`, `quarkusDev`, `quarkusTest` e **todas** as demais tasks do Gradle: o `example-quarkus` chega a **93 targets** |
-| **Plugin serverless** | `build` (executa `./gradlew :example-quarkus:quarkusBuild`), `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove` e `invoke-local`                 |
+| Origem                | Targets                                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`@nx/gradle`**      | `test`, `spotlessCheck`, `spotlessApply`, `quarkusDev`, `quarkusTest` e **todas** as demais tasks do Gradle: o `access` chega a **124 targets** |
+| **Plugin serverless** | `build` (executa `./gradlew :access:quarkusBuild`), `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove` e `invoke-local`                  |
 
-O `build` do plugin **não** passa pelo `check`: só gera o zip. Fora do Nx, o equivalente do `test` é `./gradlew :example-quarkus:test`.
+O `build` do plugin **não** passa pelo `check`: só gera o zip. Fora do Nx, o equivalente do `test` é `./gradlew :access:test`.
 
 Detalhes que costumam surpreender:
 
-- **Quem é dono do `build`.** No `example-quarkus`, o `build` é do **plugin serverless** (comando `quarkusBuild`, com `java -version` nos inputs). Não há conflito com o `@nx/gradle` porque o plugin serverless vem **depois** dele na lista de plugins do `nx.json`. No `example-quarkus-core`, o `build` é do **Gradle** (`@nx/gradle:gradle`) e roda o `check`, ou seja, **testes e Spotless**.
+- **Quem é dono do `build`.** No `access`, o `build` é do **plugin serverless** (comando `quarkusBuild`, com `java -version` nos inputs). Não há conflito com o `@nx/gradle` porque o plugin serverless vem **depois** dele na lista de plugins do `nx.json`. No `access-core`, o `build` é do **Gradle** (`@nx/gradle:gradle`) e roda o `check`, ou seja, **testes e Spotless**.
 - **`buildTargetName` do `@nx/gradle` não tem efeito.** Com o `dev.nx.gradle.project-graph` 0.1.26, só `testTargetName`, `ciTestTargetName` e `targetNamePrefix` funcionam, mesmo a documentação do Nx dizendo o contrário. O `targetNamePrefix` vale para **todos** os targets, então não o use para "resolver" o nome do `build`. Por isso o `nx.json` declara só `ciTestTargetName: "test-ci"` para o `@nx/gradle`: a entrada `buildTargetName` foi removida.
 - **Entradas dos targets do Gradle.** Eles têm como `inputs` o `settings.gradle`, o `build.gradle` da raiz e o do projeto (via `targetDefaults` com `filter.plugin: "@nx/gradle"`), e o input `production` exclui `src/test/**`. O `sharedGlobals` **não** alcança os targets do Gradle.
 - **Grafo e JDK.** O grafo do Nx chama o `./gradlew`, que precisa de JDK 17 ou superior (o projeto usa 21). A **primeira** carga do grafo leva cerca de 27 s; as seguintes, cerca de 3 s, com cache.
-- **Projetos que entram no grafo**: `example-quarkus`, `example-quarkus-core` (no Gradle o caminho é `:example-quarkus-core`) e `playground`, a raiz do build, sem targets úteis. Em commit que mexe só na raiz do Gradle, o scope do commitlint é **`workspace`**: o `playground` não é aceito como scope.
+- **Projetos que entram no grafo**: `access`, `access-core` (no Gradle o caminho é `:access-core`) e `playground`, a raiz do build, sem targets úteis. Em commit que mexe só na raiz do Gradle, o scope do commitlint é **`workspace`**: o `playground` não é aceito como scope.
 
 ### Configurations do `build`
 
@@ -215,26 +215,25 @@ Diferente do TypeScript e do Go, no Quarkus a escolha do runtime é feita **no b
 A extensão de Lambda troca, no build, o servidor HTTP pelo loop de eventos da Lambda, então **o artefato de Lambda só roda dentro dela**. O mesmo código JAX-RS sobe como servidor HTTP comum no modo `container`:
 
 ```bash
-./gradlew :example-quarkus:quarkusBuild -Pruntime=container
-PORT=8080 java -jar apps/services/example-quarkus/build/quarkus-app/quarkus-run.jar
+./gradlew :access:quarkusBuild -Pruntime=container
+PORT=8080 java -jar apps/services/access/build/quarkus-app/quarkus-run.jar
 curl -i localhost:8080/health
-curl localhost:8080/example-quarkus
 ```
 
-O contrato de execução do [ADR 0008](../adr/0008-adapters-de-runtime.md) vale aqui: `PORT` (padrão `8080`), health em **`/health`** (com `/health/live` e `/health/ready`, pelo `quarkus-smallrye-health`), log em **JSON** no stdout e `SIGTERM` esperando até 10 s pelas requisições em andamento. A rota de negócio é `GET /example-quarkus`, no mesmo padrão `/<serviço>` dos exemplos TypeScript e Go. O nível de log vem de `LOG_LEVEL`, lido do SSM em `/playground/<stage>/<região>/example-quarkus/config/log-level`.
+O contrato de execução do [ADR 0008](../adr/0008-adapters-de-runtime.md) vale aqui: `PORT` (padrão `8080`), health em **`/health`** (com `/health/live` e `/health/ready`, pelo `quarkus-smallrye-health`), log em **JSON** no stdout e `SIGTERM` esperando até 10 s pelas requisições em andamento. As rotas de negócio (`/me`, `/workspaces` e as demais do README) pedem o access token e as variáveis de ambiente do serviço. O nível de log vem de `LOG_LEVEL`, lido do SSM em `/playground/<stage>/<região>/access/config/log-level`.
 
 ### Comandos
 
 ```bash
-pnpm nx run-many -t test -p example-quarkus example-quarkus-core
-pnpm nx run-many -t spotlessCheck -p example-quarkus example-quarkus-core
-pnpm nx build example-quarkus                  # zip JVM, para o Floci
-pnpm nx build example-quarkus -c prod          # zip nativo (precisa de Docker)
-pnpm nx run example-quarkus:deploy             # Floci (configuration padrão)
-pnpm nx run example-quarkus:remove             # Floci
+pnpm nx run-many -t test -p access access-core
+pnpm nx run-many -t spotlessCheck -p access access-core
+pnpm nx build access                  # zip JVM, para o Floci
+pnpm nx build access -c prod          # zip nativo (precisa de Docker)
+pnpm nx run access:deploy             # Floci (configuration padrão)
+pnpm nx run access:remove             # Floci
 ```
 
-No Floci, a HTTP API responde em `http://localhost:4566/_aws/execute-api/<apiId>/$default/example-quarkus`.
+No Floci, a HTTP API responde em `http://localhost:4566/_aws/execute-api/<apiId>/$default/<rota>`, por exemplo `/me`.
 
 ### Memória do build nativo
 
@@ -252,43 +251,43 @@ Medido numa máquina de 8 CPUs: o build nativo levou cerca de **8 min** (6 min n
 | JVM (`java21`)             | cerca de 21 a 25 s    | 3 a 4 s, resposta 200   | cerca de 20 ms        |
 | Nativo (`provided.al2023`) | não medido neste guia | 1,0 s, resposta 200     | não medido neste guia |
 
-São medidas pontuais de uma máquina, para dar ordem de grandeza.
+São medidas pontuais de uma máquina, para dar ordem de grandeza, tomadas com o serviço Quarkus de exemplo do template (uma rota sem I/O), já removido.
 
 ### Generator `service-java`
 
-`pnpm nx g ./tools/serverless:service-java <nome>` gera o serviço no mesmo formato do `example-quarkus`:
+`pnpm nx g ./tools/serverless:service-java <nome>` gera o serviço com os dois projetos Gradle e o adapter de runtime do `access`, mas sem a estrutura de pacotes da rule `services-java`:
 
 - a aplicação Quarkus (`src/`) e o núcleo em Java puro (`core/`), cada um com `project.json`, e os dois incluídos no `settings.gradle` da raiz;
 - o `build.gradle` com o adapter de runtime (`-Pruntime=lambda|container`) e um lock por runtime;
 - o `serverless.yml` com o `lambdaRuntime` por stage (`java21` no `local`, `provided.al2023` nos demais);
 - o `application.properties` com a porta `PORT`, o health em `/health`, o log em JSON e os tetos de memória do build nativo.
 
-O que o gerador **não** cria: os tipos `sqs` e `scheduled` (não há modelo Java deles no repositório), o `Dockerfile` e os targets `docker:*` (copie do `example-quarkus` quando o serviço for para container) e o `AGENTS.md` do serviço. As regras de Java, Gradle, dependências e Spotless valem para todo serviço Java e estão na rule `services-java` de `apps/services`.
+O que o gerador **não** cria: os tipos `sqs` e `scheduled` (não há modelo Java deles no repositório), o `Dockerfile` e os targets `docker:*` (hoje nenhum serviço tem imagem para servir de modelo) e o `AGENTS.md` do serviço. As regras de Java, Gradle, dependências e Spotless valem para todo serviço Java e estão na rule `services-java` de `apps/services`.
 
 Um nome que vira palavra reservada do Java no pacote (como `import` ou `new`) é recusado.
 
 ## Dia a dia
 
 ```bash
-pnpm nx test example-ts                            # testes
-pnpm nx typecheck example-ts                       # tipos (TypeScript)
-pnpm nx build example-go                           # compila o binário (Go)
-pnpm nx build example-quarkus                      # gera o zip JVM (Java)
-pnpm nx run-many -t test -p example-quarkus example-quarkus-core   # testes (Java)
+pnpm nx test backoffice-bff                        # testes
+pnpm nx typecheck <serviço-ts>                     # tipos (TypeScript)
+pnpm nx build backoffice-bff                       # compila o binário (Go)
+pnpm nx build access                               # gera o zip JVM (Java)
+pnpm nx run-many -t test -p access access-core     # testes (Java)
 
-pnpm nx run example-ts:pre-deploy                  # só valida
-pnpm nx run example-ts:invoke-local --function=handler
+pnpm nx run backoffice-bff:pre-deploy              # só valida
+pnpm nx run backoffice-bff:invoke-local --function=handler
 ```
 
 `invoke-local` executa a função na sua máquina, sem passar pelo Floci.
 
 ## Deploy no Floci
 
-Com o `infra-local` no ar:
+Com o `infra-local` no ar e, para os dois serviços de hoje, a plataforma e a camada de dados aplicadas (`pnpm nx run infra-local:local:provision`):
 
 ```bash
-pnpm nx deploy example-ts            # configuration floci (padrão)
-pnpm nx deploy example-go
+pnpm nx deploy access                # configuration floci (padrão)
+pnpm nx deploy backoffice-bff
 ```
 
 O que acontece, em ordem:
@@ -309,7 +308,7 @@ aws lambda list-functions --query 'Functions[].FunctionName'
 Para derrubar:
 
 ```bash
-pnpm nx remove example-ts
+pnpm nx remove backoffice-bff
 ```
 
 > No Go, o binário do stage `floci` usa a **arquitetura da sua máquina**, porque o Floci executa a Lambda em um container local. Nas outras configurations vale a arquitetura do `provider.architecture` (padrão `arm64`).
@@ -324,7 +323,7 @@ pnpm nx remove example-ts
 As configurations `dev`, `homolog` e `prod` existem e usam as credenciais AWS do seu ambiente:
 
 ```bash
-pnpm nx deploy example-ts -c dev
+pnpm nx deploy backoffice-bff -c dev
 ```
 
 Antes de usar, saiba o que **ainda não existe**: não há conta AWS configurada para o projeto, nem Terraform publicando os parâmetros SSM nela (o `infra/terraform` só existe para o Floci), nem pipeline de deploy. Sem os parâmetros, os serviços usam os valores padrão escritos no `serverless.yml`. Trate o deploy fora do Floci como experimental até esse trabalho existir.
@@ -340,7 +339,7 @@ Proteções do plugin:
 - Formato mínimo comum a TypeScript, Go e Quarkus: `time`, `level` em minúsculas, `message` e `requestId`, quando houver. No Quarkus a chave é renomeada por `key-overrides`, mas o nível sai em maiúsculas e o id da invocação fica em `mdc.AWSRequestId`.
 - O `requestId` vem do logger: na Lambda é o id da invocação; no container (Go), o cabeçalho `X-Request-Id` ou um id gerado.
 - Os loggers de TypeScript e Go só emitem campos de uma lista de chaves seguras (`safeKeys`); o resto sai como `[redacted]`. Para logar um campo novo, inclua a chave na lista, com a certeza de que o valor não é segredo nem dado pessoal.
-- Os templates e os exemplos declaram `provider.logRetentionInDays`: 7 dias por padrão e 30 em `prod` (`custom.logRetentionInDays`). Sem isso o grupo de logs da função nunca expira.
+- Os templates e os serviços declaram `provider.logRetentionInDays`: 7 dias por padrão e 30 em `prod` (`custom.logRetentionInDays`). Sem isso o grupo de logs da função nunca expira.
 
 ## Parâmetros SSM
 
@@ -350,19 +349,19 @@ Todo parâmetro segue a convenção de **três segmentos** depois da região:
 /playground/<stage>/<região>/<domínio>/<recurso>/<atributo>
 ```
 
-Para a configuração própria de um serviço, o `<domínio>` é o nome do serviço, o `<recurso>` é `config` e o `<atributo>` é o nome da chave. Os templates dos generators e os exemplos já seguem essa forma: o serviço lê com um valor padrão no próprio `serverless.yml`.
+Para a configuração própria de um serviço, o `<domínio>` é o nome do serviço, o `<recurso>` é `config` e o `<atributo>` é o nome da chave. Os templates dos generators e os serviços já seguem essa forma: o serviço lê com um valor padrão no próprio `serverless.yml`.
 
 ```yaml
 provider:
   environment:
-    LOG_LEVEL: ${ssm:/playground/${sls:stage}/${aws:region}/example-ts/config/log-level, 'info'}
+    LOG_LEVEL: ${ssm:/playground/${sls:stage}/${aws:region}/backoffice-bff/config/log-level, 'info'}
 ```
 
 No Floci, para trocar o valor:
 
 ```bash
 aws ssm put-parameter \
-  --name /playground/local/us-east-1/example-ts/config/log-level \
+  --name /playground/local/us-east-1/backoffice-bff/config/log-level \
   --type String --value debug --overwrite
 ```
 

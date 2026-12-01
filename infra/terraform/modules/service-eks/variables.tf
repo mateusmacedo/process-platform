@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Nome do serviço (por exemplo example-go); vira o namespace, o deployment e o service."
+  description = "Nome do serviço (por exemplo backoffice-bff); vira o namespace, o deployment e o service."
   type        = string
 
   validation {

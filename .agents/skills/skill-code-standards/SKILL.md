@@ -28,7 +28,7 @@ Regra de ouro quando houver divergência: **siga o arquivo e o projeto vizinhos*
 Exemplos reais:
 
 ```ts
-// apps/services/example-ts/src/entrypoints/lambda.ts (nodenext: sufixo .js)
+// tools/serverless/src/generators/service-ts/files/http/src/entrypoints/lambda.ts__tmpl__ (nodenext: sufixo .js)
 import { sayHello } from '../core/hello.js';
 ```
 
@@ -97,7 +97,7 @@ O generator aceita `--domain` (gera `scope:<domain>`) e `--tags` para as extras.
 ## Testes
 
 - Descreva o **comportamento**, em PT-BR: `it('traduz o evento do HTTP API em resposta JSON', ...)`.
-- Núcleo: teste direto, sem mock de runtime (`hello.spec.ts`). Entrypoint: monte o evento mínimo e confira a tradução (`{ rawPath: '/example-ts' } as APIGatewayProxyEventV2`, como o `lambda.spec.ts`).
+- Núcleo: teste direto, sem mock de runtime (`hello.spec.ts`). Entrypoint: monte o evento mínimo e confira a tradução (`{ rawPath: '/<serviço>' } as APIGatewayProxyEventV2`, como o `lambda.spec.ts` do template `service-ts`).
 - **Vitest**, nunca Jest: `vi.fn`, `vi.spyOn`. Cobertura só quando pedida (`VITEST_COVERAGE=1` ou `--coverage`; o `pnpm check:full` já a liga).
 - Rode pelo Nx: `pnpm nx test <projeto>`, nunca o `vitest` direto.
 

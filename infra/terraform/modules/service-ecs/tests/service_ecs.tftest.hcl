@@ -10,13 +10,13 @@ mock_provider "aws" {
 }
 
 variables {
-  name               = "example-go"
+  name               = "backoffice-bff"
   cluster_arn        = "arn:aws:ecs:us-east-1:111122223333:cluster/playground-local"
   vpc_id             = "vpc-123"
   subnet_ids         = ["subnet-1", "subnet-2"]
   security_group_ids = ["sg-1"]
-  image              = "111122223333.dkr.ecr.us-east-1.amazonaws.com/playground-example-go:sha-abc1234"
-  ecr_repository_arn = "arn:aws:ecr:us-east-1:111122223333:repository/playground-example-go"
+  image              = "111122223333.dkr.ecr.us-east-1.amazonaws.com/playground-backoffice-bff:sha-abc1234"
+  ecr_repository_arn = "arn:aws:ecr:us-east-1:111122223333:repository/playground-backoffice-bff"
 }
 
 run "fargate_with_logs" {
@@ -33,7 +33,7 @@ run "fargate_with_logs" {
   }
 
   assert {
-    condition     = aws_cloudwatch_log_group.this.name == "/ecs/example-go"
+    condition     = aws_cloudwatch_log_group.this.name == "/ecs/backoffice-bff"
     error_message = "O log group é /ecs/<serviço>."
   }
 

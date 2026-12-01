@@ -21,7 +21,7 @@ Nos `tsconfig.app.json` e `tsconfig.spec.json` do serviço Nest, junto do que o 
 
 ## Vitest
 
-O serviço segue o `vitest.config.mts` do `example-ts` (`environment: 'node'`, `include: ['src/**/*.{test,spec}.ts']`). No Vite 8 o transformador (Oxc) já lê `experimentalDecorators` e `emitDecoratorMetadata` do `tsconfig`: **nenhum plugin foi necessário** (verificado, com os testes do módulo e da ponte Lambda passando).
+O serviço segue o `vitest.config.mts` que o gerador `service-ts` cria (`environment: 'node'`, `include: ['src/**/*.{test,spec}.ts']`). No Vite 8 o transformador (Oxc) já lê `experimentalDecorators` e `emitDecoratorMetadata` do `tsconfig`: **nenhum plugin foi necessário** (verificado, com os testes do módulo e da ponte Lambda passando).
 
 A receita oficial do Nest para Vitest usa `unplugin-swc`. Só adote se aparecer um caso que o Oxc não cubra; o resultado nos testes foi igual nos dois (verificado com `unplugin-swc` 2.0.0):
 
@@ -92,7 +92,7 @@ O Nest registra o erro inesperado no log (stack incluída) durante esse teste: �
 
 ### Teste da ponte Lambda
 
-Chame o `handler` com um evento mínimo do HTTP API, como o `lambda.spec.ts` do `example-ts`. O bootstrap é cacheado, então o app é compartilhado entre os testes do arquivo.
+Chame o `handler` com um evento mínimo do HTTP API, como o `lambda.spec.ts` do template do `service-ts`. O bootstrap é cacheado, então o app é compartilhado entre os testes do arquivo.
 
 ```ts
 const eventFor = (path: string): APIGatewayProxyEventV2 =>

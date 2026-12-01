@@ -6,7 +6,7 @@ description: >-
 
 # Padrões de arquitetura
 
-> **Status misto.** O **núcleo puro** e o **entrypoint Lambda** existem em `apps/services/example-ts` e `example-go`. Os **adapters de runtime** (`main-http` e `main-lambda`), as **camadas L0 a L6**, o **Terraform** e o `contract:check` são **roadmap** (ADR 0008 e 0009, com PoC pendente): trate-os como padrão a seguir e não escreva código que suponha que existem. Este documento resume as decisões e aponta para os ADRs; não os copia.
+> **Status misto.** O **núcleo puro** e o **entrypoint Lambda** existem no `apps/services/backoffice-bff` (Go) e no `access` (Java), e o template HTTP do gerador `service-ts` (`tools/serverless/src/generators/service-ts/files/http`) é o modelo em TypeScript, que ainda não tem serviço. Os **adapters de runtime** (`main-http` e `main-lambda`), as **camadas L0 a L6**, o **Terraform** e o `contract:check` são **roadmap** (ADR 0008 e 0009, com PoC pendente): trate-os como padrão a seguir e não escreva código que suponha que existem. Este documento resume as decisões e aponta para os ADRs; não os copia.
 
 ## Quando usar
 
@@ -36,7 +36,7 @@ description: >-
 | Núcleo | `src/core/` | `internal/core/` | Existe |
 | Entrypoint Lambda | `src/entrypoints/lambda.ts` | `cmd/<svc>/main.go` com `lambda.Start` | Existe |
 | Entrypoint de container | `main-http` (arquivo em `src/entrypoints/`) | `serve` em `cmd/<svc>/runtime.go` | Go existe no exemplo; TS é roadmap |
-| Adapters de saída | `src/adapters/` | `internal/adapters/` | Padrão a seguir (os exemplos não têm I/O) |
+| Adapters de saída | `src/adapters/` | `internal/adapters/` | Padrão a seguir (o `backoffice-bff` põe os adapters em pacotes próprios de `internal/`, como `internal/oidc`) |
 
 Os nomes das pastas de adapters não estão fixados em ADR: escolha um e mantenha igual em todos os serviços.
 
@@ -48,7 +48,7 @@ Os nomes das pastas de adapters não estão fixados em ADR: escolha um e mantenh
 | Adapters | o núcleo (para implementar as portas) | `entrypoints/` |
 | Entrypoints | núcleo e adapters (é a raiz de composição) | nada é proibido, mas não contêm regra de negócio |
 
-O `src/core` do `example-ts` não importa nem os tipos de `aws-lambda`; o `internal/core` do `example-go` só importa a biblioteca padrão. A fiscalização automática dessa regra é um padrão a seguir (veja a seção de fitness functions da skill `skill-evolutionary-architecture`). No Go o ciclo de import é erro de compilação; no TypeScript o Biome já trata `noImportCycles` como erro.
+O `src/core` do template `service-ts` não importa nem os tipos de `aws-lambda`; o `internal/core` do `backoffice-bff` só importa a biblioteca padrão. A fiscalização automática dessa regra é um padrão a seguir (veja a seção de fitness functions da skill `skill-evolutionary-architecture`). No Go o ciclo de import é erro de compilação; no TypeScript o Biome já trata `noImportCycles` como erro.
 
 ## Entrypoints nativos por runtime (ADR 0008)
 
@@ -58,9 +58,9 @@ O mesmo serviço vai para Lambda, ECS, EKS ou EC2 por **opção de deploy**. Cad
 | ----- | ------------------------ |
 | Node | `@fastify/aws-lambda`; no Nest, `@codegenie/serverless-express` |
 | Go | `aws-lambda-go-api-proxy` (`httpadapter.NewV2`) |
-| Quarkus | `quarkus-amazon-lambda-http`, escolhido no build (`-Pruntime=lambda\|container`; veja `apps/services/example-quarkus`) |
+| Quarkus | `quarkus-amazon-lambda-http`, escolhido no build (`-Pruntime=lambda\|container`; veja `apps/services/access`) |
 
-O `example-go` é a referência mais próxima: o mesmo `router` atende os dois modos, e o `main` escolhe pela presença de `AWS_LAMBDA_RUNTIME_API`:
+O `backoffice-bff` é a referência mais próxima: o mesmo `router` atende os dois modos, e o `main` escolhe pela presença de `AWS_LAMBDA_RUNTIME_API` (resumido; o real monta o router com a configuração e falha cedo se ela faltar):
 
 ```go
 func main() {
@@ -73,7 +73,7 @@ func main() {
 }
 ```
 
-Em TypeScript, o `lambda.ts` do `example-ts` recebe o evento do HTTP API e chama o núcleo diretamente, sem framework HTTP. Para Node em container, o ADR não fixa como a imagem escolhe o modo; confirme na PoC antes de afirmar.
+Em TypeScript, o `lambda.ts` do template `service-ts` recebe o evento do HTTP API e chama o núcleo diretamente, sem framework HTTP. Para Node em container, o ADR não fixa como a imagem escolhe o modo; confirme na PoC antes de afirmar.
 
 ### Contrato de execução de container
 
@@ -107,7 +107,7 @@ export const loadConfig = () => ({
 });
 ```
 
-`process.env` só aparece no entrypoint. No `example-ts`, `LOG_LEVEL` chega pelo `serverless.yml` (`environment`, lendo o SSM) e não é lido pelo núcleo.
+`process.env` só aparece no entrypoint. Nos serviços (e no template `service-ts`), `LOG_LEVEL` chega pelo `serverless.yml` (`environment`, lendo o SSM) e não é lido pelo núcleo.
 
 ## Camadas L0 a L6 e dono único (ADR 0009 e 0004)
 
@@ -143,7 +143,7 @@ Um lado **nunca** lê o state do outro. O caminho é `/playground/<stage>/<regi�
 
 ```yaml
 environment:
-  LOG_LEVEL: ${ssm:/playground/${sls:stage}/${aws:region}/example-ts/log-level, 'info'}
+  LOG_LEVEL: ${ssm:/playground/${sls:stage}/${aws:region}/access/config/log-level, 'info'}
 ```
 
 O `contract:check`, que falharia quando um `${ssm:...}` não existe no catálogo, é roadmap.
@@ -187,5 +187,5 @@ A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-impla
 
 - `docs/adr/0008-adapters-de-runtime.md`, `docs/adr/0004-serverless-e-terraform.md` e `docs/adr/0009-camadas-e-ordem-de-implantacao.md`.
 - `docs/architecture/overview.md`, `docs/guides/servico-serverless.md` e `docs/guides/ordem-de-implantacao.md`.
-- Referências de código: `apps/services/example-ts` (`src/core`, `src/entrypoints`) e `apps/services/example-go` (`internal/core`, `cmd/example-go`).
+- Referências de código: `apps/services/backoffice-bff` (`internal/core`, `cmd/backoffice-bff`), `apps/services/access` (`core/` e `src/`) e o template HTTP do `service-ts` (`src/core`, `src/entrypoints`).
 - Skills `skill-evolutionary-architecture`, `skill-ddd` e `skill-nestjs-patterns`.

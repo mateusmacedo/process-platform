@@ -166,7 +166,7 @@ func (w *Worker) process(ctx context.Context, m types.Message) {
 ```
 
 - **Long polling:** `WaitTimeSeconds` vai de 0 a 20; use 20 para poucas chamadas vazias. O cancelamento do `ctx` interrompe a chamada em andamento, então o `SIGTERM` não espera os 20 s. Não coloque um timeout de contexto menor que o `WaitTimeSeconds` em volta do `ReceiveMessage`.
-- **Shutdown:** `main` cria o `ctx` com `signal.NotifyContext` (`SIGTERM` e `os.Interrupt`), como o `serve` do `example-go`, e chama `Run`. O período de graça do orquestrador precisa ser maior que `processTimeout`, senão o processo recebe `SIGKILL` com mensagens em voo (elas voltam à fila, pela garantia de pelo menos uma vez).
+- **Shutdown:** `main` cria o `ctx` com `signal.NotifyContext` (`SIGTERM` e `os.Interrupt`), como o `serve` do `backoffice-bff`, e chama `Run`. O período de graça do orquestrador precisa ser maior que `processTimeout`, senão o processo recebe `SIGKILL` com mensagens em voo (elas voltam à fila, pela garantia de pelo menos uma vez).
 - **Visibility timeout:** maior que o `processTimeout`. Para tarefa longa, estenda com `ChangeMessageVisibility` (o teto é 12 horas) em vez de aumentar o padrão da fila.
 - **Backoff por mensagem:** peça `MessageSystemAttributeNames: [ApproximateReceiveCount]` no `ReceiveMessage` e, na falha, chame `ChangeMessageVisibility` com um prazo crescente (`min(2^n * base, teto)`). Na Lambda, o intervalo entre tentativas é o visibility timeout da fila.
 - Apague em lote (`DeleteMessageBatch`, até 10 por chamada) só se a chamada individual virar gargalo; `DeleteMessageBatch` reporta falhas por item na resposta, e não no erro.

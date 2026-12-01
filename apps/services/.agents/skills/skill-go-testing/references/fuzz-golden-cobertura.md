@@ -30,7 +30,7 @@ Commite o arquivo que o fuzz gera em `testdata/fuzz/<Fuzz>/` quando achar uma fa
 O target já imprime `coverage: X% of statements` por pacote. O repositório **não impõe limite** em Go. Para ver linhas descobertas, e contar também o que o teste do `cmd/` exercita no núcleo:
 
 ```bash
-cd apps/services/example-go
+cd apps/services/backoffice-bff
 go test -coverpkg=./... -coverprofile=cov.out ./...
 go tool cover -func=cov.out        # por função
 go tool cover -html=cov.out        # navegador

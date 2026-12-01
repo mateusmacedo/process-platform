@@ -5,7 +5,7 @@ public_subnets = {
   us-east-1b = "10.20.1.0/24"
 }
 
-container_services = ["example-go", "example-quarkus"]
+container_services = []
 
 # Estágio 3 (EKS): TF_VAR_enable_eks=true no apply da plataforma.
 enable_eks = false

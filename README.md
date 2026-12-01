@@ -14,16 +14,16 @@ Monorepo [Nx](https://nx.dev) para um painel administrativo em Next.js e serviç
 
 ## Visão geral
 
-| Parte                                                                                     | Pasta                  | Situação                                                                                        |
-| ----------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
-| Painel administrativo                                                                     | `apps/backoffice`      | **Existe.** Next.js 16 com o shell do CoreUI Free 5.x: quadro de tarefas e editor de processos. |
-| E2E do painel                                                                             | `apps/backoffice-e2e`  | **Existe.** Playwright, contra o mock da API.                                                   |
-| Contrato e mock da API do painel                                                          | `apps/backoffice-mock` | **Existe.** OpenAPI 3.1 e Mockoon CLI em container. Só HTTP: não emula AWS.                     |
-| Ambiente AWS local                                                                        | `infra/local`          | **Existe.** Floci, o único ambiente AWS virtualizado.                                           |
-| Plugin Nx de Serverless                                                                   | `tools/serverless`     | **Existe.** Targets, executors e generators para o Serverless Framework v4.                     |
-| Serviços de exemplo                                                                       | `apps/services`        | **Existe.** `example-ts`, `example-go` e `example-quarkus` (Java 21 com Quarkus e Gradle).      |
-| Terraform do ambiente local                                                               | `infra/terraform`      | **Existe.** 8 módulos e 2 envs (plataforma e serviços), provados no Floci.                      |
-| NestJS, Angular, Go via `@nx-go/nx-go`, imagem de container do TypeScript e deploy na AWS | —                      | **Roadmap.** Ainda não existem.                                                                 |
+| Parte                                                                                     | Pasta                  | Situação                                                                                                            |
+| ----------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Painel administrativo                                                                     | `apps/backoffice`      | **Existe.** Next.js 16 com o shell do CoreUI Free 5.x: quadro de tarefas e editor de processos.                     |
+| E2E do painel                                                                             | `apps/backoffice-e2e`  | **Existe.** Playwright, contra o mock da API.                                                                       |
+| Contrato e mock da API do painel                                                          | `apps/backoffice-mock` | **Existe.** OpenAPI 3.1 e Mockoon CLI em container. Só HTTP: não emula AWS.                                         |
+| Ambiente AWS local                                                                        | `infra/local`          | **Existe.** Floci, o único ambiente AWS virtualizado.                                                               |
+| Plugin Nx de Serverless                                                                   | `tools/serverless`     | **Existe.** Targets, executors e generators para o Serverless Framework v4.                                         |
+| Serviços                                                                                  | `apps/services`        | **Existe.** `backoffice-bff` (Go, o BFF do painel) e `access` (Java 21 com Quarkus e Gradle, a API de autorização). |
+| Terraform do ambiente local                                                               | `infra/terraform`      | **Existe.** 8 módulos e 2 envs (plataforma e serviços), provados no Floci.                                          |
+| NestJS, Angular, Go via `@nx-go/nx-go`, imagem de container do TypeScript e deploy na AWS | —                      | **Roadmap.** Ainda não existem.                                                                                     |
 
 A visão completa, com diagramas, está em [`docs/architecture/overview.md`](./docs/architecture/overview.md).
 
@@ -33,7 +33,7 @@ A visão completa, com diagramas, está em [`docs/architecture/overview.md`](./d
 - **Backend serverless por preferência**, com **adapters de runtime**: o mesmo código-fonte vai para Lambda, ECS, EKS ou EC2 por opção de deploy ([ADR 0008](./docs/adr/0008-adapters-de-runtime.md)). O modelo é incremental: começa com poucos backends em EC2 e Lambdas, passa para ECS e depois para EKS.
 - **Infraestrutura compartilhada** entre os manifestos Serverless (funções e eventos) e o Terraform (plataforma, dados e backends em container), com **um dono por recurso** e referência cruzada só pelo SSM ([ADR 0004](./docs/adr/0004-serverless-e-terraform.md) e [ADR 0009](./docs/adr/0009-camadas-e-ordem-de-implantacao.md)).
 
-Hoje existem o Floci, o plugin Nx de Serverless, as Lambdas de exemplo, cujos templates já separam o núcleo do entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), as imagens de container do `example-go` e do `example-quarkus` e o Terraform do ambiente local (L1 e L4), provado no Floci com `pnpm nx run infra-local:local:provision`. As demais camadas, a imagem do TypeScript e o deploy na AWS estão **a implementar**.
+Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o núcleo do entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), os serviços `backoffice-bff` e `access` e o Terraform do ambiente local, provado no Floci com `pnpm nx run infra-local:local:provision`. As imagens de container e os três estágios de L4 foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas, a imagem do TypeScript e o deploy na AWS estão **a implementar**.
 
 ## Stack
 
@@ -83,7 +83,7 @@ Sem configuração, o painel guarda quadros e processos no navegador. Para ele f
 │   ├── backoffice/          painel Next.js + CoreUI
 │   ├── backoffice-e2e/      testes de ponta a ponta (Playwright)
 │   ├── backoffice-mock/     contrato OpenAPI e mock da API do painel (Mockoon, projeto Nx `backoffice-mock`)
-│   └── services/            serviços serverless de exemplo (TypeScript, Go e Java)
+│   └── services/            serviços serverless (backoffice-bff em Go e access em Java)
 ├── infra/
 │   ├── local/               Floci: ambiente AWS local (projeto Nx `infra-local`)
 │   └── terraform/           Terraform do ambiente local: módulos e envs `platform` e `services`
@@ -134,11 +134,11 @@ pnpm e2e:full       # e2e em todos os browsers
 ### Serviços Java (Gradle)
 
 ```bash
-pnpm nx test example-quarkus                 # testes (task do Gradle, via @nx/gradle)
-pnpm nx spotlessCheck example-quarkus        # formatação do Java (corrige com spotlessApply)
-pnpm nx build example-quarkus                # zip JVM, para o Floci
-pnpm nx build example-quarkus -c prod        # zip nativo (precisa de Docker; leva cerca de 8 min)
-./gradlew :example-quarkus:test              # o equivalente do test, direto no Gradle
+pnpm nx test access                          # testes (task do Gradle, via @nx/gradle)
+pnpm nx spotlessCheck access                 # formatação do Java (corrige com spotlessApply)
+pnpm nx build access                         # zip JVM, para o Floci
+pnpm nx build access -c prod                 # zip nativo (precisa de Docker; leva cerca de 8 min)
+./gradlew :access:test                       # o equivalente do test, direto no Gradle
 ./gradlew --stop                             # para o daemon do Gradle depois de um build nativo
 ```
 
@@ -203,7 +203,7 @@ O `.github/workflows/ci.yml` roda em pull requests e em push na `main`, cancela 
 
 O `.github/workflows/release.yml` é o nível completo e o único que versiona e publica. Dispara **só manualmente** (`workflow_dispatch`, com a opção `dry-run`), valida **todos** os projetos (coverage nos testes e e2e em Chromium, Firefox e WebKit, com o mock da API do painel no ar) e, se tudo passar, roda o `nx release`: versão pelos Conventional Commits, changelog por projeto, tag `{projeto}@{versão}`, GitHub Release por projeto e, quando houver libs npm (GitHub Packages) ou imagens (GHCR), a publicação. Hoje só os serviços serverless entram no release e nenhum grupo publica em registry. O release de verdade só roda a partir da `main`; o `dry-run` vale em qualquer branch e não altera nada. Detalhes no [guia de release](./docs/guides/release.md) e no [ADR 0010](./docs/adr/0010-versionamento-e-publicacao-no-github.md).
 
-Todos usam a action local `.github/actions/setup` (pnpm, Node 24 e `pnpm install --frozen-lockfile`). Os jobs que chamam o `nx` pedem também o JDK 21 (`java-version`, Temurin com cache do Gradle), porque o `@nx/gradle` roda o `./gradlew` para montar o grafo; os jobs `format` e `actionlint` não instalam Java. O `format` e o `checks` também instalam o Go da versão do `apps/services/example-go/go.mod` (`go-version-file`, `actions/setup-go` com cache de `**/go.sum`). O `spotlessCheck` do Java fica **só no nível completo** (`release.yml` e `pnpm check:full`); no PR, o `build` do `example-quarkus-core` já roda o `check` do Gradle, que inclui o Spotless e os testes. O Renovate agrupa `nx`, `github-actions`, `quarkus`, `gradle-wrapper` e `aws-lambda-go`, e roda `go mod tidy` depois de atualizar um módulo Go.
+Todos usam a action local `.github/actions/setup` (pnpm, Node 24 e `pnpm install --frozen-lockfile`). Os jobs que chamam o `nx` pedem também o JDK 21 (`java-version`, Temurin com cache do Gradle), porque o `@nx/gradle` roda o `./gradlew` para montar o grafo; os jobs `format` e `actionlint` não instalam Java. O `format` e o `checks` também instalam o Go da versão do `apps/services/backoffice-bff/go.mod` (`go-version-file`, `actions/setup-go` com cache de `**/go.sum`). O `spotlessCheck` do Java fica **só no nível completo** (`release.yml` e `pnpm check:full`); no PR, o `build` do `access-core` já roda o `check` do Gradle, que inclui o Spotless e os testes. O Renovate agrupa `nx`, `github-actions`, `quarkus`, `gradle-wrapper` e `aws-lambda-go`, e roda `go mod tidy` depois de atualizar um módulo Go.
 
 As actions são **fixadas por SHA**, e o workflow `actionlint` (em PRs que mudam `.github/**`, `renovate.json` ou `tools/lint-actions.sh`) verifica a sintaxe, a política de pinning e o `renovate.json`. O Renovate mantém as dependências e as SHAs em dia; as atualizações do Nx saem agrupadas e sem automerge, porque exigem `pnpm nx migrate`.
 

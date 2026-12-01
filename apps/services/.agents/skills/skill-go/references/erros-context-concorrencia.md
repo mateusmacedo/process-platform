@@ -1,6 +1,6 @@
 # Erros, context e concorrência em Go
 
-Complemento do [`SKILL.md`](../SKILL.md). Os exemplos seguem o estilo do `apps/services/example-go`.
+Complemento do [`SKILL.md`](../SKILL.md). Os exemplos seguem o estilo do `apps/services/backoffice-bff`.
 
 ## Erros
 

@@ -10,13 +10,13 @@ mock_provider "aws" {
 }
 
 variables {
-  name               = "example-go"
+  name               = "backoffice-bff"
   vpc_id             = "vpc-123"
   subnet_ids         = ["subnet-1", "subnet-2"]
   security_group_ids = ["sg-1"]
   ami_id             = "ami-alpine"
-  image              = "000000000000.dkr.ecr.us-east-1.localhost:4566/playground-example-go:sha-abc1234"
-  ecr_repository_arn = "arn:aws:ecr:us-east-1:000000000000:repository/playground-example-go"
+  image              = "000000000000.dkr.ecr.us-east-1.localhost:4566/playground-backoffice-bff:sha-abc1234"
+  ecr_repository_arn = "arn:aws:ecr:us-east-1:000000000000:repository/playground-backoffice-bff"
   registry_alias     = "floci"
 }
 

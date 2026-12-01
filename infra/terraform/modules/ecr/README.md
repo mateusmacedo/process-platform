@@ -6,7 +6,7 @@ Repositórios ECR da plataforma (L1), um por serviço de container, com scan no 
 module "ecr" {
   source = "../../../modules/ecr"
 
-  repositories = ["playground-example-go", "playground-example-quarkus"]
+  repositories = ["playground-backoffice-bff", "playground-access"]
   force_delete = true
 }
 ```

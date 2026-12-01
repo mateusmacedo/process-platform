@@ -43,7 +43,7 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
         with:
-          go-version-file: apps/services/example-go/go.mod
+          go-version-file: apps/services/backoffice-bff/go.mod
 
       - name: Biome (completo)
         run: pnpm exec biome ci .
@@ -70,7 +70,7 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
         with:
-          go-version-file: apps/services/example-go/go.mod
+          go-version-file: apps/services/backoffice-bff/go.mod
           java-version: '21'
           terraform: 'true'
 
@@ -175,7 +175,7 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
         with:
-          go-version-file: apps/services/example-go/go.mod
+          go-version-file: apps/services/backoffice-bff/go.mod
           java-version: '21'
           registry-url: https://npm.pkg.github.com
           scope: '@mateusmacedo'

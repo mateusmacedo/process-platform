@@ -109,13 +109,7 @@
     "apply": {
       "executor": "nx:run-commands",
       "cache": false,
-      "dependsOn": [
-        "init",
-        {
-          "projects": ["example-go", "example-quarkus"],
-          "target": "docker:push-floci"
-        }
-      ],
+      "dependsOn": ["init"],
       "options": {
         "cwd": "{projectRoot}",
         "env": {

@@ -12,7 +12,7 @@ description: >-
 
 Convenções gerais do repositório estão em [`AGENTS.md`](../../../../../AGENTS.md); aqui fica só o que é específico de Go.
 
-> **Status.** Existem `apps/services/example-go` e o generator `service-go` do plugin `tools/serverless`. O deploy é só no Floci. **Roadmap, ainda não existe:** `@nx-go/nx-go`, o destino em container (ECS, EKS, EC2) e o adapter `main-http` do [ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md). O `cmd/<svc>` atual já traz a decisão Lambda ou servidor HTTP, mas o container não foi implantado nem testado.
+> **Status.** Existem `apps/services/backoffice-bff` e o generator `service-go` do plugin `tools/serverless`. O deploy é só no Floci. **Roadmap, ainda não existe:** `@nx-go/nx-go`, o destino em container (ECS, EKS, EC2) e o adapter `main-http` do [ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md). O `cmd/<svc>` atual já traz a decisão Lambda ou servidor HTTP, mas o container não foi implantado nem testado.
 
 ## Como o Go entra no Nx
 
@@ -26,9 +26,9 @@ O Go é gerenciado pelo plugin local `tools/serverless`, que lê `custom.nxServe
 | `package`, `deploy`, `remove`, `invoke-local` | `serverless` v4; deploy no Floci por padrão |
 
 ```bash
-pnpm nx test example-go
-pnpm nx build example-go            # arquitetura do host, para o Floci
-pnpm nx show project example-go --json   # confira os targets antes de supor outros
+pnpm nx test backoffice-bff
+pnpm nx build backoffice-bff            # arquitetura do host, para o Floci
+pnpm nx show project backoffice-bff --json   # confira os targets antes de supor outros
 ```
 
 O target Nx `lint` do serviço Go roda `tools/go-fmt-check.sh` (`gofmt -l`) e `go vet ./...`, com cache, e entra no `nx affected`; o Biome não formata `.go`. Antes de dar a tarefa por concluída, rode `pnpm nx lint <serviço>`. Serviço novo nasce de `pnpm nx g ./tools/serverless:service-go <nome> --type=http|sqs|scheduled` (use `--dry-run` antes); detalhes no [guia](../../../../../docs/guides/servico-serverless.md).
@@ -64,7 +64,7 @@ type HelloResponse struct {
 }
 
 func SayHello(path string) HelloResponse {
-	return HelloResponse{Message: "Olá de example-go", Path: path}
+	return HelloResponse{Message: "Olá de meu-servico", Path: path}
 }
 ```
 
@@ -97,7 +97,7 @@ func runningOnLambda() bool {
 | Item | Regra |
 | --- | --- |
 | Porta | variável `PORT`, padrão `8080` |
-| Health | `GET /health` (contrato do ADR 0008); o `example-go` e os templates ainda expõem `/healthz`, alinhe ao contrato ao mexer no router |
+| Health | `GET /health` (contrato do ADR 0008); o `backoffice-bff` e os templates já o expõem |
 | Logs | JSON no stdout, via `slog` |
 | Encerramento | shutdown gracioso no `SIGTERM`, drenando requisições em voo |
 | Estado | stateless; nada em disco local nem em memória que precise sobreviver |
@@ -105,7 +105,7 @@ func runningOnLambda() bool {
 
 ### Logs e configuração
 
-O `example-go` chama `slog.Info` sem configurar handler, e o handler padrão do `slog` escreve texto, não JSON. Padrão a seguir no `main` antes de qualquer log:
+O handler padrão do `slog` escreve texto, não JSON: configure o logger no `main` antes de qualquer log, como o `setupLogger` do `backoffice-bff`. Na forma mínima:
 
 ```go
 func newLogger() *slog.Logger {
@@ -133,7 +133,7 @@ Leia a configuração **uma vez**, no `main`, valide e falhe no boot (`os.Exit(1
 | Concorrência | toda goroutine tem dono, `ctx` para cancelar e ponto de término; `errgroup` para paralelismo com erro; `go test -race` é o padrão do target |
 | Tipos | `any` em vez de `interface{}`; generics só para coleção ou utilitário genuinamente polimórfico; sem getter e setter triviais |
 | Variável de laço | por iteração desde o Go 1.22: não precisa de `tt := tt` |
-| Comentários | godoc começa pelo nome; no código, explique o porquê com `WHY:` ou `NOTE:`, em PT-BR como o `example-go` |
+| Comentários | godoc começa pelo nome; no código, explique o porquê com `WHY:` ou `NOTE:`, em PT-BR como o `backoffice-bff` |
 
 Receitas de erro (sentinela, tipo, mapeamento para HTTP), `context`, `errgroup` e `defer` estão em [`references/erros-context-concorrencia.md`](references/erros-context-concorrencia.md). Interfaces, receivers, embedding e generics, em [`references/interfaces-e-tipos.md`](references/interfaces-e-tipos.md).
 
@@ -158,4 +158,4 @@ Receitas de erro (sentinela, tipo, mapeamento para HTTP), `context`, `errgroup` 
 - [ ] Erros embrulhados com `%w`; `ctx` como primeiro parâmetro em todo I/O.
 - [ ] `serverless.yml` com `custom.nxServerless`; parâmetros no caminho SSM canônico.
 
-Veja também: [`docs/adr/0008-adapters-de-runtime.md`](../../../../../docs/adr/0008-adapters-de-runtime.md), [`docs/adr/0004-serverless-e-terraform.md`](../../../../../docs/adr/0004-serverless-e-terraform.md), [`docs/guides/servico-serverless.md`](../../../../../docs/guides/servico-serverless.md) e `apps/services/example-go`.
+Veja também: [`docs/adr/0008-adapters-de-runtime.md`](../../../../../docs/adr/0008-adapters-de-runtime.md), [`docs/adr/0004-serverless-e-terraform.md`](../../../../../docs/adr/0004-serverless-e-terraform.md), [`docs/guides/servico-serverless.md`](../../../../../docs/guides/servico-serverless.md) e `apps/services/backoffice-bff`.

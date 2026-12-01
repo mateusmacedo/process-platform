@@ -23,19 +23,19 @@ pnpm e2e:full       # e2e em Chromium, Firefox e WebKit
 
 ## Os limites e onde moram
 
-| Limite                               | Valor padrão                       | Onde está                                                                                                      | Como sobrescrever                                             |
-| ------------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Tarefas do Nx em paralelo            | `3`                                | `"parallel": 3` no `nx.json`                                                                                   | `NX_PARALLEL=N` ou `--parallel=N`                             |
-| Tarefas em paralelo no `pre-push`    | `2`                                | `lefthook.yml` (`--parallel=2`)                                                                                | Edite o `lefthook.yml` (e o script `check` do `package.json`) |
-| Workers do Vitest                    | `2`                                | `maxWorkers: 2` em `apps/backoffice/vitest.config.mts`                                                         | `VITEST_MAX_WORKERS=N`                                        |
-| Workers do Playwright                | `2` no CI, `50%` dos núcleos local | `workers` em `apps/backoffice-e2e/playwright.config.mts`                                                       | Edite o `playwright.config.mts`                               |
-| Heap do Node no CI                   | `--max-old-space-size=3072`        | `env.NODE_OPTIONS` em `ci.yml` e `release.yml`                                                                 | Edite os workflows                                            |
-| Daemon do Nx no CI                   | desligado (`NX_DAEMON=false`)      | `env` em `ci.yml` e `release.yml`                                                                              | Edite os workflows                                            |
-| Workers do Gradle                    | `2`                                | `org.gradle.workers.max` em `gradle.properties`                                                                | `-Dorg.gradle.workers.max=N` ou edite o arquivo               |
-| Heap do daemon do Gradle             | `-Xmx1536m`                        | `org.gradle.jvmargs` em `gradle.properties`                                                                    | Edite o arquivo                                               |
-| Ociosidade do daemon do Gradle       | 15 min (`900000` ms)               | `org.gradle.daemon.idletimeout` em `gradle.properties`                                                         | Edite o arquivo; `./gradlew --stop` para na hora              |
-| Heap do `native-image`               | `2g`                               | `quarkus.native.native-image-xmx` em `apps/services/example-quarkus/src/main/resources/application.properties` | Edite o arquivo                                               |
-| Memória do container do build nativo | `--memory=3g`                      | `quarkus.native.container-runtime-options` no mesmo arquivo                                                    | Edite o arquivo                                               |
+| Limite                               | Valor padrão                       | Onde está                                                                                                                | Como sobrescrever                                             |
+| ------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Tarefas do Nx em paralelo            | `3`                                | `"parallel": 3` no `nx.json`                                                                                             | `NX_PARALLEL=N` ou `--parallel=N`                             |
+| Tarefas em paralelo no `pre-push`    | `2`                                | `lefthook.yml` (`--parallel=2`)                                                                                          | Edite o `lefthook.yml` (e o script `check` do `package.json`) |
+| Workers do Vitest                    | `2`                                | `maxWorkers: 2` em `apps/backoffice/vitest.config.mts`                                                                   | `VITEST_MAX_WORKERS=N`                                        |
+| Workers do Playwright                | `2` no CI, `50%` dos núcleos local | `workers` em `apps/backoffice-e2e/playwright.config.mts`                                                                 | Edite o `playwright.config.mts`                               |
+| Heap do Node no CI                   | `--max-old-space-size=3072`        | `env.NODE_OPTIONS` em `ci.yml` e `release.yml`                                                                           | Edite os workflows                                            |
+| Daemon do Nx no CI                   | desligado (`NX_DAEMON=false`)      | `env` em `ci.yml` e `release.yml`                                                                                        | Edite os workflows                                            |
+| Workers do Gradle                    | `2`                                | `org.gradle.workers.max` em `gradle.properties`                                                                          | `-Dorg.gradle.workers.max=N` ou edite o arquivo               |
+| Heap do daemon do Gradle             | `-Xmx1536m`                        | `org.gradle.jvmargs` em `gradle.properties`                                                                              | Edite o arquivo                                               |
+| Ociosidade do daemon do Gradle       | 15 min (`900000` ms)               | `org.gradle.daemon.idletimeout` em `gradle.properties`                                                                   | Edite o arquivo; `./gradlew --stop` para na hora              |
+| Heap do `native-image`               | `2g`                               | `quarkus.native.native-image-xmx` no `src/main/resources/application.properties` de cada serviço Java (hoje, o `access`) | Edite o arquivo                                               |
+| Memória do container do build nativo | `--memory=3g`                      | `quarkus.native.container-runtime-options` no mesmo arquivo                                                              | Edite o arquivo                                               |
 
 ### Por que existem
 
@@ -95,7 +95,7 @@ pnpm e2e:full
 
 ## Build nativo do Quarkus
 
-O build nativo (configurations `dev`, `homolog` e `prod` do `example-quarkus`, ou `-Dquarkus.native.enabled=true`) é a tarefa mais pesada do repositório. Medido numa máquina de 8 CPUs:
+O build nativo (configurations `dev`, `homolog` e `prod` de um serviço Java, como o `access`, ou `-Dquarkus.native.enabled=true`) é a tarefa mais pesada do repositório. Medido numa máquina de 8 CPUs, com o serviço Quarkus de exemplo do template, já removido:
 
 | Medida                                  | Valor                                           |
 | --------------------------------------- | ----------------------------------------------- |
@@ -110,18 +110,18 @@ Por isso:
 - O build nativo exige **Docker**, porque o Mandrel roda em container.
 - No dia a dia local use a configuration `floci` (build JVM), que é rápida e leve. O nativo é para os stages da AWS.
 - **Nenhum workflow roda o build nativo.** O `ci.yml` e o `release.yml` chamam o `build` sem `-c`, então o `build` do Quarkus usa a configuration padrão (`floci`, JVM). O nativo só roda quando você o pede (`-c prod`, por exemplo).
-- **O `spotlessCheck` roda só no nível completo** (`release.yml` e `pnpm check:full`), e custa de 26 a 52 s sem cache do Nx. Ele só existe nos projetos Java, e o Nx o pula nos demais. Não dá para mapeá-lo para o target `lint`, porque o `targetDefaults` do Nx não cria targets. No PR, o `build` do `example-quarkus-core` (o `build` do Gradle) já roda o `check`, com Spotless e testes; o módulo da aplicação só passa pelo Spotless no release. O `pre-commit` também não o roda (2 a 8 s com o daemon quente, 22 a 26 s com a JVM fria). Para rodar à mão: `pnpm nx run-many -t spotlessCheck -p example-quarkus example-quarkus-core`, ou corrigir com `./gradlew spotlessApply`.
+- **O `spotlessCheck` roda só no nível completo** (`release.yml` e `pnpm check:full`), e custa de 26 a 52 s sem cache do Nx. Ele só existe nos projetos Java, e o Nx o pula nos demais. Não dá para mapeá-lo para o target `lint`, porque o `targetDefaults` do Nx não cria targets. No PR, o `build` do `access-core` (o `build` do Gradle) já roda o `check`, com Spotless e testes; o módulo da aplicação só passa pelo Spotless no release. O `pre-commit` também não o roda (2 a 8 s com o daemon quente, 22 a 26 s com a JVM fria). Para rodar à mão: `pnpm nx run-many -t spotlessCheck -p access access-core`, ou corrigir com `./gradlew spotlessApply`.
 
 ## Custo do Java na esteira
 
-Medido **sem cache do Nx**, na máquina de desenvolvimento:
+Medido **sem cache do Nx**, na máquina de desenvolvimento, com o serviço Quarkus de exemplo do template (já removido, sem domínio nem I/O). Meça de novo com o `access` antes de usar os números como referência:
 
 | Tarefa                                              | Duração                 |
 | --------------------------------------------------- | ----------------------- |
-| `example-quarkus-core:test`                         | 21 a 30 s               |
-| `example-quarkus:test`                              | 48 a 56 s               |
+| `<serviço>-core:test`                               | 21 a 30 s               |
+| `<serviço>:test`                                    | 48 a 56 s               |
 | `spotlessCheck`                                     | 26 a 52 s               |
-| `example-quarkus-core:test` com cache do Nx         | cerca de 6 s            |
+| `<serviço>-core:test` com cache do Nx               | cerca de 6 s            |
 | Primeira carga do grafo do Nx (chama o `./gradlew`) | cerca de 27 s           |
 | Cargas seguintes do grafo                           | cerca de 3 s, com cache |
 
