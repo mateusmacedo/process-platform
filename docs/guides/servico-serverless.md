@@ -1,6 +1,6 @@
 # Guia: serviço serverless
 
-Como criar, testar e implantar um serviço com o **Serverless Framework v4** neste monorepo, usando o plugin Nx local em `tools/serverless` (projeto `nx-serverless`). Os serviços de referência são o `apps/services/backoffice-bff` (Go) e o `apps/services/access` (Java); para TypeScript, que ainda não tem serviço, a referência é o que o generator `service-ts` gera.
+Como criar, testar e implantar um serviço com o **Serverless Framework v4** neste monorepo, usando o plugin Nx local em `tools/serverless` (projeto `nx-serverless`). Os serviços de referência são o `apps/backend/backoffice-bff` (Go) e o `apps/backend/access` (Java); para TypeScript, que ainda não tem serviço, a referência é o que o generator `service-ts` gera.
 
 > **Estado atual.** O plugin, os generators e os serviços existem e o deploy no **Floci** é o caminho suportado. O deploy na **AWS** (stages `dev`, `homolog` e `prod`) está no roadmap: as configurations existem, mas ainda não há conta nem pipeline de deploy no repositório, e o Terraform só existe para o ambiente local ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)). Veja o [ADR 0004](../adr/0004-serverless-e-terraform.md).
 
@@ -79,21 +79,21 @@ pnpm nx g ./tools/serverless:service-go my-service --type=sqs
 pnpm nx g ./tools/serverless:service-java my-service
 ```
 
-Rode primeiro com `--dry-run` para ver o que será criado. O serviço nasce em `apps/services/<nome>`.
+Rode primeiro com `--dry-run` para ver o que será criado. O serviço nasce em `apps/backend/<nome>`.
 
-| Opção               | Padrão                 | Descrição                                                                                                                                                              |
-| ------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`              | (obrigatória)          | Nome em kebab-case; vira o nome do projeto Nx e o `service`. Em Java, também o nome do projeto Gradle.                                                                 |
-| `--type`            | `http`                 | Gatilho: `http` (API Gateway HTTP API), `sqs` (consumidor de fila) ou `scheduled` (EventBridge, `rate` ou `cron`). O `service-java` só aceita `http`.                  |
-| `--directory`       | `apps/services/<name>` | Onde criar.                                                                                                                                                            |
-| `--domain`          | -                      | Domínio de negócio; gera a tag `scope:<domain>`.                                                                                                                       |
-| `--tags`            | -                      | Tags extras do Nx, separadas por vírgula.                                                                                                                              |
-| `--memorySize`      | `256`                  | Memória da Lambda em MB.                                                                                                                                               |
-| `--timeout`         | `29`                   | Timeout em segundos (o HTTP API corta em 30 s).                                                                                                                        |
-| `--skipFormat`      | `false`                | Não formata os arquivos gerados.                                                                                                                                       |
-| `--skipPackageJson` | `false`                | Não adiciona as dependências do Serverless ao `package.json` da raiz.                                                                                                  |
-| `--queue`           | `external`             | Só no tipo `sqs`: quem é dono da fila. `external` (padrão): o serviço só declara o gatilho e lê o ARN e a URL do SSM. `owned`: o `serverless.yml` cria a fila e a DLQ. |
-| `--queueParam`      | `<serviço>/queue`      | Só no tipo `sqs` com `--queue=external`: `<domínio>/<recurso>` do contrato SSM da fila. Ex.: `shared/sample-events-queue`.                                             |
+| Opção               | Padrão                | Descrição                                                                                                                                                              |
+| ------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | (obrigatória)         | Nome em kebab-case; vira o nome do projeto Nx e o `service`. Em Java, também o nome do projeto Gradle.                                                                 |
+| `--type`            | `http`                | Gatilho: `http` (API Gateway HTTP API), `sqs` (consumidor de fila) ou `scheduled` (EventBridge, `rate` ou `cron`). O `service-java` só aceita `http`.                  |
+| `--directory`       | `apps/backend/<name>` | Onde criar.                                                                                                                                                            |
+| `--domain`          | -                     | Domínio de negócio; gera a tag `scope:<domain>`.                                                                                                                       |
+| `--tags`            | -                     | Tags extras do Nx, separadas por vírgula.                                                                                                                              |
+| `--memorySize`      | `256`                 | Memória da Lambda em MB.                                                                                                                                               |
+| `--timeout`         | `29`                  | Timeout em segundos (o HTTP API corta em 30 s).                                                                                                                        |
+| `--skipFormat`      | `false`               | Não formata os arquivos gerados.                                                                                                                                       |
+| `--skipPackageJson` | `false`               | Não adiciona as dependências do Serverless ao `package.json` da raiz.                                                                                                  |
+| `--queue`           | `external`            | Só no tipo `sqs`: quem é dono da fila. `external` (padrão): o serviço só declara o gatilho e lê o ARN e a URL do SSM. `owned`: o `serverless.yml` cria a fila e a DLQ. |
+| `--queueParam`      | `<serviço>/queue`     | Só no tipo `sqs` com `--queue=external`: `<domínio>/<recurso>` do contrato SSM da fila. Ex.: `shared/sample-events-queue`.                                             |
 
 Só no `service-ts`: `--runtime` (padrão `nodejs24.x`). Só no `service-go`: `--goVersion` (padrão `1.26`), `--architecture` (`arm64` ou `amd64`, padrão `arm64`), `--modulePath` e `--skipGoModTidy`. Só no `service-java`: `--basePackage` (padrão `dev.playground`; o serviço fica em `<pacote base>.<nome sem hífens>`) e `--skipGradle`.
 
@@ -156,7 +156,7 @@ Cada serviço vem com o núcleo, o entrypoint, testes (`*.spec.ts` em TypeScript
 
 ## Serviço Java (Quarkus)
 
-O `apps/services/access` é a referência: Java 21 com Quarkus, HTTP acionado pelo API Gateway (HTTP API), com build **Gradle** a partir da **raiz** do repositório. O README do próprio serviço ([`apps/services/access/README.md`](../../apps/services/access/README.md)) é a fonte dos detalhes; abaixo fica o que muda em relação aos serviços TypeScript e Go.
+O `apps/backend/access` é a referência: Java 21 com Quarkus, HTTP acionado pelo API Gateway (HTTP API), com build **Gradle** a partir da **raiz** do repositório. O README do próprio serviço ([`apps/backend/access/README.md`](../../apps/backend/access/README.md)) é a fonte dos detalhes; abaixo fica o que muda em relação aos serviços TypeScript e Go.
 
 ### Build e projetos
 
@@ -216,7 +216,7 @@ A extensão de Lambda troca, no build, o servidor HTTP pelo loop de eventos da L
 
 ```bash
 ./gradlew :access:quarkusBuild -Pruntime=container
-PORT=8080 java -jar apps/services/access/build/quarkus-app/quarkus-run.jar
+PORT=8080 java -jar apps/backend/access/build/quarkus-app/quarkus-run.jar
 curl -i localhost:8080/health
 ```
 
@@ -262,7 +262,7 @@ São medidas pontuais de uma máquina, para dar ordem de grandeza, tomadas com o
 - o `serverless.yml` com o `lambdaRuntime` por stage (`java21` no `local`, `provided.al2023` nos demais);
 - o `application.properties` com a porta `PORT`, o health em `/health`, o log em JSON e os tetos de memória do build nativo.
 
-O que o gerador **não** cria: os tipos `sqs` e `scheduled` (não há modelo Java deles no repositório), o `Dockerfile` e os targets `docker:*` (hoje nenhum serviço tem imagem para servir de modelo) e o `AGENTS.md` do serviço. As regras de Java, Gradle, dependências e Spotless valem para todo serviço Java e estão na rule `services-java` de `apps/services`.
+O que o gerador **não** cria: os tipos `sqs` e `scheduled` (não há modelo Java deles no repositório), o `Dockerfile` e os targets `docker:*` (hoje nenhum serviço tem imagem para servir de modelo) e o `AGENTS.md` do serviço. As regras de Java, Gradle, dependências e Spotless valem para todo serviço Java e estão na rule `services-java` de `apps/backend`.
 
 Um nome que vira palavra reservada do Java no pacote (como `import` ou `new`) é recusado.
 

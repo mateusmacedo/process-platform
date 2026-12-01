@@ -1,7 +1,7 @@
 ---
 paths:
-  - "apps/services/**"
-  - "apps/backoffice/**"
+  - "apps/backend/**"
+  - "apps/frontend/backoffice/**"
   - "tools/**"
 ---
 
@@ -9,7 +9,7 @@ paths:
 
 Meça antes de otimizar (`go test -bench -benchmem`, `pprof`, métrica do Floci ou da AWS). Otimização sem número é opinião. Desempenho **da esteira** (paralelismo do Nx, cache, e2e só se afetado) está em [`docs/guides/desempenho-e-recursos.md`](../../docs/guides/desempenho-e-recursos.md).
 
-O específico de cada stack fica no escopo dela: Lambda e container no `AGENTS.md` de `apps/services`, Go na rule `services-go` e o painel no `AGENTS.md` do backoffice.
+O específico de cada stack fica no escopo dela: Lambda e container no `AGENTS.md` de `apps/backend`, Go na rule `services-go` e o painel no `AGENTS.md` do backoffice.
 
 ## Dados e chamadas externas
 

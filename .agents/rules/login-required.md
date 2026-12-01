@@ -14,5 +14,5 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 ## Testes
 
 - Teste unitário passa a sessão no `SessionProvider` (`value`) ou simula o BFF com `fetch` falso.
-- O e2e simula o BFF **no navegador** (`page.route` de `/auth/*` e das rotas do BFF que a tela usa), pela fixture de `apps/backoffice-e2e/src/support`. O CI continua sem Floci.
+- O e2e simula o BFF **no navegador** (`page.route` de `/auth/*` e das rotas do BFF que a tela usa), pela fixture de `apps/frontend/backoffice-e2e/src/support`. O CI continua sem Floci.
 - O e2e também simula `/panel-api/*`, repassando ao mock, e a barreira do servidor é o `proxy.ts` do painel, que manda para `/entrar` quem chega sem cookie de sessão.

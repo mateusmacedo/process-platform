@@ -1,7 +1,7 @@
 ---
 name: skill-clean-code
 description: >-
-  Código limpo no playground, só o que não é óbvio: nomes, funções pequenas, early return, `unknown` em vez de `any`, comentário apenas do porquê, acima da declaração e nunca dentro do corpo, com os marcadores `WHY:` e `NOTE:`, code smells e refatoração segura, em TypeScript (`apps/services`, `apps/backoffice`, `tools/serverless`) e Go. Use ao refatorar, revisar legibilidade, escolher nomes ou decidir se um comentário deve existir. NÃO usar para as convenções de ferramenta e estrutura do repositório (use skill-code-standards) nem para estrutura de camadas (use skill-architecture-patterns).
+  Código limpo no playground, só o que não é óbvio: nomes, funções pequenas, early return, `unknown` em vez de `any`, comentário apenas do porquê, acima da declaração e nunca dentro do corpo, com os marcadores `WHY:` e `NOTE:`, code smells e refatoração segura, em TypeScript (`apps/backend`, `apps/frontend/backoffice`, `tools/serverless`) e Go. Use ao refatorar, revisar legibilidade, escolher nomes ou decidir se um comentário deve existir. NÃO usar para as convenções de ferramenta e estrutura do repositório (use skill-code-standards) nem para estrutura de camadas (use skill-architecture-patterns).
 ---
 
 # Clean code

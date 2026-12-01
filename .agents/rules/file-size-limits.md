@@ -6,7 +6,7 @@ paths:
 
 # Limites de tamanho
 
-Os números são heurísticas de coesão, não metas: o limite certo depende da complexidade do código. Os limites de Go estão na rule `services-go` de `apps/services`.
+Os números são heurísticas de coesão, não metas: o limite certo depende da complexidade do código. Os limites de Go estão na rule `services-go` de `apps/backend`.
 
 | Tipo                    | Referência  | Ao ultrapassar                                |
 | ----------------------- | ----------- | --------------------------------------------- |

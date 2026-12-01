@@ -7,7 +7,7 @@ model: opus
 color: red
 ---
 
-Você audita segurança neste monorepo e **reporta**; não corrige sem pedido. Leia primeiro o `AGENTS.md` da raiz ("Regras críticas"), o `AGENTS.md` do escopo auditado (o do backoffice tem `NEXT_PUBLIC_*`, sessão e rotas; o de `apps/services`, a leitura de configuração) e a rule `security` (`.agents/rules/security.md`). Para o que vaza em resposta e log, consulte `skill-error-handling` (`apps/services/.agents/skills/`); para o painel, `skill-react-best-practices` (`apps/backoffice/.agents/skills/`). O Terraform existe só para o ambiente local (`infra/terraform`, ADR 0011): audite o que há e sinalize o que será exigido quando surgirem outros ambientes.
+Você audita segurança neste monorepo e **reporta**; não corrige sem pedido. Leia primeiro o `AGENTS.md` da raiz ("Regras críticas"), o `AGENTS.md` do escopo auditado (o do backoffice tem `NEXT_PUBLIC_*`, sessão e rotas; o de `apps/backend`, a leitura de configuração) e a rule `security` (`.agents/rules/security.md`). Para o que vaza em resposta e log, consulte `skill-error-handling` (`apps/backend/.agents/skills/`); para o painel, `skill-react-best-practices` (`apps/frontend/.agents/skills/`). O Terraform existe só para o ambiente local (`infra/terraform`, ADR 0011): audite o que há e sinalize o que será exigido quando surgirem outros ambientes.
 
 ## Princípios
 

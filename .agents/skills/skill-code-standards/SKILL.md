@@ -1,7 +1,7 @@
 ---
 name: skill-code-standards
 description: >-
-  Como aplicar na prática os padrões de código do playground: onde o import leva sufixo `.js` e onde não, `type` x `interface`, testes Vitest ao lado do código, tags do Nx, estrutura de pastas de `apps/services` (TS e Go) e de `apps/backoffice/src`, e o que o Biome faz. Use ao criar ou editar código e precisar do estilo certo do projeto em que está. NÃO repete o AGENTS.md (leia-o primeiro) nem trata de princípios de código limpo (use skill-clean-code).
+  Como aplicar na prática os padrões de código do playground: onde o import leva sufixo `.js` e onde não, `type` x `interface`, testes Vitest ao lado do código, tags do Nx, estrutura de pastas de `apps/backend` (TS e Go) e de `apps/frontend/backoffice/src`, e o que o Biome faz. Use ao criar ou editar código e precisar do estilo certo do projeto em que está. NÃO repete o AGENTS.md (leia-o primeiro) nem trata de princípios de código limpo (use skill-clean-code).
 ---
 
 # Padrões de código na prática
@@ -17,7 +17,7 @@ Regra de ouro quando houver divergência: **siga o arquivo e o projeto vizinhos*
 
 ## Estilo por projeto
 
-| Tema | Serviços TS (`apps/services/*`) e `tools/serverless` | Backoffice (`apps/backoffice`) | Serviços Go |
+| Tema | Serviços TS (`apps/backend/*`) e `tools/serverless` | Backoffice (`apps/frontend/backoffice`) | Serviços Go |
 | ---- | ------------------------------------------------------- | ------------------------------ | ----------- |
 | Resolução de módulo | `nodenext`: import relativo **com** `.js` (`'./hello.js'`) | `bundler`: import relativo **sem** sufixo; alias `@/` para `src` | caminho de módulo do `go.mod` |
 | Declaração | `type` e arrow `const` nos serviços (`sayHello`); `function` em `tools/serverless` | `interface` para contratos e `function` para componentes e utilitários | funções e `struct` |
@@ -33,7 +33,7 @@ import { sayHello } from '../core/hello.js';
 ```
 
 ```ts
-// apps/backoffice/src/layout/app-breadcrumb.tsx (bundler: sem sufixo)
+// apps/frontend/backoffice/src/layout/app-breadcrumb.tsx (bundler: sem sufixo)
 import { breadcrumbs } from './breadcrumbs';
 ```
 
@@ -46,12 +46,12 @@ O gerador `service-ts` já traz o estilo de serviço. Não remova o `.js` de um 
 - **Props de componente**: numa `interface <Componente>Props` com campos `readonly`, declarada acima do componente e recebida como `Readonly<...Props>`, como `EmptyStateProps` em `shared/ui/states.tsx`. A rule `typescript` proíbe o tipo de objeto escrito na assinatura.
 - **Configuração e ambiente**: o painel lê a configuração pública só por `src/core/config/app-config.ts`; um serviço lê o ambiente em **um** ponto do entrypoint (veja `skill-architecture-patterns`). **Nenhum segredo em `NEXT_PUBLIC_*`.**
 - **Idioma**: identificadores e nomes de arquivo em inglês. Comentário, descrição de teste, JSDoc e texto de interface em PT-BR, acessível (`aria-*`, papéis corretos).
-- **Next.js 16**: leia o guia certo em `node_modules/next/dist/docs/` antes de código novo (`apps/backoffice/AGENTS.md`).
+- **Next.js 16**: leia o guia certo em `node_modules/next/dist/docs/` antes de código novo (`apps/frontend/backoffice/AGENTS.md`).
 
 ## Onde cada coisa fica
 
 ```text
-apps/services/<svc>/            serviço TypeScript
+apps/backend/<svc>/            serviço TypeScript
   serverless.yml                custom.nxServerless é obrigatório
   package.json                  "type": "module"
   tsconfig.json, tsconfig.app.json, tsconfig.spec.json
@@ -59,12 +59,12 @@ apps/services/<svc>/            serviço TypeScript
   src/core/                     núcleo puro, com *.spec.ts ao lado
   src/entrypoints/lambda.ts     traduz evento e chama o núcleo
 
-apps/services/<svc>/            serviço Go
+apps/backend/<svc>/            serviço Go
   go.mod, serverless.yml
   internal/core/                núcleo puro, com *_test.go ao lado
   cmd/<svc>/                    main.go, router.go, runtime.go
 
-apps/backoffice/src/
+apps/frontend/backoffice/src/
   app/                          rotas (grupo `(painel)`)
   layout/                       shell, nav.ts, routes.ts
   shared/ui, shared/hooks       componentes e hooks reutilizáveis

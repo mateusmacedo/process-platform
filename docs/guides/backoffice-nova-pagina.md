@@ -1,6 +1,6 @@
 # Guia: criar uma página no backoffice
 
-Uma página nova no painel mexe em **três lugares**: a rota em `src/app/(painel)`, o item do menu em `src/layout/nav.ts` e o título do breadcrumb em `src/layout/routes.ts`. Todos os caminhos abaixo são relativos a `apps/backoffice/`.
+Uma página nova no painel mexe em **três lugares**: a rota em `src/app/(painel)`, o item do menu em `src/layout/nav.ts` e o título do breadcrumb em `src/layout/routes.ts`. Todos os caminhos abaixo são relativos a `apps/frontend/backoffice/`.
 
 O exemplo cria a tela "Clientes", em `/clientes`, liberada pela permissão `customers:read`.
 
@@ -252,7 +252,7 @@ O `useToast()` só funciona dentro do `ToastProvider`, que já está na raiz (`s
 ## 6. Testes
 
 - Regra de menu ou de breadcrumb nova: acrescente casos em `src/layout/nav.spec.ts` ou `src/layout/breadcrumbs.spec.ts`. Os arquivos `*.spec.ts` ficam ao lado do código e rodam no Vitest.
-- Fluxo de tela: um teste de e2e em `apps/backoffice-e2e/src`.
+- Fluxo de tela: um teste de e2e em `apps/frontend/backoffice-e2e/src`.
 
 Valide pela raiz do repositório:
 

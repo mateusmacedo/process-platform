@@ -25,7 +25,7 @@ function newActions(finalConfigForProject = {}) {
     {
       name: 'backoffice-bff',
       type: 'app',
-      data: { root: 'apps/services/backoffice-bff' },
+      data: { root: 'apps/backend/backoffice-bff' },
     },
     finalConfigForProject,
   );

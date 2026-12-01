@@ -13,7 +13,7 @@ vi.mock('../../languages/go/build-go-lambda-artifact.js', () => ({
 }));
 
 const WORKSPACE_ROOT = '/workspace';
-const PROJECT_ROOT = 'apps/services/svc';
+const PROJECT_ROOT = 'apps/backend/svc';
 
 const contextFor = (projectName: string | undefined): ExecutorContext => ({
   root: WORKSPACE_ROOT,

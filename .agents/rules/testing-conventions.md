@@ -9,7 +9,7 @@ paths:
 
 # Convenções de teste
 
-Vale para todo teste do repositório. O específico de cada stack está no escopo dela: Go na rule `services-go` e serviços TypeScript na `services-typescript` (ambas em `apps/services`), componentes React no `AGENTS.md` do backoffice e Playwright no `AGENTS.md` do `backoffice-e2e`.
+Vale para todo teste do repositório. O específico de cada stack está no escopo dela: Go na rule `services-go` e serviços TypeScript na `services-typescript` (ambas em `apps/backend`), componentes React no `AGENTS.md` do backoffice e Playwright no `AGENTS.md` do `backoffice-e2e`.
 
 ## Stack
 

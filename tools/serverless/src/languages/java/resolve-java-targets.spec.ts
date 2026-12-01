@@ -11,7 +11,7 @@ import {
 const context = (
   overrides: Partial<TargetContext['options']> = {},
 ): TargetContext => ({
-  projectRoot: 'apps/services/svc',
+  projectRoot: 'apps/backend/svc',
   options: { ...defaultOptions, ...overrides },
   executorPrefix: './tools/serverless',
   pluginSourceInput: '{workspaceRoot}/tools/serverless/src/**/*',
@@ -24,12 +24,12 @@ describe('gradleProjectPath', () => {
     [':apps:svc', ':apps:svc'],
     ['apps:svc', ':apps:svc'],
   ])('normaliza o projeto declarado %s para %s', (declared, expected) => {
-    expect(gradleProjectPath('apps/services/svc', declared)).toBe(expected);
+    expect(gradleProjectPath('apps/backend/svc', declared)).toBe(expected);
   });
 
   it('deriva o caminho Gradle da pasta do projeto quando não há declaração', () => {
-    expect(gradleProjectPath('apps/services/svc/', undefined)).toBe(
-      ':apps:services:svc',
+    expect(gradleProjectPath('apps/backend/svc/', undefined)).toBe(
+      ':apps:backend:svc',
     );
   });
 });
@@ -64,7 +64,7 @@ describe('resolveJavaTargets', () => {
     });
 
     expect(targets.assemble?.command).toBe(
-      'gradle :apps:services:svc:quarkusBuild --console=plain',
+      'gradle :apps:backend:svc:quarkusBuild --console=plain',
     );
     expect(targets).not.toHaveProperty('build');
   });

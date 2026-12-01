@@ -13,7 +13,7 @@ readonly CONTENT_HASH_LENGTH=12
 # o apply, e o apply pediria ao ECR uma tag que ninguém publicou. Os Markdown
 # dos serviços não entram em imagem nenhuma.
 readonly BUILD_INPUTS=(
-  apps/services
+  apps/backend
   build.gradle
   settings.gradle
   gradle.properties

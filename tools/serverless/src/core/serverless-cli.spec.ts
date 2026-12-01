@@ -45,7 +45,7 @@ describe('resolveServerlessCommand', () => {
   const bin = 'node_modules/serverless/run.js';
 
   it('chama o bin com node, relativo à raiz do projeto', () => {
-    expect(resolveServerlessCommand('apps/services/svc', bin, undefined)).toBe(
+    expect(resolveServerlessCommand('apps/backend/svc', bin, undefined)).toBe(
       'node ../../../node_modules/serverless/run.js',
     );
     expect(resolveServerlessCommand('.', bin, undefined)).toBe(

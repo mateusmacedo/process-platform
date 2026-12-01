@@ -9,7 +9,7 @@ import { resolveServerlessTargets } from './resolve-serverless-targets.js';
 import { PROD_DEPLOY_GUARD } from './target-builders.js';
 import type { TargetContext } from './types.js';
 
-const PROJECT_ROOT = 'apps/services/svc';
+const PROJECT_ROOT = 'apps/backend/svc';
 
 function workspaceWith(files: Record<string, string>): string {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'nx-serverless-'));
@@ -303,7 +303,7 @@ ${extra}provider:
   });
 
   it('compila em JVM no Floci e nativo nos stages da AWS, a partir da raiz', () => {
-    const jvm = './gradlew :apps:services:svc:quarkusBuild --console=plain';
+    const jvm = './gradlew :apps:backend:svc:quarkusBuild --console=plain';
     const native = `${jvm} -Dquarkus.native.enabled=true -Dquarkus.native.container-build=true -Dquarkus.package.jar.enabled=false`;
 
     expect(targets.build).toMatchObject({

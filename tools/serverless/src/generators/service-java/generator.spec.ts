@@ -37,10 +37,10 @@ const SETTINGS = `rootProject.name = 'playground'
 
 include ':example-quarkus'
 project(':example-quarkus').projectDir =
-    file('apps/services/example-quarkus')
+    file('apps/backend/example-quarkus')
 `;
 
-const ROOT = 'apps/services/access';
+const ROOT = 'apps/backend/access';
 const APP_PACKAGE = `${ROOT}/src/main/java/dev/playground/access`;
 const CORE_PACKAGE = `${ROOT}/core/src/main/java/dev/playground/access/core`;
 
@@ -176,10 +176,10 @@ describe('serviceJavaGenerator', () => {
     const settings = read('settings.gradle');
     expect(settings.startsWith(SETTINGS.trimEnd())).toBe(true);
     expect(settings).toContain(
-      "include ':access'\nproject(':access').projectDir =\n    file('apps/services/access')\n",
+      "include ':access'\nproject(':access').projectDir =\n    file('apps/backend/access')\n",
     );
     expect(settings).toContain(
-      "include ':access-core'\nproject(':access-core').projectDir =\n    file('apps/services/access/core')\n",
+      "include ':access-core'\nproject(':access-core').projectDir =\n    file('apps/backend/access/core')\n",
     );
   });
 
@@ -187,7 +187,7 @@ describe('serviceJavaGenerator', () => {
     await generate({ name: 'order-events', basePackage: 'com.acme' });
 
     const resource =
-      'apps/services/order-events/src/main/java/com/acme/orderevents/HelloResource.java';
+      'apps/backend/order-events/src/main/java/com/acme/orderevents/HelloResource.java';
     expect(read(resource)).toContain('package com.acme.orderevents;');
     expect(read(resource)).toContain(
       'import com.acme.orderevents.core.SayHello;',
@@ -197,13 +197,13 @@ describe('serviceJavaGenerator', () => {
 
   it('respeita o diretório e as tags informados', async () => {
     await generate({
-      directory: 'apps/services/iam/access',
+      directory: 'apps/backend/iam/access',
       domain: 'iam',
       tags: 'tier:1, tier:1',
     });
 
     expect(readProjectConfiguration(tree, 'access')).toMatchObject({
-      root: 'apps/services/iam/access',
+      root: 'apps/backend/iam/access',
       tags: [
         'type:app',
         'stack:java',
@@ -213,7 +213,7 @@ describe('serviceJavaGenerator', () => {
       ],
     });
     expect(read('settings.gradle')).toContain(
-      "file('apps/services/iam/access/core')",
+      "file('apps/backend/iam/access/core')",
     );
   });
 

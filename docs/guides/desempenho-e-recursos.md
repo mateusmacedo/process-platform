@@ -1,6 +1,6 @@
 # Guia: desempenho e recursos
 
-A esteira segue uma política: **rápida por padrão, completa só no release**. Este guia explica o que roda em cada momento, os limites de recursos que existem para não saturar a máquina (local e de CI) e como ajustá-los. Tudo aqui foi conferido em `nx.json`, `apps/backoffice/vitest.config.mts`, `apps/backoffice-e2e/playwright.config.mts`, `lefthook.yml` e `.github/workflows/`.
+A esteira segue uma política: **rápida por padrão, completa só no release**. Este guia explica o que roda em cada momento, os limites de recursos que existem para não saturar a máquina (local e de CI) e como ajustá-los. Tudo aqui foi conferido em `nx.json`, `apps/frontend/backoffice/vitest.config.mts`, `apps/frontend/backoffice-e2e/playwright.config.mts`, `lefthook.yml` e `.github/workflows/`.
 
 ## A política em uma tabela
 
@@ -27,8 +27,8 @@ pnpm e2e:full       # e2e em Chromium, Firefox e WebKit
 | ------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
 | Tarefas do Nx em paralelo            | `3`                                | `"parallel": 3` no `nx.json`                                                                                             | `NX_PARALLEL=N` ou `--parallel=N`                             |
 | Tarefas em paralelo no `pre-push`    | `2`                                | `lefthook.yml` (`--parallel=2`)                                                                                          | Edite o `lefthook.yml` (e o script `check` do `package.json`) |
-| Workers do Vitest                    | `2`                                | `maxWorkers: 2` em `apps/backoffice/vitest.config.mts`                                                                   | `VITEST_MAX_WORKERS=N`                                        |
-| Workers do Playwright                | `2` no CI, `50%` dos núcleos local | `workers` em `apps/backoffice-e2e/playwright.config.mts`                                                                 | Edite o `playwright.config.mts`                               |
+| Workers do Vitest                    | `2`                                | `maxWorkers: 2` em `apps/frontend/backoffice/vitest.config.mts`                                                          | `VITEST_MAX_WORKERS=N`                                        |
+| Workers do Playwright                | `2` no CI, `50%` dos núcleos local | `workers` em `apps/frontend/backoffice-e2e/playwright.config.mts`                                                        | Edite o `playwright.config.mts`                               |
 | Heap do Node no CI                   | `--max-old-space-size=3072`        | `env.NODE_OPTIONS` em `ci.yml` e `release.yml`                                                                           | Edite os workflows                                            |
 | Daemon do Nx no CI                   | desligado (`NX_DAEMON=false`)      | `env` em `ci.yml` e `release.yml`                                                                                        | Edite os workflows                                            |
 | Workers do Gradle                    | `2`                                | `org.gradle.workers.max` em `gradle.properties`                                                                          | `-Dorg.gradle.workers.max=N` ou edite o arquivo               |

@@ -6,14 +6,14 @@ Como o repositório transforma Conventional Commits em versões, changelogs e Gi
 
 ## Como funciona
 
-| Peça                         | O que faz                                                                                                                                                                                                               |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Conventional Commits**     | Definem a versão (já garantidos pelo commitlint no `commit-msg`).                                                                                                                                                       |
-| **Releases independentes**   | Cada projeto tem a própria versão e muda só quando tem mudança.                                                                                                                                                         |
-| **Tag `{projeto}@{versão}`** | Uma tag por projeto e versão, por exemplo `access@0.1.0`.                                                                                                                                                               |
-| **Changelog por projeto**    | Gerado em `<pasta-do-projeto>/CHANGELOG.md`, por exemplo `apps/services/access/CHANGELOG.md`. Fica fora do Biome (`biome.json`): o `nx release` o reescreve a cada versão, no commit do bot, que não passa pelos hooks. |
-| **GitHub Release**           | Uma por projeto e versão (`createRelease: github`), com o texto do changelog.                                                                                                                                           |
-| **Commit do release**        | `chore(release): publish [skip ci]`, feito pelo `github-actions[bot]`. O `[skip ci]` evita disparar o CI.                                                                                                               |
+| Peça                         | O que faz                                                                                                                                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conventional Commits**     | Definem a versão (já garantidos pelo commitlint no `commit-msg`).                                                                                                                                                      |
+| **Releases independentes**   | Cada projeto tem a própria versão e muda só quando tem mudança.                                                                                                                                                        |
+| **Tag `{projeto}@{versão}`** | Uma tag por projeto e versão, por exemplo `access@0.1.0`.                                                                                                                                                              |
+| **Changelog por projeto**    | Gerado em `<pasta-do-projeto>/CHANGELOG.md`, por exemplo `apps/backend/access/CHANGELOG.md`. Fica fora do Biome (`biome.json`): o `nx release` o reescreve a cada versão, no commit do bot, que não passa pelos hooks. |
+| **GitHub Release**           | Uma por projeto e versão (`createRelease: github`), com o texto do changelog.                                                                                                                                          |
+| **Commit do release**        | `chore(release): publish [skip ci]`, feito pelo `github-actions[bot]`. O `[skip ci]` evita disparar o CI.                                                                                                              |
 
 ### Como a mensagem de commit vira versão
 
@@ -159,7 +159,7 @@ A imagem é construída **uma vez** e recebe a tag imutável **`sha-<commit>`** 
 ## Limitações
 
 - **Arquivos na Release**: o Nx **não anexa** arquivos (o zip da Lambda, o `bootstrap.zip`) a uma GitHub Release. Isso exige um passo `gh release upload <projeto>@<versão> <arquivo>` no workflow, depois do `nx release` (**a avaliar**).
-- **Zips de Lambda**: o `serverless package` precisa de credenciais AWS ou do Floci, então os zips de TypeScript não saem offline. O zip de Go sai de `nx run backoffice-bff:build`, em `apps/services/backoffice-bff/.bin/bootstrap.zip`.
+- **Zips de Lambda**: o `serverless package` precisa de credenciais AWS ou do Floci, então os zips de TypeScript não saem offline. O zip de Go sai de `nx run backoffice-bff:build`, em `apps/backend/backoffice-bff/.bin/bootstrap.zip`.
 - **Docker no Nx** é experimental.
 
 ## Antes de disparar um release

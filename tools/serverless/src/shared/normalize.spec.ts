@@ -48,9 +48,7 @@ describe('trimTrailingSlashes', () => {
 
 describe('normalizeProjectRoot', () => {
   it('normaliza separadores, prefixo ./ e barras repetidas', () => {
-    expect(normalizeProjectRoot('.\\apps\\services//x/')).toBe(
-      'apps/services/x',
-    );
+    expect(normalizeProjectRoot('.\\apps\\backend//x/')).toBe('apps/backend/x');
     expect(normalizeProjectRoot('.')).toBe('');
   });
 
@@ -72,6 +70,6 @@ describe('assertRelativeProjectRoot', () => {
   });
 
   it('aceita caminho relativo dentro do workspace', () => {
-    expect(() => assertRelativeProjectRoot('apps/services/x')).not.toThrow();
+    expect(() => assertRelativeProjectRoot('apps/backend/x')).not.toThrow();
   });
 });

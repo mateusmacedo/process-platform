@@ -1,12 +1,12 @@
 ---
 name: skill-architecture-patterns
 description: >-
-  Arquitetura dos serviços do playground: hexagonal (núcleo puro, portas e adapters), entrypoints nativos por runtime (Lambda e `main-http`), camadas L0 a L6 com dono único Serverless x Terraform, contrato via SSM e a regra entre serviços (consulta de leitura sim, operação só por mensagem). Use ao decidir onde colocar código ou recurso em `apps/services`, `src/core`, `src/entrypoints`, `internal/core`, `cmd/<svc>`, `serverless.yml` ou Terraform, ao definir fronteiras entre camadas e ao ligar portas a adapters. NÃO usar para evolução e migração de estágio (use skill-evolutionary-architecture) nem para modelagem do domínio (use skill-ddd).
+  Arquitetura dos serviços do playground: hexagonal (núcleo puro, portas e adapters), entrypoints nativos por runtime (Lambda e `main-http`), camadas L0 a L6 com dono único Serverless x Terraform, contrato via SSM e a regra entre serviços (consulta de leitura sim, operação só por mensagem). Use ao decidir onde colocar código ou recurso em `apps/backend`, `src/core`, `src/entrypoints`, `internal/core`, `cmd/<svc>`, `serverless.yml` ou Terraform, ao definir fronteiras entre camadas e ao ligar portas a adapters. NÃO usar para evolução e migração de estágio (use skill-evolutionary-architecture) nem para modelagem do domínio (use skill-ddd).
 ---
 
 # Padrões de arquitetura
 
-> **Status misto.** O **núcleo puro** e o **entrypoint Lambda** existem no `apps/services/backoffice-bff` (Go) e no `access` (Java), e o template HTTP do gerador `service-ts` (`tools/serverless/src/generators/service-ts/files/http`) é o modelo em TypeScript, que ainda não tem serviço. Os **adapters de runtime** (`main-http` e `main-lambda`), as **camadas L0 a L6**, o **Terraform** e o `contract:check` são **roadmap** (ADR 0008 e 0009, com PoC pendente): trate-os como padrão a seguir e não escreva código que suponha que existem. Este documento resume as decisões e aponta para os ADRs; não os copia.
+> **Status misto.** O **núcleo puro** e o **entrypoint Lambda** existem no `apps/backend/backoffice-bff` (Go) e no `access` (Java), e o template HTTP do gerador `service-ts` (`tools/serverless/src/generators/service-ts/files/http`) é o modelo em TypeScript, que ainda não tem serviço. Os **adapters de runtime** (`main-http` e `main-lambda`), as **camadas L0 a L6**, o **Terraform** e o `contract:check` são **roadmap** (ADR 0008 e 0009, com PoC pendente): trate-os como padrão a seguir e não escreva código que suponha que existem. Este documento resume as decisões e aponta para os ADRs; não os copia.
 
 ## Quando usar
 
@@ -58,7 +58,7 @@ O mesmo serviço vai para Lambda, ECS, EKS ou EC2 por **opção de deploy**. Cad
 | ----- | ------------------------ |
 | Node | `@fastify/aws-lambda`; no Nest, `@codegenie/serverless-express` |
 | Go | `aws-lambda-go-api-proxy` (`httpadapter.NewV2`) |
-| Quarkus | `quarkus-amazon-lambda-http`, escolhido no build (`-Pruntime=lambda\|container`; veja `apps/services/access`) |
+| Quarkus | `quarkus-amazon-lambda-http`, escolhido no build (`-Pruntime=lambda\|container`; veja `apps/backend/access`) |
 
 O `backoffice-bff` é a referência mais próxima: o mesmo `router` atende os dois modos, e o `main` escolhe pela presença de `AWS_LAMBDA_RUNTIME_API` (resumido; o real monta o router com a configuração e falha cedo se ela faltar):
 
@@ -187,5 +187,5 @@ A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-impla
 
 - `docs/adr/0008-adapters-de-runtime.md`, `docs/adr/0004-serverless-e-terraform.md` e `docs/adr/0009-camadas-e-ordem-de-implantacao.md`.
 - `docs/architecture/overview.md`, `docs/guides/servico-serverless.md` e `docs/guides/ordem-de-implantacao.md`.
-- Referências de código: `apps/services/backoffice-bff` (`internal/core`, `cmd/backoffice-bff`), `apps/services/access` (`core/` e `src/`) e o template HTTP do `service-ts` (`src/core`, `src/entrypoints`).
+- Referências de código: `apps/backend/backoffice-bff` (`internal/core`, `cmd/backoffice-bff`), `apps/backend/access` (`core/` e `src/`) e o template HTTP do `service-ts` (`src/core`, `src/entrypoints`).
 - Skills `skill-evolutionary-architecture`, `skill-ddd` e `skill-nestjs-patterns`.

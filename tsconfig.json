@@ -4,10 +4,10 @@
   "files": [],
   "references": [
     {
-      "path": "./apps/backoffice-e2e"
+      "path": "./apps/frontend/backoffice-e2e"
     },
     {
-      "path": "./apps/backoffice"
+      "path": "./apps/frontend/backoffice"
     },
     {
       "path": "./tools/serverless"

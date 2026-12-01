@@ -17,7 +17,7 @@ Os serviços TypeScript e o `tools/serverless` seguem o `moduleResolution: noden
 - import relativo **com** `.js` (`'./hello.js'`);
 - import de tipo com `import type` (`verbatimModuleSyntax`).
 
-O `apps/backoffice` usa `bundler`, e as regras de import dele estão no `AGENTS.md` do projeto.
+O `apps/frontend/backoffice` usa `bundler`, e as regras de import dele estão no `AGENTS.md` do projeto.
 
 ## Estilo
 

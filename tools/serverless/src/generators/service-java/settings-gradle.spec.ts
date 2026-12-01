@@ -17,7 +17,7 @@ describe('addGradleProjects', () => {
   it('acrescenta a aplicação e o núcleo no fim do arquivo', () => {
     addGradleProjects(tree, {
       serviceName: 'access',
-      projectRoot: 'apps/services/access',
+      projectRoot: 'apps/backend/access',
     });
 
     expect(tree.read('settings.gradle', 'utf-8')).toBe(
@@ -25,10 +25,10 @@ describe('addGradleProjects', () => {
         "rootProject.name = 'playground'",
         "include ':access'",
         "project(':access').projectDir =",
-        "    file('apps/services/access')",
+        "    file('apps/backend/access')",
         "include ':access-core'",
         "project(':access-core').projectDir =",
-        "    file('apps/services/access/core')",
+        "    file('apps/backend/access/core')",
         '',
       ].join('\n'),
     );
@@ -40,7 +40,7 @@ describe('addGradleProjects', () => {
     expect(() =>
       addGradleProjects(tree, {
         serviceName: 'access',
-        projectRoot: 'apps/services/access',
+        projectRoot: 'apps/backend/access',
       }),
     ).toThrow('O projeto Gradle ":access-core" já está no settings.gradle.');
   });
@@ -51,7 +51,7 @@ describe('addGradleProjects', () => {
     expect(() =>
       addGradleProjects(tree, {
         serviceName: 'access',
-        projectRoot: 'apps/services/access',
+        projectRoot: 'apps/backend/access',
       }),
     ).toThrow('O settings.gradle da raiz não existe.');
   });

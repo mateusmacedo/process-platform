@@ -12,7 +12,7 @@ O `@nx/enforce-module-boundaries` olha **entre projetos do Nx**. O `src/core` de
 {
   "overrides": [
     {
-      "includes": ["apps/services/*/src/core/**"],
+      "includes": ["apps/backend/*/src/core/**"],
       "linter": {
         "rules": {
           "style": {
@@ -43,14 +43,14 @@ Notas:
 
 - O `aws-lambda` também cobre `import type`, que é o que o `README` gerado pelo `service-ts` pede ("sem tipos de `aws-lambda`").
 - Acrescente o que o núcleo não deve conhecer conforme o serviço (cliente HTTP, ORM).
-- Teste a regra: crie um `bad.ts` em `src/core/` que importe `aws-lambda`, rode `pnpm exec biome lint apps/services` e confirme o erro; depois apague o arquivo com `trash`.
+- Teste a regra: crie um `bad.ts` em `src/core/` que importe `aws-lambda`, rode `pnpm exec biome lint apps/backend` e confirme o erro; depois apague o arquivo com `trash`.
 
 ## 2. Núcleo puro em Go (Padrão a seguir)
 
 O compilador já impede import cíclico. Para impedir que `internal/core` dependa do runtime, liste as dependências transitivas do pacote (verificado no `backoffice-bff`: o `internal/core` não tem nenhuma, o `cmd/backoffice-bff` tem):
 
 ```bash
-cd apps/services/backoffice-bff
+cd apps/backend/backoffice-bff
 if go list -deps ./internal/core | grep -E 'aws-lambda-go|net/http'; then
   echo 'internal/core importa runtime' >&2
   exit 1
