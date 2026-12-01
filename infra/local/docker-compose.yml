@@ -29,7 +29,6 @@ services:
       # Tag e digest do índice multi-arch: atualizar os dois juntos. O Floci
       # aceita `tag@digest` (testado no 2.4.0, com a imagem local e com pull).
       FLOCI_SERVICES_UI_IMAGE: floci/floci-ui:0.8.0@sha256:834372c0690040d7894c7fbdbe298e6bb9f20a56343572f52cec0e2009de96a2
-      FLOCI_SERVICES_UI_CONTAINER_NAME: playground-floci-ui
       # WHY: o console não tem autenticação; sem isto publica a 4500 em todas
       # as interfaces.
       FLOCI_SERVICES_UI_BIND_ADDRESS: 127.0.0.1
