@@ -7,6 +7,8 @@ import type {
 import { sayHello } from '../core/hello.js';
 import { log, withRequestId } from './logger.js';
 
+// WHY: o detalhe do erro vai só para o log; a resposta leva o requestId para o
+// cliente reportar o caso sem ver stack nem mensagem interna.
 const respond = (
   event: APIGatewayProxyEventV2,
   requestId: string,
@@ -18,8 +20,6 @@ const respond = (
       body: JSON.stringify(sayHello({ path: event.rawPath })),
     };
   } catch (error) {
-    // WHY: o detalhe vai só para o log; a resposta leva o requestId para o
-    // cliente reportar o caso sem ver stack nem mensagem interna.
     log('error', 'unhandled_error', {
       method: event.requestContext.http.method,
       route: event.routeKey,

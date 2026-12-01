@@ -22,15 +22,15 @@ export class DomainError extends Error {
   }
 }
 
+// WHY: a mensagem do SyntaxError cita o começo do corpo (no Node 24,
+// `Unexpected token 'B', "Bearer eyJ"...`), que pode ser segredo; só o nome do
+// erro segue adiante, e o stack dele também não.
 export const processMessage = async (
   message: Message,
 ): Promise<ProcessedMessage> => {
   try {
     return { id: message.id, payload: JSON.parse(message.body) };
   } catch (cause) {
-    // WHY: a mensagem do SyntaxError cita o começo do corpo (no Node 24,
-    // `Unexpected token 'B', "Bearer eyJ"...`), que pode ser segredo; só o
-    // nome do erro segue adiante, e o stack dele também não.
     throw new DomainError(
       'invalid_input',
       `Mensagem ${message.id} com corpo inválido`,

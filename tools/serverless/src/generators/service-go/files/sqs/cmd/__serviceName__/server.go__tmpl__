@@ -19,6 +19,9 @@ const maxMessageBytes = 256 * 1024
 // WHY: o id da mensagem é exigido, e não gerado, porque ele identifica a
 // mensagem no log e na checagem de repetição; um id novo por requisição
 // faria de cada reentrega uma mensagem diferente.
+//
+// WHY: entrada inválida é falha esperada (422); qualquer outro erro do núcleo
+// é inesperado e vira 500, sem o detalhe na resposta.
 func newRouter() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
@@ -38,8 +41,6 @@ func newRouter() http.Handler {
 		}
 
 		if err := core.ProcessMessage(r.Context(), core.Message{ID: id, Body: string(body)}); err != nil {
-			// WHY: entrada inválida é falha esperada (422); qualquer outro erro do
-			// núcleo é inesperado e vira 500, sem o detalhe na resposta.
 			if errors.Is(err, core.ErrInvalidInput) {
 				slog.WarnContext(r.Context(), "message_failed", "messageId", id, "permanent", true, "error", err)
 				writeError(w, r, http.StatusUnprocessableEntity, "invalid_input", "Mensagem com corpo inválido")

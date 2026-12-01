@@ -7,6 +7,9 @@ frameworkVersion: '4'
 plugins:
   - serverless-localstack
 
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
 custom:
   localstack:
     stages:
@@ -14,8 +17,6 @@ custom:
     host: http://localhost
     edgePort: 4566
     autostart: false
-  # WHY: sem retenção o grupo de logs da função nunca expira e o custo de
-  # armazenamento só cresce; prod guarda mais para investigação.
   logRetentionInDays:
     prod: 30
   nxServerless:
@@ -38,15 +39,15 @@ provider:
 package:
   individually: true
 
+# WHY: o agendamento invoca a Lambda de forma assíncrona; sem
+# functions.handler.maximumRetryAttempts e maximumEventAge valem os padrões da
+# AWS (2 retentativas, evento de até 6 h), e um job que falha rodaria de novo
+# depois da execução seguinte. Acompanhe o `schedule` ao mudar a frequência.
 functions:
   handler:
     handler: bootstrap
     package:
       artifact: .bin/bootstrap.zip
-    # WHY: o agendamento invoca a Lambda de forma assíncrona; sem estes limites
-    # valem os padrões da AWS (2 retentativas, evento de até 6 h), e um job
-    # que falha rodaria de novo depois da execução seguinte. Acompanhe o
-    # `schedule` ao mudar a frequência.
     maximumRetryAttempts: 1
     maximumEventAge: 3600
     events:

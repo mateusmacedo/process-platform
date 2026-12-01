@@ -61,6 +61,10 @@ func logRequest(next http.Handler) http.Handler {
 // runtime, e um panic sem recover derruba a invocação; em container, o
 // net/http só fecha a conexão, sem resposta. O detalhe fica no log, nunca na
 // resposta; o requestId é o elo entre os dois.
+//
+// NOTE: http.ErrAbortHandler é o jeito documentado de abortar a resposta em
+// silêncio; quem o usa quer que ele chegue ao servidor, então o panic é
+// relançado.
 func recoverPanic(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -68,8 +72,6 @@ func recoverPanic(next http.Handler) http.Handler {
 			if recovered == nil {
 				return
 			}
-			// NOTE: http.ErrAbortHandler é o jeito documentado de abortar a
-			// resposta em silêncio; quem o usa quer que ele chegue ao servidor.
 			if recovered == http.ErrAbortHandler {
 				panic(recovered)
 			}

@@ -43,17 +43,26 @@ func receiveCount(record events.SQSMessage) int {
 	return count
 }
 
+// isPermanentFailure diz se repetir a mensagem não adianta.
+//
+// WHY: entrada inválida é falha esperada e não se resolve repetindo; a
+// mensagem volta para a fila e segue para a DLQ pelo maxReceiveCount.
+func isPermanentFailure(err error) bool {
+	return errors.Is(err, core.ErrInvalidInput)
+}
+
 // handleSQS devolve as falhas em BatchItemFailures (ReportBatchItemFailures),
 // para a fila reprocessar só as mensagens que falharam.
+//
+// WHY: o resumo do lote sai no defer para cobrir também um panic no meio dele,
+// que devolve o lote inteiro à fila; o status então é "failed", e não
+// "partial".
 func handleSQS(ctx context.Context, event events.SQSEvent) (events.SQSEventResponse, error) {
 	ctx = withLambdaRequestID(ctx)
 	startedAt := time.Now()
 	total := len(event.Records)
 	failures := []events.SQSBatchItemFailure{}
 
-	// WHY: o resumo sai no defer para cobrir também um panic no meio do lote,
-	// que devolve o lote inteiro à fila; o status então é "failed", e não
-	// "partial".
 	status := "failed"
 	defer func() {
 		level := slog.LevelInfo
@@ -68,9 +77,7 @@ func handleSQS(ctx context.Context, event events.SQSEvent) (events.SQSEventRespo
 	for _, record := range event.Records {
 		message := core.Message{ID: record.MessageId, Body: record.Body}
 		if err := core.ProcessMessage(ctx, message); err != nil {
-			// WHY: entrada inválida é falha esperada e não se resolve repetindo; a
-			// mensagem volta para a fila e segue para a DLQ pelo maxReceiveCount.
-			permanent := errors.Is(err, core.ErrInvalidInput)
+			permanent := isPermanentFailure(err)
 			level := slog.LevelError
 			if permanent {
 				level = slog.LevelWarn

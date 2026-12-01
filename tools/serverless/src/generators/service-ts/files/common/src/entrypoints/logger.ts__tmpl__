@@ -27,14 +27,15 @@ export const withRequestId = <T>(requestId: string, work: () => T): T =>
 // WHY: lista de permissão, e não de bloqueio: um campo novo nasce redigido e só
 // aparece no log depois que alguém decide que é seguro. A lista vale em todos
 // os níveis do objeto; o valor de uma chave permitida segue sendo de quem
-// loga, então nunca anexe corpo de requisição, token nem dado de cartão.
+// loga, então nunca anexe corpo de requisição, token nem dado de cartão. Os
+// grupos, em ordem: formato mínimo comum a TypeScript, Go e Quarkus; unidade de
+// trabalho (mensagem, lote, requisição e execução agendada); erro serializado.
 const safeKeys: ReadonlySet<string> = new Set([
-  // formato mínimo comum a TypeScript, Go e Quarkus
   'time',
   'level',
   'message',
   'requestId',
-  // unidade de trabalho: mensagem, lote, requisição e execução agendada
+
   'messageId',
   'receiveCount',
   'scheduledAt',
@@ -45,7 +46,7 @@ const safeKeys: ReadonlySet<string> = new Set([
   'failed',
   'durationMs',
   'permanent',
-  // erro serializado
+
   'error',
   'name',
   'code',
@@ -75,6 +76,14 @@ function redact(this: unknown, key: string, value: unknown): unknown {
 
 // WHY: uma linha JSON por evento no stdout é o contrato de log do ADR 0008; o
 // núcleo não loga, só os entrypoints.
+//
+// WHY: `fields` vem antes dos campos fixos para que um campo de nome `level`,
+// `message` ou `time` não os sobrescreva; o requestId do contexto também vence
+// o que vier nos campos.
+//
+// WHY: referência circular ou BigInt fazem o JSON.stringify lançar; um log
+// nunca pode derrubar o handler, e com ele o lote SQS inteiro, então a falha de
+// serialização vira uma linha mínima com `serializationFailed`.
 export const log = (
   level: LogLevel,
   message: string,
@@ -86,16 +95,11 @@ export const log = (
   const time = new Date().toISOString();
   const requestId = requestContext.getStore()?.requestId;
   const context = requestId === undefined ? {} : { requestId };
-  // WHY: `fields` vem antes dos campos fixos para que um campo de nome `level`,
-  // `message` ou `time` não os sobrescreva; o requestId do contexto também
-  // vence o que vier nos campos.
   const entry = { ...fields, ...context, level, message, time };
   let line: string;
   try {
     line = JSON.stringify(entry, redact);
   } catch {
-    // WHY: referência circular ou BigInt fazem o JSON.stringify lançar; um log
-    // nunca pode derrubar o handler, e com ele o lote SQS inteiro.
     line = JSON.stringify({
       ...context,
       level,

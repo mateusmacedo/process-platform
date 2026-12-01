@@ -15,6 +15,9 @@ params:
   local:
     lambdaRuntime: java21
 
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
 custom:
   localstack:
     stages:
@@ -22,8 +25,6 @@ custom:
     host: http://localhost
     edgePort: 4566
     autostart: false
-  # WHY: sem retenção o grupo de logs da função nunca expira e o custo de
-  # armazenamento só cresce; prod guarda mais para investigação.
   logRetentionInDays:
     prod: 30
   nxServerless:
@@ -31,13 +32,14 @@ custom:
     type: http
     gradleProject: <%= serviceName %>
 
+# WHY: em provider.architecture, o native-image não faz cross-compile; o
+# executável tem a arquitetura da máquina do build, x86_64 nos runners e nas
+# máquinas de hoje.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
   region: ${env:AWS_REGION, 'us-east-1'}
   runtime: ${param:lambdaRuntime}
-  # WHY: o native-image não faz cross-compile; o executável tem a arquitetura
-  # da máquina do build, x86_64 nos runners e nas máquinas de hoje.
   architecture: ${env:SLS_ARCH, 'x86_64'}
   memorySize: <%= memorySize %>
   timeout: <%= timeout %>
@@ -48,9 +50,10 @@ provider:
 package:
   individually: true
 
+# NOTE: em functions.handler.handler, o runtime provided.al2023 ignora o handler
+# e executa o bootstrap.
 functions:
   handler:
-    # NOTE: o runtime provided.al2023 ignora o handler e executa o bootstrap.
     handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
     package:
       artifact: build/function.zip

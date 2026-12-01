@@ -7,6 +7,9 @@ frameworkVersion: '4'
 plugins:
   - serverless-localstack
 
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
 custom:
   localstack:
     stages:
@@ -14,8 +17,6 @@ custom:
     host: http://localhost
     edgePort: 4566
     autostart: false
-  # WHY: sem retenção o grupo de logs da função nunca expira e o custo de
-  # armazenamento só cresce; prod guarda mais para investigação.
   logRetentionInDays:
     prod: 30
   nxServerless:
@@ -41,14 +42,17 @@ provider:
       Ref: Queue
 <%_ } _%>
 
+<%_ if (queue === 'external') { _%>
+# WHY: em functions.handler.events, a fila cujas mensagens importam é do
+# Terraform (ADR 0004); o serviço só declara o gatilho e lê o ARN do contrato no
+# SSM.
+<%_ } _%>
 functions:
   handler:
     handler: src/entrypoints/lambda.handler
     events:
       - sqs:
 <%_ if (queue === 'external') { _%>
-          # WHY: fila cujas mensagens importam é do Terraform (ADR 0004); o
-          # serviço só declara o gatilho e lê o ARN do contrato no SSM.
           arn: ${ssm:<%= ssmPrefix %>/${sls:stage}/${aws:region}/<%= queueParam %>/arn}
 <%_ } else { _%>
           arn:
@@ -60,13 +64,15 @@ functions:
 
 # NOTE: só para fila descartável de um único consumidor, que pode morrer com a
 # função; o `serverless remove` apaga a fila e as mensagens pendentes.
+#
+# WHY: em Resources.Queue, a AWS recomenda VisibilityTimeout de pelo menos 6x o
+# timeout da função.
 resources:
   Resources:
     Queue:
       Type: AWS::SQS::Queue
       Properties:
         QueueName: ${self:service}-${sls:stage}
-        # A AWS recomenda visibilidade de pelo menos 6x o timeout da função.
         VisibilityTimeout: <%= timeout * 6 %>
         RedrivePolicy:
           deadLetterTargetArn:

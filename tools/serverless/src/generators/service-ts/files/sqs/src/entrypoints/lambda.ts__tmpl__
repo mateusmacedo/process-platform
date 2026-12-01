@@ -12,14 +12,20 @@ const batchStatus = (total: number, failed: number): BatchStatus => {
   return failed === total ? 'failed' : 'partial';
 };
 
+// WHY: entrada inválida é falha esperada e não se resolve repetindo; a mensagem
+// volta para a fila e segue para a DLQ pelo maxReceiveCount.
+const isPermanentFailure = (error: unknown): boolean =>
+  error instanceof DomainError && error.code === 'invalid_input';
+
 // WHY: devolver só os ids que falharam reprocessa apenas essas mensagens, sem
 // repetir o lote inteiro (ReportBatchItemFailures).
+//
+// WHY: se algo escapar do laço, o lote inteiro volta para a fila; o resumo
+// precisa dizer isso, e não "partial".
 const processBatch = async (event: SQSEvent): Promise<SQSBatchResponse> => {
   const startedAt = Date.now();
   const total = event.Records.length;
   const batchItemFailures: SQSBatchResponse['batchItemFailures'] = [];
-  // WHY: se algo escapar do laço, o lote inteiro volta para a fila; o resumo
-  // precisa dizer isso, e não "partial".
   let status: BatchStatus = 'failed';
 
   try {
@@ -28,10 +34,7 @@ const processBatch = async (event: SQSEvent): Promise<SQSBatchResponse> => {
         await processMessage({ id: record.messageId, body: record.body });
         log('debug', 'message_processed', { messageId: record.messageId });
       } catch (error) {
-        // WHY: entrada inválida é falha esperada e não se resolve repetindo; a
-        // mensagem volta para a fila e segue para a DLQ pelo maxReceiveCount.
-        const permanent =
-          error instanceof DomainError && error.code === 'invalid_input';
+        const permanent = isPermanentFailure(error);
         log(permanent ? 'warn' : 'error', 'message_failed', {
           messageId: record.messageId,
           receiveCount: Number(record.attributes.ApproximateReceiveCount),
