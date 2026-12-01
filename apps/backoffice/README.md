@@ -37,23 +37,27 @@ pnpm nx e2e backoffice-e2e                # Playwright (Chromium por padrão)
 
 Copie `.env.example` para `.env.local` e ajuste. O arquivo `.env` é ignorado pelo git.
 
-| Variável               | Padrão       | Descrição                                                                                                                  |
-| ---------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_NAME` | `Backoffice` | Nome do painel: título da aba, marca do menu e rodapé.                                                                     |
-| `NEXT_PUBLIC_STAGE`    | `local`      | Ambiente exibido no rodapé: `local`, `dev`, `homolog` ou `prod`. Outro valor falha o build.                                |
-| `NEXT_PUBLIC_API_URL`  | vazio        | Endereço base da API do painel, `http` ou `https`. Vazio, o painel guarda tudo no navegador. Valor inválido falha o build. |
+| Variável                | Padrão       | Descrição                                                                                                                                    |
+| ----------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_NAME`  | `Backoffice` | Nome do painel: título da aba, marca do menu e rodapé.                                                                                       |
+| `NEXT_PUBLIC_STAGE`     | `local`      | Ambiente exibido no rodapé: `local`, `dev`, `homolog` ou `prod`. Outro valor falha o build.                                                  |
+| `NEXT_PUBLIC_PANEL_API` | vazio        | `on` liga a API do painel; vazio, o painel guarda tudo no navegador. Não leva endereço: a API é chamada pelo BFF. Outro valor falha o build. |
 
-Variáveis `NEXT_PUBLIC_*` **entram no bundle do navegador** no build. Nunca coloque segredo nelas. A leitura é feita em um único lugar, `src/core/config/app-config.ts`, que expõe `appConfig` (nome, ambiente, endereço da API e crédito do rodapé) e o enum `AppStage`.
+Variáveis `NEXT_PUBLIC_*` **entram no bundle do navegador** no build. Nunca coloque segredo nelas. A leitura é feita em um único lugar, `src/core/config/app-config.ts`, que expõe `appConfig` (nome, ambiente, se a API do painel está ligada e crédito do rodapé) e o enum `AppStage`.
 
 ### API do painel
 
-Com `NEXT_PUBLIC_API_URL`, os quadros e as definições de processo são lidos e gravados pela API, um documento inteiro por vez, com conflito de revisão quando outra pessoa gravou antes. Sem a variável, o painel guarda tudo no `localStorage`. O que muda nas telas entre os dois modos está em [Onde os dados ficam](#onde-os-dados-ficam). O backend real ainda não existe: localmente a API é servida pelo mock de [`apps/backoffice-mock`](../backoffice-mock/README.md), em `http://127.0.0.1:4010`:
+Com `NEXT_PUBLIC_PANEL_API=on`, os quadros e as definições de processo são lidos e gravados pela API, um documento inteiro por vez, com conflito de revisão quando outra pessoa gravou antes. Sem a flag, o painel guarda tudo no `localStorage`. O que muda nas telas entre os dois modos está em [Onde os dados ficam](#onde-os-dados-ficam).
+
+O painel não chama a API direto: o cliente usa a própria origem, em `/panel-api/*`, e o [`backoffice-bff`](../services/backoffice-bff/README.md) repassa a chamada com o token de quem está logado ([ADR 0023](../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). No ambiente local, quem leva `/panel-api/*` ao BFF é o rewrite do `next.config.js`, com `BFF_URL`. O backend real ainda não existe: localmente a API é servida pelo mock de [`apps/backoffice-mock`](../backoffice-mock/README.md), que o BFF alcança em `http://127.0.0.1:4010`:
 
 ```bash
 pnpm nx run backoffice-mock:up
 ```
 
-O código da API fica em `src/shared/api`: o cliente HTTP (tempo limite, Problem Details, `ETag` e `If-Match`), os tipos do contrato e o `usePanelApi()`, que é por onde as telas pedem a API e que devolve `null` quando a variável não está definida. Os dois modos, os cenários de falha do mock e o uso no e2e estão no [guia da API do backoffice](../../docs/guides/backoffice-api.md); a decisão, no [ADR 0018](../../docs/adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md).
+Com o mock no ar, suba o BFF e o painel como na seção [Sessão](#sessão), pondo `NEXT_PUBLIC_PANEL_API=on` na linha do `pnpm nx dev backoffice`. No modo HTTP local, o BFF já aponta `PANEL_API_BASE_URL` para o mock; no stage `local` do Floci a variável fica vazia, porque a Lambda não alcança o mock, e as rotas `/panel-api/*` só existem no modo HTTP (`pnpm nx serve backoffice-bff`). O mock ignora o `Bearer`: validar o token fica para a API real.
+
+O código da API fica em `src/shared/api`: o cliente HTTP (tempo limite, Problem Details, `ETag` e `If-Match`), os tipos do contrato e o `usePanelApi()`, que é por onde as telas pedem a API e que devolve `null` quando a flag está desligada. Os dois modos, os cenários de falha do mock e o uso no e2e estão no [guia da API do backoffice](../../docs/guides/backoffice-api.md); a decisão, no [ADR 0018](../../docs/adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md).
 
 ## Quadro
 
@@ -168,7 +172,7 @@ Os filtros são por papel, por responsável (com "Sem responsável") e "Só atra
 
 ## Onde os dados ficam
 
-Os quadros e os processos ficam em um de dois lugares, conforme `NEXT_PUBLIC_API_URL`. As telas são as mesmas nos dois modos.
+Os quadros e os processos ficam em um de dois lugares, conforme `NEXT_PUBLIC_PANEL_API`. As telas são as mesmas nos dois modos.
 
 | Modo      | Quando         | Onde ficam os quadros e os processos                             |
 | --------- | -------------- | ---------------------------------------------------------------- |
@@ -252,6 +256,7 @@ apps/backoffice/
     │   ├── ui/               # EmptyState, ErrorState, LoadingState, toast, ConfirmModal, CheckField
     │   └── hooks/            # useIsClient, useColorMode, useReloadOnFocus
     ├── icons/brand.ts        # logo e signet (marca neutra)
+    ├── proxy.ts              # barreira de login no servidor: sem cookie de sessão, vai para /entrar
     └── scss/                 # estilos do CoreUI, tema e ajustes
 ```
 
@@ -293,9 +298,9 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 
 ### Sessão
 
-**Nenhum acesso sem login** (rule `login-required` da raiz): a sessão vem sempre do [`backoffice-bff`](../services/backoffice-bff/README.md), por `GET /auth/session`. Quem chega sem sessão vai para `/entrar`, que leva ao login do provedor de identidade e volta para o caminho pedido. O "Sair" do menu do usuário encerra a sessão no BFF e no provedor. O painel nunca vê token: os cookies são `HttpOnly` e ficam com o BFF ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)). Sem o BFF no ar, o painel mostra a sessão como indisponível.
+**Nenhum acesso sem login** (rule `login-required` da raiz): a sessão vem sempre do [`backoffice-bff`](../services/backoffice-bff/README.md), por `GET /auth/session`. Quem chega sem sessão vai para `/entrar`, que leva ao login do provedor de identidade e volta para o caminho pedido. Quando falta o cookie de sessão (`bo_access` ou `bo_refresh`), quem manda para `/entrar?returnTo=...` é o servidor, pelo `src/proxy.ts` (o `proxy` do Next 16), com um 307 antes de a tela ser entregue. Ele só confere a presença do cookie: o cookie vencido fica com o `SessionGate` e o BFF, e a casca estática servida direto por uma CDN, sem passar pelo Next, também não é coberta ([ADR 0023](../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). O "Sair" do menu do usuário encerra a sessão no BFF e no provedor. O painel nunca vê token: os cookies são `HttpOnly` e ficam com o BFF ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)). Sem o BFF no ar, o painel mostra a sessão como indisponível.
 
-O painel alcança o BFF pela **própria origem** (`/auth/*` e `/access/*`). No ambiente local, quem faz isso é o rewrite do `next.config.js`, com o endereço do BFF em `BFF_URL` (variável do servidor, não vai para o navegador). Para rodar o painel:
+O painel alcança o BFF pela **própria origem** (`/auth/*`, `/access/*` e `/panel-api/*`). No ambiente local, quem faz isso é o rewrite do `next.config.js`, com o endereço do BFF em `BFF_URL` (variável do servidor, não vai para o navegador). Para rodar o painel:
 
 ```bash
 pnpm nx run infra-local:local:provision      # Floci e a plataforma, com o Cognito
@@ -303,7 +308,7 @@ pnpm nx serve backoffice-bff                 # BFF na porta 4020
 BFF_URL=http://127.0.0.1:4020 pnpm nx dev backoffice
 ```
 
-O e2e não usa o BFF: a fixture do `apps/backoffice-e2e` responde `/auth/session` no navegador com uma pessoa logada.
+O e2e não usa o BFF: a fixture do `apps/backoffice-e2e` responde `/auth/session` no navegador com uma pessoa logada, grava o cookie de sessão que o `proxy.ts` exige e repassa `/panel-api/*` ao mock.
 
 Abra o painel por `http://localhost:3000`, e não por `127.0.0.1`: o endereço de retorno cadastrado no provedor é o do `localhost`. A pessoa de teste é criada pela administração, com o comando do README do BFF.
 
@@ -325,7 +330,7 @@ Vitest com jsdom, em arquivos `*.spec.ts` e `*.spec.tsx` ao lado do código. A m
 | `src/shared/ui`, `src/shared/hooks` | Estados de tela, toast, modal de confirmação, caixa de marcação e os hooks                                          |
 | `src/core`, `src/app`               | Configuração pública, sessão, telas de erro e página 404                                                            |
 
-- Sem `NEXT_PUBLIC_API_URL`, a tela do teste guarda no navegador. Para testar com a API, envolva a tela em `<PanelApiProvider>` com as APIs simuladas: `createFakeBoardsApi` (`quadro/store/boards-api-test-kit.ts`) e `fakeDefinitionsApi` (`src/shared/process/definitions-api-fake.ts`).
+- Sem a flag `NEXT_PUBLIC_PANEL_API`, a tela do teste guarda no navegador. Para testar com a API, envolva a tela em `<PanelApiProvider>` com as APIs simuladas: `createFakeBoardsApi` (`quadro/store/boards-api-test-kit.ts`) e `fakeDefinitionsApi` (`src/shared/process/definitions-api-fake.ts`).
 - Os testes do editor no jsdom usam os mocks de `processos/react-flow-test-setup.ts`; o arraste e a conexão reais ficam no e2e.
 
 ### Amostras de conformidade
@@ -334,7 +339,7 @@ Dois testes montam, com o código do painel, um documento de quadro e um de proc
 
 ### E2E
 
-Playwright, em `apps/backoffice-e2e`: o shell (menu, tema e página 404), o quadro e o editor de processos. O painel do e2e roda ligado à API e exige o mock no ar (`pnpm nx run backoffice-mock:up`). Por padrão roda só o Chromium; `pnpm e2e:full` (`E2E_ALL_BROWSERS=1`) liga Firefox e WebKit. Localmente o servidor de desenvolvimento é acessado por `http://127.0.0.1:3000`; por isso `allowedDevOrigins` inclui esse endereço.
+Playwright, em `apps/backoffice-e2e`: o shell (menu, tema e página 404), o quadro e o editor de processos. O painel do e2e roda com `NEXT_PUBLIC_PANEL_API=on`, sem BFF: o e2e repassa `/panel-api/*` ao mock, e por isso exige o mock no ar (`pnpm nx run backoffice-mock:up`). Por padrão roda só o Chromium; `pnpm e2e:full` (`E2E_ALL_BROWSERS=1`) liga Firefox e WebKit. Localmente o servidor de desenvolvimento é acessado por `http://127.0.0.1:3000`; por isso `allowedDevOrigins` inclui esse endereço.
 
 ## Build e deploy
 

@@ -20,10 +20,10 @@ Painel administrativo em Next.js 16 (App Router) com CoreUI React 5 ([ADR 0003](
 
 ## API do painel
 
-- `NEXT_PUBLIC_API_URL` (`appConfig.apiBaseUrl`) liga a API. Sem ela, o painel guarda tudo no `localStorage`, e **os dois modos precisam continuar funcionando**: toda porta de dados tem o adaptador do navegador e o da API.
-- As telas pedem a API por `usePanelApi()` (`src/shared/api/panel-api-context.tsx`), que devolve `null` sem a variável; em teste, troque por `<PanelApiProvider>`. Não chame `fetch` fora de `src/shared/api`.
-- Falha de rede, de servidor e conflito de revisão (412) chegam como **valor** (`ApiResult`), com a mensagem pronta para a tela.
-- O contrato é o `openapi.yaml` de [`apps/backoffice-mock`](../backoffice-mock/AGENTS.md), e mudança de formato começa por ele. Localmente quem responde é o mock ([guia](../../docs/guides/backoffice-api.md), [ADR 0018](../../docs/adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
+- `NEXT_PUBLIC_PANEL_API=on` (`appConfig.panelApiEnabled`) liga a API; vazia, desliga, e outro valor falha o build. Ela não leva endereço: o cliente chama a própria origem, em `/panel-api/*`, e o `backoffice-bff` repassa à API com o token de quem está logado (no ambiente local, pelo rewrite do `next.config.js`, com `BFF_URL`; [ADR 0023](../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). Sem ela, o painel guarda tudo no `localStorage`, e **os dois modos precisam continuar funcionando**: toda porta de dados tem o adaptador do navegador e o da API.
+- As telas pedem a API por `usePanelApi()` (`src/shared/api/panel-api-context.tsx`), que devolve `null` com a flag desligada; em teste, troque por `<PanelApiProvider>`. Não chame `fetch` fora de `src/shared/api`.
+- Falha de rede, de servidor, sessão vencida (401, com a mensagem "Sua sessão expirou. Entre de novo para continuar.") e conflito de revisão (412) chegam como **valor** (`ApiResult`), com a mensagem pronta para a tela.
+- O contrato é o `openapi.yaml` de [`apps/backoffice-mock`](../backoffice-mock/AGENTS.md), e mudança de formato começa por ele. Localmente quem responde é o mock, por trás do BFF ([guia](../../docs/guides/backoffice-api.md), [ADR 0018](../../docs/adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
 
 ## Estrutura
 
@@ -36,6 +36,7 @@ src/
   shared/board               chaves do `localStorage` do quadro, lidas pelo quadro e pela lista de execuções
   shared/process             roteiro, execução, motor e catálogo de processos, sem React Flow
   core/                      configuração pública e sessão
+  proxy.ts                   barreira de login no servidor (o `proxy` do Next 16)
 ```
 
 - Página nova mexe em três lugares: `src/app/(painel)/<rota>`, `src/layout/nav.ts` e `src/layout/routes.ts` ([guia](../../docs/guides/backoffice-nova-pagina.md)).
@@ -48,7 +49,8 @@ src/
 
 - O menu lateral filtra por permissão, mas **não protege a rota**. Autorização de verdade é do servidor.
 - Na sessão do BFF, `permissions` são as do **workspace ativo**, escolhido no seletor do cabeçalho (`layout/workspace-switcher.tsx`) e guardado no `localStorage`; se o guardado não está mais na lista, vale o primeiro (`core/session/active-workspace.ts`). `platformAdmin` libera o menu inteiro. Quem não administra a plataforma e não participa de nenhum workspace (`core/session/no-workspace.ts`) vai para `/sem-acesso` em qualquer rota, porque o `SessionGate` confere a cada troca de rota, e fica com o menu lateral vazio. Nenhum item do menu declara `permission` ainda: ligar o catálogo de permissões do `access` aos itens é uma decisão à parte.
-- **OBRIGATÓRIO**: nenhum acesso sem login (rule `login-required` da raiz). A sessão vem sempre do BFF, lida de `GET /auth/session`; não existe sessão fixa nem variável que desligue o login. O painel nunca vê token: quem guarda os cookies `HttpOnly` é o `backoffice-bff`, alcançado pela própria origem (`/auth/*` e `/access/*`). O e2e simula o BFF no navegador, sem Floci. Entrar, criar conta e recuperar senha são páginas do provedor; o painel só tem a página `/entrar` ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)).
+- **OBRIGATÓRIO**: nenhum acesso sem login (rule `login-required` da raiz). A sessão vem sempre do BFF, lida de `GET /auth/session`; não existe sessão fixa nem variável que desligue o login. O painel nunca vê token: quem guarda os cookies `HttpOnly` é o `backoffice-bff`, alcançado pela própria origem (`/auth/*`, `/access/*` e `/panel-api/*`). O e2e simula o BFF no navegador, sem Floci. Entrar, criar conta e recuperar senha são páginas do provedor; o painel só tem a página `/entrar` ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)).
+- **Barreira no servidor**: `src/proxy.ts` (o `proxy` do Next 16, que substitui o `middleware`) redireciona (307) para `/entrar?returnTo=...` quem chega a uma tela sem cookie de sessão (`bo_access` ou `bo_refresh`, com ou sem o prefixo `__Host-`). Ele confere **só a presença**: quem valida o token é o BFF, e o painel nunca o lê. Ficam fora do `matcher`: `/entrar`, `/auth`, `/access`, `/panel-api`, `/_next/` e `favicon.ico`. **Não cobre** o cookie vencido (fica com o `SessionGate` e o BFF) nem a casca estática servida direto por uma CDN, sem passar pelo Next ([ADR 0023](../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)).
 - Chamada ao BFF fica em `src/shared/api/session-api.ts`, e os endereços de login em `src/core/session/session-routes.ts`. `BFF_URL` é variável **do servidor** (o rewrite do `next.config.js`), nunca `NEXT_PUBLIC_*`.
 - Erro esperado é **valor**: estado de erro na tela (`ErrorState` de `shared/ui/states.tsx`); `error.tsx` só para o inesperado.
 
