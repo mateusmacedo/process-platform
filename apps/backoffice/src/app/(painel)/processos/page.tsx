@@ -10,7 +10,7 @@ import { storagePlace } from './storage-place';
 export const metadata: Metadata = { title: 'Processos' };
 
 export default function ProcessesPage() {
-  const place = storagePlace(appConfig.apiBaseUrl !== null);
+  const place = storagePlace(appConfig.panelApiEnabled);
   return (
     <div className="card mb-4 page-fill">
       <div className="card-body process-page__body">

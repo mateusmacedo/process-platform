@@ -1,8 +1,8 @@
 import {
   AppStage,
   appConfig,
-  parseApiBaseUrl,
   parseAppStage,
+  parsePanelApiFlag,
 } from './app-config';
 
 describe('parseAppStage', () => {
@@ -26,53 +26,24 @@ describe('parseAppStage', () => {
   });
 });
 
-describe('parseApiBaseUrl', () => {
-  it('sem valor, não há API', () => {
-    expect(parseApiBaseUrl(undefined)).toBeNull();
-    expect(parseApiBaseUrl('')).toBeNull();
-    expect(parseApiBaseUrl('   ')).toBeNull();
+describe('parsePanelApiFlag', () => {
+  it('sem valor, a API do painel fica desligada', () => {
+    expect(parsePanelApiFlag(undefined)).toBe(false);
+    expect(parsePanelApiFlag('')).toBe(false);
   });
 
-  it.each(['http://127.0.0.1:4010', 'https://api.exemplo.test'])(
-    'aceita o endereço %s como está',
-    (address) => {
-      expect(parseApiBaseUrl(address)).toBe(address);
+  it('on liga a API do painel', () => {
+    expect(parsePanelApiFlag('on')).toBe(true);
+  });
+
+  it.each(['off', 'true', '1', 'ON', ' on', 'http://127.0.0.1:4010'])(
+    'falha cedo, dizendo o valor aceito, com %j',
+    (value) => {
+      expect(() => parsePanelApiFlag(value)).toThrow(
+        `NEXT_PUBLIC_PANEL_API inválido: "${value}". Use on para ligar a API do painel ou deixe sem valor.`,
+      );
     },
   );
-
-  it('tira as barras do fim e os espaços em volta', () => {
-    expect(parseApiBaseUrl(' http://127.0.0.1:4010/ ')).toBe(
-      'http://127.0.0.1:4010',
-    );
-    expect(parseApiBaseUrl('https://api.exemplo.test/painel//')).toBe(
-      'https://api.exemplo.test/painel',
-    );
-  });
-
-  it('mantém o caminho do endereço', () => {
-    expect(parseApiBaseUrl('https://api.exemplo.test/painel/v1')).toBe(
-      'https://api.exemplo.test/painel/v1',
-    );
-  });
-
-  it.each([
-    ['texto que não é endereço', 'servidor local'],
-    ['protocolo que não é http nem https', 'ftp://api.exemplo.test'],
-    ['usuário', 'https://ana@api.exemplo.test'],
-    ['usuário e senha', 'https://ana:segredo@api.exemplo.test'],
-    ['query', 'https://api.exemplo.test?chave=valor'],
-    ['fragmento', 'https://api.exemplo.test#topo'],
-  ])('falha cedo num endereço com %s', (_caso, address) => {
-    expect(() => parseApiBaseUrl(address)).toThrow(
-      'NEXT_PUBLIC_API_URL inválido. Use um endereço http ou https',
-    );
-  });
-
-  it('não repete na mensagem o valor recusado', () => {
-    expect(() =>
-      parseApiBaseUrl('https://ana:segredo@api.exemplo.test'),
-    ).not.toThrow(/segredo/);
-  });
 });
 
 describe('appConfig', () => {
@@ -86,21 +57,21 @@ describe('appConfig', () => {
     expect(appConfig.credit.url).toMatch(/^https:\/\//);
   });
 
-  it('sem NEXT_PUBLIC_API_URL, fica sem endereço de API', async () => {
-    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
+  it('sem NEXT_PUBLIC_PANEL_API, fica com a API do painel desligada', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PANEL_API', '');
     vi.resetModules();
 
     const loaded = await import('./app-config');
 
-    expect(loaded.appConfig.apiBaseUrl).toBeNull();
+    expect(loaded.appConfig.panelApiEnabled).toBe(false);
   });
 
-  it('lê o endereço da API de NEXT_PUBLIC_API_URL', async () => {
-    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://127.0.0.1:4010/');
+  it('liga a API do painel com NEXT_PUBLIC_PANEL_API=on', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PANEL_API', 'on');
     vi.resetModules();
 
     const loaded = await import('./app-config');
 
-    expect(loaded.appConfig.apiBaseUrl).toBe('http://127.0.0.1:4010');
+    expect(loaded.appConfig.panelApiEnabled).toBe(true);
   });
 });

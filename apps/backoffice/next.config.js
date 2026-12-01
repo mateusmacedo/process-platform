@@ -3,8 +3,9 @@ const { join } = require('node:path');
 
 /**
  * WHY: o painel alcança o BFF pela própria origem, para o cookie de sessão ser de primeira parte e não haver CORS.
- * No ambiente local quem faz isso é este rewrite, com o endereço em `BFF_URL`; fora dele, a borda roteia `/auth/*` e
- * `/access/*` para o BFF e a variável fica sem valor.
+ * No ambiente local quem faz isso é este rewrite, com o endereço em `BFF_URL`; fora dele, a borda roteia `/auth/*`,
+ * `/access/*` e `/panel-api/*` (a API do painel, que o BFF repassa com o token de quem está logado) para o BFF e a
+ * variável fica sem valor.
  *
  * @returns {import('next/dist/lib/load-custom-routes').Rewrite[]}
  */
@@ -16,20 +17,35 @@ function bffRewrites() {
   return [
     { source: '/auth/:path*', destination: `${bffUrl}/auth/:path*` },
     { source: '/access/:path*', destination: `${bffUrl}/access/:path*` },
+    {
+      source: '/panel-api/:path*',
+      destination: `${bffUrl}/panel-api/:path*`,
+    },
   ];
 }
 
-/** @type {import('next').NextConfig} */
+/**
+ * WHY: o build standalone é o artefato de deploy na AWS (Lambda ou container); a raiz do rastreio é a do monorepo
+ * para levar as dependências do workspace pnpm junto.
+ */
+const monorepoRoot = join(__dirname, '../..');
+
+/**
+ * WHY: a partir do 16.4 o dev server responde 403 a /_next/* vindo de origem fora da lista (só localhost por padrão);
+ * o e2e local acessa por 127.0.0.1. Vale só em desenvolvimento.
+ */
+const e2eDevOrigins = ['127.0.0.1'];
+
+/**
+ * WHY: Cache Components com Partial Prefetching é o modelo que vira padrão no Next 17. O `partialPrefetching` fica
+ * explícito porque, sem valor, o Next registra aviso e o trata como `false`.
+ *
+ * @type {import('next').NextConfig}
+ */
 const nextConfig = {
-  // WHY: o build standalone é o artefato de deploy na AWS (Lambda ou container); a raiz do rastreio é a do
-  // monorepo para levar as dependências do workspace pnpm junto.
   output: 'standalone',
-  outputFileTracingRoot: join(__dirname, '../..'),
-  // WHY: a partir do 16.4 o dev server responde 403 a /_next/* vindo de origem fora da lista (só localhost por padrão);
-  // o e2e local acessa por 127.0.0.1. Vale só em desenvolvimento.
-  allowedDevOrigins: ['127.0.0.1'],
-  // WHY: Cache Components com Partial Prefetching é o modelo que vira padrão no Next 17. O
-  // `partialPrefetching` fica explícito porque, sem valor, o Next registra aviso e o trata como `false`.
+  outputFileTracingRoot: monorepoRoot,
+  allowedDevOrigins: e2eDevOrigins,
   cacheComponents: true,
   partialPrefetching: true,
   sassOptions: {

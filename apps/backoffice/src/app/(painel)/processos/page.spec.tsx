@@ -44,7 +44,7 @@ describe('ProcessesPage', () => {
 
   it('diz que o rascunho fica no servidor quando a API do painel está ligada', async () => {
     vi.resetModules();
-    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://127.0.0.1:4010');
+    vi.stubEnv('NEXT_PUBLIC_PANEL_API', 'on');
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => apiResponse({ body: [] })),

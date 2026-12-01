@@ -5,7 +5,7 @@ import { CONFIGURED_PANEL_API, createPanelApi } from './panel-api';
 import { PanelApiProvider, usePanelApi } from './panel-api-context';
 
 vi.mock('@/core/config/app-config', () => ({
-  appConfig: { apiBaseUrl: 'http://127.0.0.1:4010' },
+  appConfig: { panelApiEnabled: true },
 }));
 
 interface WrapperProps {
@@ -21,7 +21,7 @@ describe('usePanelApi', () => {
   });
 
   it('dentro do provider, entrega a API passada em value', () => {
-    const api = createPanelApi({ baseUrl: 'https://api.exemplo.test' });
+    const api = createPanelApi({ enabled: true });
 
     const { result } = renderHook(() => usePanelApi(), {
       wrapper: ({ children }: WrapperProps) => (
