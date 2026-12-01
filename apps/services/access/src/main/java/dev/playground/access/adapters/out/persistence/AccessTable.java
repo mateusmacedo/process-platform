@@ -3,10 +3,12 @@ package dev.playground.access.adapters.out.persistence;
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.access.domain.model.ExternalIdentity;
 import dev.playground.access.core.access.domain.model.PersonId;
+import dev.playground.access.core.access.domain.model.Workspace;
 import dev.playground.access.core.access.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
@@ -21,13 +23,14 @@ import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedExce
  * partição {@code WORKSPACE#<id>}: o próprio workspace em {@code META}, cada
  * papel em {@code ROLE#<id>} e cada membro em {@code MEMBER#<pessoa>}. O índice
  * {@code gsi1} responde ao que a partição não responde: todos os workspaces,
- * sob {@code WORKSPACES}, e os workspaces de uma pessoa, sob
- * {@code PERSON#<id>}.
+ * sob {@code WORKSPACES} e ordenados por {@code NAME#<nome normalizado>#<id>},
+ * e os workspaces de uma pessoa, sob {@code PERSON#<id>}.
  */
 final class AccessTable {
 
   static final String INDEX = "gsi1";
   static final String ALL_WORKSPACES = "WORKSPACES";
+  static final String NAME_PREFIX = "NAME#";
   static final String PROFILE = "PROFILE";
   static final String LINK = "LINK";
   static final String META = "META";
@@ -49,6 +52,16 @@ final class AccessTable {
 
   static String workspace(WorkspaceId id) {
     return "WORKSPACE#" + id.value();
+  }
+
+  /**
+   * WHY: a ordenação do índice é a da chave; com o nome sem espaços nas pontas
+   * e em minúsculas, a consulta já sai por nome sem diferenciar maiúsculas, e o
+   * id no fim desempata nomes iguais.
+   */
+  static String workspaceByName(Workspace workspace) {
+    String normalized = workspace.name().strip().toLowerCase(Locale.ROOT);
+    return NAME_PREFIX + normalized + "#" + workspace.id().value();
   }
 
   static Key key(String partition, String sort) {

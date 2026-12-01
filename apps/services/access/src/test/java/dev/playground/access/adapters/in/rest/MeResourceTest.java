@@ -4,8 +4,11 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import dev.playground.access.core.access.domain.model.Permission;
 import dev.playground.access.core.access.domain.model.PersonId;
@@ -15,6 +18,9 @@ import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import io.quarkus.test.security.oidc.UserInfo;
 import jakarta.inject.Inject;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 @QuarkusTest
@@ -54,6 +60,28 @@ class MeResourceTest {
     given().when().get("/me").then().statusCode(200)
         .body("platformAdmin", is(true)).body("name", is(""))
         .body("email", is("root@example.com"));
+  }
+
+  @Test
+  @TestSecurity(user = "sub-root", roles = "platform-admins")
+  @OidcSecurity(
+      claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
+          @Claim(key = "sub", value = "sub-root")},
+      userinfo = {@UserInfo(key = "name", value = "Root")})
+  void listsEveryWorkspaceByNameAsAdministratorForThePlatformAdmin() {
+    String name = AccessSeeds.uniqueName("Sem membros");
+    seeds.workspace(name);
+
+    List<String> names = given().when().get("/me").then().statusCode(200)
+        .body("workspaces.name", hasItem(name))
+        .body("workspaces.find { it.name == '" + name + "' }.permissions",
+            hasSize(Permission.all().size()))
+        .extract().path("workspaces.name");
+
+    List<String> byName = names.stream()
+        .sorted(Comparator.comparing(each -> each.toLowerCase(Locale.ROOT)))
+        .toList();
+    assertEquals(byName, names);
   }
 
   @Test

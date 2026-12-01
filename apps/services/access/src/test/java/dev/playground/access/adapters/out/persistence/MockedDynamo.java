@@ -78,6 +78,19 @@ final class MockedDynamo {
         .completedFuture(QueryResponse.builder().items(rows).build()));
   }
 
+  void queryPages(QueryResponse... pages) {
+    Iterator<QueryResponse> next = Arrays.asList(pages).iterator();
+    when(client.query(any(QueryRequest.class))).thenAnswer(
+        call -> CompletableFuture.completedFuture(next.next()));
+  }
+
+  List<QueryRequest> queriesSent() {
+    ArgumentCaptor<QueryRequest> sent = ArgumentCaptor
+        .forClass(QueryRequest.class);
+    verify(client, atLeastOnce()).query(sent.capture());
+    return sent.getAllValues();
+  }
+
   void scans(ScanResponse... pages) {
     Iterator<ScanResponse> next = Arrays.asList(pages).iterator();
     when(client.scan(any(ScanRequest.class))).thenAnswer(

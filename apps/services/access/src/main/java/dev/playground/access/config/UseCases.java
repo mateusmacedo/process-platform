@@ -4,6 +4,7 @@ import dev.playground.access.core.access.application.service.AssignMember;
 import dev.playground.access.core.access.application.service.CreateRole;
 import dev.playground.access.core.access.application.service.CreateWorkspace;
 import dev.playground.access.core.access.application.service.IdentifyPerson;
+import dev.playground.access.core.access.application.service.ListJoinedWorkspaces;
 import dev.playground.access.core.access.application.service.ListMyWorkspaces;
 import dev.playground.access.core.access.application.service.ListWorkspaces;
 import dev.playground.access.core.access.application.service.RemoveMember;
@@ -64,6 +65,13 @@ public class UseCases {
   ListWorkspaces listWorkspaces(Workspaces workspaces,
       ListMyWorkspaces listMyWorkspaces) {
     return new ListWorkspaces(workspaces, listMyWorkspaces);
+  }
+
+  @Produces
+  @Singleton
+  ListJoinedWorkspaces listJoinedWorkspaces(Workspaces workspaces,
+      ListMyWorkspaces listMyWorkspaces) {
+    return new ListJoinedWorkspaces(workspaces, listMyWorkspaces);
   }
 
   @Produces

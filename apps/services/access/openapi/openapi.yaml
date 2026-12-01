@@ -2,6 +2,31 @@
 openapi: 3.1.0
 components:
   schemas:
+    Detail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field"
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/Detail"
+    Field:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
     MeResponse:
       type: object
       properties:
@@ -125,17 +150,32 @@ components:
           type: array
           items:
             type: string
+    WorkspacesResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkspaceResponse"
+        nextCursor:
+          type: string
   securitySchemes:
     SecurityScheme:
       type: openIdConnect
-      openIdConnectUrl: http://localhost:1/pool/.well-known/openid-configuration
       description: Authentication
 paths:
   /me:
     get:
       responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: A pessoa que chama e os workspaces de que ela participa; quem
+            administra a plataforma participa de todos
           content:
             application/json:
               schema:
@@ -161,16 +201,32 @@ paths:
         schema:
           type: string
       responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: Página de pessoas
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PeopleResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       summary: Search
       tags:
       - People Resource
@@ -179,8 +235,14 @@ paths:
   /permissions:
     get:
       responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: Catálogo de permissões
           content:
             application/json:
               schema:
@@ -198,15 +260,30 @@ paths:
       - SecurityScheme: []
   /workspaces:
     get:
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
       responses:
-        "200":
-          description: OK
+        "500":
+          description: Erro interno
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/WorkspaceResponse"
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: Página dos workspaces que quem chama pode usar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspacesResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
         "403":
@@ -224,18 +301,32 @@ paths:
               $ref: "#/components/schemas/WorkspaceRequest"
         required: true
       responses:
-        "200":
-          description: OK
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Workspace criado
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkspaceResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
-        "400":
-          description: Bad Request
       summary: Create
       tags:
       - Workspaces Resource
@@ -251,16 +342,32 @@ paths:
           type: string
           pattern: \S
       responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: "O workspace, os papéis e os membros"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkspaceDetailsResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       summary: View
       tags:
       - Workspaces Resource
@@ -282,12 +389,28 @@ paths:
           type: string
           pattern: \S
       responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
-          description: No Content
+          description: Membro removido
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       summary: Remove Member
       tags:
       - Workspaces Resource
@@ -314,18 +437,38 @@ paths:
               $ref: "#/components/schemas/MemberRequest"
         required: true
       responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: Membro atribuído
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MemberResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
-        "400":
-          description: Bad Request
       summary: Assign Member
       tags:
       - Workspaces Resource
@@ -347,18 +490,38 @@ paths:
               $ref: "#/components/schemas/RoleRequest"
         required: true
       responses:
-        "200":
-          description: OK
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Papel criado
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/RoleResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
-        "400":
-          description: Bad Request
       summary: Create Role
       tags:
       - Workspaces Resource
@@ -386,18 +549,38 @@ paths:
               $ref: "#/components/schemas/RoleRequest"
         required: true
       responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: Papel alterado
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/RoleResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
-        "400":
-          description: Bad Request
       summary: Update Role
       tags:
       - Workspaces Resource

@@ -7,13 +7,20 @@ import dev.playground.access.core.access.domain.port.out.Workspaces;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Mock
 @ApplicationScoped
 public class InMemoryWorkspaces implements Workspaces {
+
+  private static final Comparator<Workspace> BY_NAME = Comparator
+      .comparing((Workspace workspace) -> workspace.name().strip()
+          .toLowerCase(Locale.ROOT))
+      .thenComparing(workspace -> workspace.id().value());
 
   private final Map<WorkspaceId, Workspace> stored = new ConcurrentHashMap<>();
   private final InMemoryRoles roles;
@@ -36,6 +43,17 @@ public class InMemoryWorkspaces implements Workspaces {
 
   @Override
   public Uni<List<Workspace>> all() {
-    return Uni.createFrom().item(() -> List.copyOf(stored.values()));
+    return Uni.createFrom().item(this::byName);
+  }
+
+  // NOTE: devolve tudo numa página só; a paginação é testada no núcleo e no
+  // adaptador do DynamoDB.
+  @Override
+  public Uni<Results> list(Listing listing) {
+    return Uni.createFrom().item(() -> new Results(byName(), null));
+  }
+
+  private List<Workspace> byName() {
+    return stored.values().stream().sorted(BY_NAME).toList();
   }
 }

@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 
 import dev.playground.access.core.access.domain.model.Permission;
 import dev.playground.access.core.access.domain.model.PersonId;
@@ -71,9 +72,23 @@ class WorkspaceMembersTest {
     seeds.workspace(other);
 
     given().when().get("/workspaces").then().statusCode(200)
-        .body("name", hasItem(mine)).body("name", not(hasItem(other)))
-        .body("find { it.name == '" + mine + "' }.permissions",
-            contains("boards:read"));
+        .body("items.name", hasItem(mine))
+        .body("items.name", not(hasItem(other)))
+        .body("items.find { it.name == '" + mine + "' }.permissions",
+            contains("boards:read"))
+        .body("nextCursor", nullValue());
+  }
+
+  @Test
+  @TestSecurity(user = "sub-duda")
+  @OidcSecurity(
+      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+          @Claim(key = "sub", value = "sub-duda")},
+      userinfo = @UserInfo(key = "name", value = "Duda"))
+  void refusesACursorFromWhoDoesNotAdministerThePlatform() {
+    given().queryParam("cursor", "MjA").when().get("/workspaces").then()
+        .statusCode(400).body("error.code", is("invalid_input"))
+        .body("error.message", is("Cursor da lista de workspaces inválido"));
   }
 
   @Test

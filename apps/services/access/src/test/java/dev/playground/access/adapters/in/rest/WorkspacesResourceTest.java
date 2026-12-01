@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 
 import dev.playground.access.adapters.out.persistence.InMemoryRoles;
 import dev.playground.access.core.AccessError;
@@ -90,7 +91,7 @@ class WorkspacesResourceTest {
     seeds.workspace(name);
 
     given().when().get("/workspaces").then().statusCode(200)
-        .body("name", hasItem(name));
+        .body("items.name", hasItem(name)).body("nextCursor", nullValue());
   }
 
   @Test

@@ -7,21 +7,26 @@ import dev.playground.access.core.access.domain.model.WorkspaceId;
 import dev.playground.access.core.access.domain.port.out.Workspaces;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.util.ArrayList;
 import java.util.List;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
+import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactPutItemEnhancedRequest;
 
 /**
- * NOTE: a lista de todos os workspaces sai do índice {@code gsi1}, que o
- * DynamoDB atualiza logo depois da escrita, e não junto dela: um workspace
- * recém-criado pode levar um instante para aparecer.
+ * NOTE: as listas de workspaces saem do índice {@code gsi1}, já por nome, e o
+ * DynamoDB atualiza o índice logo depois da escrita, e não junto dela: um
+ * workspace recém-criado pode levar um instante para aparecer.
  */
 @ApplicationScoped
 public class DynamoWorkspaces implements Workspaces {
+
+  private static final QueryConditional EVERY_WORKSPACE = QueryConditional
+      .keyEqualTo(AccessTable.partition(AccessTable.ALL_WORKSPACES));
 
   private final DynamoDbEnhancedAsyncClient client;
   private final DynamoDbAsyncTable<WorkspaceItem> workspaces;
@@ -53,11 +58,28 @@ public class DynamoWorkspaces implements Workspaces {
 
   @Override
   public Uni<List<Workspace>> all() {
-    QueryConditional everyWorkspace = QueryConditional
-        .keyEqualTo(AccessTable.partition(AccessTable.ALL_WORKSPACES));
     return AccessTable.collect(workspaces.index(AccessTable.INDEX)
-        .query(everyWorkspace).flatMapIterable(Page::items),
+        .query(EVERY_WORKSPACE).flatMapIterable(Page::items),
         WorkspaceItem::toWorkspace);
+  }
+
+  @Override
+  public Uni<Results> list(Listing listing) {
+    return firstPage(listing).map(page -> new Results(
+        page.items().stream().map(WorkspaceItem::toWorkspace).toList(),
+        WorkspacesCursor.encode(page.lastEvaluatedKey())));
+  }
+
+  private Uni<Page<WorkspaceItem>> firstPage(Listing listing) {
+    return Uni.createFrom().completionStage(() -> {
+      QueryEnhancedRequest request = QueryEnhancedRequest.builder()
+          .queryConditional(EVERY_WORKSPACE).limit(listing.limit())
+          .exclusiveStartKey(WorkspacesCursor.decode(listing.cursor()))
+          .build();
+      List<Page<WorkspaceItem>> pages = new ArrayList<>(1);
+      return workspaces.index(AccessTable.INDEX).query(request).limit(1)
+          .subscribe(pages::add).thenApply(done -> pages.get(0));
+    });
   }
 
   private static TransactPutItemEnhancedRequest<WorkspaceItem> ifAbsent(

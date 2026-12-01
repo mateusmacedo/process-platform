@@ -2,8 +2,8 @@
 # Smoke test do access já implantado no Floci (`pnpm nx deploy access`): entra
 # com uma pessoa descartável que administra a plataforma e chama a API com o
 # access token de verdade: /me, recusa sem token ou com token adulterado e o
-# ciclo de um workspace (criar, listar, papel, membro). Os workspaces criados
-# ficam no Floci, que é descartável, com o nome começando por "Smoke".
+# ciclo de um workspace (criar, listar, papel, membro). Na saída, apaga o que
+# criou, direto na tabela quando a API não tem exclusão (workspace e pessoa).
 set -euo pipefail
 
 readonly repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -23,8 +23,12 @@ readonly api_url="${endpoint}/_aws/execute-api/${api_id}/\$default"
 readonly email="access-smoke.$(date +%s).$$@example.com"
 readonly password='Smoke-Senha-12345'
 readonly workspace_name="Smoke $(date +%s)"
+readonly table="$(aws_local ssm get-parameter --name "/playground/local/${region}/access/table/name" \
+  --query Parameter.Value --output text)"
 readonly body="$(mktemp)"
 access_token=""
+person_id=""
+workspace_id=""
 
 failed=0
 ok() { printf 'ok     %s\n' "$1"; }
@@ -42,8 +46,29 @@ expect() {
   fi
 }
 
+delete_items() {
+  jq -c '.Items[] | {pk, sk}' | while read -r key; do
+    aws_local dynamodb delete-item --table-name "${table}" --key "${key}" >/dev/null
+  done
+}
+
+delete_workspace() {
+  aws_local dynamodb query --table-name "${table}" --key-condition-expression 'pk = :pk' \
+    --expression-attribute-values "{\":pk\":{\"S\":\"WORKSPACE#${workspace_id}\"}}" | delete_items
+}
+
+delete_person() {
+  aws_local dynamodb scan --table-name "${table}" --filter-expression 'personId = :id AND sk = :link' \
+    --expression-attribute-values "{\":id\":{\"S\":\"${person_id}\"},\":link\":{\"S\":\"LINK\"}}" | delete_items
+  aws_local dynamodb delete-item --table-name "${table}" \
+    --key "{\"pk\":{\"S\":\"PERSON#${person_id}\"},\"sk\":{\"S\":\"PROFILE\"}}" >/dev/null
+}
+
 cleanup() {
   aws_local cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true
+  [[ -z "${workspace_id}" || "${workspace_id}" == null ]] || delete_workspace || true
+  [[ -z "${person_id}" || "${person_id}" == null ]] || delete_person || true
+  rm -f "${body}"
 }
 trap cleanup EXIT
 
@@ -61,6 +86,24 @@ authorized() {
 
 send_json() {
   authorized "$1" "$2" -H 'Content-Type: application/json' --data "$3"
+}
+
+# Segue o nextCursor de GET /workspaces até a última página e anota quantas
+# vezes o workspace criado apareceu e o tamanho da maior página.
+list_workspace_pages() {
+  local cursor="" page=0 size found
+  pages_status=200 times_listed=0 largest_page=0
+  while ((page < 100)); do
+    pages_status="$(authorized GET "/workspaces${cursor:+?cursor=${cursor}}")"
+    [[ "${pages_status}" == 200 ]] || return 0
+    size="$(jq '.items | length' "${body}")"
+    found="$(jq --arg id "${workspace_id}" '[.items[] | select(.id == $id)] | length' "${body}")"
+    times_listed=$((times_listed + found))
+    ((size <= largest_page)) || largest_page="${size}"
+    cursor="$(jq -r '.nextCursor // empty' "${body}")"
+    [[ -n "${cursor}" ]] || return 0
+    page=$((page + 1))
+  done
 }
 
 [[ -n "${api_id}" ]] || { fail "o access não está implantado no Floci (pnpm nx deploy access)"; exit 1; }
@@ -100,9 +143,19 @@ expect "criar workspace responde 201" "$(send_json POST /workspaces "{\"name\":\
 workspace_id="$(jq -r .id "${body}")"
 expect "quem administra a plataforma tem todas as permissões" "$(jq '.permissions | length' "${body}")" 15
 
+expect "o /me responde 200 para quem administra a plataforma" "$(authorized GET /me)" 200
+expect "o /me traz o workspace a quem administra a plataforma, mesmo sem ser membro" \
+  "$(jq -r --arg id "${workspace_id}" '[.workspaces[] | select(.id == $id)] | length' "${body}")" 1
+expect "no /me, quem administra a plataforma tem todas as permissões no workspace" \
+  "$(jq -r --arg id "${workspace_id}" '.workspaces[] | select(.id == $id) | .permissions | length' "${body}")" 15
+
 expect "listar workspaces responde 200" "$(authorized GET /workspaces)" 200
-expect "a lista traz o workspace criado" \
-  "$(jq -r --arg id "${workspace_id}" '[.[] | select(.id == $id)] | length' "${body}")" 1
+list_workspace_pages
+expect "a lista paginada responde 200 em todas as páginas" "${pages_status}" 200
+expect "nenhuma página passa de 20 workspaces" "$((largest_page <= 20))" 1
+expect "a lista, seguindo o nextCursor, traz o workspace criado uma vez" "${times_listed}" 1
+expect "cursor ilegível responde 400" "$(authorized GET '/workspaces?cursor=%25%25%25')" 400
+expect "o cursor ilegível é entrada inválida" "$(jq -r .error.code "${body}")" invalid_input
 
 expect "criar papel responde 201" \
   "$(send_json POST "/workspaces/${workspace_id}/roles" '{"name":"Leitura","permissions":["boards:read"]}')" 201

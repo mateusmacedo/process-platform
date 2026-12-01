@@ -28,7 +28,7 @@ public class WorkspaceItem {
     item.pk = AccessTable.workspace(workspace.id());
     item.sk = AccessTable.META;
     item.gsi1pk = AccessTable.ALL_WORKSPACES;
-    item.gsi1sk = item.pk;
+    item.gsi1sk = AccessTable.workspaceByName(workspace);
     item.workspaceId = workspace.id().value();
     item.name = workspace.name();
     return item;

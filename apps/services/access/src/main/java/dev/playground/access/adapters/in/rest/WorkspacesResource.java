@@ -23,14 +23,19 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.ResponseStatus;
 import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
 
 /**
  * NOTE: a autorização é do núcleo. Cada rota só identifica quem chama, traduz
  * a entrada já validada e chama o caso de uso.
  */
+@APIResponse(responseCode = "500", description = "Erro interno",
+    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @Path("/workspaces")
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
@@ -62,6 +67,15 @@ public class WorkspacesResource {
     this.removeMember = removeMember;
   }
 
+  @APIResponse(responseCode = "201", description = "Workspace criado",
+      content = @Content(
+          schema = @Schema(implementation = WorkspaceResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @POST
   @ResponseStatus(CREATED)
   public Uni<WorkspaceResponse> create(
@@ -71,12 +85,31 @@ public class WorkspacesResource {
         .map(WorkspaceResponse::of);
   }
 
+  @APIResponse(responseCode = "200",
+      description = "Página dos workspaces que quem chama pode usar",
+      content = @Content(
+          schema = @Schema(implementation = WorkspacesResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @GET
-  public Uni<List<WorkspaceResponse>> list() {
-    return caller.actor().flatMap(listWorkspaces::execute)
-        .map(found -> found.stream().map(WorkspaceResponse::of).toList());
+  public Uni<WorkspacesResponse> list(@RestQuery String cursor) {
+    return caller.actor()
+        .flatMap(actor -> listWorkspaces
+            .execute(new ListWorkspaces.Command(actor, cursor)))
+        .map(WorkspacesResponse::of);
   }
 
+  @APIResponse(responseCode = "200",
+      description = "O workspace, os papéis e os membros",
+      content = @Content(
+          schema = @Schema(implementation = WorkspaceDetailsResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @GET
   @Path("/{id}")
   public Uni<WorkspaceDetailsResponse> view(@RestPath @NotBlank String id) {
@@ -85,6 +118,17 @@ public class WorkspacesResource {
         .map(WorkspaceDetailsResponse::of);
   }
 
+  @APIResponse(responseCode = "201", description = "Papel criado",
+      content = @Content(schema = @Schema(implementation = RoleResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @POST
   @Path("/{id}/roles")
   @ResponseStatus(CREATED)
@@ -96,6 +140,17 @@ public class WorkspacesResource {
         .map(RoleResponse::of);
   }
 
+  @APIResponse(responseCode = "200", description = "Papel alterado",
+      content = @Content(schema = @Schema(implementation = RoleResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @PUT
   @Path("/{id}/roles/{roleId}")
   public Uni<RoleResponse> updateRole(@RestPath @NotBlank String id,
@@ -108,6 +163,18 @@ public class WorkspacesResource {
         .map(RoleResponse::of);
   }
 
+  @APIResponse(responseCode = "200", description = "Membro atribuído",
+      content = @Content(
+          schema = @Schema(implementation = MemberResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @PUT
   @Path("/{id}/members/{personId}")
   public Uni<MemberResponse> assignMember(@RestPath @NotBlank String id,
@@ -119,6 +186,13 @@ public class WorkspacesResource {
         .map(MemberResponse::of);
   }
 
+  @APIResponse(responseCode = "204", description = "Membro removido")
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @DELETE
   @Path("/{id}/members/{personId}")
   public Uni<Void> removeMember(@RestPath @NotBlank String id,
