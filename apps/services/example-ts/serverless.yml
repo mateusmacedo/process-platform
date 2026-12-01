@@ -7,6 +7,9 @@ frameworkVersion: '4'
 plugins:
   - serverless-localstack
 
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
 custom:
   localstack:
     stages:
@@ -14,8 +17,6 @@ custom:
     host: http://localhost
     edgePort: 4566
     autostart: false
-  # WHY: sem retenção o grupo de logs da função nunca expira e o custo de
-  # armazenamento só cresce; prod guarda mais para investigação.
   logRetentionInDays:
     prod: 30
   nxServerless:
