@@ -15,6 +15,7 @@ Provar que o Floci 2.4.0 executa o que a proposta usa (H1), registrar em ADR as 
 - Módulo `infra/terraform/modules/dynamodb-table` não tem variável de stream nem de TTL (`variables.tf`). Não há módulo de S3, SQS nem EventBridge em `infra/terraform/modules/`.
 - `infra/terraform/AGENTS.md`: "Sem estrutura antecipada"; por isso a infraestrutura de cada capacidade nasce na entrega que a usa, e aqui fica só o desenho.
 - Não existe `packages/` no repositório.
+- BFF: roda em Lambda no Floci, com só `/auth/*` declaradas no API Gateway, e em modo HTTP local (`pnpm nx serve backoffice-bff`), alcançado pelo rewrite do Next; `/panel-api/*` só funciona no modo HTTP (ADR 0023, "Consequências"). Nenhum SSE no repositório.
 - Corpo de erro dos serviços: `{"error":{"code","message","requestId"}}` (`apps/services/AGENTS.md`). O mock usa Problem Details (ADR 0018); o painel já lê os dois formatos (`apps/backoffice/src/shared/api/problem.ts`, que converte o corpo comum dos serviços).
 
 ## Escopo
@@ -47,8 +48,8 @@ Desenho, a registrar nos ADRs; cada recurso é criado na entrega que o usa ("Sem
 | Role de execução das máquinas de estado                         | Terraform, L1 (IAM base)            | 02                | `workflow/state-machine-role/arn`                              |
 | Máquinas de estado e versões por processo                       | Serviço, em tempo de execução (P21) | 02                | nenhum (identificadores ficam nos itens da tabela)             |
 | Lambda HTTP do `workflow`, gatilhos de Streams, SQS e agenda    | Serverless, L4                      | 00 a 08           | `workflow/api/{base-url,id}` (publicado pelo `serverless.yml`) |
-| API WebSocket e suas Lambdas                                    | Serverless, L4                      | 08                | `workflow/websocket/{url,id}`                                  |
-| Tabela de conexões WebSocket                                    | Terraform, L2                       | 08                | `workflow/connections-table/{name,arn}`                        |
+| API WebSocket e suas Lambdas (só se a P34 incluir WebSocket)    | Serverless, L4                      | 08                | `workflow/websocket/{url,id}`                                  |
+| Tabela de conexões WebSocket (só se a P34 incluir WebSocket)    | Terraform, L2                       | 08                | `workflow/connections-table/{name,arn}`                        |
 
 ### Retirada do TypeScript (o que sai do painel nesta entrega, por D2)
 
@@ -72,7 +73,8 @@ Prova do Floci (H1). Cada passo grava o resultado numa tabela "executa, só resp
 - [ ] 00.6 DynamoDB: `TransactWriteItems` com um `ConditionCheck` que falha; DynamoDB Streams (`NEW_AND_OLD_IMAGES`) acionando uma Lambda por event source mapping; acréscimo: TTL. Pronto quando a transação falha inteira com `TransactionCanceledException` e o motivo por item, nenhum item é gravado, a Lambda recebe o registro do stream com as duas imagens em até alguns segundos, e o comportamento do TTL fica registrado (apaga, ou não apaga no Floci).
 - [ ] 00.7 EventBridge e Scheduler: barramento próprio, regra por `detail-type` com alvo SQS, `PutEvents`; acréscimo: evento nativo "Step Functions Execution Status Change" no barramento padrão; EventBridge Scheduler com agenda `rate(1 minute)` para uma Lambda. Pronto quando a mensagem chega à fila só para o `detail-type` da regra, a agenda dispara a Lambda ao menos duas vezes, e o evento nativo fica registrado como presente ou ausente.
 - [ ] 00.8 API Gateway WebSocket e Secrets Manager: API com `$connect`, `$disconnect` e `$default` em Lambda, authorizer `REQUEST` no `$connect`, `PostToConnection` pela API de gerenciamento; acréscimo: `CreateSecret` e `GetSecretValue`. Pronto quando um cliente WebSocket (por exemplo `websocat`, se instalado; senão um script Node com o `WebSocket` nativo do Node 24) conecta com o bilhete aceito, é recusado sem ele, recebe a mensagem enviada por `PostToConnection` e o `$disconnect` é chamado ao fechar.
-- [ ] 00.9 Critério de saída da prova: tabela completa por item. Pronto quando **todos** os itens de 00.2 a 00.8 executam, ou quando cada lacuna tem uma alternativa escrita (contorno `WORKAROUND(floci-2.4.0)` desligável, mudança de desenho ou outro motor) **e** o mantenedor escolheu uma. Sem isso, a 00 para aqui.
+- [ ] 00.8b SSE (Server-Sent Events, P34), em spike fora do repositório (pasta de rascunho da sessão), em dois caminhos: (a) um servidor HTTP em Go no papel do BFF em modo HTTP local, respondendo `text/event-stream` com `id:` por evento e comentário periódico, alcançado pelo navegador através do rewrite `/panel-api/:path*` do `next.config.js` (painel em modo de desenvolvimento) com um `EventSource`; (b) uma Lambda com streaming de resposta (URL de função com `InvokeMode: RESPONSE_STREAM`, ou o recurso equivalente do API Gateway, se a versão do Floci tiver), e a mesma resposta atrás do API Gateway HTTP, para observar o corte por tempo de integração. Restrições a confirmar, não afirmadas como certas: o teto de integração de cerca de 30 s do API Gateway HTTP, o suporte do Floci ao streaming de resposta e o suporte do runtime Go do BFF a ele. Pronto quando a tabela registra, por caminho: eventos chegando sem buffer, cookie de sessão presente no pedido, retomada com `Last-Event-ID` depois de derrubar a conexão, tempo até o corte (se houver) e se o streaming de resposta da Lambda funciona no Floci.
+- [ ] 00.9 Critério de saída da prova: tabela completa por item. Pronto quando **todos** os itens de 00.2 a 00.8b executam (no 00.8b, com o resultado dos dois caminhos de SSE registrado e ao menos um deles funcionando, ou a lacuna levada à P34), ou quando cada lacuna tem uma alternativa escrita (contorno `WORKAROUND(floci-2.4.0)` desligável, mudança de desenho ou outro motor) **e** o mantenedor escolheu uma. Sem isso, a 00 para aqui.
 
 ADRs (próximo número livre a partir de `0024`, no modelo `docs/adr/TEMPLATE.md`, com a linha no índice `docs/adr/README.md`).
 
@@ -144,3 +146,4 @@ Sem e2e nesta entrega (nada muda no painel).
 
 - 01/12/2026: plano criado.
 - 01/12/2026: 00.12 e 00.16 ajustados ao ADR 0024.
+- 01/12/2026: a pedido do mantenedor, acrescentado o passo 00.8b (prova de SSE pelo BFF em modo HTTP e por Lambda com streaming de resposta, para a P34) e o critério de saída 00.9 passa a incluí-lo; as linhas de WebSocket da tabela de infra ficam condicionadas à P34; nenhum passo renumerado.
