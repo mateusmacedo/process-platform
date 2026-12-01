@@ -20,3 +20,6 @@ export OIDC_CLIENT_SECRET_ARN="$(contract_value backoffice/cognito-client/secret
 export OIDC_LOGOUT_URL="${oauth_base_url}/logout"
 export OIDC_REVOCATION_URL="${oauth_base_url}/oauth2/revoke"
 export ACCESS_BASE_URL="$(contract_value access/api/base-url)"
+# NOTE: o mock da API do painel (apps/backoffice-mock) no loopback do host;
+# PANEL_API_BASE_URL vazia desliga as rotas /panel-api.
+export PANEL_API_BASE_URL="${PANEL_API_BASE_URL-http://127.0.0.1:${BACKOFFICE_MOCK_PORT:-4010}}"

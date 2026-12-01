@@ -16,6 +16,7 @@ import (
 	"apps/services/backoffice-bff/internal/access"
 	"apps/services/backoffice-bff/internal/core"
 	"apps/services/backoffice-bff/internal/oidc"
+	"apps/services/backoffice-bff/internal/relay"
 )
 
 // WHY: o mesmo router atende os dois runtimes; na Lambda, o adaptador converte
@@ -53,6 +54,10 @@ const providerTimeout = 5 * time.Second
 // permissões.
 const accessTimeout = 10 * time.Second
 
+// WHY: a API do painel também é outra função; o prazo cobre a partida a frio
+// dela e fica bem abaixo dos 29 s desta.
+const panelAPITimeout = 10 * time.Second
+
 func buildRouter(
 	ctx context.Context,
 	getenv func(string) string,
@@ -77,14 +82,21 @@ func buildRouter(
 	if err != nil {
 		return nil, err
 	}
-	accessClient := access.NewClient(settings.accessBaseURL, &http.Client{Timeout: accessTimeout})
-	sessions := core.NewSessions(provider, accessClient)
+	accessHTTP := forwardingRequestID(&http.Client{Timeout: accessTimeout})
+	sessions := core.NewSessions(provider, access.NewClient(settings.accessBaseURL, accessHTTP))
 	sessionCookies := cookies{secure: settings.secureCookies}
 	handlers := authHandlers{
 		sessions:      sessions,
 		cookies:       sessionCookies,
 		publicBaseURL: settings.publicBaseURL,
 	}
-	accessRoutes := accessHandlers{sessions: sessions, cookies: sessionCookies, relay: accessClient}
-	return newRouter(handlers, accessRoutes, protection), nil
+	relays := []relayRoutes{
+		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
+	}
+	if settings.panelAPIBaseURL != "" {
+		panelAPIHTTP := forwardingRequestID(&http.Client{Timeout: panelAPITimeout})
+		panelAPI := relay.NewClient(settings.panelAPIBaseURL, panelAPIHTTP, panelAPIMaxReplyBytes)
+		relays = append(relays, panelAPIRelay(sessions, sessionCookies, panelAPI))
+	}
+	return newRouter(handlers, protection, relays...), nil
 }

@@ -49,6 +49,20 @@ func TestLoadConfigMontaAConfiguracaoLocal(t *testing.T) {
 	if settings.accessBaseURL != "http://localhost:4566/_aws/execute-api/api-1/$default" {
 		t.Fatalf("endereço do access inesperado: %q", settings.accessBaseURL)
 	}
+	if settings.panelAPIBaseURL != "" {
+		t.Fatalf("sem PANEL_API_BASE_URL, a API do painel fica desligada: %q", settings.panelAPIBaseURL)
+	}
+}
+
+func TestLoadConfigLeOEnderecoDaAPIDoPainel(t *testing.T) {
+	values := localEnvironment()
+	values[envPanelAPI] = " http://127.0.0.1:4010 "
+
+	settings, err := loadConfig(environment(values))
+
+	if err != nil || settings.panelAPIBaseURL != "http://127.0.0.1:4010" {
+		t.Fatalf("endereço da API do painel inesperado: %q, erro %v", settings.panelAPIBaseURL, err)
+	}
 }
 
 func TestLoadConfigLigaCookiesSegurosEmHTTPS(t *testing.T) {
@@ -92,6 +106,7 @@ func TestLoadConfigRecusaEnderecoInseguro(t *testing.T) {
 		"painel sem host":                   {envPublicBase, "localhost:3000", "não é um endereço válido"},
 		"emissor ilegível":                  {envIssuer, "http://[::1", "não é um endereço válido"},
 		"access sem host":                   {envAccessBase, "access", "não é um endereço válido"},
+		"API do painel sem host":            {envPanelAPI, "mock:4010", "não é um endereço válido"},
 	}
 	for label, test := range cases {
 		t.Run(label, func(t *testing.T) {

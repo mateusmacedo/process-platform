@@ -96,7 +96,7 @@ func newAuthorizedRouter(provider core.IdentityProvider, authorizations core.Aut
 		cookies:       cookies{secure: false},
 		publicBaseURL: panelURL,
 	}
-	return newRouter(handlers, accessHandlers{sessions: sessions, relay: &stubRelay{}}, protection)
+	return newRouter(handlers, protection, accessRelay(sessions, cookies{}, &stubRelay{}))
 }
 
 func respond(t *testing.T, provider core.IdentityProvider, request *http.Request) *http.Response {

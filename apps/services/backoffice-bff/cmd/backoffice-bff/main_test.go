@@ -30,6 +30,33 @@ func TestBuildRouterMontaOServicoComAConfiguracaoEOSegredo(t *testing.T) {
 	}
 }
 
+func TestBuildRouterSoRegistraAAPIDoPainelComOEndereco(t *testing.T) {
+	cases := map[string]struct {
+		panelAPI string
+		want     int
+	}{
+		"sem PANEL_API_BASE_URL": {"", http.StatusNotFound},
+		"com PANEL_API_BASE_URL": {"http://127.0.0.1:4010", http.StatusUnauthorized},
+	}
+	for label, test := range cases {
+		t.Run(label, func(t *testing.T) {
+			values := localEnvironment()
+			values[envPanelAPI] = test.panelAPI
+			router, err := buildRouter(context.Background(), environment(values), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
+			if err != nil {
+				t.Fatalf("erro inesperado: %v", err)
+			}
+			recorder := httptest.NewRecorder()
+
+			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/panel-api/boards", nil))
+
+			if recorder.Code != test.want {
+				t.Fatalf("status esperado %d, recebido %d", test.want, recorder.Code)
+			}
+		})
+	}
+}
+
 func TestBuildRouterFalhaNaPartida(t *testing.T) {
 	cases := map[string]struct {
 		values  map[string]string

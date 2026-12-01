@@ -7,15 +7,15 @@ import (
 	"time"
 )
 
-func newRouter(auth authHandlers, accessRoutes accessHandlers, protection *http.CrossOriginProtection) http.Handler {
+func newRouter(auth authHandlers, protection *http.CrossOriginProtection, relays ...relayRoutes) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /auth/login", withoutCaching(auth.login))
 	mux.HandleFunc("GET /auth/callback", withoutCaching(auth.callback))
 	mux.HandleFunc("GET /auth/session", withoutCaching(auth.session))
 	mux.HandleFunc("POST /auth/logout", withoutCaching(auth.logout))
-	for _, pattern := range accessRoutePatterns {
-		mux.HandleFunc(pattern, withoutCaching(accessRoutes.relayToAccess))
+	for _, routes := range relays {
+		routes.register(mux)
 	}
 	return assignRequestID(logRequest(recoverPanic(protection.Handler(mux))))
 }
