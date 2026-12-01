@@ -44,7 +44,7 @@ cp apps/backoffice/.env.example apps/backoffice/.env.local
 
 Os padrões já servem (`NEXT_PUBLIC_APP_NAME=Backoffice`, `NEXT_PUBLIC_STAGE=local`). Arquivos `.env` e `.env.local` são ignorados pelo git. **Nunca** coloque segredo em variável `NEXT_PUBLIC_*`: elas vão para o bundle do navegador.
 
-Sem `NEXT_PUBLIC_API_URL`, o painel guarda quadros e processos no navegador, e nada mais precisa subir. Para ele falar com a API, servida localmente por um mock em container, suba o mock e descomente a variável no `.env.local`:
+Sem `NEXT_PUBLIC_PANEL_API`, o painel guarda quadros e processos no navegador, e a API não precisa subir. Para ele falar com a API, servida localmente por um mock em container, suba o mock e ponha `NEXT_PUBLIC_PANEL_API=on` no `.env.local`. A flag não leva endereço: o painel chama `/panel-api/*` na própria origem, e o `backoffice-bff` leva a chamada ao mock, então o BFF também precisa estar no ar (modo HTTP, `pnpm nx serve backoffice-bff`; o passo a passo está na seção "Sessão" do [README do painel](../../apps/backoffice/README.md#sessão)):
 
 ```bash
 pnpm nx run backoffice-mock:up     # mock em http://127.0.0.1:4010
@@ -84,7 +84,7 @@ pnpm nx run backoffice-mock:up      # o e2e exige o mock no ar
 pnpm nx e2e backoffice-e2e          # só Chromium por padrão; todos os browsers: pnpm e2e:full
 ```
 
-O e2e sobe o painel sozinho (o `next dev` de `apps/backoffice`, ou `backoffice:start` no CI) e o encerra no fim da rodada, ligado ao mock, e reaproveita um servidor que já esteja de pé na porta 3000. Esse servidor precisa ter sido iniciado com `NEXT_PUBLIC_API_URL`; se não foi, pare-o antes.
+O e2e sobe o painel sozinho (o `next dev` de `apps/backoffice`, ou `backoffice:start` no CI) e o encerra no fim da rodada, com `NEXT_PUBLIC_PANEL_API=on`, e reaproveita um servidor que já esteja de pé na porta 3000. Ele não sobe o BFF: repassa `/panel-api/*` ao mock no próprio navegador, e por isso exige o mock no ar. O servidor reaproveitado precisa ter sido iniciado com a flag; se não foi, pare-o antes.
 
 ## Editor
 

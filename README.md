@@ -73,7 +73,7 @@ pnpm nx dev backoffice        # painel em http://localhost:3000
 
 O ambiente AWS local fica em `http://localhost:4566`, com console web em `http://localhost:4566/_floci/ui`. Veja [`docs/onboarding/local-aws-floci.md`](./docs/onboarding/local-aws-floci.md).
 
-Sem configuração, o painel guarda quadros e processos no navegador. Para ele falar com a API, suba o mock (`pnpm nx run backoffice-mock:up`) e defina `NEXT_PUBLIC_API_URL`, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
+Sem configuração, o painel guarda quadros e processos no navegador. Para ele falar com a API, suba o mock (`pnpm nx run backoffice-mock:up`) e o `backoffice-bff`, e defina `NEXT_PUBLIC_PANEL_API=on`: o painel chama `/panel-api/*` na própria origem, e o BFF leva a chamada ao mock, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
 
 ## Estrutura de pastas
 
@@ -178,7 +178,7 @@ pnpm nx e2e backoffice-e2e                           # Playwright (e2e), só Chr
 pnpm e2e:full                                        # Chromium, Firefox e WebKit
 ```
 
-O e2e sobe o painel sozinho, ligado ao mock da API, e reaproveita um servidor já aberto na porta 3000 (que precisa ter sido iniciado com `NEXT_PUBLIC_API_URL`). No PR o CI roda só o Chromium; o workflow de release roda os três browsers.
+O e2e sobe o painel sozinho, com `NEXT_PUBLIC_PANEL_API=on` e sem BFF (o e2e repassa `/panel-api/*` ao mock), e reaproveita um servidor já aberto na porta 3000 (que precisa ter sido iniciado com a flag). No PR o CI roda só o Chromium; o workflow de release roda os três browsers.
 
 ## Convenções
 
