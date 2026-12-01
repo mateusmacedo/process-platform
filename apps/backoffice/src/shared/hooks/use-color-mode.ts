@@ -8,26 +8,27 @@ function isColorMode(value: string | null): value is ColorMode {
   return value === 'light' || value === 'dark' || value === 'auto';
 }
 
+/**
+ * WHY: armazenamento bloqueado ou indisponível (modo privado, política do navegador, render no servidor) não pode
+ * derrubar o cabeçalho; sem escolha salva o tema segue o sistema.
+ */
 function readStoredMode(storageKey: string): ColorMode {
   try {
     const stored = window.localStorage.getItem(storageKey);
-    if (isColorMode(stored)) {
-      return stored;
-    }
+    return isColorMode(stored) ? stored : 'auto';
   } catch {
-    // WHY: armazenamento bloqueado ou indisponível (modo privado, política do navegador, render no servidor) não pode
-    // derrubar o cabeçalho; sem escolha salva o tema segue o sistema.
+    return 'auto';
   }
-  return 'auto';
 }
 
+/**
+ * WHY: com o armazenamento cheio ou bloqueado, a escolha vale só nesta sessão da página, guardada no estado do hook;
+ * perdê-la ao recarregar é melhor do que quebrar a troca de tema.
+ */
 function writeStoredMode(storageKey: string, mode: ColorMode): void {
   try {
     window.localStorage.setItem(storageKey, mode);
-  } catch {
-    // WHY: com o armazenamento cheio ou bloqueado, a escolha vale só nesta sessão da página, guardada no estado do
-    // hook; perdê-la ao recarregar é melhor do que quebrar a troca de tema.
-  }
+  } catch {}
 }
 
 function resolveTheme(mode: ColorMode): 'light' | 'dark' {
@@ -37,10 +38,16 @@ function resolveTheme(mode: ColorMode): 'light' | 'dark' {
   return window.matchMedia(DARK_SCHEME_QUERY).matches ? 'dark' : 'light';
 }
 
+/**
+ * NOTE: os gráficos do CoreUI escutam este evento para se repintar; o `useColorModes` do CoreUI também o dispara.
+ */
+function dispatchColorSchemeChange(): void {
+  document.documentElement.dispatchEvent(new Event('ColorSchemeChange'));
+}
+
 function applyColorMode(mode: ColorMode): void {
   document.documentElement.dataset.coreuiTheme = resolveTheme(mode);
-  // NOTE: os gráficos do CoreUI escutam este evento para se repintar; o `useColorModes` do CoreUI também o dispara.
-  document.documentElement.dispatchEvent(new Event('ColorSchemeChange'));
+  dispatchColorSchemeChange();
 }
 
 export interface UseColorModeResult {

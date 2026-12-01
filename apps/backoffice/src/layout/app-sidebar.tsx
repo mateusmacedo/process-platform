@@ -22,13 +22,16 @@ import { AppSidebarNav } from './app-sidebar-nav';
 import { buildNav, type NavItem, navItems } from './nav';
 import { useShell } from './shell-context';
 
-/** O foco chegou pelo teclado, e não por um clique. */
+/**
+ * O foco chegou pelo teclado, e não por um clique.
+ *
+ * WHY: o navegador que não conhece `:focus-visible` recusa o seletor. Aí o foco conta como de teclado: o menu aberto
+ * a mais é melhor que o item fora de alcance.
+ */
 function focusedByKeyboard(target: Element): boolean {
   try {
     return target.matches(':focus-visible');
   } catch {
-    // WHY: o navegador que não conhece `:focus-visible` recusa o seletor. Aí o foco conta como de teclado: o menu
-    // aberto a mais é melhor que o item fora de alcance.
     return true;
   }
 }
@@ -41,18 +44,19 @@ function navFor(session: Session): readonly NavItem[] {
   return buildNav(navItems, session.permissions, session.platformAdmin);
 }
 
-/** Menu lateral escuro e fixo, com a marca, os itens que a sessão libera e o botão que estreita o menu no desktop. */
-export function AppSidebar() {
-  const {
-    sidebarVisible,
-    setSidebarVisible,
-    sidebarUnfoldable,
-    toggleSidebarUnfoldable,
-  } = useShell();
-  const session = useSession();
-  const items = useMemo(() => navFor(session), [session]);
-  // WHY: estreito, o menu só mostra os filhos de um grupo com o ponteiro em cima dele. Quem navega pelo teclado não
-  // tem ponteiro, então o menu fica inteiro enquanto o foco do teclado está nele e volta a estreitar quando sai.
+interface KeyboardFocusWithin {
+  readonly keyboardInside: boolean;
+  readonly handleFocus: (event: FocusEvent<HTMLElement>) => void;
+  readonly handleBlur: (event: FocusEvent<HTMLElement>) => void;
+}
+
+/**
+ * Diz se o foco do teclado está dentro do menu e devolve os tratadores de foco e de saída que mantêm essa resposta.
+ *
+ * WHY: estreito, o menu só mostra os filhos de um grupo com o ponteiro em cima dele. Quem navega pelo teclado não tem
+ * ponteiro, então o menu fica inteiro enquanto o foco do teclado está nele e volta a estreitar quando sai.
+ */
+function useKeyboardFocusWithin(): KeyboardFocusWithin {
   const [keyboardInside, setKeyboardInside] = useState(false);
 
   function handleFocus(event: FocusEvent<HTMLElement>) {
@@ -67,9 +71,28 @@ export function AppSidebar() {
     }
   }
 
+  return { keyboardInside, handleFocus, handleBlur };
+}
+
+/**
+ * Menu lateral escuro e fixo, com a marca, os itens que a sessão libera e o botão que estreita o menu no desktop.
+ *
+ * WHY: o `<nav>` (`as="nav"`) dá ao menu o papel `navigation`, para leitor de tela e para o e2e acharem o menu sem
+ * depender do id.
+ */
+export function AppSidebar() {
+  const {
+    sidebarVisible,
+    setSidebarVisible,
+    sidebarUnfoldable,
+    toggleSidebarUnfoldable,
+  } = useShell();
+  const session = useSession();
+  const items = useMemo(() => navFor(session), [session]);
+  const { keyboardInside, handleFocus, handleBlur } = useKeyboardFocusWithin();
+
   return (
     <CSidebar
-      // WHY: <nav> dá ao menu o papel `navigation`, para leitor de tela e para o e2e acharem o menu sem depender do id.
       aria-label="Menu lateral"
       as="nav"
       className="border-end d-print-none"

@@ -43,6 +43,14 @@ function useNoAccessRedirect(): boolean {
 }
 
 /**
+ * WHY: um estado novo no contrato da sessão precisa de uma tela no `SessionGate`; falhar alto evita liberar a página
+ * sem querer, e o parâmetro `never` faz o compilador apontar o caso que faltou.
+ */
+function failOnUnhandledStatus(status: never): never {
+  throw new Error(`Estado de sessão sem tela: ${String(status)}`);
+}
+
+/**
  * Enquanto a sessão não fica pronta, o estado dela ocupa o lugar da página. O carregamento também cobre o instante
  * em que quem não tem workspace é levado para a página sem acesso.
  */
@@ -73,12 +81,8 @@ export function SessionGate({ children }: Readonly<SessionGateProps>) {
       );
     case 'ready':
       return children;
-    default: {
-      // WHY: um estado novo no contrato da sessão precisa de uma tela aqui; falhar alto evita liberar a página sem
-      // querer, e o `never` faz o compilador apontar o caso que faltou.
-      const unhandled: never = status;
-      throw new Error(`Estado de sessão sem tela: ${String(unhandled)}`);
-    }
+    default:
+      return failOnUnhandledStatus(status);
   }
 }
 

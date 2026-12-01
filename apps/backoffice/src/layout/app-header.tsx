@@ -24,7 +24,7 @@ import {
 import { useEffect, useRef } from 'react';
 
 import { useSession } from '@/core/session/session-context';
-import { useColorMode } from '@/shared/hooks/use-color-mode';
+import { type ColorMode, useColorMode } from '@/shared/hooks/use-color-mode';
 import { useIsClient } from '@/shared/hooks/use-is-client';
 
 import { AppBreadcrumb } from './app-breadcrumb';
@@ -38,6 +38,23 @@ const COLOR_MODES = [
   { name: 'auto', label: 'Automático', icon: cilContrast },
 ] as const;
 
+type ColorModeOption = (typeof COLOR_MODES)[number];
+
+/**
+ * A opção de `COLOR_MODES` do tema em uso, ou `undefined` antes da hidratação.
+ *
+ * WHY: o tema salvo só existe no navegador; antes da hidratação o ícone fica neutro para não divergir do servidor.
+ */
+function useCurrentColorModeOption(
+  colorMode: ColorMode,
+): ColorModeOption | undefined {
+  const isClient = useIsClient();
+  if (!isClient) {
+    return undefined;
+  }
+  return COLOR_MODES.find((mode) => mode.name === colorMode);
+}
+
 function HeaderDivider() {
   return (
     <li className="nav-item py-1">
@@ -49,17 +66,17 @@ function HeaderDivider() {
 /**
  * Cabeçalho do painel, como o do template grátis do CoreUI: mostra e esconde o menu lateral, mostra e troca o
  * workspace em uso, escolhe o tema (claro, escuro ou automático), mostra o usuário com a saída e o breadcrumb da rota.
+ *
+ * WHY: o `CHeader` renderiza uma div sem landmark, e envolvê-lo num `<header>` quebraria o `position="sticky"`; o
+ * `role="banner"` dá ao cabeçalho a semântica de `<header>` para leitores de tela, como o rodapé faz com
+ * `contentinfo`.
  */
 export function AppHeader() {
   const headerRef = useRef<HTMLDivElement>(null);
   const { sidebarVisible, setSidebarVisible } = useShell();
   const { user, signOut } = useSession();
   const { colorMode, setColorMode } = useColorMode(THEME_STORAGE_KEY);
-  // WHY: o tema salvo só existe no navegador; antes da hidratação o ícone fica neutro para não divergir do servidor.
-  const isClient = useIsClient();
-  const currentMode = isClient
-    ? COLOR_MODES.find((mode) => mode.name === colorMode)
-    : undefined;
+  const currentMode = useCurrentColorModeOption(colorMode);
 
   useEffect(() => {
     const handleScroll = () =>
@@ -72,9 +89,6 @@ export function AppHeader() {
   }, []);
 
   return (
-    // WHY: o CHeader renderiza uma div sem landmark, e envolvê-lo num <header>
-    // quebraria o position="sticky"; o role dá ao cabeçalho a semântica de
-    // <header> para leitores de tela, como o rodapé faz com contentinfo.
     <CHeader
       className="mb-4 p-0 d-print-none"
       position="sticky"
