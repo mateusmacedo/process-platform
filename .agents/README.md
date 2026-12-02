@@ -38,6 +38,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | `frontend-delivery`   | Recurso operado por pessoas é entregue com a tela, na mesma entrega; sem `paths:`, vale sempre |
 | `login-required`      | Nenhum acesso ao painel sem login, e o painel só fala com os serviços pelo BFF; sem `paths:`, vale sempre |
 | `instruction-scope`   | O que o mantenedor define vale só no projeto, salvo pedido explícito de global; sem `paths:`, vale sempre |
+| `github-tracking`     | Todo trabalho nasce de uma issue no Project do GitHub, com a chave `GH-<n>` na branch e no PR; sem `paths:`, vale sempre |
 | `performance`         | Medir antes; dados e chamadas externas                                   |
 | `process-enforcement` | Antes de escrever, mudança que cruza fronteira, validação conforme o que mudou |
 | `security`            | Segredos, autorização, entrada e saída, IAM, CI                          |
