@@ -189,7 +189,8 @@ No tipo `sqs`, a opção `--queue` define o dono da fila
 
 Sem `--skipPackageJson`, os generators adicionam `serverless` e
 `serverless-localstack` ao `package.json` da raiz. O generator Go roda `go mod tidy` ao final, salvo com
-`--skipGoModTidy`.
+`--skipGoModTidy`. Os dois formatam a pasta gerada com o Biome do workspace no
+fim, salvo com `--skipFormat`.
 
 O generator Java roda o Gradle ao final, pelo wrapper da raiz e em três
 execuções: `spotlessApply` da aplicação e do núcleo, `resolveAndLockAll

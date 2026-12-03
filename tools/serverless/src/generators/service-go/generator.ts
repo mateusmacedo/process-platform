@@ -16,6 +16,7 @@ import {
   SERVERLESS_LOCALSTACK_VERSION,
   SERVERLESS_VERSION,
 } from '../../shared/constants.js';
+import { biomeFormatTask } from '../shared/biome-format.js';
 import {
   addRootDevDependencies,
   addServiceProject,
@@ -70,9 +71,17 @@ export async function serviceGoGenerator(
     ? undefined
     : goModTidyTask(join(tree.root, service.projectRoot));
 
+  const formatTask = options.skipFormat
+    ? undefined
+    : biomeFormatTask({
+        workspaceRoot: tree.root,
+        projectRoot: service.projectRoot,
+      });
+
   return async () => {
     await installTask?.();
     await tidyTask?.();
+    await formatTask?.();
   };
 }
 

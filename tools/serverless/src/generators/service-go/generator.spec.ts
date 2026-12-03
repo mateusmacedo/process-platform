@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseServerlessManifest } from '../../core/serverless-manifest.js';
 import { getObject, parseYamlObject } from '../../core/yaml.js';
+import { biomeFormatTask } from '../shared/biome-format.js';
 import { serviceGoGenerator } from './generator.js';
 import { goModTidyTask } from './go-mod-tidy.js';
 
@@ -34,6 +35,12 @@ vi.mock('@nx/devkit', async (importOriginal) => {
 // o agenda e em que ordem ele roda.
 vi.mock('./go-mod-tidy.js', () => ({
   goModTidyTask: vi.fn(() => vi.fn()),
+}));
+
+// WHY: o Biome real tem spec próprio; aqui só importa quando o gerador agenda a
+// formatação e em que ordem ela roda.
+vi.mock('../shared/biome-format.js', () => ({
+  biomeFormatTask: vi.fn(() => vi.fn()),
 }));
 
 describe('serviceGoGenerator', () => {
@@ -349,6 +356,31 @@ describe('serviceGoGenerator: formatação e tarefas depois da geração', () =>
     });
 
     expect(formatFiles).not.toHaveBeenCalled();
+    expect(biomeFormatTask).not.toHaveBeenCalled();
+  });
+
+  it('formata com o Biome a pasta do serviço depois da instalação e do go mod tidy', async () => {
+    const install = vi.fn();
+    const tidy = vi.fn();
+    const format = vi.fn();
+    vi.mocked(addDependenciesToPackageJson).mockReturnValueOnce(install);
+    vi.mocked(goModTidyTask).mockReturnValueOnce(tidy);
+    vi.mocked(biomeFormatTask).mockReturnValueOnce(format);
+
+    const afterGenerate = await serviceGoGenerator(tree, { name: 'a' });
+
+    expect(biomeFormatTask).toHaveBeenCalledWith({
+      workspaceRoot: tree.root,
+      projectRoot: 'apps/backend/a',
+    });
+    expect(format).not.toHaveBeenCalled();
+
+    await afterGenerate();
+
+    expect(format).toHaveBeenCalledOnce();
+    expect(tidy.mock.invocationCallOrder[0]).toBeLessThan(
+      format.mock.invocationCallOrder[0],
+    );
   });
 
   it('agenda o go mod tidy na pasta do serviço e o roda depois da instalação', async () => {
