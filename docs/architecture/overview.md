@@ -54,7 +54,7 @@ flowchart TB
     mock["backoffice-mock<br/>contrato OpenAPI e Mockoon<br/>apps/frontend/backoffice-mock"]
     infralocal["infra-local<br/>Floci e bootstrap idempotente<br/>infra/local"]
     plugin["Plugin Nx de Serverless<br/>tools/serverless"]
-    servicos["Serviços<br/>backoffice-bff (Go) e access (Java, Quarkus)<br/>apps/backend"]
+    servicos["Serviços<br/>backoffice-bff (Go); access, board, process, run e task (Java, Quarkus)<br/>apps/backend"]
     terraform["Terraform do ambiente local<br/>infra/terraform"]
   end
 
@@ -90,7 +90,7 @@ flowchart TB
 | **infra-local**             | `infra/local`                                | Docker Compose, Floci, AWS CLI                           | Sobe o ambiente AWS local e provisiona buckets, filas, tabelas e parâmetros SSM de forma idempotente.                                                                                                                                                                                                                                             |
 | **Terraform local**         | `infra/terraform`                            | Terraform 1.11 ou mais novo                              | Provisiona no Floci a plataforma (rede, ECR, ALB, cluster ECS e EKS opcional) e os serviços de container em EC2, ECS ou EKS, com o contrato no SSM. Veja o [README](../../infra/terraform/README.md).                                                                                                                                             |
 | **Plugin Nx de Serverless** | `tools/serverless` (projeto `nx-serverless`) | TypeScript, `@nx/devkit`                                 | Infere os targets de cada serviço (`pre-deploy`, `package`, `deploy`, `remove`, `invoke-local` e, em Go e Java, `build`), com uma configuration por stage (`floci`, `dev`, `homolog`, `prod`). Traz os executors `validate` e `go-build` e os generators `service-go` e `service-java` (eventos `http`, `sqs` e `scheduled`; em Java, só `http`). |
-| **Serviços**                | `apps/backend/backoffice-bff` e `access`     | Serverless Framework v4, Go e Java 21 (Quarkus e Gradle) | O `backoffice-bff` cuida da sessão do painel e o `access` é a API de autorização. O Java é um build Gradle na raiz, com o núcleo em Java puro (`access-core`) e a aplicação Quarkus (`access`). TypeScript não entra no backend ([ADR 0027](../adr/0027-linguagens-do-backend-de-processos.md)).                                                  |
+| **Serviços**                | `apps/backend`                               | Serverless Framework v4, Go e Java 21 (Quarkus e Gradle) | O `backoffice-bff` é o BFF do painel, o `access` é a API de autorização e `board`, `process`, `run` e `task` são os de quadros e processos (só a rota mínima). Cada serviço Java tem núcleo puro (`<serviço>-core`) e aplicação Quarkus. TypeScript não entra no backend ([ADR 0027](../adr/0027-linguagens-do-backend-de-processos.md)).         |
 
 O Java entra no Nx pelo `@nx/gradle` (que também cria o projeto `playground`, a raiz do build Gradle) e usa o Gradle 9.7.0 pelo wrapper `./gradlew`; o build nativo roda em container (Docker). Veja a seção [Serviço Java (Quarkus)](../guides/servico-serverless.md#serviço-java-quarkus).
 
@@ -116,7 +116,7 @@ Três decisões orientam o que vem pela frente. Os detalhes estão nos ADRs; aqu
 2. **O backend é serverless por preferência**, mas com **adapters de runtime**: o mesmo código-fonte vai para Lambda, ECS, EKS ou EC2 por opção de deploy ([ADR 0008](../adr/0008-adapters-de-runtime.md)).
 3. **A infraestrutura é compartilhada** entre os manifestos Serverless e o Terraform, com **um único dono por recurso** e referência cruzada só pelo SSM ([ADR 0004](../adr/0004-serverless-e-terraform.md)).
 
-> **Hoje** existem o Floci, o plugin Nx de Serverless, os serviços `backoffice-bff` e `access`, que já separam núcleo e entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), e o Terraform do ambiente local, provado no Floci. As imagens OCI e os estágios de container foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas e o `contract:check` estão **a implementar**.
+> **Hoje** existem o Floci, o plugin Nx de Serverless, os serviços `backoffice-bff`, `access`, `board`, `process`, `run` e `task`, que já separam núcleo e entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), e o Terraform do ambiente local, provado no Floci. As imagens OCI e os estágios de container foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas e o `contract:check` estão **a implementar**.
 
 ### Quem é dono de quê
 

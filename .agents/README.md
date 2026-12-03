@@ -57,7 +57,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | `apps/frontend/backoffice` | `nextjs-16`                                     | (nenhuma)                                                                                                                                                     |
 | `apps/backend`   | `services-go`, `services-java`, `services-errors`, `services-bff` | `skill-go`, `skill-go-http-patterns`, `skill-go-db-patterns`, `skill-go-queue-patterns`, `skill-go-testing`, `skill-ddd`, `skill-error-handling` |
 
-Os demais escopos (`apps/frontend/backoffice-e2e`, `apps/frontend/backoffice-mock`, `apps/backend/access`, `tools/serverless`, `infra/local`, `infra/terraform`) têm só `AGENTS.md` e `CLAUDE.md`.
+Os demais escopos (`apps/frontend/backoffice-e2e`, `apps/frontend/backoffice-mock`, `apps/backend/access`, `apps/backend/board`, `apps/backend/process`, `apps/backend/run`, `apps/backend/task`, `tools/serverless`, `infra/local`, `infra/terraform`) têm só `AGENTS.md` e `CLAUDE.md`.
 
 ## Regras de anticolisão
 

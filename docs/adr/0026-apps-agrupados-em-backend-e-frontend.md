@@ -12,7 +12,7 @@ A estrutura misturava dois critérios: os serviços ficavam num grupo, e os apps
 ## Decisão
 
 - Os apps ficam em dois grupos, cada um com os seus apps **no mesmo nível**:
-  - `apps/backend`: os serviços (`access`, com o subprojeto `core/`, e `backoffice-bff`);
+  - `apps/backend`: os serviços (`access`, `board`, `process`, `run` e `task`, cada um com o subprojeto `core/`, e `backoffice-bff`);
   - `apps/frontend`: os apps de frontend (`backoffice`, `backoffice-e2e` e `backoffice-mock`; o mobile, quando vier).
 - `apps/services` deixa de existir. "Serviço" continua sendo o nome do conceito; muda só a pasta.
 - Os nomes dos projetos do Nx não mudam. O módulo Go passa a ser `apps/backend/backoffice-bff`, e o `settings.gradle` aponta `:access` e `:access-core` para `apps/backend`.

@@ -14,16 +14,16 @@ Plataforma para organizar o trabalho em quadros e processos: quadro de tarefas, 
 
 ## Visão geral
 
-| Parte                                          | Pasta                           | Situação                                                                                                            |
-| ---------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Painel administrativo                          | `apps/frontend/backoffice`      | **Existe.** Next.js 16 com o shell do CoreUI Free 5.x: quadro de tarefas e editor de processos.                     |
-| E2E do painel                                  | `apps/frontend/backoffice-e2e`  | **Existe.** Playwright, contra o mock da API.                                                                       |
-| Contrato e mock da API do painel               | `apps/frontend/backoffice-mock` | **Existe.** OpenAPI 3.1 e Mockoon CLI em container. Só HTTP: não emula AWS.                                         |
-| Ambiente AWS local                             | `infra/local`                   | **Existe.** Floci, o único ambiente AWS virtualizado.                                                               |
-| Plugin Nx de Serverless                        | `tools/serverless`              | **Existe.** Targets, executors e generators para o Serverless Framework v4.                                         |
-| Serviços                                       | `apps/backend`                  | **Existe.** `backoffice-bff` (Go, o BFF do painel) e `access` (Java 21 com Quarkus e Gradle, a API de autorização). |
-| Terraform do ambiente local                    | `infra/terraform`               | **Existe.** 8 módulos e 2 envs (plataforma e serviços), provados no Floci.                                          |
-| Angular, Go via `@nx-go/nx-go` e deploy na AWS | —                               | **Roadmap.** Ainda não existem.                                                                                     |
+| Parte                                          | Pasta                           | Situação                                                                                                           |
+| ---------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Painel administrativo                          | `apps/frontend/backoffice`      | **Existe.** Next.js 16 com o shell do CoreUI Free 5.x: quadro de tarefas e editor de processos.                    |
+| E2E do painel                                  | `apps/frontend/backoffice-e2e`  | **Existe.** Playwright, contra o mock da API.                                                                      |
+| Contrato e mock da API do painel               | `apps/frontend/backoffice-mock` | **Existe.** OpenAPI 3.1 e Mockoon CLI em container. Só HTTP: não emula AWS.                                        |
+| Ambiente AWS local                             | `infra/local`                   | **Existe.** Floci, o único ambiente AWS virtualizado.                                                              |
+| Plugin Nx de Serverless                        | `tools/serverless`              | **Existe.** Targets, executors e generators para o Serverless Framework v4.                                        |
+| Serviços                                       | `apps/backend`                  | **Existe.** `backoffice-bff` (Go, BFF do painel); `access`, `board`, `process`, `run` e `task` (Java com Quarkus). |
+| Terraform do ambiente local                    | `infra/terraform`               | **Existe.** 8 módulos e 2 envs (plataforma e serviços), provados no Floci.                                         |
+| Angular, Go via `@nx-go/nx-go` e deploy na AWS | —                               | **Roadmap.** Ainda não existem.                                                                                    |
 
 A visão completa, com diagramas, está em [`docs/architecture/overview.md`](./docs/architecture/overview.md).
 
@@ -33,7 +33,7 @@ A visão completa, com diagramas, está em [`docs/architecture/overview.md`](./d
 - **Backend serverless por preferência**, com **adapters de runtime**: o mesmo código-fonte vai para Lambda, ECS, EKS ou EC2 por opção de deploy ([ADR 0008](./docs/adr/0008-adapters-de-runtime.md)). O modelo é incremental: começa com poucos backends em EC2 e Lambdas, passa para ECS e depois para EKS.
 - **Infraestrutura compartilhada** entre os manifestos Serverless (funções e eventos) e o Terraform (plataforma, dados e backends em container), com **um dono por recurso** e referência cruzada só pelo SSM ([ADR 0004](./docs/adr/0004-serverless-e-terraform.md) e [ADR 0009](./docs/adr/0009-camadas-e-ordem-de-implantacao.md)).
 
-Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o núcleo do entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), os serviços `backoffice-bff` e `access` e o Terraform do ambiente local, provado no Floci com `pnpm nx run infra-local:local:provision`. As imagens de container e os três estágios de L4 foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas e o deploy na AWS estão **a implementar**.
+Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o núcleo do entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), os serviços `backoffice-bff`, `access`, `board`, `process`, `run` e `task` e o Terraform do ambiente local, provado no Floci com `pnpm nx run infra-local:local:provision`. As imagens de container e os três estágios de L4 foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas e o deploy na AWS estão **a implementar**.
 
 ## Stack
 

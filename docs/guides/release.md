@@ -30,15 +30,15 @@ O **scope** do commit é o nome do projeto Nx (veja o `commitlint.config.mjs`), 
 
 ### Primeiro release
 
-Sem tag anterior, o Nx parte da **versão em disco** (`0.0.0` no `package.json`) ou de `0.0.0` quando o projeto não tem manifesto, e calcula o próximo número pelos commits. **Não é preciso** `--first-release`. No dry-run de hoje, os serviços (`backoffice-bff` e `access`) saem como `0.0.1`.
+Sem tag anterior, o Nx parte da **versão em disco** (`0.0.0` no `package.json`) ou de `0.0.0` quando o projeto não tem manifesto, e calcula o próximo número pelos commits. **Não é preciso** `--first-release`. No dry-run de 01/12/2026, os serviços que existiam então (`backoffice-bff` e `access`) saíram como `0.0.1`; `board`, `process`, `run` e `task`, sem tag, partem do mesmo `0.0.0`.
 
 ## Grupos de release (hoje)
 
 A chave `release.groups` do `nx.json` tem um grupo, de serviços serverless. Todo serviço de backend é Java ou Go ([ADR 0027](../adr/0027-linguagens-do-backend-de-processos.md)), sem manifesto npm, então todos ficam nele.
 
-| Grupo              | Projetos                                                          | Onde mora a versão                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services-git-tag` | `tag:platform:serverless` (hoje, o `backoffice-bff` e o `access`) | **Só na tag git.** Projetos sem manifesto não têm onde guardar a versão, e `tools/release/git-tag-version-actions.cjs` faz da tag `{projectName}@{version}` a fonte da verdade. |
+| Grupo              | Projetos                                                                                                     | Onde mora a versão                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services-git-tag` | `tag:platform:serverless` (hoje, o `backoffice-bff`, o `access`, o `board`, o `process`, o `run` e o `task`) | **Só na tag git.** Projetos sem manifesto não têm onde guardar a versão, e `tools/release/git-tag-version-actions.cjs` faz da tag `{projectName}@{version}` a fonte da verdade. |
 
 Projetos **fora dos grupos** (`backoffice`, `nx-serverless` e `infra-local`) **não entram** no release.
 
