@@ -48,7 +48,7 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 // permitida segue sendo de quem loga, então nunca anexe corpo de requisição,
 // token nem dado de cartão.
 //
-// NOTE: as chaves cobrem o formato mínimo comum a TypeScript, Go e Quarkus
+// NOTE: as chaves cobrem o formato mínimo comum a Go e Quarkus
 // (`requestId`), a unidade de trabalho (mensagem, lote, requisição e execução
 // agendada), a partida do servidor e o erro.
 var safeKeys = map[string]bool{
