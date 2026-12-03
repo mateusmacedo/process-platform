@@ -22,8 +22,8 @@ run "nodeport_behind_alb" {
   }
 
   assert {
-    condition     = aws_lb_target_group.this.target_type == "ip" && aws_lb_target_group.this.port == 30100
-    error_message = "O target group aponta para os nós na NodePort, por IP (contorno do Floci 2.4.0)."
+    condition     = aws_lb_target_group.this.target_type == "instance" && aws_lb_target_group.this.port == 30100
+    error_message = "O target group aponta para as instâncias dos nós, na NodePort."
   }
 
   assert {

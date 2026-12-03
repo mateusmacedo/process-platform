@@ -23,24 +23,18 @@ run "weighted_rules" {
     condition     = length(aws_lb_listener_rule.this["path"].action[0].forward[0].target_group) == 2
     error_message = "A regra encaminha com peso para os dois estágios."
   }
-
-  assert {
-    condition     = length(terraform_data.target_group_set.input) == 0
-    error_message = "Sem o contorno do Floci, a regra não é recriada ao mudar os target groups."
-  }
 }
 
-run "floci_workaround" {
+run "path_rule_only" {
   command = plan
 
   variables {
-    host_headers                   = []
-    replace_on_target_group_change = true
+    host_headers = []
   }
 
   assert {
-    condition     = !contains(keys(aws_lb_listener_rule.this), "host") && length(terraform_data.target_group_set.input) == 2
-    error_message = "Sem host, só a regra de path; com o contorno, o conjunto de target groups vira gatilho."
+    condition     = !contains(keys(aws_lb_listener_rule.this), "host") && contains(keys(aws_lb_listener_rule.this), "path")
+    error_message = "Sem host, só a regra de path."
   }
 }
 

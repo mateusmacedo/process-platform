@@ -16,7 +16,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "${prefix}/$1" --query Parameter.Value --output text
+  local name="$1"
+  aws_local ssm get-parameter --name "${prefix}/${name}" --query Parameter.Value --output text
 }
 
 failed=0

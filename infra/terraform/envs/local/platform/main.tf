@@ -9,7 +9,7 @@ locals {
   }
 }
 
-# WORKAROUND(floci-2.4.0): sg_reference_account_id é a conta fixa do Floci; sem
+# WORKAROUND(floci-2.6.0): sg_reference_account_id é a conta fixa do Floci; sem
 # ela, a regra services_from_alb aparece alterada em todo plan.
 module "network" {
   source = "../../../modules/network"

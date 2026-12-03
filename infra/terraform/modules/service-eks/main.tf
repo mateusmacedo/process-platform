@@ -125,19 +125,10 @@ locals {
   ])
 }
 
-data "aws_instance" "node" {
-  for_each = local.node_instance_ids
-
-  instance_id = each.key
-}
-
-# WORKAROUND(floci-2.4.0): com alvo do tipo instance, o health check do Floci
-# não alcança o nó k3s, embora a NodePort responda no IP privado da instância;
-# o alvo ip com esse endereço funciona e, na AWS, equivale ao modo instance.
 resource "aws_lb_target_group" "this" {
   name                 = local.resource_name
   vpc_id               = var.vpc_id
-  target_type          = "ip"
+  target_type          = "instance"
   protocol             = "HTTP"
   port                 = var.node_port
   deregistration_delay = var.deregistration_delay
@@ -158,7 +149,7 @@ resource "aws_lb_target_group_attachment" "nodes" {
   for_each = local.node_instance_ids
 
   target_group_arn = aws_lb_target_group.this.arn
-  target_id        = data.aws_instance.node[each.key].private_ip
+  target_id        = each.key
   port             = var.node_port
 
   depends_on = [kubernetes_service_v1.this]
