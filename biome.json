@@ -27,7 +27,7 @@
       "!**/pnpm-lock.yaml",
       "!**/next-env.d.ts",
       "!**/CHANGELOG.md",
-      "!apps/backend/access/openapi",
+      "!apps/backend/*/openapi",
       "!**/.github/skills",
       "!**/.github/prompts",
       "!**/.github/agents",

@@ -22,3 +22,27 @@ project(':access-core').projectDir =
 include ':rest-errors'
 project(':rest-errors').projectDir =
     file('packages/rest-errors')
+include ':board'
+project(':board').projectDir =
+    file('apps/backend/board')
+include ':board-core'
+project(':board-core').projectDir =
+    file('apps/backend/board/core')
+include ':process'
+project(':process').projectDir =
+    file('apps/backend/process')
+include ':process-core'
+project(':process-core').projectDir =
+    file('apps/backend/process/core')
+include ':run'
+project(':run').projectDir =
+    file('apps/backend/run')
+include ':run-core'
+project(':run-core').projectDir =
+    file('apps/backend/run/core')
+include ':task'
+project(':task').projectDir =
+    file('apps/backend/task')
+include ':task-core'
+project(':task-core').projectDir =
+    file('apps/backend/task/core')

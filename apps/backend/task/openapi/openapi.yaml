@@ -1,0 +1,50 @@
+---
+openapi: 3.1.0
+components:
+  schemas:
+    TasksResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {}
+        nextCursor:
+          type: string
+  securitySchemes:
+    SecurityScheme:
+      type: openIdConnect
+      description: Authentication
+paths:
+  /v1/workspaces/{workspaceId}/tasks:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TasksResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: List
+      tags:
+      - Tasks Resource
+      security:
+      - SecurityScheme: []
+info:
+  title: task
+  version: 0.1.0-SNAPSHOT
+  description: Tarefas humanas
+servers:
+- url: http://localhost:8080
+  description: Auto generated value
+- url: http://0.0.0.0:8080
+  description: Auto generated value

@@ -1,0 +1,15 @@
+{
+  "name": "run",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": ["type:app", "stack:java", "platform:serverless", "scope:run"],
+  "targets": {
+    "smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/smoke-local.sh"
+      }
+    }
+  }
+}
