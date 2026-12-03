@@ -6,7 +6,8 @@
 # criou, direto na tabela quando a API não tem exclusão (workspace e pessoa).
 set -euo pipefail
 
-readonly repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+readonly repo_root
 readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
 readonly region="${AWS_REGION:-us-east-1}"
 
@@ -16,16 +17,22 @@ aws_local() {
   aws --endpoint-url "${endpoint}" --output json "$@"
 }
 
-readonly pool_id="$(aws_local ssm get-parameter --name "/playground/local/${region}/platform/cognito-user-pool/id" \
+pool_id="$(aws_local ssm get-parameter --name "/playground/local/${region}/platform/cognito-user-pool/id" \
   --query Parameter.Value --output text)"
-readonly api_id="$(curl -fsS "${endpoint}/v2/apis" | jq -r '.items[] | select(.name == "local-access") | .apiId')"
+readonly pool_id
+api_id="$(curl -fsS "${endpoint}/v2/apis" | jq -r '.items[] | select(.name == "local-access") | .apiId')"
+readonly api_id
 readonly api_url="${endpoint}/_aws/execute-api/${api_id}/\$default"
-readonly email="access-smoke.$(date +%s).$$@example.com"
+email="access-smoke.$(date +%s).$$@example.com"
+readonly email
 readonly password='Smoke-Senha-12345'
-readonly workspace_name="Smoke $(date +%s)"
-readonly table="$(aws_local ssm get-parameter --name "/playground/local/${region}/access/table/name" \
+workspace_name="Smoke $(date +%s)"
+readonly workspace_name
+table="$(aws_local ssm get-parameter --name "/playground/local/${region}/access/table/name" \
   --query Parameter.Value --output text)"
-readonly body="$(mktemp)"
+readonly table
+body="$(mktemp)"
+readonly body
 access_token=""
 person_id=""
 workspace_id=""
@@ -178,4 +185,4 @@ expect "o /me traz o workspace de quem é membro" \
 expect "remover membro responde 204" "$(authorized DELETE "/workspaces/${workspace_id}/members/${person_id}")" 204
 expect "workspace inexistente responde 404" "$(authorized GET "/workspaces/smoke-inexistente")" 404
 
-exit "${failed}"
+((failed == 0))
