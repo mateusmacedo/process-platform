@@ -44,7 +44,7 @@ resource "aws_eks_cluster" "this" {
   depends_on = [aws_iam_role_policy_attachment.eks_cluster]
 }
 
-# WORKAROUND(floci-2.4.0): o webhook de autenticação do EKS no Floci recusa as
+# WORKAROUND(floci-2.6.0): o webhook de autenticação do EKS no Floci recusa as
 # credenciais públicas test/test. O env services precisa de uma chave IAM de
 # verdade (no emulador) para gerar o token do k3s; ela fica no Secrets Manager
 # e o services a encontra pelo ARN publicado no SSM.

@@ -157,10 +157,6 @@ module "route" {
   host_headers  = [each.value.host]
   path_patterns = ["/${each.key}", "/${each.key}/*"]
 
-  # WORKAROUND(floci-2.4.0): o ModifyRule não libera o target group retirado;
-  # a regra é recriada quando um estágio entra ou sai do roteamento.
-  replace_on_target_group_change = true
-
   # WHY: peso 0 deixa o estágio implantado mas fora da regra. Assim o target
   # group sai da regra num apply e o estágio é destruído no seguinte, sem o
   # ResourceInUse de apagar um target group que a regra ainda referencia.

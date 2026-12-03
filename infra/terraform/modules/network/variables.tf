@@ -42,7 +42,7 @@ variable "service_port_range" {
   }
 }
 
-# WORKAROUND(floci-2.4.0): com skip_requesting_account_id, o provider não sabe a
+# WORKAROUND(floci-2.6.0): com skip_requesting_account_id, o provider não sabe a
 # conta e lê a referência ao SG do ALB como "<conta>/sg-...", diferente do
 # "sg-..." gravado; o plan nunca converge. Informar a conta grava a referência no
 # formato lido. Na AWS fica null.

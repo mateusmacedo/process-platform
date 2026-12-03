@@ -19,4 +19,4 @@ module "route" {
 
 - A regra fica fora dos módulos de estágio porque uma única regra precisa apontar para dois estágios durante a migração.
 - `priority` vem do registro de faixas reservadas (no `services.auto.tfvars` do env `services`): cada serviço tem a sua.
-- `replace_on_target_group_change` recria as regras quando um estágio entra ou sai da regra. Só serve ao Floci 2.4.0, cujo `ModifyRule` não libera o target group retirado (o `DeleteTargetGroup` seguinte falha com `ResourceInUse`). Na AWS, deixe `false`.
+- Quando um estágio sai da regra, ela é alterada no lugar (`ModifyRule`), e o target group retirado fica livre para ser destruído no apply seguinte, também no Floci 2.6.0.

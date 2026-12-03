@@ -19,7 +19,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "${prefix}/$1" --query Parameter.Value --output text
+  local name="$1"
+  aws_local ssm get-parameter --name "${prefix}/${name}" --query Parameter.Value --output text
 }
 
 readonly client_id="$(ssm_value backoffice/cognito-client/id)"
@@ -38,7 +39,8 @@ location_of() {
 }
 
 form_field() {
-  grep -o -E "<input type=\"hidden\" name=\"$1\" value=\"[^\"]*\"" "${login_page}" | sed -E 's/.*value="([^"]*)"/\1/'
+  local name="$1"
+  grep -o -E "<input type=\"hidden\" name=\"${name}\" value=\"[^\"]*\"" "${login_page}" | sed -E 's/.*value="([^"]*)"/\1/'
 }
 
 readonly verifier="$(openssl rand -hex 32)"

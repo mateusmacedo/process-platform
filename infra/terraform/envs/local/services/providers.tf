@@ -27,7 +27,7 @@ provider "aws" {
   }
 }
 
-# WORKAROUND(floci-2.4.0): só assina o token do EKS. O Floci recusa test/test
+# WORKAROUND(floci-2.6.0): só assina o token do EKS. O Floci recusa test/test
 # no webhook do k3s, então usa a chave local que a plataforma guardou no
 # Secrets Manager.
 provider "aws" {

@@ -43,12 +43,6 @@ variable "target_groups" {
   }
 }
 
-variable "replace_on_target_group_change" {
-  description = "Recria as regras quando o conjunto de target groups muda (não quando só o peso muda). Só para o Floci 2.4.0, cujo ModifyRule não libera o target group retirado; na AWS, deixe false."
-  type        = bool
-  default     = false
-}
-
 variable "tags" {
   description = "Tags adicionais."
   type        = map(string)
