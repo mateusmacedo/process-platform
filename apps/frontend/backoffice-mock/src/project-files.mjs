@@ -48,9 +48,11 @@ export function readSeeds() {
   return seeds;
 }
 
+const byName = (left, right) => left.localeCompare(right);
+
 export function listSamples(directory = SAMPLES_DIR) {
   const samples = [];
-  for (const name of readdirSync(directory).sort()) {
+  for (const name of readdirSync(directory).sort(byName)) {
     if (name.endsWith('.json')) {
       samples.push({ name, value: readJson(join(directory, name)) });
     }

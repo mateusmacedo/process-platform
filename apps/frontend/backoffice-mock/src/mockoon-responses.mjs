@@ -80,8 +80,12 @@ function successes(collection) {
     rules: [],
     headers: [],
   });
-  list.push(...withSlow(replace), ...withSlow(create), ...withSlow(read));
-  list.push(...withSlow({ ...whole, default: true }));
+  list.push(
+    ...withSlow(replace),
+    ...withSlow(create),
+    ...withSlow(read),
+    ...withSlow({ ...whole, default: true }),
+  );
   return list;
 }
 
