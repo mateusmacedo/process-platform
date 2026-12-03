@@ -138,14 +138,15 @@ export function createTargetFactory(
   };
 }
 
+// WHY: toda linguagem suportada compila o artefato no target de build, então
+// validar, empacotar, implantar e invocar dependem dele.
 export function commonServerlessTargets(
   factory: TargetFactory,
   ctx: TargetContext,
-  preDeployDependsOn: string[],
-  artifactDependsOn: string[],
 ): Record<string, TargetConfiguration> {
   const { options } = ctx;
   const preRemoveTargetName = `pre-${options.removeTargetName}`;
+  const artifactDependsOn = [options.buildTargetName];
   const deployDependsOn = [options.validateTargetName, ...artifactDependsOn];
 
   return {
@@ -156,9 +157,7 @@ export function commonServerlessTargets(
       {
         cache: true,
         inputs: ['default', ...factory.pluginInputs],
-        ...(preDeployDependsOn.length > 0
-          ? { dependsOn: preDeployDependsOn }
-          : {}),
+        dependsOn: artifactDependsOn,
       },
     ),
     [options.packageTargetName]: factory.serverless(
@@ -196,7 +195,7 @@ export function commonServerlessTargets(
       'invoke local',
       INVOKE_CONFIGURATIONS,
       'Executa uma função localmente (use --function=<nome>)',
-      artifactDependsOn.length > 0 ? { dependsOn: artifactDependsOn } : {},
+      { dependsOn: artifactDependsOn },
     ),
   };
 }

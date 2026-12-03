@@ -1,12 +1,12 @@
 ---
 name: skill-architecture-patterns
 description: >-
-  Arquitetura dos serviços do playground: hexagonal (núcleo puro, portas e adapters), entrypoints nativos por runtime (Lambda e `main-http`), camadas L0 a L6 com dono único Serverless x Terraform, contrato via SSM e a regra entre serviços (consulta de leitura sim, operação só por mensagem). Use ao decidir onde colocar código ou recurso em `apps/backend`, `src/core`, `src/entrypoints`, `internal/core`, `cmd/<svc>`, `serverless.yml` ou Terraform, ao definir fronteiras entre camadas e ao ligar portas a adapters. NÃO usar para evolução e migração de estágio (use skill-evolutionary-architecture) nem para modelagem do domínio (use skill-ddd).
+  Arquitetura dos serviços do playground: hexagonal (núcleo puro, portas e adapters), entrypoints nativos por runtime (Lambda e container), camadas L0 a L6 com dono único Serverless x Terraform, contrato via SSM e a regra entre serviços (consulta de leitura sim, operação só por mensagem). Use ao decidir onde colocar código ou recurso em `apps/backend`, `internal/core`, `cmd/<svc>`, no `core/` e na aplicação Quarkus de um serviço Java, `serverless.yml` ou Terraform, ao definir fronteiras entre camadas e ao ligar portas a adapters. NÃO usar para evolução e migração de estágio (use skill-evolutionary-architecture) nem para modelagem do domínio (use skill-ddd).
 ---
 
 # Padrões de arquitetura
 
-> **Status misto.** O **núcleo puro** e o **entrypoint Lambda** existem no `apps/backend/backoffice-bff` (Go) e no `access` (Java), e o template HTTP do gerador `service-ts` (`tools/serverless/src/generators/service-ts/files/http`) é o modelo em TypeScript, que ainda não tem serviço. Os **adapters de runtime** (`main-http` e `main-lambda`), as **camadas L0 a L6**, o **Terraform** e o `contract:check` são **roadmap** (ADR 0008 e 0009, com PoC pendente): trate-os como padrão a seguir e não escreva código que suponha que existem. Este documento resume as decisões e aponta para os ADRs; não os copia.
+> **Status misto.** O **núcleo puro** e os **entrypoints de Lambda e de container** existem no `apps/backend/backoffice-bff` (Go, que escolhe o modo na partida) e no `access` (Java, que escolhe no build). A escolha de destino pelo plugin Nx, as **camadas L0 a L6** fora do ambiente local, o **Terraform** de outros ambientes e o `contract:check` são **roadmap** (ADR 0008 e 0009): trate-os como padrão a seguir e não escreva código que suponha que existem. Este documento resume as decisões e aponta para os ADRs; não os copia.
 
 ## Quando usar
 
@@ -19,24 +19,24 @@ description: >-
 
 ```text
  entrypoints (entrada)                   adapters (saída)
- Lambda:    src/entrypoints/lambda.ts    DynamoDB, SQS, S3, SSM,
- Container: main-http (roadmap)          clientes HTTP
- Go:        cmd/<svc>                          ^ implementam as portas
+ Go:   cmd/<svc> (Lambda ou HTTP)        DynamoDB, SQS, S3, SSM,
+ Java: recursos JAX-RS da aplicação      clientes HTTP
+       Quarkus (src/)                          ^ implementam as portas
         |                                      |
         v                                      |
  +----------------------------------------------------------+
- |  núcleo: src/core (TS) ou internal/core (Go)             |
+ |  núcleo: internal/core (Go) ou core/ (Java)              |
  |  casos de uso -> domínio (agregados, VOs, eventos, erros)|
- |  portas: type (TS) ou interface (Go) que o núcleo declara|
+ |  portas: interfaces que o núcleo declara                 |
  +----------------------------------------------------------+
 ```
 
-| Peça | TypeScript | Go | Status |
-| ---- | ---------- | -- | ------ |
-| Núcleo | `src/core/` | `internal/core/` | Existe |
-| Entrypoint Lambda | `src/entrypoints/lambda.ts` | `cmd/<svc>/main.go` com `lambda.Start` | Existe |
-| Entrypoint de container | `main-http` (arquivo em `src/entrypoints/`) | `serve` em `cmd/<svc>/runtime.go` | Go existe no exemplo; TS é roadmap |
-| Adapters de saída | `src/adapters/` | `internal/adapters/` | Padrão a seguir (o `backoffice-bff` põe os adapters em pacotes próprios de `internal/`, como `internal/oidc`) |
+| Peça | Java | Go | Status |
+| ---- | ---- | -- | ------ |
+| Núcleo | projeto `core/` (`<svc>-core`) | `internal/core/` | Existe |
+| Entrypoint Lambda | aplicação Quarkus com `-Pruntime=lambda` | `cmd/<svc>/main.go` com `lambda.Start` | Existe |
+| Entrypoint de container | aplicação Quarkus com `-Pruntime=container` | `serve` em `cmd/<svc>/runtime.go` | Existe; hoje nenhum serviço tem imagem |
+| Adapters de saída | `adapters/out` da aplicação (`access`) | `internal/adapters/` | Java existe; Go é padrão a seguir (o `backoffice-bff` põe os adapters em pacotes próprios de `internal/`, como `internal/oidc`) |
 
 Os nomes das pastas de adapters não estão fixados em ADR: escolha um e mantenha igual em todos os serviços.
 
@@ -44,11 +44,11 @@ Os nomes das pastas de adapters não estão fixados em ADR: escolha um e mantenh
 
 | Pasta | Pode importar | Não pode importar |
 | ----- | ------------- | ----------------- |
-| Núcleo | só ele mesmo e a biblioteca padrão ou libs puras | `aws-lambda`, SDK da AWS, framework HTTP, `entrypoints/`, `adapters/` |
+| Núcleo | só ele mesmo e a biblioteca padrão ou libs puras (em Java, o Mutiny, ADR 0022) | runtime da Lambda, SDK da AWS, framework HTTP (Quarkus), `entrypoints/`, `adapters/` |
 | Adapters | o núcleo (para implementar as portas) | `entrypoints/` |
 | Entrypoints | núcleo e adapters (é a raiz de composição) | nada é proibido, mas não contêm regra de negócio |
 
-O `src/core` do template `service-ts` não importa nem os tipos de `aws-lambda`; o `internal/core` do `backoffice-bff` só importa a biblioteca padrão. A fiscalização automática dessa regra é um padrão a seguir (veja a seção de fitness functions da skill `skill-evolutionary-architecture`). No Go o ciclo de import é erro de compilação; no TypeScript o Biome já trata `noImportCycles` como erro.
+O `internal/core` do `backoffice-bff` só importa a biblioteca padrão; o `access-core` não tem o Quarkus no classpath, e o compilador barra o import. No Go, a fiscalização automática dessa regra é um padrão a seguir (veja a seção de fitness functions da skill `skill-evolutionary-architecture`), e o ciclo de import é erro de compilação.
 
 ## Entrypoints nativos por runtime (ADR 0008)
 
@@ -56,7 +56,6 @@ O mesmo serviço vai para Lambda, ECS, EKS ou EC2 por **opção de deploy**. Cad
 
 | Stack | Ponte HTTP para a Lambda |
 | ----- | ------------------------ |
-| Node | `@fastify/aws-lambda`; no Nest, `@codegenie/serverless-express` |
 | Go | `aws-lambda-go-api-proxy` (`httpadapter.NewV2`) |
 | Quarkus | `quarkus-amazon-lambda-http`, escolhido no build (`-Pruntime=lambda\|container`; veja `apps/backend/access`) |
 
@@ -73,7 +72,7 @@ func main() {
 }
 ```
 
-Em TypeScript, o `lambda.ts` do template `service-ts` recebe o evento do HTTP API e chama o núcleo diretamente, sem framework HTTP. Para Node em container, o ADR não fixa como a imagem escolhe o modo; confirme na PoC antes de afirmar.
+No Quarkus, a escolha é no build: `-Pruntime=lambda` (o padrão) liga a `quarkus-amazon-lambda-http`, que serve os mesmos recursos JAX-RS dentro da Lambda, e `-Pruntime=container` gera o `quarkus-run.jar`, que sobe como servidor HTTP com `PORT`, `/health` e `SIGTERM` limpo. O artefato de Lambda só roda dentro dela.
 
 ### Contrato de execução de container
 
@@ -86,28 +85,33 @@ Em TypeScript, o `lambda.ts` do template `service-ts` recebe o evento do HTTP AP
 | Handler de lote | Lambda | Recebe o `SQSEvent`, chama o núcleo e devolve `batchItemFailures` |
 | Worker de long-polling | Container | Faz `ReceiveMessage` na fila e chama o **mesmo** caso de uso |
 
-O gerador `service-ts --type=sqs` (e o `service-go`) traz o handler de lote e o caso de uso `processBatch` no núcleo; o worker de container é roadmap. Teste os dois drivers.
+O gerador `service-go --type=sqs` traz o handler de lote (`handleSQS`) e o caso de uso `ProcessMessage` no núcleo; o worker de long-polling no container é roadmap. Não há consumidor de fila em Java ainda. Teste os dois drivers.
 
 ## Composição e injeção de dependência
 
-O **entrypoint é a raiz de composição**: lê o ambiente, cria os adapters e passa as dependências ao caso de uso. DI manual é o padrão: explícita, rastreável e sem container no núcleo. Container de DI (Nest) só entra nas camadas de adapter, nunca no núcleo (veja `skill-nestjs-patterns`).
+O **entrypoint é a raiz de composição**: lê o ambiente, cria os adapters e passa as dependências ao caso de uso. Em Go, a DI é manual: o `main` monta tudo, de forma explícita e rastreável. Em Java, o CDI do Quarkus faz esse papel só na aplicação: o `UseCases` do `access` produz cada caso de uso com `@Produces`, e o núcleo, sem o Quarkus no classpath, recebe as portas pelo construtor.
 
-```ts
-// WHY: ler o ambiente em um só lugar e falhar cedo evita `undefined` chegando
-// ao núcleo e erro de configuração só em produção.
-export const requireEnv = (name: string): string => {
-  const value = process.env[name];
-  if (!value) throw new Error(`Variável de ambiente ausente: ${name}`);
-  return value;
-};
+O ambiente é lido em um só lugar e a partida falha cedo se faltar algo, para nenhum valor vazio chegar ao núcleo nem o erro de configuração aparecer só em produção:
 
-export const loadConfig = () => ({
-  ordersTable: requireEnv('ORDERS_TABLE'),
-  logLevel: process.env.LOG_LEVEL ?? 'info',
-});
+- Go: o `loadConfig(getenv)` do `backoffice-bff` (`cmd/backoffice-bff/config.go`) recebe o `os.Getenv` do `main`, junta todos os problemas e devolve erro com a lista completa.
+- Java: a configuração é uma interface `@ConfigMapping`, preenchida pelo `application.properties` a partir das variáveis de ambiente; sem valor padrão, a falta da variável derruba a partida.
+
+```java
+@ConfigMapping(prefix = "access")
+public interface AccessConfig {
+
+  String tableName();
+
+  String platformAdminGroup();
+}
 ```
 
-`process.env` só aparece no entrypoint. Nos serviços (e no template `service-ts`), `LOG_LEVEL` chega pelo `serverless.yml` (`environment`, lendo o SSM) e não é lido pelo núcleo.
+```properties
+access.table-name=${ACCESS_TABLE_NAME}
+access.platform-admin-group=${ACCESS_PLATFORM_ADMIN_GROUP:platform-admins}
+```
+
+O núcleo nunca lê o ambiente. `LOG_LEVEL` chega pelo `serverless.yml` (`environment`, lendo o SSM).
 
 ## Camadas L0 a L6 e dono único (ADR 0009 e 0004)
 
@@ -164,8 +168,8 @@ A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-impla
 | Anti-padrão | Correção |
 | ----------- | -------- |
 | Regra de negócio no handler ou no router | Mover para o núcleo; o entrypoint só traduz |
-| Núcleo importando `aws-lambda`, SDK ou framework HTTP | Declarar uma porta e implementá-la em um adapter |
-| `process.env` espalhado pelo código | Ler em um ponto do entrypoint e passar a configuração |
+| Núcleo importando runtime da Lambda, SDK ou framework HTTP | Declarar uma porta e implementá-la em um adapter |
+| `os.Getenv` ou `System.getenv` espalhado pelo código | Ler em um ponto do entrypoint (ou do `@ConfigMapping`) e passar a configuração |
 | Estado em disco ou na memória da instância | Usar recurso de L2 (o serviço é stateless) |
 | Recurso compartilhado declarado no `serverless.yml` | É do Terraform (regras 1 e 2 do ADR 0004) |
 | Ler `terraform_remote_state` ou o state do outro lado | Ler só o parâmetro SSM |
@@ -187,5 +191,5 @@ A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-impla
 
 - `docs/adr/0008-adapters-de-runtime.md`, `docs/adr/0004-serverless-e-terraform.md` e `docs/adr/0009-camadas-e-ordem-de-implantacao.md`.
 - `docs/architecture/overview.md`, `docs/guides/servico-serverless.md` e `docs/guides/ordem-de-implantacao.md`.
-- Referências de código: `apps/backend/backoffice-bff` (`internal/core`, `cmd/backoffice-bff`), `apps/backend/access` (`core/` e `src/`) e o template HTTP do `service-ts` (`src/core`, `src/entrypoints`).
-- Skills `skill-evolutionary-architecture`, `skill-ddd` e `skill-nestjs-patterns`.
+- Referências de código: `apps/backend/backoffice-bff` (`internal/core`, `cmd/backoffice-bff`), `apps/backend/access` (`core/` e `src/`).
+- Skills `skill-evolutionary-architecture` e `skill-ddd`.

@@ -1,6 +1,5 @@
 ---
 paths:
-  - "**/*.ts"
   - "**/*.go"
   - "**/*.java"
 ---
@@ -11,7 +10,7 @@ Padrões completos e exemplos: skill `skill-error-handling`; em Go, veja também
 
 ## Onde cada coisa acontece
 
-1. **Núcleo** (`src/core`, `internal/core`) **lança ou devolve** erros de domínio tipados, com um `code` estável (`not_found`, `conflict`, `invalid_input`...). Não conhece HTTP, SQS nem status code.
+1. **Núcleo** (`internal/core` em Go, projeto `core/` em Java) **lança ou devolve** erros de domínio tipados, com um `code` estável (`not_found`, `conflict`, `invalid_input`...). Não conhece HTTP, SQS nem status code.
 2. **Entrypoint** traduz o erro para a fronteira em que está: status HTTP e corpo de erro; falha parcial de lote na fila; log e retentativa. Erro desconhecido vira 500 com mensagem genérica.
 
 ## Regras

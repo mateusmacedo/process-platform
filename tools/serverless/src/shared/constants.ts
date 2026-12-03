@@ -38,8 +38,6 @@ export const STAGE_CONFIGURATION_NAMES: readonly StageConfigurationName[] = [
 
 export const GO_RUNTIME = 'provided.al2023';
 
-export const NODE_RUNTIME_PREFIX = 'nodejs';
-
 export const JAVA_RUNTIMES: readonly string[] = ['java21', 'provided.al2023'];
 
 export const GRADLE_BUILD_FILES: readonly string[] = [
@@ -75,8 +73,6 @@ export const LAMBDA_ARTIFACT_PATH = `${LAMBDA_OUTPUT_DIR}/${LAMBDA_BINARY_NAME}.
 export const SERVERLESS_VERSION = '4.46.0';
 
 export const SERVERLESS_LOCALSTACK_VERSION = '1.4.0';
-
-export const AWS_LAMBDA_TYPES_VERSION = '^8.10.164';
 
 export const AWS_LAMBDA_GO_VERSION = 'v1.55.1';
 

@@ -49,7 +49,6 @@ const QUEUE_PARAM =
   /^[a-z][a-z0-9]*(-[a-z0-9]+)*\/[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 const STACK_TAG: Readonly<Record<Stack, string>> = {
-  typescript: 'stack:ts',
   go: 'stack:go',
   java: 'stack:java',
 };
@@ -198,12 +197,10 @@ export function normalizeServiceOptions(
 export function addServiceProject(
   tree: Tree,
   service: NormalizedService,
-  sourceRoot?: string,
 ): void {
   addProjectConfiguration(tree, service.serviceName, {
     root: service.projectRoot,
     projectType: 'application',
-    ...(sourceRoot ? { sourceRoot } : {}),
     tags: service.tags,
   });
 }

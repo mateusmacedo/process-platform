@@ -1,7 +1,7 @@
 ---
 name: security
 description: >-
-  Auditor de segurança do playground: IAM e permissões de Lambda e containers, segredos (Secrets Manager, SSM, `.env`, `NEXT_PUBLIC_*`), isolamento do Floci x conta real, validação de entrada e autorização em serviços TypeScript e Go, Server Actions e rotas do backoffice, workflows do GitHub Actions e dependências. Use após criar ou alterar `serverless.yml`, `infra/`, autenticação, tratamento de entrada, `.github/` ou ao adicionar dependência. NÃO faz revisão geral de qualidade nem de performance.
+  Auditor de segurança do playground: IAM e permissões de Lambda e containers, segredos (Secrets Manager, SSM, `.env`, `NEXT_PUBLIC_*`), isolamento do Floci x conta real, validação de entrada e autorização em serviços Java e Go, Server Actions e rotas do backoffice, workflows do GitHub Actions e dependências. Use após criar ou alterar `serverless.yml`, `infra/`, autenticação, tratamento de entrada, `.github/` ou ao adicionar dependência. NÃO faz revisão geral de qualidade nem de performance.
 tools: Read, Grep, Glob, Bash
 model: opus
 color: red
@@ -38,14 +38,14 @@ Defesa em profundidade, privilégio mínimo, falhar fechado, não confiar em ent
 - [ ] Fila com DLQ e retenção coerente; filas e buckets sem acesso público; criptografia em repouso e em trânsito quando o recurso for criado.
 - [ ] Container (roadmap): base mínima, usuário sem root, sem segredo em camada ou `ARG`, imagem tagueada pelo SHA.
 
-### Entrada e saída (serviços TS e Go)
+### Entrada e saída (serviços Java e Go)
 
 - [ ] Toda entrada validada na fronteira (tipo, tamanho, formato), no servidor, com schema explícito; o núcleo recebe dado validado.
 - [ ] Corpo de requisição com limite de tamanho; em Go, `http.MaxBytesReader` e `DisallowUnknownFields`.
-- [ ] Sem SQL concatenado (`fmt.Sprintf`, template literal); consultas parametrizadas. Sem operadores de consulta vindos do cliente.
+- [ ] Sem SQL concatenado (`fmt.Sprintf`, concatenação de `String`); consultas parametrizadas. Sem operadores de consulta vindos do cliente.
 - [ ] URL de saída vinda de entrada validada contra SSRF (faixas privadas e link-local).
 - [ ] CORS com origens explícitas e domínio customizado; `*` não vale com credenciais.
-- [ ] Respostas de erro sem stack, SQL ou nome interno; log sem dado sensível (token, senha, PII). Aleatoriedade segura (`crypto.randomUUID`, `crypto/rand`), nunca `Math.random` ou `math/rand` para token e ID sensível.
+- [ ] Respostas de erro sem stack, SQL ou nome interno; log sem dado sensível (token, senha, PII). Aleatoriedade segura (`crypto/rand`, `SecureRandom`), nunca `math/rand` ou `java.util.Random` para token e ID sensível.
 
 ### Autenticação e autorização
 

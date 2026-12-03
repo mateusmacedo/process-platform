@@ -13,7 +13,6 @@ import {
   GRADLE_BUILD_FILES,
   JAVA_RUNTIMES,
   LAMBDA_ARTIFACT_PATH,
-  NODE_RUNTIME_PREFIX,
   PROTECTED_STAGE,
 } from '../../shared/constants.js';
 import { isKebabCase } from '../../shared/normalize.js';
@@ -125,23 +124,6 @@ export function resolveRuntime(input: ValidationInput): string | undefined {
     (stage ? manifest.params[stage]?.[name] : undefined) ??
     manifest.params.default?.[name];
   return typeof value === 'string' ? value : undefined;
-}
-
-function typescriptRules(input: ValidationInput, errors: string[]): void {
-  const { absProjectRoot } = input;
-  const runtime = resolveRuntime(input);
-
-  if (!runtime?.startsWith(NODE_RUNTIME_PREFIX)) {
-    errors.push(
-      `O runtime TypeScript deve começar com "${NODE_RUNTIME_PREFIX}", recebido "${runtime ?? 'indefinido'}".`,
-    );
-  }
-
-  for (const file of ['package.json', 'tsconfig.json']) {
-    if (!existsSync(join(absProjectRoot, file))) {
-      errors.push(`Falta ${file} na raiz do projeto.`);
-    }
-  }
 }
 
 function allFunctionsUseContainerImage(manifest: ServerlessManifest): boolean {
@@ -275,9 +257,7 @@ export function validateServerlessProject(
   manifestRules(input, errors);
   stageRules(input, errors);
 
-  if (input.stack === 'typescript') {
-    typescriptRules(input, errors);
-  } else if (input.stack === 'go') {
+  if (input.stack === 'go') {
     goRules(input, errors, warnings);
   } else {
     javaRules(input, errors, warnings);

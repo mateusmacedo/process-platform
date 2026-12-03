@@ -35,9 +35,9 @@ vi.mock('./gradle-tasks.js', () => ({
 
 const SETTINGS = `rootProject.name = 'playground'
 
-include ':example-quarkus'
-project(':example-quarkus').projectDir =
-    file('apps/backend/example-quarkus')
+include ':existing-service'
+project(':existing-service').projectDir =
+    file('apps/backend/existing-service')
 `;
 
 const ROOT = 'apps/backend/access';

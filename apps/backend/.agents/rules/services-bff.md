@@ -1,6 +1,5 @@
 ---
 paths:
-  - "**/*.ts"
   - "**/*.go"
   - "**/*.java"
   - "**/serverless.yml"

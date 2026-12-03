@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import {
   addDependenciesToPackageJson,
+  addProjectConfiguration,
   formatFiles,
   readJson,
   readProjectConfiguration,
@@ -273,6 +274,41 @@ describe('serviceGoGenerator', () => {
     await expect(
       generate({ name: 'y', type: 'kafka' as 'http' }),
     ).rejects.toThrow(/não suportado/);
+  });
+
+  it('recusa opções de fila fora do tipo sqs e valores inválidos', async () => {
+    await expect(generate({ name: 'a', queue: 'owned' })).rejects.toThrow(
+      'A opção "queue" só se aplica ao tipo sqs.',
+    );
+    await expect(
+      generate({ name: 'b', type: 'sqs', queue: 'shared' as 'owned' }),
+    ).rejects.toThrow(/inválido para "queue"/);
+    await expect(
+      generate({
+        name: 'c',
+        type: 'sqs',
+        queue: 'owned',
+        queueParam: 'shared/c-queue',
+      }),
+    ).rejects.toThrow(/só se aplica ao tipo sqs com queue external/);
+    await expect(
+      generate({ name: 'd', type: 'sqs', queueParam: 'Shared_D' }),
+    ).rejects.toThrow(/queueParam "Shared_D" inválido/);
+  });
+
+  it('recusa nome ou diretório já ocupados', async () => {
+    await generate({ name: 'svc' });
+    await expect(generate({ name: 'svc' })).rejects.toThrow('já existe em');
+
+    addProjectConfiguration(tree, 'outro', { root: 'apps/backend/tomado' });
+    await expect(generate({ name: 'tomado' })).rejects.toThrow(
+      'já pertence ao projeto "outro"',
+    );
+
+    tree.write('apps/backend/solto/leia-me.txt', 'x');
+    await expect(generate({ name: 'solto' })).rejects.toThrow(
+      'já existe e não está vazio',
+    );
   });
   it.each([
     ['external', '/svc/queue/arn}', 'AWS::SQS::Queue'],

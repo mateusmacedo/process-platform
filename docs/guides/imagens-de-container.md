@@ -1,6 +1,6 @@
 # Guia: imagens de container
 
-As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../adr/0008-adapters-de-runtime.md)): construídas **uma vez**, com a tag imutável `sha-<commit>`, e promovidas sem rebuild. A Lambda continua com o zip. **Hoje nenhum serviço tem imagem**: as de Go e de Quarkus foram provadas com os serviços de exemplo do template, removidos depois, e este guia guarda as decisões e as medidas delas para o primeiro serviço que for para container (o `Dockerfile` e os targets deles estão no histórico do git). O TypeScript não tem imagem porque o entrypoint `main-http` ainda não existe.
+As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../adr/0008-adapters-de-runtime.md)): construídas **uma vez**, com a tag imutável `sha-<commit>`, e promovidas sem rebuild. A Lambda continua com o zip. **Hoje nenhum serviço tem imagem**: as de Go e de Quarkus foram provadas com os serviços de exemplo do template, removidos depois, e este guia guarda as decisões e as medidas delas para o primeiro serviço que for para container (o `Dockerfile` e os targets deles estão no histórico do git).
 
 ## O que cada imagem era
 

@@ -9,7 +9,7 @@ paths:
 
 # Convenções de teste
 
-Vale para todo teste do repositório. O específico de cada stack está no escopo dela: Go na rule `services-go` e serviços TypeScript na `services-typescript` (ambas em `apps/backend`), componentes React no `AGENTS.md` do backoffice e Playwright no `AGENTS.md` do `backoffice-e2e`.
+Vale para todo teste do repositório. O específico de cada stack está no escopo dela: Go na rule `services-go` e Java na `services-java` (ambas em `apps/backend`), componentes React no `AGENTS.md` do backoffice e Playwright no `AGENTS.md` do `backoffice-e2e`.
 
 ## Stack
 
@@ -36,7 +36,7 @@ Projeto novo nasce com a meta configurada. Sem `coverage.include`, o Vitest só 
 
 | Categoria  | Alvo                                                        | Observação                                          |
 | ---------- | ----------------------------------------------------------- | --------------------------------------------------- |
-| Unitário   | Núcleo (`src/core`, `internal/core`), funções puras         | Sem runtime nem AWS: é a razão de o núcleo ser puro |
+| Unitário   | Núcleo (`internal/core`, `core/` do Java), funções puras    | Sem runtime nem AWS: é a razão de o núcleo ser puro |
 | Entrypoint | Tradução evento ou requisição para o caso de uso e de volta | Evento mínimo, asserção no status e no corpo        |
 
 Mock apenas na **porta** (fronteira do núcleo), preferindo um fake simples. Não faça mock do que você está testando.

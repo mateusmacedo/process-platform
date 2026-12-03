@@ -13,7 +13,7 @@ Você analisa o impacto de uma mudança **já definida** e devolve um relatório
 
 A mudança toca:
 
-- tipo, função ou porta usada por mais de um arquivo fora da pasta de origem (núcleo `src/core` ou `internal/core`, lib em `packages/`);
+- tipo, função ou porta usada por mais de um arquivo fora da pasta de origem (núcleo `internal/core` em Go ou projeto `core/` em Java, lib em `packages/`);
 - **parâmetro SSM**: nome, formato do valor, criação, remoção, ou troca de dono (Serverless para Terraform e vice-versa);
 - `serverless.yml`: evento, role, `custom.nxServerless`, variável de ambiente, `resources`;
 - o plugin `tools/serverless` (executors, generators, templates): afeta todo serviço, presente e futuro;

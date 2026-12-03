@@ -147,10 +147,10 @@ describe('createNodes inferindo os projetos', () => {
   const manifestFor = (service: string) => `service: ${service}
 custom:
   nxServerless:
-    language: typescript
+    language: go
 provider:
   name: aws
-  runtime: nodejs24.x
+  runtime: provided.al2023
 `;
 
   const workspaceWith = (manifest: string): string => {
@@ -184,6 +184,9 @@ provider:
     const project = result.projects?.['apps/backend/svc'];
     expect(project?.root).toBe('apps/backend/svc');
     expect(Object.keys(project?.targets ?? {})).toEqual([
+      'test',
+      'lint',
+      'build',
       'pre-deploy',
       'package',
       'deploy',
@@ -192,7 +195,7 @@ provider:
       'invoke-local',
     ]);
     expect(project?.metadata).toMatchObject({
-      technologies: ['serverless', 'typescript'],
+      technologies: ['serverless', 'go'],
     });
   });
 

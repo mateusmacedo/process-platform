@@ -34,11 +34,11 @@ Sem tag anterior, o Nx parte da **versão em disco** (`0.0.0` no `package.json`)
 
 ## Grupos de release (hoje)
 
-A chave `release.groups` do `nx.json` tem um grupo, de serviços serverless. O grupo `services-js` (`tag:stack:ts`, com a versão no `package.json`) saiu junto com o último serviço TypeScript, porque o `nx release` falha com um grupo que não casa nenhum projeto; ele volta com o primeiro serviço TypeScript novo.
+A chave `release.groups` do `nx.json` tem um grupo, de serviços serverless. Todo serviço de backend é Java ou Go ([ADR 0027](../adr/0027-linguagens-do-backend-de-processos.md)), sem manifesto npm, então todos ficam nele.
 
-| Grupo              | Projetos                                                                            | Onde mora a versão                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services-git-tag` | `tag:platform:serverless` e `!tag:stack:ts` (hoje, o `backoffice-bff` e o `access`) | **Só na tag git.** Projetos sem manifesto não têm onde guardar a versão, e `tools/release/git-tag-version-actions.cjs` faz da tag `{projectName}@{version}` a fonte da verdade. |
+| Grupo              | Projetos                                                          | Onde mora a versão                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services-git-tag` | `tag:platform:serverless` (hoje, o `backoffice-bff` e o `access`) | **Só na tag git.** Projetos sem manifesto não têm onde guardar a versão, e `tools/release/git-tag-version-actions.cjs` faz da tag `{projectName}@{version}` a fonte da verdade. |
 
 Projetos **fora dos grupos** (`backoffice`, `nx-serverless` e `infra-local`) **não entram** no release.
 
@@ -159,7 +159,7 @@ A imagem é construída **uma vez** e recebe a tag imutável **`sha-<commit>`** 
 ## Limitações
 
 - **Arquivos na Release**: o Nx **não anexa** arquivos (o zip da Lambda, o `bootstrap.zip`) a uma GitHub Release. Isso exige um passo `gh release upload <projeto>@<versão> <arquivo>` no workflow, depois do `nx release` (**a avaliar**).
-- **Zips de Lambda**: o `serverless package` precisa de credenciais AWS ou do Floci, então os zips de TypeScript não saem offline. O zip de Go sai de `nx run backoffice-bff:build`, em `apps/backend/backoffice-bff/.bin/bootstrap.zip`.
+- **Zips de Lambda**: o `serverless package` precisa de credenciais AWS ou do Floci, então não roda offline. O zip de Go sai de `nx run backoffice-bff:build`, em `apps/backend/backoffice-bff/.bin/bootstrap.zip`.
 - **Docker no Nx** é experimental.
 
 ## Antes de disparar um release

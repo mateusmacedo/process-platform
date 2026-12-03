@@ -4,46 +4,9 @@ Complemento de `SKILL.md`. Cada seção diz o status: **Existe** (está no repos
 
 Toda fitness function roda no gate que já existe: `pnpm nx affected -t lint typecheck test` no `pre-push` e no PR, e tudo no release (`pnpm check:full`). Veja `AGENTS.md`, seção "Comandos de validação".
 
-## 1. Núcleo puro em TypeScript (Padrão a seguir)
+## 1. Núcleo puro em Java (Existe)
 
-O `@nx/enforce-module-boundaries` olha **entre projetos do Nx**. O `src/core` de um serviço é uma pasta dentro do mesmo projeto, então o ESLint do Nx não o enxerga. Quem fiscaliza pasta é o Biome, com um `override` no `biome.json` da raiz (hoje o arquivo não tem `overrides`). Este trecho foi testado com o Biome 2.6 do repositório:
-
-```json
-{
-  "overrides": [
-    {
-      "includes": ["apps/backend/*/src/core/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "paths": {
-                  "aws-lambda": "O núcleo não conhece o runtime.",
-                  "fastify": "O núcleo não conhece o runtime."
-                },
-                "patterns": [
-                  {
-                    "group": ["@nestjs/*", "@aws-sdk/*", "../entrypoints/*"],
-                    "message": "O núcleo não importa framework, SDK nem entrypoint."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
-}
-```
-
-Notas:
-
-- O `aws-lambda` também cobre `import type`, que é o que o `README` gerado pelo `service-ts` pede ("sem tipos de `aws-lambda`").
-- Acrescente o que o núcleo não deve conhecer conforme o serviço (cliente HTTP, ORM).
-- Teste a regra: crie um `bad.ts` em `src/core/` que importe `aws-lambda`, rode `pnpm exec biome lint apps/backend` e confirme o erro; depois apague o arquivo com `trash`.
+O núcleo de um serviço Java é um projeto Gradle à parte (`<serviço>-core`, em `core/`), sem o Quarkus no classpath: import do Quarkus, da extensão de Lambda ou do SDK da AWS no núcleo é erro de compilação. O que o núcleo pode usar é o que o `core/build.gradle` declara; no `access-core`, só o Mutiny ([ADR 0022](../../../../docs/adr/0022-mutiny-no-nucleo-dos-servicos-java.md)). Por isso a fitness function é a revisão de toda dependência nova nesse arquivo: é ela que abriria a porta para o runtime.
 
 ## 2. Núcleo puro em Go (Padrão a seguir)
 
@@ -68,23 +31,20 @@ depConstraints: [
   // o painel não importa código de serviço, e o contrário também
   { sourceTag: 'scope:backoffice', notDependOnLibsWithTags: ['platform:serverless'] },
   { sourceTag: 'platform:serverless', notDependOnLibsWithTags: ['scope:backoffice'] },
-  // linguagens não se misturam
-  { sourceTag: 'stack:ts', notDependOnLibsWithTags: ['stack:go'] },
-  { sourceTag: 'stack:go', notDependOnLibsWithTags: ['stack:ts'] },
   // uma lib de núcleo só depende de outro núcleo e não importa runtime
   {
     sourceTag: 'type:core',
     onlyDependOnLibsWithTags: ['type:core'],
-    bannedExternalImports: ['aws-lambda', '@aws-sdk/*', 'fastify', '@nestjs/*'],
+    bannedExternalImports: ['@aws-sdk/*'],
   },
 ],
 ```
 
-As tags `scope:backoffice`, `platform:serverless`, `stack:ts` e `stack:go` existem. `type:core` **não existe**: o `AGENTS.md` pede para usar as tags existentes antes de inventar outras, então só crie essa tag com uma decisão registrada. Projetos de app não podem ser importados por outros projetos (regra `noImportsOfApps` do próprio plugin), o que já cobre "serviço não importa serviço". Rode `pnpm nx affected -t lint` para conferir.
+As tags `scope:backoffice`, `platform:serverless`, `stack:go` e `stack:java` existem. `type:core` **não existe**: o `AGENTS.md` pede para usar as tags existentes antes de inventar outras, então só crie essa tag com uma decisão registrada. Projetos de app não podem ser importados por outros projetos (regra `noImportsOfApps` do próprio plugin), o que já cobre "serviço não importa serviço". Rode `pnpm nx affected -t lint` para conferir.
 
 ## 4. `pre-deploy` (Existe)
 
-O target `pre-deploy` (executor `validate` do plugin `tools/serverless`, arquivo `src/executors/validate/rules.ts`) valida o `serverless.yml` antes do `package` e do `deploy`: `custom.nxServerless`, `provider.name: aws`, `service` em kebab-case, stage permitido, runtime (`nodejs*` ou o de Go), `package.json` e `tsconfig.json` no serviço TypeScript, `go.mod` no Go, bloqueio de `remove` em `prod` e ausência de `extends`. É cacheado. Todo invariante que se confere olhando o manifesto é candidato a nova regra ali, com teste em `rules.spec.ts`.
+O target `pre-deploy` (executor `validate` do plugin `tools/serverless`, arquivo `src/executors/validate/rules.ts`) valida o `serverless.yml` antes do `package` e do `deploy`: `custom.nxServerless`, `provider.name: aws`, `service` em kebab-case, stage permitido, runtime (`provided.al2023` no Go; `java21` ou `provided.al2023` no Java), `go.mod` no Go, `build.gradle(.kts)` no Java, bloqueio de `remove` em `prod` e ausência de `extends`. É cacheado. Todo invariante que se confere olhando o manifesto é candidato a nova regra ali, com teste em `rules.spec.ts`.
 
 ## 5. Contrato de container (Padrão a seguir, camada L6)
 

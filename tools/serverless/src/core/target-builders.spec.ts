@@ -66,7 +66,7 @@ const context = (overrides: Partial<TargetContext> = {}): TargetContext => ({
 
 describe('createTargetFactory', () => {
   it('lista o código do plugin como input só quando ele vive no workspace', () => {
-    expect(createTargetFactory(context(), 'typescript').pluginInputs).toEqual([
+    expect(createTargetFactory(context(), 'go').pluginInputs).toEqual([
       PLUGIN_SOURCE_INPUT,
     ]);
     expect(
@@ -92,7 +92,7 @@ describe('createTargetFactory', () => {
     const factoryWith = (defaultConfiguration: 'floci' | 'prod') =>
       createTargetFactory(
         context({ options: { ...defaultOptions, defaultConfiguration } }),
-        'typescript',
+        'go',
       );
 
     expect(
@@ -108,7 +108,7 @@ describe('createTargetFactory', () => {
   });
 
   it('deixa o extra do chamador sobrescrever o que o target define', () => {
-    const factory = createTargetFactory(context(), 'typescript');
+    const factory = createTargetFactory(context(), 'go');
 
     expect(
       factory.serverless('deploy', ['floci'], 'Implanta', { cache: true })
@@ -127,7 +127,7 @@ describe('commonServerlessTargets com um deploy sem configuration prod', () => {
   const factoryReturning = (
     target: ReturnType<TargetFactory['serverless']>,
   ): TargetFactory => ({
-    ...createTargetFactory(context(), 'typescript'),
+    ...createTargetFactory(context(), 'go'),
     serverless: () => target,
   });
 
@@ -137,8 +137,6 @@ describe('commonServerlessTargets com um deploy sem configuration prod', () => {
     const targets = commonServerlessTargets(
       factoryReturning(deploy),
       context(),
-      [],
-      [],
     );
 
     expect(targets.deploy).toEqual(deploy);
@@ -150,8 +148,6 @@ describe('commonServerlessTargets com um deploy sem configuration prod', () => {
     const targets = commonServerlessTargets(
       factoryReturning(deploy),
       context(),
-      [],
-      [],
     );
 
     expect(targets.deploy).toEqual(deploy);

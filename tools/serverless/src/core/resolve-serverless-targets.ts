@@ -4,7 +4,6 @@ import type { TargetConfiguration } from '@nx/devkit';
 
 import { resolveGoTargets } from '../languages/go/resolve-go-targets.js';
 import { resolveJavaTargets } from '../languages/java/resolve-java-targets.js';
-import { resolveTypescriptTargets } from '../languages/typescript/resolve-typescript-targets.js';
 import type { Stack } from '../shared/types.js';
 import { detectServerlessLanguage } from './detect-serverless-project.js';
 import { readServerlessManifest } from './serverless-manifest.js';
@@ -25,9 +24,6 @@ function resolveTargetsFor({
   manifest: ServerlessManifest;
   absProjectRoot: string;
 }): Record<string, TargetConfiguration> {
-  if (language === 'typescript') {
-    return resolveTypescriptTargets(ctx);
-  }
   if (language === 'go') {
     return resolveGoTargets(ctx, manifest, absProjectRoot);
   }

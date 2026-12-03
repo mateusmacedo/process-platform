@@ -12,7 +12,7 @@ Vale para todo projeto TypeScript. TypeScript estrito, Biome e comentário do po
 
 ## Imports nos projetos `nodenext`
 
-Os serviços TypeScript e o `tools/serverless` seguem o `moduleResolution: nodenext` do `tsconfig.base.json`:
+O `tools/serverless` segue o `moduleResolution: nodenext` do `tsconfig.base.json`:
 
 - import relativo **com** `.js` (`'./hello.js'`);
 - import de tipo com `import type` (`verbatimModuleSyntax`).

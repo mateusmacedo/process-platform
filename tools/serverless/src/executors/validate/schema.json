@@ -7,7 +7,7 @@
   "properties": {
     "stack": {
       "type": "string",
-      "enum": ["typescript", "go", "java"],
+      "enum": ["go", "java"],
       "description": "Linguagem do serviço."
     },
     "operation": {
