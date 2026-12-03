@@ -23,8 +23,8 @@ export function fakeBoardsApi(
   const documents = new Map<string, BoardDocument>();
   const reads: string[] = [];
   const failures: ApiErrorKind[] = [];
-  const unsupported = async (): Promise<ApiFailure> =>
-    failed({ kind: 'unexpected' });
+  const unsupported = (): Promise<ApiFailure> =>
+    Promise.resolve(failed({ kind: 'unexpected' }));
 
   for (const document of initial) {
     documents.set(document.id, document);

@@ -19,19 +19,19 @@ export function memoryCatalogStore(
 ): MemoryCatalogStore {
   const listeners = new Set<CatalogListener>();
 
-  async function save(catalog: ProcessCatalog): Promise<CatalogSaveResult> {
+  function save(catalog: ProcessCatalog): Promise<CatalogSaveResult> {
     if (store.failNext) {
       store.failNext = false;
-      return {
+      return Promise.resolve({
         ok: false,
         failure: { kind: 'unavailable', message: 'cota cheia' },
-      };
+      });
     }
     store.saved = catalog;
     for (const listener of listeners) {
       listener(catalog);
     }
-    return { ok: true };
+    return Promise.resolve({ ok: true });
   }
 
   const store: MemoryCatalogStore = {

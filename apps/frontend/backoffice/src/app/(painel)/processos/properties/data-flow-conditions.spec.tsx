@@ -102,7 +102,7 @@ describe('decisão automática', () => {
 
     expect(data).toHaveProperty('value', 'pedido.origem');
     expect(value).toHaveProperty('value', 'Site');
-    expect(within(value).getAllByRole('option').length).toBe(3);
+    expect(within(value).getAllByRole('option')).toHaveLength(3);
   });
 
   it('escreve a caixa de marcação como marcada assim que o dado é escolhido', () => {

@@ -68,7 +68,7 @@ export function seedCatalog(definitions: readonly ProcessDefinition[]): void {
 
 /** Deixa as leituras em andamento (o catálogo de processos) terminarem e a tela se atualizar. */
 export async function settled(): Promise<void> {
-  await act(async () => undefined);
+  await act(() => Promise.resolve());
 }
 
 /** Quadro de teste com o card `c1` (Card c1) na coluna A fazer, seguindo o roteiro desde o início. */

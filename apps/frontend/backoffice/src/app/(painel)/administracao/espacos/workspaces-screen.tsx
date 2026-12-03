@@ -2,7 +2,7 @@
 
 import { CButton, CFormInput, CFormLabel, CSpinner } from '@coreui/react';
 import Link from 'next/link';
-import { type FormEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
@@ -143,7 +143,7 @@ function NewWorkspaceForm({ api, onCreated }: Readonly<NewWorkspaceFormProps>) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (trimmed === '' || saving) {

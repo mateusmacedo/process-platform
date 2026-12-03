@@ -330,6 +330,17 @@ export function allCards(lanes: readonly BoardLane[]): readonly BoardCard[] {
   return lanes.flatMap((lane) => lane.cards);
 }
 
+/** Coluna em que cada card está, pelo id do card. */
+export function laneOfCards(board: Board): ReadonlyMap<string, string> {
+  const laneOf = new Map<string, string>();
+  for (const lane of board.lanes) {
+    for (const card of lane.cards) {
+      laneOf.set(card.id, lane.id);
+    }
+  }
+  return laneOf;
+}
+
 export interface UpdateCardInParams {
   readonly lanes: readonly BoardLane[];
   readonly cardId: string;

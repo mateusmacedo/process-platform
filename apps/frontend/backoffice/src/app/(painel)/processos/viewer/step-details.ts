@@ -90,7 +90,7 @@ export interface StepLocation {
 /** O endereço da etapa separado em caminho de subprocessos e bloco. */
 export function locateStep(stepRef: StepRef): StepLocation {
   const ids = stepRefPath(stepRef);
-  const nodeId = ids[ids.length - 1] ?? stepRef;
+  const nodeId = ids.at(-1) ?? stepRef;
   return { path: ids.slice(0, -1), nodeId };
 }
 

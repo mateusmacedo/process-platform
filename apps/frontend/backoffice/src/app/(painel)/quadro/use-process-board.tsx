@@ -45,12 +45,12 @@ export function ProcessBoardProvider({
     () => processSummaries({ board, now }),
     [board, now],
   );
-
-  return (
-    <ProcessBoardContext value={{ now, summaries, flush }}>
-      {children}
-    </ProcessBoardContext>
+  const value = useMemo(
+    () => ({ now, summaries, flush }),
+    [now, summaries, flush],
   );
+
+  return <ProcessBoardContext value={value}>{children}</ProcessBoardContext>;
 }
 
 export function useProcessBoard(): ProcessBoard {

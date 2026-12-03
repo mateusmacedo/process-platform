@@ -1,7 +1,7 @@
 import { cilPlus } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton, CFormInput } from '@coreui/react';
-import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 export interface InlineAddFormProps {
@@ -39,7 +39,7 @@ export function InlineAddForm({
     buttonRef.current?.focus();
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!value.trim()) {
       inputRef.current?.focus();

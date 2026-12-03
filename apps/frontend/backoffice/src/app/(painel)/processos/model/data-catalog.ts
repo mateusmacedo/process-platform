@@ -41,12 +41,12 @@ export interface OfferedStep {
 }
 
 /** Tipos de bloco que escolhem um caminho e, por isso, oferecem a saída escolhida. */
-const CHOICE_KINDS: readonly BlockKind[] = [
+const CHOICE_KINDS: ReadonlySet<BlockKind> = new Set([
   'decision',
   'inclusive-split',
   'wait-event',
   'approval',
-];
+]);
 
 /** Diz se o tipo de bloco tem chave: os que produzem algum dado para os seguintes. */
 export function hasDataKey(kind: BlockKind): boolean {
@@ -138,7 +138,7 @@ function offeredData(node: GraphNode): OfferedData[] {
   if (kind === 'subprocess') {
     data.push(...outputData(node));
   }
-  if (CHOICE_KINDS.includes(kind)) {
+  if (CHOICE_KINDS.has(kind)) {
     data.push({ key: EXIT_DATA_KEY, label: 'Caminho seguido', type: 'text' });
   }
   if (kind === 'approval') {

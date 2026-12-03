@@ -104,8 +104,7 @@ function toView(value: unknown): RunView | null {
   }
   const run = parseRun(value.run);
   if (
-    run === undefined ||
-    run.definitionId !== value.definitionId ||
+    run?.definitionId !== value.definitionId ||
     run.version !== value.version
   ) {
     return null;

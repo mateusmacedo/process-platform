@@ -90,9 +90,14 @@ function stableText(value: unknown): string {
     const entries = Object.entries(value as Record<string, unknown>)
       .filter(([, item]) => item !== undefined)
       .sort(([a], [b]) => a.localeCompare(b));
-    return `{${entries.map(([key, item]) => `${key}:${stableText(item)}`).join(',')}}`;
+    const members = entries.map(stableMember).join(',');
+    return `{${members}}`;
   }
   return JSON.stringify(value) ?? 'undefined';
+}
+
+function stableMember([key, item]: readonly [string, unknown]): string {
+  return `${key}:${stableText(item)}`;
 }
 
 interface PairParams<T> {

@@ -58,7 +58,14 @@ function texts(value: unknown): string[] | null {
   return value;
 }
 
-export function toWorkspaceSummary(value: unknown): WorkspaceSummary | null {
+/** O formato que o espaço e o papel dividem no contrato do `access`. */
+interface NamedPermissions {
+  readonly id: string;
+  readonly name: string;
+  readonly permissions: readonly string[];
+}
+
+function toNamedPermissions(value: unknown): NamedPermissions | null {
   if (!isRecord(value) || !isFilledText(value.id) || !isText(value.name)) {
     return null;
   }
@@ -69,15 +76,12 @@ export function toWorkspaceSummary(value: unknown): WorkspaceSummary | null {
   return { id: value.id, name: value.name, permissions };
 }
 
+export function toWorkspaceSummary(value: unknown): WorkspaceSummary | null {
+  return toNamedPermissions(value);
+}
+
 export function toRole(value: unknown): WorkspaceRole | null {
-  if (!isRecord(value) || !isFilledText(value.id) || !isText(value.name)) {
-    return null;
-  }
-  const permissions = texts(value.permissions);
-  if (permissions === null) {
-    return null;
-  }
-  return { id: value.id, name: value.name, permissions };
+  return toNamedPermissions(value);
 }
 
 export function toMember(value: unknown): WorkspaceMember | null {

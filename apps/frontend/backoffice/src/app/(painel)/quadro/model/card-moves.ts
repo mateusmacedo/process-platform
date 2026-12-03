@@ -62,7 +62,7 @@ export interface SlotToIndexParams {
 export function slotToIndex(params: SlotToIndexParams): number {
   const { lanes, cardId, laneId, slot } = params;
   const origin = findCard({ lanes, cardId });
-  if (origin && origin.lane.id === laneId && slot > origin.cardIndex) {
+  if (origin?.lane.id === laneId && slot > origin.cardIndex) {
     return slot - 1;
   }
   return slot;

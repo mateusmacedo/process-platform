@@ -1,5 +1,10 @@
 import type { BoardPair } from './activity-changes';
-import type { Board, BoardCard, BoardStartBinding } from './board';
+import {
+  type Board,
+  type BoardCard,
+  type BoardStartBinding,
+  laneOfCards,
+} from './board';
 import { activeBindings, bindingsOfCard } from './start-bindings';
 
 interface GuardOfParams {
@@ -20,17 +25,6 @@ function hasGuards(board: Board): boolean {
   return activeBindings(board).some(
     (binding) => (binding.guardedLaneIds ?? []).length > 0,
   );
-}
-
-/** Coluna em que cada card estava. */
-function laneOfCards(board: Board): ReadonlyMap<string, string> {
-  const laneOf = new Map<string, string>();
-  for (const lane of board.lanes) {
-    for (const card of lane.cards) {
-      laneOf.set(card.id, lane.id);
-    }
-  }
-  return laneOf;
 }
 
 function archivedIds(board: Board): ReadonlySet<string> {

@@ -425,10 +425,12 @@ export function dataIssues(params: DataIssuesParams): ProcessIssue[] {
     }
     const upstream = upstreamIds({ graph, nodeId: node.id });
     const context: DataContext = { steps, inputs, upstream };
-    issues.push(...fieldKeyIssues(node));
-    issues.push(...initialIssues({ node, context }));
-    issues.push(...ruleIssues({ node, context }));
-    issues.push(...subprocessIssues({ node, context }));
+    issues.push(
+      ...fieldKeyIssues(node),
+      ...initialIssues({ node, context }),
+      ...ruleIssues({ node, context }),
+      ...subprocessIssues({ node, context }),
+    );
   }
   return issues;
 }

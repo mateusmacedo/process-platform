@@ -28,7 +28,7 @@ export const UNREADABLE_BOARD =
 const PENDING: SaveStatus = { kind: 'pending' };
 
 /** Falhas em que o envio pode ter chegado ao servidor, mesmo sem a resposta. */
-const UNANSWERED: readonly ApiErrorKind[] = ['network', 'timeout'];
+const UNANSWERED: ReadonlySet<ApiErrorKind> = new Set(['network', 'timeout']);
 
 type WriteResult = ApiResult<BoardDocument>;
 
@@ -89,7 +89,7 @@ export function createHttpBoardStore(
       revision === null
         ? await api.create(document)
         : await api.update({ ...document, revision });
-    if (!result.ok && UNANSWERED.includes(result.error.kind)) {
+    if (!result.ok && UNANSWERED.has(result.error.kind)) {
       unanswered = snapshot;
     }
     return result;

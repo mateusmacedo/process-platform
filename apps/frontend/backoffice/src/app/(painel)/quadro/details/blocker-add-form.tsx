@@ -1,5 +1,5 @@
 import { CButton, CFormSelect } from '@coreui/react';
-import { type FormEvent, type RefObject, useId, useState } from 'react';
+import { type RefObject, type SubmitEvent, useId, useState } from 'react';
 
 import type { BoardCard } from '../model/board';
 
@@ -29,7 +29,7 @@ export function BlockerAddForm({
   // NOTE: o card escolhido pode sair do quadro, ou passar a fechar um ciclo, antes de ser adicionado.
   const chosen = candidates.find(({ card }) => card.id === selected)?.card;
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!chosen) {
       return;

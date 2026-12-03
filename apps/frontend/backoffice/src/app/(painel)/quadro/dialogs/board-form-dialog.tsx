@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import type {
   BoardCardType,
@@ -102,7 +102,7 @@ export function BoardFormDialog({
     setPrefixEdited(true);
   }
 
-  function save(event?: FormEvent<HTMLFormElement>) {
+  function save(event?: SubmitEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (validName === null || !prefixValid) {
       return;

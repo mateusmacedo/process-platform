@@ -96,7 +96,7 @@ export function publishBlocker(params: PublishBlockerParams): string | null {
   if (errors > 1) {
     return `Corrija os ${errors} erros do processo para publicar.`;
   }
-  if (latest !== undefined && latest.documentText === text) {
+  if (latest?.documentText === text) {
     return `Não há alterações desde a versão ${latest.version}.`;
   }
   return null;

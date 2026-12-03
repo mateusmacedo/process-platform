@@ -111,10 +111,10 @@ export function activeSteps(params: RunViewParams): readonly ActiveStep[] {
   const steps: ActiveStep[] = [];
   for (const token of run.tokens) {
     const path = stepTrail({ plan, stepRef: token.stepRef });
-    if (path === undefined) {
+    const step = path?.at(-1);
+    if (path === undefined || step === undefined) {
       continue;
     }
-    const step = path[path.length - 1];
     steps.push(describeToken({ token, step, trail: path.slice(0, -1) }));
   }
   return steps;

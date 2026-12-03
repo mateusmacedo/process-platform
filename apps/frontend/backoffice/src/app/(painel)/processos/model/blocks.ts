@@ -423,15 +423,15 @@ export function acceptsExceptions(kind: BlockKind): boolean {
 }
 
 /** Atividades sem papel que também têm campos: a Etapa e as que registram um resultado ao concluir. */
-const STEP_FIELD_KINDS: readonly BlockKind[] = [
+const STEP_FIELD_KINDS: ReadonlySet<BlockKind> = new Set([
   'task',
   'automated-task',
   'send-message',
-];
+]);
 
 /** Tipos de atividade em que a pessoa preenche campos ao resolver a etapa. */
 export function hasStepFields(kind: BlockKind): boolean {
-  return hasRole(kind) || STEP_FIELD_KINDS.includes(kind);
+  return hasRole(kind) || STEP_FIELD_KINDS.has(kind);
 }
 
 /** Par de cada tipo que referencia uma abertura: a sincronização aponta a abertura paralela; a junção, a inclusiva. */

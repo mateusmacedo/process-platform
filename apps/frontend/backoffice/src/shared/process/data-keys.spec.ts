@@ -60,6 +60,28 @@ describe('suggestDataKey', () => {
     expect(key).toBe('a'.repeat(DATA_KEY_LIMIT - 1));
     expect(isDataKey(key)).toBe(true);
   });
+
+  it.each([
+    ['__Valor__', 'valor'],
+    ['valor___total', 'valor_total'],
+    ['_2_vias_', 'dado_2_vias'],
+    ['_', 'dado'],
+    ['a', 'a'],
+  ])('trata os sublinhados do nome %j como separadores', (label, key) => {
+    expect(suggestDataKey(label)).toBe(key);
+  });
+
+  it('corta no limite depois de pôr o prefixo', () => {
+    const key = suggestDataKey(`2${'b'.repeat(DATA_KEY_LIMIT)}`);
+
+    expect(key).toBe(`dado_2${'b'.repeat(DATA_KEY_LIMIT - 6)}`);
+  });
+
+  it('lê em tempo linear um nome longo com muitos separadores seguidos', () => {
+    const label = `Valor${' _-'.repeat(200_000)}total${'_'.repeat(200_000)}`;
+
+    expect(suggestDataKey(label)).toBe('valor_total');
+  });
 });
 
 describe('uniqueDataKey', () => {

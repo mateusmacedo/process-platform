@@ -29,7 +29,11 @@ const ORDER: readonly Option<ConditionOperator>[] = [
 ];
 
 /** Tipos de dado com ordem: número, data e o que uma expressão calcula. */
-const ORDERED_TYPES: readonly OfferedType[] = ['number', 'date', 'computed'];
+const ORDERED_TYPES: ReadonlySet<OfferedType> = new Set([
+  'number',
+  'date',
+  'computed',
+]);
 
 /** Comparações que fazem sentido para o tipo do dado, na ordem da lista. */
 export function operatorsFor(
@@ -38,7 +42,7 @@ export function operatorsFor(
   if (type === 'checkbox') {
     return EQUALITY.slice(0, 1);
   }
-  return ORDERED_TYPES.includes(type) ? [...EQUALITY, ...ORDER] : EQUALITY;
+  return ORDERED_TYPES.has(type) ? [...EQUALITY, ...ORDER] : EQUALITY;
 }
 
 /** A condição escrita na linguagem de expressão: `etapas.pedido.valor > 1000`. */
@@ -50,7 +54,7 @@ export function writeCondition(condition: SimpleCondition): string {
 }
 
 const SIMPLE = new RegExp(
-  `^${STEPS_ROOT}\\.([a-z][a-z0-9_]*)\\.([a-z][a-z0-9_]*)\\s*(==|!=|>=|<=|>|<)\\s*(.+)$`,
+  String.raw`^${STEPS_ROOT}\.([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)\s*(==|!=|>=|<=|>|<)\s*(.+)$`,
 );
 
 const NUMBER = /^-?\d+(\.\d+)?$/;

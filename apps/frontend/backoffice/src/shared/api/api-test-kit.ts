@@ -32,12 +32,23 @@ export interface SentRequest {
   readonly body: unknown;
 }
 
+/** O endereço da chamada, nas três formas que o `fetch` aceita. */
+function urlOf(input: RequestInfo | URL): string {
+  if (typeof input === 'string') {
+    return input;
+  }
+  if (input instanceof URL) {
+    return input.href;
+  }
+  return input.url;
+}
+
 /** Lê os argumentos de uma chamada ao `fetch` simulado, como `fetchMock.mock.calls[0]`. */
 export function sentRequest(call: Parameters<typeof fetch>): SentRequest {
   const [input, init] = call;
   const text = init?.body;
   return {
-    url: String(input),
+    url: urlOf(input),
     method: init?.method,
     headers: Object.fromEntries(new Headers(init?.headers).entries()),
     body: typeof text === 'string' ? JSON.parse(text) : undefined,

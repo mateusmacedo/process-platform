@@ -15,8 +15,8 @@ export interface ItemIssueParams {
 /** O primeiro problema de um item do bloco entre os códigos dados. */
 export function itemIssue(params: ItemIssueParams): ProcessIssue | undefined {
   const { issues, codes, nodeId, itemId } = params;
-  const keys = codes.map((code) => `${code}:${nodeId}:${itemId}`);
-  return issues.find((issue) => keys.includes(issue.key));
+  const keys = new Set(codes.map((code) => `${code}:${nodeId}:${itemId}`));
+  return issues.find((issue) => keys.has(issue.key));
 }
 
 export interface ExpressionInputProps {

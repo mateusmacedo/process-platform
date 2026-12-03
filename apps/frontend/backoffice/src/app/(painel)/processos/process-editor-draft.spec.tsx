@@ -30,7 +30,7 @@ function memoryStore(saved: string | null = null): MemoryStore {
 
 function draftStatus() {
   return screen.getByText(/rascunho|Alterações|Salvando/i, {
-    selector: '[role="status"]',
+    selector: 'output',
   }).textContent;
 }
 

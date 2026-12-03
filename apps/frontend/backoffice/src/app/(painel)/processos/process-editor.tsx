@@ -299,9 +299,9 @@ export function ProcessEditor({
   const [browserStore] = useState(() => store ?? createBrowserDraftStore());
   if (!isClient) {
     return (
-      <p role="status" className="small text-body-secondary">
+      <output className="d-block small text-body-secondary mb-3">
         Carregando o editor…
-      </p>
+      </output>
     );
   }
   return <OpenedEditor store={browserStore} {...props} />;

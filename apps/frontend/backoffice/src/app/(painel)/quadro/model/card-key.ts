@@ -18,9 +18,8 @@ export interface ParseCardKeyParams {
 
 /** Número do código escrito pela pessoa (`QD-12`, `qd-12`); `undefined` quando não é um código do prefixo. */
 export function parseCardKey(params: ParseCardKeyParams): number | undefined {
-  const match = new RegExp(`^${params.prefix}-(\\d+)$`, 'i').exec(
-    params.text.trim(),
-  );
+  const pattern = new RegExp(String.raw`^${params.prefix}-(\d+)$`, 'i');
+  const match = pattern.exec(params.text.trim());
   return match ? Number(match[1]) : undefined;
 }
 

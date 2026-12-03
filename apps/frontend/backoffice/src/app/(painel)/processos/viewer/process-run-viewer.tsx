@@ -296,9 +296,9 @@ function RunLevels({
         </span>
       </div>
       {level.nodes.length === 0 ? (
-        <p role="status" className="small text-body-secondary mb-2">
+        <output className="d-block small text-body-secondary mb-2">
           Este nível do processo não tem blocos desenhados.
-        </p>
+        </output>
       ) : null}
       <div className="process-run-viewer__body">
         <div className="process-run-viewer__canvas">

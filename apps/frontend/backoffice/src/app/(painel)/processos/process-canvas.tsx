@@ -42,6 +42,14 @@ function pointerOf(event: MouseEvent | TouchEvent): Point | null {
   return { x: event.clientX, y: event.clientY };
 }
 
+function handleDragOver(event: DragEvent<HTMLDivElement>) {
+  if (!event.dataTransfer.types.includes(BLOCK_DRAG_TYPE)) {
+    return;
+  }
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+}
+
 export interface ProcessCanvasProps {
   readonly editor: ProcessEditorState;
   readonly onRequestPick: (request: PickerRequest) => void;
@@ -74,14 +82,6 @@ export function ProcessCanvas({
     }),
     [editor.openSubprocess, editor.explainConnection, onRequestPick],
   );
-
-  function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    if (!event.dataTransfer.types.includes(BLOCK_DRAG_TYPE)) {
-      return;
-    }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-  }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     const kind = event.dataTransfer.getData(BLOCK_DRAG_TYPE);

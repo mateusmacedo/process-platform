@@ -43,12 +43,11 @@ export function DraftBar({
   const failed = status === 'failed';
   return (
     <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-      <span
-        role="status"
+      <output
         className={`small ${failed ? 'text-danger-emphasis' : 'text-body-secondary'}`}
       >
         {statusText({ status, everSaved, place })}
-      </span>
+      </output>
       <CButton
         color={failed ? 'danger' : 'primary'}
         variant={failed ? 'outline' : undefined}

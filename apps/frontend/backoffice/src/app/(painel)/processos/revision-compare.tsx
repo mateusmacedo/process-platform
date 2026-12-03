@@ -92,10 +92,10 @@ interface DiffViewProps {
 function DiffView({ diff }: Readonly<DiffViewProps>) {
   if (isSameRevision(diff)) {
     return (
-      <p role="status" className="small mt-3 mb-0">
+      <output className="d-block small mt-3">
         As duas revisões têm o mesmo processo. Mudanças só de posição ou de
         largura não contam.
-      </p>
+      </output>
     );
   }
   return (

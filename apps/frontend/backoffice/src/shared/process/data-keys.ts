@@ -12,7 +12,7 @@ const FALLBACK_KEY = 'dado';
  *
  * NOTE: lista da especificação do CEL (palavras reservadas da linguagem e das linguagens em que ela é embutida).
  */
-const LANGUAGE_WORDS: readonly string[] = [
+const LANGUAGE_WORDS: ReadonlySet<string> = new Set([
   'as',
   'break',
   'const',
@@ -34,7 +34,7 @@ const LANGUAGE_WORDS: readonly string[] = [
   'var',
   'void',
   'while',
-];
+]);
 
 /** Nome da saída por onde a etapa seguiu, lido como `etapas.<chave>.saida`. */
 export const EXIT_DATA_KEY = 'saida';
@@ -50,7 +50,7 @@ export function isDataKey(value: unknown): value is string {
     typeof value === 'string' &&
     value.length <= DATA_KEY_LIMIT &&
     KEY_PATTERN.test(value) &&
-    !LANGUAGE_WORDS.includes(value)
+    !LANGUAGE_WORDS.has(value)
   );
 }
 
@@ -59,16 +59,37 @@ function withoutAccents(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
+/** O que separa as palavras de um nome: tudo o que não é letra minúscula sem acento nem dígito. */
+const WORD_SEPARATORS = /[^a-z0-9]+/;
+
+const KEY_SEPARATOR = '_';
+
+/** As palavras do texto, sem os separadores: "  a (b)! " dá `a` e `b`. */
+function wordsOf(text: string): string[] {
+  return text.split(WORD_SEPARATORS).filter((word) => word !== '');
+}
+
+/** A chave sem os `_` do fim, que sobram quando o corte no limite cai logo depois de um separador. */
+function withoutTrailingSeparators(key: string): string {
+  let end = key.length;
+  while (end > 0 && key[end - 1] === KEY_SEPARATOR) {
+    end -= 1;
+  }
+  return key.slice(0, end);
+}
+
 /**
  * Chave sugerida para um nome: sem acento, em minúsculas e com `_` no lugar do que não é letra nem dígito.
  * "Valor do pedido" vira `valor_do_pedido`.
  */
 export function suggestDataKey(label: string): string {
   const plain = withoutAccents(label).toLowerCase();
-  const joined = plain.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const joined = wordsOf(plain).join(KEY_SEPARATOR);
   const startsWithLetter = /^[a-z]/.test(joined);
-  const named = startsWithLetter ? joined : `${FALLBACK_KEY}_${joined}`;
-  const cut = named.slice(0, DATA_KEY_LIMIT).replace(/_+$/g, '');
+  const named = startsWithLetter
+    ? joined
+    : `${FALLBACK_KEY}${KEY_SEPARATOR}${joined}`;
+  const cut = withoutTrailingSeparators(named.slice(0, DATA_KEY_LIMIT));
   return isDataKey(cut) ? cut : FALLBACK_KEY;
 }
 

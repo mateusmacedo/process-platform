@@ -139,11 +139,13 @@ export function levelIssues(params: LevelParams): ProcessIssue[] {
     const outgoing = graph.edges.filter((edge) => edge.source === node.id);
     issues.push(...nodeIssues({ graph, node, incoming, outgoing }));
   }
-  issues.push(...flowIssues({ graph, flowNodes, starts }));
-  issues.push(...subprocessIssues(flowNodes));
-  issues.push(...pairIssues(graph));
-  issues.push(...edgeIssues(graph));
-  issues.push(...dataIssues({ graph, owner }));
+  issues.push(
+    ...flowIssues({ graph, flowNodes, starts }),
+    ...subprocessIssues(flowNodes),
+    ...pairIssues(graph),
+    ...edgeIssues(graph),
+    ...dataIssues({ graph, owner }),
+  );
   return issues;
 }
 

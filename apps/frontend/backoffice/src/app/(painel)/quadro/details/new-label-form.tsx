@@ -1,5 +1,5 @@
 import { CButton, CFormInput, CFormSelect } from '@coreui/react';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 
 import type { LabelColor } from '../model/board';
 import { LABEL_COLORS } from '../model/labels';
@@ -41,7 +41,7 @@ export function NewLabelForm({
   const [color, setColor] = useState<LabelColor>('primary');
   const [error, setError] = useState('');
 
-  function create(event: FormEvent<HTMLFormElement>) {
+  function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
       setError(texts.emptyName);

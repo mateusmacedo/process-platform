@@ -19,14 +19,14 @@ import { toRelations } from './relations';
 import { toStartBinding } from './stored-bindings';
 import { processCardData, toRules } from './stored-process';
 
-const LABEL_COLORS: readonly LabelColor[] = [
+const LABEL_COLORS: ReadonlySet<LabelColor> = new Set([
   'danger',
   'warning',
   'success',
   'info',
   'primary',
   'secondary',
-];
+]);
 
 export type UnknownRecord = Readonly<Record<string, unknown>>;
 
@@ -166,7 +166,7 @@ function toCards(value: unknown): BoardCard[] | null {
     return null;
   }
   const cards = value.map(toCard);
-  return cards.some((card) => card === null) ? null : (cards as BoardCard[]);
+  return cards.includes(null) ? null : (cards as BoardCard[]);
 }
 
 function toLane(value: unknown): BoardLane | null {
@@ -200,14 +200,14 @@ export function toLanes(value: unknown): BoardLane[] | null {
     return null;
   }
   const lanes = value.map(toLane);
-  return lanes.some((lane) => lane === null) ? null : (lanes as BoardLane[]);
+  return lanes.includes(null) ? null : (lanes as BoardLane[]);
 }
 
 export function toLabel(value: unknown): BoardLabel | null {
   return isRecord(value) &&
     typeof value.id === 'string' &&
     typeof value.name === 'string' &&
-    LABEL_COLORS.includes(value.color as LabelColor)
+    LABEL_COLORS.has(value.color as LabelColor)
     ? { id: value.id, name: value.name, color: value.color as LabelColor }
     : null;
 }
@@ -250,7 +250,7 @@ export function toArchiveEntry(value: unknown): ArchiveEntry | null {
       ? { card, laneId: item.laneId }
       : null;
   });
-  if (cards.length === 0 || cards.some((item) => item === null)) {
+  if (cards.length === 0 || cards.includes(null)) {
     return null;
   }
   return {
