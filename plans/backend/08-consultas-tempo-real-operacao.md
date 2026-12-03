@@ -9,12 +9,12 @@ Fechar as entregas 3 e 4 da proposta (seção 9): projeções alimentadas por ev
 ## Estado atual (com evidência: caminho de arquivo)
 
 - A tela relê ao voltar para a aba e o conflito vira escolha entre recarregar e manter (ADR 0018, "Painel"; `docs/guides/backoffice-api.md`, "Releitura ao voltar para a aba"); continua assim até aqui.
-- Nenhum item do menu declara `permission` antes da 01 (`apps/backoffice/src/layout/nav.ts`); a 01 cria o mecanismo e as entregas 01 a 07 o aplicam nas telas delas. Itens que ficaram sem: "Início" e "Administração" (conferir no passo 08.17).
-- Logs: formato mínimo `time`, `level`, `message`, `requestId` (`apps/services/AGENTS.md`); sem correlação de `workspaceId`, `cardId`, `runId`, `activationId`, `operationId`.
+- Nenhum item do menu declara `permission` antes da 01 (`apps/frontend/backoffice/src/layout/nav.ts`); a 01 cria o mecanismo e as entregas 01 a 07 o aplicam nas telas delas. Itens que ficaram sem: "Início" e "Administração" (conferir no passo 08.17).
+- Logs: formato mínimo `time`, `level`, `message`, `requestId` (`apps/backend/AGENTS.md`); sem correlação de `workspaceId`, `cardId`, `runId`, `activationId`, `operationId`.
 - Observabilidade de infraestrutura fora de escopo até o gatilho do ADR 0011 (`infra/terraform/AGENTS.md`, "Sem estrutura antecipada").
 - Reentrega de início, marco e decisão e publicador interrompido: testados na 03 (03.9, 03.24); perda da resposta externa: 07.13.
 - BFF: roda em Lambda no Floci, com só `/auth/*` declaradas no API Gateway, e em modo HTTP local (`pnpm nx serve backoffice-bff`), alcançado pelo rewrite `/panel-api/:path*` do `next.config.js`; `/panel-api/*` só funciona no modo HTTP (ADR 0023, "Consequências").
-- O BFF não guarda dado próprio, não declara fila nem tabela e não lê o banco nem a fila de uma API de domínio (`apps/services/.agents/rules/services-bff.md`, "Limite do BFF").
+- O BFF não guarda dado próprio, não declara fila nem tabela e não lê o banco nem a fila de uma API de domínio (`apps/backend/.agents/rules/services-bff.md`, "Limite do BFF").
 
 ## Escopo
 
@@ -37,7 +37,7 @@ Fechar as entregas 3 e 4 da proposta (seção 9): projeções alimentadas por ev
 
 ### Painel (tela, rota, item de menu, permissão, estados carregando/vazio/erro)
 
-- Porta de tempo real em `src/shared/api` (único lugar com rede, `apps/backoffice/AGENTS.md`), com o adaptador escolhido na P34: `EventSource` na própria origem (SSE) ou cliente WebSocket. A tela assina os recursos que mostra, relê por HTTP ao receber revisão maior, ao detectar lacuna (cursor pulado ou `changes_cursor_expired`) e ao reconectar, e mostra um indicador discreto de "reconectando".
+- Porta de tempo real em `src/shared/api` (único lugar com rede, `apps/frontend/backoffice/AGENTS.md`), com o adaptador escolhido na P34: `EventSource` na própria origem (SSE) ou cliente WebSocket. A tela assina os recursos que mostra, relê por HTTP ao receber revisão maior, ao detectar lacuna (cursor pulado ou `changes_cursor_expired`) e ao reconectar, e mostra um indicador discreto de "reconectando".
 - Timeline no cartão e na execução.
 - `permission` em todos os itens do menu e barreira por permissão em todas as rotas do painel; ações sem permissão ocultas ou desabilitadas com o motivo.
 

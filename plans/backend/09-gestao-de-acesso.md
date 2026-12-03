@@ -10,12 +10,12 @@ Completar o item 1 do levantamento no que não depende do domínio de processos:
 
 ## Estado atual (com evidência: caminho de arquivo)
 
-- Feito: entrar, renovar e sair pelo BFF com código e PKCE; JWT validado no `access`; Cognito no Terraform (`infra/terraform/modules/cognito`); telas e API de espaços, papéis e membros (`apps/services/access/README.md`, `apps/backoffice/src/app/(painel)/administracao/espacos`).
+- Feito: entrar, renovar e sair pelo BFF com código e PKCE; JWT validado no `access`; Cognito no Terraform (`infra/terraform/modules/cognito`); telas e API de espaços, papéis e membros (`apps/backend/access/README.md`, `apps/frontend/backoffice/src/app/(painel)/administracao/espacos`).
 - O `access` confere só três regras: `roles:manage`, `members:manage` e criar workspace por `platformAdmin` (levantamento, item 1); `workspace:manage` está no catálogo (`Permission.java`) e ninguém a confere.
 - Não existem: perfil da pessoa, administração de usuários e grupos do Cognito pela plataforma (nenhuma porta no `access-core`, embora o ADR 0021 decisão 7 a preveja), convite, excluir ou renomear espaço, excluir papel, desativar pessoa.
 - Telas do provedor: a página de login do Floci só tem o formulário de entrar, sem criar conta nem recuperar senha; o Cognito não tem domínio nem tema configurados (ADR 0021, Contexto e Consequências).
-- Claim de grupos fixo: `quarkus.oidc.roles.role-claim-path="cognito:groups"` em `apps/services/access/src/main/resources/application.properties` (linha 44), contra a rule `services-bff` ("o caminho do claim de grupos vem de configuração").
-- Rotas `/access/*` do BFF: `apps/services/backoffice-bff/cmd/backoffice-bff/access_routes.go`.
+- Claim de grupos fixo: `quarkus.oidc.roles.role-claim-path="cognito:groups"` em `apps/backend/access/src/main/resources/application.properties` (linha 44), contra a rule `services-bff` ("o caminho do claim de grupos vem de configuração").
+- Rotas `/access/*` do BFF: `apps/backend/backoffice-bff/cmd/backoffice-bff/access_routes.go`.
 
 ## Escopo
 
@@ -53,7 +53,7 @@ Serviço `access` (contexto `access`), rotas sem `/v1`, no padrão atual dele.
 
 ### Infra (o que é Terraform e em qual camada L0-L6; o que é serverless.yml; parâmetros SSM novos no caminho canônico)
 
-- L1 (`infra/terraform/modules/cognito`): domínio da página de login e tema (P17), com contorno `WORKAROUND(floci-2.4.0)` desligável onde o Floci não suportar.
+- L1 (`infra/terraform/modules/cognito`): domínio da página de login e tema (P17), com contorno `WORKAROUND(floci-2.6.0)` desligável onde o Floci não suportar.
 - `serverless.yml` do `access`: variáveis do claim de grupos e de cliente; permissões `cognito-idp:Admin*` restritas ao pool, com o ARN do SSM `platform/cognito-user-pool/arn`.
 - E-mail de convite: no Floci, caixa local do SES (`GET /_aws/ses`, ADR 0021).
 

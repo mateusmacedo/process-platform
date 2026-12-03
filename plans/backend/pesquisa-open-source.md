@@ -2,7 +2,7 @@
 
 Documento de referência do programa (não é uma entrega e não segue o esqueleto das entregas). Registra a pesquisa de 01/12/2026 sobre projetos open source que podem acelerar a plataforma sem reinventar a roda. O valor do produto está na mecânica (quadro, processo, execução, tarefa) e na composição sob interface própria; o que for infraestrutura genérica pode vir de fora.
 
-**Decisão do mantenedor (01/12/2026)**: registrar a pesquisa nos planos e trocar a prova da fundação por uma prova comparativa de motores (00), sem adotar nenhum ainda; as bibliotecas por camada entram como **candidatas** nas entregas que as usam. Nada é adotado sem decisão dele: dependência nova é apresentada antes de adotar, com evidência conferida (`.agents/rules/process-enforcement.md`), e entra com os locks e o `gradle/verification-metadata.xml` (`apps/services/.agents/rules/services-java.md`).
+**Decisão do mantenedor (01/12/2026)**: registrar a pesquisa nos planos e trocar a prova da fundação por uma prova comparativa de motores (00), sem adotar nenhum ainda; as bibliotecas por camada entram como **candidatas** nas entregas que as usam. Nada é adotado sem decisão dele: dependência nova é apresentada antes de adotar, com evidência conferida (`.agents/rules/process-enforcement.md`), e entra com os locks e o `gradle/verification-metadata.xml` (`apps/backend/.agents/rules/services-java.md`).
 
 ## Objetivo e critério
 
@@ -21,11 +21,11 @@ Linguagens fora do domínio do mantenedor (Rust, Python) têm critério mais alt
 - Método: cinco frentes de pesquisa feitas por agentes, consultando GitHub, Maven Central, npm, pkg.go.dev, crates.io, PyPI e as páginas de licença de cada projeto.
 - **Versões, datas e licenças foram levantadas em 01/12/2026 por pesquisa, não reconferidas** pelo assistente principal, salvo os itens marcados **(conferido)**. Antes de adotar qualquer item, a conferência é refeita (passo de "apresentar as dependências" de cada entrega).
 - Conferido pelo assistente principal no repositório, em 01/12/2026:
-  - **(conferido)** O lock do `access` (`apps/services/access/gradle-container.lockfile`) tem `com.fasterxml.jackson.core:jackson-databind:2.21.8`: o validador `networknt` precisa ser da linha 2.x.
-  - **(conferido)** O painel não usa biblioteca de arraste; a implementação é própria em `apps/backoffice/src/app/(painel)/quadro/use-board-drags.ts`.
+  - **(conferido)** O lock do `access` (`apps/backend/access/gradle-container.lockfile`) tem `com.fasterxml.jackson.core:jackson-databind:2.21.8`: o validador `networknt` precisa ser da linha 2.x.
+  - **(conferido)** O painel não usa biblioteca de arraste; a implementação é própria em `apps/frontend/backoffice/src/app/(painel)/quadro/use-board-drags.ts`.
   - **(conferido)** Os serviços Go do repositório estão em Go 1.26, que atende `oapi-codegen` e `cel-go`.
   - **(conferido)** O catálogo do pnpm (`pnpm-workspace.yaml`) tem `@bufbuild/cel` 0.6.2, `@xyflow/react` 13.0.2 e `ajv` 8.20.0.
-  - **(conferido)** O Floci fixado é o 2.4.0 (`infra/local/docker-compose.yml`); o mais recente é o 2.6.0 (30/11/2026). O README do 2.6.0 declara execução de ASL, DynamoDB Streams, EventBridge Pipes, Scheduler e AppSync, mas nada disso foi testado.
+  - **(conferido)** O Floci fixado era o 2.4.0 (`infra/local/docker-compose.yml`) e passou ao 2.6.0 em 02/12/2026, no 00.1b; o 2.6.0 é o mais recente (30/11/2026). O README do 2.6.0 declara execução de ASL, DynamoDB Streams, EventBridge Pipes, Scheduler e AppSync, mas nada disso foi testado.
 
 Legenda do veredito: **elegível** (pode ser candidato sem reserva de licença ou de manutenção), **com ressalva** (candidato com uma condição a provar ou um custo a aceitar), **não elegível** (fica de fora, com o motivo). Licença "não levantada" ou "-": a pesquisa não trouxe o dado; conferir antes de qualquer adoção.
 

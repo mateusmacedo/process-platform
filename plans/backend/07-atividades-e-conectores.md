@@ -10,8 +10,8 @@ Atividades automáticas passam a executar de verdade: um catálogo versionado de
 
 - Paleta com 18 tipos fixa no código até a 02; a partir dela, `GET /v1/node-types`. Atividade automática e envio de mensagem declaram os campos do resultado e são concluídos por uma pessoa (ADR 0019, último parágrafo da decisão; paridade na 03).
 - Não existem conectores, catálogo de atividades nem executor (item 5).
-- Go no repositório: `apps/services/example-go` (só `aws-lambda-go` e `aws-lambda-go-api-proxy` no `go.mod`) e `apps/services/backoffice-bff`; nenhum usa o AWS SDK for Go v2 para SQS, Step Functions ou Secrets Manager.
-- Gerador `service-go` com `--type=http|sqs|scheduled` e `--queue=external|owned` (`tools/serverless/src/generators/service-go/schema.json`); consumidor de fila com dois drivers sobre o mesmo caso de uso (`apps/services/AGENTS.md`, ADR 0008).
+- Go no repositório: só `apps/backend/backoffice-bff` (o `example-go` do template foi removido); do AWS SDK for Go v2, ele usa só o Secrets Manager (`service/secretsmanager`, no `go.mod`); SQS e Step Functions ainda não.
+- Gerador `service-go` com `--type=http|sqs|scheduled` e `--queue=external|owned` (`tools/serverless/src/generators/service-go/schema.json`); consumidor de fila com dois drivers sobre o mesmo caso de uso (`apps/backend/AGENTS.md`, ADR 0008).
 - Intervenção "verificar efeito incerto" disponível depois da 06.
 
 ## Escopo
