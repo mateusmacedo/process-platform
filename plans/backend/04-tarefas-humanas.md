@@ -8,11 +8,11 @@ A caixa de tarefas passa a ser da pessoa logada: `GET /v1/me/tasks` lista as tar
 
 ## Estado atual (com evidência: caminho de arquivo)
 
-- Tela `/processos/tarefas` (`apps/backoffice/src/app/(painel)/processos/tarefas`: `task-inbox.tsx`, `task-filters.tsx`, `task-table.tsx`, `use-task-filter.ts` com filtro manual guardado no `localStorage`).
+- Tela `/processos/tarefas` (`apps/frontend/backoffice/src/app/(painel)/processos/tarefas`: `task-inbox.tsx`, `task-filters.tsx`, `task-table.tsx`, `use-task-filter.ts` com filtro manual guardado no `localStorage`).
 - Tarefas derivadas das execuções no navegador (`shared/process/board-tasks.ts`); depois da 03, lidas de `GET /v1/workspaces/{ws}/tasks`, sem relação com a pessoa.
 - Responsável é nome livre do quadro (`quadro/model/people.ts`, retirado na 01 em favor do ID interno; `quadro/pending-steps-roles.ts` para papéis de etapa).
 - Não existem `GET /me/tasks`, filtro pela pessoa logada, atribuição de tarefa, ligação com papéis do `access` nem grupos (item 10).
-- O `access` tem papéis por workspace e busca de pessoas (`GET /people`, `apps/services/access/README.md`); o painel já os usa pelo BFF (`/access/*`).
+- O `access` tem papéis por workspace e busca de pessoas (`GET /people`, `apps/backend/access/README.md`); o painel já os usa pelo BFF (`/access/*`).
 
 ## Escopo
 

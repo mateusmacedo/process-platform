@@ -8,8 +8,8 @@ Fechar a entrega 1 da proposta (seção 9): publicar uma versão com tarefa huma
 
 ## Estado atual (com evidência: caminho de arquivo)
 
-- Motor no navegador: `apps/backoffice/src/shared/process/engine*.ts` (fluxo, junções, prazos, regras, alcance), `run.ts`, `run-data.ts`, `board-run*.ts`, `plan.ts`; tipos que resolvem por "concluir" ou "escolher" em `engine-kinds.ts` (tarefa, tarefa humana, atividade automática, mensagem e temporizador são concluídos por uma pessoa; decisão, decisão inclusiva, espera por evento e aprovação, escolhidos).
-- Vínculo e marcos no painel: `apps/backoffice/src/app/(painel)/quadro/model/start-bindings.ts`, `milestone-moves.ts`, `lane-guard.ts`, `binding-guards.ts`, `stored-bindings.ts`, `process-run.ts`, `process-versions.ts` (versão congelada no cartão). Testes: `quadro/kanban-process*.spec.tsx`, e2e `apps/backoffice-e2e/src/process-runs.spec.ts`.
+- Motor no navegador: `apps/frontend/backoffice/src/shared/process/engine*.ts` (fluxo, junções, prazos, regras, alcance), `run.ts`, `run-data.ts`, `board-run*.ts`, `plan.ts`; tipos que resolvem por "concluir" ou "escolher" em `engine-kinds.ts` (tarefa, tarefa humana, atividade automática, mensagem e temporizador são concluídos por uma pessoa; decisão, decisão inclusiva, espera por evento e aprovação, escolhidos).
+- Vínculo e marcos no painel: `apps/frontend/backoffice/src/app/(painel)/quadro/model/start-bindings.ts`, `milestone-moves.ts`, `lane-guard.ts`, `binding-guards.ts`, `stored-bindings.ts`, `process-run.ts`, `process-versions.ts` (versão congelada no cartão). Testes: `quadro/kanban-process*.spec.tsx`, e2e `apps/frontend/backoffice-e2e/src/process-runs.spec.ts`.
 - Lacunas no painel (item 2): vínculo não versionado; remover coluna referenciada não é barrado; arquivar cartão em execução não exige cancelamento.
 - Pausar, retomar e cancelar no motor do painel, com e2e só de cancelar (item 8).
 - Subprocesso aponta versão publicada fixa e roda uma cópia congelada, até 5 níveis, sem e2e (item 9).
@@ -64,7 +64,7 @@ Contextos `board` (vínculo e marcos), `run` (execução) e `task` (tarefa human
 
 - Sai: o motor inteiro (`shared/process/engine*.ts`, `run*.ts`, `board-run*.ts`, `plan.ts`, `plan-parse.ts`, `engine-test-*.ts`), `processos/model/plan-compile.ts`, `shared/process/expression.ts` e `cel-expressions.ts` (com `@bufbuild/cel` saindo do catálogo do pnpm se ninguém mais usar), `quadro/model/start-bindings.ts`, `milestone-moves.ts`, `lane-guard.ts`, `binding-guards.ts`, `stored-bindings.ts`, `stored-process.ts`, `process-run.ts` e a lógica de `process-*.ts`, `step-*.ts`, `pending-steps.ts`, `delegated-step.ts`, `completion.ts`, as regras `doneWaitsProcess` e `processEndMovesCard` (passam ao backend), a leitura de execuções dos documentos (`board-runs-http.ts`, `board-runs-source.ts`, `run-view-store.ts`).
 - Saem os campos de transição (P06) do contrato e do painel.
-- Muda: ADR 0017 (fonte do diagrama passa a ser a API), ADR 0019 (onde as expressões são avaliadas), `apps/backoffice/AGENTS.md`.
+- Muda: ADR 0017 (fonte do diagrama passa a ser a API), ADR 0019 (onde as expressões são avaliadas), `apps/frontend/backoffice/AGENTS.md`.
 
 ## Fora de escopo
 
@@ -104,7 +104,7 @@ Contextos `board` (vínculo e marcos), `run` (execução) e `task` (tarefa human
 - [ ] 03.26 Painel: configuração do vínculo pela API. Pronto quando os testes da tela cobrem carregando, sem versões, erro por campo e sucesso.
 - [ ] 03.27 Painel: seção de processo do cartão, ações e estados da proposta (seção 1), pela API; arraste incompatível mostra a ação disponível. Pronto quando os testes de unidade passam com o cliente simulado na porta.
 - [ ] 03.28 Painel: execuções, diagrama (ADR 0017) e tarefas pela API; `permission` nos itens "Execuções" e "Tarefas"; ações com `executions:start`, `executions:manage` e `tasks:complete`. Pronto quando os testes de tela cobrem quem tem e quem não tem cada permissão.
-- [ ] 03.29 Retirada (D2) do que o inventário marcou; atualizar `apps/backoffice/AGENTS.md`, o status dos ADRs 0017 e 0019 e os guias. Pronto quando `rg` não acha referência ao motor do navegador e `pnpm nx test backoffice` passa.
+- [ ] 03.29 Retirada (D2) do que o inventário marcou; atualizar `apps/frontend/backoffice/AGENTS.md`, o status dos ADRs 0017 e 0019 e os guias. Pronto quando `rg` não acha referência ao motor do navegador e `pnpm nx test backoffice` passa.
 - [ ] 03.30 E2E (P05): os fluxos de `process-runs.spec.ts` e do cartão com processo reescritos sobre o novo contrato, mais o e2e de subprocesso que faltava (item 9). Pronto quando `pnpm nx e2e backoffice-e2e` passa.
 - [ ] 03.31 Build nativo do `workflow`, uma vez e sozinho, para conferir que compila com as Lambdas novas: `pnpm nx build workflow -c prod`, depois `./gradlew --stop`. Pronto quando o zip nativo sai e o tamanho e o tempo ficam no Registro.
 - [ ] 03.32 Conferência pela tela, no navegador, com o Floci: o roteiro inteiro da entrega 1 (seção 9), incluindo publicar a versão nova durante a espera e conferir que o cartão em curso continua na anterior. Pronto quando cada passo foi visto e anotado no Registro, e a validação de fechamento passou.

@@ -8,15 +8,15 @@ O quadro passa a viver no `workflow`: quadros, colunas, cartões, tipos de cart�
 
 ## Estado atual (com evidência: caminho de arquivo)
 
-- Regra do quadro no painel: `apps/backoffice/src/app/(painel)/quadro/model` (cerca de 8,5 mil linhas sem testes): cartões e movimentos (`cards.ts`, `card-moves.ts`, `board-change.ts`), colunas e WIP (`lanes.ts`, `lane-state.ts`, `board-settings.ts`, com `wipEnabled`, `wipLimit` e `wipStrict` em `board.ts`), tipos (`card-types.ts`), relações (`relations.ts`, `relation-mirror.ts`, ADR 0020), histórico (`history.ts`, `activity*.ts`), regras do quadro (`rules.ts`: `parentWaitsChildren`, `parentFollowsChildren`, `doneWaitsProcess`, `processEndMovesCard`, `doneWaitsBlockers`, `childInherits`), hierarquia, dependências, etiquetas, prazo, checklist, comentários, reações e anexos.
-- O cartão carrega a execução do processo (`BoardCard.process` e `stepOf` em `board.ts`); as execuções em andamento são lidas dos documentos dos quadros (`apps/backoffice/src/shared/process/board-runs-http.ts` e `board-runs-source.ts`).
-- Persistência: documento inteiro com `If-Match` (`quadro/store/http-board-store.ts`, `shared/api/boards-api.ts`, contrato `apps/backoffice-mock/openapi.yaml`, ADR 0018) ou `localStorage` (`quadro/store/browser-board-store.ts`, `quadro/model/storage.ts`, `quadro/browser-storage.ts`).
+- Regra do quadro no painel: `apps/frontend/backoffice/src/app/(painel)/quadro/model` (cerca de 8,5 mil linhas sem testes): cartões e movimentos (`cards.ts`, `card-moves.ts`, `board-change.ts`), colunas e WIP (`lanes.ts`, `lane-state.ts`, `board-settings.ts`, com `wipEnabled`, `wipLimit` e `wipStrict` em `board.ts`), tipos (`card-types.ts`), relações (`relations.ts`, `relation-mirror.ts`, ADR 0020), histórico (`history.ts`, `activity*.ts`), regras do quadro (`rules.ts`: `parentWaitsChildren`, `parentFollowsChildren`, `doneWaitsProcess`, `processEndMovesCard`, `doneWaitsBlockers`, `childInherits`), hierarquia, dependências, etiquetas, prazo, checklist, comentários, reações e anexos.
+- O cartão carrega a execução do processo (`BoardCard.process` e `stepOf` em `board.ts`); as execuções em andamento são lidas dos documentos dos quadros (`apps/frontend/backoffice/src/shared/process/board-runs-http.ts` e `board-runs-source.ts`).
+- Persistência: documento inteiro com `If-Match` (`quadro/store/http-board-store.ts`, `shared/api/boards-api.ts`, contrato `apps/frontend/backoffice-mock/openapi.yaml`, ADR 0018) ou `localStorage` (`quadro/store/browser-board-store.ts`, `quadro/model/storage.ts`, `quadro/browser-storage.ts`).
 - WIP: só a opção que bloqueia movimento de pessoa (`wipStrict`); sem contador atômico nem `409` (item 4 do levantamento).
 - Tipos de cartão: catálogo por quadro com nome e cor, sem campos por tipo (item 3).
 - Responsável: nome livre da lista do quadro (`quadro/model/people.ts`), sem ligação com pessoas do `access` (item 10).
-- Workspace: nem as chaves do `localStorage` nem o contrato têm workspace; o painel já sabe o workspace ativo (`apps/backoffice/src/core/session/active-workspace.ts`).
-- Permissões: `boards:read`, `boards:create`, `boards:update`, `boards:delete` existem no catálogo do `access` (`access-core/.../domain/model/Permission.java`) e ninguém as confere; o menu não declara `permission` (`apps/backoffice/src/layout/nav.ts`).
-- BFF: nove rotas do documento em `apps/services/backoffice-bff/cmd/backoffice-bff/panel_api_routes.go` (ADR 0023).
+- Workspace: nem as chaves do `localStorage` nem o contrato têm workspace; o painel já sabe o workspace ativo (`apps/frontend/backoffice/src/core/session/active-workspace.ts`).
+- Permissões: `boards:read`, `boards:create`, `boards:update`, `boards:delete` existem no catálogo do `access` (`access-core/.../domain/model/Permission.java`) e ninguém as confere; o menu não declara `permission` (`apps/frontend/backoffice/src/layout/nav.ts`).
+- BFF: nove rotas do documento em `apps/backend/backoffice-bff/cmd/backoffice-bff/panel_api_routes.go` (ADR 0023).
 
 ## Escopo
 
@@ -74,7 +74,7 @@ O passo 01.2 transforma esta lista em tabela arquivo por arquivo. Previsto:
 - Sai: regra de quadro, colunas, WIP, movimentos, tipos, relações, histórico, hierarquia, dependências, etiquetas, prazo, checklist, comentários, reações, anexos e regras que não dependem de processo, em `quadro/model`; `quadro/store/browser-board-store.ts`, `browser-workspace-store.ts`, `http-board-store.ts`, `http-workspace-store.ts`; `quadro/model/storage.ts`, `quadro/browser-storage.ts`; o adaptador do navegador de `related-boards.ts`; `shared/api/boards-api.ts` e o `BoardDocument` de `shared/api/contract.ts`; `quadro/model/people.ts` (nome livre).
 - Fica até a 03 (P06): `start-bindings.ts`, `milestone-moves.ts`, `lane-guard.ts`, `binding-guards.ts`, `stored-bindings.ts`, `process-*.ts`, `step-*.ts`, `pending-steps.ts`, `delegated-step.ts`, `completion.ts`, as regras `doneWaitsProcess` e `processEndMovesCard`, e o motor em `shared/process`, agora gravando nos campos de transição.
 - Fica no painel (apresentação): componentes, arrastar e soltar, visões, filtros de tela e anúncios de acessibilidade (`announcements.ts`).
-- Muda: `apps/backoffice/AGENTS.md`, seção "API do painel" (fim de "os dois modos" para o quadro); `docs/guides/backoffice-api.md`; status do ADR 0018 e do ADR 0020 (relação passa a ser uma transação no backend).
+- Muda: `apps/frontend/backoffice/AGENTS.md`, seção "API do painel" (fim de "os dois modos" para o quadro); `docs/guides/backoffice-api.md`; status do ADR 0018 e do ADR 0020 (relação passa a ser uma transação no backend).
 
 ## Fora de escopo
 
@@ -86,7 +86,7 @@ O passo 01.2 transforma esta lista em tabela arquivo por arquivo. Previsto:
 ## Passos
 
 - [ ] 01.1 Resolver com o mantenedor P03, P05, P06, P13, P19, P20 e P22. Pronto quando as escolhas estão no Registro e, as de arquitetura, nos ADRs da 00 ou num ADR novo.
-- [ ] 01.2 Inventário: tabela de cada arquivo de `quadro/model`, `quadro/store` e dos testes e e2e do quadro (`apps/backoffice-e2e/src/*board*`, `kanban*`), com o destino (backend, painel, transição) e o teste que cobre o comportamento hoje. Pronto quando a seção "Retirada do TypeScript" deste plano foi trocada pela tabela e nenhum arquivo ficou sem destino.
+- [ ] 01.2 Inventário: tabela de cada arquivo de `quadro/model`, `quadro/store` e dos testes e e2e do quadro (`apps/frontend/backoffice-e2e/src/*board*`, `kanban*`), com o destino (backend, painel, transição) e o teste que cobre o comportamento hoje. Pronto quando a seção "Retirada do TypeScript" deste plano foi trocada pela tabela e nenhum arquivo ficou sem destino.
 - [ ] 01.3 Desenho da tabela: chaves e índices para quadro, coluna, cartão, atividade, idempotência e outbox, com as consultas da proposta (seção 5: `workspace + board + column`, ordenação por posição, `cardId` de desempate). Pronto quando o desenho está no `README.md` do `workflow` (seção "Dados", como no `access`).
 - [ ] 01.4 Módulo `dynamodb-table` com stream e TTL, e a tabela do `workflow` em `infra-local-data` com o contrato SSM. Pronto quando `pnpm nx affected -t fmt`, `-t validate`, `-t lint`, `-t test` passam (um por vez), `pnpm nx run infra-local-data:plan` mostra só o esperado e `apply` cria a tabela no Floci.
 - [ ] 01.5 (só se P03 = B) Barramento de domínio e fila de projeção em L2, com SSM. Pronto quando `apply` cria e um `PutEvents` de teste chega à fila.
@@ -112,7 +112,7 @@ O passo 01.2 transforma esta lista em tabela arquivo por arquivo. Previsto:
 - [ ] 01.25 BFF: segundo destino, allowlist `/panel-api/v1/*`, retirada das rotas `/boards`, testes de tabela das rotas e do repasse de cabeçalhos. Pronto quando `pnpm nx test backoffice-bff` passa e `pnpm nx smoke backoffice-bff` continua passando.
 - [ ] 01.26 Painel: cliente das rotas do quadro em `src/shared/api` (porta mantida, adaptador novo), mensagens dos `code` novos, comandos no lugar da gravação do documento, recarga no `412`. Pronto quando os testes de unidade do quadro passam com o cliente simulado na porta.
 - [ ] 01.27 Painel: `permission` nos itens do menu e barreira por permissão na rota `/quadro`. Pronto quando os testes de `layout/nav` e da barreira cobrem quem tem e quem não tem `boards:read`.
-- [ ] 01.28 Retirada (D2): apagar com `trash` o que o inventário marcou como "sai", tirar as chaves de `localStorage` do quadro, atualizar `apps/backoffice/AGENTS.md` (seção "API do painel"), `docs/guides/backoffice-api.md`, status dos ADRs 0018 e 0020. Pronto quando `rg` não acha referência aos arquivos retirados e `pnpm nx test backoffice` passa.
+- [ ] 01.28 Retirada (D2): apagar com `trash` o que o inventário marcou como "sai", tirar as chaves de `localStorage` do quadro, atualizar `apps/frontend/backoffice/AGENTS.md` (seção "API do painel"), `docs/guides/backoffice-api.md`, status dos ADRs 0018 e 0020. Pronto quando `rg` não acha referência aos arquivos retirados e `pnpm nx test backoffice` passa.
 - [ ] 01.29 Mock e e2e (P05, P20): retirar `/boards` do `backoffice-mock` (contrato, dados, rotas, testes de conformidade) e trocar o apoio do e2e do quadro conforme a P05. Pronto quando `pnpm nx test backoffice-mock` e `pnpm nx e2e backoffice-e2e` passam.
 - [ ] 01.30 Conferência pela tela, no navegador, com o Floci (`workflow` implantado, `pnpm nx serve backoffice-bff`, painel em modo de desenvolvimento): criar quadro, colunas e cartões, mover, bater no WIP rígido, editar com revisão velha, ver o histórico, entrar sem `boards:read`. Pronto quando cada caso foi visto na tela e anotado no Registro, e a validação de fechamento passou.
 

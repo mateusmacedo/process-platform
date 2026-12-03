@@ -11,11 +11,12 @@ Do clone ao painel rodando em `http://localhost:3000`, com o ambiente AWS local 
 | **Git**                  | recente               | Hooks do Lefthook rodam a cada commit e push.                                                                                                                                                                                        |
 | **Docker**               | com Compose v2        | Sobe o Floci (ambiente AWS local) e o mock da API do painel.                                                                                                                                                                         |
 | **AWS CLI**              | v2                    | Inspeciona e provisiona recursos no Floci e na AWS.                                                                                                                                                                                  |
+| **jq**                   | recente               | Lê JSON nos scripts que rodam na máquina: os smokes dos serviços e da infraestrutura local, a sonda do Floci e a checagem do gate do SonarQube. A sonda usa também o `zip`.                                                          |
 | **Go**                   | 1.26 ou superior      | Só para serviços Go (`backoffice-bff`): testes e build do binário da Lambda.                                                                                                                                                         |
 | **JDK**                  | 21                    | Só para serviços Java (`access`). O Gradle vem pelo wrapper `./gradlew`. O `@nx/gradle` roda o wrapper para montar o grafo do Nx, e por isso o CI instala o JDK 21 em todo job que chama o `nx`. O build nativo exige também Docker. |
 | **Serverless Framework** | v4, com login         | Deploy de serviços serverless. A v4 exige `serverless login` ou a variável `SERVERLESS_ACCESS_KEY`.                                                                                                                                  |
 
-Só Node, pnpm e Git são necessários para rodar o painel. Docker entra para o mock da API do painel (que o e2e exige) e para o ambiente AWS local; AWS CLI e Serverless, quando você mexer com serviços; e o Go só para os serviços escritos em Go.
+Só Node, pnpm e Git são necessários para rodar o painel. Docker entra para o mock da API do painel (que o e2e exige) e para o ambiente AWS local; AWS CLI, jq e Serverless, quando você mexer com serviços; e o Go só para os serviços escritos em Go.
 
 Confira:
 
@@ -24,13 +25,14 @@ node --version      # v24.x
 pnpm --version      # 11.x
 docker compose version
 aws --version
+jq --version
 ```
 
 ## 1. Clonar e instalar
 
 ```bash
-git clone git@github.com:mateusmacedo/playground.git
-cd playground
+git clone git@github.com:mateusmacedo/process-platform.git
+cd process-platform
 pnpm install
 ```
 

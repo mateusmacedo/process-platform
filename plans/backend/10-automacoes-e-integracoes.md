@@ -8,7 +8,7 @@ Trocar as regras fixas do quadro por automações configuráveis (gatilho, condi
 
 ## Estado atual (com evidência: caminho de arquivo)
 
-- Painel: seis regras fixas por quadro, ligadas e desligadas por caixa de marcação (`apps/backoffice/src/app/(painel)/quadro/model/rules.ts`, `BoardRules` em `quadro/model/board.ts`, tela em `quadro/dialogs/board-rules-field.tsx`). Três são **barreiras** de entrada na coluna de conclusão (`parentWaitsChildren`, `doneWaitsProcess`, `doneWaitsBlockers`, em `quadro/model/done-guard.ts`), duas são **reações** a mudanças (`parentFollowsChildren`, `processEndMovesCard`) e uma age na **criação** do cartão filho (`childInherits`, em `quadro/model/child-inherit.ts`).
+- Painel: seis regras fixas por quadro, ligadas e desligadas por caixa de marcação (`apps/frontend/backoffice/src/app/(painel)/quadro/model/rules.ts`, `BoardRules` em `quadro/model/board.ts`, tela em `quadro/dialogs/board-rules-field.tsx`). Três são **barreiras** de entrada na coluna de conclusão (`parentWaitsChildren`, `doneWaitsProcess`, `doneWaitsBlockers`, em `quadro/model/done-guard.ts`), duas são **reações** a mudanças (`parentFollowsChildren`, `processEndMovesCard`) e uma age na **criação** do cartão filho (`childInherits`, em `quadro/model/child-inherit.ts`).
 - As reações rodam em rodadas até o quadro parar de mudar, com teto de 50 rodadas (`SETTLE_LIMIT` em `quadro/model/reactions.ts`), no navegador, como um passo só do desfazer.
 - Depois da 01 e da 03 (planos): as seis regras passam ao backend como regras fixas (01.13, 01.18 e 03.17), o código delas sai do painel, e a tela de ligar e desligar continua gravando as regras no quadro.
 - Conectores dentro de processos (07): atividade HTTP com proteção de destino, e-mail pelo SES, conexões do workspace com segredo no Secrets Manager (prefixo `playground/local/workflow/connections/<workspace>/`) e limite agregado por destino (P28). Identidade de sistemas externos: P30.
@@ -51,7 +51,7 @@ Contextos novos `automation` (automações) e `integration` (webhooks e entradas
 
 ### Painel (tela, rota, item de menu, permissão, estados carregando/vazio/erro)
 
-- Tela "Automações" do quadro (rota a criar pelo guia `docs/guides/backoffice-nova-pagina.md`; sugestão `/quadro/automacoes`, filha de `/quadro` no menu hierárquico do `apps/backoffice/AGENTS.md`), com `permission: 'boards:read'` e edição com `boards:update`: lista, criar a partir de modelo ou do zero, editor de gatilho, condição (validada pelo backend) e ações, teste a seco, ligar e desligar, e histórico de execuções com o resultado por ação. Estados: carregando, vazio ("Nenhuma automação neste quadro" com os modelos sugeridos), erro com a mensagem do `code`.
+- Tela "Automações" do quadro (rota a criar pelo guia `docs/guides/backoffice-nova-pagina.md`; sugestão `/quadro/automacoes`, filha de `/quadro` no menu hierárquico do `apps/frontend/backoffice/AGENTS.md`), com `permission: 'boards:read'` e edição com `boards:update`: lista, criar a partir de modelo ou do zero, editor de gatilho, condição (validada pelo backend) e ações, teste a seco, ligar e desligar, e histórico de execuções com o resultado por ação. Estados: carregando, vazio ("Nenhuma automação neste quadro" com os modelos sugeridos), erro com a mensagem do `code`.
 - Tela "Integrações" (sugestão `/administracao/integracoes`, ao lado de "Conexões" da 07), com `permission: 'workspace:manage'`: webhooks (criar, segredo exibido uma vez, eventos inscritos, entregas com estado e reenvio) e entradas (criar, endereço e credencial exibidos uma vez, últimas recepções). Estados: carregando, vazio, erro, destino recusado.
 - Cartão: a atividade mostra "feito pela automação X".
 - Se a 08 já estiver concluída, as telas novas usam o tempo real dela; senão, releem após cada comando e ao voltar para a aba.
@@ -66,7 +66,7 @@ Contextos novos `automation` (automações) e `integration` (webhooks e entradas
 ### Retirada do TypeScript (o que sai do painel nesta entrega, por D2)
 
 - Sai a tela das regras fixas (`quadro/dialogs/board-rules-field.tsx`) e o que restar de `quadro/model/rules.ts` e do campo `rules` do contrato do quadro, trocados pela tela de automações com modelos. O código das regras já saiu do painel na 01 e na 03; aqui sai do backend a regra fixa que virou modelo de automação, e as barreiras seguem a P39.
-- Muda: `apps/backoffice/AGENTS.md` e os guias que citam as regras do quadro, se citarem.
+- Muda: `apps/frontend/backoffice/AGENTS.md` e os guias que citam as regras do quadro, se citarem.
 
 ## Fora de escopo
 
