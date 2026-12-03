@@ -4,7 +4,7 @@
 
 Ambiente AWS local do monorepo. O [Floci](https://github.com/floci-io/floci) (MIT, versão fixada em `docker-compose.yml`) é o único ambiente virtualizado: tudo que for desenvolvido aqui deve rodar igual na AWS (Lambda, API Gateway, S3, SQS, SNS, DynamoDB, SSM, Secrets Manager, Cognito, RDS).
 
-Pré-requisitos: Docker com Compose v2 e, para os comandos de verificação, o AWS CLI v2.
+Pré-requisitos: Docker com Compose v2 e, para os comandos de verificação, o AWS CLI v2; a sonda usa também o `jq` e o `zip`.
 
 ## Subir e parar
 
@@ -14,14 +14,15 @@ Os comandos rodam pelo Nx, sem cache:
 pnpm nx run infra-local:up        # sobe o Floci, espera ficar saudável e roda o bootstrap
 pnpm nx run infra-local:status    # containers e /_floci/health
 pnpm nx run infra-local:logs      # segue os logs
-pnpm nx run infra-local:down      # para e remove os containers (mantém os dados)
+pnpm nx run infra-local:down      # para e remove os containers, inclusive os que o Floci criou (mantém os dados)
 pnpm nx run infra-local:reset     # apaga o volume de dados e sobe de novo
 pnpm nx run infra-local:validate  # confere compose, scripts e .env.example sem subir nada
+pnpm nx run infra-local:probe     # sonda o que o Floci executa, com o Floci no ar
 ```
 
 O `up` é idempotente: pode rodar quantas vezes quiser, pois o bootstrap só cria o que ainda não existe. Sem `.env` ele usa os padrões do compose; para customizar, copie `.env.example` para `.env` (ignorado pelo git).
 
-O `reset` apaga também os containers e volumes que o próprio Floci cria no namespace `playground` (inclusive o registry local do ECR); as imagens voltam pelo `docker:push-floci`.
+O `down` remove também os containers que o próprio Floci cria no namespace `playground` (Lambdas e o registry local do ECR), mas mantém os volumes: assim nenhum deles fica preso à rede do compose, que o `down` apaga, e o Floci os recria na próxima vez que precisar. No Floci 2.6.0, apagar um repositório do ECR exige o registry no ar, e ele só sobe com uma operação de imagem; por isso o `up` o acorda quando já existe repositório (`init/floci/02-ecr-registry.sh`). O `reset` apaga também esses volumes; as imagens voltam pelo `docker:push-floci`.
 
 ## Conectar e verificar
 
@@ -40,6 +41,8 @@ curl -s http://localhost:4566/_floci/health
 ```
 
 `AWS_ENDPOINT_URL` é lido pelo AWS CLI v2 e pelos SDKs atuais (JS v3, Java v2, Go v2, boto3), então os apps não precisam de configuração de endpoint no código.
+
+A sonda (`scripts/probe-orchestration.sh`) cria recursos de prefixo `probe-`, confere o que o Floci de fato executa, e não só aceita, e apaga tudo no fim, inclusive sobras de uma rodada interrompida. Cada verificação sai como `executa`, `responde` ou `falha`, e qualquer falha devolve código diferente de zero. Rode de novo a cada atualização da imagem do Floci. Ela só aceita endpoint local (`localhost`, `127.0.0.1` ou `floci`). A verificação de `Task` com Lambda Java chama a função do `access` (variável `PROBE_JAVA_FUNCTION`, padrão `access-local-handler`): sem o `access` implantado (`pnpm nx deploy access`), ela falha.
 
 A interface web fica em `http://localhost:4566/_floci/ui`. Na primeira visita o Floci sobe o container `floci/floci-ui` (porta 4500, só em loopback, imagem fixada por `tag@digest` no compose) e redireciona quando ele estiver pronto.
 
