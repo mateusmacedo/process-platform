@@ -33,7 +33,7 @@ class CreateWorkspaceTest {
         Permission.all()), created);
     assertEquals(created.workspace(), await(legal.workspaces.find(NEW_ID)));
     List<Role> roles = await(legal.roles.in(NEW_ID));
-    assertEquals(List.of(Role.ADMINISTRATOR),
+    assertEquals(List.of(Role.ADMINISTRATOR_NAME),
         roles.stream().map(Role::name).toList());
   }
 

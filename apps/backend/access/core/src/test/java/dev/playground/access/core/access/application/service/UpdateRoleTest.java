@@ -40,6 +40,6 @@ class UpdateRoleTest {
         actor(BIA), ID, ADMIN, "Admin", Set.of(Permission.BOARDS_READ))));
 
     assertTrue(await(legal.roles.in(ID)).stream()
-        .anyMatch(role -> role.name().equals(Role.ADMINISTRATOR)));
+        .anyMatch(role -> role.name().equals(Role.ADMINISTRATOR_NAME)));
   }
 }

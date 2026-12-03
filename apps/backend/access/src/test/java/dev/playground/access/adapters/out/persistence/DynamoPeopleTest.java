@@ -13,6 +13,7 @@ import dev.playground.access.core.access.domain.model.Person;
 import dev.playground.access.core.access.domain.model.PersonId;
 import dev.playground.access.core.access.domain.model.Profile;
 import dev.playground.access.core.access.domain.port.out.People;
+import io.smallrye.mutiny.Uni;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -98,9 +99,9 @@ class DynamoPeopleTest {
     dynamo.refusesWrites(TransactionCanceledException.builder()
         .message("ConditionalCheckFailed").build());
     dynamo.reads(Map.of());
+    Uni<Person> registering = people.register(ANA, ANA_LOGIN);
 
-    assertThrows(IllegalStateException.class,
-        () -> await(people.register(ANA, ANA_LOGIN)));
+    assertThrows(IllegalStateException.class, () -> await(registering));
   }
 
   @Test
