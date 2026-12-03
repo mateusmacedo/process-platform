@@ -4,7 +4,7 @@
 
 Plugin Nx local que infere targets para serviços do Serverless Framework v4 a
 partir de cada `serverless.yml` do workspace, com executors de validação e de
-build Go e generators de serviços TypeScript, Go e Java (Quarkus).
+build Go e generators de serviços Go e Java (Quarkus).
 
 ## Registro
 
@@ -28,8 +28,7 @@ o pacote instalado, o comando cai para o `serverless` do PATH.
 
 Os executors e generators são referenciados do mesmo jeito:
 `./tools/serverless:validate`, `./tools/serverless:go-build`,
-`./tools/serverless:service-ts`, `./tools/serverless:service-go` e
-`./tools/serverless:service-java`.
+`./tools/serverless:service-go` e `./tools/serverless:service-java`.
 
 ## Opções
 
@@ -45,17 +44,17 @@ Os executors e generators são referenciados do mesmo jeito:
 
 ## Targets inferidos
 
-| Target         | Linguagem | Cache | Depende de                       | Configurations            |
-| -------------- | --------- | ----- | -------------------------------- | ------------------------- |
-| `pre-deploy`   | todas     | sim   | `build` (Go, Java)               | floci, dev, homolog, prod |
-| `package`      | todas     | não   | `pre-deploy`, `build` (Go, Java) | floci, dev, homolog, prod |
-| `deploy`       | todas     | não   | `pre-deploy`, `build` (Go, Java) | floci, dev, homolog, prod |
-| `pre-remove`   | todas     | não   |                                  | floci, dev, homolog       |
-| `remove`       | todas     | não   | `pre-remove`                     | floci, dev, homolog       |
-| `invoke-local` | todas     | não   | `build` (Go, Java)               | floci, dev, homolog       |
-| `build`        | Go, Java  | sim   |                                  | floci, dev, homolog, prod |
-| `test`         | Go        | sim   |                                  |                           |
-| `lint`         | Go        | sim   |                                  |                           |
+| Target         | Linguagem | Cache | Depende de            | Configurations            |
+| -------------- | --------- | ----- | --------------------- | ------------------------- |
+| `pre-deploy`   | todas     | sim   | `build`               | floci, dev, homolog, prod |
+| `package`      | todas     | não   | `pre-deploy`, `build` | floci, dev, homolog, prod |
+| `deploy`       | todas     | não   | `pre-deploy`, `build` | floci, dev, homolog, prod |
+| `pre-remove`   | todas     | não   |                       | floci, dev, homolog       |
+| `remove`       | todas     | não   | `pre-remove`          | floci, dev, homolog       |
+| `invoke-local` | todas     | não   | `build`               | floci, dev, homolog       |
+| `build`        | todas     | sim   |                       | floci, dev, homolog, prod |
+| `test`         | Go        | sim   |                       |                           |
+| `lint`         | Go        | sim   |                       |                           |
 
 Em Go, o `lint` roda na raiz do projeto: falha listando os arquivos que o
 `tools/go-fmt-check.sh` aponta (o `gofmt -l` dos `.go` versionados e novos,
@@ -63,12 +62,10 @@ mesmo script do `ci.yml` e do `release.yml`) e, se não houver nenhum, roda o
 `go vet ./...`. Os inputs são os `.go`, o `go.mod`, o `go.sum`, a versão do Go
 e o próprio script.
 
-Em TypeScript, `typecheck`, `lint` e `test` continuam com os plugins
-`@nx/js`, `@nx/eslint` e `@nx/vitest`.
-
-A linguagem vem de `custom.nxServerless.language` (`typescript`, `go` ou
-`java`); sem ela, de `tsconfig.json`, `go.mod` ou de um `build.gradle(.kts)`
-com o plugin `io.quarkus` na raiz do projeto.
+A linguagem vem de `custom.nxServerless.language` (`go` ou `java`); sem ela,
+de `go.mod` ou de um `build.gradle(.kts)` com o plugin `io.quarkus` na raiz do
+projeto. Serviço em TypeScript não é inferido nem validado: TypeScript fica só
+no painel ([ADR 0027](../../docs/adr/0027-linguagens-do-backend-de-processos.md)).
 
 ### Java (Quarkus com Gradle)
 
@@ -119,10 +116,9 @@ Recusa o deploy quando:
 - falta `custom.nxServerless` ou a linguagem declarada difere da inferida;
 - `provider.name` não é `aws`, o `service` não é kebab-case ou há `extends`;
 - o stage não está em `local`, `dev`, `homolog` ou `prod`;
-- o runtime não é `nodejs*` (TypeScript), `provided.al2023` (Go) ou um de
-  `java21` e `provided.al2023` (Java), resolvendo `${param:<nome>}` pelo stage;
-- falta `package.json`/`tsconfig.json` (TypeScript), `go.mod` (Go) ou
-  `build.gradle(.kts)` (Java);
+- o runtime não é `provided.al2023` (Go) ou um de `java21` e `provided.al2023`
+  (Java), resolvendo `${param:<nome>}` pelo stage;
+- falta `go.mod` (Go) ou `build.gradle(.kts)` (Java);
 - `custom.nxServerless.goPackage` aponta para um pacote sem `main.go`;
 - falta o artefato de `package.artifact` (em Go, `.bin/bootstrap.zip` por
   padrão) em deploy ou package.
@@ -145,7 +141,6 @@ bit de execução, então o artefato é reprodutível.
 ## Generators
 
 ```bash
-pnpm nx g ./tools/serverless:service-ts orders-api --type=http
 pnpm nx g ./tools/serverless:service-go payments --type=sqs --architecture=arm64
 pnpm nx g ./tools/serverless:service-java access
 ```
@@ -159,9 +154,6 @@ serviços vão para `apps/backend/<nome>`, com `frameworkVersion: '4'`,
 O código separa o núcleo do runtime, para que o mesmo serviço possa ir para a
 Lambda e, no futuro, para container:
 
-- TypeScript: o caso de uso fica em `src/core/`, sem tipos de `aws-lambda`, e o
-  handler fino em `src/entrypoints/lambda.ts`, para onde o `serverless.yml`
-  aponta.
 - Go: o caso de uso fica em `internal/core/` e o ponto de entrada em
   `cmd/<nome>/`. Com `AWS_LAMBDA_RUNTIME_API` definida, ele chama
   `lambda.Start`; sem ela, sobe `net/http` na porta `PORT` (padrão `8080`),
@@ -175,7 +167,7 @@ Lambda e, no futuro, para container:
   build, com `-Pruntime=lambda` (padrão) ou `-Pruntime=container`. O gerador
   inclui os dois projetos no `settings.gradle` da raiz e cria o `project.json`
   de cada um.
-- Nas três linguagens, os entrypoints logam em JSON no stdout, com o nível de
+- Nas duas linguagens, os entrypoints logam em JSON no stdout, com o nível de
   `LOG_LEVEL`, e o núcleo não loga.
 
 Targets de deploy para ECS, EKS ou EC2 ainda não existem.
@@ -193,9 +185,8 @@ No tipo `sqs`, a opção `--queue` define o dono da fila
 - `owned`: o `serverless.yml` cria a fila e a DLQ. Só para fila descartável de
   um único consumidor, porque o `remove` apaga a fila e as mensagens.
 
-Sem `--skipPackageJson`, os generators adicionam `serverless`,
-`serverless-localstack` e, em TypeScript, `@types/aws-lambda` ao `package.json`
-da raiz. O generator Go roda `go mod tidy` ao final, salvo com
+Sem `--skipPackageJson`, os generators adicionam `serverless` e
+`serverless-localstack` ao `package.json` da raiz. O generator Go roda `go mod tidy` ao final, salvo com
 `--skipGoModTidy`.
 
 O generator Java roda o Gradle ao final, pelo wrapper da raiz e em três

@@ -39,15 +39,6 @@ const resolve = (files: Record<string, string>, ctx = context()) =>
     ctx,
   );
 
-const TS_MANIFEST = `service: svc
-custom:
-  nxServerless:
-    language: typescript
-provider:
-  name: aws
-  runtime: nodejs24.x
-`;
-
 const GO_MANIFEST = `service: svc
 custom:
   nxServerless:
@@ -58,22 +49,14 @@ provider:
   architecture: \${env:SLS_ARCH, 'arm64'}
 `;
 
-describe('resolveServerlessTargets para TypeScript', () => {
-  const { targets, metadata } = resolve({ 'serverless.yml': TS_MANIFEST });
+const GO_PROJECT = {
+  'serverless.yml': GO_MANIFEST,
+  'go.mod': 'module svc\n',
+  'cmd/svc/main.go': 'package main\n',
+};
 
-  it('infere só os targets do Serverless, sem build próprio', () => {
-    expect(Object.keys(targets)).toEqual([
-      'pre-deploy',
-      'package',
-      'deploy',
-      'pre-remove',
-      'remove',
-      'invoke-local',
-    ]);
-    expect(metadata).toMatchObject({
-      technologies: ['serverless', 'typescript'],
-    });
-  });
+describe('targets do Serverless, com um serviço Go', () => {
+  const { targets } = resolve(GO_PROJECT);
 
   it('torna o pre-deploy cacheável e sensível ao código do plugin', () => {
     expect(targets['pre-deploy']).toMatchObject({
@@ -81,7 +64,7 @@ describe('resolveServerlessTargets para TypeScript', () => {
       cache: true,
       defaultConfiguration: 'floci',
       inputs: ['default', '{workspaceRoot}/tools/serverless/src/**/*'],
-      options: { stack: 'typescript', operation: 'deploy' },
+      options: { stack: 'go', operation: 'deploy' },
     });
     expect(targets['pre-deploy']?.configurations?.prod).toEqual({
       stage: 'prod',
@@ -93,7 +76,7 @@ describe('resolveServerlessTargets para TypeScript', () => {
     const deploy = targets.deploy;
     expect(deploy?.cache).toBe(false);
     expect(deploy?.defaultConfiguration).toBe('floci');
-    expect(deploy?.dependsOn).toEqual(['pre-deploy']);
+    expect(deploy?.dependsOn).toEqual(['pre-deploy', 'build']);
     expect(deploy?.command).toContain('process.exit(1)');
     expect(deploy?.options).toEqual({ cwd: PROJECT_ROOT });
     expect(deploy?.configurations?.dev).toEqual({
@@ -130,7 +113,7 @@ describe('resolveServerlessTargets para TypeScript', () => {
 
   it('aplica nomes de target e comando do Serverless vindos das opções', () => {
     const custom = resolve(
-      { 'serverless.yml': TS_MANIFEST },
+      GO_PROJECT,
       context({
         deployTargetName: 'ship',
         validateTargetName: 'check',
@@ -138,7 +121,7 @@ describe('resolveServerlessTargets para TypeScript', () => {
       }),
     ).targets;
 
-    expect(custom.ship?.dependsOn).toEqual(['check']);
+    expect(custom.ship?.dependsOn).toEqual(['check', 'build']);
     expect(custom.ship?.configurations?.floci).toMatchObject({
       command: 'pnpm exec serverless deploy --stage local',
     });
@@ -146,11 +129,7 @@ describe('resolveServerlessTargets para TypeScript', () => {
 });
 
 describe('resolveServerlessTargets para Go', () => {
-  const { targets } = resolve({
-    'serverless.yml': GO_MANIFEST,
-    'go.mod': 'module svc\n',
-    'cmd/svc/main.go': 'package main\n',
-  });
+  const { targets } = resolve(GO_PROJECT);
 
   it('infere test, lint e build além dos targets do Serverless', () => {
     expect(Object.keys(targets)).toEqual([
@@ -222,9 +201,19 @@ describe('detecção de linguagem', () => {
       resolve({
         'serverless.yml': 'service: svc\n',
         'go.mod': 'module svc\n',
-        'tsconfig.json': '{}',
+        'build.gradle.kts': 'plugins { id("io.quarkus") }\n',
       }),
-    ).toThrow(/custom\.nxServerless\.language/);
+    ).toThrow(
+      'Há indicadores de mais de uma linguagem (go, java). Declare custom.nxServerless.language (go, java) no serverless.yml.',
+    );
+  });
+
+  it('não trata o tsconfig.json como indicador e diz o que procurou', () => {
+    expect(() =>
+      resolve({ 'serverless.yml': 'service: svc\n', 'tsconfig.json': '{}' }),
+    ).toThrow(
+      '[nx-serverless] Não foi possível determinar a linguagem do projeto em "apps/backend/svc". Não há go.mod nem build.gradle(.kts) com Quarkus no diretório. Declare custom.nxServerless.language (go, java) no serverless.yml.',
+    );
   });
 });
 

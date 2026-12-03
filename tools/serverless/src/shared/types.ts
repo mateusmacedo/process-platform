@@ -1,4 +1,4 @@
-export type Stack = 'typescript' | 'go' | 'java';
+export type Stack = 'go' | 'java';
 
 export type ServiceType = 'http' | 'sqs' | 'scheduled';
 

@@ -109,11 +109,6 @@ export function resolveGoTargets(
       },
       'Compila o binário da Lambda e gera .bin/bootstrap.zip',
     ),
-    ...commonServerlessTargets(
-      factory,
-      ctx,
-      [buildTargetName],
-      [buildTargetName],
-    ),
+    ...commonServerlessTargets(factory, ctx),
   };
 }

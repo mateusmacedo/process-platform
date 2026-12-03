@@ -6,7 +6,7 @@ Complemento de `SKILL.md`. **Status: padrão a seguir.** Nada disto existe hoje:
 
 | | Muda | Não muda |
 | --- | --- | --- |
-| Código do serviço | Nada | `src/core`, entrypoints, testes |
+| Código do serviço | Nada | núcleo (`internal/core` ou `core/`), entrypoints, testes |
 | Artefato | Nada | A mesma imagem OCI, tagueada pelo SHA |
 | Configuração | Nada | Variáveis de ambiente, SSM canônico, Secrets Manager |
 | Infraestrutura | O módulo do Terraform e os target groups | O dono (Terraform) e o ALB compartilhado |

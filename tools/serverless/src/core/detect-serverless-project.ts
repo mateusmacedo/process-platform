@@ -5,7 +5,7 @@ import { GRADLE_BUILD_FILES, QUARKUS_PLUGIN_ID } from '../shared/constants.js';
 import type { Stack } from '../shared/types.js';
 import type { DetectionResult, ServerlessManifest } from './types.js';
 
-const STACKS: readonly Stack[] = ['typescript', 'go', 'java'];
+const STACKS: readonly Stack[] = ['go', 'java'];
 
 const isStack = (value: string | undefined): value is Stack =>
   value !== undefined && (STACKS as readonly string[]).includes(value);
@@ -30,7 +30,6 @@ export function detectServerlessLanguage(
   }
 
   const indicators: Record<Stack, boolean> = {
-    typescript: existsSync(join(absProjectRoot, 'tsconfig.json')),
     go: existsSync(join(absProjectRoot, 'go.mod')),
     java: isQuarkusGradleProject(absProjectRoot),
   };
@@ -43,7 +42,7 @@ export function detectServerlessLanguage(
   const detail =
     found.length > 1
       ? `Há indicadores de mais de uma linguagem (${found.join(', ')}).`
-      : 'Não há tsconfig.json, go.mod nem build.gradle(.kts) com Quarkus no diretório.';
+      : 'Não há go.mod nem build.gradle(.kts) com Quarkus no diretório.';
   throw new Error(
     `[nx-serverless] Não foi possível determinar a linguagem do projeto em "${projectRoot}". ` +
       `${detail} Declare custom.nxServerless.language (${STACKS.join(', ')}) no serverless.yml.`,

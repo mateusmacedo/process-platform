@@ -78,23 +78,23 @@ A seção "Estrutura de pastas" do [`README.md`](./README.md) tem o quadro atual
 
 ### Tags do Nx
 
-Cada projeto declara tags, como `scope:backoffice` e `type:app` no painel, `scope:infra` e `type:tool` no `infra-local`, e `type:app`, `stack:ts`, `stack:go` ou `stack:java` e `platform:serverless` nos serviços. Use as tags existentes antes de inventar outras.
+Cada projeto declara tags, como `scope:backoffice` e `type:app` no painel, `scope:infra` e `type:tool` no `infra-local`, e `type:app`, `stack:go` ou `stack:java` e `platform:serverless` nos serviços. Use as tags existentes antes de inventar outras.
 
 ### Instruções de IA
 
 As instruções são organizadas por escopo ([ADR 0012](./docs/adr/0012-instrucoes-de-ia-por-projeto.md); detalhes em [`.agents/README.md`](./.agents/README.md)). Cada escopo tem um `AGENTS.md` (fonte única do contexto dele) e um `CLAUDE.md` irmão que só contém `@AGENTS.md`, porque o Claude Code lê só o `CLAUDE.md` quando ele existe. As rules e skills do escopo ficam em `<escopo>/.agents/` e chegam ao Claude Code por symlinks relativos em `<escopo>/.claude/`. O `AGENTS.md`, as rules e as skills de um projeto carregam sob demanda, quando o agente lê um arquivo daquela pasta.
 
-| Escopo                                                                       | Cobre                                                                                                                                                          |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`apps/frontend`](./apps/frontend/AGENTS.md)                                 | Todo app de frontend (hoje o painel, o e2e e o mock; o mobile previsto) e app novo; skills de React                                                            |
-| [`apps/frontend/backoffice`](./apps/frontend/backoffice/AGENTS.md)           | Next.js 16 (rule `nextjs-16`, MCP `next-devtools`), código, estrutura, autorização e testes do painel                                                          |
-| [`apps/frontend/backoffice-e2e`](./apps/frontend/backoffice-e2e/AGENTS.md)   | Playwright, o servidor do e2e e o apoio para semear o mock                                                                                                     |
-| [`apps/frontend/backoffice-mock`](./apps/frontend/backoffice-mock/AGENTS.md) | O contrato OpenAPI da API do painel e o mock dela (Mockoon)                                                                                                    |
-| [`apps/backend`](./apps/backend/AGENTS.md)                                   | Todo serviço: serviço novo, `serverless.yml`, núcleo e entrypoints, performance; rules de Go, Java, TypeScript, erros e BFF; skills de Go, DDD, erros e NestJS |
-| [`access`](./apps/backend/access/AGENTS.md)                                  | O que é só do `access` e os arquivos Gradle da raiz; vale também para o `core/`                                                                                |
-| [`tools/serverless`](./tools/serverless/AGENTS.md)                           | O plugin `nx-serverless`                                                                                                                                       |
-| [`infra/local`](./infra/local/AGENTS.md)                                     | O Floci local                                                                                                                                                  |
-| [`infra/terraform`](./infra/terraform/AGENTS.md)                             | O Terraform local: módulos, envs `platform` e `services`, `TF_DATA_DIR` e gatilhos de evolução                                                                 |
+| Escopo                                                                       | Cobre                                                                                                                                      |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`apps/frontend`](./apps/frontend/AGENTS.md)                                 | Todo app de frontend (hoje o painel, o e2e e o mock; o mobile previsto) e app novo; skills de React                                        |
+| [`apps/frontend/backoffice`](./apps/frontend/backoffice/AGENTS.md)           | Next.js 16 (rule `nextjs-16`, MCP `next-devtools`), código, estrutura, autorização e testes do painel                                      |
+| [`apps/frontend/backoffice-e2e`](./apps/frontend/backoffice-e2e/AGENTS.md)   | Playwright, o servidor do e2e e o apoio para semear o mock                                                                                 |
+| [`apps/frontend/backoffice-mock`](./apps/frontend/backoffice-mock/AGENTS.md) | O contrato OpenAPI da API do painel e o mock dela (Mockoon)                                                                                |
+| [`apps/backend`](./apps/backend/AGENTS.md)                                   | Todo serviço: serviço novo, `serverless.yml`, núcleo e entrypoints, performance; rules de Go, Java, erros e BFF; skills de Go, DDD e erros |
+| [`access`](./apps/backend/access/AGENTS.md)                                  | O que é só do `access` e os arquivos Gradle da raiz; vale também para o `core/`                                                            |
+| [`tools/serverless`](./tools/serverless/AGENTS.md)                           | O plugin `nx-serverless`                                                                                                                   |
+| [`infra/local`](./infra/local/AGENTS.md)                                     | O Floci local                                                                                                                              |
+| [`infra/terraform`](./infra/terraform/AGENTS.md)                             | O Terraform local: módulos, envs `platform` e `services`, `TF_DATA_DIR` e gatilhos de evolução                                             |
 
 - Na raiz ficam só os assets transversais: as rules de `.agents/rules/`, as skills de arquitetura e de código e os agentes `architecture`, `change-impact-analysis` e `security` (somente leitura). Agente fica **só na raiz**, porque o Claude Code não descobre `.claude/agents` em subpasta. Revisão, depuração, testes e performance usam os agentes do plugin global. As skills do Nx são geradas: não as edite.
 - **OBRIGATÓRIO**: cada instrução vive num único lugar, o escopo mais específico que a cobre; um projeto não repete o que está aqui. Nomes de skill (`skill-<domínio>-<tema>`) e de agente são únicos em todos os escopos e diferentes dos do usuário e dos plugins. O `node tools/ai/check-instructions.mjs`, que roda no `pnpm lint`, confere. Para criar skill, rule ou escopo novo, siga o [`.agents/README.md`](./.agents/README.md).
@@ -150,11 +150,11 @@ A política é **rápida por padrão, completa só no release**. O `ci.yml` (PR 
 - **OBRIGATÓRIO**: referência entre os dois lados **só pelo SSM** canônico (`/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`). Não use `${terraform:outputs}`, `terraform_remote_state` nem leia o state do outro lado.
 - Núcleo puro, entrypoints por runtime e contrato de execução de um serviço: [`apps/backend/AGENTS.md`](./apps/backend/AGENTS.md).
 - Camadas L0 a L6. **A dependência só aponta para baixo**: uma camada usa as de número menor (L5 usa L4, nunca o contrário), sempre via SSM canônico, sem `terraform_remote_state` nem entre camadas do próprio Terraform ([ADR 0009](./docs/adr/0009-camadas-e-ordem-de-implantacao.md)). O `nx deploy` local nunca aplica infraestrutura como dependência.
-- Tudo roda no Floci localmente. Os destinos de container (EC2, ECS, EKS) vêm da documentação do Floci e **não foram testados** na versão fixada.
+- Tudo roda no Floci localmente. Os destinos de container (EC2, ECS, EKS) foram provados numa PoC no Floci 2.4.0 ([ADR 0008](./docs/adr/0008-adapters-de-runtime.md)); na 2.6.0, fixada hoje, só o EKS com alvo `instance` atrás do ALB foi reconferido.
 
 ### Roadmap não é realidade
 
-NestJS, Angular, Go via `@nx-go/nx-go`, o entrypoint e a imagem de container em TypeScript (em Go e Quarkus o caminho já foi provado, mas hoje nenhum serviço tem imagem), o target `contract:check`, o Terraform fora do ambiente local e o deploy na AWS estão **planejados e não existem**. Não escreva código, configuração ou documentação que suponha a existência deles. O Angular depende de uma decisão em aberto ([ADR 0005](./docs/adr/0005-angular-no-setup-ts-solution.md)).
+Angular, Go via `@nx-go/nx-go`, o target `contract:check`, o Terraform fora do ambiente local e o deploy na AWS estão **planejados e não existem**. Não escreva código, configuração ou documentação que suponha a existência deles. Serviço de backend em TypeScript não está nem no roadmap: o domínio é Java com Quarkus, e workers e conectores são Go ([ADR 0027](./docs/adr/0027-linguagens-do-backend-de-processos.md)). O Angular depende de uma decisão em aberto ([ADR 0005](./docs/adr/0005-angular-no-setup-ts-solution.md)).
 
 ### Segurança de alterações
 

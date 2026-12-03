@@ -1,7 +1,7 @@
 ---
 name: skill-evolutionary-architecture
 description: >-
-  Evolução da arquitetura do playground: modelo EC2 -> ECS -> EKS com artefato único (ADR 0008), estágios e migração blue/green no ALB, fitness functions (fronteiras do Nx, `pre-deploy`, `contract:check`, contrato de container), refatoração incremental e decisões adiadas (YAGNI, Last Responsible Moment). Use ao planejar migração de runtime ou de estágio, mover código entre `src/core`, `internal/core` e `packages/`, criar ou avaliar uma fitness function, ou decidir se algo vira ADR. NÃO usar para estrutura de pastas e camadas (use skill-architecture-patterns) nem para a regra de dono Serverless x Terraform (ADR 0004).
+  Evolução da arquitetura do playground: modelo EC2 -> ECS -> EKS com artefato único (ADR 0008), estágios e migração blue/green no ALB, fitness functions (fronteiras do Nx, `pre-deploy`, `contract:check`, contrato de container), refatoração incremental e decisões adiadas (YAGNI, Last Responsible Moment). Use ao planejar migração de runtime ou de estágio, mover código entre `internal/core`, o `core/` de um serviço Java e `packages/`, criar ou avaliar uma fitness function, ou decidir se algo vira ADR. NÃO usar para estrutura de pastas e camadas (use skill-architecture-patterns) nem para a regra de dono Serverless x Terraform (ADR 0004).
 ---
 
 # Arquitetura evolutiva
@@ -35,8 +35,8 @@ A migração só é "trocar o destino" enquanto estas condições valem. Cada um
 
 | Invariante | Se for violado | Como se verifica |
 | ---------- | -------------- | ---------------- |
-| Núcleo puro: `src/core` e `internal/core` não importam runtime (Lambda, HTTP, SDK) | A migração vira reescrita | Biome `noRestrictedImports` no núcleo; `go list -deps` (padrão a seguir) |
-| Entrypoints finos: só traduzem evento em chamada do núcleo e resultado em resposta | Regra de negócio fica presa a um destino | Testes do entrypoint (existe: `lambda.spec.ts`) |
+| Núcleo puro: `internal/core` (Go) e `core/` (Java) não importam runtime (Lambda, HTTP, SDK) | A migração vira reescrita | Em Java, o `core/` sem o Quarkus no classpath (existe); em Go, `go list -deps` (padrão a seguir) |
+| Entrypoints finos: só traduzem evento em chamada do núcleo e resultado em resposta | Regra de negócio fica presa a um destino | Testes do entrypoint (existe: `router_test.go` do `backoffice-bff` e os `@QuarkusTest` do `access`) |
 | Artefato único: uma imagem OCI por SHA em EC2, ECS e EKS; zip na Lambda | "Funciona no ECS, quebra no EKS" | Comparar tag e digest entre destinos (padrão a seguir) |
 | Contrato de container: `PORT`, `/health`, logs JSON no stdout, `SIGTERM` gracioso, stateless | O ALB ou o orquestrador derrubam e reiniciam mal | Smoke test na camada L6 (padrão a seguir) |
 | Configuração por variável de ambiente e SSM canônico; segredos no Secrets Manager | Configuração presa a um destino | `contract:check` (padrão a seguir) |
@@ -71,7 +71,7 @@ Regras de uso:
 
 ### Local para compartilhado
 
-Comece local, no serviço (`src/core`). Suba para `packages/<lib>` quando **dois ou mais projetos** de fato usam o mesmo código; um segundo uso hipotético não conta.
+Comece local, no projeto que usa o código (o núcleo do serviço ou a pasta do painel). Suba para `packages/<lib>` quando **dois ou mais projetos** de fato usam o mesmo código; um segundo uso hipotético não conta.
 
 1. Gere a lib com o gerador do Nx (skill `nx-generate`), sem copiar pasta.
 2. Mova código, testes e tipos juntos.
@@ -84,8 +84,8 @@ Em Go, cada serviço tem o próprio `go.mod`, e `internal/` só é importável d
 ### Extrair lógica de dentro do entrypoint
 
 1. Ache a parte pura (entrada vira saída, sem I/O) no handler.
-2. Crie a função em `src/core/` (ou `internal/core/`) com o teste ao lado.
-3. O entrypoint passa a só traduzir. O exemplo é o `src/entrypoints/lambda.ts` do template HTTP do gerador `service-ts`, que chama `sayHello` de `src/core/hello.ts` e devolve a resposta.
+2. Crie a função no núcleo (`internal/core/` em Go, `core/` em Java), com o teste.
+3. O entrypoint passa a só traduzir. O exemplo é o `HelloResource` do template do gerador `service-java`, que chama o `SayHello` do núcleo e devolve a resposta.
 4. Confirme que o núcleo não ganhou import de runtime.
 
 ### Strangler Fig
@@ -94,15 +94,15 @@ Para trocar uma implementação grande: crie a nova ao lado da antiga, migre os 
 
 ## YAGNI e Last Responsible Moment aqui
 
-- **Porta só onde há I/O real a isolar.** O fake de teste conta como segunda implementação. Um cálculo puro não precisa de interface, fábrica nem builder. O `sayHello` de `src/core/hello.ts` já é uma função pura e assim deve ficar.
-- **Não construa o destino antes de precisar.** Hoje os serviços são só Lambda; o entrypoint de container (`main-http`) entra quando um serviço for para container, não antes.
+- **Porta só onde há I/O real a isolar.** O fake de teste conta como segunda implementação. Um cálculo puro não precisa de interface, fábrica nem builder. O `SayHello` do template `service-java` e o `hello.go` do `service-go` já são cálculos puros e assim devem ficar.
+- **Não construa o destino antes de precisar.** Hoje os serviços rodam só como Lambda; a imagem de container entra quando um serviço for para container, não antes.
 - **Registre o que foi adiado e o gatilho de revisão**, como fazem os ADRs:
 
 | Adiado | Por quê |
 | ------ | ------- |
 | Angular | Decisão em aberto (`docs/adr/0005-angular-no-setup-ts-solution.md`) |
 | Destino de container do estágio 1 | Depende da PoC no Floci (ADR 0008) |
-| Adapters, Terraform, camadas, `contract:check` | Roadmap; PoC pendente (ADR 0008 e 0009) |
+| Escolha de destino pelo plugin Nx, Terraform de outros ambientes, camadas fora do Floci, `contract:check` | Roadmap (ADR 0008 e 0009) |
 
 ## Quando uma decisão vira ADR
 

@@ -20,11 +20,18 @@ const PROJECT_ROOT = 'apps/backend/svc';
 const VALID_MANIFEST = `service: svc
 custom:
   nxServerless:
-    language: typescript
+    language: go
 provider:
   name: aws
-  runtime: nodejs24.x
+  runtime: provided.al2023
 `;
+
+const VALID_GO_FILES = {
+  'serverless.yml': VALID_MANIFEST,
+  'go.mod': 'module svc\n',
+  'main.go': 'package main\n',
+  '.bin/bootstrap.zip': 'zip',
+};
 
 function workspaceWith(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'nx-serverless-validate-exec-'));
@@ -71,7 +78,7 @@ describe('validateExecutor', () => {
     const root = workspaceWith({});
 
     const result = await validateExecutor(
-      { stack: 'typescript', stage: 'local' },
+      { stack: 'go', stage: 'local' },
       contextFor(root, 'outro'),
     );
 
@@ -85,7 +92,7 @@ describe('validateExecutor', () => {
     const root = workspaceWith({});
 
     const result = await validateExecutor(
-      { stack: 'typescript', stage: 'local' },
+      { stack: 'go', stage: 'local' },
       contextFor(root, null),
     );
 
@@ -96,10 +103,10 @@ describe('validateExecutor', () => {
   });
 
   it('falha quando o manifesto não existe na pasta do projeto', async () => {
-    const root = workspaceWith({ 'package.json': '{}' });
+    const root = workspaceWith({ 'go.mod': 'module svc\n' });
 
     const result = await validateExecutor(
-      { stack: 'typescript', stage: 'local' },
+      { stack: 'go', stage: 'local' },
       contextFor(root),
     );
 
@@ -110,14 +117,10 @@ describe('validateExecutor', () => {
   });
 
   it('aprova o projeto válido sem registrar erro', async () => {
-    const root = workspaceWith({
-      'serverless.yml': VALID_MANIFEST,
-      'package.json': '{}',
-      'tsconfig.json': '{}',
-    });
+    const root = workspaceWith(VALID_GO_FILES);
 
     const result = await validateExecutor(
-      { stack: 'typescript', stage: 'local' },
+      { stack: 'go', stage: 'local' },
       contextFor(root),
     );
 
@@ -127,14 +130,10 @@ describe('validateExecutor', () => {
   });
 
   it('respeita a operação informada e bloqueia o remove em prod', async () => {
-    const root = workspaceWith({
-      'serverless.yml': VALID_MANIFEST,
-      'package.json': '{}',
-      'tsconfig.json': '{}',
-    });
+    const root = workspaceWith(VALID_GO_FILES);
 
     const result = await validateExecutor(
-      { stack: 'typescript', operation: 'remove', stage: 'prod' },
+      { stack: 'go', operation: 'remove', stage: 'prod' },
       contextFor(root),
     );
 
@@ -145,16 +144,9 @@ describe('validateExecutor', () => {
   });
 
   it('exige o stage no deploy quando a operação não é informada', async () => {
-    const root = workspaceWith({
-      'serverless.yml': VALID_MANIFEST,
-      'package.json': '{}',
-      'tsconfig.json': '{}',
-    });
+    const root = workspaceWith(VALID_GO_FILES);
 
-    const result = await validateExecutor(
-      { stack: 'typescript' },
-      contextFor(root),
-    );
+    const result = await validateExecutor({ stack: 'go' }, contextFor(root));
 
     expect(result).toEqual({ success: false });
     expect(error).toHaveBeenCalledWith(
@@ -169,7 +161,7 @@ describe('validateExecutor', () => {
 
     const result = await validateExecutor(
       {
-        stack: 'typescript',
+        stack: 'go',
         stage: 'local',
         configPath: 'serverless.local.yml',
       },
@@ -215,7 +207,7 @@ package:
     const root = workspaceWith({ 'serverless.yml/leia-me.txt': 'x' });
 
     const result = validateExecutor(
-      { stack: 'typescript', stage: 'local' },
+      { stack: 'go', stage: 'local' },
       contextFor(root),
     );
 

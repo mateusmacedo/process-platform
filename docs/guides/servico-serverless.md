@@ -1,6 +1,6 @@
 # Guia: serviço serverless
 
-Como criar, testar e implantar um serviço com o **Serverless Framework v4** neste monorepo, usando o plugin Nx local em `tools/serverless` (projeto `nx-serverless`). Os serviços de referência são o `apps/backend/backoffice-bff` (Go) e o `apps/backend/access` (Java); para TypeScript, que ainda não tem serviço, a referência é o que o generator `service-ts` gera.
+Como criar, testar e implantar um serviço com o **Serverless Framework v4** neste monorepo, usando o plugin Nx local em `tools/serverless` (projeto `nx-serverless`). Os serviços de referência são o `apps/backend/backoffice-bff` (Go) e o `apps/backend/access` (Java). Serviço de backend é escrito em Java com Quarkus ou em Go; TypeScript fica só no painel e no e2e dele ([ADR 0027](../adr/0027-linguagens-do-backend-de-processos.md)).
 
 > **Estado atual.** O plugin, os generators e os serviços existem e o deploy no **Floci** é o caminho suportado. O deploy na **AWS** (stages `dev`, `homolog` e `prod`) está no roadmap: as configurations existem, mas ainda não há conta nem pipeline de deploy no repositório, e o Terraform só existe para o ambiente local ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)). Veja o [ADR 0004](../adr/0004-serverless-e-terraform.md).
 
@@ -11,13 +11,13 @@ O plugin é registrado no `nx.json` por caminho (`"plugin": "./tools/serverless"
 ```yaml
 custom:
   nxServerless:
-    language: typescript # go ou java
+    language: go # ou java
     type: http # http, sqs ou scheduled (em Java, só http)
 ```
 
-A linguagem vem de `custom.nxServerless.language` (`typescript`, `go` ou `java`); sem ela, o plugin olha para o que existe na pasta: `tsconfig.json` indica TypeScript, `go.mod` indica Go e um `build.gradle(.kts)` com o plugin `io.quarkus` indica Java. Se a inferência for ambígua ou não achar nada, ela falha com uma mensagem pedindo a declaração.
+A linguagem vem de `custom.nxServerless.language` (`go` ou `java`); sem ela, o plugin olha para o que existe na pasta: `go.mod` indica Go e um `build.gradle(.kts)` com o plugin `io.quarkus` indica Java. O plugin não infere nem valida serviço em TypeScript. Se a inferência for ambígua ou não achar nada, ela falha com uma mensagem pedindo a declaração.
 
-As três linguagens seguem o mesmo fluxo deste guia. O que só vale para **Java (Quarkus com Gradle)**, como os dois projetos Gradle, o build nativo e o adapter de runtime, está na seção [Serviço Java (Quarkus)](#serviço-java-quarkus) e no [`tools/serverless/README.md`](../../tools/serverless/README.md).
+As duas linguagens seguem o mesmo fluxo deste guia. O que só vale para **Java (Quarkus com Gradle)**, como os dois projetos Gradle, o build nativo e o adapter de runtime, está na seção [Serviço Java (Quarkus)](#serviço-java-quarkus) e no [`tools/serverless/README.md`](../../tools/serverless/README.md).
 
 Os targets chamam o CLI do `serverless` instalado na raiz **direto com `node`** (`node .../node_modules/serverless/run.js`), sem passar pelo `pnpm exec`, que roda o check de dependências do pnpm a cada comando. Isso deixa o `package` cerca de 5 vezes mais rápido (de 34,7 s ou 9,8 s para 6,7 s, segundo a medição do plugin). A opção `serverlessCommand` existe só como override, e sem o pacote instalado o comando cai para o `serverless` do PATH.
 
@@ -36,8 +36,6 @@ Os targets chamam o CLI do `serverless` instalado na raiz **direto com `node`** 
 | `test` (só Go) | `go test -race -cover ./...`.                                                                          | -                                 |
 
 O `build` de Go tem a própria `defaultConfiguration`: `nx deploy <serviço>` compila para a arquitetura da **sua máquina** (o Floci roda a Lambda em container local), e `nx deploy <serviço> -c prod` compila para a arquitetura do manifesto. Isso vale porque o Nx só repassa às dependências a configuration pedida na linha de comando, e por isso o `build` precisa ter o próprio padrão.
-
-Em TypeScript, `test`, `lint` e `typecheck` vêm dos plugins `@nx/vitest`, `@nx/eslint` e `@nx/js/typescript`, e não existe target `build`: o empacotamento é feito pelo Serverless Framework.
 
 Em Java, `test`, `spotlessCheck`, `spotlessApply`, `quarkusDev` e as demais tasks do Gradle vêm do `@nx/gradle`. O serviço são dois projetos do Nx, `<serviço>` e `<serviço>-core`, e só o primeiro tem os targets do plugin serverless.
 
@@ -62,18 +60,15 @@ A configuration **padrão é `floci`**: `pnpm nx deploy backoffice-bff` sem `-c`
 
 - Ambiente local no ar: `pnpm nx up infra-local` ([guia do Floci](../onboarding/local-aws-floci.md)).
 - **Serverless Framework v4** com login: `serverless login` ou a variável `SERVERLESS_ACCESS_KEY`. O `serverless` é dependência da raiz (os generators a adicionam ao `package.json`), e o plugin o chama direto, sem `npx`.
-- **TypeScript**: Node 24 (o runtime padrão da Lambda é `nodejs24.x`).
 - **Go**: toolchain Go instalada; o `go.mod` do `backoffice-bff` usa Go 1.26.
 - **Java (Quarkus)**: JDK 21 e o wrapper `./gradlew` da raiz (Gradle 9.7.0). O **build nativo** (stages `dev`, `homolog` e `prod`) exige também Docker, porque o Mandrel roda em container.
 
 ## Criar um serviço
 
-O plugin traz três generators, um por linguagem. Como o plugin é local, o gerador é chamado pelo caminho:
+O plugin traz dois generators, um por linguagem. Como o plugin é local, o gerador é chamado pelo caminho:
 
 ```bash
-pnpm nx g ./tools/serverless:service-ts my-service --type=http --dry-run
-pnpm nx g ./tools/serverless:service-ts my-service --type=http
-
+pnpm nx g ./tools/serverless:service-go my-service --type=sqs --dry-run
 pnpm nx g ./tools/serverless:service-go my-service --type=sqs
 
 pnpm nx g ./tools/serverless:service-java my-service
@@ -95,9 +90,9 @@ Rode primeiro com `--dry-run` para ver o que será criado. O serviço nasce em `
 | `--queue`           | `external`            | Só no tipo `sqs`: quem é dono da fila. `external` (padrão): o serviço só declara o gatilho e lê o ARN e a URL do SSM. `owned`: o `serverless.yml` cria a fila e a DLQ. |
 | `--queueParam`      | `<serviço>/queue`     | Só no tipo `sqs` com `--queue=external`: `<domínio>/<recurso>` do contrato SSM da fila. Ex.: `shared/sample-events-queue`.                                             |
 
-Só no `service-ts`: `--runtime` (padrão `nodejs24.x`). Só no `service-go`: `--goVersion` (padrão `1.26`), `--architecture` (`arm64` ou `amd64`, padrão `arm64`), `--modulePath` e `--skipGoModTidy`. Só no `service-java`: `--basePackage` (padrão `dev.playground`; o serviço fica em `<pacote base>.<nome sem hífens>`) e `--skipGradle`.
+Só no `service-go`: `--goVersion` (padrão `1.26`), `--architecture` (`arm64` ou `amd64`, padrão `arm64`), `--modulePath` e `--skipGoModTidy`. Só no `service-java`: `--basePackage` (padrão `dev.playground`; o serviço fica em `<pacote base>.<nome sem hífens>`) e `--skipGradle`.
 
-O gerador adiciona ao `package.json` da raiz as dependências do Serverless (`serverless`, `serverless-localstack` e, em TypeScript, `@types/aws-lambda`). Depois de gerar, rode:
+O gerador adiciona ao `package.json` da raiz as dependências do Serverless (`serverless` e `serverless-localstack`). Depois de gerar, rode:
 
 ```bash
 pnpm install
@@ -111,11 +106,10 @@ O `service-java` também inclui a aplicação e o núcleo no `settings.gradle` d
 
 Os templates separam o **núcleo** (o caso de uso) do **entrypoint** de runtime, para o mesmo código poder ir para Lambda e, depois, para container ([ADR 0008](../adr/0008-adapters-de-runtime.md)):
 
-| Linguagem      | Núcleo                                 | Entrypoint                                                                    |
-| -------------- | -------------------------------------- | ----------------------------------------------------------------------------- |
-| **TypeScript** | `src/core/`, sem tipos de `aws-lambda` | `src/entrypoints/lambda.ts`, handler fino para onde o `serverless.yml` aponta |
-| **Go**         | `internal/core/`                       | `cmd/<nome>/`, com `runtime.go` escolhendo o modo                             |
-| **Java**       | `core/`, projeto Gradle sem Quarkus    | `src/`, a aplicação Quarkus, com o recurso JAX-RS e o `UseCases`              |
+| Linguagem | Núcleo                              | Entrypoint                                                       |
+| --------- | ----------------------------------- | ---------------------------------------------------------------- |
+| **Go**    | `internal/core/`                    | `cmd/<nome>/`, com `runtime.go` escolhendo o modo                |
+| **Java**  | `core/`, projeto Gradle sem Quarkus | `src/`, a aplicação Quarkus, com o recurso JAX-RS e o `UseCases` |
 
 Em **Go**, o `runtime.go` escolhe o modo pela variável `AWS_LAMBDA_RUNTIME_API`:
 
@@ -123,8 +117,6 @@ Em **Go**, o `runtime.go` escolhe o modo pela variável `AWS_LAMBDA_RUNTIME_API`
 - **Ausente**: sobe um servidor `net/http` na porta `PORT` (padrão `8080`), com o endpoint `GET /health` (o mesmo contrato de todas as stacks) e encerramento limpo no `SIGTERM`: o servidor espera as requisições em andamento por até 10 s antes de sair e define `ReadTimeout`, `WriteTimeout` e `IdleTimeout` (este acima dos 60 s de ociosidade do ALB).
 
 No tipo `http`, o **mesmo router** atende os dois modos: na Lambda, pelo `aws-lambda-go-api-proxy`. O `serverless.yml` declara `custom.nxServerless.goPackage: cmd/<nome>`, que o `build` compila; sem a chave, o plugin usa o único `cmd/*/main.go` ou a raiz.
-
-Em **TypeScript**, um runtime novo (container, por exemplo) entra como outro arquivo em `src/entrypoints/`, reaproveitando o `src/core/`. Hoje só existe o entrypoint de Lambda.
 
 Em **Java**, o runtime é escolhido **no build**, com `-Pruntime=lambda` (padrão) ou `-Pruntime=container`, e o núcleo é um projeto Gradle à parte (`<serviço>-core`) em Java puro: o compilador barra qualquer import do Quarkus. Detalhes em [Adapter de runtime](#adapter-de-runtime-adr-0008).
 
@@ -147,16 +139,16 @@ Os targets de deploy para ECS, EKS e EC2 **ainda não existem**.
 Por exemplo:
 
 ```bash
-pnpm nx g ./tools/serverless:service-ts queue-consumer --type=sqs --queueParam=shared/sample-events-queue
+pnpm nx g ./tools/serverless:service-go queue-consumer --type=sqs --queueParam=shared/sample-events-queue
 ```
 
 A DLQ e o destino de falha **da própria função** seguem sendo do Serverless.
 
-Cada serviço vem com o núcleo, o entrypoint, testes (`*.spec.ts` em TypeScript, `*_test.go` em Go, `*Test.java` em Java), `README.md` e `.gitignore`. O generator de Go roda `go mod tidy` ao final, salvo com `--skipGoModTidy`; o de Java roda o Gradle, salvo com `--skipGradle`.
+Cada serviço vem com o núcleo, o entrypoint, testes (`*_test.go` em Go, `*Test.java` em Java), `README.md` e `.gitignore`. O generator de Go roda `go mod tidy` ao final, salvo com `--skipGoModTidy`; o de Java roda o Gradle, salvo com `--skipGradle`.
 
 ## Serviço Java (Quarkus)
 
-O `apps/backend/access` é a referência: Java 21 com Quarkus, HTTP acionado pelo API Gateway (HTTP API), com build **Gradle** a partir da **raiz** do repositório. O README do próprio serviço ([`apps/backend/access/README.md`](../../apps/backend/access/README.md)) é a fonte dos detalhes; abaixo fica o que muda em relação aos serviços TypeScript e Go.
+O `apps/backend/access` é a referência: Java 21 com Quarkus, HTTP acionado pelo API Gateway (HTTP API), com build **Gradle** a partir da **raiz** do repositório. O README do próprio serviço ([`apps/backend/access/README.md`](../../apps/backend/access/README.md)) é a fonte dos detalhes; abaixo fica o que muda em relação aos serviços Go.
 
 ### Build e projetos
 
@@ -205,7 +197,7 @@ O Quarkus, no Gradle, **não gera o JAR e o nativo na mesma execução**; por is
 
 ### Adapter de runtime (ADR 0008)
 
-Diferente do TypeScript e do Go, no Quarkus a escolha do runtime é feita **no build**, e não na partida pela variável `AWS_LAMBDA_RUNTIME_API`:
+Diferente do Go, no Quarkus a escolha do runtime é feita **no build**, e não na partida pela variável `AWS_LAMBDA_RUNTIME_API`:
 
 | `-Pruntime=`      | Extensão                     | Artefato                            |
 | ----------------- | ---------------------------- | ----------------------------------- |
@@ -270,7 +262,6 @@ Um nome que vira palavra reservada do Java no pacote (como `import` ou `new`) é
 
 ```bash
 pnpm nx test backoffice-bff                        # testes
-pnpm nx typecheck <serviço-ts>                     # tipos (TypeScript)
 pnpm nx build backoffice-bff                       # compila o binário (Go)
 pnpm nx build access                               # gera o zip JVM (Java)
 pnpm nx run-many -t test -p access access-core     # testes (Java)
@@ -336,9 +327,9 @@ Proteções do plugin:
 
 ## Logs
 
-- Formato mínimo comum a TypeScript, Go e Quarkus: `time`, `level` em minúsculas, `message` e `requestId`, quando houver. No Quarkus a chave é renomeada por `key-overrides`, mas o nível sai em maiúsculas e o id da invocação fica em `mdc.AWSRequestId`.
+- Formato mínimo comum a Go e Quarkus: `time`, `level` em minúsculas, `message` e `requestId`, quando houver. No Quarkus a chave é renomeada por `key-overrides`, mas o nível sai em maiúsculas e o id da invocação fica em `mdc.AWSRequestId`.
 - O `requestId` vem do logger: na Lambda é o id da invocação; no container (Go), o cabeçalho `X-Request-Id` ou um id gerado.
-- Os loggers de TypeScript e Go só emitem campos de uma lista de chaves seguras (`safeKeys`); o resto sai como `[redacted]`. Para logar um campo novo, inclua a chave na lista, com a certeza de que o valor não é segredo nem dado pessoal.
+- Os loggers de Go só emitem campos de uma lista de chaves seguras (`safeKeys`); o resto sai como `[redacted]`. Para logar um campo novo, inclua a chave na lista, com a certeza de que o valor não é segredo nem dado pessoal.
 - Os templates e os serviços declaram `provider.logRetentionInDays`: 7 dias por padrão e 30 em `prod` (`custom.logRetentionInDays`). Sem isso o grupo de logs da função nunca expira.
 
 ## Parâmetros SSM
@@ -383,19 +374,18 @@ Hoje o Terraform só existe para o ambiente local e publica no SSM do Floci o co
 
 O executor `validate` roda antes de `package`, `deploy` e `remove` e falha com a lista de problemas:
 
-| Regra                                                                                                                                                         | Vale para  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| O YAML é válido e declara `custom.nxServerless`.                                                                                                              | Todos      |
-| Não usa `extends` (o Serverless v4 não aceita).                                                                                                               | Todos      |
-| `provider.name` é `aws`; `service` existe e está em kebab-case.                                                                                               | Todos      |
-| `custom.nxServerless.language` bate com a linguagem inferida.                                                                                                 | Todos      |
-| O stage é um de `local`, `dev`, `homolog` ou `prod`, e é obrigatório em deploy, package e remove.                                                             | Todos      |
-| `remove` em `prod` é recusado.                                                                                                                                | Todos      |
-| O runtime começa com `nodejs`; existem `package.json` e `tsconfig.json`.                                                                                      | TypeScript |
-| O runtime é `provided.al2023`; existe `go.mod`; `.bin/bootstrap.zip` existe em deploy e package (dispensado só se todas as funções usam imagem de container). | Go         |
-| Há um `main.go` na raiz ou em `cmd/*/` (aviso, não erro).                                                                                                     | Go         |
-| `custom.nxServerless.goPackage`, quando declarado, aponta para um pacote com `main.go`.                                                                       | Go         |
-| O runtime é `java21` ou `provided.al2023` (resolvendo `${param:<nome>}` pelo stage); existe `build.gradle(.kts)`.                                             | Java       |
+| Regra                                                                                                                                                         | Vale para |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| O YAML é válido e declara `custom.nxServerless`.                                                                                                              | Todos     |
+| Não usa `extends` (o Serverless v4 não aceita).                                                                                                               | Todos     |
+| `provider.name` é `aws`; `service` existe e está em kebab-case.                                                                                               | Todos     |
+| `custom.nxServerless.language` bate com a linguagem inferida.                                                                                                 | Todos     |
+| O stage é um de `local`, `dev`, `homolog` ou `prod`, e é obrigatório em deploy, package e remove.                                                             | Todos     |
+| `remove` em `prod` é recusado.                                                                                                                                | Todos     |
+| O runtime é `provided.al2023`; existe `go.mod`; `.bin/bootstrap.zip` existe em deploy e package (dispensado só se todas as funções usam imagem de container). | Go        |
+| Há um `main.go` na raiz ou em `cmd/*/` (aviso, não erro).                                                                                                     | Go        |
+| `custom.nxServerless.goPackage`, quando declarado, aponta para um pacote com `main.go`.                                                                       | Go        |
+| O runtime é `java21` ou `provided.al2023` (resolvendo `${param:<nome>}` pelo stage); existe `build.gradle(.kts)`.                                             | Java      |
 
 ## Opções do plugin
 
@@ -416,14 +406,14 @@ Mais detalhes, inclusive dos executors `validate` e `go-build`, em [`tools/serve
 
 ## Problemas comuns
 
-| Sintoma                                         | Causa provável                                              | O que fazer                                                                                    |
-| ----------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| O Serverless pede login                         | A v4 exige autenticação.                                    | `serverless login`, ou `SERVERLESS_ACCESS_KEY` no ambiente.                                    |
-| `Não foi possível determinar a linguagem`       | A pasta tem `tsconfig.json` e `go.mod`, ou nenhum dos dois. | Declare `custom.nxServerless.language` no `serverless.yml`.                                    |
-| `Artefato .bin/bootstrap.zip não encontrado`    | O binário Go não foi compilado.                             | `pnpm nx build <serviço>` (o `pre-deploy` já depende dele).                                    |
-| `ECONNREFUSED` ou timeout para `localhost:4566` | O Floci não está no ar.                                     | `pnpm nx up infra-local` e `pnpm nx status infra-local`.                                       |
-| `Stage "x" não permitido`                       | `--stage` fora de `local`, `dev`, `homolog`, `prod`.        | Use `-c floci`, `-c dev`, `-c homolog` ou `-c prod`; não repasse `--stage` à mão.              |
-| `Remoção em "prod" bloqueada`                   | Proteção do plugin.                                         | Siga o runbook de descomissionamento.                                                          |
-| `Deploy em prod bloqueado pelo plugin`          | Deploy em `prod` fora do pipeline.                          | Rode pelo pipeline (`CI=true`) ou, em emergência, exporte `NX_SERVERLESS_ALLOW_PROD_DEPLOY=1`. |
-| Lambda Go falha ao iniciar no Floci             | Arquitetura do binário diferente da do host.                | Use a configuration `floci` no `build` (é o padrão ao fazer deploy local).                     |
-| O serviço não aparece no Nx                     | O `serverless.yml` não declara `custom.nxServerless`.       | Acrescente o bloco (os generators já o criam).                                                 |
+| Sintoma                                         | Causa provável                                                                  | O que fazer                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| O Serverless pede login                         | A v4 exige autenticação.                                                        | `serverless login`, ou `SERVERLESS_ACCESS_KEY` no ambiente.                                    |
+| `Não foi possível determinar a linguagem`       | A pasta tem `go.mod` e um `build.gradle(.kts)` com Quarkus, ou nenhum dos dois. | Declare `custom.nxServerless.language` no `serverless.yml`.                                    |
+| `Artefato .bin/bootstrap.zip não encontrado`    | O binário Go não foi compilado.                                                 | `pnpm nx build <serviço>` (o `pre-deploy` já depende dele).                                    |
+| `ECONNREFUSED` ou timeout para `localhost:4566` | O Floci não está no ar.                                                         | `pnpm nx up infra-local` e `pnpm nx status infra-local`.                                       |
+| `Stage "x" não permitido`                       | `--stage` fora de `local`, `dev`, `homolog`, `prod`.                            | Use `-c floci`, `-c dev`, `-c homolog` ou `-c prod`; não repasse `--stage` à mão.              |
+| `Remoção em "prod" bloqueada`                   | Proteção do plugin.                                                             | Siga o runbook de descomissionamento.                                                          |
+| `Deploy em prod bloqueado pelo plugin`          | Deploy em `prod` fora do pipeline.                                              | Rode pelo pipeline (`CI=true`) ou, em emergência, exporte `NX_SERVERLESS_ALLOW_PROD_DEPLOY=1`. |
+| Lambda Go falha ao iniciar no Floci             | Arquitetura do binário diferente da do host.                                    | Use a configuration `floci` no `build` (é o padrão ao fazer deploy local).                     |
+| O serviço não aparece no Nx                     | O `serverless.yml` não declara `custom.nxServerless`.                           | Acrescente o bloco (os generators já o criam).                                                 |

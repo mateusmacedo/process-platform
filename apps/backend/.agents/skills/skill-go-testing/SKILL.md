@@ -4,7 +4,7 @@ description: >-
   Testes de serviços Go em `apps/backend/*` com `go test`: tabelas e subtests, `httptest`, o mesmo teste no router e via
   `httpadapter` (Lambda), eventos `events.SQSEvent`, fakes das portas de `internal/core`, relógio com `synctest`, fuzz e
   benchmark curtos, cobertura e execução pelo Nx (`pnpm nx test <svc>`). Use ao escrever ou revisar arquivos `*_test.go`.
-  NÃO usar para Vitest (serviços TypeScript) nem para Playwright (`apps/frontend/backoffice-e2e`).
+  NÃO usar para testes Java (JUnit, rule `services-java`) nem para Playwright (`apps/frontend/backoffice-e2e`).
 ---
 
 # Testes em Go

@@ -1,7 +1,7 @@
 ---
 name: skill-clean-code
 description: >-
-  Código limpo no playground, só o que não é óbvio: nomes, funções pequenas, early return, `unknown` em vez de `any`, comentário apenas do porquê, acima da declaração e nunca dentro do corpo, com os marcadores `WHY:` e `NOTE:`, code smells e refatoração segura, em TypeScript (`apps/backend`, `apps/frontend/backoffice`, `tools/serverless`) e Go. Use ao refatorar, revisar legibilidade, escolher nomes ou decidir se um comentário deve existir. NÃO usar para as convenções de ferramenta e estrutura do repositório (use skill-code-standards) nem para estrutura de camadas (use skill-architecture-patterns).
+  Código limpo no playground, só o que não é óbvio: nomes, funções pequenas, early return, `unknown` em vez de `any`, comentário apenas do porquê, acima da declaração e nunca dentro do corpo, com os marcadores `WHY:` e `NOTE:`, code smells e refatoração segura, em TypeScript (`apps/frontend/backoffice`, `tools/serverless`) e Go. Use ao refatorar, revisar legibilidade, escolher nomes ou decidir se um comentário deve existir. NÃO usar para as convenções de ferramenta e estrutura do repositório (use skill-code-standards) nem para estrutura de camadas (use skill-architecture-patterns).
 ---
 
 # Clean code
@@ -34,7 +34,7 @@ Go, onde difere:
 
 ## Funções
 
-- **Uma coisa, um nível de abstração.** Se o corpo mistura validar, calcular e escrever, são três funções. O entrypoint do template HTTP do gerador `service-ts` é o modelo: traduz o evento, chama o núcleo, devolve a resposta.
+- **Uma coisa, um nível de abstração.** Se o corpo mistura validar, calcular e escrever, são três funções. O `HelloResource` do template do gerador `service-java` é o modelo: traduz a requisição, chama o caso de uso do núcleo e devolve a resposta.
 - **Guard clauses** em vez de aninhar:
 
 ```ts
@@ -55,7 +55,7 @@ const handleOrder = (order: Order | undefined) => {
 };
 ```
 
-- **Vários parâmetros, ou parâmetros do mesmo tipo em sequência, viram um objeto** com tipo nomeado, como o `HelloRequest` do template `service-ts`. Em Go, uma `struct` de entrada.
+- **Vários parâmetros, ou parâmetros do mesmo tipo em sequência, viram um objeto** com tipo nomeado, declarado acima da função (rule `typescript`). Em Go, uma `struct` de entrada.
 - **Sem parâmetro booleano que muda o comportamento**: `render(true)` não diz nada. Separe em duas funções ou use uma união de literais.
 - **Entrada imutável**: parâmetros e retorno `readonly` quando o dado não deve mudar (o backoffice faz isso em `Session` e `Crumb`).
 - Função pura sempre que der; efeito colateral fica na borda (entrypoint e adapters).

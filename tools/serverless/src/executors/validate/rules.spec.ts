@@ -37,7 +37,6 @@ type Case = {
   files?: Record<string, string>;
 };
 
-const TS_FILES = { 'package.json': '{}', 'tsconfig.json': '{}' };
 const GO_FILES = {
   'go.mod': 'module x\n',
   'main.go': 'package main\n',
@@ -45,29 +44,27 @@ const GO_FILES = {
 };
 
 function validate({
-  stack = 'typescript',
+  stack = 'go',
   operation = 'deploy',
   stage = 'local',
-  runtime = stack === 'typescript' ? 'nodejs24.x' : 'provided.al2023',
+  runtime = 'provided.al2023',
   raw,
   files,
 }: Case) {
-  const defaultFiles = stack === 'typescript' ? TS_FILES : GO_FILES;
   return validateServerlessProject({
     manifest:
       raw === undefined ? manifest(runtime) : parseServerlessManifest(raw),
     stack,
     operation,
     stage,
-    absProjectRoot: projectWith(files ?? defaultFiles),
+    absProjectRoot: projectWith(files ?? GO_FILES),
     projectRoot: 'apps/backend/my-service',
   });
 }
 
 describe('validateServerlessProject', () => {
-  it('aprova um serviço TypeScript e um Go válidos', () => {
+  it('aprova um serviço Go válido', () => {
     expect(validate({}).errors).toEqual([]);
-    expect(validate({ stack: 'go' }).errors).toEqual([]);
   });
 
   it.each(['local', 'dev', 'homolog', 'prod'])(
@@ -95,7 +92,7 @@ describe('validateServerlessProject', () => {
 
   it('exige custom.nxServerless, provider aws e nome em kebab-case', () => {
     const { errors } = validate({
-      raw: 'service: MyService\nprovider:\n  name: azure\n  runtime: nodejs24.x\n',
+      raw: 'service: MyService\nprovider:\n  name: azure\n  runtime: provided.al2023\n',
     });
     expect(errors).toEqual([
       'O manifesto precisa declarar "custom.nxServerless".',
@@ -110,25 +107,15 @@ describe('validateServerlessProject', () => {
 extends: ./base.yml
 custom:
   nxServerless:
-    language: go
+    language: java
 provider:
   name: aws
-  runtime: nodejs24.x
+  runtime: provided.al2023
 `,
     });
     expect(errors).toHaveLength(2);
     expect(errors[0]).toContain('"extends"');
-    expect(errors[1]).toContain('"go"');
-  });
-
-  it('exige runtime nodejs* e os arquivos do projeto TypeScript', () => {
-    expect(validate({ files: {} }).errors).toEqual([
-      'Falta package.json na raiz do projeto.',
-      'Falta tsconfig.json na raiz do projeto.',
-    ]);
-    expect(validate({ runtime: 'python3.12' }).errors).toEqual([
-      'O runtime TypeScript deve começar com "nodejs", recebido "python3.12".',
-    ]);
+    expect(errors[1]).toContain('"java"');
   });
 
   it('exige o bootstrap.zip para deploy e package de Go, mas não para remove', () => {
@@ -198,19 +185,19 @@ functions:
   });
 
   it('aceita tags do CloudFormation e recusa YAML inválido', () => {
-    expect(validate({ raw: TS_MANIFEST_WITH_TAGS }).errors).toEqual([]);
+    expect(validate({ raw: MANIFEST_WITH_TAGS }).errors).toEqual([]);
     expect(validate({ raw: 'service: [' }).errors).toEqual([
       'O serverless.yml não é um YAML válido.',
     ]);
   });
 });
 
-const TS_MANIFEST_WITH_TAGS = `service: s
+const MANIFEST_WITH_TAGS = `service: s
 custom:
   nxServerless: {}
 provider:
   name: aws
-  runtime: nodejs24.x
+  runtime: provided.al2023
 resources:
   Outputs:
     QueueArn:
@@ -309,7 +296,7 @@ ${provider}${extra}`;
   it('diz que o provider.name está indefinido quando ele falta', () => {
     expect(
       validate({
-        raw: rawWith({ provider: 'provider:\n  runtime: nodejs24.x\n' }),
+        raw: rawWith({ provider: 'provider:\n  runtime: provided.al2023\n' }),
       }).errors,
     ).toEqual(['provider.name deve ser "aws", recebido "indefinido".']);
   });
@@ -319,7 +306,7 @@ ${provider}${extra}`;
       validate({
         raw: rawWith({
           service: '',
-          provider: 'provider:\n  name: aws\n  runtime: nodejs24.x\n',
+          provider: 'provider:\n  name: aws\n  runtime: provided.al2023\n',
         }),
       }).errors,
     ).toEqual([
@@ -333,12 +320,9 @@ ${provider}${extra}`;
     );
   });
 
-  it('diz que o runtime está indefinido em TypeScript, Go e Java', () => {
+  it('diz que o runtime está indefinido em Go e Java', () => {
     const raw = rawWith({ provider: AWS_WITHOUT_RUNTIME });
 
-    expect(validate({ raw }).errors).toEqual([
-      'O runtime TypeScript deve começar com "nodejs", recebido "indefinido".',
-    ]);
     expect(
       validate({ stack: 'go', raw, operation: 'remove', files: {} }).errors,
     ).toEqual([

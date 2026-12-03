@@ -119,7 +119,7 @@
     },
     "groups": {
       "services-git-tag": {
-        "projects": ["tag:platform:serverless", "!tag:stack:ts"],
+        "projects": ["tag:platform:serverless"],
         "version": {
           "versionActions": "./tools/release/git-tag-version-actions.cjs"
         }

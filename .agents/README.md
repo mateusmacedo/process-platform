@@ -55,7 +55,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | ---------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/frontend`  | (nenhuma)                                                 | `skill-react-best-practices`, `skill-react-component-structure`                                                                                               |
 | `apps/frontend/backoffice` | `nextjs-16`                                     | (nenhuma)                                                                                                                                                     |
-| `apps/backend`   | `services-go`, `services-java`, `services-typescript`, `services-errors`, `services-bff` | `skill-go`, `skill-go-http-patterns`, `skill-go-db-patterns`, `skill-go-queue-patterns`, `skill-go-testing`, `skill-ddd`, `skill-error-handling`, `skill-nestjs-patterns` |
+| `apps/backend`   | `services-go`, `services-java`, `services-errors`, `services-bff` | `skill-go`, `skill-go-http-patterns`, `skill-go-db-patterns`, `skill-go-queue-patterns`, `skill-go-testing`, `skill-ddd`, `skill-error-handling` |
 
 Os demais escopos (`apps/frontend/backoffice-e2e`, `apps/frontend/backoffice-mock`, `apps/backend/access`, `tools/serverless`, `infra/local`, `infra/terraform`) têm só `AGENTS.md` e `CLAUDE.md`.
 
@@ -74,6 +74,6 @@ Os demais escopos (`apps/frontend/backoffice-e2e`, `apps/frontend/backoffice-moc
 - **Skill**: crie `<escopo>/.agents/skills/skill-<nome>/SKILL.md` (frontmatter só com `name` igual à pasta e `description` que diga o que cobre e quando usar) e o symlink `ln -s ../../.agents/skills/skill-<nome> <escopo>/.claude/skills/skill-<nome>`.
 - **Agente**: só na raiz, em `.agents/agents/`, com o prefixo do projeto ou do domínio quando for específico.
 - **Escopo novo**: `AGENTS.md` com o que é só dele, `CLAUDE.md` com `@AGENTS.md` e a linha no índice do `AGENTS.md` da raiz.
-- **Roadmap**: o que ainda não existe (NestJS, Terraform, `main-http` em TS) está rotulado como padrão a seguir. Ao implementar, atualize a rule ou a skill correspondente.
+- **Roadmap**: o que ainda não existe (o Terraform fora do ambiente local, o `contract:check`) está rotulado como padrão a seguir. Ao implementar, atualize a rule ou a skill correspondente.
 - `.agents/` e `.claude/` ficam fora do Biome em qualquer nível, porque o formatador de Markdown estraga o frontmatter.
 - Em Windows, o Git precisa de `core.symlinks=true` para materializar os symlinks.

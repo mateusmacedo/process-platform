@@ -1,7 +1,7 @@
 ---
 name: skill-code-standards
 description: >-
-  Como aplicar na prática os padrões de código do playground: onde o import leva sufixo `.js` e onde não, `type` x `interface`, testes Vitest ao lado do código, tags do Nx, estrutura de pastas de `apps/backend` (TS e Go) e de `apps/frontend/backoffice/src`, e o que o Biome faz. Use ao criar ou editar código e precisar do estilo certo do projeto em que está. NÃO repete o AGENTS.md (leia-o primeiro) nem trata de princípios de código limpo (use skill-clean-code).
+  Como aplicar na prática os padrões de código do playground: onde o import leva sufixo `.js` e onde não, `type` x `interface`, testes Vitest ao lado do código, tags do Nx, estrutura de pastas de `apps/backend` (Java e Go) e de `apps/frontend/backoffice/src`, e o que o Biome faz. Use ao criar ou editar código e precisar do estilo certo do projeto em que está. NÃO repete o AGENTS.md (leia-o primeiro) nem trata de princípios de código limpo (use skill-clean-code).
 ---
 
 # Padrões de código na prática
@@ -17,19 +17,19 @@ Regra de ouro quando houver divergência: **siga o arquivo e o projeto vizinhos*
 
 ## Estilo por projeto
 
-| Tema | Serviços TS (`apps/backend/*`) e `tools/serverless` | Backoffice (`apps/frontend/backoffice`) | Serviços Go |
-| ---- | ------------------------------------------------------- | ------------------------------ | ----------- |
-| Resolução de módulo | `nodenext`: import relativo **com** `.js` (`'./hello.js'`) | `bundler`: import relativo **sem** sufixo; alias `@/` para `src` | caminho de módulo do `go.mod` |
-| Declaração | `type` e arrow `const` nos serviços (`sayHello`); `function` em `tools/serverless` | `interface` para contratos e `function` para componentes e utilitários | funções e `struct` |
-| Import de tipo | `import type` (`verbatimModuleSyntax: true` nos `tsconfig.app.json`) | `import type` ou `type` inline | - |
+| Tema | `tools/serverless` | Backoffice (`apps/frontend/backoffice`) | Serviços Go |
+| ---- | ------------------ | ------------------------------ | ----------- |
+| Resolução de módulo | `nodenext`: import relativo **com** `.js` (`'./yaml.js'`) | `bundler`: import relativo **sem** sufixo; alias `@/` para `src` | caminho de módulo do `go.mod` |
+| Declaração | `type` e `function` | `interface` para contratos e `function` para componentes e utilitários | funções e `struct` |
+| Import de tipo | `import type` (`verbatimModuleSyntax: true` no `tsconfig.lib.json` e no `tsconfig.spec.json`) | `import type` ou `type` inline | - |
 | Teste | `*.spec.ts` ao lado; **importa** `describe`, `it` e `expect` de `vitest` | `*.spec.ts` ao lado; globals do Vitest, sem import | `_test.go` ao lado |
 | Ambiente de teste | `node` | `jsdom` | `go test -race -cover ./...` |
 
 Exemplos reais:
 
 ```ts
-// tools/serverless/src/generators/service-ts/files/http/src/entrypoints/lambda.ts__tmpl__ (nodenext: sufixo .js)
-import { sayHello } from '../core/hello.js';
+// tools/serverless/src/generators/service-go/generator.ts (nodenext: sufixo .js)
+import type { ServiceGoGeneratorSchema } from './schema.js';
 ```
 
 ```ts
@@ -37,12 +37,12 @@ import { sayHello } from '../core/hello.js';
 import { breadcrumbs } from './breadcrumbs';
 ```
 
-O gerador `service-ts` já traz o estilo de serviço. Não remova o `.js` de um serviço nem o acrescente no painel: o resolvedor de cada um é diferente.
+Não remova o `.js` do `tools/serverless` nem o acrescente no painel: o resolvedor de cada um é diferente. Serviço Java segue a rule `services-java` de `apps/backend` (Spotless, JUnit 5, núcleo em `core/`).
 
 ## Decisões que o AGENTS.md não fixa
 
-- **`type` ou `interface`**: não há regra. Em núcleo de serviço use `type`; no painel os contratos públicos usam `interface` (`Session`, `Crumb`). Não misture no mesmo arquivo sem motivo.
-- **`enum`**: não é proibido (o painel tem `enum AppStage`), mas código novo de serviço prefere **união de literais**, que não gera código em runtime e é o que o resto do repositório usa (`ServerlessStage`, `ServiceType`, `SessionStatus`).
+- **`type` ou `interface`**: não há regra. No `tools/serverless` o padrão é `type`; no painel os contratos públicos usam `interface` (`Session`, `Crumb`). Não misture no mesmo arquivo sem motivo.
+- **`enum`**: não é proibido (o painel tem `enum AppStage`), mas código novo prefere **união de literais**, que não gera código em runtime e é o que o resto do repositório usa (`ServerlessStage`, `ServiceType`, `SessionStatus`).
 - **Props de componente**: numa `interface <Componente>Props` com campos `readonly`, declarada acima do componente e recebida como `Readonly<...Props>`, como `EmptyStateProps` em `shared/ui/states.tsx`. A rule `typescript` proíbe o tipo de objeto escrito na assinatura.
 - **Configuração e ambiente**: o painel lê a configuração pública só por `src/core/config/app-config.ts`; um serviço lê o ambiente em **um** ponto do entrypoint (veja `skill-architecture-patterns`). **Nenhum segredo em `NEXT_PUBLIC_*`.**
 - **Idioma**: identificadores e nomes de arquivo em inglês. Comentário, descrição de teste, JSDoc e texto de interface em PT-BR, acessível (`aria-*`, papéis corretos).
@@ -51,16 +51,13 @@ O gerador `service-ts` já traz o estilo de serviço. Não remova o `.js` de um 
 ## Onde cada coisa fica
 
 ```text
-apps/backend/<svc>/            serviço TypeScript
-  serverless.yml                custom.nxServerless é obrigatório
-  package.json                  "type": "module"
-  tsconfig.json, tsconfig.app.json, tsconfig.spec.json
-  vitest.config.mts
-  src/core/                     núcleo puro, com *.spec.ts ao lado
-  src/entrypoints/lambda.ts     traduz evento e chama o núcleo
+apps/backend/<svc>/            serviço Java (Quarkus)
+  serverless.yml, build.gradle  custom.nxServerless é obrigatório
+  core/                         núcleo puro (projeto <svc>-core), com os testes em core/src/test/java
+  src/                          aplicação Quarkus: recursos JAX-RS, UseCases e adapters
 
 apps/backend/<svc>/            serviço Go
-  go.mod, serverless.yml
+  go.mod, serverless.yml        custom.nxServerless é obrigatório
   internal/core/                núcleo puro, com *_test.go ao lado
   cmd/<svc>/                    main.go, router.go, runtime.go
 
@@ -71,7 +68,7 @@ apps/frontend/backoffice/src/
   core/                         config e sessão
 ```
 
-Serviço novo nasce do generator (`pnpm nx g ./tools/serverless:service-ts <nome> --type=http|sqs|scheduled`, com `--dry-run` antes). Página nova no painel mexe em três lugares: `src/app/(painel)/<rota>`, `src/layout/nav.ts` e `src/layout/routes.ts`. Lib compartilhada nasce de gerador do Nx, em `packages/`, ligada por dependência de workspace do pnpm.
+Serviço novo nasce do generator (`pnpm nx g ./tools/serverless:service-java <nome>` ou `pnpm nx g ./tools/serverless:service-go <nome> --type=http|sqs|scheduled`, com `--dry-run` antes). Página nova no painel mexe em três lugares: `src/app/(painel)/<rota>`, `src/layout/nav.ts` e `src/layout/routes.ts`. Lib compartilhada nasce de gerador do Nx, em `packages/`, ligada por dependência de workspace do pnpm.
 
 ## Tags do Nx
 
@@ -79,7 +76,7 @@ Use as tags existentes antes de inventar outras:
 
 | Projeto | Tags |
 | ------- | ---- |
-| Serviço TypeScript | `type:app`, `stack:ts`, `platform:serverless` |
+| Serviço Java | `type:app`, `stack:java`, `platform:serverless` (o `<svc>-core`: `type:lib`, `stack:java`) |
 | Serviço Go | `type:app`, `stack:go`, `platform:serverless` |
 | `backoffice` | `scope:backoffice`, `type:app` |
 | `infra-local` | `scope:infra`, `type:tool` |
@@ -91,13 +88,12 @@ O generator aceita `--domain` (gera `scope:<domain>`) e `--tags` para as extras.
 
 - `pnpm format` formata e organiza os imports; `pnpm lint` roda o Biome e as fronteiras do Nx. O `biome.json` ignora `.agents`, `.claude` e pastas geradas.
 - `noImportCycles` é erro: um ciclo de import quebra o lint.
-- Decoradores (Nest, roadmap) pedem configuração própria no Biome: veja `skill-nestjs-patterns`.
 - Não existe Prettier nem `nx format`, e o ESLint só cuida de `@nx/enforce-module-boundaries` (ADR 0007).
 
 ## Testes
 
 - Descreva o **comportamento**, em PT-BR: `it('traduz o evento do HTTP API em resposta JSON', ...)`.
-- Núcleo: teste direto, sem mock de runtime (`hello.spec.ts`). Entrypoint: monte o evento mínimo e confira a tradução (`{ rawPath: '/<serviço>' } as APIGatewayProxyEventV2`, como o `lambda.spec.ts` do template `service-ts`).
+- Função pura: teste direto, sem mock de runtime (como os `*.spec.ts` de `tools/serverless/src/core`). Entrypoint de serviço: monte a requisição ou o evento mínimo e confira a tradução, em Go (`router_test.go` do template `service-go`) ou em Java (`HelloResourceTest` do template `service-java`).
 - **Vitest**, nunca Jest: `vi.fn`, `vi.spyOn`. Cobertura só quando pedida (`VITEST_COVERAGE=1` ou `--coverage`; o `pnpm check:full` já a liga).
 - Rode pelo Nx: `pnpm nx test <projeto>`, nunca o `vitest` direto.
 

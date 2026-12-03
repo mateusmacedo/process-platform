@@ -81,11 +81,6 @@ export function resolveJavaTargets(
       },
       'Compila pelo Gradle: JVM no Floci, nativo nos stages da AWS',
     ),
-    ...commonServerlessTargets(
-      factory,
-      ctx,
-      [buildTargetName],
-      [buildTargetName],
-    ),
+    ...commonServerlessTargets(factory, ctx),
   };
 }
