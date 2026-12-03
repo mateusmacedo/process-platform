@@ -65,4 +65,9 @@ Definição do mantenedor (02/12/2026): um ADR reflete a decisão **em vigor** e
 | [0026](./0026-apps-agrupados-em-backend-e-frontend.md)                       | Apps agrupados em backend e frontend                           | Aceito                                                      |
 | [0027](./0027-linguagens-do-backend-de-processos.md)                         | Linguagens do backend de processos                             | Aceito                                                      |
 | [0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)   | Retirada do motor e do localStorage do painel por etapas       | Aceito                                                      |
+| [0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)                  | Motor de execução: Temporal auto-hospedado                     | Aceito                                                      |
+| [0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md)              | Fronteira dos serviços de quadros e processos                  | Aceito                                                      |
+| [0031](./0031-contratos-entre-linguagens.md)                                 | Contratos entre linguagens                                     | Aceito                                                      |
+| [0032](./0032-outbox-eventos-e-idempotencia.md)                              | Outbox, eventos e idempotência                                 | Aceito                                                      |
+| [0033](./0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)        | Isolamento por workspace e autorização nos serviços            | Aceito                                                      |
 | [0034](./0034-lib-java-do-corpo-de-erro-http.md)                             | Lib Java do corpo de erro HTTP e gerador de lib Java           | Aceito                                                      |
