@@ -114,7 +114,7 @@ class ValueObjectsTest {
   void administratorRoleHoldsTheWholeCatalog() {
     Role administrator = Role.administrator(new RoleId("r-admin"));
 
-    assertEquals(Role.ADMINISTRATOR, administrator.name());
+    assertEquals(Role.ADMINISTRATOR_NAME, administrator.name());
     assertEquals(Permission.all(), administrator.permissions());
   }
 

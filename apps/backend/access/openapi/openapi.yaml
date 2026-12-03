@@ -413,7 +413,7 @@ paths:
           description: Not Authorized
       summary: Remove Member
       tags:
-      - Workspaces Resource
+      - Workspace Members Resource
       security:
       - SecurityScheme: []
     put:
@@ -471,7 +471,7 @@ paths:
           description: Not Authorized
       summary: Assign Member
       tags:
-      - Workspaces Resource
+      - Workspace Members Resource
       security:
       - SecurityScheme: []
   /workspaces/{id}/roles:
@@ -524,7 +524,7 @@ paths:
           description: Not Authorized
       summary: Create Role
       tags:
-      - Workspaces Resource
+      - Workspace Roles Resource
       security:
       - SecurityScheme: []
   /workspaces/{id}/roles/{roleId}:
@@ -583,7 +583,7 @@ paths:
           description: Not Authorized
       summary: Update Role
       tags:
-      - Workspaces Resource
+      - Workspace Roles Resource
       security:
       - SecurityScheme: []
 info:

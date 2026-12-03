@@ -13,7 +13,7 @@ import java.util.Set;
 public record Role(RoleId id, String name, Set<Permission> permissions,
     long version) {
 
-  public static final String ADMINISTRATOR = "Administrador";
+  public static final String ADMINISTRATOR_NAME = "Administrador";
 
   private static final long UNSAVED = 0;
 
@@ -34,7 +34,7 @@ public record Role(RoleId id, String name, Set<Permission> permissions,
   }
 
   public static Role administrator(RoleId id) {
-    return create(id, ADMINISTRATOR, Permission.all());
+    return create(id, ADMINISTRATOR_NAME, Permission.all());
   }
 
   public Role changedTo(String newName, Set<Permission> newPermissions) {

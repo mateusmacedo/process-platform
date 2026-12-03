@@ -85,7 +85,8 @@ authorized() {
 }
 
 send_json() {
-  authorized "$1" "$2" -H 'Content-Type: application/json' --data "$3"
+  local method="$1" path="$2" json="$3"
+  authorized "${method}" "${path}" -H 'Content-Type: application/json' --data "${json}"
 }
 
 # Segue o nextCursor de GET /workspaces até a última página e anota quantas

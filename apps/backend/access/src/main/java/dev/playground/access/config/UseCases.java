@@ -21,94 +21,91 @@ import dev.playground.access.core.access.domain.port.out.Roles;
 import dev.playground.access.core.access.domain.port.out.Workspaces;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import jakarta.inject.Singleton;
 import java.util.UUID;
 
 /**
  * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à
- * mão e entregues ao container. O escopo é {@code @Singleton}, e não
- * {@code @ApplicationScoped}, porque eles são classes finais e não podem ganhar
- * o client proxy que um escopo normal exige.
+ * mão e entregues ao container.
  */
 @ApplicationScoped
 public class UseCases {
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   IdentifyPerson identifyPerson(People people) {
     return new IdentifyPerson(people, () -> new PersonId(newId()));
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ResolveGrants resolveGrants(Workspaces workspaces, Roles roles,
       Memberships memberships) {
     return new ResolveGrants(workspaces, roles, memberships);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   CreateWorkspace createWorkspace(Workspaces workspaces) {
     return new CreateWorkspace(workspaces, () -> new WorkspaceId(newId()),
         () -> new RoleId(newId()));
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ListMyWorkspaces listMyWorkspaces(Workspaces workspaces, Roles roles,
       Memberships memberships) {
     return new ListMyWorkspaces(workspaces, roles, memberships);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ListWorkspaces listWorkspaces(Workspaces workspaces,
       ListMyWorkspaces listMyWorkspaces) {
     return new ListWorkspaces(workspaces, listMyWorkspaces);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ListJoinedWorkspaces listJoinedWorkspaces(Workspaces workspaces,
       ListMyWorkspaces listMyWorkspaces) {
     return new ListJoinedWorkspaces(workspaces, listMyWorkspaces);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ViewWorkspace viewWorkspace(ResolveGrants resolveGrants,
       Memberships memberships, People people) {
     return new ViewWorkspace(resolveGrants, memberships, people);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   SearchPeople searchPeople(ListMyWorkspaces listMyWorkspaces,
       People people) {
     return new SearchPeople(listMyWorkspaces, people);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   CreateRole createRole(ResolveGrants resolveGrants, Roles roles) {
     return new CreateRole(resolveGrants, roles, () -> new RoleId(newId()));
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   UpdateRole updateRole(ResolveGrants resolveGrants, Roles roles) {
     return new UpdateRole(resolveGrants, roles);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   AssignMember assignMember(ResolveGrants resolveGrants, People people,
       Memberships memberships) {
     return new AssignMember(resolveGrants, people, memberships);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   RemoveMember removeMember(ResolveGrants resolveGrants,
       Memberships memberships) {
     return new RemoveMember(resolveGrants, memberships);
