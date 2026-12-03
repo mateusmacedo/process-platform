@@ -7,7 +7,8 @@ export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_PAGER=""
 
 contract_value() {
-  aws ssm get-parameter --name "/playground/local/${AWS_REGION}/$1" --query Parameter.Value --output text
+  local path="$1"
+  aws ssm get-parameter --name "/playground/local/${AWS_REGION}/${path}" --query Parameter.Value --output text
 }
 
 oauth_base_url="$(contract_value platform/cognito-user-pool/oauth-base-url)"

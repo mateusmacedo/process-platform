@@ -534,7 +534,7 @@ func TestWithBackchannelMantemOClienteQuandoNaoHaOQueTrocar(t *testing.T) {
 	}
 	for name, config := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := withBackchannel(client, config); got != client {
+			if withBackchannel(client, config) != client {
 				t.Fatal("esperava o mesmo cliente")
 			}
 		})

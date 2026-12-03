@@ -62,7 +62,8 @@ wait_until_ready() {
 }
 
 form_field() {
-  grep -o -E "<input type=\"hidden\" name=\"$1\" value=\"[^\"]*\"" "${work_dir}/login.html" | sed -E 's/.*value="([^"]*)"/\1/'
+  local name="$1"
+  grep -o -E "<input type=\"hidden\" name=\"${name}\" value=\"[^\"]*\"" "${work_dir}/login.html" | sed -E 's/.*value="([^"]*)"/\1/'
 }
 
 sign_in_at_provider() {
