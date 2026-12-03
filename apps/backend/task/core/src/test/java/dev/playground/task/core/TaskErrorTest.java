@@ -1,0 +1,24 @@
+package dev.playground.task.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+
+class TaskErrorTest {
+
+  @Test
+  void carriesAStableCodeAndASafeMessage() {
+    TaskError error = TaskError.notFound("Não encontrado");
+
+    assertEquals(TaskError.Code.NOT_FOUND, error.code());
+    assertEquals("not_found", error.code().value());
+    assertEquals("Não encontrado", error.getMessage());
+  }
+
+  @Test
+  void namesEachCodeAsTheBoundaryExpects() {
+    assertEquals("invalid_input", TaskError.invalidInput("x").code().value());
+    assertEquals("forbidden", TaskError.forbidden("x").code().value());
+    assertEquals("conflict", TaskError.conflict("x").code().value());
+  }
+}

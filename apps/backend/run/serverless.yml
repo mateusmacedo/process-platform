@@ -1,0 +1,105 @@
+service: run
+
+frameworkVersion: '4'
+
+# WHY: o núcleo do Serverless v4 fala com CloudFormation e S3 pelo AWS SDK v2,
+# que ignora AWS_ENDPOINT_URL; o plugin redireciona essas chamadas ao Floci.
+plugins:
+  - serverless-localstack
+
+# WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
+# stages da AWS é o executável nativo, com cold start curto.
+# NOTE: `oidcUrl` é o endereço pelo qual o serviço alcança o provedor de
+# identidade. Dentro da Lambda do Floci, `localhost` é o próprio container, então
+# o stage local usa o nome que o DNS do Floci resolve; o emissor que os tokens
+# trazem em `iss` continua sendo o do SSM.
+# NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
+# serviço publica no SSM; no Floci, a API responde num caminho do endpoint local.
+params:
+  default:
+    lambdaRuntime: provided.al2023
+    oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    apiUrlPrefix: https://
+    apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
+  local:
+    lambdaRuntime: java21
+    oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    apiUrlPrefix: http://localhost:4566/_aws/execute-api/
+    apiUrlSuffix: /$default
+
+# WHY: sem `logRetentionInDays` o grupo de logs da função nunca expira e o
+# custo de armazenamento só cresce; prod guarda mais para investigação.
+custom:
+  localstack:
+    stages:
+      - local
+    host: http://localhost
+    edgePort: 4566
+    autostart: false
+  logRetentionInDays:
+    prod: 30
+  nxServerless:
+    language: java
+    type: http
+    gradleProject: run
+  ssm: /playground/${sls:stage}/${aws:region}
+
+# WHY: a arquitetura padrão é x86_64 porque o native-image não faz
+# cross-compile: o executável tem a arquitetura da máquina do build.
+# NOTE: os parâmetros dos contratos da plataforma (L1) não têm valor padrão: o
+# deploy falha se eles ainda não estiverem no SSM.
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: ${param:lambdaRuntime}
+  architecture: ${env:SLS_ARCH, 'x86_64'}
+  memorySize: 256
+  timeout: 29
+  logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
+  environment:
+    LOG_LEVEL: ${ssm:${self:custom.ssm}/run/config/log-level, 'info'}
+    RUN_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    RUN_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
+    RUN_OIDC_URL: ${param:oidcUrl}
+
+package:
+  individually: true
+
+# NOTE: o runtime provided.al2023 ignora o handler e executa o bootstrap.
+functions:
+  handler:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    events:
+      - httpApi:
+          path: /health
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs
+          method: get
+
+# WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
+# contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por
+# dentro do Floci.
+resources:
+  Resources:
+    ApiBaseUrlParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/run/api/base-url
+        Type: String
+        Value:
+          Fn::Join:
+            - ''
+            - - ${param:apiUrlPrefix}
+              - Ref: HttpApi
+              - ${param:apiUrlSuffix}
+    ApiIdParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/run/api/id
+        Type: String
+        Value:
+          Ref: HttpApi
