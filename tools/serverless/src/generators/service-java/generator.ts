@@ -12,6 +12,7 @@ import {
   SERVERLESS_LOCALSTACK_VERSION,
   SERVERLESS_VERSION,
 } from '../../shared/constants.js';
+import { biomeFormatTask } from '../shared/biome-format.js';
 import { gradleTasks } from '../shared/gradle-tasks.js';
 import { resolveJavaPackage } from '../shared/java-package.js';
 import {
@@ -78,9 +79,17 @@ export async function serviceJavaGenerator(
         invocations: serviceGradleInvocations(service.serviceName),
       });
 
+  const formatTask = options.skipFormat
+    ? undefined
+    : biomeFormatTask({
+        workspaceRoot: tree.root,
+        projectRoot: service.projectRoot,
+      });
+
   return async () => {
     await installTask?.();
     await gradleTask?.();
+    await formatTask?.();
   };
 }
 

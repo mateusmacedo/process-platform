@@ -2,3 +2,4 @@ build/
 bin/
 .quarkus/
 .serverless/
+openapi/openapi.json

@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseServerlessManifest } from '../../core/serverless-manifest.js';
 import { getObject, parseYamlObject } from '../../core/yaml.js';
+import { biomeFormatTask } from '../shared/biome-format.js';
 import { gradleTasks } from '../shared/gradle-tasks.js';
 import { serviceJavaGenerator } from './generator.js';
 import { serviceGradleInvocations } from './gradle-invocations.js';
@@ -32,6 +33,12 @@ vi.mock('@nx/devkit', async (importOriginal) => {
 // gerador as agenda e em que ordem elas rodam.
 vi.mock('../shared/gradle-tasks.js', () => ({
   gradleTasks: vi.fn(() => vi.fn()),
+}));
+
+// WHY: o Biome real tem spec próprio; aqui só importa quando o gerador agenda a
+// formatação e em que ordem ela roda.
+vi.mock('../shared/biome-format.js', () => ({
+  biomeFormatTask: vi.fn(() => vi.fn()),
 }));
 
 const SETTINGS = `rootProject.name = 'playground'
@@ -275,6 +282,31 @@ describe('serviceJavaGenerator: formatação e tarefas depois da geração', () 
     });
 
     expect(formatFiles).not.toHaveBeenCalled();
+    expect(biomeFormatTask).not.toHaveBeenCalled();
+  });
+
+  it('formata com o Biome a pasta do serviço depois da instalação e do Gradle', async () => {
+    const install = vi.fn();
+    const gradle = vi.fn();
+    const format = vi.fn();
+    vi.mocked(addDependenciesToPackageJson).mockReturnValueOnce(install);
+    vi.mocked(gradleTasks).mockReturnValueOnce(gradle);
+    vi.mocked(biomeFormatTask).mockReturnValueOnce(format);
+
+    const afterGenerate = await serviceJavaGenerator(tree, { name: 'a' });
+
+    expect(biomeFormatTask).toHaveBeenCalledWith({
+      workspaceRoot: tree.root,
+      projectRoot: 'apps/backend/a',
+    });
+    expect(format).not.toHaveBeenCalled();
+
+    await afterGenerate();
+
+    expect(format).toHaveBeenCalledOnce();
+    expect(gradle.mock.invocationCallOrder[0]).toBeLessThan(
+      format.mock.invocationCallOrder[0],
+    );
   });
 
   it('agenda o Gradle para o serviço e o roda depois da instalação', async () => {
