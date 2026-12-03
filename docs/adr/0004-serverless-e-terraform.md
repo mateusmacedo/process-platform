@@ -63,19 +63,21 @@ O `${terraform:outputs}` do Serverless foi **rejeitado**: ele não lê state loc
 
 ### 4. Estrutura e ordem de deploy
 
-**A criar** (nada disto existe ainda):
+**Existe hoje**, só para o ambiente local ([ADR 0011](./0011-estrutura-profissional-do-terraform.md)):
 
 ```text
 infra/terraform/modules/*
-infra/terraform/envs/<stage>/{platform,services,edge}
-apps/services/<svc>/serverless.yml
+infra/terraform/envs/local/{platform,data,services}
+apps/backend/<svc>/serverless.yml
 ```
+
+**A criar**: os `envs/<stage>` dos stages de nuvem e a camada `edge`.
 
 No `envs/local`, o provider do Terraform aponta para o Floci. A ordem de deploy é **plataforma, depois serviços (Serverless e o `services` do Terraform), depois edge**, e cada camada é um projeto Nx com `plan` e `apply` sem cache. O detalhamento das camadas e das fases está no [ADR 0009](./0009-camadas-e-ordem-de-implantacao.md).
 
 ### 5. O ambiente local segue o mesmo contrato
 
-No Floci ([ADR 0002](./0002-floci-ambiente-aws-local.md)), o `envs/local` do Terraform passa a criar a plataforma local. O bootstrap de `infra/local` fica só com o que o Terraform não fizer no emulador. **Hoje**, enquanto o Terraform não existe, o bootstrap publica os parâmetros SSM e cria os recursos iniciais.
+No Floci ([ADR 0002](./0002-floci-ambiente-aws-local.md)), o `envs/local` do Terraform cria a plataforma local, a tabela do `access` e os serviços de container, e publica o contrato deles no SSM. O bootstrap de `infra/local` fica só com o que o Terraform não faz no emulador: os seeds genéricos (bucket, fila com DLQ e parâmetros de exemplo), com os parâmetros SSM deles.
 
 ### 6. Rejeitado
 
@@ -86,7 +88,7 @@ No Floci ([ADR 0002](./0002-floci-ambiente-aws-local.md)), o `envs/local` do Ter
 ## Consequências
 
 - **Ganhos**: a pergunta de dono tem resposta derivável; `sls remove` não destrói dado; serviços testáveis localmente com o mesmo contrato da nuvem.
-- **Hoje**: o Terraform existe só para o ambiente local (`infra/terraform`: plataforma L1 e serviços de container L4, [ADR 0011](./0011-estrutura-profissional-do-terraform.md)). Fila, tabela e bucket compartilhados ainda vêm do seed do `infra/local`, e o deploy na AWS espera os gatilhos do ADR 0011.
+- **Hoje**: o Terraform existe só para o ambiente local (`infra/terraform`: plataforma L1, dados L2 com a tabela do `access` e serviços de container L4, [ADR 0011](./0011-estrutura-profissional-do-terraform.md)). Fila e bucket compartilhados ainda vêm do seed do `infra/local`, e o deploy na AWS espera os gatilhos do ADR 0011.
 - **Regra de trabalho**: serviço que precisa de um recurso de dono Terraform muda dois lugares no mesmo PR, o módulo (ou o seed local, para dado compartilhado que o Terraform local ainda não cria) e o `serverless.yml` que lê o parâmetro. O SSM é o que os une.
 - **Filas nos geradores**: o `--type=sqs` usa `--queue=external` por padrão. A fila e a redrive policy são do Terraform (ou, no Floci, do bootstrap), o serviço só declara o gatilho e lê o ARN e a URL do SSM, o deploy falha se o contrato não existir e o `remove` preserva a fila. `--queue=owned` cria a fila e a DLQ no `serverless.yml` e só serve para fila descartável de um único consumidor. `--queueParam=<domínio>/<recurso>` aponta o serviço para um contrato compartilhado, como `shared/sample-events-queue`.
 - **Custos**: o valor de um parâmetro pode divergir entre local e nuvem; o `contract:check` existe para pegar a divergência de **nome**.

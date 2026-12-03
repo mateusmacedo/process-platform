@@ -13,7 +13,7 @@ O repositório passou a exigir todas as notas do SonarQube Cloud em A, sem aceit
 
 Nota A em segurança exige zero vulnerabilidades. O [ADR 0011](./0011-estrutura-profissional-do-terraform.md) adia "alarmes e observabilidade" até haver serviço em produção, e o `README` do módulo `alb` adiava o HTTPS e os access logs até existirem usuários externos e conta AWS. Seguir os dois deixaria a nota de segurança abaixo de A.
 
-Um teste no Floci 2.4.0 confirmou que o emulador importa certificado no ACM e termina TLS de verdade no listener HTTPS (TLS 1.3, com o certificado importado), e que o HTTP na mesma porta é recusado.
+Um teste no Floci 2.4.0 confirmou que o emulador importa certificado no ACM e termina TLS de verdade no listener HTTPS (TLS 1.3, com o certificado importado), e que o HTTP na mesma porta é recusado. Na versão fixada, a 2.6.0, o smoke do ALB conferiu de novo o listener HTTPS com o certificado do ACM.
 
 ## Decisão
 

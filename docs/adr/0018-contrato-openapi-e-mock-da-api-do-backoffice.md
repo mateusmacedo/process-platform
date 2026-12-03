@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O painel `apps/backoffice` guardava tudo no `localStorage` e não fazia nenhuma chamada HTTP. O backend real fica para outra fase, porque será serverless, e o dono do projeto decidiu que isso não adia o frontend: a integração com a API, os estados de tela e o contrato entram agora, contra um servidor de mock em container.
+O painel `apps/frontend/backoffice` guardava tudo no `localStorage` e não fazia nenhuma chamada HTTP. O backend real fica para outra fase, porque será serverless, e o dono do projeto decidiu que isso não adia o frontend: a integração com a API, os estados de tela e o contrato entram agora, contra um servidor de mock em container.
 
 Restrições:
 
@@ -22,7 +22,7 @@ Os dois candidatos mais fortes a servidor de mock foram testados em container em
 
 ## Decisão
 
-**Contrato.** O contrato é o [`apps/backoffice-mock/openapi.yaml`](../../apps/backoffice-mock/openapi.yaml) (OpenAPI 3.1), **por documento inteiro**: o painel lê o documento, altera no navegador e grava o documento inteiro de volta.
+**Contrato.** O contrato é o [`apps/frontend/backoffice-mock/openapi.yaml`](../../apps/frontend/backoffice-mock/openapi.yaml) (OpenAPI 3.1), **por documento inteiro**: o painel lê o documento, altera no navegador e grava o documento inteiro de volta.
 
 - `BoardDocument` (`id`, `name`, `revision`, `schemaVersion`, `board`) em `/boards` e `/boards/{id}`, com `GET`, `POST`, `PUT` e `DELETE`.
 - `ProcessDefinitionDocument` (`id`, `revision`, `schemaVersion`, `definition`) em `/process-definitions` e `/process-definitions/{id}`, com `GET`, `POST` e `PUT`. Não há `DELETE`, porque o catálogo só arquiva.
@@ -30,7 +30,7 @@ Os dois candidatos mais fortes a servidor de mock foram testados em container em
 - Toda recusa vem em Problem Details (`application/problem+json`): 400, 404, 412, 422, 428, 500 e 503. O `POST` com `id` repetido responde 422, porque o conjunto de erros não tem 409.
 - Os schemas seguem os tipos do painel e são abertos: aceitam campo a mais e só anotam `format`. Para a divergência aparecer mesmo assim, os testes validam os dados iniciais e as amostras também contra uma cópia fechada do contrato.
 
-**Mock.** O servidor é o **Mockoon CLI 9.10.0** em container, no projeto Nx `backoffice-mock` ([`apps/backoffice-mock`](../../apps/backoffice-mock/README.md)), com a imagem fixada por tag e digest e a porta 4010 publicada só em `127.0.0.1`. Ele fica fora do `infra/local`: é só HTTP, e o Floci segue como o único ambiente AWS virtualizado.
+**Mock.** O servidor é o **Mockoon CLI 9.10.0** em container, no projeto Nx `backoffice-mock` ([`apps/frontend/backoffice-mock`](../../apps/frontend/backoffice-mock/README.md)), com a imagem fixada por tag e digest e a porta 4010 publicada só em `127.0.0.1`. Ele fica fora do `infra/local`: é só HTTP, e o Floci segue como o único ambiente AWS virtualizado.
 
 - O arquivo de ambiente do Mockoon é gerado a partir do contrato e dos dados iniciais; ninguém o edita à mão.
 - O mock valida o nível de cima do documento e exige a revisão gravada mais 1; sem isso, um cliente que não incrementa a revisão nunca receberia 412.
@@ -69,4 +69,4 @@ Alternativas descartadas:
   - o e2e passa a depender de Docker e roda com um worker só;
   - o formato do arquivo do Mockoon muda entre versões maiores, então trocar a imagem pede regerar o arquivo e rodar a fumaça.
 - **O que o backend real precisa garantir**: atribuir a revisão ele mesmo e compará-la com o `If-Match` na mesma gravação condicional; validar o corpo inteiro contra o contrato; autenticar, autorizar e restringir o CORS às origens do painel; responder em Problem Details também para rota inexistente e corpo grande demais; e devolver na lista de quadros pelo menos o resumo (`id`, `name` e `revision`).
-- **Gatilho de revisão**: a chegada do backend real (o mock sai, o contrato e os testes de conformidade ficam), conflito frequente ou documento grande demais (pede operações granulares), ou autenticação no painel.
+- **Gatilho de revisão**: conflito frequente ou documento grande demais (pede operações granulares). A chegada do backend real já tem caminho: a retirada por etapas do [ADR 0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md), em que o mock sai capacidade por capacidade, e o contrato e os testes de conformidade ficam enquanto alguma tela usar a API do painel.

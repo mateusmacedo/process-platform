@@ -5,15 +5,15 @@
 
 ## Contexto
 
-O `apps/backoffice` é o painel administrativo. Já existe um backoffice em Angular, usado como referência, que também usa o CoreUI. Queremos que o painel do Next.js tenha a mesma cara e a mesma estrutura de shell (menu lateral, cabeçalho com tema, breadcrumb, rodapé), para que as telas migrem entre os dois sem redesenho.
+O `apps/frontend/backoffice` é o painel administrativo. Já existe um backoffice em Angular, usado como referência, que também usa o CoreUI. Queremos que o painel do Next.js tenha a mesma cara e a mesma estrutura de shell (menu lateral, cabeçalho com tema, breadcrumb, rodapé), para que as telas migrem entre os dois sem redesenho.
 
 A linha 6 do CoreUI só existe, até aqui, como **PRO em alpha**, que exige licença comercial e ainda não é estável. A linha **5.x Free** é estável, tem pacote React (`@coreui/react`) e é a base do template gratuito.
 
 ## Decisão
 
-- Usar **CoreUI Free 5.x** (`@coreui/coreui`, `@coreui/react`, `@coreui/icons`, `@coreui/icons-react`) com `simplebar-react` para a rolagem do menu, em versões exatas no `apps/backoffice/package.json`.
+- Usar **CoreUI Free 5.x** (`@coreui/coreui`, `@coreui/react`, `@coreui/icons`, `@coreui/icons-react`) com `simplebar-react` para a rolagem do menu, em versões exatas no `apps/frontend/backoffice/package.json`.
 - **Espelhar o backoffice Angular de referência** no shell: o menu declarativo (`src/layout/nav.ts`), os títulos de breadcrumb (`src/layout/routes.ts`) e o tema claro, escuro e automático seguem o mesmo desenho.
-- Manter o shell em `src/layout`, a UI reutilizável em `src/shared/ui` (estados, toast e `ConfirmModal`) e a sessão provisória em `src/core/session`, atrás de um contrato (`Session`) que a futura integração de login preenche.
+- Manter o shell em `src/layout`, a UI reutilizável em `src/shared/ui` (estados, toast e `ConfirmModal`) e a sessão em `src/core/session`, atrás de um contrato (`Session`) que o login pelo `backoffice-bff` preenche ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md)).
 - Não usar nenhum componente PRO do CoreUI. Se uma tela precisar de um, vira decisão nova, com licença.
 
 ## Consequências

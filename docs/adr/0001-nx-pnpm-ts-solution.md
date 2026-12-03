@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O repositório é um monorepo poliglota em construção: apps web (Next.js hoje, Angular planejado), serviços serverless em TypeScript, Go e Java, e infraestrutura. Precisamos de um orquestrador de tarefas com cache e grafo de dependências, e de um jeito de uma lib TypeScript ser consumida por outros projetos sem gambiarras de caminho.
+O repositório é um monorepo poliglota em construção: apps web (Next.js hoje, Angular planejado), serviços serverless em Java e Go ([ADR 0027](./0027-linguagens-do-backend-de-processos.md)), e infraestrutura. Precisamos de um orquestrador de tarefas com cache e grafo de dependências, e de um jeito de uma lib TypeScript ser consumida por outros projetos sem gambiarras de caminho.
 
 O Nx 24 oferece dois jeitos de ligar projetos TypeScript:
 
@@ -14,8 +14,8 @@ O Nx 24 oferece dois jeitos de ligar projetos TypeScript:
 
 ## Decisão
 
-- **Nx 24.0.0**, conectado ao Nx Cloud (`nxCloudId` no `nx.json`), com plugins que **inferem** os targets (`@nx/next`, `@nx/eslint`, `@nx/vitest`, `@nx/playwright` e `@nx/js/typescript`).
-- **pnpm 11** com workspaces (`packages/*` e `apps/*` em `pnpm-workspace.yaml`). A versão exata fica em `packageManager` no `package.json`; o `pnpm/action-setup` do CI usa essa versão.
+- **Nx 24.0.0**, conectado ao Nx Cloud (`nxCloudId` no `nx.json`), com plugins que **inferem** os targets (`@nx/next`, `@nx/eslint`, `@nx/vitest`, `@nx/playwright`, `@nx/js/typescript`, `@nx/docker`, `@nx/gradle` e o plugin local `tools/serverless`).
+- **pnpm 11** com workspaces (`packages/*`, `apps/backend/*`, `apps/frontend/*` e `tools/*` em `pnpm-workspace.yaml`). A versão exata fica em `packageManager` no `package.json`; o `pnpm/action-setup` do CI usa essa versão.
 - **TypeScript 6.0 no setup TS solution**: `tsconfig.base.json` com `composite` e `customConditions: ["@org/source"]`; o `tsconfig.json` da raiz lista as `references`; cada projeto tem o próprio `tsconfig`. O `nx sync` mantém essas referências, e o CI roda `nx sync:check`.
 - **Node 24** como runtime de desenvolvimento e de CI.
 - Versões compartilhadas ficam no catálogo do pnpm (`catalog:` em `pnpm-workspace.yaml`), para atualizar `nx`, `@nx/*` e `typescript` em um lugar só.

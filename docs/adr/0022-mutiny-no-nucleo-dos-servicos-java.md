@@ -5,9 +5,9 @@
 
 ## Contexto
 
-O núcleo de um serviço Java é um projeto Gradle à parte (`<serviço>-core`), sem Quarkus no classpath, para o compilador barrar qualquer dependência do domínio no runtime ([ADR 0008](./0008-adapters-de-runtime.md)). Até aqui, o único núcleo Java era o do `example-quarkus`, síncrono e sem I/O, e a instrução do projeto dizia que `Uni` e `Multi` ficavam só na aplicação Quarkus.
+O núcleo de um serviço Java é um projeto Gradle à parte (`<serviço>-core`), sem Quarkus no classpath, para o compilador barrar qualquer dependência do domínio no runtime ([ADR 0008](./0008-adapters-de-runtime.md)). Até então, o único núcleo Java era o do serviço de exemplo do template (removido depois), síncrono e sem I/O, e a instrução do projeto dizia que `Uni` e `Multi` ficavam só na aplicação Quarkus.
 
-O serviço `access` ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md)) é o primeiro com portas que fazem I/O: ler e gravar pessoas no DynamoDB. As portas precisam de um tipo assíncrono. A primeira versão usou `CompletionStage`, do JDK, para manter o núcleo sem biblioteca nenhuma. Na prática, isso obrigava a aplicação a converter para `Uni` em cada fronteira e tirava do núcleo os operadores de composição, de falha e de retentativa que a programação reativa pede.
+O serviço `access` ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md)), hoje o único serviço Java, é o primeiro com portas que fazem I/O: ler e gravar pessoas no DynamoDB. As portas precisam de um tipo assíncrono. A primeira versão usou `CompletionStage`, do JDK, para manter o núcleo sem biblioteca nenhuma. Na prática, isso obrigava a aplicação a converter para `Uni` em cada fronteira e tirava do núcleo os operadores de composição, de falha e de retentativa que a programação reativa pede.
 
 O Mutiny (`io.smallrye.reactive:mutiny`) é uma biblioteca independente: não traz o Quarkus, o CDI nem o Vert.x.
 
