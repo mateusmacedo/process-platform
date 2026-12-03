@@ -23,6 +23,7 @@ Todos esses destinos rodam localmente no Floci ([ADR 0002](./0002-floci-ambiente
 | Go      | `aws-lambda-go-api-proxy`                               |
 
 - **Consumidores de fila** têm dois drivers: o handler de lote na Lambda e o worker de long-polling no container.
+- **No Quarkus, o handler de lote fica numa aplicação separada** do serviço (gatilhos de SQS e DynamoDB Streams), só com `quarkus-amazon-lambda` e sobre o mesmo `-core`, com o handler de cada função escolhido por `QUARKUS_LAMBDA_HANDLER`. Motivo: a `quarkus-amazon-lambda-http` recusa no build qualquer outra classe de handler no mesmo artefato ("Multiple handler classes"), sem propriedade que desligue a checagem (conferido no Quarkus 3.40.1.2, com execução no Floci 2.6.0, em 2026-12-03). O tipo do gerador `service-java` que cria essa aplicação nasce com o primeiro consumidor.
 
 ### Alternativas rejeitadas
 
