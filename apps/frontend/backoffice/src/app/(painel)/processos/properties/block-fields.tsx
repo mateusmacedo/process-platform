@@ -65,7 +65,7 @@ function RoleField({ node, lanes, update }: Readonly<FieldProps>) {
     return (
       <p className="small mb-3">
         <span className="fw-semibold">{label}:</span>{' '}
-        {role ? role : `escolha a raia da ${owner} abaixo`}
+        {role || `escolha a raia da ${owner} abaixo`}
       </p>
     );
   }

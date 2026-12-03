@@ -132,9 +132,9 @@ export function SimulationDialog({
               </ReactFlowProvider>
             </div>
             <div className="process-simulation__steps d-grid gap-2 align-content-start">
-              <p role="status" className="small fw-semibold mb-0">
+              <output className="d-block small fw-semibold">
                 {statusText(run)}
-              </p>
+              </output>
               {active.length > 0 ? (
                 <ul
                   className="list-unstyled d-grid gap-2 mb-0"

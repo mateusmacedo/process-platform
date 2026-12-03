@@ -33,7 +33,7 @@ export function useAccessLoad<T>(
   const reload = useCallback(() => {
     latest.current += 1;
     const reading = latest.current;
-    load().then((result) => {
+    void load().then((result) => {
       if (reading !== latest.current) {
         return;
       }

@@ -64,14 +64,14 @@ export interface UseBoardViewResult {
 /** Visão do quadro, uma preferência de tela como as colunas recolhidas: fica gravada à parte e não entra no desfazer. */
 export function useBoardView(storageKey?: string): UseBoardViewResult {
   const key = storageKey ? boardViewKey(storageKey) : undefined;
-  const [view, setViewState] = useState(DEFAULT_VIEW);
+  const [view, setView] = useState(DEFAULT_VIEW);
   const [loaded, setLoaded] = useState(!key);
 
   useEffect(() => {
     if (!key) {
       return;
     }
-    setViewState(parseView(readStorage(key)));
+    setView(parseView(readStorage(key)));
     setLoaded(true);
   }, [key]);
 
@@ -81,8 +81,9 @@ export function useBoardView(storageKey?: string): UseBoardViewResult {
     }
   }, [key, loaded, view]);
 
-  return {
-    view,
-    setView: (change) => setViewState((current) => ({ ...current, ...change })),
-  };
+  function changeView(change: Partial<BoardView>) {
+    setView((current) => ({ ...current, ...change }));
+  }
+
+  return { view, setView: changeView };
 }

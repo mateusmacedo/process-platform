@@ -1,5 +1,5 @@
 import { CButton, CFormTextarea } from '@coreui/react';
-import { type FormEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 import type { BoardCommands } from '../board-commands';
 import type { BoardCard } from '../model/board';
 import { MAX_COMMENT_LENGTH } from '../model/comments';
@@ -27,7 +27,7 @@ export function CommentsSection({
   const [draft, setDraft] = useState('');
   const comments = card.comments ?? [];
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (draft.trim()) {
       commands.addComment({ cardId: card.id, author, text: draft });

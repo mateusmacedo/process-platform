@@ -1,5 +1,5 @@
 import { CFormInput, CFormTextarea } from '@coreui/react';
-import { type FormEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 
 import type { ProcessCatalog } from '@/shared/process/catalog';
 import { nameRefusal } from '@/shared/process/catalog-names';
@@ -33,7 +33,7 @@ export function ProcessNameDialog({
   const refusal = nameRefusal({ catalog, name, definitionId });
   const showRefusal = refusal !== undefined && (touched || name !== '');
 
-  function save(event?: FormEvent<HTMLFormElement>) {
+  function save(event?: SubmitEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (refusal !== undefined) {
       setTouched(true);

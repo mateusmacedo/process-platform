@@ -85,6 +85,9 @@ export interface ProcessChangesParams {
 /**
  * O que mudou no processo do card, na ordem em que entra no histórico: processo removido, processo iniciado, cada
  * etapa resolvida (com o ramo, o desfecho ou a exceção), processo concluído e processo cancelado.
+ *
+ * NOTE: a execução nova já pode ter andado sozinha até o fim, quando o roteiro não tem etapa que espere alguém; por
+ * isso o início entra junto com o que o log dela já registra.
  */
 export function processChanges(
   params: ProcessChangesParams,
@@ -104,9 +107,10 @@ export function processChanges(
     changes.push({ at, kind: 'process-removed', name: before.name });
   }
   if (after) {
-    changes.push({ at, kind: 'process-started', name: after.name });
-    // NOTE: a execução nova já pode ter andado sozinha até o fim, quando o roteiro não tem etapa que espere alguém.
-    changes.push(...entriesOf({ run: after, events: after.log, at }));
+    changes.push(
+      { at, kind: 'process-started', name: after.name },
+      ...entriesOf({ run: after, events: after.log, at }),
+    );
   }
   return changes;
 }

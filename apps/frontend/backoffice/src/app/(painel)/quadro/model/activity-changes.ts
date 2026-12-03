@@ -186,8 +186,10 @@ export function changesOf(params: ChangesOfParams): readonly CardActivity[] {
   if (attachment) {
     changes.push(attachment);
   }
-  changes.push(...blockerChanges({ before, after, titles, at }));
-  changes.push(...relationChanges({ before, after, at }));
-  changes.push(...processChanges({ before, after, at }));
+  changes.push(
+    ...blockerChanges({ before, after, titles, at }),
+    ...relationChanges({ before, after, at }),
+    ...processChanges({ before, after, at }),
+  );
   return changes;
 }

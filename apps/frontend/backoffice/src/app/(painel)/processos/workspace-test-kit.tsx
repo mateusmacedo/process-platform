@@ -161,7 +161,7 @@ export function processSelect() {
 
 export function draftStatus() {
   return screen.getByText(/rascunho|Alterações|Salvando/i, {
-    selector: '[role="status"]',
+    selector: 'output',
   }).textContent;
 }
 

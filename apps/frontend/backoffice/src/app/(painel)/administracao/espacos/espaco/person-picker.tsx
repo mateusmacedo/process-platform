@@ -1,7 +1,7 @@
 'use client';
 
 import { CButton, CFormInput, CFormLabel, CSpinner } from '@coreui/react';
-import { type FormEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import { displayNameOf, type Person } from '@/shared/api/access-contract';
@@ -54,7 +54,7 @@ export function PersonPicker({
     });
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = text.trim();
     if (query === '' || busy) {

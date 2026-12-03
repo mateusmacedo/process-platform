@@ -15,6 +15,23 @@ export interface PublishControlsProps {
   readonly onShowVersions: () => void;
 }
 
+interface FeedbackMessageProps {
+  readonly feedback: PublishFeedback;
+}
+
+/** Resultado da publicação: a falha é um alerta; o sucesso, um aviso discreto. */
+function FeedbackMessage({ feedback }: Readonly<FeedbackMessageProps>) {
+  const className = `small text-${feedback.tone}-emphasis`;
+  if (feedback.tone === 'danger') {
+    return (
+      <span role="alert" className={className}>
+        {feedback.text}
+      </span>
+    );
+  }
+  return <output className={className}>{feedback.text}</output>;
+}
+
 /** "Publicar versão", com o motivo quando ela está desligada, e o acesso às versões já publicadas. */
 export function PublishControls({
   blocker,
@@ -27,14 +44,7 @@ export function PublishControls({
   const blockerId = useId();
   return (
     <>
-      {feedback === null ? null : (
-        <span
-          role={feedback.tone === 'danger' ? 'alert' : 'status'}
-          className={`small text-${feedback.tone}-emphasis`}
-        >
-          {feedback.text}
-        </span>
-      )}
+      {feedback === null ? null : <FeedbackMessage feedback={feedback} />}
       {blocker === null ? null : (
         <span id={blockerId} className="small text-body-secondary">
           {blocker}

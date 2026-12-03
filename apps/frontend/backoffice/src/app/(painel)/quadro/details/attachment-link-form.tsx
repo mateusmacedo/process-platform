@@ -1,5 +1,5 @@
 import { CButton, CFormInput } from '@coreui/react';
-import { type FormEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 
 import { isWebLink } from '../model/attachments';
 
@@ -23,7 +23,7 @@ export function AttachmentLinkForm({
   const addressValid = isWebLink(address);
   const addressTyped = address.trim() !== '';
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!addressValid) {
       return;

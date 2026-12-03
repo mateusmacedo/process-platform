@@ -94,7 +94,11 @@ interface TreeOfParams {
   readonly root: BoardCard;
 }
 
-/** O card escolhido e os descendentes, cada um seguido dos próprios filhos, que vêm na ordem da tela. */
+/**
+ * O card escolhido e os descendentes, cada um seguido dos próprios filhos, que vêm na ordem da tela.
+ *
+ * NOTE: a pilha tira o último primeiro; os filhos entram ao contrário para sair na ordem da tela.
+ */
 function treeOf(params: TreeOfParams): readonly BoardCard[] {
   const { board, root } = params;
   const cards = allCards(board.lanes);
@@ -110,8 +114,8 @@ function treeOf(params: TreeOfParams): readonly BoardCard[] {
     for (const child of children) {
       seen.add(child.id);
     }
-    // NOTE: a pilha tira o último primeiro; os filhos entram ao contrário para sair na ordem da tela.
-    pending.push(...children.reverse());
+    children.reverse();
+    pending.push(...children);
   }
   return tree;
 }

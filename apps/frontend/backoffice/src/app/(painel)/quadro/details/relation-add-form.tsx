@@ -1,5 +1,5 @@
 import { CButton, CFormSelect } from '@coreui/react';
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type SubmitEvent, useEffect, useId, useState } from 'react';
 import type { RelatedCard } from '../model/relation-mirror';
 import type { WorkspaceBoard } from '../model/workspace';
 import type { RelatedBoards } from '../store/related-boards';
@@ -47,7 +47,7 @@ export function RelationAddForm({
     }
     let current = true;
     setCards({ kind: 'loading' });
-    related.cards(boardId).then((read) => {
+    void related.cards(boardId).then((read) => {
       if (current) {
         setCards(
           read.ok
@@ -68,7 +68,7 @@ export function RelationAddForm({
       : [];
   const chosen = options.find((card) => card.id === cardId);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!board || !chosen) {
       return;

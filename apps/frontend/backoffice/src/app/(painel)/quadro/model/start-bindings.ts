@@ -1,5 +1,10 @@
 import { cleanGuards, sameGuards } from './binding-guards';
-import type { Board, BoardCard, BoardStartBinding } from './board';
+import {
+  type Board,
+  type BoardCard,
+  type BoardStartBinding,
+  laneOfCards,
+} from './board';
 import { cardTypesOf, DEFAULT_CARD_TYPE_NAME } from './card-types';
 import { nextId } from './ids';
 import { cleanMilestones, sameMilestones } from './milestones';
@@ -165,12 +170,7 @@ export function startBoundProcesses(params: StartBoundParams): Board {
   if (activeBindings(after).length === 0) {
     return after;
   }
-  const previousLane = new Map<string, string>();
-  for (const lane of before.lanes) {
-    for (const card of lane.cards) {
-      previousLane.set(card.id, lane.id);
-    }
-  }
+  const previousLane = laneOfCards(before);
   let board = after;
   for (const lane of after.lanes) {
     for (const card of lane.cards) {
@@ -204,8 +204,7 @@ function sameBinding(
   b: BoardStartBinding | undefined,
 ): boolean {
   return (
-    b !== undefined &&
-    a.id === b.id &&
+    a.id === b?.id &&
     bindingTrigger(a) === bindingTrigger(b) &&
     a.process.definitionId === b.process.definitionId &&
     a.process.version === b.process.version &&

@@ -1,5 +1,5 @@
 import { CFormInput, CFormSelect } from '@coreui/react';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
 
 import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
@@ -44,7 +44,7 @@ export function LaneLimitDialog({
   const strictId = useId();
   const limit = parseLimit(value);
 
-  function save(event?: FormEvent<HTMLFormElement>) {
+  function save(event?: SubmitEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (limit !== null) {
       onSave({ limit, strict: limit !== undefined && strict });

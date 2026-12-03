@@ -47,6 +47,12 @@ function pausedSince(at: string): string {
   return Number.isNaN(date.getTime()) ? '' : moment.format(date);
 }
 
+/** Aviso da pausa; `since` é a data e a hora em que ela começou, vazio quando o instante é ilegível. */
+function pauseNotice(since: string): string {
+  const pause = since ? `Processo pausado desde ${since}` : 'Processo pausado';
+  return `${pause}. As etapas não avançam até a retomada, e os prazos continuam correndo.`;
+}
+
 /**
  * Processo em andamento no card: qual é, quanto já andou, as etapas em que está parado, com o que cada uma pede e
  * aceita, o diagrama, a trilha do que já aconteceu, a pausa e o cancelamento. Pausado, as etapas aparecem só pelo
@@ -76,9 +82,9 @@ export function ProcessRunning({
         <ProcessVersionNotice run={run} catalogStore={catalogStore} />
       </div>
       {paused ? (
-        <div role="status" className="alert alert-warning small py-2 mb-0">
-          {`Processo pausado${since ? ` desde ${since}` : ''}. As etapas não avançam até a retomada, e os prazos continuam correndo.`}
-        </div>
+        <output className="d-block alert alert-warning small py-2 mb-0">
+          {pauseNotice(since)}
+        </output>
       ) : null}
       {paused && summary.steps.length > 0 ? (
         <ul className="small mb-0" aria-label="Etapas paradas na pausa">

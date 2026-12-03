@@ -16,7 +16,10 @@ import {
 import type { DataValue, RunData, StepValues } from './run-data';
 
 /** Etapas que podem seguir sozinhas pelas condições das saídas. */
-const RULE_KINDS: readonly StepKind[] = ['decision', 'inclusive-split'];
+const RULE_KINDS: ReadonlySet<StepKind> = new Set([
+  'decision',
+  'inclusive-split',
+]);
 
 /** Observação do motor na escolha que ele fez pelas condições. */
 const BY_RULE_TEXT = 'pela regra';
@@ -105,7 +108,7 @@ export function decideByRule(params: RuleStop): Flow | undefined {
   const { step } = place;
   const decides =
     step.automatic === true &&
-    RULE_KINDS.includes(step.kind) &&
+    RULE_KINDS.has(step.kind) &&
     flow.expressions !== undefined;
   if (!decides) {
     return undefined;

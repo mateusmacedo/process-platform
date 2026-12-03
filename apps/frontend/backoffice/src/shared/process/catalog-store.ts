@@ -69,18 +69,18 @@ const WRITE_REFUSED: CatalogFailed = {
 export function createBrowserCatalogStore(
   key: string = CATALOG_STORAGE_KEY,
 ): CatalogStore {
-  async function save(catalog: ProcessCatalog): Promise<CatalogSaveResult> {
+  function save(catalog: ProcessCatalog): Promise<CatalogSaveResult> {
     const text = serializeCatalog(catalog);
     try {
       window.localStorage.setItem(key, text);
     } catch {
       // WHY: cota cheia ou armazenamento bloqueado viram resultado, para a tela avisar e manter o que tem na memória.
-      return WRITE_REFUSED;
+      return Promise.resolve(WRITE_REFUSED);
     }
     // NOTE: o navegador só avisa as outras abas da gravação; este evento leva o mesmo aviso às telas desta aba, que
     // também leem o catálogo (o editor grava e o quadro lê).
     window.dispatchEvent(new StorageEvent('storage', { key, newValue: text }));
-    return { ok: true };
+    return Promise.resolve({ ok: true });
   }
 
   return {

@@ -189,8 +189,7 @@ function IssueBadge({ count }: Readonly<IssueBadgeProps>) {
   const look = badgeLook(count);
   const detail = total === 0 ? undefined : issueDetail(count);
   return (
-    <span
-      role="status"
+    <output
       className={`badge ms-auto d-inline-flex align-items-center gap-1 ${look.color}`}
       title={detail}
     >
@@ -199,7 +198,7 @@ function IssueBadge({ count }: Readonly<IssueBadgeProps>) {
       {detail === undefined ? null : (
         <span className="visually-hidden">{`: ${detail}`}</span>
       )}
-    </span>
+    </output>
   );
 }
 

@@ -232,7 +232,7 @@ export function readRunningCards(
       continue;
     }
     const run = parseRun(card.process);
-    if (run === undefined || run.status !== 'running') {
+    if (run?.status !== 'running') {
       continue;
     }
     const plan = plans.get(planKey(run));

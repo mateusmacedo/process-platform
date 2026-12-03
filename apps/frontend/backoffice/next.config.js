@@ -2,6 +2,20 @@
 const { join } = require('node:path');
 
 /**
+ * O endereço sem as barras do fim, para o destino do rewrite não sair com `//`.
+ *
+ * @param {string} url
+ * @returns {string}
+ */
+function withoutTrailingSlashes(url) {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') {
+    end -= 1;
+  }
+  return url.slice(0, end);
+}
+
+/**
  * WHY: o painel alcança o BFF pela própria origem, para o cookie de sessão ser de primeira parte e não haver CORS.
  * No ambiente local quem faz isso é este rewrite, com o endereço em `BFF_URL`; fora dele, a borda roteia `/auth/*`,
  * `/access/*` e `/panel-api/*` (a API do painel, que o BFF repassa com o token de quem está logado) para o BFF e a
@@ -10,7 +24,7 @@ const { join } = require('node:path');
  * @returns {import('next/dist/lib/load-custom-routes').Rewrite[]}
  */
 function bffRewrites() {
-  const bffUrl = process.env.BFF_URL?.replace(/\/+$/, '');
+  const bffUrl = withoutTrailingSlashes(process.env.BFF_URL ?? '');
   if (!bffUrl) {
     return [];
   }

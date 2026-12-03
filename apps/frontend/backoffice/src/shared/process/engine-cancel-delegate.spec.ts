@@ -125,9 +125,9 @@ describe('advance com delegate e undelegate', () => {
       action: { kind: 'delegate', tokenId, delegateId: 'card-9' },
     });
 
-    expect(tokenAt({ run: delegated, stepRef: 'a' }).delegateId).toBe(
-      undefined,
-    );
+    expect(
+      tokenAt({ run: delegated, stepRef: 'a' }).delegateId,
+    ).toBeUndefined();
     expect(tokenAt({ run: delegated, stepRef: 'b' }).delegateId).toBe('card-9');
   });
 

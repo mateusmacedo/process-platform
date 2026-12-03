@@ -24,7 +24,7 @@ export function ProcessConnectionLine({
   fromHandle,
   toNode,
   toHandle,
-}: ConnectionLineComponentProps) {
+}: Readonly<ConnectionLineComponentProps>) {
   const { explainConnection } = useCanvasActions();
   const [path] = getSmoothStepPath({
     sourceX: fromX,

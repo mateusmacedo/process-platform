@@ -19,8 +19,16 @@ export interface AttachmentFileInputProps {
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+        return;
+      }
+      reject(new Error(`FileReader returned no data URL for ${file.name}`));
+    };
+    reader.onerror = () => {
+      reject(new Error(`could not read ${file.name}`, { cause: reader.error }));
+    };
     reader.readAsDataURL(file);
   });
 }

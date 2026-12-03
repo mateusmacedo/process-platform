@@ -248,7 +248,7 @@ export function publishVersion(
     return NOT_FOUND;
   }
   const latest = latestVersion(current);
-  if (latest !== undefined && latest.documentText === documentText) {
+  if (latest?.documentText === documentText) {
     const message = `Não há alterações desde a versão ${latest.version}.`;
     return { ok: false, refusal: { code: 'nothing-to-publish', message } };
   }

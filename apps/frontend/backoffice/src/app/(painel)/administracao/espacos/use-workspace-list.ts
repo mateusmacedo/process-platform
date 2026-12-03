@@ -39,7 +39,7 @@ export function useWorkspaceList(api: AccessApi): WorkspaceListControl {
     const reading = latest.current;
     setBusy(true);
     setMoreFailure(null);
-    api.workspaces().then((result) => {
+    void api.workspaces().then((result) => {
       if (reading !== latest.current) {
         return;
       }
@@ -72,7 +72,7 @@ export function useWorkspaceList(api: AccessApi): WorkspaceListControl {
     const reading = latest.current;
     setBusy(true);
     setMoreFailure(null);
-    api.workspaces({ cursor }).then((result) => {
+    void api.workspaces({ cursor }).then((result) => {
       if (reading !== latest.current) {
         return;
       }

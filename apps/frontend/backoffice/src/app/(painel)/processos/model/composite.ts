@@ -150,8 +150,8 @@ export function attachException<N extends GraphNode>(
   params: AttachExceptionParams<N>,
 ): Graph<N, LabeledEdge> {
   const { graph, taskId, block } = params;
-  const task = graph.nodes.find((node) => node.id === taskId);
-  if (!task || kindOf(block) !== 'exception') {
+  const hasTask = graph.nodes.some((node) => node.id === taskId);
+  if (!hasTask || kindOf(block) !== 'exception') {
     return graph;
   }
   const siblings = graph.nodes.filter((node) => node.parentId === taskId);

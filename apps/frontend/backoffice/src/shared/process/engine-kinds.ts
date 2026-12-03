@@ -12,20 +12,20 @@ import type { RunToken } from './run';
 /** Como uma etapa acionável é resolvida: `complete` conclui e `choose` escolhe por onde seguir. */
 export type StepResolution = 'complete' | 'choose';
 
-const COMPLETE_KINDS: readonly StepKind[] = [
+const COMPLETE_KINDS: ReadonlySet<StepKind> = new Set([
   'task',
   'human-task',
   'automated-task',
   'send-message',
   'timer',
-];
+]);
 
-const CHOOSE_KINDS: readonly StepKind[] = [
+const CHOOSE_KINDS: ReadonlySet<StepKind> = new Set([
   'decision',
   'inclusive-split',
   'wait-event',
   'approval',
-];
+]);
 
 /**
  * Processo interno em que a execução consegue entrar: o do subprocesso, quando a etapa de início dele existe. Sem
@@ -42,10 +42,10 @@ export function innerPlanOf(step: PlanStep): ProcessPlan | undefined {
 
 /** Ação que resolve a etapa; `undefined` para a etapa que o motor atravessa sozinho ou em que a ficha só espera. */
 export function resolutionOf(step: PlanStep): StepResolution | undefined {
-  if (COMPLETE_KINDS.includes(step.kind)) {
+  if (COMPLETE_KINDS.has(step.kind)) {
     return 'complete';
   }
-  if (CHOOSE_KINDS.includes(step.kind)) {
+  if (CHOOSE_KINDS.has(step.kind)) {
     return 'choose';
   }
   if (step.kind === 'subprocess' && innerPlanOf(step) === undefined) {

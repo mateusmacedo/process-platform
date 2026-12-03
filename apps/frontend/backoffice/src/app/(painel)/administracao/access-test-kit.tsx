@@ -64,23 +64,27 @@ export function accessFailure(
 /** A administração de acesso com respostas prontas; cada teste troca o que precisa. */
 export function fakeAccessApi(overrides: Partial<AccessApi> = {}): AccessApi {
   return {
-    permissions: vi.fn(async () => succeeded(PERMISSION_CATALOG)),
-    searchPeople: vi.fn(async () => succeeded({ items: [], nextCursor: null })),
-    workspaces: vi.fn(async () =>
-      succeeded({ items: [LEGAL], nextCursor: null }),
+    permissions: vi.fn(() => Promise.resolve(succeeded(PERMISSION_CATALOG))),
+    searchPeople: vi.fn(() =>
+      Promise.resolve(succeeded({ items: [], nextCursor: null })),
     ),
-    createWorkspace: vi.fn(async (name: string) =>
-      succeeded({ id: 'w-new', name, permissions: [] }),
+    workspaces: vi.fn(() =>
+      Promise.resolve(succeeded({ items: [LEGAL], nextCursor: null })),
     ),
-    workspace: vi.fn(async () => succeeded(LEGAL_DETAILS)),
-    createRole: vi.fn(async ({ role }) => succeeded({ id: 'r-new', ...role })),
-    updateRole: vi.fn(async ({ roleId, role }) =>
-      succeeded({ id: roleId, ...role }),
+    createWorkspace: vi.fn((name: string) =>
+      Promise.resolve(succeeded({ id: 'w-new', name, permissions: [] })),
     ),
-    assignMember: vi.fn(async ({ personId, roles }) =>
-      succeeded({ personId, name: '', email: '', roles }),
+    workspace: vi.fn(() => Promise.resolve(succeeded(LEGAL_DETAILS))),
+    createRole: vi.fn(({ role }) =>
+      Promise.resolve(succeeded({ id: 'r-new', ...role })),
     ),
-    removeMember: vi.fn(async () => succeeded(undefined)),
+    updateRole: vi.fn(({ roleId, role }) =>
+      Promise.resolve(succeeded({ id: roleId, ...role })),
+    ),
+    assignMember: vi.fn(({ personId, roles }) =>
+      Promise.resolve(succeeded({ personId, name: '', email: '', roles })),
+    ),
+    removeMember: vi.fn(() => Promise.resolve(succeeded(undefined))),
     ...overrides,
   };
 }
