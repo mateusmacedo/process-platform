@@ -77,7 +77,7 @@ O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O Clou
 - `dev` para `homolog`: por **tag de release candidate**.
 - `homolog` para `prod`: por **tag de release**, com **aprovação** no environment do GitHub.
 - O artefato promovido é o **mesmo** (a imagem com a tag `sha-<commit>`, ou o zip). Por ambiente rodam só o `plan` e o `apply`.
-- No Floci a ordem é a mesma, com o target `local:provision`. Hoje ele encadeia `infra-local:up`, L1 (`infra-local-platform`), L3 (push das imagens), L4 (`infra-local-services`) e L6 (smoke); L2 e L5 entram quando existirem.
+- No Floci a ordem é a mesma, com o target `local:provision`. Hoje ele encadeia `infra-local:up`, L1 (`infra-local-platform`, com o smoke do Cognito), L2 (`infra-local-data`), L4 (`infra-local-services`) e L6 (smoke do ALB). L3, o push das imagens, entra pelo `dependsOn` do `apply` do `infra-local-services` quando um serviço for para container (hoje nenhum), e L5 entra quando existir.
 - **Gate entre fases**: cada fase checa os parâmetros SSM de que precisa e falha cedo, listando o que falta.
 
 ### Nx
@@ -90,6 +90,6 @@ O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O Clou
 ## Consequências
 
 - **Ganhos**: a ordem de criação e de destruição é uma tabela, e não conhecimento tácito; dependência só para camadas de número menor impede ciclos; o `local` ensaia a mesma ordem da produção.
-- **Hoje**: **parcialmente implementado.** Existe o Terraform local ([ADR 0011](./0011-estrutura-profissional-do-terraform.md)): `infra-local-platform` (L1) e `infra-local-services` (L4), o `local:provision` e o gate do contrato SSM no plan do `services`. Continuam alvo: L0, L2 e L5, os projetos `infra-<stage>-*` e o `contract:check`. O bucket de uploads e a fila `sample-events` seguem no seed do `infra/local`.
+- **Hoje**: **parcialmente implementado.** Existe o Terraform local ([ADR 0011](./0011-estrutura-profissional-do-terraform.md)): `infra-local-platform` (L1), `infra-local-data` (L2, com a tabela do `access`) e `infra-local-services` (L4), o `local:provision` e o gate do contrato SSM no plan do `services`. Continuam alvo: L0 e L5, os projetos `infra-<stage>-*` dos stages de nuvem e o `contract:check`. O bucket de uploads e a fila `sample-events` seguem no seed do `infra/local`.
 - **Custos**: o registro de faixas de prioridade do ALB e o catálogo de parâmetros SSM precisam de manutenção e de um dono.
 - **Gatilho de revisão**: um recurso que não caiba em nenhuma camada, ou uma dependência que exija apontar para uma camada de número maior.

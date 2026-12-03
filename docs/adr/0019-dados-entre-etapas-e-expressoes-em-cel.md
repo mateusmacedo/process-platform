@@ -9,7 +9,7 @@ Até aqui, nenhuma etapa de um processo lia o que outra produziu. Os valores pre
 
 O objetivo é o de uma ferramenta de fluxo como o Node-RED: o resultado de uma etapa vira entrada das seguintes. No Node-RED isso é feito por uma mensagem única e aberta (`msg`), que cada nó lê e altera. O modelo é simples, mas tem custos conhecidos: os nomes colidem na mesma mensagem, não há contrato entre os nós, e quem cria um objeto novo apaga o que veio antes. Os processos do painel têm etapas humanas, duram dias e precisam de trilha, o que pede um dado com dono e tipo.
 
-A linguagem das expressões precisa rodar no navegador hoje e no backend depois, que no repositório tem serviços em TypeScript, Go e Java. Ela não pode travar a tela nem ler nada além dos dados passados, porque quem escreve a expressão é a pessoa que desenha o processo.
+A linguagem das expressões precisa rodar no navegador hoje e no backend depois, que no repositório tem serviços em Java e Go ([ADR 0027](./0027-linguagens-do-backend-de-processos.md)). Ela não pode travar a tela nem ler nada além dos dados passados, porque quem escreve a expressão é a pessoa que desenha o processo.
 
 ## Decisão
 
@@ -51,7 +51,7 @@ Alternativas que ficaram de fora:
   - A biblioteca soma cerca de 69 KB compactados ao bundle (medido com o esbuild) e ainda está na versão 0.x. Ela fica isolada no adaptador.
   - O navegador não confere tipos antes de calcular: tipo que não combina aparece quando a expressão roda. A conferência de tipos fica para o backend.
   - `has(etapas.x.dado)` devolve falso para valor nulo nessa biblioteca, diferente da especificação. Como campo vazio fica ausente, o caso não ocorre.
-  - A paridade com Go e Java não foi testada: ainda não existe backend. Quando existir, um conjunto de expressões com entrada e resultado esperado precisa rodar nas três linguagens.
+  - A paridade com Go e Java não foi testada: ainda não existe backend que avalie expressões. Quando existir, um conjunto de expressões com entrada e resultado esperado precisa rodar nas três linguagens.
   - Renomear um bloco ou campo sem chave escrita muda a chave sugerida. O editor aponta a expressão que ficou sem o dado; escolher o dado no construtor ou copiá-lo de "Dados disponíveis" grava a chave e evita isso.
   - O formato mudou: o roteiro leva as chaves, e a execução leva `data`. Execução e roteiro antigos continuam lidos, sem dados.
 - **Gatilho de revisão**: o primeiro backend que avaliar expressões, uma divergência entre as implementações que o dialeto não cubra, ou a necessidade de listas e datas com fuso nas expressões.

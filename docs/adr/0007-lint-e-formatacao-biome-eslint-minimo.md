@@ -32,14 +32,14 @@ Adotar um modelo **híbrido**, com o Biome como ferramenta principal e o ESLint 
 
 ### Comandos
 
-| Para quê                     | Comando                                                           |
-| ---------------------------- | ----------------------------------------------------------------- |
-| Corrigir formatação e lint   | `pnpm format` (`biome check --write .`)                           |
-| Verificar (CI)               | `pnpm format:check` (`biome ci .`)                                |
-| Biome e fronteiras do Nx     | `pnpm lint` (`biome lint .` e `nx run-many -t lint`)              |
-| Só as fronteiras, no afetado | `pnpm nx affected -t lint`                                        |
-| `pre-commit`                 | `biome check --write --staged --no-errors-on-unmatched`           |
-| Job Format do CI, em PR      | `biome ci --changed --since=origin/main --no-errors-on-unmatched` |
+| Para quê                     | Comando                                                                                      |
+| ---------------------------- | -------------------------------------------------------------------------------------------- |
+| Corrigir formatação e lint   | `pnpm format` (`biome check --write .`)                                                      |
+| Verificar (CI)               | `pnpm format:check` (`biome ci .`)                                                           |
+| Biome e fronteiras do Nx     | `pnpm lint` (`node tools/ai/check-instructions.mjs`, `biome lint .` e `nx run-many -t lint`) |
+| Só as fronteiras, no afetado | `pnpm nx affected -t lint`                                                                   |
+| `pre-commit`                 | `biome check --write --staged --no-errors-on-unmatched`                                      |
+| Job Format do CI, em PR      | `biome ci --changed --since=origin/main --no-errors-on-unmatched`                            |
 
 ## Por que assim
 

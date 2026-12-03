@@ -13,11 +13,11 @@ Nada disso era exercitado: código que não roda contra nada apodrece. O custo e
 
 **O que existe** é só o ambiente local, no Floci:
 
-- 8 módulos: `network`, `ecr`, `alb`, `service-route`, `service-ec2`, `service-ecs`, `service-eks` e `ssm-contract`, na configuração que a PoC validou (HTTP, subnets públicas, sem NAT).
-- 2 envs que chamam os módulos direto: `envs/local/platform` (L1, `infra-local-platform`) e `envs/local/services` (L4, `infra-local-services`). O `services` lê a plataforma só pelo SSM canônico ([ADR 0004](./0004-serverless-e-terraform.md)).
+- 10 módulos: `network`, `ecr`, `alb`, `cognito`, `dynamodb-table`, `service-route`, `service-ec2`, `service-ecs`, `service-eks` e `ssm-contract`. A rede é a que a PoC validou (subnets públicas, sem NAT); o ALB tem listener HTTPS e access logs ([ADR 0014](./0014-meta-de-seguranca-a-antecipa-https-e-logs-do-alb.md)), e o Cognito veio com a identidade ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md)).
+- 3 envs que chamam os módulos direto: `envs/local/platform` (L1, `infra-local-platform`), `envs/local/data` (L2, `infra-local-data`, hoje com a tabela do `access`) e `envs/local/services` (L4, `infra-local-services`). O `services` lê a plataforma só pelo SSM canônico ([ADR 0004](./0004-serverless-e-terraform.md)).
 - Backend local: o state é um arquivo ao lado do env, e o Floci é descartável.
-- `project.json` explícito, com `fmt`, `validate` e `lint` (tflint) em cache e `plan`, `apply` e `destroy` sem cache. Todo comando roda com `TF_DATA_DIR=tmp/terraform/<projeto>`, fora da árvore versionada.
-- O `infra-local:local:provision` encadeia Floci, plataforma, push das imagens, serviços e smoke.
+- `project.json` explícito, com `fmt`, `validate`, `lint` (tflint) e `test` (`terraform test`) em cache e `plan`, `apply` e `destroy` sem cache. Todo comando roda com `TF_DATA_DIR=tmp/terraform/<projeto>`, fora da árvore versionada.
+- O `infra-local:local:provision` encadeia Floci, plataforma (com o smoke do Cognito), dados, serviços e o smoke do ALB. O push das imagens entra pelo `dependsOn` do `apply` dos serviços quando um serviço for para container; hoje nenhum vai.
 
 **Por que não há** `stacks`, ambientes nem organização:
 
@@ -31,7 +31,7 @@ Nada disso era exercitado: código que não roda contra nada apodrece. O custo e
 | --------------------- | ------------------------------------------------------- |
 | Existir uma conta AWS | `envs/dev` e bootstrap do state (S3 com `use_lockfile`) |
 | 2 ou mais ambientes   | `stacks` ou plugin Nx de inferência                     |
-| Dado real             | Camada L2 com backup                                    |
+| Dado real             | Backup na camada L2                                     |
 | Usuários externos     | CloudFront e WAF                                        |
 | Mais de uma conta     | Organizations e SCPs                                    |
 | Serviço em produção   | Alarmes e observabilidade                               |
@@ -41,10 +41,10 @@ O material enterprise removido (módulos, stacks, ambientes, políticas do check
 Alternativas descartadas:
 
 - **Manter a estrutura completa sem aplicar**: o custo de manutenção continua, e nada prova que ela funciona.
-- **Plugin Nx que infere os projetos**: para 2 projetos, `project.json` explícito é mais simples de ler e de depurar. Volta com o gatilho de 2 ou mais ambientes.
+- **Plugin Nx que infere os projetos**: para 3 projetos, `project.json` explícito é mais simples de ler e de depurar. Volta com o gatilho de 2 ou mais ambientes.
 
 ## Consequências
 
-- **Ganhos**: 8 módulos e 2 envs que sobem de ponta a ponta no Floci com um comando; o que existe é exercitado a cada `local:provision`; quem chega lê o Terraform inteiro em minutos.
-- **Custos e riscos**: o primeiro ambiente na AWS exige escrever o bootstrap do state, o env e o que a configuração local não cobre (subnets privadas e NAT, HTTPS, deletion protection). No Floci, IAM não é aplicado e security groups não filtram tráfego, então uma permissão ou regra faltando só aparece na AWS.
+- **Ganhos**: 10 módulos e 3 envs que sobem de ponta a ponta no Floci com um comando; o que existe é exercitado a cada `local:provision`; quem chega lê o Terraform inteiro em minutos.
+- **Custos e riscos**: o primeiro ambiente na AWS exige escrever o bootstrap do state, o env e o que a configuração local não cobre (subnets privadas e NAT, certificado do ACM com validação por DNS, deletion protection ligada). No Floci, IAM não é aplicado e security groups não filtram tráfego, então uma permissão ou regra faltando só aparece na AWS.
 - **Gatilho de revisão**: qualquer linha da tabela de gatilhos.

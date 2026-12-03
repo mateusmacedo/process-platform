@@ -9,7 +9,7 @@ O backoffice ganha um editor visual de processos (`/processos`): blocos (Início
 
 ## Decisão
 
-- Usar o **React Flow** (`@xyflow/react`, licença MIT) na versão **13.0.2**, pelo catálogo do pnpm, só no editor de processos (`apps/backoffice/src/app/(painel)/processos`).
+- Usar o **React Flow** (`@xyflow/react`, licença MIT) na versão **13.0.2**, pelo catálogo do pnpm, só no editor de processos (`apps/frontend/backoffice/src/app/(painel)/processos`).
 - As regras do processo (o que pode conectar, validação, histórico, ramos e duplicação) ficam em funções puras em `processos/model`, sem importar o React Flow. A biblioteca desenha e emite eventos; trocar a camada visual não reescreve as regras.
 - Desfazer e refazer são nossos, por instantâneos do grafo, porque o React Flow não traz o recurso pronto (o exemplo oficial é do plano pago).
 - O selo "React Flow" fica visível no canvas. A licença MIT permite tirá-lo, mas a documentação do React Flow associa a remoção à assinatura do plano Pro.

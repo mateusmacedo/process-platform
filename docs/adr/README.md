@@ -7,7 +7,15 @@ Cada ADR registra **uma** decisão que o time precisa entender daqui a seis mese
 - Quatro dígitos, em sequência: `0001`, `0002`, `0003`…
 - Arquivo `NNNN-slug-em-kebab-case.md`, por exemplo `0007-observabilidade.md`.
 - O número é do ADR para sempre. **Nunca reutilize nem renumere**: se duas branches criarem o mesmo número, quem fizer o merge depois pega o próximo livre antes de abrir o PR.
-- Para mudar uma decisão, abra um ADR novo e marque o antigo como `Substituído por 00NN`. O texto do antigo não é reescrito, só ganha a nota de status.
+- Para trocar uma decisão por outra, abra um ADR novo e marque o antigo como `Substituído por 00NN`.
+
+## ADR descreve o que está em vigor
+
+Definição do mantenedor (02/12/2026): um ADR reflete a decisão **em vigor** e o estado atual do repositório, e não um registro histórico.
+
+- Quando a decisão evolui, ou quando o repositório muda algo que o ADR cita (caminho, nome de projeto, versão, serviço, ferramenta), o texto do ADR é atualizado **na mesma entrega**. O histórico fica no git.
+- O campo `Data` continua sendo a data em que a decisão foi tomada.
+- Decisão que deixou de valer por inteiro não é reescrita para parecer atual: ela ganha o status `Substituído por 00NN` (ou `Rejeitado`), apontando o ADR que vale.
 
 ## Status possíveis
 
@@ -55,3 +63,5 @@ Cada ADR registra **uma** decisão que o time precisa entender daqui a seis mese
 | [0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md)           | Consulta entre serviços e operações por mensagem               | Aceito                                                      |
 | [0025](./0025-serverless-como-guardrail-e-excecoes-por-ganho-demonstrado.md) | Serverless como guardrail e exceções por ganho demonstrado     | Aceito                                                      |
 | [0026](./0026-apps-agrupados-em-backend-e-frontend.md)                       | Apps agrupados em backend e frontend                           | Aceito                                                      |
+| [0027](./0027-linguagens-do-backend-de-processos.md)                         | Linguagens do backend de processos                             | Aceito                                                      |
+| [0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)   | Retirada do motor e do localStorage do painel por etapas       | Aceito                                                      |
