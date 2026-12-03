@@ -19,6 +19,7 @@ PORT="$(setting BACKOFFICE_MOCK_PORT 4010)"
 TOKEN="$(setting BACKOFFICE_MOCK_ADMIN_TOKEN local-mock-token)"
 BASE="http://127.0.0.1:${PORT}"
 JSON=(-H 'Content-Type: application/json')
+IF_MATCH_FIRST_REVISION='If-Match: "1"'
 FAILURES=0
 STATUS=''
 SECONDS_TAKEN=''
@@ -44,7 +45,8 @@ call() {
 }
 
 header() {
-  printf '%s\n' "$HEADERS" | grep -i "^$1:" | tail -n 1 | sed 's/^[^:]*: *//' || true
+  local name="$1"
+  printf '%s\n' "$HEADERS" | grep -i "^${name}:" | tail -n 1 | sed 's/^[^:]*: *//' || true
 }
 
 report() {
@@ -177,14 +179,14 @@ call POST /boards "${JSON[@]}" -d 'isto não é JSON'
 expect_problem 'POST com corpo que não é JSON' 400
 call PUT /boards/board-2 "${JSON[@]}" -d "$(board board-2 Atendimento 2)"
 expect_problem 'PUT sem If-Match' 428
-call PUT /boards/board-9 "${JSON[@]}" -H 'If-Match: "1"' -d "$(board board-9 Outro 2)"
+call PUT /boards/board-9 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(board board-9 Outro 2)"
 expect_problem 'PUT em quadro que não existe' 404
-call PUT /boards/board-2 "${JSON[@]}" -H 'If-Match: "1"' -d "$(board board-2 Atendimento 2)"
+call PUT /boards/board-2 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(board board-2 Atendimento 2)"
 expect 'PUT com a revisão lida grava a revisão 2' 200 ETag '"2"'
 call GET /boards/board-2
 expect 'GET devolve a revisão gravada' 200 ETag '"2"'
 expect_body 'GET devolve o documento gravado' '"name":"Atendimento","revision":2'
-call PUT /boards/board-2 "${JSON[@]}" -H 'If-Match: "1"' -d "$(board board-2 Atrasado 2)"
+call PUT /boards/board-2 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(board board-2 Atrasado 2)"
 expect_problem 'PUT com revisão desatualizada' 412
 call PUT /boards/board-2 "${JSON[@]}" -H 'If-Match: "2"' -d '{"name":'
 expect_problem 'PUT com corpo que não é JSON' 400
@@ -221,11 +223,11 @@ call POST /process-definitions "${JSON[@]}" -d "$(definition process-2 Atendimen
 expect 'POST /process-definitions cria com revision 1' 201 ETag '"1"'
 call PUT /process-definitions/process-2 "${JSON[@]}" -d "$(definition process-2 Triagem 2)"
 expect_problem 'PUT sem If-Match' 428
-call PUT /process-definitions/process-2 "${JSON[@]}" -H 'If-Match: "1"' -d "$(definition process-2 Triagem 2)"
+call PUT /process-definitions/process-2 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(definition process-2 Triagem 2)"
 expect 'PUT com a revisão lida grava a revisão 2' 200 ETag '"2"'
-call PUT /process-definitions/process-2 "${JSON[@]}" -H 'If-Match: "1"' -d "$(definition process-2 Atrasado 2)"
+call PUT /process-definitions/process-2 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(definition process-2 Atrasado 2)"
 expect_problem 'PUT com revisão desatualizada' 412
-call PUT /process-definitions/process-9 "${JSON[@]}" -H 'If-Match: "1"' -d "$(definition process-9 Outro 2)"
+call PUT /process-definitions/process-9 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(definition process-9 Outro 2)"
 expect_problem 'PUT em definição que não existe' 404
 call DELETE /process-definitions/process-2
 expect_problem 'DELETE de definição é recusado (o catálogo só arquiva)' 405
