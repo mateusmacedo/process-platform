@@ -21,7 +21,11 @@
       "cache": false,
       "options": {
         "cwd": "{projectRoot}",
-        "command": "docker compose down --remove-orphans"
+        "parallel": false,
+        "commands": [
+          "docker compose down --remove-orphans",
+          "docker ps -aq --filter label=floci_namespace=playground | xargs -r docker rm -f"
+        ]
       }
     },
     "reset": {
@@ -65,6 +69,14 @@
       "options": {
         "cwd": "{projectRoot}",
         "command": "bash scripts/validate.sh"
+      }
+    },
+    "probe": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "bash scripts/probe-orchestration.sh"
       }
     },
     "local:provision": {
