@@ -1,0 +1,35 @@
+# ADR 0030: Fronteira dos serviços de quadros e processos
+
+- **Status**: Aceito
+- **Data**: 2026-12-02
+
+## Contexto
+
+O backend de quadros e processos ([ADR 0027](./0027-linguagens-do-backend-de-processos.md)) cobre quatro assuntos com ritmos diferentes: o quadro (colunas, cartões e movimentos), a modelagem e publicação de processos, a execução dos processos no motor ([ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)) e as tarefas humanas. Havia duas formas de organizá-los: um serviço Quarkus modular, com os quatro como contextos e transações do DynamoDB cruzando quadro e execução, ou serviços separados. O mantenedor escolheu serviços separados.
+
+Entre serviços vale o [ADR 0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md): consulta de leitura, sim; operação, só por mensagem.
+
+## Decisão
+
+Quatro serviços Java com Quarkus, cada um com a aplicação e o núcleo em Java puro (`<serviço>` e `<serviço>-core`, como o `access`), e um worker em Go:
+
+| Serviço                | É dono de                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `board`                | Quadros, colunas, cartões, tipos de cartão, movimentos com revisão, limites de WIP e os vínculos entre coluna e processo                            |
+| `process`              | Definições de processo: rascunho com revisão, catálogo de nós, validação do grafo, simulação e versões publicadas (o grafo imutável que o motor lê) |
+| `run`                  | Execuções: início, estado, intervenções e migração, pela porta `ExecutionEngine`; hospeda o worker do interpretador do grafo                        |
+| `task`                 | Tarefas humanas: caixa de tarefas, assumir e decidir                                                                                                |
+| `activity-worker` (Go) | Atividades automáticas e conectores, como atividades do motor                                                                                       |
+
+- **Dados**: cada serviço tem a própria tabela e não lê a tabela de outro. Toda chave começa pelo workspace, e toda rota é `/v1/workspaces/{workspaceId}/...`.
+- **O que deixa de ser transação comum**: mover um cartão e iniciar a execução não acontecem mais numa transação só. O `board` grava o movimento e o evento na mesma transação (outbox); o `run` consome o evento e inicia a execução de forma idempotente, pela chave do movimento. Enquanto a execução não começa, o cartão mostra o início como pendente; se o início falhar, o cartão mostra a falha, em vez de o movimento ser desfeito. O mesmo vale para a tarefa criada pela execução (`run` para `task`) e para a decisão da tarefa (`task` para `run`): sempre por mensagem, com deduplicação.
+- **Leitura entre serviços**: o `board` consulta o `run` para mostrar o estado da execução no cartão e o `process` para listar versões publicadas ao vincular uma coluna; o `run` consulta o `process` para carregar o grafo de uma versão. Consulta com prazo curto e sem efeito.
+- **BFF**: o `backoffice-bff` ganha um destino por serviço, lido do SSM (`/playground/<stage>/<região>/<serviço>/api/base-url`), e encaminha `/panel-api/v1/workspaces/{workspaceId}/...` pelo recurso: quadros, colunas e cartões para o `board`; definições e versões para o `process`; execuções para o `run`; tarefas (inclusive as da pessoa logada) para o `task`. As rotas antigas do mock continuam até cada capacidade sair do painel ([ADR 0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)).
+
+Alternativa que ficou de fora: um serviço modular com quatro contextos, que manteria a transação comum entre quadro e execução e um destino só no BFF, mas juntaria num artefato e num deploy assuntos que evoluem em ritmos diferentes.
+
+## Consequências
+
+- **Ganhos**: cada assunto evolui, escala e é implantado sozinho; a fronteira de dados fica explícita (tabela por serviço); o motor fica restrito ao `run`.
+- **Custos e riscos**: o início da execução passa a ser eventual, e o cartão precisa mostrar o estado intermediário; quatro serviços para gerar, implantar e observar; o BFF ganha uma tabela de rotas por recurso; o contrato entre serviços (eventos e comandos) precisa de esquema e de versão.
+- **Gatilho de revisão**: uma regra de negócio que exija atomicidade entre quadro e execução que a mensagem com deduplicação não resolva.

@@ -1,0 +1,29 @@
+# ADR 0033: Isolamento por workspace e autorização nos serviços
+
+- **Status**: Aceito
+- **Data**: 2026-12-03
+
+## Contexto
+
+A plataforma é multi-tenant: uma pessoa participa de vários workspaces, e nenhum dado de um workspace pode vazar para outro. O `access` é o dono das pessoas, dos workspaces, dos papéis e das permissões ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md)); o `backoffice-bff` guarda a sessão e chama os serviços com o `Bearer` da pessoa ([ADR 0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). Os serviços `board`, `process`, `run` e `task` ([ADR 0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md)) precisam saber, a cada pedido, quem é a pessoa e o que ela pode fazer no workspace. Entre serviços vale o [ADR 0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md): consulta de leitura é permitida.
+
+O `GET /me` do `access` já devolve os workspaces e as permissões da pessoa.
+
+## Decisão
+
+- **Workspace na rota e na chave**: toda rota dos serviços é `/v1/workspaces/{workspaceId}/...`, inclusive a de um item (`/v1/workspaces/{w}/cards/{id}`). Todo item carrega o `workspaceId`, e a chave de todo dado começa por ele. Item de outro workspace responde `404`, sem revelar que existe.
+- **Autenticação**: cada serviço valida o JWT com `quarkus-oidc`, configurado pelo ambiente como no `access`; sem token válido, `401`.
+- **Pessoa e permissões**: cada serviço tem uma porta `Grants`, no núcleo, que responde quem é a pessoa (o ID interno) e quais permissões ela tem no workspace do pedido. O adaptador consulta o `access` a cada comando, com prazo curto e cache só dentro da requisição; nenhuma permissão fica guardada entre pedidos, então uma permissão retirada vale na hora.
+  - Pedido que vem do painel: a consulta leva o `Bearer` da própria pessoa.
+  - O que roda sem pessoa (worker do motor, reconciliadores): a consulta usa uma credencial do próprio serviço, de cliente do provedor de identidade, e uma rota de leitura do `access` para esse cliente, criada na entrega que primeiro precisar dela.
+- **Checagem a cada uso**: todo comando e toda leitura conferem o workspace e a permissão antes de tocar no dado; sem permissão, `403`. A checagem fica no serviço, nunca no painel nem no BFF.
+- **Mensagens**: todo evento e todo comando levam o `workspaceId` no envelope ([ADR 0032](./0032-outbox-eventos-e-idempotencia.md)), e o consumidor confere o workspace do agregado antes do efeito. No motor, execuções e agendas levam o `workspaceId` como atributo de busca ([ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)).
+- **Falha do `access`**: comando que não consegue confirmar a permissão falha com erro controlado, sem efeito.
+
+Alternativa que ficou de fora: projeção local de pessoas e permissões em cada serviço, alimentada por eventos do `access`. Tira a dependência em tempo de execução, mas exige outbox e publicador no `access` e consumidores em cada serviço desde a primeira entrega, e a permissão retirada demora a valer.
+
+## Consequências
+
+- **Ganhos**: isolamento verificável em três pontos (rota, chave e checagem), permissão sempre atual, e a regra de acesso continua só no `access`.
+- **Custos e riscos**: os serviços dependem da disponibilidade do `access` e somam a latência dele a cada comando; o worker sem pessoa precisa de credencial própria e de uma rota nova no `access`.
+- **Gatilho de revisão**: latência ou volume de consultas ao `access` que justifique a projeção local, que entra trocando só o adaptador da porta `Grants`.

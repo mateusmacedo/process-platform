@@ -1,0 +1,31 @@
+# ADR 0031: Contratos entre linguagens
+
+- **Status**: Aceito
+- **Data**: 2026-12-02
+
+## Contexto
+
+O backend de processos tem quatro serviços em Java, um worker em Go e o painel em TypeScript ([ADR 0027](./0027-linguagens-do-backend-de-processos.md), [ADR 0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md)). Eles se falam por dois caminhos: HTTP (painel, pelo BFF, para os serviços; consultas de leitura entre serviços) e mensagens (comandos, eventos e atividades do motor, pelo [ADR 0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md)). Cada caminho precisa de um contrato com uma fonte só, legível pelas três linguagens, e de uma regra de evolução.
+
+O `access` já gera o OpenAPI das rotas no build e o versiona em `openapi/openapi.yaml`. O Ajv 8 está no catálogo do pnpm, e o Java usa Jackson 2.
+
+## Decisão
+
+- **HTTP (`/v1`)**: o OpenAPI de cada serviço é **gerado do código** no build e versionado em `apps/backend/<serviço>/openapi/openapi.yaml`, como no `access`. Uma mudança de rota aparece no diff do PR. O contrato do painel passa a ser esse, e o mock do [ADR 0018](./0018-contrato-openapi-e-mock-da-api-do-backoffice.md) sai por etapas, como o [ADR 0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md) prevê.
+- **Mensagens**: comandos, eventos e atividades são descritos em **JSON Schema 2020-12**, um arquivo por mensagem e versão, com o nome `<nome>.v<n>.json`.
+  - Compatível: acrescentar campo opcional na mesma versão.
+  - Incompatível (tirar ou renomear campo, mudar tipo, tornar obrigatório): versão nova (`v<n+1>`), e as duas convivem enquanto houver produtor ou consumidor da antiga.
+- **Onde os esquemas moram**: no projeto Nx `contracts`, em `packages/contracts`, criado quando a primeira mensagem existir. Os testes do projeto validam cada esquema e os exemplos dele com o Ajv.
+- **Como chegam a cada linguagem**:
+  - Java: o projeto `contracts` é lido como recurso pelos serviços, e a validação na fronteira usa `com.networknt:json-schema-validator` da linha 2.x, que trabalha com o Jackson 2 do repositório;
+  - Go: um target do projeto `contracts` copia os esquemas para dentro do módulo do worker, porque o `go:embed` não lê fora do módulo; a validação usa uma biblioteca de JSON Schema para Go, escolhida na entrega que criar o worker;
+  - painel: não lê os esquemas de mensagem; fala com os serviços só por HTTP, pelo BFF.
+- O envelope comum das mensagens (identificadores, correlação, workspace) e a deduplicação ficam no ADR de outbox, eventos e idempotência.
+
+Alternativas que ficaram de fora: OpenAPI escrito à mão antes do código (duas fontes, que divergem); esquemas dentro de um serviço, com cópia manual para o worker (sem dono claro, e a cópia se perde).
+
+## Consequências
+
+- **Ganhos**: uma fonte por contrato, mudança visível no diff, a mesma regra de evolução para Java e Go, e validação na fronteira de cada serviço.
+- **Custos e riscos**: a geração do OpenAPI depende do build do serviço; o target de cópia para o Go precisa rodar antes do build do worker; esquemas em duas versões convivendo exigem limpeza quando a antiga não tiver mais uso.
+- **Gatilho de revisão**: necessidade de contrato assíncrono documentado para fora do repositório (AsyncAPI) ou de interoperar com outro formato de evento (CloudEvents).
