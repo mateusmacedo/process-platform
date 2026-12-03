@@ -1,6 +1,6 @@
 # apps/backend: instruções para agentes
 
-Serviços de backend, todos no mesmo nível ([ADR 0026](../../docs/adr/0026-apps-agrupados-em-backend-e-frontend.md)): o `backoffice-bff` (Go), o BFF que cuida da sessão do painel, e o `access` com `access-core` (Java com Quarkus), a API de autorização. O domínio é Java com Quarkus, workers e conectores são Go, e não há serviço em TypeScript ([ADR 0027](../../docs/adr/0027-linguagens-do-backend-de-processos.md)). Este arquivo vale para todos os serviços; o serviço que tem regra só dele a guarda no próprio `AGENTS.md` (hoje, o `access`). As convenções gerais estão no [`AGENTS.md`](../../AGENTS.md) da raiz e não se repetem aqui.
+Serviços de backend, todos no mesmo nível ([ADR 0026](../../docs/adr/0026-apps-agrupados-em-backend-e-frontend.md)): o `backoffice-bff` (Go), o BFF que cuida da sessão do painel, o `access` (Java com Quarkus), a API de autorização, e os serviços de quadros e processos `board`, `process`, `run` e `task` (Java com Quarkus, [ADR 0030](../../docs/adr/0030-fronteira-dos-servicos-de-quadros-e-processos.md)), por ora só com a rota mínima. Cada serviço Java tem o seu `-core`. O domínio é Java com Quarkus, workers e conectores são Go, e não há serviço em TypeScript ([ADR 0027](../../docs/adr/0027-linguagens-do-backend-de-processos.md)). Este arquivo vale para todos os serviços; o serviço que tem regra só dele a guarda no próprio `AGENTS.md` (hoje, o `access`). As convenções gerais estão no [`AGENTS.md`](../../AGENTS.md) da raiz e não se repetem aqui.
 
 ## Assets de IA deste escopo
 

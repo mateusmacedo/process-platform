@@ -144,7 +144,7 @@ pnpm nx g ./tools/serverless:service-go queue-consumer --type=sqs --queueParam=s
 
 A DLQ e o destino de falha **da própria função** seguem sendo do Serverless.
 
-Cada serviço vem com o núcleo, o entrypoint, testes (`*_test.go` em Go, `*Test.java` em Java), `README.md` e `.gitignore`. O generator de Go roda `go mod tidy` ao final, salvo com `--skipGoModTidy`; o de Java roda o Gradle, salvo com `--skipGradle`.
+Cada serviço vem com o núcleo, o entrypoint, testes (`*_test.go` em Go, `*Test.java` em Java), `README.md` e `.gitignore`. O generator de Go roda `go mod tidy` ao final, salvo com `--skipGoModTidy`; o de Java roda o Gradle, salvo com `--skipGradle`; os dois formatam a pasta gerada com o Biome, salvo com `--skipFormat`.
 
 ## Serviço Java (Quarkus)
 
@@ -274,11 +274,12 @@ pnpm nx run backoffice-bff:invoke-local --function=handler
 
 ## Deploy no Floci
 
-Com o `infra-local` no ar e, para os dois serviços de hoje, a plataforma e a camada de dados aplicadas (`pnpm nx run infra-local:local:provision`):
+Com o `infra-local` no ar e a plataforma aplicada (no `access`, também a camada de dados; `pnpm nx run infra-local:local:provision`):
 
 ```bash
 pnpm nx deploy access                # configuration floci (padrão)
 pnpm nx deploy backoffice-bff
+pnpm nx deploy board                 # o mesmo para process, run e task
 ```
 
 O que acontece, em ordem:
