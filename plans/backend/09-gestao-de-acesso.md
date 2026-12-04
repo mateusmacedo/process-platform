@@ -23,7 +23,7 @@ Completar o item 1 do levantamento no que não depende do domínio de processos:
 
 Serviço `access` (contexto `access`), rotas sem `/v1`, no padrão atual dele.
 
-- Porta `IdentityAdministration` no `access-core` (`access/domain/port/out`), na língua do domínio: criar pessoa, desativar, reativar, encerrar sessões, incluir e retirar do grupo da plataforma, listar membros do grupo. Adaptador do Cognito em `adapters/out/identity` (pacote novo dentro de `adapters/out`, a confirmar com o mantenedor por ser camada nova; rule `services-java`, "Pacotes").
+- Porta `IdentityAdministration` no `access-core` (`domain/port/out`), na língua do domínio: criar pessoa, desativar, reativar, encerrar sessões, incluir e retirar do grupo da plataforma, listar membros do grupo. Adaptador do Cognito em `adapters/out/identity` (pacote novo dentro de `adapters/out`, a confirmar com o mantenedor por ser camada nova; rule `services-java`, "Pacotes").
 - Casos de uso novos, um por classe: `RenameWorkspace`, `DeleteWorkspace`, `DeleteRole`, `InvitePerson`, `CreatePerson`, `DeactivatePerson`, `ReactivatePerson`, `GrantPlatformAdmin`, `RevokePlatformAdmin`.
 - Rotas:
 
