@@ -2,6 +2,7 @@ package dev.playground.access.adapters.in.rest;
 
 import dev.playground.access.core.access.application.service.ListJoinedWorkspaces;
 import dev.playground.access.core.access.domain.model.Actor;
+import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.GET;

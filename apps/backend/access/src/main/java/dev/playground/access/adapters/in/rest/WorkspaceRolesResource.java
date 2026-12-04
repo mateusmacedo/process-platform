@@ -4,6 +4,7 @@ import dev.playground.access.core.access.application.service.CreateRole;
 import dev.playground.access.core.access.application.service.UpdateRole;
 import dev.playground.access.core.access.domain.model.RoleId;
 import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
 import jakarta.validation.Valid;
