@@ -149,6 +149,14 @@ describe('serviceJavaGenerator', () => {
     expect(properties).toContain('quarkus.log.level=${LOG_LEVEL:INFO}');
   });
 
+  it('testa com o servidor de eventos da Lambda numa porta livre', async () => {
+    await generate();
+
+    expect(read(`${ROOT}/src/main/resources/application.properties`)).toContain(
+      '%test.quarkus.lambda.mock-event-server.test-port=0',
+    );
+  });
+
   it('gera um serverless.yml que o plugin reconhece como Java', async () => {
     await generate({ memorySize: 512, timeout: 20 });
 
