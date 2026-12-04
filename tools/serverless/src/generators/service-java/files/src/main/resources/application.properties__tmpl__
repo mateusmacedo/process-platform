@@ -22,3 +22,8 @@ quarkus.native.container-build=true
 # memória com o Floci e o editor; o limite do container cobre heap e o resto.
 quarkus.native.native-image-xmx=2g
 quarkus.native.container-runtime-options=--memory=3g
+
+# WHY: com a porta fixa (8081), dois serviços testados ao mesmo tempo disputam
+# o servidor de eventos simulado da Lambda, e um deles falha com
+# BindException; com 0, o Quarkus escolhe uma porta livre.
+%test.quarkus.lambda.mock-event-server.test-port=0
