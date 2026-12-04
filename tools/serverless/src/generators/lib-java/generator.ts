@@ -9,6 +9,7 @@ import {
   type Tree,
 } from '@nx/devkit';
 
+import { biomeFormatTask } from '../shared/biome-format.js';
 import { gradleTasks } from '../shared/gradle-tasks.js';
 import { resolveLibJavaPackage } from '../shared/java-package.js';
 import { assertProjectRootAvailable } from '../shared/service-project.js';
@@ -53,14 +54,22 @@ export async function libJavaGenerator(
     await formatFiles(tree);
   }
 
-  if (options.skipGradle) {
-    return () => undefined;
-  }
-  return gradleTasks({
-    workspaceRoot: tree.root,
-    projectName: libName,
-    invocations: libGradleInvocations(libName),
-  });
+  const gradleTask = options.skipGradle
+    ? undefined
+    : gradleTasks({
+        workspaceRoot: tree.root,
+        projectName: libName,
+        invocations: libGradleInvocations(libName),
+      });
+
+  const formatTask = options.skipFormat
+    ? undefined
+    : biomeFormatTask({ workspaceRoot: tree.root, projectRoot });
+
+  return async () => {
+    await gradleTask?.();
+    await formatTask?.();
+  };
 }
 
 export default libJavaGenerator;

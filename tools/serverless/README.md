@@ -221,7 +221,8 @@ Cada palavra do nome vira um segmento do pacote Java:
 `dev.playground`). Nome com palavra que não começa por letra, ou que é
 reservada do Java, é recusado. Ao final, o gerador roda pelo wrapper da raiz o
 `spotlessApply` e o `resolveAndLockAll --write-locks` da lib; `--skipGradle`
-desliga os dois.
+desliga os dois. Depois, formata a pasta da lib com o Biome do workspace, salvo
+com `--skipFormat`.
 
 ## Chamando a HTTP API no Floci
 

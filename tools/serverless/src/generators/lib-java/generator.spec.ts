@@ -7,6 +7,7 @@ import {
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { biomeFormatTask } from '../shared/biome-format.js';
 import { gradleTasks } from '../shared/gradle-tasks.js';
 import { libJavaGenerator } from './generator.js';
 import { libGradleInvocations } from './gradle-invocations.js';
@@ -22,6 +23,12 @@ vi.mock('@nx/devkit', async (importOriginal) => {
 // gerador as agenda e com quais comandos.
 vi.mock('../shared/gradle-tasks.js', () => ({
   gradleTasks: vi.fn(() => vi.fn()),
+}));
+
+// WHY: o Biome real tem spec próprio; aqui só importa quando o gerador agenda a
+// formatação e em que ordem ela roda.
+vi.mock('../shared/biome-format.js', () => ({
+  biomeFormatTask: vi.fn(() => vi.fn()),
 }));
 
 const SETTINGS = `rootProject.name = 'playground'
@@ -168,5 +175,38 @@ describe('libJavaGenerator', () => {
     await afterGenerate();
 
     expect(gradleTasks).not.toHaveBeenCalled();
+  });
+
+  it('formata com o Biome a pasta da lib depois do Gradle', async () => {
+    const gradle = vi.fn();
+    const format = vi.fn();
+    vi.mocked(gradleTasks).mockReturnValueOnce(gradle);
+    vi.mocked(biomeFormatTask).mockReturnValueOnce(format);
+
+    const afterGenerate = await generate({
+      skipFormat: false,
+      skipGradle: false,
+    });
+
+    expect(biomeFormatTask).toHaveBeenCalledWith({
+      workspaceRoot: tree.root,
+      projectRoot: ROOT,
+    });
+    expect(format).not.toHaveBeenCalled();
+
+    await afterGenerate();
+
+    expect(format).toHaveBeenCalledOnce();
+    expect(gradle.mock.invocationCallOrder[0]).toBeLessThan(
+      format.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('não formata com o Biome com skipFormat', async () => {
+    const afterGenerate = await generate();
+
+    await afterGenerate();
+
+    expect(biomeFormatTask).not.toHaveBeenCalled();
   });
 });
