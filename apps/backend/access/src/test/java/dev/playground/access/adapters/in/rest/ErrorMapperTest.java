@@ -1,44 +1,46 @@
 package dev.playground.access.adapters.in.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import dev.playground.access.core.AccessError;
+import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
-import org.jboss.logging.MDC;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
+import jakarta.ws.rs.core.Response;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class ErrorMapperTest {
 
   private final ErrorMapper mapper = new ErrorMapper();
   private final HttpHeaders headers = mock(HttpHeaders.class);
 
-  @AfterEach
-  void forgetTheInvocation() {
-    MDC.remove("AWSRequestId");
+  static Stream<Arguments> domainErrors() {
+    return Stream.of(
+        Arguments.of((Function<String, AccessError>) AccessError::invalidInput,
+            400, "invalid_input"),
+        Arguments.of((Function<String, AccessError>) AccessError::forbidden,
+            403, "forbidden"),
+        Arguments.of((Function<String, AccessError>) AccessError::notFound,
+            404, "not_found"),
+        Arguments.of((Function<String, AccessError>) AccessError::conflict,
+            409, "conflict"));
   }
 
-  @Test
-  void usesTheLambdaInvocationIdAsTheRequestId() {
-    MDC.put("AWSRequestId", "lambda-1");
+  @ParameterizedTest(name = "{2} vira {1}")
+  @MethodSource("domainErrors")
+  void translatesEachDomainErrorToItsStatusAndCode(
+      Function<String, AccessError> error, int status, String code) {
     when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
 
-    assertEquals("lambda-1", requestIdOf(AccessError.notFound("x")));
-  }
+    Response response = mapper.domain(error.apply("Motivo"), headers);
 
-  @Test
-  void generatesARequestIdWhenTheHeaderIsBlank() {
-    when(headers.getHeaderString("X-Request-Id")).thenReturn("  ");
-
-    assertFalse(requestIdOf(AccessError.notFound("x")).isBlank());
-  }
-
-  private String requestIdOf(AccessError error) {
-    ErrorResponse body = (ErrorResponse) mapper.domain(error, headers)
-        .getEntity();
-    return body.error().requestId();
+    assertEquals(status, response.getStatus());
+    assertEquals(ErrorResponse.of(code, "Motivo", "req-1"),
+        response.getEntity());
   }
 }

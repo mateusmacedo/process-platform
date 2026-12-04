@@ -4,6 +4,7 @@ import dev.playground.access.core.access.application.service.AssignMember;
 import dev.playground.access.core.access.application.service.RemoveMember;
 import dev.playground.access.core.access.domain.model.PersonId;
 import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
 import jakarta.validation.Valid;

@@ -27,6 +27,7 @@ dependencies {
   implementation enforcedPlatform(
       "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   implementation project(':access-core')
+  implementation project(':rest-errors')
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb-enhanced'
   implementation 'software.amazon.awssdk:netty-nio-client'
