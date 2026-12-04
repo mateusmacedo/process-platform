@@ -8,10 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.access.core.AccessError;
-import dev.playground.access.core.access.domain.model.Membership;
-import dev.playground.access.core.access.domain.model.PersonId;
-import dev.playground.access.core.access.domain.model.RoleId;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.access.core.domain.model.Membership;
+import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.model.RoleId;
+import dev.playground.access.core.domain.model.WorkspaceId;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

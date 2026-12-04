@@ -1,9 +1,9 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.AssignMember;
-import dev.playground.access.core.access.application.service.RemoveMember;
-import dev.playground.access.core.access.domain.model.PersonId;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.access.core.application.service.AssignMember;
+import dev.playground.access.core.application.service.RemoveMember;
+import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;

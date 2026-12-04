@@ -1,11 +1,11 @@
 package dev.playground.access.adapters.in.rest;
 
 import dev.playground.access.config.AccessConfig;
-import dev.playground.access.core.access.application.service.IdentifyPerson;
-import dev.playground.access.core.access.domain.model.Actor;
-import dev.playground.access.core.access.domain.model.ExternalIdentity;
-import dev.playground.access.core.access.domain.model.Person;
-import dev.playground.access.core.access.domain.model.Profile;
+import dev.playground.access.core.application.service.IdentifyPerson;
+import dev.playground.access.core.domain.model.Actor;
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.Person;
+import dev.playground.access.core.domain.model.Profile;
 import io.quarkus.oidc.UserInfo;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.mutiny.Uni;

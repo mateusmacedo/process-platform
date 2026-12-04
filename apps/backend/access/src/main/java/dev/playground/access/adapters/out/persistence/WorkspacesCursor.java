@@ -1,7 +1,7 @@
 package dev.playground.access.adapters.out.persistence;
 
 import dev.playground.access.core.AccessError;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.access.core.domain.model.WorkspaceId;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;

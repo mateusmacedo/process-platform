@@ -7,9 +7,9 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
-import dev.playground.access.core.access.domain.model.Permission;
-import dev.playground.access.core.access.domain.model.PersonId;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.access.core.domain.model.Permission;
+import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.model.WorkspaceId;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;

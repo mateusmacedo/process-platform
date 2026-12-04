@@ -34,7 +34,7 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` ([ADR 0031]
 
 São dois projetos Gradle, que viram dois projetos do Nx, com os pacotes da rule `services-java` de `apps/backend`:
 
-- `board-core` (`core/`): o domínio e os casos de uso, sem Quarkus no classpath. O erro do serviço, `BoardError`, com `code` estável, fica na raiz do núcleo; o contexto `board` tem as camadas `domain/model`, `domain/port/out` e `application/service`, ainda vazias.
+- `board-core` (`core/`): o domínio e os casos de uso, sem Quarkus no classpath. O erro do serviço, `BoardError`, com `code` estável, fica na raiz do núcleo; as camadas `domain/model`, `domain/port/out` e `application/service`, ainda vazias, ficam direto no pacote do núcleo (`dev.playground.board.core`).
 - `board` (`src/`): a aplicação Quarkus. A rota e a tradução de erro ficam em `adapters/in/rest`; `adapters/out/persistence` e `config` ainda estão vazios.
 
 Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.

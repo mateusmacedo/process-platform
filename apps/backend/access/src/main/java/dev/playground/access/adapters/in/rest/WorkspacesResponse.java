@@ -1,6 +1,6 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.ListWorkspaces;
+import dev.playground.access.core.application.service.ListWorkspaces;
 import java.util.List;
 
 /** Uma página da lista de workspaces; {@code nextCursor} é nulo na última. */

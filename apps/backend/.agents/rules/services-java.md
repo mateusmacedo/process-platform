@@ -24,16 +24,17 @@ Prefira o modelo reativo, com Mutiny, **onde ele fizer sentido**: onde há I/O, 
 
 ## Pacotes
 
-**OBRIGATÓRIO** em serviço com domínio. Referência viva: `access`, que tem um contexto só, o `access`. O contexto vira pasta (skill `skill-ddd`) e, dentro dele, as camadas são as da arquitetura hexagonal (skill `skill-architecture-patterns`), com os nomes de pacote usuais em Java.
+**OBRIGATÓRIO** em serviço com domínio. Referência viva: `access`. Cada serviço é um contexto (skill `skill-ddd`), e as camadas da arquitetura hexagonal (skill `skill-architecture-patterns`) ficam direto no pacote do núcleo, com os nomes de pacote usuais em Java.
+
+**OBRIGATÓRIO**: nenhum pacote repete um segmento. O nome do serviço aparece uma vez: `dev.playground.access.core.domain.model`, e nunca `dev.playground.access.core.access.domain.model`.
 
 ```text
-access/core  (.../access/core/, Java puro)
-  access/                  o contexto
-    domain/model/          entidades, agregados e value objects
-    domain/port/out/       portas que o domínio declara (repositório, publicação)
-    application/service/   casos de uso
+access/core  (dev.playground.access.core, Java puro)
+  domain/model/            entidades, agregados e value objects
+  domain/port/out/         portas que o domínio declara (repositório, publicação)
+  application/service/     casos de uso
   AccessError              erro de domínio, na raiz do núcleo
-access  (.../access/, a aplicação Quarkus: a infraestrutura)
+access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
   adapters/in/rest/         recursos JAX-RS, corpos de requisição e resposta, tradução de erro
   adapters/out/persistence/ adaptadores das portas (DynamoDB) e os itens da tabela
   config/                   configuração e a raiz de composição (`UseCases`)

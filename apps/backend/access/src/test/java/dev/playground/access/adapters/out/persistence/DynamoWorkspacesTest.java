@@ -10,11 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.access.core.AccessError;
-import dev.playground.access.core.access.domain.model.Role;
-import dev.playground.access.core.access.domain.model.RoleId;
-import dev.playground.access.core.access.domain.model.Workspace;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
-import dev.playground.access.core.access.domain.port.out.Workspaces;
+import dev.playground.access.core.domain.model.Role;
+import dev.playground.access.core.domain.model.RoleId;
+import dev.playground.access.core.domain.model.Workspace;
+import dev.playground.access.core.domain.model.WorkspaceId;
+import dev.playground.access.core.domain.port.out.Workspaces;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;

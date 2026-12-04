@@ -1,7 +1,7 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.domain.model.DisplayName;
-import dev.playground.access.core.access.domain.model.Permission;
+import dev.playground.access.core.domain.model.DisplayName;
+import dev.playground.access.core.domain.model.Permission;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
