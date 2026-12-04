@@ -138,6 +138,18 @@
         ]
       }
     ],
+    "quarkusGenerateCode": [
+      {
+        "filter": { "plugin": "@nx/gradle" },
+        "options": { "excludeDependsOn": false }
+      }
+    ],
+    "quarkusGenerateCodeTests": [
+      {
+        "filter": { "plugin": "@nx/gradle" },
+        "options": { "excludeDependsOn": false }
+      }
+    ],
     "build": [
       {
         "dependsOn": ["^build"],
