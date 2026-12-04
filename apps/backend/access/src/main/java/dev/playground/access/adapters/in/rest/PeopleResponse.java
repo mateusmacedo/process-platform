@@ -1,7 +1,7 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.domain.model.Person;
-import dev.playground.access.core.access.domain.port.out.People;
+import dev.playground.access.core.domain.model.Person;
+import dev.playground.access.core.domain.port.out.People;
 import java.util.List;
 
 /** Uma página da busca de pessoas; {@code nextCursor} é nulo na última. */

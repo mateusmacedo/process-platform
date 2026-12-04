@@ -1,6 +1,6 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.SearchPeople;
+import dev.playground.access.core.application.service.SearchPeople;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;

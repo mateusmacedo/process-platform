@@ -14,7 +14,7 @@ import static org.hamcrest.Matchers.nullValue;
 
 import dev.playground.access.adapters.out.persistence.InMemoryRoles;
 import dev.playground.access.core.AccessError;
-import dev.playground.access.core.access.domain.model.Permission;
+import dev.playground.access.core.domain.model.Permission;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;

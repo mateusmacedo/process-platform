@@ -1,6 +1,6 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.domain.model.RoleId;
+import dev.playground.access.core.domain.model.RoleId;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import java.util.List;

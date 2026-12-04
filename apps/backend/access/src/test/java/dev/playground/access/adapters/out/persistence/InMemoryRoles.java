@@ -1,10 +1,10 @@
 package dev.playground.access.adapters.out.persistence;
 
 import dev.playground.access.core.AccessError;
-import dev.playground.access.core.access.domain.model.Role;
-import dev.playground.access.core.access.domain.model.RoleId;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
-import dev.playground.access.core.access.domain.port.out.Roles;
+import dev.playground.access.core.domain.model.Role;
+import dev.playground.access.core.domain.model.RoleId;
+import dev.playground.access.core.domain.model.WorkspaceId;
+import dev.playground.access.core.domain.port.out.Roles;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;

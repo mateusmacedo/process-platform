@@ -1,10 +1,10 @@
 package dev.playground.access.adapters.out.persistence;
 
 import dev.playground.access.core.AccessError;
-import dev.playground.access.core.access.domain.model.ExternalIdentity;
-import dev.playground.access.core.access.domain.model.PersonId;
-import dev.playground.access.core.access.domain.model.Workspace;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.model.Workspace;
+import dev.playground.access.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.List;

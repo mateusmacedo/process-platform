@@ -1,6 +1,6 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.WorkspaceView;
+import dev.playground.access.core.application.service.WorkspaceView;
 import java.util.List;
 
 public record WorkspaceDetailsResponse(String id, String name,

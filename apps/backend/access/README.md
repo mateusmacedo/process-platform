@@ -50,7 +50,7 @@ O `serverless.yml` publica o endereço da API no SSM, em `access/api/base-url`, 
 
 São dois projetos Gradle, que viram dois projetos do Nx, com os pacotes da rule `services-java` de `apps/backend`:
 
-- `access-core` (`core/`): o domínio e os casos de uso, sem Quarkus no classpath. O modelo fica em `access/domain/model` (as regras de permissão estão em `Grants`), as portas `People`, `Workspaces`, `Roles` e `Memberships` em `access/domain/port/out`, e os casos de uso, um por classe, em `access/application/service`. As portas devolvem `Uni`, do Mutiny ([ADR 0022](../../../docs/adr/0022-mutiny-no-nucleo-dos-servicos-java.md)).
+- `access-core` (`core/`): o domínio e os casos de uso, sem Quarkus no classpath. O modelo fica em `domain/model` (as regras de permissão estão em `Grants`), as portas `People`, `Workspaces`, `Roles` e `Memberships` em `domain/port/out`, e os casos de uso, um por classe, em `application/service`. As portas devolvem `Uni`, do Mutiny ([ADR 0022](../../../docs/adr/0022-mutiny-no-nucleo-dos-servicos-java.md)).
 - `access` (`src/`): a aplicação Quarkus. Os recursos JAX-RS e a tradução de erro ficam em `adapters/in/rest`, os adaptadores das portas sobre o DynamoDB em `adapters/out/persistence`, e a montagem dos casos de uso em `config/UseCases`.
 
 Bibliotecas, cada uma atrás do seu ponto de entrada:

@@ -1,7 +1,7 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.WorkspaceMember;
-import dev.playground.access.core.access.domain.model.RoleId;
+import dev.playground.access.core.application.service.WorkspaceMember;
+import dev.playground.access.core.domain.model.RoleId;
 import java.util.List;
 
 /**

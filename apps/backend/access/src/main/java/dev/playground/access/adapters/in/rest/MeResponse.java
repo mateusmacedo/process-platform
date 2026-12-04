@@ -1,7 +1,7 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.WorkspaceAccess;
-import dev.playground.access.core.access.domain.model.Person;
+import dev.playground.access.core.application.service.WorkspaceAccess;
+import dev.playground.access.core.domain.model.Person;
 import java.util.List;
 
 public record MeResponse(String id, String name, String email,

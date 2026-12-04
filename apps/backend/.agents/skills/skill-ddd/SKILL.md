@@ -20,11 +20,11 @@ Tudo isto fica no núcleo, **sem import de runtime** (Quarkus, Lambda, HTTP, SDK
 
 | Conceito | Java (`core/`, pacote `dev.playground.<serviço>.core`) | Go |
 | -------- | ------------------------------------------------------ | -- |
-| Agregado, entidade, value object | `<contexto>/domain/model/` | `internal/core/<contexto>/` |
+| Agregado, entidade, value object | `domain/model/` | `internal/core/<contexto>/` |
 | Evento de domínio | junto do agregado, em `domain/model/` | junto do agregado |
 | Erro de domínio | `<Serviço>Error` na raiz do núcleo (`AccessError`) | `internal/core/errors.go` |
-| Porta de repositório e de publicação | `interface` em `<contexto>/domain/port/out/`, no vocabulário do domínio | `interface` no pacote que a consome |
-| Caso de uso | uma classe por ação, em `<contexto>/application/service/` | `internal/core/<contexto>/` |
+| Porta de repositório e de publicação | `interface` em `domain/port/out/`, no vocabulário do domínio | `interface` no pacote que a consome |
+| Caso de uso | uma classe por ação, em `application/service/` | `internal/core/<contexto>/` |
 | Implementação das portas (DynamoDB, SQS) | aplicação Quarkus, `adapters/out/persistence/` | fora do núcleo (adapter) |
 | Montagem dos casos de uso | aplicação Quarkus, `config/UseCases` | `cmd/<svc>/` |
 
@@ -34,7 +34,7 @@ A lista completa de pacotes Java está na rule `services-java`; o formato dos er
 
 - Identificadores em inglês (`AGENTS.md`), com os termos do negócio. Texto de mensagem ao usuário em PT-BR.
 - **Contexto delimitado**: um modelo, uma linguagem. Se a mesma palavra significa coisas diferentes em duas áreas, são dois contextos.
-- Contexto vira **pasta** (o `access/` dentro do `access-core`; `internal/core/<contexto>/` em Go) enquanto compartilha deploy, escala e dados; vira **serviço próprio** quando precisa dos seus.
+- Contexto vira **pasta** enquanto compartilha deploy, escala e dados; vira **serviço próprio** quando precisa dos seus. Em Go, `internal/core/<contexto>/`. Em Java, cada serviço é um contexto, com as camadas direto no pacote do núcleo (rule `services-java`).
 - Contextos não importam o interior um do outro. Cruzam fronteira por **evento** ou contrato explícito, e quem traduz o modelo alheio para o seu é um adapter (camada anticorrupção).
 - **Consulta sim, operação só por mensagem** (ADR 0024): um contexto pode ler outro serviço por consulta síncrona, atrás de uma porta na língua do domínio; o que muda estado em outro contexto de outro serviço passa por recurso compartilhado de L2 (fila, tópico, barramento), cujo dono é o Terraform (regra 2 do ADR 0004), e nunca por chamada direta.
 

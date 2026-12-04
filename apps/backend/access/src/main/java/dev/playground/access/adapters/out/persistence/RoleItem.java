@@ -1,9 +1,9 @@
 package dev.playground.access.adapters.out.persistence;
 
-import dev.playground.access.core.access.domain.model.Permission;
-import dev.playground.access.core.access.domain.model.Role;
-import dev.playground.access.core.access.domain.model.RoleId;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.access.core.domain.model.Permission;
+import dev.playground.access.core.domain.model.Role;
+import dev.playground.access.core.domain.model.RoleId;
+import dev.playground.access.core.domain.model.WorkspaceId;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;

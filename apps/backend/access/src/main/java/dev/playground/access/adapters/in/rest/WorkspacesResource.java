@@ -1,9 +1,9 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.CreateWorkspace;
-import dev.playground.access.core.access.application.service.ListWorkspaces;
-import dev.playground.access.core.access.application.service.ViewWorkspace;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.access.core.application.service.CreateWorkspace;
+import dev.playground.access.core.application.service.ListWorkspaces;
+import dev.playground.access.core.application.service.ViewWorkspace;
+import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;

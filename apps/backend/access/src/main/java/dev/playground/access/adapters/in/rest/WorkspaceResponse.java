@@ -1,7 +1,7 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.WorkspaceAccess;
-import dev.playground.access.core.access.domain.model.Permission;
+import dev.playground.access.core.application.service.WorkspaceAccess;
+import dev.playground.access.core.domain.model.Permission;
 import java.util.List;
 import java.util.Set;
 

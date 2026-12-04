@@ -8,11 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.playground.access.core.AccessError;
-import dev.playground.access.core.access.domain.model.ExternalIdentity;
-import dev.playground.access.core.access.domain.model.Person;
-import dev.playground.access.core.access.domain.model.PersonId;
-import dev.playground.access.core.access.domain.model.Profile;
-import dev.playground.access.core.access.domain.port.out.People;
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.Person;
+import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.model.Profile;
+import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
 import java.util.Arrays;
 import java.util.List;

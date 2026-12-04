@@ -1,9 +1,9 @@
 package dev.playground.access.adapters.out.persistence;
 
-import dev.playground.access.core.access.domain.model.ExternalIdentity;
-import dev.playground.access.core.access.domain.model.Person;
-import dev.playground.access.core.access.domain.model.PersonId;
-import dev.playground.access.core.access.domain.port.out.People;
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.Person;
+import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.port.out.People;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;

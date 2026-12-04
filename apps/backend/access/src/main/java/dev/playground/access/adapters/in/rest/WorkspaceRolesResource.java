@@ -1,9 +1,9 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.access.application.service.CreateRole;
-import dev.playground.access.core.access.application.service.UpdateRole;
-import dev.playground.access.core.access.domain.model.RoleId;
-import dev.playground.access.core.access.domain.model.WorkspaceId;
+import dev.playground.access.core.application.service.CreateRole;
+import dev.playground.access.core.application.service.UpdateRole;
+import dev.playground.access.core.domain.model.RoleId;
+import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
