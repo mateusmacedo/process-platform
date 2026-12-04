@@ -90,7 +90,8 @@ Sem configuração, o painel guarda quadros e processos no navegador. Para ele f
 ├── infra/
 │   ├── local/               Floci: ambiente AWS local (projeto Nx `infra-local`)
 │   └── terraform/           Terraform do ambiente local: módulos e envs `platform` e `services`
-├── packages/                libs compartilhadas (ainda vazio)
+├── packages/                libs compartilhadas
+│   └── rest-errors/         corpo de erro HTTP comum dos serviços Java
 ├── tools/
 │   └── serverless/          plugin Nx de Serverless Framework
 ├── docs/                    documentação: ADRs, onboarding, guias, runbooks

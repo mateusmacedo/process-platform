@@ -43,7 +43,7 @@ Você é o arquiteto deste monorepo. Responda com recomendação e tradeoffs, n�
 | ----------------------------------- | -------------------------------------------------------- |
 | Regra de negócio, caso de uso, porta | `internal/core` (Go) ou o projeto `core/` em Java puro (Quarkus) do serviço |
 | Tradução de evento ou requisição    | `cmd/<serviço>` (Go) ou o recurso JAX-RS do app Quarkus |
-| Código usado por 2+ projetos        | Lib em `packages/` (gerador do Nx), por dependência de workspace |
+| Código usado por 2+ projetos        | Lib em `packages/` (gerador do Nx), por dependência de workspace do pnpm ou de projeto do Gradle |
 | Componente ou hook do painel        | `apps/frontend/backoffice/src/shared`; rota em `src/app/(painel)`; menu em `layout/nav.ts` e `layout/routes.ts` |
 | Ferramenta do monorepo              | `tools/`                                                 |
 | Ambiente local                      | `infra/local` (Floci, único emulador AWS)                |

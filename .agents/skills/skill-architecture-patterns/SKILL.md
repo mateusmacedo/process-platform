@@ -159,7 +159,7 @@ Regra do [ADR 0024](../../../docs/adr/0024-consulta-entre-servicos-e-operacoes-p
 - **Consulta é permitida.** Um serviço de L4 pode ler outro de L4 por chamada síncrona à API de domínio dele: só leitura, sem efeito, repetível. O endereço vem do SSM canônico, a chamada tem prazo explícito e a indisponibilidade do outro lado vira erro claro ou resposta degradada. No núcleo, a consulta é uma porta na língua do domínio de quem consulta; o cliente HTTP fica no adaptador.
 - **Operação, só por mensagem.** Tudo o que muda estado em outro serviço vai como comando para a fila do destinatário ou como evento no barramento de L2, gravado na mesma transação da mudança local (outbox). Nenhum serviço chama `POST`, `PUT`, `PATCH` ou `DELETE` de outro.
 - **Sem ciclo.** Se A consulta B, B não consulta A, nem por intermédio de outro serviço. Quem consulta é implantado depois de quem é consultado.
-- **Sem import.** Código reutilizável entre serviços vira lib em `packages/`, ligada por dependência de workspace do pnpm; nenhum serviço importa o código de outro.
+- **Sem import.** Código reutilizável entre serviços vira lib em `packages/`, ligada por dependência de workspace do pnpm ou, em Java, de projeto do Gradle; nenhum serviço importa o código de outro.
 
 A exceção é o BFF ([ADR 0009](../../../docs/adr/0009-camadas-e-ordem-de-implantacao.md) e [ADR 0021](../../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)): ele chama as APIs de domínio do frontend que serve, com o `Bearer` da pessoa logada, e lê o endereço delas do SSM, inclusive para operações, porque repassa o pedido da pessoa. Entre APIs de domínio vale a regra acima: consulta sim, operação só por mensagem.
 
