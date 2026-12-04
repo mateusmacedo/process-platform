@@ -20,6 +20,7 @@ Prefira o modelo reativo, com Mutiny, **onde ele fizer sentido**: onde há I/O, 
 - **Use o reativo onde ele paga.** Cálculo, validação, value object e regra sem I/O ficam síncronos: não embrulhe em `Uni` o que não espera por nada. Se o operador deixa o código mais difícil de ler sem ganho, prefira a forma simples.
 - Não use `CompletionStage` nem `CompletableFuture` como tipo assíncrono do serviço: é um contorno para evitar o Mutiny. Biblioteca que só devolve `CompletionStage` é convertida no adaptador, com `Uni.createFrom().completionStage(...)`.
 - Serviço novo nasce do gerador: `pnpm nx g ./tools/serverless:service-java <nome>`.
+- Código Java que dois ou mais serviços usam vai para uma lib em `packages/`, criada por `pnpm nx g ./tools/serverless:lib-java <nome>` e usada com `implementation project(':<lib>')` ([ADR 0034](../../../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)). O corpo de erro HTTP comum já está na lib `rest-errors`: o serviço escreve só o `ErrorMapper` do próprio erro de domínio, com `ErrorReplies.reply`.
 
 ## Pacotes
 

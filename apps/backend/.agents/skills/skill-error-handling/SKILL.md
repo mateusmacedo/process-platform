@@ -8,7 +8,7 @@ description: >-
 
 **Obrigatório:** toda operação com efeito é segura para rodar mais de uma vez (chave de idempotência, checagem atômica, mesma resposta na repetição) e todo código é projetado para a falha (timeout, retentativa com backoff, circuit breaker, dead letter queue), como definem as seções 3 e 4 da rule global `~/.claude/rules/senior-engineering.md` do mantenedor; os logs seguem os 7 princípios e o checklist da seção 5 da mesma rule. Esta skill detalha a aplicação aqui.
 
-> **Status.** O `access` (Java) centraliza a tradução no `ErrorMapper` e é a referência viva deste padrão; os trechos Java abaixo vêm dele. O `backoffice-bff` (Go) traduz cada erro do núcleo na própria rota (`errors.Is`), e o router do template do `service-go` (`recoverPanic`) só traduz o inesperado em 500 genérico, sem o mapa de `code` para status. Só o gerador `service-go --type=sqs` traz falha parcial de lote; não há consumidor de fila em Java. O corpo de erro (`{"error":{"code","message","requestId"}}`, com o 500 como `internal`) está no `AGENTS.md` de `apps/backend`; ele **não** está fixado em ADR: alinhe com quem consome (o painel, por exemplo) antes de mudá-lo.
+> **Status.** O `access` (Java) traduz o erro de domínio no `ErrorMapper`, com o resto na lib `rest-errors`, e é a referência viva deste padrão; os trechos Java abaixo vêm dele. O `backoffice-bff` (Go) traduz cada erro do núcleo na própria rota (`errors.Is`), e o router do template do `service-go` (`recoverPanic`) só traduz o inesperado em 500 genérico, sem o mapa de `code` para status. Só o gerador `service-go --type=sqs` traz falha parcial de lote; não há consumidor de fila em Java. O corpo de erro (`{"error":{"code","message","requestId"}}`, com o 500 como `internal`) está no `AGENTS.md` de `apps/backend`; ele **não** está fixado em ADR: alinhe com quem consome (o painel, por exemplo) antes de mudá-lo.
 
 ## Princípios
 
@@ -79,28 +79,15 @@ public final class AccessError extends RuntimeException {
 
 ## Tradução no entrypoint HTTP
 
-No Quarkus o mapa de `code` para status fica num lugar só: o `ErrorMapper` do `access` (`adapters/in/rest/`), com `@ServerExceptionMapper`. O `switch` sem `default` sobre o enum faz a compilação falhar quando um `code` novo não tem status. Trecho (constantes, imports e auxiliares omitidos):
+No Quarkus a tradução se divide em duas partes ([ADR 0034](../../../../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)). O mapa de `code` para status fica num lugar só por serviço: o `ErrorMapper` dele (`adapters/in/rest/`), com `@ServerExceptionMapper`. O corpo comum, a validação de entrada e a falha inesperada ficam na lib `rest-errors` (`packages/rest-errors`), igual para todos os serviços. O `switch` sem `default` sobre o enum faz a compilação falhar quando um `code` novo não tem status. Trecho do `access` (constantes e imports omitidos):
 
 ```java
 public class ErrorMapper {
 
-  private static final Logger LOG = Logger.getLogger(ErrorMapper.class);
-
   @ServerExceptionMapper
   public Response domain(AccessError error, HttpHeaders headers) {
-    return json(statusOf(error.code()), ErrorResponse.of(error.code().value(),
-        error.getMessage(), requestId(headers)));
-  }
-
-  @ServerExceptionMapper
-  public Response unexpected(Throwable failure, HttpHeaders headers) {
-    if (failure instanceof WebApplicationException http) {
-      return http.getResponse();
-    }
-    String requestId = requestId(headers);
-    LOG.errorf(failure, "request_failed requestId=%s", requestId);
-    return json(INTERNAL,
-        ErrorResponse.of("internal", "Erro interno", requestId));
+    return ErrorReplies.reply(statusOf(error.code()), error.code().value(),
+        error.getMessage(), headers);
   }
 
   private static int statusOf(AccessError.Code code) {
@@ -114,10 +101,10 @@ public class ErrorMapper {
 }
 ```
 
-- `domain`: erro esperado, sem log; o corpo leva `code`, a mensagem do erro e o `requestId`.
-- `invalid` (fora do trecho): a `ResteasyReactiveViolationException` da Bean Validation vira 400 `invalid_input`, com `fields`, a lista de `{name, message}` dos campos recusados.
-- `unexpected`: o resto vira 500 `internal` com `Erro interno`, e o detalhe vai para o log uma vez, com o mesmo `requestId`. `WebApplicationException`, que já traz a resposta do JAX-RS, passa com ela.
-- O `requestId` é o da invocação da Lambda (`AWSRequestId` no MDC); no container, o `X-Request-Id` ou um id gerado. O corpo é o record `ErrorResponse`.
+- `domain`: erro esperado, sem log; o corpo leva `code`, a mensagem do erro e o `requestId`. É o único mapper que o serviço escreve.
+- `CommonErrorMapper.invalid`, da lib: a `ResteasyReactiveViolationException` da Bean Validation vira 400 `invalid_input`, com `fields`, a lista de `{name, message}` dos campos recusados.
+- `CommonErrorMapper.unexpected`, da lib: o resto vira 500 `internal` com `Erro interno`, e o detalhe vai para o log uma vez, com o mesmo `requestId`. `WebApplicationException`, que já traz a resposta do JAX-RS, passa com ela. O mapper do serviço vence este no erro de domínio, porque o Quarkus escolhe o mapper do tipo de exceção mais próximo.
+- O `requestId` é o da invocação da Lambda (`AWSRequestId` no MDC); no container, o `X-Request-Id` ou um id gerado (`ErrorReplies.requestId`). O corpo é o record `ErrorResponse` da lib.
 
 O recurso não tem `try/catch`: devolve o `Uni` do caso de uso, e a falha chega ao `ErrorMapper`. Trecho do `WorkspaceRolesResource`:
 
@@ -201,6 +188,6 @@ Erros são valores: `(T, error)`, contexto com `%w`, identidade com `errors.Is` 
 ## Veja também
 
 - `references/go.md` (erros em Go) e `references/timeout-e-retry.md` (prazo e falha de dependência em Java).
-- O `ErrorMapper` e o `ErrorResponse` do `access`, em `apps/backend/access/src/main/java/dev/playground/access/adapters/in/rest/`.
+- O `ErrorMapper` do `access`, em `apps/backend/access/src/main/java/dev/playground/access/adapters/in/rest/`, e a lib `rest-errors` (`ErrorResponse`, `ErrorReplies` e `CommonErrorMapper`), em `packages/rest-errors/`.
 - `docs/adr/0008-adapters-de-runtime.md` (contrato de container e logs JSON) e `docs/adr/0004-serverless-e-terraform.md` (dono da fila e da DLQ).
 - `docs/guides/servico-serverless.md` (tipo `sqs`) e as skills `skill-ddd`, `skill-architecture-patterns` e `skill-go-queue-patterns`.
