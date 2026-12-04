@@ -1,4 +1,5 @@
 const BASE_PACKAGE = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$/;
+const LIB_NAME_SEGMENT = /^[a-z][a-z0-9]*$/;
 
 // WHY: o nome do serviço vira um segmento de pacote; uma palavra reservada do
 // Java ali gera código que não compila.
@@ -69,17 +70,26 @@ export interface JavaPackage {
   readonly path: string;
 }
 
-export function resolveJavaPackage({
-  serviceName,
+export interface LibJavaPackageInput {
+  readonly libName: string;
+  readonly basePackage: string;
+}
+
+interface PackageSegmentsInput {
+  readonly basePackage: string;
+  readonly nameSegments: readonly string[];
+}
+
+function packageFromSegments({
   basePackage,
-}: JavaPackageInput): JavaPackage {
+  nameSegments,
+}: PackageSegmentsInput): JavaPackage {
   if (!BASE_PACKAGE.test(basePackage)) {
     throw new Error(
       `Pacote base "${basePackage}" inválido. Use segmentos em minúsculas separados por ponto, como dev.playground.`,
     );
   }
-  const segment = serviceName.replaceAll('-', '');
-  const segments = [...basePackage.split('.'), segment];
+  const segments = [...basePackage.split('.'), ...nameSegments];
   for (const candidate of segments) {
     if (RESERVED_WORDS.has(candidate)) {
       throw new Error(
@@ -88,4 +98,28 @@ export function resolveJavaPackage({
     }
   }
   return { name: segments.join('.'), path: segments.join('/') };
+}
+
+export function resolveJavaPackage({
+  serviceName,
+  basePackage,
+}: JavaPackageInput): JavaPackage {
+  const segment = serviceName.replaceAll('-', '');
+  return packageFromSegments({ basePackage, nameSegments: [segment] });
+}
+
+/** O pacote de uma lib: cada palavra do nome vira um segmento (`rest-errors` em `dev.playground.rest.errors`). */
+export function resolveLibJavaPackage({
+  libName,
+  basePackage,
+}: LibJavaPackageInput): JavaPackage {
+  const nameSegments = libName.split('-');
+  for (const segment of nameSegments) {
+    if (!LIB_NAME_SEGMENT.test(segment)) {
+      throw new Error(
+        `Nome de lib inválido "${libName}". Use kebab-case com cada palavra começando por letra minúscula, como rest-errors.`,
+      );
+    }
+  }
+  return packageFromSegments({ basePackage, nameSegments });
 }

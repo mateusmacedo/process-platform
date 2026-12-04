@@ -11,8 +11,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseServerlessManifest } from '../../core/serverless-manifest.js';
 import { getObject, parseYamlObject } from '../../core/yaml.js';
+import { gradleTasks } from '../shared/gradle-tasks.js';
 import { serviceJavaGenerator } from './generator.js';
-import { gradleTasks } from './gradle-tasks.js';
+import { serviceGradleInvocations } from './gradle-invocations.js';
 
 // WHY: o formatador real depende do que o workspace tem instalado; o que
 // importa aqui é o gerador chamá-lo ou não. A instalação das dependências
@@ -29,7 +30,7 @@ vi.mock('@nx/devkit', async (importOriginal) => {
 
 // WHY: as execuções reais do Gradle têm spec próprio; aqui só importa quando o
 // gerador as agenda e em que ordem elas rodam.
-vi.mock('./gradle-tasks.js', () => ({
+vi.mock('../shared/gradle-tasks.js', () => ({
   gradleTasks: vi.fn(() => vi.fn()),
 }));
 
@@ -289,7 +290,8 @@ describe('serviceJavaGenerator: formatação e tarefas depois da geração', () 
 
     expect(gradleTasks).toHaveBeenCalledWith({
       workspaceRoot: tree.root,
-      serviceName: 'a',
+      projectName: 'a',
+      invocations: serviceGradleInvocations('a'),
     });
     expect(install).not.toHaveBeenCalled();
     expect(gradle).not.toHaveBeenCalled();

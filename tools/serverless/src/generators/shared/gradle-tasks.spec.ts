@@ -30,6 +30,12 @@ function workspaceWithWrapper(): string {
   return workspaceRoot;
 }
 
+const INVOCATIONS = [
+  [':demo:spotlessApply'],
+  [':demo:resolveAndLockAll', '--write-locks'],
+  [':demo:resolveAndLockAll', '-Pruntime=container', '--write-locks'],
+];
+
 function recordedCalls(record: string): string[] {
   return readFileSync(record, 'utf-8').trim().split('\n');
 }
@@ -40,18 +46,22 @@ describe('gradleTasks', () => {
     vi.restoreAllMocks();
   });
 
-  it('formata o código e grava os locks dos dois runtimes pelo wrapper da raiz', () => {
+  it('roda cada execução pelo wrapper da raiz, na ordem recebida', () => {
     const workspaceRoot = workspaceWithWrapper();
     const record = join(tempDir('nx-serverless-gradle-record-'), 'record');
     vi.stubEnv('FAKE_GRADLE_RECORD', record);
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
-    gradleTasks({ workspaceRoot, serviceName: 'access' })();
+    gradleTasks({
+      workspaceRoot,
+      projectName: 'demo',
+      invocations: INVOCATIONS,
+    })();
 
     expect(recordedCalls(record)).toEqual([
-      `${workspaceRoot}|:access:spotlessApply :access-core:spotlessApply --console=plain`,
-      `${workspaceRoot}|:access:resolveAndLockAll :access-core:resolveAndLockAll --write-locks --console=plain`,
-      `${workspaceRoot}|:access:resolveAndLockAll -Pruntime=container --write-locks --console=plain`,
+      `${workspaceRoot}|:demo:spotlessApply --console=plain`,
+      `${workspaceRoot}|:demo:resolveAndLockAll --write-locks --console=plain`,
+      `${workspaceRoot}|:demo:resolveAndLockAll -Pruntime=container --write-locks --console=plain`,
     ]);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -60,11 +70,16 @@ describe('gradleTasks', () => {
     const workspaceRoot = tempDir('nx-serverless-gradle-empty-');
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
-    gradleTasks({ workspaceRoot, serviceName: 'access' })();
+    gradleTasks({
+      workspaceRoot,
+      projectName: 'demo',
+      invocations: INVOCATIONS,
+    })();
 
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining(join(workspaceRoot, 'gradlew')),
     );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"demo"'));
   });
 
   it('avisa qual comando falhou e não roda os seguintes', () => {
@@ -74,13 +89,17 @@ describe('gradleTasks', () => {
     vi.stubEnv('FAKE_GRADLE_FAIL_AT', '2');
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
-    gradleTasks({ workspaceRoot, serviceName: 'access' })();
+    gradleTasks({
+      workspaceRoot,
+      projectName: 'demo',
+      invocations: INVOCATIONS,
+    })();
 
     expect(recordedCalls(record)).toHaveLength(2);
     expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining(
-        './gradlew :access:resolveAndLockAll :access-core:resolveAndLockAll --write-locks',
+        './gradlew :demo:resolveAndLockAll --write-locks',
       ),
     );
   });

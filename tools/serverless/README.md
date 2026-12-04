@@ -4,7 +4,8 @@
 
 Plugin Nx local que infere targets para serviços do Serverless Framework v4 a
 partir de cada `serverless.yml` do workspace, com executors de validação e de
-build Go e generators de serviços Go e Java (Quarkus).
+build Go, generators de serviços Go e Java (Quarkus) e o generator de lib Java
+compartilhada.
 
 ## Registro
 
@@ -28,7 +29,8 @@ o pacote instalado, o comando cai para o `serverless` do PATH.
 
 Os executors e generators são referenciados do mesmo jeito:
 `./tools/serverless:validate`, `./tools/serverless:go-build`,
-`./tools/serverless:service-go` e `./tools/serverless:service-java`.
+`./tools/serverless:service-go`, `./tools/serverless:service-java` e
+`./tools/serverless:lib-java`.
 
 ## Opções
 
@@ -197,6 +199,28 @@ gerador avisa qual comando rodar à mão e o serviço continua gerado. O pacote
 Java é `<basePackage>.<nome sem hífens>` (`--basePackage`, padrão
 `dev.playground`), e um nome que vira palavra reservada do Java é recusado.
 O gerador não cria `Dockerfile` nem os targets `docker:*`.
+
+### Lib Java
+
+```bash
+pnpm nx g ./tools/serverless:lib-java rest-errors
+```
+
+O `lib-java` cria uma lib Java compartilhada em `packages/<nome>`
+([ADR 0034](../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)): o projeto
+Gradle `:<nome>`, incluído no `settings.gradle` da raiz, e o projeto Nx de
+mesmo nome, com as tags `type:lib`, `scope:shared` e `stack:java`. O
+`build.gradle` da lib fica só com as dependências dela, porque o da raiz já
+aplica o `java-library`, o Spotless, o JaCoCo e o lock. A lib nasce com uma
+classe de exemplo e o teste dela, para trocar pelo código de verdade, e com um
+README que mostra como usá-la (`implementation project(':<nome>')`).
+
+Cada palavra do nome vira um segmento do pacote Java:
+`rest-errors` gera `<basePackage>.rest.errors` (`--basePackage`, padrão
+`dev.playground`). Nome com palavra que não começa por letra, ou que é
+reservada do Java, é recusado. Ao final, o gerador roda pelo wrapper da raiz o
+`spotlessApply` e o `resolveAndLockAll --write-locks` da lib; `--skipGradle`
+desliga os dois.
 
 ## Chamando a HTTP API no Floci
 

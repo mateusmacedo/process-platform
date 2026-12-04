@@ -12,15 +12,16 @@ import {
   SERVERLESS_LOCALSTACK_VERSION,
   SERVERLESS_VERSION,
 } from '../../shared/constants.js';
+import { gradleTasks } from '../shared/gradle-tasks.js';
+import { resolveJavaPackage } from '../shared/java-package.js';
 import {
   addRootDevDependencies,
   addServiceProject,
   normalizeServiceOptions,
 } from '../shared/service-project.js';
-import { gradleTasks } from './gradle-tasks.js';
-import { resolveJavaPackage } from './java-package.js';
+import { addGradleProjects } from '../shared/settings-gradle.js';
+import { serviceGradleInvocations } from './gradle-invocations.js';
 import type { ServiceJavaGeneratorSchema } from './schema.js';
-import { addGradleProjects } from './settings-gradle.js';
 
 const templatesDir = join(import.meta.dirname, 'files');
 
@@ -42,10 +43,10 @@ export async function serviceJavaGenerator(
   });
   const coreProject = `${service.serviceName}-core`;
 
-  addGradleProjects(tree, {
-    serviceName: service.serviceName,
-    projectRoot: service.projectRoot,
-  });
+  addGradleProjects(tree, [
+    { gradleProject: service.serviceName, directory: service.projectRoot },
+    { gradleProject: coreProject, directory: `${service.projectRoot}/core` },
+  ]);
   addServiceProject(tree, service);
   addProjectConfiguration(tree, coreProject, {
     root: `${service.projectRoot}/core`,
@@ -73,7 +74,8 @@ export async function serviceJavaGenerator(
     ? undefined
     : gradleTasks({
         workspaceRoot: tree.root,
-        serviceName: service.serviceName,
+        projectName: service.serviceName,
+        invocations: serviceGradleInvocations(service.serviceName),
       });
 
   return async () => {
