@@ -19,3 +19,6 @@ project(':access').projectDir =
 include ':access-core'
 project(':access-core').projectDir =
     file('apps/backend/access/core')
+include ':rest-errors'
+project(':rest-errors').projectDir =
+    file('packages/rest-errors')

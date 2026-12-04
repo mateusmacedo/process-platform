@@ -1,0 +1,18 @@
+// NOTE: lib Java compartilhada (ADR 0034). O build.gradle da raiz já aplica o
+// java-library, o Spotless, o JaCoCo e o lock; aqui entram só as dependências
+// da lib, com a versão vinda do BOM do Quarkus quando ele a cobrir.
+
+// WHY: os tipos do REST e da validação aparecem na API pública da lib (a
+// resposta, os cabeçalhos e a exceção de validação), por isso entram como api.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api 'io.quarkus:quarkus-rest-jackson'
+  api 'io.quarkus:quarkus-hibernate-validator'
+
+  testImplementation 'org.mockito:mockito-core'
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}
