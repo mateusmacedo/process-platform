@@ -15,7 +15,7 @@ Toda rota `/v1` exige o access token (`Bearer`), validado pelo `quarkus-oidc` co
 
 ## Erros
 
-O `ErrorMapper` escreve o corpo comum dos serviços (`AGENTS.md` de `apps/backend`): `{"error":{"code","message","requestId"}}`, com `fields` só em `invalid_input`. Os `code` do núcleo (`BoardError`) são `invalid_input` (400), `forbidden` (403), `not_found` (404) e `conflict` (409); a falha inesperada vira `internal` (500) e vai para o log uma vez. O `401` vem do `quarkus-oidc`, sem corpo, como no `access`.
+O corpo comum dos serviços (`AGENTS.md` de `apps/backend`), `{"error":{"code","message","requestId"}}` com `fields` só em `invalid_input`, é escrito pela lib [`rest-errors`](../../../packages/rest-errors/README.md) ([ADR 0034](../../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)). O `ErrorMapper` do serviço só traduz os `code` do núcleo (`BoardError`): `invalid_input` (400), `forbidden` (403), `not_found` (404) e `conflict` (409). A entrada inválida e a falha inesperada ficam com a lib; a falha inesperada vira `internal` (500) e vai para o log uma vez. O `401` vem do `quarkus-oidc`, sem corpo, como no `access`.
 
 ## Contrato
 
