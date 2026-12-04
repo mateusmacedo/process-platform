@@ -9,6 +9,11 @@
       "factory": "./src/generators/service-java/generator",
       "schema": "./src/generators/service-java/schema.json",
       "description": "Cria um serviço serverless em Java com Quarkus."
+    },
+    "lib-java": {
+      "factory": "./src/generators/lib-java/generator",
+      "schema": "./src/generators/lib-java/schema.json",
+      "description": "Cria uma lib Java compartilhada em packages/."
     }
   }
 }

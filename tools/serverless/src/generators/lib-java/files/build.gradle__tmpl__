@@ -1,0 +1,3 @@
+// NOTE: lib Java compartilhada (ADR 0034). O build.gradle da raiz já aplica o
+// java-library, o Spotless, o JaCoCo e o lock; aqui entram só as dependências
+// da lib, com a versão vinda do BOM do Quarkus quando ele a cobrir.

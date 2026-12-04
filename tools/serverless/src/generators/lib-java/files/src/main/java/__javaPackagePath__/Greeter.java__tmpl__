@@ -1,0 +1,13 @@
+package <%= javaPackage %>;
+
+import java.util.Objects;
+
+/** Exemplo do gerador: troque pelo código da lib. */
+public final class Greeter {
+
+  static final String GREETING = "Olá de <%= libName %>";
+
+  public String greet(String name) {
+    return GREETING + ", " + Objects.requireNonNull(name, "name");
+  }
+}

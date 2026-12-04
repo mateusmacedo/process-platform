@@ -4,39 +4,31 @@ import { join } from 'node:path';
 
 import { type GeneratorCallback, logger } from '@nx/devkit';
 
+/** Os argumentos de uma execução do `./gradlew`. */
+export type GradleInvocation = readonly string[];
+
 export interface GradleTasksInput {
   readonly workspaceRoot: string;
-  readonly serviceName: string;
-}
-
-// WHY: o Spotless vem antes dos locks porque o nome do serviço muda a quebra de
-// linha do código gerado; o lock do modo container é outro arquivo, gravado
-// numa segunda execução, com outro grafo de dependências.
-function gradleInvocations(serviceName: string): string[][] {
-  const app = `:${serviceName}`;
-  const core = `:${serviceName}-core`;
-  return [
-    [`${app}:spotlessApply`, `${core}:spotlessApply`],
-    [`${app}:resolveAndLockAll`, `${core}:resolveAndLockAll`, '--write-locks'],
-    [`${app}:resolveAndLockAll`, '-Pruntime=container', '--write-locks'],
-  ];
+  readonly projectName: string;
+  readonly invocations: readonly GradleInvocation[];
 }
 
 // NOTE: os locks só nascem com o Gradle; sem o wrapper da raiz, ou se uma
-// execução falhar, o gerador avisa e o serviço continua gerado.
+// execução falhar, o gerador avisa e o projeto continua gerado.
 export function gradleTasks({
   workspaceRoot,
-  serviceName,
+  projectName,
+  invocations,
 }: GradleTasksInput): GeneratorCallback {
   return () => {
     const wrapper = join(workspaceRoot, 'gradlew');
     if (!existsSync(wrapper)) {
       logger.warn(
-        `O wrapper ${wrapper} não existe; formate o código e grave os locks do "${serviceName}" manualmente.`,
+        `O wrapper ${wrapper} não existe; formate o código e grave os locks do "${projectName}" manualmente.`,
       );
       return;
     }
-    for (const args of gradleInvocations(serviceName)) {
+    for (const args of invocations) {
       const result = spawnSync(wrapper, [...args, '--console=plain'], {
         cwd: workspaceRoot,
         stdio: 'inherit',

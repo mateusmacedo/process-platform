@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveJavaPackage } from './java-package.js';
+import { resolveJavaPackage, resolveLibJavaPackage } from './java-package.js';
 
 describe('resolveJavaPackage', () => {
   it('junta o pacote base ao nome do serviço sem hífens', () => {
@@ -31,5 +31,37 @@ describe('resolveJavaPackage', () => {
     expect(() =>
       resolveJavaPackage({ serviceName: 'orders', basePackage: 'dev.int' }),
     ).toThrow('"int" é palavra reservada do Java');
+  });
+});
+
+describe('resolveLibJavaPackage', () => {
+  it('transforma cada palavra do nome da lib num segmento do pacote', () => {
+    const javaPackage = resolveLibJavaPackage({
+      libName: 'rest-errors',
+      basePackage: 'dev.playground',
+    });
+
+    expect(javaPackage).toEqual({
+      name: 'dev.playground.rest.errors',
+      path: 'dev/playground/rest/errors',
+    });
+  });
+
+  it.each(['Rest-errors', 'rest-2fa', 'rest--errors', 'rest-', ''])(
+    'recusa o nome de lib "%s", que não vira pacote Java',
+    (libName) => {
+      expect(() =>
+        resolveLibJavaPackage({ libName, basePackage: 'dev.playground' }),
+      ).toThrow(`Nome de lib inválido "${libName}"`);
+    },
+  );
+
+  it('recusa palavra do nome que é reservada no Java', () => {
+    expect(() =>
+      resolveLibJavaPackage({
+        libName: 'rest-default',
+        basePackage: 'dev.playground',
+      }),
+    ).toThrow('"default" é palavra reservada do Java');
   });
 });

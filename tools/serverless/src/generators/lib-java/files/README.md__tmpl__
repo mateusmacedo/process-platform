@@ -1,0 +1,21 @@
+# <%= libName %>
+
+Lib Java compartilhada pelos projetos do repositório, no pacote `<%= javaPackage %>`. O build é o Gradle multi-projeto da raiz, sempre pelo wrapper `./gradlew`, e a lib não é publicada nem versionada pelo `nx release` ([ADR 0034](<%= offsetFromRoot %>docs/adr/0034-lib-java-do-corpo-de-erro-http.md)).
+
+## Uso
+
+No `build.gradle` do projeto que usa a lib:
+
+```groovy
+dependencies {
+  implementation project(':<%= libName %>')
+}
+```
+
+## Comandos
+
+```bash
+pnpm nx test <%= libName %>
+pnpm nx spotlessCheck <%= libName %>
+./gradlew :<%= libName %>:test -Pcoverage
+```

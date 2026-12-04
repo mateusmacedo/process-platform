@@ -119,19 +119,21 @@ function assertQueueParam({
   }
 }
 
-function assertProjectRootAvailable({
+export interface ProjectRootInput {
+  readonly tree: Tree;
+  readonly projectName: string;
+  readonly projectRoot: string;
+}
+
+export function assertProjectRootAvailable({
   tree,
-  serviceName,
+  projectName,
   projectRoot,
-}: {
-  tree: Tree;
-  serviceName: string;
-  projectRoot: string;
-}): void {
+}: ProjectRootInput): void {
   for (const [name, project] of getProjects(tree)) {
-    if (name === serviceName) {
+    if (name === projectName) {
       throw new Error(
-        `O projeto "${serviceName}" já existe em ${project.root}.`,
+        `O projeto "${projectName}" já existe em ${project.root}.`,
       );
     }
     if (project.root === projectRoot) {
@@ -171,7 +173,11 @@ export function normalizeServiceOptions(
       joinPathFragments(DEFAULT_SERVICES_DIRECTORY, serviceName),
   );
   assertRelativeProjectRoot(projectRoot);
-  assertProjectRootAvailable({ tree, serviceName, projectRoot });
+  assertProjectRootAvailable({
+    tree,
+    projectName: serviceName,
+    projectRoot,
+  });
 
   return {
     serviceName,
