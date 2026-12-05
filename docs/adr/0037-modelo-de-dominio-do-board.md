@@ -1,0 +1,101 @@
+# ADR 0037: Modelo de domínio do board: comandos, fatos e políticas
+
+- **Status**: Aceito
+- **Data**: 2026-12-05
+
+## Contexto
+
+O serviço `board` ([ADR 0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md)) recebeu as primeiras rotas de quadros, colunas e cartões como um CRUD. O `PATCH` do quadro muda nome, prefixo, regras e coluna de conclusão de uma vez; o `PATCH` da coluna muda nome, lugar, limite, oculta e travada; os métodos dos agregados são setters (`withRules`, `withWip`, `withLocked`). Nenhum agregado devolve o fato da mudança, como pede a skill `skill-ddd`; nenhum comando grava a outbox do [ADR 0032](./0032-outbox-eventos-e-idempotencia.md); e não há autor nem instante em nada que o serviço registra.
+
+Três partes do domínio já existiam e o serviço não as aproveitava:
+
+- O histórico do cartão no painel tem um vocabulário de fatos: criado, movido, limite excedido, renomeado, descrição, pai, etiquetas, prazo, prazo concluído, checklist, arquivado, restaurado, duplicado, responsável, tipo, anexo, bloqueio, relação e item de checklist que virou cartão.
+- O quadro tem seis regras opcionais (`BoardRule`): três barreiras, que recusam a ida para a coluna de conclusão (o pai espera os filhos, o cartão espera o processo, o cartão espera os bloqueios); duas reações (o pai acompanha os filhos, o fim do processo move o cartão); e uma regra de criação (o filho herda responsável e etiquetas do pai).
+- No painel, o processo começa quando uma mudança põe o cartão numa coluna vinculada a ele, inclusive ao criar o cartão nela, e não quando quem o moveu foi uma regra do quadro. Pelo [ADR 0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md), esse início passa ao `run`, que consome o evento do `board`.
+
+Criar um cartão grava cartão, quadro e coluna numa só `TransactWriteItems`, e mover vai gravar cartão e duas colunas, contra a regra "uma transação altera um agregado" da `skill-ddd`, sem exceção registrada. O limite de cartões por coluna (WIP) só é garantido na hora se a ocupação da coluna e o cartão mudarem juntos.
+
+## Decisão
+
+### Comandos
+
+- Toda mudança de **política** é um comando com o nome da intenção, numa rota própria, e não um campo de `PATCH`. Ação sem valor é `POST` num sub-recurso com o nome da ação; política com valor é `PUT` no sub-recurso da política para definir e `DELETE` para tirar.
+- `PATCH` só para **texto descritivo**: nome e prefixo do quadro, nome da coluna, título e descrição do cartão. Cada campo mudado gera o fato dele; sem mudança, nada é gravado.
+- Todo pedido de escrita exige `Idempotency-Key` (ADR 0032), inclusive as criações. `If-Match` é obrigatório no `PATCH` e no `DELETE` do recurso. Nos comandos, é opcional e, quando vem, é conferido: o caso de uso lê o agregado, aplica a intenção e grava com a condição da revisão lida, tentando de novo em disputa. Assim, quem trava uma coluna não recebe `412` só porque um cartão entrou nela.
+- O método do agregado tem o nome da intenção (`lock`, `limitTo`, `retitle`) e devolve o estado novo junto com os fatos da mudança. Os agregados não têm setters.
+
+Rotas de política (prefixo `/v1/workspaces/{workspaceId}`):
+
+| Intenção                                     | Rota                                                                 |
+| -------------------------------------------- | -------------------------------------------------------------------- |
+| Escolher ou tirar a coluna de conclusão      | `PUT` e `DELETE {ws}/boards/{boardId}/done-column`                   |
+| Ligar ou desligar uma regra                  | `PUT` e `DELETE {ws}/boards/{boardId}/rules/{rule}`                  |
+| Pôr ou tirar o limite da coluna              | `PUT` e `DELETE {ws}/boards/{boardId}/columns/{columnId}/wip-limit`  |
+| Travar e destravar a coluna                  | `POST {ws}/boards/{boardId}/columns/{columnId}/lock` e `.../unlock`  |
+| Ocultar e mostrar a coluna                   | `POST {ws}/boards/{boardId}/columns/{columnId}/hide` e `.../show`    |
+| Mudar a coluna de lugar                      | `POST {ws}/boards/{boardId}/columns/{columnId}/moves`                |
+| Mover, arquivar, restaurar e copiar o cartão | `POST {ws}/cards/{cardId}/moves`, `/archive`, `/restore` e `/copies` |
+
+O painel deixa de gravar a configuração inteira: o diálogo de configuração do quadro manda um comando por parte mudada e mostra quais partes não foram salvas.
+
+### Transação com mais de um agregado
+
+A regra continua sendo um agregado por transação. As exceções são estas, e só estas:
+
+| Comando                        | Agregados na mesma transação                                          |
+| ------------------------------ | --------------------------------------------------------------------- |
+| Criar cartão                   | cartão, quadro (número seguinte e contagem) e coluna (fim e ocupação) |
+| Mover cartão                   | cartão e colunas de origem e de destino (ocupação e limite)           |
+| Mover cartão sem posição livre | também até 20 cartões vizinhos, reposicionados com revisão nova       |
+| Arquivar e restaurar cartão    | cartão e coluna (ocupação)                                            |
+| Copiar cartão com descendentes | cartões novos, quadro e colunas                                       |
+| Ligar e desligar uma relação   | os dois cartões                                                       |
+| Excluir quadro sem cartões     | quadro e colunas                                                      |
+
+Condições: tudo na tabela do `board`; cada agregado gravado com a própria condição (revisão ou contador); no máximo 100 ações por transação (limite do DynamoDB). Em disputa, o caso de uso tenta até 3 vezes antes de responder `409 conflict`. Itens técnicos que entram na transação (idempotência, outbox, histórico, guarda do nome do quadro) não contam como agregado. Caso novo só entra nesta lista por atualização deste ADR.
+
+### Fatos e eventos
+
+- Cada comando produz **fatos de domínio internos**, no passado, como `record` de dados simples no núcleo, com `workspaceId`, o id do agregado, o autor (`actor`: a pessoa, ou `system` quando quem age é uma política) e o instante (`occurredAt`, ISO-8601, do `Clock`). Em geral, um fato por comando; mover para coluna acima do limite flexível produz também o fato do limite excedido.
+- Todo fato vai para a outbox na mesma transação, com o envelope do ADR 0032 e `type` no formato `<agregado>.<fato>.v<n>` (ex.: `column.locked.v1`).
+- Só vira **evento de integração**, com esquema em `packages/contracts` ([ADR 0031](./0031-contratos-entre-linguagens.md)) e publicado no barramento, o fato que tem consumidor conhecido fora do `board`. De início, `card.created.v1` e `card.moved.v1`, que o `run` consome para iniciar a execução (ADR 0030). Os dois levam o autor, para o consumidor saber se o movimento foi de uma pessoa ou de uma política. Os outros fatos ficam na outbox até o TTL e servem às políticas do próprio `board`. Promover um fato a evento é um acréscimo.
+
+Catálogo inicial dos fatos internos (cresce com os comandos, sempre nessa forma):
+
+| Agregado | Fatos                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quadro   | `BoardCreated`, `BoardRenamed`, `CodePrefixChanged`, `DoneColumnChosen`, `DoneColumnCleared`, `BoardRuleEnabled`, `BoardRuleDisabled`, `BoardDeleted`                                                                                                                                                                                                                                                                                                          |
+| Coluna   | `ColumnAdded`, `ColumnRenamed`, `ColumnRepositioned`, `WipLimitSet`, `WipLimitRemoved`, `ColumnHidden`, `ColumnShown`, `ColumnLocked`, `ColumnUnlocked`, `ColumnRemoved`                                                                                                                                                                                                                                                                                       |
+| Cartão   | `CardCreated`, `CardMoved`, `WipLimitExceeded`, `CardRetitled`, `CardDescriptionChanged`, `CardParentChanged`, `CardLabelsChanged`, `CardDueChanged`, `CardDueCompleted`, `CardDueReopened`, `CardChecklistChanged`, `ChecklistItemConverted`, `CardArchived`, `CardRestored`, `CardCopied`, `CardAssigned`, `CardUnassigned`, `CardTypeChanged`, `AttachmentAdded`, `AttachmentRemoved`, `BlockerAdded`, `BlockerRemoved`, `RelationAdded`, `RelationRemoved` |
+
+Os fatos de processo que o histórico do painel também mostra (processo iniciado, etapa, concluído, cancelado) são do `run`, e não do `board`.
+
+### Regras do quadro
+
+- **Barreiras** são conferidas no comando de mover, ao entrar na coluna de conclusão, e recusam com `409 card_blocked`: o pai espera os filhos (pelos contadores de filhos do cartão) e o cartão espera os bloqueios.
+- **A herança do filho** é aplicada no comando que cria o filho.
+- **Reações** são políticas assíncronas: leem o fato da outbox pelo DynamoDB Streams da tabela e emitem um comando, com `actor` igual a `system`, o mesmo `correlationId` e o `eventId` do fato como `causationId`. O consumidor é a aplicação Quarkus separada de gatilhos não HTTP do [ADR 0008](./0008-adapters-de-runtime.md); o publicador do ADR 0032 entra nela quando o barramento existir. A primeira política é "o pai acompanha os filhos": quando o último filho chega à coluna de conclusão, ela move o pai para lá. O comando emitido por uma política passa pelas mesmas barreiras e limites que o de uma pessoa.
+- "O cartão espera o processo" e "o fim do processo move o cartão" continuam aplicadas pelo motor do painel enquanto a execução roda no navegador. Elas passam ao `board` junto com a execução: a barreira no comando de mover e a reação como política que consome o fim da execução.
+
+### Histórico
+
+O histórico do cartão é uma **projeção síncrona** dos fatos do cartão: na mesma transação da mudança e da outbox, o adaptador grava, a partir de cada fato, um item de histórico permanente na partição do cartão, com autor, instante, o que mudou e a correlação. O comando de uma política grava o próprio item da mesma forma. Fatos de quadro e de coluna não têm histórico nesta decisão.
+
+Alternativas que ficaram de fora:
+
+- **Tudo por comando, sem `PATCH`**: mais rotas, e editar título e descrição juntos pediria um comando genérico, que volta a ser um saco de campos.
+- **`PATCH` com fatos derivados da comparação**: a API continuaria sem intenção, e um pedido mudaria várias políticas de uma vez.
+- **Consistência eventual entre agregados** (contadores e número do cartão por política): o WIP deixaria de ser garantido na hora, e o número do cartão poderia se repetir.
+- **Colunas dentro do agregado Quadro**: todo movimento gravaria o mesmo item, serializando os movimentos do quadro, e a exceção continuaria (cartão e quadro).
+- **Todo fato como evento de integração**: cerca de 40 esquemas para versionar desde já, congelando o modelo interno.
+- **Eventos de estado** (`card.changed.v1` com o cartão inteiro): o consumidor teria de comparar o antes e o depois para saber o que aconteceu.
+- **Reações no mesmo comando**: a lista de exceções cresceria (o pai e as colunas dele), e a falha da reação bloquearia o comando da pessoa.
+- **Reações só como automações**: "o pai acompanha os filhos" sumiria do painel até as automações existirem.
+- **Histórico assíncrono pelo consumidor do stream**: o histórico chegaria cerca de 1 s depois (medido no Floci, ADR 0032), e a tela recarregada logo após o comando poderia não mostrá-lo.
+- **Registro permanente de fatos na outbox**: misturaria publicação com histórico e mudaria o TTL e a varredura de pendentes da outbox.
+
+## Consequências
+
+- **Ganhos**: a intenção fica no contrato e no código; cada mudança tem autor, instante e fato, na mesma transação, sem perda entre gravar e publicar; o `run` e as políticas reagem ao que aconteceu, e não a uma comparação de estados; o histórico está certo assim que o comando responde; o contrato público fica com dois eventos.
+- **Custos e riscos**: mais rotas e um caso de uso por intenção; o painel trata o sucesso parcial da configuração; a exceção da transação pede disciplina para a lista não crescer sem critério; os itens da coluna e do quadro são disputados (tentativas e `409`); o fato é gravado duas vezes (outbox, com TTL, e histórico permanente); o consumidor do stream do `board` passa a existir antes do barramento; reações em cadeia (o pai do pai) seguem a profundidade da hierarquia, e um limite explícito de profundidade fica para quando as reações configuráveis existirem.
+- **Gatilho de revisão**: disputa medida nos itens da coluna ou do quadro que torne as tentativas frequentes; um consumidor fora do `board` que precise de um fato interno (promover a evento); a necessidade de refazer o histórico a partir dos fatos; reações configuráveis por quem usa o quadro, que tomam o lugar das reações fixas.

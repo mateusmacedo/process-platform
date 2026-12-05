@@ -78,7 +78,7 @@ O `SalesError` é o erro de domínio do serviço fictício, no molde do `AccessE
 
 ## Agregado e eventos de domínio
 
-Fronteira de consistência: **uma transação altera um agregado**. Regras:
+Fronteira de consistência: **uma transação altera um agregado**. A exceção existe só quando a invariante cruza agregados e o banco grava tudo numa transação: no `board`, a lista fechada do ADR 0037 (criar e mover cartão, entre outros). Regras:
 
 - Só a raiz é acessível de fora. O agregado é um `record` imutável, como o `Role` e o `Membership` do `access`: a mudança é um método que valida a invariante e devolve uma instância nova (`changedTo`, `withRoles`), e as coleções são copiadas no construtor (`List.copyOf`, `Set.copyOf`).
 - Outro agregado é referenciado por **id** (`WorkspaceId`, `PersonId`), não por objeto.
