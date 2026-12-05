@@ -14,7 +14,7 @@ Nada disso era exercitado: código que não roda contra nada apodrece. O custo e
 **O que existe** é só o ambiente local, no Floci:
 
 - 10 módulos: `network`, `ecr`, `alb`, `cognito`, `dynamodb-table`, `service-route`, `service-ec2`, `service-ecs`, `service-eks` e `ssm-contract`. A rede é a que a PoC validou (subnets públicas, sem NAT); o ALB tem listener HTTPS e access logs ([ADR 0014](./0014-meta-de-seguranca-a-antecipa-https-e-logs-do-alb.md)), e o Cognito veio com a identidade ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md)).
-- 3 envs que chamam os módulos direto: `envs/local/platform` (L1, `infra-local-platform`), `envs/local/data` (L2, `infra-local-data`, hoje com a tabela do `access`) e `envs/local/services` (L4, `infra-local-services`). O `services` lê a plataforma só pelo SSM canônico ([ADR 0004](./0004-serverless-e-terraform.md)).
+- 3 envs que chamam os módulos direto: `envs/local/platform` (L1, `infra-local-platform`), `envs/local/data` (L2, `infra-local-data`, hoje com as tabelas do `access` e do `board`) e `envs/local/services` (L4, `infra-local-services`). O `services` lê a plataforma só pelo SSM canônico ([ADR 0004](./0004-serverless-e-terraform.md)).
 - Backend local: o state é um arquivo ao lado do env, e o Floci é descartável.
 - `project.json` explícito, com `fmt`, `validate`, `lint` (tflint) e `test` (`terraform test`) em cache e `plan`, `apply` e `destroy` sem cache. Todo comando roda com `TF_DATA_DIR=tmp/terraform/<projeto>`, fora da árvore versionada.
 - O `infra-local:local:provision` encadeia Floci, plataforma (com o smoke do Cognito), dados, serviços e o smoke do ALB. O push das imagens entra pelo `dependsOn` do `apply` dos serviços quando um serviço for para container; hoje nenhum vai.

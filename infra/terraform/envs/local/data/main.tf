@@ -25,6 +25,24 @@ module "access_table" {
   ]
 }
 
+# NOTE: dados do serviço board (ADR 0030): quadros, colunas, cartões, idempotência
+# e outbox numa tabela só, desenhada no README do serviço (seção "Dados"). O
+# `gsi1` lista os cartões de uma coluna por posição, e o `gsi2`, os quadros do
+# workspace. O stream alimenta o publicador da outbox, e o TTL limpa a
+# idempotência e a outbox (ADR 0032).
+module "board_table" {
+  source = "../../../modules/dynamodb-table"
+
+  name                = "${local.name}-board"
+  deletion_protection = false
+  stream_view_type    = "NEW_AND_OLD_IMAGES"
+  ttl_attribute       = "expiresAt"
+  global_secondary_indexes = [
+    { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
+    { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
+  ]
+}
+
 # NOTE: o contrato da camada de dados (L2); os serviços leem só daqui (ADR 0004).
 module "contract" {
   source = "../../../modules/ssm-contract"
@@ -34,7 +52,10 @@ module "contract" {
   layer  = "L2"
 
   parameters = {
-    "access/table/name" = module.access_table.name
-    "access/table/arn"  = module.access_table.arn
+    "access/table/name"      = module.access_table.name
+    "access/table/arn"       = module.access_table.arn
+    "board/table/name"       = module.board_table.name
+    "board/table/arn"        = module.board_table.arn
+    "board/table/stream-arn" = module.board_table.stream_arn
   }
 }

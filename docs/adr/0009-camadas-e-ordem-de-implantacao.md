@@ -90,6 +90,6 @@ O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O Clou
 ## Consequências
 
 - **Ganhos**: a ordem de criação e de destruição é uma tabela, e não conhecimento tácito; dependência só para camadas de número menor impede ciclos; o `local` ensaia a mesma ordem da produção.
-- **Hoje**: **parcialmente implementado.** Existe o Terraform local ([ADR 0011](./0011-estrutura-profissional-do-terraform.md)): `infra-local-platform` (L1), `infra-local-data` (L2, com a tabela do `access`) e `infra-local-services` (L4), o `local:provision` e o gate do contrato SSM no plan do `services`. Continuam alvo: L0 e L5, os projetos `infra-<stage>-*` dos stages de nuvem e o `contract:check`. O bucket de uploads e a fila `sample-events` seguem no seed do `infra/local`.
+- **Hoje**: **parcialmente implementado.** Existe o Terraform local ([ADR 0011](./0011-estrutura-profissional-do-terraform.md)): `infra-local-platform` (L1), `infra-local-data` (L2, com as tabelas do `access` e do `board`) e `infra-local-services` (L4), o `local:provision` e o gate do contrato SSM no plan do `services`. Continuam alvo: L0 e L5, os projetos `infra-<stage>-*` dos stages de nuvem e o `contract:check`. O bucket de uploads e a fila `sample-events` seguem no seed do `infra/local`.
 - **Custos**: o registro de faixas de prioridade do ALB e o catálogo de parâmetros SSM precisam de manutenção e de um dono.
 - **Gatilho de revisão**: um recurso que não caiba em nenhuma camada, ou uma dependência que exija apontar para uma camada de número maior.

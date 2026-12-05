@@ -25,6 +25,23 @@ variable "global_secondary_indexes" {
   default = []
 }
 
+variable "stream_view_type" {
+  description = "Liga o DynamoDB Streams com o que cada registro leva: KEYS_ONLY, NEW_IMAGE, OLD_IMAGE ou NEW_AND_OLD_IMAGES. `null` deixa o stream desligado."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.stream_view_type == null ? true : contains(["KEYS_ONLY", "NEW_IMAGE", "OLD_IMAGE", "NEW_AND_OLD_IMAGES"], var.stream_view_type)
+    error_message = "O stream aceita KEYS_ONLY, NEW_IMAGE, OLD_IMAGE ou NEW_AND_OLD_IMAGES."
+  }
+}
+
+variable "ttl_attribute" {
+  description = "Atributo numérico com o instante em que o item expira, em segundos desde 1970 (Unix epoch). `null` deixa o TTL desligado."
+  type        = string
+  default     = null
+}
+
 variable "deletion_protection" {
   description = "Impede apagar a tabela. Desligar só faz sentido em ambiente descartável, como o local."
   type        = bool
