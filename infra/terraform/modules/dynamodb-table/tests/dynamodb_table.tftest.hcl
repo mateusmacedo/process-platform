@@ -81,3 +81,41 @@ run "disposable_environment" {
     error_message = "O ambiente descartável pode apagar a tabela."
   }
 }
+
+run "stream_and_ttl_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = !aws_dynamodb_table.this.stream_enabled
+    error_message = "Sem stream_view_type, a tabela não tem stream."
+  }
+}
+
+run "stream_and_ttl" {
+  command = plan
+
+  variables {
+    stream_view_type = "NEW_AND_OLD_IMAGES"
+    ttl_attribute    = "expiresAt"
+  }
+
+  assert {
+    condition     = aws_dynamodb_table.this.stream_enabled && aws_dynamodb_table.this.stream_view_type == "NEW_AND_OLD_IMAGES"
+    error_message = "O stream liga com o tipo de registro pedido."
+  }
+
+  assert {
+    condition     = aws_dynamodb_table.this.ttl[0].enabled && aws_dynamodb_table.this.ttl[0].attribute_name == "expiresAt"
+    error_message = "O TTL liga no atributo pedido."
+  }
+}
+
+run "invalid_stream_view_type" {
+  command = plan
+
+  variables {
+    stream_view_type = "ALL"
+  }
+
+  expect_failures = [var.stream_view_type]
+}

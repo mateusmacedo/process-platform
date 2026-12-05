@@ -19,6 +19,9 @@ resource "aws_dynamodb_table" "this" {
 
   deletion_protection_enabled = var.deletion_protection
 
+  stream_enabled   = var.stream_view_type != null
+  stream_view_type = var.stream_view_type
+
   attribute {
     name = var.hash_key
     type = "S"
@@ -52,6 +55,14 @@ resource "aws_dynamodb_table" "this" {
         attribute_name = global_secondary_index.value.range_key
         key_type       = "RANGE"
       }
+    }
+  }
+
+  dynamic "ttl" {
+    for_each = var.ttl_attribute == null ? [] : [var.ttl_attribute]
+    content {
+      attribute_name = ttl.value
+      enabled        = true
     }
   }
 
