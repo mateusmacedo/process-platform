@@ -9,6 +9,8 @@ Os serviços de quadros e processos são separados e se operam só por mensagem 
 
 Os dados de cada serviço ficam no DynamoDB, com chave começando pelo workspace. No Floci 2.6.0 foram conferidos: `TransactWriteItems` que falha inteira por condição, DynamoDB Streams entregando o registro com as duas imagens a uma Lambda em cerca de 1 s, regra do EventBridge entregando só o tipo certo numa fila SQS, e TTL.
 
+O Postgres que entrou com o motor ([ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)) é do Temporal e faz parte da exceção dele ao guardrail serverless; ele não muda o banco dos serviços. Pelo [ADR 0025](./0025-serverless-como-guardrail-e-excecoes-por-ganho-demonstrado.md), banco relacional para dados de domínio seria uma exceção nova, com os seis itens e ganho demonstrado.
+
 ## Decisão
 
 - **Outbox na mesma transação**: toda mudança que gera evento grava, na mesma `TransactWriteItems`, o item da mudança e um item de outbox com o evento. Nenhum serviço publica direto da regra de negócio.
@@ -18,10 +20,13 @@ Os dados de cada serviço ficam no DynamoDB, com chave começando pelo workspace
 - **Comandos idempotentes (`Idempotency-Key`)**: implementação própria, num ponto só do adaptador de persistência. A chave, o hash do corpo e o recibo da resposta são gravados na mesma `TransactWriteItems` da mudança, com TTL. Repetição com o mesmo corpo devolve o recibo; com corpo diferente, `409 idempotency_key_reused`.
 - **Motor**: o início de execução usa a chave de idempotência como identificador do workflow no Temporal, que recusa o segundo início ([ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)); retornos e sinais repetidos levam o mesmo identificador de update, que o Temporal deduplica.
 
-Alternativa que ficou de fora: o módulo de idempotência do Powertools for AWS Lambda (Java), que grava a chave fora da transação da mudança (uma falha entre as duas gravações quebra a garantia) e prende a regra ao handler Lambda, o que não serve aos workers em container.
+Alternativas que ficaram de fora:
+
+- O módulo de idempotência do Powertools for AWS Lambda (Java), que grava a chave fora da transação da mudança (uma falha entre as duas gravações quebra a garantia) e prende a regra ao handler Lambda, o que não serve aos workers em container.
+- Postgres para os dados de domínio (Aurora Serverless v2, que pausa com 0 ACU, ou o mesmo banco do Temporal). Daria de graça o nome único (`UNIQUE`), as junções e a busca textual, mas a outbox passaria a pedir varredura da tabela ou CDC, a API em Lambda passaria a pedir RDS Proxy ou a Data API, e o primeiro pedido depois da pausa esperaria a retomada do banco. Dividir o banco do Temporal juntaria a operação do motor (atualização, backup, tamanho) aos dados dos serviços, contra a tabela por serviço do ADR 0030. A busca, os filtros entre quadros e os relatórios, onde o relacional ganha, são leituras e ficam para uma projeção de leitura, sem trocar o banco que grava.
 
 ## Consequências
 
 - **Ganhos**: nenhum evento sem mudança nem mudança sem evento; repetição de comando ou de mensagem sem efeito duplicado; o mesmo envelope em Java e Go.
 - **Custos e riscos**: cada serviço mantém outbox, publicador e varredura; o consumo é eventual, e a tela mostra o estado intermediário (por exemplo, o início pendente no cartão); a TTL do DynamoDB não tem hora exata para apagar (na AWS, até alguns dias), então nada depende dela para correção, só para limpeza.
-- **Gatilho de revisão**: volume de eventos ou latência que o caminho Streams, EventBridge e SQS não sustente, ou necessidade de ordem global entre agregados.
+- **Gatilho de revisão**: volume de eventos ou latência que o caminho Streams, EventBridge e SQS não sustente, ou necessidade de ordem global entre agregados. Para o banco dos serviços: busca e filtros que índice mais filtro no DynamoDB não sustentem e que uma projeção de leitura não resolva, ou a API de um serviço ir de vez para container, o que tira da Lambda o problema das conexões com um banco relacional.
