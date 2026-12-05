@@ -139,9 +139,12 @@ pnpm nx run-many -t spotlessCheck -p board board-core
 pnpm nx build board     # zip JVM, para o Floci
 pnpm nx deploy board    # deploy no Floci
 pnpm nx smoke board     # health, 401 sem token e 200 com token de verdade, no Floci
+pnpm nx flociTest board # concorrência de verdade contra a tabela do Floci
 ```
 
 O `build` usa a configuration `floci` (JVM, `java21`) por padrão e o build nativo nos stages `dev`, `homolog` e `prod`.
+
+O `flociTest` roda só os testes com a tag `floci` (`FlociConcurrencyTest`), que sobem a aplicação com os adaptadores de verdade e gravam na tabela `playground-local-board` do Floci, sem implantar nada: pedidos simultâneos pela última vaga de uma coluna de limite rígido, a mesma `Idempotency-Key` repetida em sequência e ao mesmo tempo, e quatro movimentos juntos para a mesma coluna. Cada cenário imprime a disputa medida (transações enviadas e canceladas, o motivo e o item recusado, a latência), registrada no [ADR 0037](../../../docs/adr/0037-modelo-de-dominio-do-board.md). Ele precisa do Floci no ar com o `infra-local-data` aplicado e roda com `-Pruntime=container` (o target do Nx já passa a opção): no runtime `lambda`, o servidor de teste entrega um pedido por vez, como um ambiente da Lambda, e os pedidos simultâneos não chegam juntos ao DynamoDB. O `test` e o CI não o rodam ([ADR 0028](../../../docs/adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)). Pelo Gradle: `./gradlew -Pruntime=container :board:flociTest`.
 
 ## Dependências
 
