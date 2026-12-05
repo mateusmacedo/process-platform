@@ -1,0 +1,117 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Boards;
+import io.smallrye.mutiny.Uni;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Segue o contrato da porta: revisão conferida e nome único no workspace. */
+class InMemoryBoards implements Boards {
+
+  private static final Comparator<Board> BY_NAME = Comparator
+      .comparing(Board::nameKey).thenComparing(board -> board.id().value());
+
+  private final Map<WorkspaceId, Map<BoardId, Board>> stored = new LinkedHashMap<>();
+
+  void put(Board board) {
+    of(board.workspace()).put(board.id(), board);
+  }
+
+  Board get(WorkspaceId workspace, BoardId id) {
+    return of(workspace).get(id);
+  }
+
+  @Override
+  public Uni<Board> find(WorkspaceId workspace, BoardId id) {
+    return Uni.createFrom().item(() -> of(workspace).get(id));
+  }
+
+  @Override
+  public Uni<Board> create(Board board) {
+    return Uni.createFrom().item(() -> {
+      requireFreeName(board);
+      Board saved = withNextRevision(board);
+      put(saved);
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Board> save(Board read, Board changed) {
+    return Uni.createFrom().item(() -> {
+      Board current = of(read.workspace()).get(read.id());
+      if (current == null || !current.revision().equals(read.revision())) {
+        throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
+      }
+      requireFreeName(changed);
+      Board saved = withNextRevision(changed);
+      put(saved);
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Void> delete(Board board) {
+    return Uni.createFrom().item(() -> {
+      Board current = of(board.workspace()).get(board.id());
+      if (current == null || !current.revision().equals(board.revision())) {
+        throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
+      }
+      of(board.workspace()).remove(board.id());
+      return null;
+    });
+  }
+
+  @Override
+  public Uni<Results> list(WorkspaceId workspace, Listing listing) {
+    return Uni.createFrom().item(() -> page(workspace, listing));
+  }
+
+  private Results page(WorkspaceId workspace, Listing listing) {
+    List<Board> ordered = new ArrayList<>(of(workspace).values());
+    ordered.sort(BY_NAME);
+    int start = listing.cursor() == null
+        ? 0
+        : positionAfter(ordered, listing.cursor());
+    int end = Math.min(start + listing.limit(), ordered.size());
+    String next = end < ordered.size()
+        ? ordered.get(end - 1).id().value()
+        : null;
+    return new Results(ordered.subList(start, end), next);
+  }
+
+  private static int positionAfter(List<Board> ordered, String cursor) {
+    for (int index = 0; index < ordered.size(); index++) {
+      if (ordered.get(index).id().value().equals(cursor)) {
+        return index + 1;
+      }
+    }
+    throw BoardError.invalidInput("Cursor da lista de quadros inválido");
+  }
+
+  private void requireFreeName(Board board) {
+    for (Board other : of(board.workspace()).values()) {
+      boolean sameName = other.nameKey().equals(board.nameKey());
+      if (sameName && !other.id().equals(board.id())) {
+        throw BoardError.conflict("Já existe um quadro com este nome");
+      }
+    }
+  }
+
+  private static Board withNextRevision(Board board) {
+    return new Board(board.id(), board.workspace(), board.name(),
+        board.codePrefix(), board.rules(), board.doneColumn(),
+        board.nextNumber(), board.cardCount(), board.revision().next());
+  }
+
+  private Map<BoardId, Board> of(WorkspaceId workspace) {
+    return stored.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
+  }
+}

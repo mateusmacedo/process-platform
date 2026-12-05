@@ -24,11 +24,16 @@ if (runtime == 'container') {
 dependencies {
   implementation enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   implementation project(':board-core')
   implementation project(':rest-errors')
   implementation 'io.quarkus:quarkus-oidc'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb-enhanced'
+  implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-arc'
   implementation 'io.quarkus:quarkus-rest-jackson'
+  implementation 'io.quarkus:quarkus-rest-client-jackson'
   implementation 'io.quarkus:quarkus-hibernate-validator'
   implementation 'io.quarkus:quarkus-smallrye-openapi'
   implementation 'io.quarkus:quarkus-smallrye-health'

@@ -1,0 +1,100 @@
+package dev.playground.board.adapters.out.rest;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.PersonId;
+import dev.playground.board.core.domain.model.WorkspaceGrants;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
+import jakarta.ws.rs.WebApplicationException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class AccessGrantsTest {
+
+  private static final WorkspaceId LEGAL = new WorkspaceId("w-legal");
+  private static final Duration PATIENCE = Duration.ofSeconds(5);
+  private static final AccessClient.Me ANA = new AccessClient.Me("p-ana",
+      List.of(
+          new AccessClient.JoinedWorkspace("w-legal",
+              List.of("boards:read", "boards:update", "members:read")),
+          new AccessClient.JoinedWorkspace("w-sales",
+              List.of("boards:delete"))));
+
+  private final AccessClient access = mock(AccessClient.class);
+  private final JsonWebToken token = mock(JsonWebToken.class);
+  private final AccessGrants grants = new AccessGrants(access, token);
+
+  @BeforeEach
+  void signIn() {
+    when(token.getRawToken()).thenReturn("token-ana");
+  }
+
+  private static WorkspaceGrants await(Uni<WorkspaceGrants> pending) {
+    return pending.await().atMost(PATIENCE);
+  }
+
+  @Test
+  void keepsOnlyTheBoardPermissionsOfTheWorkspaceAsked() {
+    when(access.me(anyString())).thenReturn(Uni.createFrom().item(ANA));
+
+    WorkspaceGrants found = await(grants.in(LEGAL));
+
+    assertEquals(new PersonId("p-ana"), found.person());
+    assertEquals(Set.of(BoardPermission.READ, BoardPermission.UPDATE),
+        found.permissions());
+  }
+
+  @Test
+  void asksWithTheBearerOfThePersonWhoCalled() {
+    when(access.me(anyString())).thenReturn(Uni.createFrom().item(ANA));
+
+    await(grants.in(LEGAL));
+
+    verify(access).me("Bearer token-ana");
+  }
+
+  @Test
+  void givesNoPermissionInAWorkspaceThePersonDoesNotJoin() {
+    when(access.me(anyString())).thenReturn(Uni.createFrom().item(ANA));
+
+    WorkspaceGrants found = await(grants.in(new WorkspaceId("w-other")));
+
+    assertTrue(found.permissions().isEmpty());
+  }
+
+  @Test
+  void asksTheAccessOnlyOncePerRequest() {
+    when(access.me(anyString())).thenReturn(Uni.createFrom().item(ANA));
+
+    await(grants.in(LEGAL));
+    await(grants.in(new WorkspaceId("w-sales")));
+
+    verify(access, times(1)).me(anyString());
+  }
+
+  @Test
+  void turnsAFailedQueryIntoAnInternalFailure() {
+    WebApplicationException unauthorized = new WebApplicationException(401);
+    when(access.me(anyString()))
+        .thenReturn(Uni.createFrom().failure(unauthorized));
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> await(grants.in(LEGAL)));
+
+    assertSame(unauthorized, failure.getCause());
+  }
+}

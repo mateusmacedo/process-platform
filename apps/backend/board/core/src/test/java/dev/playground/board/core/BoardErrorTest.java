@@ -2,6 +2,7 @@ package dev.playground.board.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class BoardErrorTest {
@@ -20,5 +21,28 @@ class BoardErrorTest {
     assertEquals("invalid_input", BoardError.invalidInput("x").code().value());
     assertEquals("forbidden", BoardError.forbidden("x").code().value());
     assertEquals("conflict", BoardError.conflict("x").code().value());
+    assertEquals("precondition_failed",
+        BoardError.preconditionFailed("x").code().value());
+    assertEquals("column_locked", BoardError.columnLocked("x").code().value());
+    assertEquals("column_has_cards",
+        BoardError.columnHasCards("x").code().value());
+    assertEquals("column_wip_below_occupancy",
+        BoardError.columnWipBelowOccupancy("x").code().value());
+    assertEquals("board_has_cards",
+        BoardError.boardHasCards("x").code().value());
+  }
+
+  @Test
+  void carriesTheDataOfAColumnAtItsWipLimit() {
+    BoardError error = BoardError.columnWipLimit("Cheia", "column-1", 3, 3);
+
+    assertEquals("column_wip_limit", error.code().value());
+    assertEquals(Map.of("columnId", "column-1", "occupancy", 3, "limit", 3),
+        error.details());
+  }
+
+  @Test
+  void leavesTheDetailsEmptyWhenTheRefusalHasNoData() {
+    assertEquals(Map.of(), BoardError.notFound("x").details());
   }
 }

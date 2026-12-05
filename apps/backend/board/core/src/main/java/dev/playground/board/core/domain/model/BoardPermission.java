@@ -1,0 +1,31 @@
+package dev.playground.board.core.domain.model;
+
+import java.util.Optional;
+
+/** Permissões do catálogo do {@code access} que valem para quadros e cartões. */
+public enum BoardPermission {
+  READ("boards:read"),
+  CREATE("boards:create"),
+  UPDATE("boards:update"),
+  DELETE("boards:delete");
+
+  private final String value;
+
+  BoardPermission(String value) {
+    this.value = value;
+  }
+
+  public String value() {
+    return value;
+  }
+
+  /** A permissão de quadros com esse nome; vazia para as de outros serviços. */
+  public static Optional<BoardPermission> of(String value) {
+    for (BoardPermission permission : values()) {
+      if (permission.value.equals(value)) {
+        return Optional.of(permission);
+      }
+    }
+    return Optional.empty();
+  }
+}

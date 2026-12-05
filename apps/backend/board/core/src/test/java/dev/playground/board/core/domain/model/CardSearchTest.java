@@ -1,0 +1,60 @@
+package dev.playground.board.core.domain.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.Code;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class CardSearchTest {
+
+  private static final Card COFFEE = Card.create(new CardId("card-1"),
+      new BoardId("b-1"), new ColumnId("c-todo"), 12, Position.first(),
+      "Comprar Café do mês");
+
+  private static CardSearch search(String query) {
+    return CardSearch.of(query, CodePrefix.standard());
+  }
+
+  @Test
+  void acceptsEveryCardWithoutWords() {
+    assertTrue(search(null).matches(COFFEE));
+    assertTrue(search("   ").matches(COFFEE));
+    assertEquals(List.of(), search(" ").words());
+  }
+
+  @Test
+  void findsTheTitleWithoutAccentsOrCase() {
+    assertTrue(search("CAFE").matches(COFFEE));
+    assertTrue(search("comp").matches(COFFEE));
+  }
+
+  @Test
+  void requiresEveryWord() {
+    assertTrue(search("café  mês").matches(COFFEE));
+    assertFalse(search("café chá").matches(COFFEE));
+  }
+
+  @Test
+  void findsTheCodeByTheCurrentPrefix() {
+    assertTrue(search("qd-12").matches(COFFEE));
+    CardSearch withOtherPrefix = CardSearch.of("cmp-12",
+        new CodePrefix("CMP"));
+
+    assertTrue(withOtherPrefix.matches(COFFEE));
+    assertFalse(search("cmp-12").matches(COFFEE));
+  }
+
+  @Test
+  void refusesAQueryLongerThanTheLimit() {
+    String tooLong = "x".repeat(CardSearch.QUERY_MAX_LENGTH + 1);
+
+    BoardError error = assertThrows(BoardError.class, () -> search(tooLong));
+
+    assertEquals(Code.INVALID_INPUT, error.code());
+  }
+}

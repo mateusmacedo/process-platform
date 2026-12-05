@@ -13,17 +13,23 @@ plugins:
 # identidade. Dentro da Lambda do Floci, `localhost` é o próprio container, então
 # o stage local usa o nome que o DNS do Floci resolve; o emissor que os tokens
 # trazem em `iss` continua sendo o do SSM.
+# NOTE: `accessUrl` é o endereço do access, que o serviço consulta a cada pedido
+# (ADR 0033), lido do contrato que o access publica; por isso o access é
+# implantado antes. No Floci, pelo mesmo motivo de `oidcUrl`, ele é montado com
+# o id da API e o nome que o DNS do Floci resolve.
 # NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
 # serviço publica no SSM; no Floci, a API responde num caminho do endpoint local.
 params:
   default:
     lambdaRuntime: provided.al2023
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
     lambdaRuntime: java21
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -62,6 +68,22 @@ provider:
     BOARD_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     BOARD_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
     BOARD_OIDC_URL: ${param:oidcUrl}
+    BOARD_TABLE_NAME: ${ssm:${self:custom.ssm}/board/table/name}
+    BOARD_ACCESS_URL: ${param:accessUrl}
+  # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava.
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+          Resource:
+            - ${ssm:${self:custom.ssm}/board/table/arn}
+            - ${ssm:${self:custom.ssm}/board/table/arn}/index/*
 
 package:
   individually: true
@@ -79,6 +101,39 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/boards
           method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/cards
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/cards
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}
+          method: patch
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por

@@ -28,7 +28,23 @@ class ErrorMapperTest {
         Arguments.of((Function<String, BoardError>) BoardError::notFound,
             404, "not_found"),
         Arguments.of((Function<String, BoardError>) BoardError::conflict,
-            409, "conflict"));
+            409, "conflict"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::preconditionFailed, 412,
+            "precondition_failed"),
+        Arguments.of((Function<String, BoardError>) message -> BoardError
+            .columnWipLimit(message, "column-1", 3, 3), 409,
+            "column_wip_limit"),
+        Arguments.of((Function<String, BoardError>) BoardError::columnLocked,
+            409, "column_locked"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::columnHasCards, 409,
+            "column_has_cards"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::columnWipBelowOccupancy,
+            409, "column_wip_below_occupancy"),
+        Arguments.of((Function<String, BoardError>) BoardError::boardHasCards,
+            409, "board_has_cards"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")
