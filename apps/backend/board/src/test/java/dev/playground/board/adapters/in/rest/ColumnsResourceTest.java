@@ -1,5 +1,6 @@
 package dev.playground.board.adapters.in.rest;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import dev.playground.board.adapters.out.persistence.InMemoryBoards;
 import dev.playground.board.adapters.out.persistence.InMemoryColumns;
+import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
@@ -16,6 +18,7 @@ import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WipLimit;
@@ -25,6 +28,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import io.smallrye.mutiny.Uni;
@@ -48,6 +52,7 @@ class ColumnsResourceTest {
   private static final String BOARD = "/v1/workspaces/w-legal/boards/b-compras";
   private static final String COLUMNS = BOARD + "/columns";
   private static final String DOING = COLUMNS + "/c-doing";
+  private static final String TODO = COLUMNS + "/c-todo";
   private static final Revision SAVED = new Revision(1);
 
   @Inject
@@ -55,6 +60,9 @@ class ColumnsResourceTest {
 
   @Inject
   InMemoryColumns columns;
+
+  @Inject
+  InMemoryReceipts receipts;
 
   @InjectMock
   @RestClient
@@ -64,6 +72,8 @@ class ColumnsResourceTest {
   void storePurchasesWithTwoColumns() {
     boards.clear();
     columns.clear();
+    receipts.clear();
+    RestAssured.replaceFiltersWith(FreshKeys.FILTER);
     boards.put(board(Optional.empty()));
     Position first = Position.first();
     columns.put(LEGAL, column("c-todo", "A fazer", first, Optional.empty(), 0,
@@ -95,6 +105,15 @@ class ColumnsResourceTest {
     Position second = Position.after(Position.first()).orElseThrow();
     columns.put(LEGAL, column("c-doing", "Fazendo", second, wip, cards,
         false));
+  }
+
+  private List<String> types() {
+    return receipts.facts().stream().map(DomainFact::type).toList();
+  }
+
+  /** O comando sem corpo, como um cliente de JSON o manda. */
+  private static RequestSpecification command() {
+    return given().contentType(ContentType.JSON);
   }
 
   private static RequestSpecification json(Object body) {
@@ -131,32 +150,67 @@ class ColumnsResourceTest {
   }
 
   @Test
-  void configuresNamePlaceLimitAndLock() {
-    grantInLegal("boards:update", "boards:read");
+  void renamesTheColumnByPatch() {
+    grantInLegal("boards:update");
 
-    json(Map.of("name", "Em revisão", "index", 0, "wip",
-        Map.of("limit", 3, "strict", true), "locked", true))
-        .header("If-Match", "\"1\"").when().patch(DOING).then()
-        .statusCode(200).header("ETag", "\"2\"")
-        .body("name", is("Em revisão")).body("wip.limit", is(3))
-        .body("wip.strict", is(true)).body("locked", is(true));
-
-    given().when().get(BOARD).then().body("columns.name",
-        contains("Em revisão", "A fazer"));
+    json(Map.of("name", "Em revisão")).header("If-Match", "\"1\"").when()
+        .patch(DOING).then().statusCode(200).header("ETag", "\"2\"")
+        .body("name", is("Em revisão"));
+    assertEquals(List.of("column.renamed.v1"), types());
   }
 
   @Test
-  void keepsTheLimitWhenWipIsAbsentAndRemovesItWhenNull() {
+  void movesTheColumnToAnotherPlace() {
+    grantInLegal("boards:update", "boards:read");
+
+    json(Map.of("index", 0)).when().post(DOING + "/moves").then()
+        .statusCode(200).header("ETag", "\"2\"");
+
+    given().when().get(BOARD).then().body("columns.name",
+        contains("Fazendo", "A fazer"));
+  }
+
+  @Test
+  void refusesAMoveWithoutThePlace() {
     grantInLegal("boards:update");
-    storeDoing(Optional.of(new WipLimit(4, false)), 0);
 
-    json(Map.of("name", "Fazendo agora")).header("If-Match", "1").when()
-        .patch(DOING).then().statusCode(200).body("wip.limit", is(4));
+    json(Map.of()).when().post(DOING + "/moves").then().statusCode(400)
+        .body("error.code", is("invalid_input"));
+  }
 
-    Map<String, Object> withoutLimit = new HashMap<>();
-    withoutLimit.put("wip", null);
-    json(withoutLimit).header("If-Match", "2").when().patch(DOING).then()
-        .statusCode(200).body("wip", nullValue());
+  @Test
+  void setsAndRemovesTheLimitByCommand() {
+    grantInLegal("boards:update");
+
+    json(Map.of("limit", 3, "strict", true)).when().put(DOING + "/wip-limit")
+        .then().statusCode(200).body("wip.limit", is(3))
+        .body("wip.strict", is(true));
+    given().header("If-Match", "2").when().delete(DOING + "/wip-limit").then()
+        .statusCode(200).header("ETag", "\"3\"").body("wip", nullValue());
+    assertEquals(List.of("column.wip-limit-set.v1",
+        "column.wip-limit-removed.v1"), types());
+  }
+
+  @Test
+  void locksAndUnlocksTheColumnByCommand() {
+    grantInLegal("boards:update");
+
+    command().when().post(DOING + "/lock").then().statusCode(200)
+        .body("locked", is(true));
+    command().when().post(DOING + "/unlock").then().statusCode(200)
+        .body("locked", is(false));
+    assertEquals(List.of("column.locked.v1", "column.unlocked.v1"), types());
+  }
+
+  @Test
+  void hidesAndShowsTheColumnByCommand() {
+    grantInLegal("boards:update");
+
+    command().when().post(DOING + "/hide").then().statusCode(200)
+        .body("hidden", is(true));
+    command().when().post(DOING + "/show").then().statusCode(200)
+        .body("hidden", is(false));
+    assertEquals(List.of("column.hidden.v1", "column.shown.v1"), types());
   }
 
   @Test
@@ -164,8 +218,8 @@ class ColumnsResourceTest {
     grantInLegal("boards:update");
     storeDoing(Optional.empty(), 5);
 
-    json(Map.of("wip", Map.of("limit", 3, "strict", true)))
-        .header("If-Match", "1").when().patch(DOING).then().statusCode(409)
+    json(Map.of("limit", 3, "strict", true)).when().put(DOING + "/wip-limit")
+        .then().statusCode(409)
         .body("error.code", is("column_wip_below_occupancy"));
   }
 
@@ -173,9 +227,8 @@ class ColumnsResourceTest {
   void refusesALimitThatIsNotPositive() {
     grantInLegal("boards:update");
 
-    json(Map.of("wip", Map.of("limit", 0, "strict", true)))
-        .header("If-Match", "1").when().patch(DOING).then().statusCode(400)
-        .body("error.code", is("invalid_input"));
+    json(Map.of("limit", 0, "strict", true)).when().put(DOING + "/wip-limit")
+        .then().statusCode(400).body("error.code", is("invalid_input"));
   }
 
   @Test
@@ -184,8 +237,50 @@ class ColumnsResourceTest {
     columns.put(LEGAL, column("c-todo", "A fazer", Position.first(),
         Optional.empty(), 0, true));
 
-    json(Map.of("hidden", true)).header("If-Match", "1").when().patch(DOING)
-        .then().statusCode(409).body("error.code", is("conflict"));
+    command().when().post(DOING + "/hide").then().statusCode(409)
+        .body("error.code", is("conflict"));
+  }
+
+  @Test
+  void refusesAPolicyCommandOverAStaleIfMatch() {
+    grantInLegal("boards:update");
+
+    command().header("If-Match", "9").when().post(DOING + "/lock").then()
+        .statusCode(412).body("error.code", is("precondition_failed"));
+  }
+
+  @Test
+  void repeatsTheAdditionForTheSameKeyWithoutWritingAgain() {
+    grantInLegal("boards:update");
+    String id = json(Map.of("name", "Feito")).header(FreshKeys.HEADER, "key-1")
+        .when().post(COLUMNS).then().statusCode(201).extract().path("id");
+
+    json(Map.of("name", "Feito")).header(FreshKeys.HEADER, "key-1").when()
+        .post(COLUMNS).then().statusCode(201).body("id", is(id));
+    assertEquals(List.of("column.added.v1"), types());
+  }
+
+  @Test
+  void repeatsAPolicyCommandAndARemovalForTheSameKey() {
+    grantInLegal("boards:update");
+
+    command().header(FreshKeys.HEADER, "key-1").when().post(DOING + "/lock")
+        .then().statusCode(200).header("ETag", "\"2\"");
+    command().header(FreshKeys.HEADER, "key-1").when().post(DOING + "/lock")
+        .then().statusCode(200).header("ETag", "\"2\"");
+    given().header("If-Match", "1").header(FreshKeys.HEADER, "key-2").when()
+        .delete(TODO).then().statusCode(204);
+    given().header("If-Match", "1").header(FreshKeys.HEADER, "key-2").when()
+        .delete(TODO).then().statusCode(204);
+    assertEquals(List.of("column.locked.v1", "column.removed.v1"), types());
+  }
+
+  @Test
+  void refusesAColumnCommandWithoutIdempotencyKey() {
+    grantInLegal("boards:update");
+
+    command().noFilters().when().post(DOING + "/lock").then().statusCode(400)
+        .body("error.code", is("invalid_input"));
   }
 
   @Test

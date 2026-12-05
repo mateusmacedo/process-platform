@@ -1,44 +1,58 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
+import java.time.Clock;
 import java.util.Objects;
 
 /** Exclui o quadro sem cartões, sobre a revisão que quem pede leu. */
 public final class DeleteBoard {
 
   public record Command(WorkspaceId workspace, BoardId board,
-      Revision expected) {
+      Revision expected, CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
       Objects.requireNonNull(board, "board");
       Objects.requireNonNull(expected, "expected");
+      Objects.requireNonNull(request, "request");
     }
   }
 
   private final Grants grants;
   private final Boards boards;
+  private final Clock clock;
 
-  public DeleteBoard(Grants grants, Boards boards) {
+  public DeleteBoard(Grants grants, Boards boards, Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   public Uni<Void> execute(Command command) {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(BoardPermission.DELETE))
-        .flatMap(granted -> BoardLookup.require(boards, command.workspace(),
-            command.board()))
-        .invoke(read -> read.revision().requireMatches(command.expected(),
-            "O quadro"))
-        .invoke(Board::requireRemovable)
-        .flatMap(boards::delete);
+        .map(granted -> command.request().by(Actor.of(granted.person())))
+        .flatMap(context -> BoardLookup
+            .require(boards, command.workspace(), command.board())
+            .flatMap(read -> delete(read, command, context)));
+  }
+
+  private Uni<Void> delete(Board read, Command command,
+      CommandContext context) {
+    read.revision().requireMatches(command.expected(), "O quadro");
+    Authorship by = new Authorship(command.workspace(), context.actor(),
+        clock.instant());
+    return boards.delete(read.delete(by), context);
   }
 }

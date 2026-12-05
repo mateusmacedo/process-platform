@@ -1,18 +1,23 @@
 package dev.playground.board.adapters.out.persistence;
 
+import static dev.playground.board.adapters.out.persistence.MockedDynamo.CONDITION_FAILED;
+import static dev.playground.board.adapters.out.persistence.MockedDynamo.CONTEXT;
+import static dev.playground.board.adapters.out.persistence.MockedDynamo.NONE;
+import static dev.playground.board.adapters.out.persistence.MockedDynamo.canceled;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static dev.playground.board.adapters.out.persistence.MockedDynamo.await;
 import static dev.playground.board.adapters.out.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.ColumnFact;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Position;
@@ -22,15 +27,10 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
-import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.DeleteItemResponse;
-import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.PutItemResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 
@@ -43,30 +43,26 @@ class DynamoColumnsTest {
 
   private final MockedDynamo dynamo = new MockedDynamo();
   private final DynamoColumns columns = new DynamoColumns(dynamo.enhanced,
-      MockedDynamo.CONFIG);
+      MockedDynamo.CONFIG, dynamo.records());
+  private static final Authorship BY = MockedDynamo.by(WORKSPACE);
 
   private static Column doing(Optional<WipLimit> wip, int occupancy) {
     return new Column(new ColumnId("c-doing"), BOARD, "Fazendo",
         Position.first(), wip, false, true, occupancy, Optional.empty(), SAVED);
   }
 
-  private void acceptsPuts() {
-    when(dynamo.client.putItem(any(PutItemRequest.class))).thenReturn(
-        CompletableFuture.completedFuture(PutItemResponse.builder().build()));
+  private TransactWriteItem action(int index) {
+    return dynamo.transaction().transactItems().get(index);
   }
 
-  private PutItemRequest put() {
-    ArgumentCaptor<PutItemRequest> sent = ArgumentCaptor
-        .forClass(PutItemRequest.class);
-    verify(dynamo.client).putItem(sent.capture());
-    return sent.getValue();
+  private static Change<Column> locked(Column column) {
+    return Change.of(column,
+        new ColumnFact.ColumnLocked(BY.occurrence(column.id().value())));
   }
 
-  private DeleteItemRequest delete() {
-    ArgumentCaptor<DeleteItemRequest> sent = ArgumentCaptor
-        .forClass(DeleteItemRequest.class);
-    verify(dynamo.client).deleteItem(sent.capture());
-    return sent.getValue();
+  private static Change<Column> removed(Column column) {
+    return Change.of(column,
+        new ColumnFact.ColumnRemoved(BY.occurrence(column.id().value())));
   }
 
   @Test
@@ -103,71 +99,103 @@ class DynamoColumnsTest {
 
   @Test
   void createsTheColumnInThePartitionOfTheBoard() {
-    acceptsPuts();
-    Column fresh = Column.create(new ColumnId("c-new"), BOARD, "Revisão",
-        Position.first());
+    dynamo.acceptsWrites();
+    Change<Column> fresh = Column.create(new ColumnId("c-new"), BOARD,
+        "Revisão", Position.first(), BY);
 
-    Column created = await(columns.create(WORKSPACE, fresh));
+    Column created = await(columns.create(WORKSPACE, fresh, CONTEXT));
 
     assertEquals(new Revision(1), created.revision());
-    Map<String, AttributeValue> item = put().item();
+    assertEquals(3, dynamo.transaction().transactItems().size());
+    Map<String, AttributeValue> item = action(0).put().item();
     assertEquals(PARTITION, item.get("pk").s());
     assertEquals("COLUMN#c-new", item.get("sk").s());
     assertEquals("0", item.get("occupancy").n());
     assertFalse(item.containsKey("wipMax"));
-    assertEquals("attribute_not_exists(pk)", put().conditionExpression());
+    assertEquals("attribute_not_exists(pk)",
+        action(0).put().conditionExpression());
+    assertEquals("CREATED", action(1).put().item().get("outcome").s());
+    assertEquals("column.added.v1",
+        action(2).put().item().get("type").s());
   }
 
   @Test
   void savesTheWholeColumnOverTheRevisionRead() {
-    acceptsPuts();
+    dynamo.acceptsWrites();
 
     Column saved = await(columns.save(WORKSPACE,
-        doing(Optional.of(new WipLimit(4, false)), 1)));
+        locked(doing(Optional.of(new WipLimit(4, false)), 1)), CONTEXT));
 
     assertEquals(SAVED.next(), saved.revision());
-    Map<String, AttributeValue> item = put().item();
+    Map<String, AttributeValue> item = action(0).put().item();
     assertEquals("4", item.get("wipMax").n());
     assertFalse(item.get("wipStrict").bool());
     assertEquals("3", item.get("revision").n());
-    assertTrue(put().conditionExpression().contains("= :revision"));
+    assertTrue(action(0).put().conditionExpression().contains("= :revision"));
+    assertEquals(item, action(1).put().item().get("result").m());
+    assertEquals("column.locked.v1", action(2).put().item().get("type").s());
+    assertEquals("3", action(2).put().item().get("aggregateVersion").n());
+  }
+
+  @Test
+  void answersTheColumnOfTheSameRequestThatWroteFirst() {
+    Column winner = doing(Optional.empty(), 0);
+    dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, NONE));
+    dynamo.reads(ReceiptItem.of(WORKSPACE, CONTEXT, Outcome.CHANGED,
+        row(ColumnItem.class, ColumnItem.of(WORKSPACE, winner, SAVED)),
+        MockedDynamo.NOW.plusSeconds(60)));
+
+    Column saved = await(
+        columns.save(WORKSPACE, locked(doing(Optional.empty(), 0)), CONTEXT));
+
+    assertEquals(winner, saved);
   }
 
   @Test
   void refusesASaveOverAStaleRevision() {
-    when(dynamo.client.putItem(any(PutItemRequest.class)))
-        .thenReturn(CompletableFuture.failedFuture(
-            ConditionalCheckFailedException.builder().message("stale")
-                .build()));
+    dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class, () -> await(
-        columns.save(WORKSPACE, doing(Optional.empty(), 0))));
+    BoardError error = assertThrows(BoardError.class, () -> await(columns
+        .save(WORKSPACE, locked(doing(Optional.empty(), 0)), CONTEXT)));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
 
   @Test
+  void keepsACancellationForAnotherReason() {
+    TransactionCanceledException busy = canceled("TransactionConflict",
+        NONE, NONE);
+    dynamo.refusesWrites(busy);
+
+    TransactionCanceledException kept = assertThrows(
+        TransactionCanceledException.class, () -> await(columns
+            .save(WORKSPACE, locked(doing(Optional.empty(), 0)), CONTEXT)));
+
+    assertSame(busy, kept);
+  }
+
+  @Test
   void deletesTheColumnOnlyIfUnchangedAndEmpty() {
-    when(dynamo.client.deleteItem(any(DeleteItemRequest.class)))
-        .thenReturn(CompletableFuture
-            .completedFuture(DeleteItemResponse.builder().build()));
+    dynamo.acceptsWrites();
 
-    await(columns.delete(WORKSPACE, doing(Optional.empty(), 0)));
+    await(columns.delete(WORKSPACE, removed(doing(Optional.empty(), 0)),
+        CONTEXT));
 
-    assertEquals("COLUMN#c-doing", delete().key().get("sk").s());
+    assertEquals("COLUMN#c-doing", action(0).delete().key().get("sk").s());
     assertEquals("#revision = :revision AND #occupancy = :none",
-        delete().conditionExpression());
+        action(0).delete().conditionExpression());
+    assertEquals("DELETED", action(1).put().item().get("outcome").s());
+    assertEquals("column.removed.v1",
+        action(2).put().item().get("type").s());
   }
 
   @Test
   void refusesADeletionWhenTheColumnChanged() {
-    when(dynamo.client.deleteItem(any(DeleteItemRequest.class)))
-        .thenReturn(CompletableFuture.failedFuture(
-            ConditionalCheckFailedException.builder().message("stale")
-                .build()));
+    dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class, () -> await(
-        columns.delete(WORKSPACE, doing(Optional.empty(), 0))));
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(columns.delete(WORKSPACE,
+            removed(doing(Optional.empty(), 0)), CONTEXT)));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

@@ -1,0 +1,55 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommandRequest;
+import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Muda o nome da coluna, sobre a revisão que quem pede leu; sem nome, ou com o
+ * mesmo, nada é gravado.
+ */
+public final class EditColumn {
+
+  public record Command(WorkspaceId workspace, BoardId board, ColumnId column,
+      Revision expected, Optional<String> name, CommandRequest request) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(board, "board");
+      Objects.requireNonNull(column, "column");
+      Objects.requireNonNull(expected, "expected");
+      Objects.requireNonNull(name, "name");
+      Objects.requireNonNull(request, "request");
+    }
+  }
+
+  private final ColumnPolicy policy;
+
+  public EditColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    this.policy = new ColumnPolicy(grants, boards, columns, clock);
+  }
+
+  public Uni<Column> execute(Command command) {
+    ColumnTarget target = new ColumnTarget(command.workspace(),
+        command.board(), command.column(), Optional.of(command.expected()),
+        command.request());
+    return policy.apply(target, (read, by) -> {
+      if (command.name().isEmpty()) {
+        return Change.none(read.column());
+      }
+      return read.column().rename(command.name().get(), by);
+    });
+  }
+}

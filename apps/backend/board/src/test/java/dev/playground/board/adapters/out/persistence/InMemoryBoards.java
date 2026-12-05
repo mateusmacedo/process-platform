@@ -3,6 +3,8 @@ package dev.playground.board.adapters.out.persistence;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
 import io.quarkus.test.Mock;
@@ -26,6 +28,11 @@ public class InMemoryBoards implements Boards {
       .comparing(Board::nameKey).thenComparing(board -> board.id().value());
 
   private final Map<String, Board> stored = new ConcurrentHashMap<>();
+  private final InMemoryReceipts receipts;
+
+  InMemoryBoards(InMemoryReceipts receipts) {
+    this.receipts = receipts;
+  }
 
   public void clear() {
     stored.clear();
@@ -45,31 +52,41 @@ public class InMemoryBoards implements Boards {
   }
 
   @Override
-  public Uni<Board> create(Board board) {
+  public Uni<Board> create(Change<Board> creation, CommandContext context) {
     return Uni.createFrom().item(() -> {
+      Board board = creation.state();
       requireFreeName(board);
       Board saved = revised(board);
       put(saved);
+      receipts.record(board.workspace(), context, Outcome.CREATED, saved,
+          creation.facts());
       return saved;
     });
   }
 
   @Override
-  public Uni<Board> save(Board read, Board changed) {
+  public Uni<Board> save(Board read, Change<Board> change,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
+      Board changed = change.state();
       requireUnchanged(read);
       requireFreeName(changed);
       Board saved = revised(changed);
       put(saved);
+      receipts.record(changed.workspace(), context, Outcome.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
 
   @Override
-  public Uni<Void> delete(Board board) {
+  public Uni<Void> delete(Change<Board> deletion, CommandContext context) {
     return Uni.createFrom().item(() -> {
+      Board board = deletion.state();
       requireUnchanged(board);
       stored.remove(key(board.workspace(), board.id()));
+      receipts.record(board.workspace(), context, Outcome.DELETED, null,
+          deletion.facts());
       return null;
     });
   }

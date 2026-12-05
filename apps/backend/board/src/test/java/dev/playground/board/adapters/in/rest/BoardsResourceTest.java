@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import dev.playground.board.adapters.out.persistence.InMemoryBoards;
 import dev.playground.board.adapters.out.persistence.InMemoryColumns;
+import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
@@ -19,6 +20,7 @@ import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -27,6 +29,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import io.smallrye.mutiny.Uni;
@@ -60,10 +63,15 @@ class BoardsResourceTest {
   @RestClient
   AccessClient access;
 
+  @Inject
+  InMemoryReceipts receipts;
+
   @BeforeEach
   void forgetBoards() {
     boards.clear();
     columns.clear();
+    receipts.clear();
+    RestAssured.replaceFiltersWith(FreshKeys.FILTER);
   }
 
   private void storeDoneColumn() {
@@ -88,6 +96,10 @@ class BoardsResourceTest {
 
   private void storePurchases(long cardCount) {
     boards.put(stored(LEGAL, "b-compras", "Compras", cardCount));
+  }
+
+  private List<String> types() {
+    return receipts.facts().stream().map(DomainFact::type).toList();
   }
 
   private static RequestSpecification json(Object body) {
@@ -196,21 +208,19 @@ class BoardsResourceTest {
   }
 
   @Test
-  void setsKeepsAndClearsTheDoneColumn() {
+  void choosesAndClearsTheDoneColumnByCommand() {
     grantInLegal("boards:update");
     storePurchases(0);
     storeDoneColumn();
 
-    json(Map.of("doneColumnId", "c-done")).header("If-Match", "1").when()
-        .patch(PURCHASES).then().statusCode(200)
+    json(Map.of("columnId", "c-done")).when().put(PURCHASES + "/done-column")
+        .then().statusCode(200).header("ETag", "\"2\"")
         .body("doneColumnId", is("c-done"));
     json(Map.of("name", "Compras 2026")).header("If-Match", "2").when()
         .patch(PURCHASES).then().statusCode(200)
         .body("doneColumnId", is("c-done"));
-    Map<String, Object> withoutDone = new HashMap<>();
-    withoutDone.put("doneColumnId", null);
-    json(withoutDone).header("If-Match", "3").when().patch(PURCHASES).then()
-        .statusCode(200).body("doneColumnId", nullValue());
+    given().header("If-Match", "3").when().delete(PURCHASES + "/done-column")
+        .then().statusCode(200).body("doneColumnId", nullValue());
   }
 
   @Test
@@ -218,9 +228,18 @@ class BoardsResourceTest {
     grantInLegal("boards:update");
     storePurchases(0);
 
-    json(Map.of("doneColumnId", "c-elsewhere")).header("If-Match", "1")
-        .when().patch(PURCHASES).then().statusCode(400)
+    json(Map.of("columnId", "c-elsewhere")).when()
+        .put(PURCHASES + "/done-column").then().statusCode(400)
         .body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void refusesADoneColumnWithoutTheColumn() {
+    grantInLegal("boards:update");
+    storePurchases(0);
+
+    json(Map.of()).when().put(PURCHASES + "/done-column").then()
+        .statusCode(400).body("error.code", is("invalid_input"));
   }
 
   @Test
@@ -241,17 +260,114 @@ class BoardsResourceTest {
   }
 
   @Test
-  void configuresTheBoardOverTheRevisionRead() {
+  void editsTheTextOfTheBoardOverTheRevisionRead() {
     grantInLegal("boards:update");
     storePurchases(0);
 
-    json(Map.of("name", "Compras e contratos", "rules",
-        List.of("doneWaitsBlockers", "parentWaitsChildren")))
+    json(Map.of("name", "Compras e contratos", "codePrefix", "CC"))
         .header("If-Match", "\"1\"").when().patch(PURCHASES).then()
         .statusCode(200).header("ETag", "\"2\"")
-        .body("name", is("Compras e contratos"))
-        .body("rules", contains("parentWaitsChildren", "doneWaitsBlockers"))
-        .body("codePrefix", is("QD"));
+        .body("name", is("Compras e contratos")).body("codePrefix", is("CC"));
+    assertEquals(List.of("board.renamed.v1", "board.code-prefix-changed.v1"),
+        types());
+  }
+
+  @Test
+  void ignoresThePoliciesInTheBodyOfThePatch() {
+    grantInLegal("boards:update");
+    storePurchases(0);
+
+    json(Map.of("rules", List.of("doneWaitsBlockers"))).header("If-Match", "1")
+        .when().patch(PURCHASES).then().statusCode(200)
+        .header("ETag", "\"1\"").body("rules", is(List.of()));
+  }
+
+  @Test
+  void enablesAndDisablesARuleByCommand() {
+    grantInLegal("boards:update");
+    storePurchases(0);
+
+    given().when().put(PURCHASES + "/rules/doneWaitsBlockers").then()
+        .statusCode(200).header("ETag", "\"2\"")
+        .body("rules", contains("doneWaitsBlockers"));
+    given().when().delete(PURCHASES + "/rules/doneWaitsBlockers").then()
+        .statusCode(200).header("ETag", "\"3\"")
+        .body("rules", is(List.of()));
+    assertEquals(List.of("board.rule-enabled.v1", "board.rule-disabled.v1"),
+        types());
+  }
+
+  @Test
+  void refusesAPolicyCommandOverAStaleIfMatch() {
+    grantInLegal("boards:update");
+    storePurchases(0);
+
+    given().header("If-Match", "7").when()
+        .put(PURCHASES + "/rules/doneWaitsBlockers").then().statusCode(412)
+        .body("error.code", is("precondition_failed"));
+  }
+
+  @Test
+  void answersAPolicyCommandWithoutEffectWithoutWriting() {
+    grantInLegal("boards:update");
+    storePurchases(0);
+
+    given().when().delete(PURCHASES + "/rules/doneWaitsBlockers").then()
+        .statusCode(200).header("ETag", "\"1\"");
+    assertEquals(List.of(), types());
+  }
+
+  @Test
+  void repeatsTheCreationForTheSameKeyWithoutWritingAgain() {
+    grantInLegal("boards:create");
+    String id = json(Map.of("name", "Compras"))
+        .header(FreshKeys.HEADER, "key-1").when().post(BOARDS).then()
+        .statusCode(201).extract().path("id");
+
+    json(Map.of("name", "Compras")).header(FreshKeys.HEADER, "key-1").when()
+        .post(BOARDS).then().statusCode(201).header("ETag", "\"1\"")
+        .body("id", is(id));
+    assertEquals(List.of("board.created.v1"), types());
+  }
+
+  @Test
+  void repeatsTheDeletionForTheSameKey() {
+    grantInLegal("boards:delete");
+    storePurchases(0);
+
+    given().header("If-Match", "1").header(FreshKeys.HEADER, "key-1").when()
+        .delete(PURCHASES).then().statusCode(204);
+    given().header("If-Match", "1").header(FreshKeys.HEADER, "key-1").when()
+        .delete(PURCHASES).then().statusCode(204);
+    assertEquals(List.of("board.deleted.v1"), types());
+  }
+
+  @Test
+  void refusesTheSameKeyForAnotherRequest() {
+    grantInLegal("boards:create");
+    json(Map.of("name", "Compras")).header(FreshKeys.HEADER, "key-1").when()
+        .post(BOARDS).then().statusCode(201);
+
+    json(Map.of("name", "Vendas")).header(FreshKeys.HEADER, "key-1").when()
+        .post(BOARDS).then().statusCode(409)
+        .body("error.code", is("idempotency_key_reused"));
+  }
+
+  @Test
+  void refusesAWriteWithoutIdempotencyKey() {
+    grantInLegal("boards:create");
+
+    json(Map.of("name", "Compras")).noFilters().when().post(BOARDS).then()
+        .statusCode(400).body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void refusesAnIdempotencyKeyOutOfFormat() {
+    grantInLegal("boards:create");
+
+    json(Map.of("name", "Compras")).header(FreshKeys.HEADER, "com espaço")
+        .when().post(BOARDS).then().statusCode(400)
+        .body("error.code", is("invalid_input"));
   }
 
   @Test
@@ -278,9 +394,8 @@ class BoardsResourceTest {
     grantInLegal("boards:update");
     storePurchases(0);
 
-    json(Map.of("rules", List.of("doneWaitsCoffee"))).header("If-Match", "1")
-        .when().patch(PURCHASES).then().statusCode(400)
-        .body("error.code", is("invalid_input"));
+    given().when().put(PURCHASES + "/rules/doneWaitsCoffee").then()
+        .statusCode(400).body("error.code", is("invalid_input"));
   }
 
   @Test

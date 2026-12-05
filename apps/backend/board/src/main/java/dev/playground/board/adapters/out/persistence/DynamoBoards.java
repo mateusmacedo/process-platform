@@ -4,6 +4,8 @@ import dev.playground.board.config.BoardConfig;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -11,6 +13,7 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
@@ -19,19 +22,14 @@ import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
-import software.amazon.awssdk.enhanced.dynamodb.model.TransactDeleteItemEnhancedRequest;
-import software.amazon.awssdk.enhanced.dynamodb.model.TransactPutItemEnhancedRequest;
-import software.amazon.awssdk.enhanced.dynamodb.model.TransactWriteItemsEnhancedRequest;
-import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
-import software.amazon.awssdk.services.dynamodb.model.Delete;
-import software.amazon.awssdk.services.dynamodb.model.Put;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
-import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 /**
  * NOTE: toda gravação é uma transação que começa pelo quadro (ação 0), com a
- * reserva do nome nas ações seguintes; o motivo do cancelamento diz qual
+ * reserva do nome nas ações seguintes e, depois delas, o recibo, a outbox e o
+ * histórico do {@link CommandRecords}; o motivo do cancelamento diz qual
  * condição falhou. A leitura do quadro é forte; a lista sai do índice
  * {@code gsi2}, que o DynamoDB atualiza logo depois da escrita: um quadro
  * recém-criado ou renomeado pode levar um instante para aparecer nela.
@@ -46,27 +44,23 @@ public class DynamoBoards implements Boards {
       + " no espaço de trabalho.";
   private static final String CHANGED = "O quadro mudou desde a última"
       + " leitura. Recarregue e tente de novo.";
-
+  private static final TableSchema<BoardItem> BOARD_SCHEMA = TableSchema
+      .fromBean(BoardItem.class);
   private static final TableSchema<BoardNameItem> NAME_SCHEMA = TableSchema
       .fromBean(BoardNameItem.class);
 
-  private final DynamoDbEnhancedAsyncClient client;
-  private final DynamoDbAsyncClient dynamo;
   private final String table;
   private final DynamoDbAsyncTable<BoardItem> boards;
-  private final DynamoDbAsyncTable<BoardNameItem> names;
   private final DynamoDbAsyncTable<ItemKey> keys;
+  private final CommandRecords records;
 
-  DynamoBoards(DynamoDbEnhancedAsyncClient client, DynamoDbAsyncClient dynamo,
-      BoardConfig config) {
-    this.client = client;
-    this.dynamo = dynamo;
+  DynamoBoards(DynamoDbEnhancedAsyncClient client, BoardConfig config,
+      CommandRecords records) {
     this.table = config.tableName();
-    this.boards = client.table(config.tableName(),
-        TableSchema.fromBean(BoardItem.class));
-    this.names = client.table(config.tableName(), NAME_SCHEMA);
+    this.boards = client.table(config.tableName(), BOARD_SCHEMA);
     this.keys = client.table(config.tableName(),
         TableSchema.fromBean(ItemKey.class));
+    this.records = records;
   }
 
   @Override
@@ -78,20 +72,27 @@ public class DynamoBoards implements Boards {
   }
 
   @Override
-  public Uni<Board> create(Board board) {
+  public Uni<Board> create(Change<Board> creation, CommandContext context) {
+    Board board = creation.state();
     Revision stored = board.revision().next();
-    TransactWriteItemsEnhancedRequest request = TransactWriteItemsEnhancedRequest
-        .builder()
-        .addPutItem(boards, ifAbsent(BoardItem.class,
-            BoardItem.of(board, stored)))
-        .addPutItem(names, ifAbsent(BoardNameItem.class,
-            BoardNameItem.of(board)))
-        .build();
-    return write(request, NAME_ON_CREATE).replaceWith(revised(board, stored));
+    Map<String, AttributeValue> image = BOARD_SCHEMA
+        .itemToMap(BoardItem.of(board, stored), true);
+    List<TransactWriteItem> actions = List.of(
+        BoardTable.put(table, image, BoardTable.ABSENT),
+        nameReservation(board));
+    return records
+        .commit(actions,
+            written(board, creation, context, stored, Outcome.CREATED, image),
+            canceled -> refusal(canceled, NAME_ON_CREATE))
+        .map(winner -> winner == null
+            ? revised(board, stored)
+            : winner.result(Board.class));
   }
 
   @Override
-  public Uni<Board> save(Board read, Board changed) {
+  public Uni<Board> save(Board read, Change<Board> change,
+      CommandContext context) {
+    Board changed = change.state();
     Revision stored = read.revision().next();
     List<TransactWriteItem> actions = new ArrayList<>();
     actions.add(TransactWriteItem.builder()
@@ -102,17 +103,26 @@ public class DynamoBoards implements Boards {
       actions.add(nameRelease(read));
       actions.add(nameReservation(changed));
     }
-    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-        .transactItems(actions).build();
-    return refusingConflicts(Uni.createFrom()
-        .completionStage(() -> dynamo.transactWriteItems(request)),
-        NAME_ON_RENAME).replaceWith(revised(changed, stored));
+    Map<String, AttributeValue> image = BOARD_SCHEMA
+        .itemToMap(BoardItem.of(changed, stored), true);
+    return records
+        .commit(actions,
+            written(changed, change, context, stored, Outcome.CHANGED, image),
+            canceled -> refusal(canceled, NAME_ON_RENAME))
+        .map(winner -> winner == null
+            ? revised(changed, stored)
+            : winner.result(Board.class));
   }
 
   @Override
-  public Uni<Void> delete(Board board) {
+  public Uni<Void> delete(Change<Board> deletion, CommandContext context) {
+    Board board = deletion.state();
+    Revision stored = board.revision().next();
     return partitionKeys(board)
-        .flatMap(stored -> write(deletion(board, stored), BOARD_ACTION));
+        .flatMap(found -> records.commit(deletionOf(board, found),
+            written(board, deletion, context, stored, Outcome.DELETED, null),
+            canceled -> refusal(canceled, BOARD_ACTION)))
+        .replaceWithVoid();
   }
 
   @Override
@@ -122,31 +132,21 @@ public class DynamoBoards implements Boards {
         BoardsCursor.encode(page.lastEvaluatedKey())));
   }
 
-  private Uni<Void> write(TransactWriteItemsEnhancedRequest request,
-      int nameAction) {
-    return refusingConflicts(Uni.createFrom()
-        .completionStage(() -> client.transactWriteItems(request)),
-        nameAction).replaceWithVoid();
-  }
-
-  private static <T> Uni<T> refusingConflicts(Uni<T> write, int nameAction) {
-    return write.onFailure(TransactionCanceledException.class)
-        .transform(canceled -> refusal(
-            (TransactionCanceledException) canceled, nameAction));
+  private static CommandRecords.Written written(Board board,
+      Change<Board> change, CommandContext context, Revision stored,
+      Outcome outcome, Map<String, AttributeValue> image) {
+    return new CommandRecords.Written(board.workspace(), context,
+        change.facts(), stored, outcome, image);
   }
 
   private TransactWriteItem nameRelease(Board board) {
-    return TransactWriteItem.builder().delete(Delete.builder()
-        .tableName(table)
-        .key(NAME_SCHEMA.itemToMap(BoardNameItem.of(board), true)).build())
-        .build();
+    return BoardTable.delete(table, nameKeyOf(board), null);
   }
 
   private TransactWriteItem nameReservation(Board board) {
-    return TransactWriteItem.builder().put(Put.builder().tableName(table)
-        .item(NAME_SCHEMA.itemToMap(BoardNameItem.of(board), true))
-        .conditionExpression(BoardTable.ABSENT.expression()).build())
-        .build();
+    return BoardTable.put(table,
+        NAME_SCHEMA.itemToMap(BoardNameItem.of(board), true),
+        BoardTable.ABSENT);
   }
 
   // WHY: o quadro vem primeiro, porque revisão velha também explica o nome
@@ -174,24 +174,23 @@ public class DynamoBoards implements Boards {
     });
   }
 
-  // NOTE: a transação tem teto de 100 ações; o quadro, o nome e o que mora na
-  // partição (colunas e tipos de cartão) cabem nele.
-  private TransactWriteItemsEnhancedRequest deletion(Board board,
+  // NOTE: a transação tem teto de 100 ações; o quadro, o nome, o que mora na
+  // partição (colunas e tipos de cartão), o recibo e o fato cabem nele.
+  private List<TransactWriteItem> deletionOf(Board board,
       List<ItemKey> stored) {
-    TransactWriteItemsEnhancedRequest.Builder request = TransactWriteItemsEnhancedRequest
-        .builder()
-        .addDeleteItem(boards, TransactDeleteItemEnhancedRequest.builder()
-            .key(boardKey(board.workspace(), board.id()))
-            .conditionExpression(
-                BoardTable.unchangedAndEmpty(board.revision().value()))
-            .build())
-        .addDeleteItem(names, nameKey(board));
+    List<TransactWriteItem> actions = new ArrayList<>();
+    actions.add(BoardTable.delete(table,
+        BoardTable.keyOf(BoardTable.board(board.workspace(), board.id()),
+            BoardTable.BOARD),
+        BoardTable.unchangedAndEmpty(board.revision().value())));
+    actions.add(nameRelease(board));
     for (ItemKey item : stored) {
       if (!item.isBoard()) {
-        request.addDeleteItem(keys, item.toKey());
+        actions.add(BoardTable.delete(table,
+            BoardTable.keyOf(item.getPk(), item.getSk()), null));
       }
     }
-    return request.build();
+    return actions;
   }
 
   private Uni<Page<BoardItem>> firstPage(WorkspaceId workspace,
@@ -210,18 +209,12 @@ public class DynamoBoards implements Boards {
     });
   }
 
-  private static <T> TransactPutItemEnhancedRequest<T> ifAbsent(Class<T> type,
-      T item) {
-    return TransactPutItemEnhancedRequest.builder(type).item(item)
-        .conditionExpression(BoardTable.ABSENT).build();
-  }
-
   private static Key boardKey(WorkspaceId workspace, BoardId id) {
     return BoardTable.key(BoardTable.board(workspace, id), BoardTable.BOARD);
   }
 
-  private static Key nameKey(Board board) {
-    return BoardTable.key(
+  private static Map<String, AttributeValue> nameKeyOf(Board board) {
+    return BoardTable.keyOf(
         BoardTable.boardName(board.workspace(), board.nameKey()),
         BoardTable.NAME);
   }

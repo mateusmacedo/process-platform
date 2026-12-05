@@ -1,6 +1,7 @@
 package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.core.domain.model.Revision;
+import java.util.Optional;
 
 /**
  * A revisão na fronteira HTTP: sai no {@code ETag} e volta no
@@ -16,6 +17,11 @@ final class Revisions {
 
   static Revision fromIfMatch(String header) {
     return new Revision(Long.parseLong(header.replace("\"", "")));
+  }
+
+  /** O {@code If-Match} de um comando, que pode não vir. */
+  static Optional<Revision> fromOptionalIfMatch(String header) {
+    return Optional.ofNullable(header).map(Revisions::fromIfMatch);
   }
 
   static String etag(Revision revision) {

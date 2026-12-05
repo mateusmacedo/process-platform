@@ -1,5 +1,15 @@
 package dev.playground.board.adapters.out.persistence;
 
+import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.IdempotencyKey;
+import dev.playground.board.core.domain.model.PersonId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.concurrent.atomic.AtomicInteger;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -41,13 +51,30 @@ final class MockedDynamo {
   static final String NONE = "None";
   private static final Duration PATIENCE = Duration.ofSeconds(5);
 
+  static final Instant NOW = Instant.parse("2026-12-05T12:00:00Z");
+  static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+  static final Actor ANA = Actor.of(new PersonId("p-ana"));
+  static final CommandContext CONTEXT = new CommandContext(ANA,
+      new IdempotencyKey("key-1"), "hash-1", "req-1");
   final DynamoDbAsyncClient client = mock(DynamoDbAsyncClient.class);
+  private final AtomicInteger events = new AtomicInteger();
   final DynamoDbEnhancedAsyncClient enhanced = DynamoDbEnhancedAsyncClient
       .builder().dynamoDbClient(client).build();
 
   MockedDynamo() {
     when(client.queryPaginator(any(QueryRequest.class)))
         .thenAnswer(call -> new QueryPublisher(client, call.getArgument(0)));
+  }
+
+  static Authorship by(WorkspaceId workspace) {
+    return new Authorship(workspace, ANA, NOW);
+  }
+
+  /** NOTE: os eventos ganham ids em ordem, {@code event-1}, {@code event-2}... */
+  CommandRecords records() {
+    return new CommandRecords(client, CONFIG,
+        new DynamoReceipts(client, CONFIG, CLOCK), CLOCK,
+        () -> "event-" + events.incrementAndGet());
   }
 
   static <T> Map<String, AttributeValue> row(Class<T> type, T item) {

@@ -3,7 +3,9 @@ package dev.playground.board.adapters.out.persistence;
 import dev.playground.board.config.BoardConfig;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -11,33 +13,42 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
-import software.amazon.awssdk.enhanced.dynamodb.model.DeleteItemEnhancedRequest;
-import software.amazon.awssdk.enhanced.dynamodb.model.PutItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 /**
- * NOTE: a coluna é gravada inteira, com a condição da revisão lida. Isso não
- * perde a ocupação, porque o movimento de cartões também troca a revisão da
- * coluna: a ocupação nunca muda sem a revisão mudar junto.
+ * NOTE: a coluna é gravada inteira, com a condição da revisão lida, numa
+ * transação com o recibo e a outbox do {@link CommandRecords}. Isso não perde a
+ * ocupação, porque o movimento de cartões também troca a revisão da coluna: a
+ * ocupação nunca muda sem a revisão mudar junto.
  */
 @ApplicationScoped
 public class DynamoColumns implements Columns {
 
+  private static final int COLUMN_ACTION = 0;
   private static final String CHANGED = "A coluna mudou desde a última"
       + " leitura. Recarregue e tente de novo.";
+  private static final TableSchema<ColumnItem> COLUMN_SCHEMA = TableSchema
+      .fromBean(ColumnItem.class);
 
+  private final String table;
   private final DynamoDbAsyncTable<ColumnItem> columns;
+  private final CommandRecords records;
 
-  DynamoColumns(DynamoDbEnhancedAsyncClient client, BoardConfig config) {
-    this.columns = client.table(config.tableName(),
-        TableSchema.fromBean(ColumnItem.class));
+  DynamoColumns(DynamoDbEnhancedAsyncClient client, BoardConfig config,
+      CommandRecords records) {
+    this.table = config.tableName();
+    this.columns = client.table(config.tableName(), COLUMN_SCHEMA);
+    this.records = records;
   }
 
   @Override
@@ -56,44 +67,57 @@ public class DynamoColumns implements Columns {
   }
 
   @Override
-  public Uni<Column> create(WorkspaceId workspace, Column column) {
-    return put(workspace, column, BoardTable.ABSENT);
+  public Uni<Column> create(WorkspaceId workspace, Change<Column> creation,
+      CommandContext context) {
+    return put(workspace, creation, context, BoardTable.ABSENT,
+        Outcome.CREATED);
   }
 
   @Override
-  public Uni<Column> save(WorkspaceId workspace, Column column) {
-    return put(workspace, column,
-        BoardTable.revisionIs(column.revision().value()));
+  public Uni<Column> save(WorkspaceId workspace, Change<Column> change,
+      CommandContext context) {
+    return put(workspace, change, context,
+        BoardTable.revisionIs(change.state().revision().value()),
+        Outcome.CHANGED);
   }
 
   @Override
-  public Uni<Void> delete(WorkspaceId workspace, Column column) {
-    DeleteItemEnhancedRequest request = DeleteItemEnhancedRequest.builder()
-        .key(BoardTable.key(BoardTable.board(workspace, column.board()),
-            BoardTable.column(column.id())))
-        .conditionExpression(
-            BoardTable.unchangedAndUnoccupied(column.revision().value()))
-        .build();
-    return refusingStale(
-        Uni.createFrom().completionStage(() -> columns.deleteItem(request)))
+  public Uni<Void> delete(WorkspaceId workspace, Change<Column> removal,
+      CommandContext context) {
+    Column column = removal.state();
+    TransactWriteItem deletion = BoardTable.delete(table,
+        BoardTable.keyOf(BoardTable.board(workspace, column.board()),
+            BoardTable.column(column.id())),
+        BoardTable.unchangedAndUnoccupied(column.revision().value()));
+    return records
+        .commit(List.of(deletion),
+            new CommandRecords.Written(workspace, context, removal.facts(),
+                column.revision().next(), Outcome.DELETED, null),
+            DynamoColumns::refusal)
         .replaceWithVoid();
   }
 
-  private Uni<Column> put(WorkspaceId workspace, Column column,
-      Expression condition) {
+  private Uni<Column> put(WorkspaceId workspace, Change<Column> change,
+      CommandContext context, Expression condition, Outcome outcome) {
+    Column column = change.state();
     Revision stored = column.revision().next();
-    PutItemEnhancedRequest<ColumnItem> request = PutItemEnhancedRequest
-        .builder(ColumnItem.class)
-        .item(ColumnItem.of(workspace, column, stored))
-        .conditionExpression(condition).build();
-    return refusingStale(
-        Uni.createFrom().completionStage(() -> columns.putItem(request)))
-        .replaceWith(revised(column, stored));
+    Map<String, AttributeValue> image = COLUMN_SCHEMA
+        .itemToMap(ColumnItem.of(workspace, column, stored), true);
+    return records
+        .commit(List.of(BoardTable.put(table, image, condition)),
+            new CommandRecords.Written(workspace, context, change.facts(),
+                stored, outcome, image),
+            DynamoColumns::refusal)
+        .map(winner -> winner == null
+            ? revised(column, stored)
+            : winner.result(Column.class));
   }
 
-  private static <T> Uni<T> refusingStale(Uni<T> write) {
-    return write.onFailure(ConditionalCheckFailedException.class)
-        .transform(stale -> BoardError.preconditionFailed(CHANGED));
+  private static Throwable refusal(TransactionCanceledException canceled) {
+    if (BoardTable.refusedAt(canceled, COLUMN_ACTION)) {
+      return BoardError.preconditionFailed(CHANGED);
+    }
+    return canceled;
   }
 
   private static Column revised(Column column, Revision stored) {

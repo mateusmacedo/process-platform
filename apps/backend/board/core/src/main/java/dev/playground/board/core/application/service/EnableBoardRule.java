@@ -1,0 +1,32 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardRule;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/** Liga uma regra do quadro. */
+public final class EnableBoardRule {
+
+  public record Command(BoardTarget target, BoardRule rule) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(rule, "rule");
+    }
+  }
+
+  private final BoardPolicy policy;
+
+  public EnableBoardRule(Grants grants, Boards boards, Clock clock) {
+    this.policy = new BoardPolicy(grants, boards, clock);
+  }
+
+  public Uni<Board> execute(Command command) {
+    return policy.apply(command.target(), (read, by) -> Uni.createFrom()
+        .item(read.enableRule(command.rule(), by)));
+  }
+}

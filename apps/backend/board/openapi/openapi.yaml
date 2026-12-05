@@ -11,16 +11,6 @@ components:
           maxLength: 80
         codePrefix:
           type: string
-        rules:
-          type: array
-          items:
-            type: string
-            pattern: \S
-        doneColumnId:
-          type: string
-          pattern: .*\S.*
-        doneColumnSent:
-          type: boolean
     BoardRequest:
       type: object
       required:
@@ -74,6 +64,17 @@ components:
           maxLength: 10000
         descriptionSent:
           type: boolean
+    CardMoveRequest:
+      type: object
+      required:
+      - columnId
+      properties:
+        columnId:
+          type: string
+          pattern: \S
+        beforeCardId:
+          type: string
+          pattern: \S+
     CardRequest:
       type: object
       required:
@@ -127,18 +128,15 @@ components:
           type: string
           pattern: .*\S.*
           maxLength: 80
+    ColumnMoveRequest:
+      type: object
+      required:
+      - index
+      properties:
         index:
           type: integer
           format: int32
           minimum: 0
-        wip:
-          $ref: "#/components/schemas/WipRequest"
-        wipSent:
-          type: boolean
-        hidden:
-          type: boolean
-        locked:
-          type: boolean
     ColumnRequest:
       type: object
       required:
@@ -180,6 +178,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Field"
+    DoneColumnRequest:
+      type: object
+      required:
+      - columnId
+      properties:
+        columnId:
+          type: string
+          pattern: \S
     ErrorResponse:
       type: object
       properties:
@@ -192,7 +198,7 @@ components:
           type: string
         message:
           type: string
-    WipRequest:
+    WipLimitRequest:
       type: object
       required:
       - limit
@@ -230,6 +236,12 @@ paths:
         schema:
           type: string
       responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Sem permissão
           content:
@@ -248,12 +260,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BoardsResponse"
-        "400":
-          description: Cursor inválido
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: List
@@ -269,6 +275,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       requestBody:
         content:
           application/json:
@@ -276,6 +288,12 @@ paths:
               $ref: "#/components/schemas/BoardRequest"
         required: true
       responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Sem permissão
           content:
@@ -294,14 +312,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BoardResponse"
-        "400":
-          description: Entrada inválida
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Outro quadro do workspace já tem o nome
+          description: "Outro quadro do workspace já tem o nome, ou a chave de idempotê\
+            ncia já foi usada em outro pedido"
           content:
             application/json:
               schema:
@@ -329,6 +342,12 @@ paths:
           type: string
           pattern: \S
       responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Sem permissão
           content:
@@ -360,72 +379,6 @@ paths:
       - Boards Resource
       security:
       - SecurityScheme: []
-    delete:
-      parameters:
-      - name: boardId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: If-Match
-        in: header
-        schema:
-          type: string
-          pattern: "\"?\\d{1,18}\"?"
-        required: true
-      responses:
-        "403":
-          description: Sem permissão
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "500":
-          description: Erro interno
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "204":
-          description: Quadro excluído
-        "400":
-          description: If-Match ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Não encontrado
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: O quadro ainda tem cartões (board_has_cards)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "412":
-          description: O quadro mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: Not Authorized
-      summary: Delete
-      tags:
-      - Boards Resource
-      security:
-      - SecurityScheme: []
     patch:
       parameters:
       - name: boardId
@@ -440,6 +393,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -453,6 +412,12 @@ paths:
               $ref: "#/components/schemas/BoardChangesRequest"
         required: true
       responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Sem permissão
           content:
@@ -471,12 +436,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BoardResponse"
-        "400":
-          description: Entrada inválida ou If-Match ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Não encontrado
           content:
@@ -484,8 +443,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "Outro quadro do workspace já tem o nome, ou a coluna de conclusã\
-            o tem limite de cartões"
+          description: "Outro quadro do workspace já tem o nome, ou a chave de idempotê\
+            ncia já foi usada em outro pedido"
           content:
             application/json:
               schema:
@@ -498,7 +457,80 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-      summary: Configure
+      summary: Edit
+      tags:
+      - Boards Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Quadro excluído
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O quadro ainda tem cartões (board_has_cards), ou a chave de\
+            \ idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O quadro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Delete
       tags:
       - Boards Resource
       security:
@@ -585,6 +617,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       requestBody:
         content:
           application/json:
@@ -651,6 +689,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       requestBody:
         content:
           application/json:
@@ -658,6 +702,12 @@ paths:
               $ref: "#/components/schemas/ColumnRequest"
         required: true
       responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Sem permissão
           content:
@@ -665,7 +715,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Quadro ou coluna não encontrados
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
           content:
             application/json:
               schema:
@@ -677,17 +740,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
-          description: "Coluna criada no fim do quadro, com a revisão no ETag"
+          description: "Coluna acrescentada no fim do quadro, com a revisão no ETag"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ColumnResponse"
-        "400":
-          description: Entrada inválida
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Add
@@ -716,6 +773,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -723,6 +786,12 @@ paths:
           pattern: "\"?\\d{1,18}\"?"
         required: true
       responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Sem permissão
           content:
@@ -730,7 +799,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Quadro ou coluna não encontrados
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
           content:
             application/json:
               schema:
@@ -743,25 +825,6 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Coluna removida
-        "400":
-          description: If-Match ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: "A coluna tem cartões (column_has_cards), é a coluna de conclusã\
-            o ou a última do quadro (conflict)"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "412":
-          description: A coluna mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Remove
@@ -789,6 +852,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -802,6 +871,12 @@ paths:
               $ref: "#/components/schemas/ColumnChangesRequest"
         required: true
       responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Sem permissão
           content:
@@ -809,7 +884,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Quadro ou coluna não encontrados
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
           content:
             application/json:
               schema:
@@ -821,20 +909,72 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: "Coluna alterada, com a revisão nova no ETag"
+          description: "Coluna renomeada, com a revisão nova no ETag"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ColumnResponse"
+        "401":
+          description: Not Authorized
+      summary: Edit
+      tags:
+      - Columns Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/hide:
+    post:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
         "400":
-          description: Entrada inválida ou If-Match ausente
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "Limite abaixo da ocupação (column_wip_below_occupancy), limite\
-            \ na coluna de conclusão ou a última coluna visível (conflict)"
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
           content:
             application/json:
               schema:
@@ -845,11 +985,836 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Coluna oculta, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColumnResponse"
         "401":
           description: Not Authorized
-      summary: Configure
+      summary: Hide
       tags:
       - Columns Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/lock:
+    post:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Coluna travada, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColumnResponse"
+        "401":
+          description: Not Authorized
+      summary: Lock
+      tags:
+      - Columns Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/moves:
+    post:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ColumnMoveRequest"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Coluna no lugar novo, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColumnResponse"
+        "401":
+          description: Not Authorized
+      summary: Move
+      tags:
+      - Columns Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/show:
+    post:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Coluna visível de novo, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColumnResponse"
+        "401":
+          description: Not Authorized
+      summary: Show
+      tags:
+      - Columns Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/unlock:
+    post:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Coluna destravada, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColumnResponse"
+        "401":
+          description: Not Authorized
+      summary: Unlock
+      tags:
+      - Columns Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/wip-limit:
+    put:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WipLimitRequest"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Limite de cartões definido, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColumnResponse"
+        "401":
+          description: Not Authorized
+      summary: Set Wip Limit
+      tags:
+      - Columns Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
+            \ de idempotência já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A coluna mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Limite de cartões tirado, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColumnResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove Wip Limit
+      tags:
+      - Columns Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/done-column:
+    delete:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O quadro sem coluna de conclusão, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O quadro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Clear Done Column
+      tags:
+      - Boards Resource
+      security:
+      - SecurityScheme: []
+    put:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoneColumnRequest"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "A coluna de conclusão escolhida, com a revisão nova do quadro\
+            \ no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A coluna tem limite de cartões, ou a chave de idempotência\
+            \ já foi usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O quadro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Choose Done Column
+      tags:
+      - Boards Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}:
+    put:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: rule
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "A regra ligada, com a revisão nova do quadro no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O quadro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Enable Rule
+      tags:
+      - Boards Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: rule
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "A regra desligada, com a revisão nova do quadro no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O quadro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Disable Rule
+      tags:
+      - Boards Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}:
@@ -913,6 +1878,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -965,6 +1936,90 @@ paths:
         "401":
           description: Not Authorized
       summary: Edit
+      tags:
+      - Cards Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/moves:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardMoveRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Cartão no lugar novo, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: "Entrada inválida, coluna ou cartão de referência fora do quadro,\
+            \ ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Coluna travada, limite rígido cheio, disputa com outro pedido\
+            \ ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Move
       tags:
       - Cards Resource
       security:

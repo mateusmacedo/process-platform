@@ -1,25 +1,34 @@
 package dev.playground.board.core.domain.port.out;
 
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
 
 /**
  * NOTE: {@code of} emite as colunas do quadro, em qualquer ordem, com leitura
- * forte. {@code create} e {@code save} emitem a coluna com a revisão nova;
+ * forte. As escritas recebem a mudança com os fatos e o contexto do comando, e
+ * gravam numa só transação a coluna, um item de outbox por fato e a chave de
+ * idempotência do contexto (ADR 0032 e ADR 0037); a mudança nunca chega vazia.
+ * {@code create} e {@code save} emitem a coluna com a revisão nova;
  * {@code save} e {@code delete} falham com o erro de domínio
- * {@code precondition_failed} quando a revisão lida já não é a gravada, e
- * {@code delete} também quando a coluna ganhou cartões desde a leitura.
+ * {@code precondition_failed} quando a revisão do estado da mudança já não é
+ * a gravada, e {@code delete} também quando a coluna ganhou cartões desde a
+ * leitura.
  */
 public interface Columns {
 
   Uni<List<Column>> of(WorkspaceId workspace, BoardId board);
 
-  Uni<Column> create(WorkspaceId workspace, Column column);
+  Uni<Column> create(WorkspaceId workspace, Change<Column> creation,
+      CommandContext context);
 
-  Uni<Column> save(WorkspaceId workspace, Column column);
+  Uni<Column> save(WorkspaceId workspace, Change<Column> change,
+      CommandContext context);
 
-  Uni<Void> delete(WorkspaceId workspace, Column column);
+  Uni<Void> delete(WorkspaceId workspace, Change<Column> removal,
+      CommandContext context);
 }

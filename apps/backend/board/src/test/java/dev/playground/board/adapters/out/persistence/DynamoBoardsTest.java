@@ -1,6 +1,7 @@
 package dev.playground.board.adapters.out.persistence;
 
 import static dev.playground.board.adapters.out.persistence.MockedDynamo.CONDITION_FAILED;
+import static dev.playground.board.adapters.out.persistence.MockedDynamo.CONTEXT;
 import static dev.playground.board.adapters.out.persistence.MockedDynamo.NONE;
 import static dev.playground.board.adapters.out.persistence.MockedDynamo.await;
 import static dev.playground.board.adapters.out.persistence.MockedDynamo.canceled;
@@ -14,7 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardFact;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.BoardRules;
@@ -47,12 +51,22 @@ class DynamoBoardsTest {
 
   private final MockedDynamo dynamo = new MockedDynamo();
   private final DynamoBoards boards = new DynamoBoards(dynamo.enhanced,
-      dynamo.client, MockedDynamo.CONFIG);
+      MockedDynamo.CONFIG, dynamo.records());
+  private static final Authorship BY = MockedDynamo.by(WORKSPACE);
 
   private static Board purchases() {
     return new Board(ID, WORKSPACE, "Compras", CodePrefix.standard(),
         new BoardRules(Set.of(BoardRule.DONE_WAITS_BLOCKERS)),
         Optional.of(new ColumnId("c-done")), 13, 12, SAVED);
+  }
+
+  /**
+   * NOTE: a exclusão de verdade recusa quadro com cartões; o adaptador só
+   * grava o estado e o fato que recebe.
+   */
+  private static Change<Board> deletion() {
+    return Change.of(purchases(),
+        new BoardFact.BoardDeleted(BY.occurrence(ID.value())));
   }
 
   private static Map<String, AttributeValue> stored(Board board) {
@@ -98,14 +112,14 @@ class DynamoBoardsTest {
   @Test
   void createsTheBoardAndReservesItsNameInOneTransaction() {
     dynamo.acceptsWrites();
-    Board fresh = Board.create(ID, WORKSPACE, " Cômpras ",
-        CodePrefix.standard());
+    Change<Board> fresh = Board.create(ID, " Cômpras ",
+        CodePrefix.standard(), BY);
 
-    Board created = await(boards.create(fresh));
+    Board created = await(boards.create(fresh, CONTEXT));
 
     assertEquals(new Revision(1), created.revision());
     TransactWriteItemsRequest sent = dynamo.transaction();
-    assertEquals(2, sent.transactItems().size());
+    assertEquals(4, sent.transactItems().size());
     Map<String, AttributeValue> board = action(0).put().item();
     assertEquals(PARTITION, board.get("pk").s());
     assertEquals("WS#w-1#BOARDS", board.get("gsi2pk").s());
@@ -124,8 +138,8 @@ class DynamoBoardsTest {
   void refusesACreationWhenTheNameIsTaken() {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED));
 
-    BoardError error = refusal(boards.create(Board.create(ID, WORKSPACE,
-        "Compras", CodePrefix.standard())));
+    BoardError error = refusal(boards.create(
+        Board.create(ID, "Compras", CodePrefix.standard(), BY), CONTEXT));
 
     assertEquals(Code.CONFLICT, error.code());
   }
@@ -135,10 +149,11 @@ class DynamoBoardsTest {
     dynamo.acceptsWrites();
     Board read = purchases();
 
-    Board saved = await(boards.save(read, read.renamed("Vendas")));
+    Board saved = await(
+        boards.save(read, read.rename("Vendas", BY), CONTEXT));
 
     assertEquals(SAVED.next(), saved.revision());
-    assertEquals(3, dynamo.transaction().transactItems().size());
+    assertEquals(5, dynamo.transaction().transactItems().size());
     String update = action(0).update().updateExpression();
     assertTrue(update.startsWith("SET #name = :name"), update);
     assertTrue(update.contains("#doneColumnId = :doneColumnId"), update);
@@ -166,7 +181,7 @@ class DynamoBoardsTest {
     dynamo.acceptsWrites();
     Board read = purchases();
 
-    await(boards.save(read, read.withDoneColumn(Optional.empty())));
+    await(boards.save(read, read.clearDoneColumn(BY), CONTEXT));
 
     String update = action(0).update().updateExpression();
     assertTrue(update.endsWith(" REMOVE #doneColumnId"), update);
@@ -178,27 +193,30 @@ class DynamoBoardsTest {
     dynamo.acceptsWrites();
     Board read = purchases();
 
-    await(boards.save(read, read.withCodePrefix(new CodePrefix("CP"))));
+    await(boards.save(read, read.changeCodePrefix(new CodePrefix("CP"), BY),
+        CONTEXT));
 
-    assertEquals(1, dynamo.transaction().transactItems().size());
+    assertEquals(3, dynamo.transaction().transactItems().size());
   }
 
   @Test
   void refusesASaveOverAStaleRevision() {
-    dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
+    dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE, NONE, NONE));
     Board read = purchases();
 
-    BoardError error = refusal(boards.save(read, read.renamed("Vendas")));
+    BoardError error = refusal(
+        boards.save(read, read.rename("Vendas", BY), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
 
   @Test
   void refusesARenameToANameAlreadyTaken() {
-    dynamo.refusesWrites(canceled(NONE, NONE, CONDITION_FAILED));
+    dynamo.refusesWrites(canceled(NONE, NONE, CONDITION_FAILED, NONE, NONE));
     Board read = purchases();
 
-    BoardError error = refusal(boards.save(read, read.renamed("Vendas")));
+    BoardError error = refusal(
+        boards.save(read, read.rename("Vendas", BY), CONTEXT));
 
     assertEquals(Code.CONFLICT, error.code());
   }
@@ -210,8 +228,9 @@ class DynamoBoardsTest {
 
     TransactionCanceledException kept = assertThrows(
         TransactionCanceledException.class,
-        () -> await(boards.create(Board.create(ID, WORKSPACE, "Compras",
-            CodePrefix.standard()))));
+        () -> await(boards.create(
+            Board.create(ID, "Compras", CodePrefix.standard(), BY),
+            CONTEXT)));
 
     assertSame(busy, kept);
   }
@@ -224,11 +243,11 @@ class DynamoBoardsTest {
         .build());
     dynamo.acceptsWrites();
 
-    await(boards.delete(purchases()));
+    await(boards.delete(deletion(), CONTEXT));
 
     QueryRequest partition = dynamo.queries().get(0);
     assertTrue(partition.consistentRead());
-    assertEquals(3, dynamo.transaction().transactItems().size());
+    assertEquals(5, dynamo.transaction().transactItems().size());
     assertEquals("BOARD", action(0).delete().key().get("sk").s());
     assertEquals("#revision = :revision AND #cardCount = :none",
         action(0).delete().conditionExpression());
@@ -243,7 +262,7 @@ class DynamoBoardsTest {
         .items(List.of(keyRow(PARTITION, "BOARD"))).build());
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
 
-    BoardError error = refusal(boards.delete(purchases()));
+    BoardError error = refusal(boards.delete(deletion(), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -296,5 +315,60 @@ class DynamoBoardsTest {
         .list(WORKSPACE, new Boards.Listing(encoded("OTHER#b-1"), 20))));
 
     assertEquals(Code.INVALID_INPUT, error.code());
+  }
+
+  @Test
+  void writesTheReceiptAndTheFactAfterTheBoardAndTheName() {
+    dynamo.acceptsWrites();
+
+    await(boards.create(Board.create(ID, "Compras", CodePrefix.standard(), BY),
+        CONTEXT));
+
+    Map<String, AttributeValue> receipt = action(2).put().item();
+    assertEquals("WS#w-1#IDEMPOTENCY#p-ana#key-1", receipt.get("pk").s());
+    assertEquals("CREATED", receipt.get("outcome").s());
+    assertEquals(action(0).put().item(), receipt.get("result").m());
+    assertEquals("board.created.v1", action(3).put().item().get("type").s());
+    assertEquals("1", action(3).put().item().get("aggregateVersion").n());
+  }
+
+  @Test
+  void writesTheReceiptOfADeletionWithoutResult() {
+    dynamo.queryPages(QueryResponse.builder()
+        .items(List.of(keyRow(PARTITION, "BOARD"))).build());
+    dynamo.acceptsWrites();
+
+    await(boards.delete(deletion(), CONTEXT));
+
+    assertEquals(4, dynamo.transaction().transactItems().size());
+    assertFalse(action(2).put().item().containsKey("result"));
+    assertEquals("board.deleted.v1", action(3).put().item().get("type").s());
+  }
+
+  @Test
+  void answersTheBoardOfTheSameRequestThatCreatedFirst() {
+    Board winner = purchases();
+    dynamo.refusesWrites(canceled(NONE, NONE, CONDITION_FAILED, NONE));
+    dynamo.reads(ReceiptItem.of(WORKSPACE, CONTEXT, Outcome.CREATED,
+        stored(winner), MockedDynamo.NOW.plusSeconds(60)));
+
+    Board created = await(boards.create(
+        Board.create(ID, "Compras", CodePrefix.standard(), BY), CONTEXT));
+
+    assertEquals(winner, created);
+  }
+
+  @Test
+  void answersTheBoardOfTheSameRequestThatSavedFirst() {
+    Board winner = purchases();
+    dynamo.refusesWrites(canceled(NONE, NONE, NONE, CONDITION_FAILED, NONE));
+    dynamo.reads(ReceiptItem.of(WORKSPACE, CONTEXT, Outcome.CHANGED,
+        stored(winner), MockedDynamo.NOW.plusSeconds(60)));
+    Board read = purchases();
+
+    Board saved = await(
+        boards.save(read, read.rename("Vendas", BY), CONTEXT));
+
+    assertEquals(winner, saved);
   }
 }

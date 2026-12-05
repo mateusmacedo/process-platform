@@ -4,7 +4,10 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardMove;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import io.quarkus.test.Mock;
@@ -18,8 +21,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Segue o contrato da porta (a criação grava o cartão, o quadro e a coluna
- * juntos, com as condições da leitura, e a edição confere a revisão); a
- * gravação de verdade é testada no adaptador do DynamoDB.
+ * juntos, com as condições da leitura; a edição confere a revisão; e o
+ * movimento grava o cartão, as colunas e os vizinhos juntos, conferindo a
+ * revisão de cada um); a gravação de verdade é testada no adaptador do
+ * DynamoDB.
  */
 @Mock
 @ApplicationScoped
@@ -31,10 +36,13 @@ public class InMemoryCards implements Cards {
   private final InMemoryBoards boards;
   private final InMemoryColumns columns;
   private final Map<String, Card> stored = new ConcurrentHashMap<>();
+  private final InMemoryReceipts receipts;
 
-  InMemoryCards(InMemoryBoards boards, InMemoryColumns columns) {
+  InMemoryCards(InMemoryBoards boards, InMemoryColumns columns,
+      InMemoryReceipts receipts) {
     this.boards = boards;
     this.columns = columns;
+    this.receipts = receipts;
   }
 
   public void clear() {
@@ -51,13 +59,14 @@ public class InMemoryCards implements Cards {
   }
 
   @Override
-  public Uni<Card> create(NewCard creation) {
+  public Uni<Card> create(NewCard creation, CommandContext context) {
     return Uni.createFrom().item(() -> {
       WorkspaceId workspace = creation.board().workspace();
       Board current = boards.get(workspace, creation.board().id());
       Column column = columns.get(workspace, creation.column());
+      Card card = creation.card().state();
       boolean numberTaken = current == null
-          || current.nextNumber() != creation.card().number();
+          || current.nextNumber() != card.number();
       boolean columnChanged = column == null
           || !column.revision().equals(creation.column().revision());
       if (numberTaken || columnChanged) {
@@ -68,23 +77,108 @@ public class InMemoryCards implements Cards {
           creation.board().nextNumber(), current.cardCount() + 1,
           current.revision()));
       columns.put(workspace, revised(creation.column()));
-      Card saved = revised(creation.card());
+      Card saved = revised(card);
       put(workspace, saved);
+      receipts.record(workspace, context, Outcome.CREATED, saved,
+          creation.card().facts());
       return saved;
     });
   }
 
   @Override
-  public Uni<Card> save(WorkspaceId workspace, Card card) {
+  public Uni<Card> save(WorkspaceId workspace, Change<Card> change,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
+      Card card = change.state();
       Card current = stored.get(key(workspace, card.id()));
       if (current == null || !current.revision().equals(card.revision())) {
         throw BoardError.preconditionFailed("O cartão mudou desde a leitura");
       }
       Card saved = revised(card);
       put(workspace, saved);
+      receipts.record(workspace, context, Outcome.CHANGED, saved,
+          change.facts());
       return saved;
     });
+  }
+
+  @Override
+  public Uni<List<Card>> preceding(WorkspaceId workspace, Card anchor,
+      int limit) {
+    return Uni.createFrom().item(() -> {
+      List<Card> before = new ArrayList<>();
+      for (Card card : inColumnOf(workspace, anchor)) {
+        if (BY_POSITION.compare(card, anchor) < 0) {
+          before.add(0, card);
+        }
+      }
+      return List.copyOf(before.subList(0, Math.min(limit, before.size())));
+    });
+  }
+
+  @Override
+  public Uni<List<Card>> following(WorkspaceId workspace, Card anchor,
+      int limit) {
+    return Uni.createFrom().item(() -> {
+      List<Card> after = new ArrayList<>();
+      for (Card card : inColumnOf(workspace, anchor)) {
+        if (BY_POSITION.compare(card, anchor) > 0) {
+          after.add(card);
+        }
+      }
+      return List.copyOf(after.subList(0, Math.min(limit, after.size())));
+    });
+  }
+
+  @Override
+  public Uni<Card> move(WorkspaceId workspace, CardMove move,
+      CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      Card card = move.card().state();
+      boolean changed = !sameRevision(workspace, card);
+      for (Column column : move.columns()) {
+        Column current = columns.get(workspace, column);
+        changed |= current == null
+            || !current.revision().equals(column.revision());
+      }
+      for (Card neighbor : move.shifted()) {
+        changed |= !sameRevision(workspace, neighbor);
+      }
+      if (changed) {
+        throw BoardError.preconditionFailed("O cartão ou a coluna mudaram");
+      }
+      for (Column column : move.columns()) {
+        columns.put(workspace, revised(column));
+      }
+      for (Card neighbor : move.shifted()) {
+        put(workspace, revised(neighbor));
+      }
+      Card saved = revised(card);
+      put(workspace, saved);
+      receipts.record(workspace, context, Outcome.CHANGED, saved,
+          move.card().facts());
+      return saved;
+    });
+  }
+
+  private boolean sameRevision(WorkspaceId workspace, Card card) {
+    Card current = stored.get(key(workspace, card.id()));
+    return current != null && current.revision().equals(card.revision());
+  }
+
+  private List<Card> inColumnOf(WorkspaceId workspace, Card anchor) {
+    String prefix = workspace.value() + "/";
+    List<Card> ordered = new ArrayList<>();
+    for (Map.Entry<String, Card> entry : stored.entrySet()) {
+      Card card = entry.getValue();
+      if (entry.getKey().startsWith(prefix)
+          && card.board().equals(anchor.board())
+          && card.isIn(anchor.column())) {
+        ordered.add(card);
+      }
+    }
+    ordered.sort(BY_POSITION);
+    return ordered;
   }
 
   @Override

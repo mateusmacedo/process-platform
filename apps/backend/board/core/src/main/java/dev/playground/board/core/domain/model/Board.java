@@ -1,6 +1,14 @@
 package dev.playground.board.core.domain.model;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.BoardFact.BoardCreated;
+import dev.playground.board.core.domain.model.BoardFact.BoardDeleted;
+import dev.playground.board.core.domain.model.BoardFact.BoardRenamed;
+import dev.playground.board.core.domain.model.BoardFact.BoardRuleDisabled;
+import dev.playground.board.core.domain.model.BoardFact.BoardRuleEnabled;
+import dev.playground.board.core.domain.model.BoardFact.CodePrefixChanged;
+import dev.playground.board.core.domain.model.BoardFact.DoneColumnChosen;
+import dev.playground.board.core.domain.model.BoardFact.DoneColumnCleared;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -11,7 +19,8 @@ import java.util.Optional;
  * <p>
  * NOTE: {@code nextNumber} é o número que o próximo cartão recebe no código
  * ({@code QD-12}), e {@code cardCount} conta todos os cartões, inclusive os
- * arquivados; os dois mudam na mesma gravação que cria o cartão.
+ * arquivados; os dois mudam na mesma gravação que cria o cartão. Cada mudança
+ * devolve o quadro novo e o fato dela; a que não muda nada não tem fato.
  */
 public record Board(BoardId id, WorkspaceId workspace, String name,
     CodePrefix codePrefix, BoardRules rules, Optional<ColumnId> doneColumn,
@@ -46,30 +55,87 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     }
   }
 
-  public static Board create(BoardId id, WorkspaceId workspace, String name,
-      CodePrefix codePrefix) {
-    return new Board(id, workspace, name, codePrefix, BoardRules.none(),
-        Optional.empty(), FIRST_NUMBER, 0, Revision.unsaved());
+  public static Change<Board> create(BoardId id, String name,
+      CodePrefix codePrefix, Authorship by) {
+    Board created = new Board(id, by.workspace(), name, codePrefix,
+        BoardRules.none(), Optional.empty(), FIRST_NUMBER, 0,
+        Revision.unsaved());
+    return Change.of(created, new BoardCreated(by.occurrence(id.value()),
+        created.name(), codePrefix.value()));
   }
 
-  public Board renamed(String newName) {
-    return new Board(id, workspace, newName, codePrefix, rules, doneColumn,
-        nextNumber, cardCount, revision);
+  public Change<Board> rename(String newName, Authorship by) {
+    Board renamed = new Board(id, workspace, newName, codePrefix, rules,
+        doneColumn, nextNumber, cardCount, revision);
+    if (renamed.name().equals(name)) {
+      return Change.none(this);
+    }
+    return Change.of(renamed,
+        new BoardRenamed(by.occurrence(id.value()), renamed.name()));
   }
 
-  public Board withCodePrefix(CodePrefix newPrefix) {
-    return new Board(id, workspace, name, newPrefix, rules, doneColumn,
-        nextNumber, cardCount, revision);
+  public Change<Board> changeCodePrefix(CodePrefix newPrefix, Authorship by) {
+    if (newPrefix.equals(codePrefix)) {
+      return Change.none(this);
+    }
+    Board changed = new Board(id, workspace, name, newPrefix, rules,
+        doneColumn, nextNumber, cardCount, revision);
+    return Change.of(changed,
+        new CodePrefixChanged(by.occurrence(id.value()), newPrefix.value()));
   }
 
-  public Board withRules(BoardRules newRules) {
-    return new Board(id, workspace, name, codePrefix, newRules, doneColumn,
-        nextNumber, cardCount, revision);
+  /**
+   * Escolhe a coluna de conclusão; que a coluna sirva para isso é regra de
+   * {@link BoardColumns#requireDoneCandidate(ColumnId)}.
+   */
+  public Change<Board> chooseDoneColumn(ColumnId column, Authorship by) {
+    if (isDoneColumn(column)) {
+      return Change.none(this);
+    }
+    Board changed = new Board(id, workspace, name, codePrefix, rules,
+        Optional.of(column), nextNumber, cardCount, revision);
+    return Change.of(changed,
+        new DoneColumnChosen(by.occurrence(id.value()), column.value()));
   }
 
-  public Board withDoneColumn(Optional<ColumnId> newDoneColumn) {
-    return new Board(id, workspace, name, codePrefix, rules, newDoneColumn,
-        nextNumber, cardCount, revision);
+  public Change<Board> clearDoneColumn(Authorship by) {
+    if (doneColumn.isEmpty()) {
+      return Change.none(this);
+    }
+    Board changed = new Board(id, workspace, name, codePrefix, rules,
+        Optional.empty(), nextNumber, cardCount, revision);
+    return Change.of(changed,
+        new DoneColumnCleared(by.occurrence(id.value())));
+  }
+
+  public Change<Board> enableRule(BoardRule rule, Authorship by) {
+    if (rules.isOn(rule)) {
+      return Change.none(this);
+    }
+    Board changed = new Board(id, workspace, name, codePrefix,
+        rules.with(rule), doneColumn, nextNumber, cardCount, revision);
+    return Change.of(changed,
+        new BoardRuleEnabled(by.occurrence(id.value()), rule.name()));
+  }
+
+  public Change<Board> disableRule(BoardRule rule, Authorship by) {
+    if (!rules.isOn(rule)) {
+      return Change.none(this);
+    }
+    Board changed = new Board(id, workspace, name, codePrefix,
+        rules.without(rule), doneColumn, nextNumber, cardCount, revision);
+    return Change.of(changed,
+        new BoardRuleDisabled(by.occurrence(id.value()), rule.name()));
+  }
+
+  /** Exclui o quadro; recusa o que ainda tem cartões, inclusive arquivados. */
+  public Change<Board> delete(Authorship by) {
+    if (cardCount > 0) {
+      throw BoardError.boardHasCards("O quadro " + name + " ainda tem "
+          + cardCount
+          + " cartões, contando os arquivados, e não pode ser excluído.");
+    }
+    return Change.of(this, new BoardDeleted(by.occurrence(id.value())));
   }
 
   public NumberedCard numberNextCard() {
@@ -92,8 +158,8 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
   }
 
   /** Recusa limite de cartões na coluna de conclusão, que nunca usa limite. */
-  public void requireLimitAllowed(ColumnId column, Optional<WipLimit> wip) {
-    if (wip.isPresent() && isDoneColumn(column)) {
+  public void requireLimitAllowed(ColumnId column) {
+    if (isDoneColumn(column)) {
       throw BoardError.conflict(
           "A coluna de conclusão não usa limite de cartões.");
     }
@@ -104,15 +170,6 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     if (isDoneColumn(column)) {
       throw BoardError.conflict("Esta é a coluna de conclusão do quadro:"
           + " escolha outra antes de removê-la.");
-    }
-  }
-
-  /** Recusa excluir o quadro que ainda tem cartões, inclusive arquivados. */
-  public void requireRemovable() {
-    if (cardCount > 0) {
-      throw BoardError.boardHasCards("O quadro " + name + " ainda tem "
-          + cardCount
-          + " cartões, contando os arquivados, e não pode ser excluído.");
     }
   }
 }

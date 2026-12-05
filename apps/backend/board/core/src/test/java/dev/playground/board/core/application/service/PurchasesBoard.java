@@ -10,13 +10,20 @@ import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CodePrefix;
+import dev.playground.board.core.domain.model.CommandRequest;
+import dev.playground.board.core.domain.model.IdempotencyKey;
+import dev.playground.board.core.domain.model.Occurrence;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.WipLimit;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 /**
@@ -34,9 +41,15 @@ final class PurchasesBoard {
   static final ColumnId DONE = new ColumnId("c-done");
   private static final Duration TIMEOUT = Duration.ofSeconds(5);
 
-  final InMemoryBoards boards = new InMemoryBoards();
-  final InMemoryColumns columns = new InMemoryColumns();
-  final InMemoryCards cards = new InMemoryCards(boards, columns);
+  static final Instant NOW = Instant.parse("2026-12-05T12:00:00Z");
+  static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+  static final CommandRequest REQUEST = new CommandRequest(
+      new IdempotencyKey("key-1"), "hash-1", "correlation-1");
+
+  final FactLog log = new FactLog();
+  final InMemoryBoards boards = new InMemoryBoards(log);
+  final InMemoryColumns columns = new InMemoryColumns(log);
+  final InMemoryCards cards = new InMemoryCards(boards, columns, log);
   final FixedGrants grants = new FixedGrants();
 
   PurchasesBoard() {
@@ -61,9 +74,56 @@ final class PurchasesBoard {
         Optional.empty(), Optional.empty(), Optional.empty(), SAVED);
   }
 
+  static Board storedWithDoneColumn(ColumnId done) {
+    return new Board(ID, WORKSPACE, "Compras", CodePrefix.standard(),
+        BoardRules.none(), Optional.of(done), 1, 0, SAVED);
+  }
+
+  /** Troca o estado da coluna gravada, mantendo nome, lugar e revisão. */
+  void storeColumn(ColumnId id, Optional<WipLimit> wip, boolean hidden,
+      boolean locked, int occupancy) {
+    Column current = columns.get(WORKSPACE, id);
+    columns.put(WORKSPACE, new Column(current.id(), current.board(),
+        current.name(), current.position(), wip, hidden, locked, occupancy,
+        current.cardsEnd(), current.revision()));
+  }
+
+  /** Outro pedido gravou a coluna: só a revisão dela avança. */
+  void touchColumn(ColumnId id) {
+    Column current = columns.get(WORKSPACE, id);
+    columns.put(WORKSPACE, new Column(current.id(), current.board(),
+        current.name(), current.position(), current.wip(), current.hidden(),
+        current.locked(), current.occupancy(), current.cardsEnd(),
+        current.revision().next()));
+  }
+
+  /** Outro pedido gravou o quadro: só a revisão dele avança. */
+  void touchBoard() {
+    Board current = boards.get(WORKSPACE, ID);
+    boards.put(new Board(current.id(), current.workspace(), current.name(),
+        current.codePrefix(), current.rules(), current.doneColumn(),
+        current.nextNumber(), current.cardCount(),
+        current.revision().next()));
+  }
+
   static Board stored(long cardCount) {
     return new Board(ID, WORKSPACE, "Compras", CodePrefix.standard(),
         BoardRules.none(), Optional.empty(), cardCount + 1, cardCount, SAVED);
+  }
+
+  /** Onde, por quem e quando acontecem os fatos dos testes. */
+  static Occurrence occurrence(String aggregateId) {
+    return new Occurrence(WORKSPACE.value(), aggregateId,
+        FixedGrants.ANA.value(), NOW.toString());
+  }
+
+  static BoardTarget boardTarget(Optional<Revision> expected) {
+    return new BoardTarget(WORKSPACE, ID, expected, REQUEST);
+  }
+
+  static ColumnTarget columnTarget(ColumnId column,
+      Optional<Revision> expected) {
+    return new ColumnTarget(WORKSPACE, ID, column, expected, REQUEST);
   }
 
   static <T> T await(Uni<T> uni) {

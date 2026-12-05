@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
+import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
+import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
 import static dev.playground.board.core.application.service.PurchasesBoard.DONE;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
@@ -9,13 +12,16 @@ import static dev.playground.board.core.application.service.PurchasesBoard.WORKS
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import dev.playground.board.core.domain.model.ColumnFact.ColumnRemoved;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Revision;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +30,7 @@ class RemoveColumnTest {
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final RemoveColumn removeColumn = new RemoveColumn(
-      purchases.grants, purchases.boards, purchases.columns);
+      purchases.grants, purchases.boards, purchases.columns, CLOCK);
 
   @BeforeEach
   void allowUpdates() {
@@ -32,7 +38,7 @@ class RemoveColumnTest {
   }
 
   private static RemoveColumn.Command remove(ColumnId column) {
-    return new RemoveColumn.Command(WORKSPACE, ID, column, SAVED);
+    return new RemoveColumn.Command(WORKSPACE, ID, column, SAVED, REQUEST);
   }
 
   @Test
@@ -40,6 +46,8 @@ class RemoveColumnTest {
     await(removeColumn.execute(remove(DOING)));
 
     assertNull(purchases.columns.get(WORKSPACE, DOING));
+    assertEquals(List.of(new ColumnRemoved(occurrence("c-doing"))),
+        purchases.log.facts());
   }
 
   @Test
@@ -57,7 +65,7 @@ class RemoveColumnTest {
   @Test
   void refusesTheDoneColumn() {
     purchases.boards
-        .put(PurchasesBoard.stored(0).withDoneColumn(Optional.of(DONE)));
+        .put(PurchasesBoard.storedWithDoneColumn(DONE));
 
     assertFails(Code.CONFLICT, removeColumn.execute(remove(DONE)));
   }
@@ -73,7 +81,8 @@ class RemoveColumnTest {
   @Test
   void refusesAStaleRevision() {
     assertFails(Code.PRECONDITION_FAILED, removeColumn.execute(
-        new RemoveColumn.Command(WORKSPACE, ID, DOING, Revision.unsaved())));
+        new RemoveColumn.Command(WORKSPACE, ID, DOING, Revision.unsaved(),
+            REQUEST)));
   }
 
   @Test

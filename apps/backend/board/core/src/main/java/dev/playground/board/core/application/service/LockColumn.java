@@ -1,0 +1,25 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/** Trava a coluna: nenhum cartão entra, sai ou muda de lugar nela. */
+public final class LockColumn {
+
+  private final ColumnPolicy policy;
+
+  public LockColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    this.policy = new ColumnPolicy(grants, boards, columns, clock);
+  }
+
+  public Uni<Column> execute(ColumnTarget target) {
+    Objects.requireNonNull(target, "target");
+    return policy.apply(target, (read, by) -> read.column().lock(by));
+  }
+}

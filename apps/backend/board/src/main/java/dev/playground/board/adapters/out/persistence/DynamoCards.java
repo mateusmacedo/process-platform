@@ -5,8 +5,11 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardMove;
 import dev.playground.board.core.domain.model.CardSearch;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
@@ -17,30 +20,30 @@ import java.util.List;
 import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
-import software.amazon.awssdk.enhanced.dynamodb.Expression;
+import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
-import software.amazon.awssdk.enhanced.dynamodb.model.PutItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
-import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
-import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
-import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 
 /**
- * NOTE: a criação é uma transação com o cartão, que ainda não pode existir; o
+ * NOTE: toda gravação passa pelo {@link CommandRecords}, que junta à transação
+ * o recibo, a outbox e o histórico do cartão. A criação grava o cartão, que
+ * ainda não pode existir; o
  * quadro, com o número seguinte (na condição de que o gravado ainda seja o do
  * cartão) e mais um em {@code cardCount}, sem tocar na revisão nem na
  * configuração dele; e a coluna inteira, com a condição da revisão lida. A
- * edição grava o cartão inteiro, com a condição da revisão lida. A lista sai do
- * índice {@code gsi1}, que o DynamoDB atualiza logo depois da escrita: um
- * cartão recém-criado pode levar um instante para aparecer nela.
+ * edição grava o cartão inteiro, com a condição da revisão lida. O movimento
+ * grava o cartão, as colunas que mudaram e os vizinhos reposicionados, cada um
+ * inteiro e com a condição da revisão lida. A lista e os vizinhos do movimento
+ * saem do índice {@code gsi1}, que o DynamoDB atualiza logo depois da escrita:
+ * um cartão recém-criado ou recém-movido pode levar um instante para aparecer
+ * nela.
  */
 @ApplicationScoped
 public class DynamoCards implements Cards {
@@ -50,25 +53,28 @@ public class DynamoCards implements Cards {
   // não ler a coluna inteira numa requisição, como a busca de pessoas do
   // access.
   static final int MAX_READS = 10;
+  private static final int CARD_ACTION = 0;
 
   private static final String CARD_CHANGED = "O cartão mudou desde a última"
       + " leitura. Recarregue e tente de novo.";
   private static final String BOARD_CHANGED = "O quadro ou a coluna mudaram"
       + " desde a leitura.";
+  private static final String MOVE_CHANGED = "O cartão, as colunas ou os"
+      + " vizinhos mudaram desde a leitura.";
   private static final TableSchema<CardItem> CARD_SCHEMA = TableSchema
       .fromBean(CardItem.class);
   private static final TableSchema<ColumnItem> COLUMN_SCHEMA = TableSchema
       .fromBean(ColumnItem.class);
 
-  private final DynamoDbAsyncClient dynamo;
   private final String table;
   private final DynamoDbAsyncTable<CardItem> cards;
+  private final CommandRecords records;
 
-  DynamoCards(DynamoDbEnhancedAsyncClient client, DynamoDbAsyncClient dynamo,
-      BoardConfig config) {
-    this.dynamo = dynamo;
+  DynamoCards(DynamoDbEnhancedAsyncClient client, BoardConfig config,
+      CommandRecords records) {
     this.table = config.tableName();
     this.cards = client.table(config.tableName(), CARD_SCHEMA);
+    this.records = records;
   }
 
   @Override
@@ -81,39 +87,98 @@ public class DynamoCards implements Cards {
   }
 
   @Override
-  public Uni<Card> create(NewCard creation) {
+  public Uni<Card> create(NewCard creation, CommandContext context) {
     WorkspaceId workspace = creation.board().workspace();
-    Card card = creation.card();
+    Card card = creation.card().state();
     Column column = creation.column();
     Revision cardStored = card.revision().next();
-    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-        .transactItems(
-            put(CARD_SCHEMA.itemToMap(
-                CardItem.of(workspace, card, cardStored), true),
-                BoardTable.ABSENT),
-            numbering(creation.board(), card.number()),
-            put(COLUMN_SCHEMA.itemToMap(ColumnItem.of(workspace, column,
+    Map<String, AttributeValue> image = CARD_SCHEMA
+        .itemToMap(CardItem.of(workspace, card, cardStored), true);
+    List<TransactWriteItem> actions = List.of(
+        BoardTable.put(table, image, BoardTable.ABSENT),
+        numbering(creation.board(), card.number()),
+        BoardTable.put(table,
+            COLUMN_SCHEMA.itemToMap(ColumnItem.of(workspace, column,
                 column.revision().next()), true),
-                BoardTable.revisionIs(column.revision().value())))
-        .build();
-    return Uni.createFrom()
-        .completionStage(() -> dynamo.transactWriteItems(request))
-        .onFailure(TransactionCanceledException.class)
-        .transform(canceled -> BoardError.preconditionFailed(BOARD_CHANGED))
-        .replaceWith(revised(card, cardStored));
+            BoardTable.revisionIs(column.revision().value())));
+    return records
+        .commit(actions,
+            new CommandRecords.Written(workspace, context,
+                creation.card().facts(), cardStored, Outcome.CREATED, image),
+            canceled -> BoardError.preconditionFailed(BOARD_CHANGED))
+        .map(winner -> winner == null
+            ? revised(card, cardStored)
+            : winner.result(Card.class));
   }
 
   @Override
-  public Uni<Card> save(WorkspaceId workspace, Card card) {
+  public Uni<Card> save(WorkspaceId workspace, Change<Card> change,
+      CommandContext context) {
+    Card card = change.state();
     Revision stored = card.revision().next();
-    PutItemEnhancedRequest<CardItem> request = PutItemEnhancedRequest
-        .builder(CardItem.class).item(CardItem.of(workspace, card, stored))
-        .conditionExpression(BoardTable.revisionIs(card.revision().value()))
-        .build();
-    return Uni.createFrom().completionStage(() -> cards.putItem(request))
-        .onFailure(ConditionalCheckFailedException.class)
-        .transform(stale -> BoardError.preconditionFailed(CARD_CHANGED))
-        .replaceWith(revised(card, stored));
+    Map<String, AttributeValue> image = CARD_SCHEMA
+        .itemToMap(CardItem.of(workspace, card, stored), true);
+    TransactWriteItem write = BoardTable.put(table, image,
+        BoardTable.revisionIs(card.revision().value()));
+    return records
+        .commit(List.of(write),
+            new CommandRecords.Written(workspace, context, change.facts(),
+                stored, Outcome.CHANGED, image),
+            DynamoCards::refusal)
+        .map(winner -> winner == null
+            ? revised(card, stored)
+            : winner.result(Card.class));
+  }
+
+  @Override
+  public Uni<List<Card>> preceding(WorkspaceId workspace, Card anchor,
+      int limit) {
+    QueryConditional before = QueryConditional
+        .sortLessThan(neighborKey(workspace, anchor));
+    return neighbors(QueryEnhancedRequest.builder().queryConditional(before)
+        .scanIndexForward(false).limit(limit).build());
+  }
+
+  @Override
+  public Uni<List<Card>> following(WorkspaceId workspace, Card anchor,
+      int limit) {
+    QueryConditional after = QueryConditional
+        .sortGreaterThan(neighborKey(workspace, anchor));
+    return neighbors(QueryEnhancedRequest.builder().queryConditional(after)
+        .limit(limit).build());
+  }
+
+  @Override
+  public Uni<Card> move(WorkspaceId workspace, CardMove move,
+      CommandContext context) {
+    Card card = move.card().state();
+    Revision cardStored = card.revision().next();
+    Map<String, AttributeValue> image = CARD_SCHEMA
+        .itemToMap(CardItem.of(workspace, card, cardStored), true);
+    List<TransactWriteItem> actions = new ArrayList<>();
+    actions.add(BoardTable.put(table, image,
+        BoardTable.revisionIs(card.revision().value())));
+    for (Column column : move.columns()) {
+      actions.add(BoardTable.put(table,
+          COLUMN_SCHEMA.itemToMap(
+              ColumnItem.of(workspace, column, column.revision().next()), true),
+          BoardTable.revisionIs(column.revision().value())));
+    }
+    for (Card neighbor : move.shifted()) {
+      actions.add(BoardTable.put(table,
+          CARD_SCHEMA.itemToMap(CardItem.of(workspace, neighbor,
+              neighbor.revision().next()), true),
+          BoardTable.revisionIs(neighbor.revision().value())));
+    }
+    int moved = actions.size();
+    return records
+        .commit(actions,
+            new CommandRecords.Written(workspace, context, move.card().facts(),
+                cardStored, Outcome.CHANGED, image),
+            canceled -> movementRefusal(canceled, moved))
+        .map(winner -> winner == null
+            ? revised(card, cardStored)
+            : winner.result(Card.class));
   }
 
   @Override
@@ -174,6 +239,34 @@ public class DynamoCards implements Cards {
     });
   }
 
+  private static Key neighborKey(WorkspaceId workspace, Card anchor) {
+    return Key.builder()
+        .partitionValue(
+            BoardTable.cardsOf(workspace, anchor.board(), anchor.column()))
+        .sortValue(BoardTable.cardInColumn(anchor.position(), anchor.id()))
+        .build();
+  }
+
+  private Uni<List<Card>> neighbors(QueryEnhancedRequest request) {
+    return firstPage(request).map(page -> {
+      List<Card> found = new ArrayList<>();
+      for (CardItem item : page.items()) {
+        found.add(item.toCard());
+      }
+      return found;
+    });
+  }
+
+  private static Throwable movementRefusal(
+      TransactionCanceledException canceled, int moved) {
+    for (int action = 0; action < moved; action++) {
+      if (BoardTable.refusedAt(canceled, action)) {
+        return BoardError.preconditionFailed(MOVE_CHANGED);
+      }
+    }
+    return canceled;
+  }
+
   private TransactWriteItem numbering(Board counted, long number) {
     return TransactWriteItem.builder().update(Update.builder()
         .tableName(table)
@@ -192,15 +285,11 @@ public class DynamoCards implements Cards {
         .build()).build();
   }
 
-  // NOTE: a condição de item ausente não tem nomes nem valores; o mapa nulo não
-  // vai no pedido, porque o DynamoDB recusaria um mapa vazio.
-  private TransactWriteItem put(Map<String, AttributeValue> item,
-      Expression condition) {
-    return TransactWriteItem.builder().put(Put.builder().tableName(table)
-        .item(item).conditionExpression(condition.expression())
-        .expressionAttributeNames(condition.expressionNames())
-        .expressionAttributeValues(condition.expressionValues()).build())
-        .build();
+  private static Throwable refusal(TransactionCanceledException canceled) {
+    if (BoardTable.refusedAt(canceled, CARD_ACTION)) {
+      return BoardError.preconditionFailed(CARD_CHANGED);
+    }
+    return canceled;
   }
 
   private static Card revised(Card card, Revision stored) {

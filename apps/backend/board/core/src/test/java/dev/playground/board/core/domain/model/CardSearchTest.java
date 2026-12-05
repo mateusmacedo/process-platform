@@ -8,13 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class CardSearchTest {
 
-  private static final Card COFFEE = Card.create(new CardId("card-1"),
+  private static final Card COFFEE = new Card(new CardId("card-1"),
       new BoardId("b-1"), new ColumnId("c-todo"), 12, Position.first(),
-      "Comprar Café do mês");
+      "Comprar Café do mês", "", Optional.empty(), Optional.empty(),
+      Optional.empty(), Revision.unsaved());
 
   private static CardSearch search(String query) {
     return CardSearch.of(query, CodePrefix.standard());

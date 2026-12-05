@@ -45,7 +45,9 @@ class ViewCardTest {
   void followsTheCurrentPrefixOfTheBoard() {
     purchases.grants.allow(WORKSPACE, BoardPermission.READ);
     Board board = purchases.boards.get(WORKSPACE, PurchasesBoard.ID);
-    purchases.boards.put(board.withCodePrefix(new CodePrefix("CMP")));
+    purchases.boards.put(new Board(board.id(), board.workspace(), board.name(),
+        new CodePrefix("CMP"), board.rules(), board.doneColumn(),
+        board.nextNumber(), board.cardCount(), board.revision()));
 
     CardView view = await(
         viewCard.execute(new ViewCard.Command(WORKSPACE, COFFEE)));

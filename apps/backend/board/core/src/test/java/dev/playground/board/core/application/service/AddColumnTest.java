@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
+import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
+import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
@@ -7,6 +10,7 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import dev.playground.board.core.domain.model.ColumnFact.ColumnAdded;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.BoardId;
@@ -24,7 +28,7 @@ class AddColumnTest {
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final AddColumn addColumn = new AddColumn(purchases.grants,
-      purchases.boards, purchases.columns, () -> NEW_ID);
+      purchases.boards, purchases.columns, () -> NEW_ID, CLOCK);
 
   private List<String> namesInOrder() {
     List<Column> found = await(purchases.columns.of(WORKSPACE, ID));
@@ -37,10 +41,12 @@ class AddColumnTest {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
 
     Column added = await(addColumn
-        .execute(new AddColumn.Command(WORKSPACE, ID, " Revisão ")));
+        .execute(new AddColumn.Command(WORKSPACE, ID, " Revisão ", REQUEST)));
 
     assertEquals(NEW_ID, added.id());
     assertEquals("Revisão", added.name());
+    assertEquals(List.of(new ColumnAdded(occurrence("c-new"), "b-compras",
+        "Revisão", added.position().value())), purchases.log.facts());
     assertEquals(new Revision(1), added.revision());
     assertEquals(List.of("A fazer", "Fazendo", "Feito", "Revisão"),
         namesInOrder());
@@ -50,10 +56,11 @@ class AddColumnTest {
   void startsTheFirstColumnOfAnEmptyBoard() {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
     AddColumn onEmpty = new AddColumn(purchases.grants, purchases.boards,
-        new InMemoryColumns(), () -> NEW_ID);
+        new InMemoryColumns(new FactLog()), () -> NEW_ID, CLOCK);
 
     Column added = await(
-        onEmpty.execute(new AddColumn.Command(WORKSPACE, ID, "A fazer")));
+        onEmpty
+            .execute(new AddColumn.Command(WORKSPACE, ID, "A fazer", REQUEST)));
 
     assertEquals(Position.first(), added.position());
   }
@@ -64,7 +71,7 @@ class AddColumnTest {
         BoardPermission.CREATE, BoardPermission.DELETE);
 
     assertFails(Code.FORBIDDEN, addColumn
-        .execute(new AddColumn.Command(WORKSPACE, ID, "Revisão")));
+        .execute(new AddColumn.Command(WORKSPACE, ID, "Revisão", REQUEST)));
 
     assertNull(purchases.columns.get(WORKSPACE, NEW_ID));
   }
@@ -74,7 +81,7 @@ class AddColumnTest {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
 
     assertFails(Code.NOT_FOUND, addColumn.execute(new AddColumn.Command(
-        WORKSPACE, new BoardId("b-unknown"), "Revisão")));
+        WORKSPACE, new BoardId("b-unknown"), "Revisão", REQUEST)));
   }
 
   @Test
@@ -82,6 +89,6 @@ class AddColumnTest {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
 
     assertFails(Code.INVALID_INPUT,
-        addColumn.execute(new AddColumn.Command(WORKSPACE, ID, " ")));
+        addColumn.execute(new AddColumn.Command(WORKSPACE, ID, " ", REQUEST)));
   }
 }
