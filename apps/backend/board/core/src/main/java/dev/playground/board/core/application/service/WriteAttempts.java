@@ -14,6 +14,11 @@ import java.util.function.Supplier;
  * disso, ele responde {@code conflict}. A revisão que quem pede mandou e não
  * bate com a lida continua sendo {@code precondition_failed}, sem nova
  * tentativa.
+ *
+ * <p>
+ * WHY: a nova tentativa sai sem pausa. No Floci, uma pausa crescente e
+ * sorteada (backoff com jitter) não reduziu as recusas e só somaria espera ao
+ * pedido disputado (medida no ADR 0037).
  */
 final class WriteAttempts {
 

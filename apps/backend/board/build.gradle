@@ -48,6 +48,43 @@ dependencies {
   testImplementation 'io.rest-assured:rest-assured'
 }
 
+// WHY: o teste marcado com a tag floci grava na tabela do Floci e fica fora do
+// test, que o CI roda sem o Floci (ADR 0028); o flociTest roda só ele, sempre
+// de novo, porque o resultado depende do estado do Floci, e não dos arquivos.
+// Ele exige o runtime container: no lambda, o servidor de teste entrega um
+// evento por vez, como um ambiente da Lambda, e os pedidos simultâneos não
+// chegam juntos ao DynamoDB.
+def flociTag = 'floci'
+
 tasks.named('test') {
   systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  useJUnitPlatform {
+    excludeTags flociTag
+  }
+}
+
+tasks.register('flociTest', Test) {
+  description = 'Roda os testes de integração contra o Floci.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform {
+    includeTags flociTag
+  }
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  systemProperty 'quarkus.jacoco.enabled', 'false'
+  jacoco {
+    enabled = false
+  }
+  outputs.upToDateWhen { false }
+  testLogging {
+    showStandardStreams = true
+  }
+  shouldRunAfter 'test'
+}
+
+gradle.taskGraph.whenReady { graph ->
+  if (runtime != 'container' && graph.hasTask("${project.path}:flociTest")) {
+    throw new GradleException('Rode o flociTest com -Pruntime=container.')
+  }
 }
