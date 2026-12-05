@@ -2,11 +2,24 @@ package dev.playground.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnAdded;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnHidden;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnLocked;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnRemoved;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnRenamed;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnRepositioned;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnShown;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnUnlocked;
+import dev.playground.board.core.domain.model.ColumnFact.WipLimitRemoved;
+import dev.playground.board.core.domain.model.ColumnFact.WipLimitSet;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -14,10 +27,18 @@ import org.junit.jupiter.api.Test;
 class ColumnTest {
 
   private static final BoardId BOARD = new BoardId("b-1");
+  private static final Authorship BY = new Authorship(new WorkspaceId("w-1"),
+      Actor.of(new PersonId("p-ana")), Instant.parse("2026-12-05T12:00:00Z"));
+  private static final Occurrence AT_DOING = new Occurrence("w-1", "c-doing",
+      "p-ana", "2026-12-05T12:00:00Z");
 
   private static Column doing() {
     return Column.create(new ColumnId("c-doing"), BOARD, " Em andamento ",
-        Position.first());
+        Position.first(), BY).state();
+  }
+
+  private static Column limited(int max, boolean strict) {
+    return doing().limitTo(new WipLimit(max, strict), BY).state();
   }
 
   private static Column withCards(Column column, int cards) {
@@ -30,7 +51,9 @@ class ColumnTest {
 
   @Test
   void startsEmptyVisibleUnlockedAndWithoutLimit() {
-    Column column = doing();
+    Change<Column> created = Column.create(new ColumnId("c-doing"), BOARD,
+        " Em andamento ", Position.first(), BY);
+    Column column = created.state();
 
     assertEquals("Em andamento", column.name());
     assertEquals(0, column.occupancy());
@@ -38,19 +61,79 @@ class ColumnTest {
     assertFalse(column.hidden());
     assertFalse(column.locked());
     assertEquals(Revision.unsaved(), column.revision());
+    assertEquals(List.of(new ColumnAdded(AT_DOING, "b-1", "Em andamento",
+        Position.first().value())), created.facts());
   }
 
   @Test
-  void changesNamePositionAndVisibility() {
-    Position later = Position.after(Position.first()).orElseThrow();
-    Column changed = doing().renamed("Fazendo").movedTo(later)
-        .withHidden(true).withLocked(true);
+  void renamesWithTheFactOnlyWhenTheNameChanges() {
+    Change<Column> renamed = doing().rename(" Fazendo ", BY);
 
-    assertEquals("Fazendo", changed.name());
-    assertEquals(later, changed.position());
-    assertTrue(changed.hidden());
-    assertTrue(changed.locked());
-    assertThrows(BoardError.class, () -> doing().renamed(""));
+    assertEquals("Fazendo", renamed.state().name());
+    assertEquals(List.of(new ColumnRenamed(AT_DOING, "Fazendo")),
+        renamed.facts());
+    assertTrue(doing().rename("Em andamento", BY).isEmpty());
+    assertThrows(BoardError.class, () -> doing().rename("", BY));
+  }
+
+  @Test
+  void repositionsWithTheFactOnlyWhenThePositionChanges() {
+    Position later = Position.after(Position.first()).orElseThrow();
+
+    Change<Column> moved = doing().reposition(later, BY);
+
+    assertEquals(later, moved.state().position());
+    assertEquals(List.of(new ColumnRepositioned(AT_DOING, later.value())),
+        moved.facts());
+    assertTrue(doing().reposition(Position.first(), BY).isEmpty());
+  }
+
+  @Test
+  void hidesAndShowsWithTheFacts() {
+    Change<Column> hidden = doing().hide(BY);
+    Change<Column> shown = hidden.state().show(BY);
+
+    assertTrue(hidden.state().hidden());
+    assertEquals(List.of(new ColumnHidden(AT_DOING)), hidden.facts());
+    assertFalse(shown.state().hidden());
+    assertEquals(List.of(new ColumnShown(AT_DOING)), shown.facts());
+    assertTrue(hidden.state().hide(BY).isEmpty());
+    assertTrue(doing().show(BY).isEmpty());
+  }
+
+  @Test
+  void locksAndUnlocksWithTheFacts() {
+    Change<Column> locked = doing().lock(BY);
+    Change<Column> unlocked = locked.state().unlock(BY);
+
+    assertTrue(locked.state().locked());
+    assertEquals(List.of(new ColumnLocked(AT_DOING)), locked.facts());
+    assertFalse(unlocked.state().locked());
+    assertEquals(List.of(new ColumnUnlocked(AT_DOING)), unlocked.facts());
+    assertTrue(locked.state().lock(BY).isEmpty());
+    assertTrue(doing().unlock(BY).isEmpty());
+  }
+
+  @Test
+  void setsAndRemovesTheLimitWithTheFacts() {
+    Change<Column> set = doing().limitTo(new WipLimit(3, true), BY);
+    Change<Column> removed = set.state().removeLimit(BY);
+
+    assertEquals(Optional.of(new WipLimit(3, true)), set.state().wip());
+    assertEquals(List.of(new WipLimitSet(AT_DOING, 3, true)), set.facts());
+    assertEquals(Optional.empty(), removed.state().wip());
+    assertEquals(List.of(new WipLimitRemoved(AT_DOING)), removed.facts());
+  }
+
+  @Test
+  void theSameLimitOrNoLimitToRemoveChangesNothing() {
+    Column column = limited(3, true);
+
+    assertSame(column, column.limitTo(new WipLimit(3, true), BY).state());
+    assertTrue(column.limitTo(new WipLimit(3, true), BY).isEmpty());
+    assertTrue(doing().removeLimit(BY).isEmpty());
+    assertEquals(List.of(new WipLimitSet(AT_DOING, 3, false)),
+        column.limitTo(new WipLimit(3, false), BY).facts());
   }
 
   @Test
@@ -63,8 +146,7 @@ class ColumnTest {
 
   @Test
   void refusesTheCardThatPassesAStrictLimit() {
-    Column full = withCards(
-        doing().withWip(Optional.of(new WipLimit(3, true))), 3);
+    Column full = withCards(limited(3, true), 3);
 
     BoardError error = assertThrows(BoardError.class, full::admit);
 
@@ -75,8 +157,7 @@ class ColumnTest {
 
   @Test
   void admitsAndWarnsWhenAFlexibleLimitIsPassed() {
-    Column full = withCards(
-        doing().withWip(Optional.of(new WipLimit(2, false))), 2);
+    Column full = withCards(limited(2, false), 2);
 
     Column.Admission admission = full.admit();
 
@@ -94,7 +175,7 @@ class ColumnTest {
 
   @Test
   void lockedColumnRefusesCardsComingInOrGoingOut() {
-    Column locked = withCards(doing(), 1).withLocked(true);
+    Column locked = withCards(doing(), 1).lock(BY).state();
 
     assertEquals(Code.COLUMN_LOCKED,
         assertThrows(BoardError.class, locked::admit).code());
@@ -110,20 +191,27 @@ class ColumnTest {
     Column column = withCards(doing(), 3);
 
     BoardError error = assertThrows(BoardError.class,
-        () -> column.withWip(Optional.of(new WipLimit(2, true))));
+        () -> column.limitTo(new WipLimit(2, true), BY));
 
     assertEquals(Code.COLUMN_WIP_BELOW_OCCUPANCY, error.code());
     assertEquals(Optional.of(new WipLimit(3, true)),
-        column.withWip(Optional.of(new WipLimit(3, true))).wip());
-    assertEquals(Optional.empty(), column.withWip(Optional.empty()).wip());
+        column.limitTo(new WipLimit(3, true), BY).state().wip());
+  }
+
+  @Test
+  void isRemovedWithTheFactWhenItHasNoCards() {
+    Column column = doing();
+
+    Change<Column> removed = column.remove(BY);
+
+    assertSame(column, removed.state());
+    assertEquals(List.of(new ColumnRemoved(AT_DOING)), removed.facts());
   }
 
   @Test
   void refusesToBeRemovedWhileItHasCards() {
-    doing().requireRemovable();
-
     BoardError error = assertThrows(BoardError.class,
-        () -> withCards(doing(), 1).requireRemovable());
+        () -> withCards(doing(), 1).remove(BY));
 
     assertEquals(Code.COLUMN_HAS_CARDS, error.code());
   }
@@ -143,7 +231,7 @@ class ColumnTest {
     String tooLong = "x".repeat(Column.NAME_MAX_LENGTH + 1);
 
     BoardError error = assertThrows(BoardError.class, () -> Column
-        .create(new ColumnId("c-1"), BOARD, tooLong, Position.first()));
+        .create(new ColumnId("c-1"), BOARD, tooLong, Position.first(), BY));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }

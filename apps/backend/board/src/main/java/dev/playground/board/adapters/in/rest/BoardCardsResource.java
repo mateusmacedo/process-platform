@@ -1,6 +1,6 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.application.service.CardView;
+import dev.playground.board.adapters.out.persistence.Outcome;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.ListCards;
 import dev.playground.board.core.domain.model.BoardId;
@@ -12,6 +12,7 @@ import io.smallrye.mutiny.Uni;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -21,6 +22,7 @@ import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestQuery;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -43,10 +45,15 @@ public class BoardCardsResource {
 
   private final ListCards listCards;
   private final CreateCard createCard;
+  private final Commands commands;
+  private final CardReplies replies;
 
-  BoardCardsResource(ListCards listCards, CreateCard createCard) {
+  BoardCardsResource(ListCards listCards, CreateCard createCard,
+      Commands commands, CardReplies replies) {
     this.listCards = listCards;
     this.createCard = createCard;
+    this.commands = commands;
+    this.replies = replies;
   }
 
   @APIResponse(responseCode = "200",
@@ -87,17 +94,15 @@ public class BoardCardsResource {
   public Uni<RestResponse<CardResponse>> create(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String boardId,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardRequest request) {
-    return createCard
-        .execute(new CreateCard.Command(new WorkspaceId(workspaceId),
-            new BoardId(boardId), new ColumnId(request.columnId()),
-            request.title(), request.description()))
-        .map(BoardCardsResource::created);
-  }
-
-  private static RestResponse<CardResponse> created(CardView view) {
-    return RestResponse.ResponseBuilder
-        .create(RestResponse.Status.CREATED, CardResponse.of(view))
-        .tag(Revisions.etag(view.card().revision())).build();
+    return commands.run(workspaceId, idempotencyKey,
+        command -> createCard
+            .execute(new CreateCard.Command(new WorkspaceId(workspaceId),
+                new BoardId(boardId), new ColumnId(request.columnId()),
+                request.title(), request.description(), command))
+            .map(view -> CardReplies.reply(Outcome.CREATED, view)),
+        receipt -> replies.replay(workspaceId, receipt));
   }
 }

@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
+import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
+import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.OTHER_WORKSPACE;
@@ -12,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
@@ -37,11 +42,12 @@ class CreateCardTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final Deque<CardId> ids = new ArrayDeque<>(List.of(FIRST, SECOND));
   private final CreateCard createCard = new CreateCard(purchases.grants,
-      purchases.boards, purchases.columns, purchases.cards, ids::removeFirst);
+      purchases.boards, purchases.columns, purchases.cards, ids::removeFirst,
+      CLOCK);
 
   private CardView create(ColumnId column, String title) {
     return await(createCard.execute(
-        new CreateCard.Command(WORKSPACE, ID, column, title, null)));
+        new CreateCard.Command(WORKSPACE, ID, column, title, null, REQUEST)));
   }
 
   private Board storedBoard() {
@@ -51,7 +57,9 @@ class CreateCardTest {
   private void limitTodo(boolean strict) {
     Column todo = purchases.columns.get(WORKSPACE, TODO);
     purchases.columns.put(WORKSPACE,
-        todo.admit().column().withWip(Optional.of(new WipLimit(1, strict))));
+        new Column(todo.id(), todo.board(), todo.name(), todo.position(),
+            Optional.of(new WipLimit(1, strict)), false, false, 1,
+            todo.cardsEnd(), todo.revision()));
   }
 
   @Test
@@ -69,6 +77,10 @@ class CreateCardTest {
     assertEquals(Position.first(), card.position());
     assertEquals(new Revision(1), card.revision());
     assertEquals(card, purchases.cards.get(WORKSPACE, FIRST));
+    assertEquals(List.of(new CardCreated(occurrence(FIRST.value()),
+        "b-compras", "c-todo", 1, "Comprar café")), purchases.log.facts());
+    assertEquals(List.of(REQUEST.by(Actor.of(FixedGrants.ANA))),
+        purchases.log.contexts());
   }
 
   @Test
@@ -103,7 +115,7 @@ class CreateCardTest {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
 
     CardView created = await(createCard.execute(new CreateCard.Command(
-        WORKSPACE, ID, DOING, "Comprar café", " Do mês ")));
+        WORKSPACE, ID, DOING, "Comprar café", " Do mês ", REQUEST)));
 
     assertEquals("Do mês", created.card().description());
   }
@@ -114,7 +126,8 @@ class CreateCardTest {
         BoardPermission.CREATE, BoardPermission.DELETE);
 
     assertFails(Code.FORBIDDEN, createCard.execute(
-        new CreateCard.Command(WORKSPACE, ID, TODO, "Comprar café", null)));
+        new CreateCard.Command(WORKSPACE, ID, TODO, "Comprar café", null,
+            REQUEST)));
 
     assertNull(purchases.cards.get(WORKSPACE, FIRST));
   }
@@ -124,18 +137,19 @@ class CreateCardTest {
     purchases.grants.allow(OTHER_WORKSPACE, BoardPermission.UPDATE);
 
     assertFails(Code.NOT_FOUND, createCard.execute(new CreateCard.Command(
-        OTHER_WORKSPACE, ID, TODO, "Comprar café", null)));
+        OTHER_WORKSPACE, ID, TODO, "Comprar café", null, REQUEST)));
   }
 
   @Test
   void refusesAColumnOfAnotherBoard() {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
     ColumnId elsewhere = new ColumnId("c-elsewhere");
-    purchases.columns.put(WORKSPACE, Column.create(elsewhere,
-        new BoardId("b-other"), "Outra", Position.first()));
+    purchases.columns.put(WORKSPACE, new Column(elsewhere,
+        new BoardId("b-other"), "Outra", Position.first(), Optional.empty(),
+        false, false, 0, Optional.empty(), Revision.unsaved()));
 
     assertFails(Code.INVALID_INPUT, createCard.execute(new CreateCard.Command(
-        WORKSPACE, ID, elsewhere, "Comprar café", null)));
+        WORKSPACE, ID, elsewhere, "Comprar café", null, REQUEST)));
   }
 
   @Test
@@ -143,7 +157,8 @@ class CreateCardTest {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
 
     assertFails(Code.INVALID_INPUT, createCard
-        .execute(new CreateCard.Command(WORKSPACE, ID, TODO, "  ", null)));
+        .execute(
+            new CreateCard.Command(WORKSPACE, ID, TODO, "  ", null, REQUEST)));
 
     assertEquals(0, purchases.columns.get(WORKSPACE, TODO).occupancy());
   }
@@ -151,11 +166,11 @@ class CreateCardTest {
   @Test
   void refusesALockedColumn() {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
-    purchases.columns.put(WORKSPACE,
-        purchases.columns.get(WORKSPACE, TODO).withLocked(true));
+    purchases.storeColumn(TODO, Optional.empty(), false, true, 0);
 
     assertFails(Code.COLUMN_LOCKED, createCard.execute(
-        new CreateCard.Command(WORKSPACE, ID, TODO, "Comprar café", null)));
+        new CreateCard.Command(WORKSPACE, ID, TODO, "Comprar café", null,
+            REQUEST)));
   }
 
   @Test
@@ -164,7 +179,8 @@ class CreateCardTest {
     limitTodo(true);
 
     assertFails(Code.COLUMN_WIP_LIMIT, createCard.execute(
-        new CreateCard.Command(WORKSPACE, ID, TODO, "Comprar café", null)));
+        new CreateCard.Command(WORKSPACE, ID, TODO, "Comprar café", null,
+            REQUEST)));
 
     assertEquals(1, storedBoard().nextNumber());
   }
@@ -201,9 +217,10 @@ class CreateCardTest {
         .put(storedBoard().numberNextCard().board()));
 
     assertFails(Code.CONFLICT, createCard.execute(
-        new CreateCard.Command(WORKSPACE, ID, TODO, "Comprar café", null)));
+        new CreateCard.Command(WORKSPACE, ID, TODO, "Comprar café", null,
+            REQUEST)));
 
-    assertEquals(CreateCard.ATTEMPTS, purchases.cards.creations());
+    assertEquals(WriteAttempts.ATTEMPTS, purchases.cards.creations());
     assertNull(purchases.cards.get(WORKSPACE, FIRST));
   }
 
@@ -212,6 +229,7 @@ class CreateCardTest {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
 
     assertFails(Code.NOT_FOUND, createCard.execute(new CreateCard.Command(
-        WORKSPACE, new BoardId("b-unknown"), TODO, "Comprar café", null)));
+        WORKSPACE, new BoardId("b-unknown"), TODO, "Comprar café", null,
+        REQUEST)));
   }
 }

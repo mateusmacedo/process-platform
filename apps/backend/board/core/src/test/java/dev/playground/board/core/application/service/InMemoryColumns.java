@@ -2,8 +2,10 @@ package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Columns;
 import io.smallrye.mutiny.Uni;
@@ -16,6 +18,23 @@ import java.util.Map;
 class InMemoryColumns implements Columns {
 
   private final Map<WorkspaceId, Map<ColumnId, Column>> stored = new LinkedHashMap<>();
+  private final FactLog log;
+  private Runnable interference = () -> {
+  };
+  private int saves;
+
+  InMemoryColumns(FactLog log) {
+    this.log = log;
+  }
+
+  /** Outro pedido que grava logo antes de cada gravação de coluna. */
+  void interfere(Runnable change) {
+    interference = change;
+  }
+
+  int saves() {
+    return saves;
+  }
 
   void put(WorkspaceId workspace, Column column) {
     of(workspace).put(column.id(), column);
@@ -39,29 +58,37 @@ class InMemoryColumns implements Columns {
   }
 
   @Override
-  public Uni<Column> create(WorkspaceId workspace, Column column) {
+  public Uni<Column> create(WorkspaceId workspace, Change<Column> creation,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
-      Column saved = revised(column);
+      Column saved = revised(creation.state());
       put(workspace, saved);
+      log.record(creation.facts(), context);
       return saved;
     });
   }
 
   @Override
-  public Uni<Column> save(WorkspaceId workspace, Column column) {
+  public Uni<Column> save(WorkspaceId workspace, Change<Column> change,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
-      requireUnchanged(workspace, column);
-      Column saved = revised(column);
+      saves++;
+      interference.run();
+      requireUnchanged(workspace, change.state());
+      Column saved = revised(change.state());
       put(workspace, saved);
+      log.record(change.facts(), context);
       return saved;
     });
   }
 
   @Override
-  public Uni<Void> delete(WorkspaceId workspace, Column column) {
+  public Uni<Void> delete(WorkspaceId workspace, Change<Column> removal,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
-      requireUnchanged(workspace, column);
-      of(workspace).remove(column.id());
+      requireUnchanged(workspace, removal.state());
+      of(workspace).remove(removal.state().id());
+      log.record(removal.facts(), context);
       return null;
     });
   }

@@ -1,0 +1,43 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardColumns;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/**
+ * Escolhe a coluna de conclusão do quadro, que precisa ser dele e não ter
+ * limite de cartões.
+ */
+public final class ChooseDoneColumn {
+
+  public record Command(BoardTarget target, ColumnId column) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(column, "column");
+    }
+  }
+
+  private final BoardPolicy policy;
+  private final Columns columns;
+
+  public ChooseDoneColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    this.policy = new BoardPolicy(grants, boards, clock);
+    this.columns = Objects.requireNonNull(columns, "columns");
+  }
+
+  public Uni<Board> execute(Command command) {
+    return policy.apply(command.target(),
+        (read, by) -> columns.of(read.workspace(), read.id())
+            .invoke(found -> new BoardColumns(found)
+                .requireDoneCandidate(command.column()))
+            .map(found -> read.chooseDoneColumn(command.column(), by)));
+  }
+}

@@ -20,7 +20,8 @@ public final class BoardError extends RuntimeException {
     COLUMN_LOCKED("column_locked"),
     COLUMN_HAS_CARDS("column_has_cards"),
     COLUMN_WIP_BELOW_OCCUPANCY("column_wip_below_occupancy"),
-    BOARD_HAS_CARDS("board_has_cards");
+    BOARD_HAS_CARDS("board_has_cards"),
+    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused");
 
     private final String value;
 
@@ -87,6 +88,10 @@ public final class BoardError extends RuntimeException {
 
   public static BoardError boardHasCards(String message) {
     return new BoardError(Code.BOARD_HAS_CARDS, message);
+  }
+
+  public static BoardError idempotencyKeyReused(String message) {
+    return new BoardError(Code.IDEMPOTENCY_KEY_REUSED, message);
   }
 
   public Code code() {

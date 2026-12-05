@@ -1,0 +1,25 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/** Mostra a coluna oculta. */
+public final class ShowColumn {
+
+  private final ColumnPolicy policy;
+
+  public ShowColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    this.policy = new ColumnPolicy(grants, boards, columns, clock);
+  }
+
+  public Uni<Column> execute(ColumnTarget target) {
+    Objects.requireNonNull(target, "target");
+    return policy.apply(target, (read, by) -> read.column().show(by));
+  }
+}

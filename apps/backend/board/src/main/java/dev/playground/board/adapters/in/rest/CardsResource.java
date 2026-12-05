@@ -1,7 +1,9 @@
 package dev.playground.board.adapters.in.rest;
 
+import dev.playground.board.adapters.out.persistence.Outcome;
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.application.service.EditCard;
+import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.ViewCard;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -15,6 +17,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -44,10 +47,17 @@ public class CardsResource {
 
   private final ViewCard viewCard;
   private final EditCard editCard;
+  private final MoveCard moveCard;
+  private final Commands commands;
+  private final CardReplies replies;
 
-  CardsResource(ViewCard viewCard, EditCard editCard) {
+  CardsResource(ViewCard viewCard, EditCard editCard, MoveCard moveCard,
+      Commands commands, CardReplies replies) {
+    this.commands = commands;
+    this.replies = replies;
     this.viewCard = viewCard;
     this.editCard = editCard;
+    this.moveCard = moveCard;
   }
 
   @APIResponse(responseCode = "200",
@@ -84,12 +94,53 @@ public class CardsResource {
       @RestPath @NotBlank String cardId,
       @RestHeader(HttpHeaders.IF_MATCH) @NotNull @Pattern(
           regexp = Revisions.IF_MATCH) String ifMatch,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardChangesRequest request) {
-    return editCard
-        .execute(new EditCard.Command(new WorkspaceId(workspaceId),
-            new CardId(cardId), Revisions.fromIfMatch(ifMatch),
-            request.newTitle(), request.newDescription()))
-        .map(CardsResource::withRevision);
+    return commands.run(workspaceId, idempotencyKey,
+        command -> editCard
+            .execute(new EditCard.Command(new WorkspaceId(workspaceId),
+                new CardId(cardId), Revisions.fromIfMatch(ifMatch),
+                request.newTitle(), request.newDescription(), command))
+            .map(view -> CardReplies.reply(Outcome.CHANGED, view)),
+        receipt -> replies.replay(workspaceId, receipt));
+  }
+
+  @APIResponse(responseCode = "200",
+      description = "Cartão no lugar novo, com a revisão nova no ETag",
+      content = @Content(
+          schema = @Schema(implementation = CardResponse.class)))
+  @APIResponse(responseCode = "400",
+      description = "Entrada inválida, coluna ou cartão de referência fora do"
+          + " quadro, ou Idempotency-Key ausente",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Coluna travada, limite rígido cheio, disputa com outro"
+          + " pedido ou chave de idempotência reaproveitada",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O cartão mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @POST
+  @Path("/{cardId}/moves")
+  public Uni<RestResponse<CardResponse>> move(
+      @RestPath @NotBlank String workspaceId,
+      @RestPath @NotBlank String cardId,
+      @RestHeader(HttpHeaders.IF_MATCH) @Pattern(
+          regexp = Revisions.IF_MATCH) String ifMatch,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey,
+      @NotNull @Valid CardMoveRequest request) {
+    return commands.run(workspaceId, idempotencyKey,
+        command -> moveCard
+            .execute(new MoveCard.Command(new WorkspaceId(workspaceId),
+                new CardId(cardId), request.target(), request.before(),
+                Revisions.fromOptionalIfMatch(ifMatch), command))
+            .map(view -> CardReplies.reply(Outcome.CHANGED, view)),
+        receipt -> replies.replay(workspaceId, receipt));
   }
 
   private static RestResponse<CardResponse> withRevision(CardView view) {

@@ -1,5 +1,6 @@
 package dev.playground.board.adapters.out.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static dev.playground.board.adapters.out.persistence.MockedDynamo.await;
 import static dev.playground.board.adapters.out.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,17 +9,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardMove;
 import dev.playground.board.core.domain.model.CardSearch;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.CodePrefix;
@@ -27,6 +28,7 @@ import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.Slot;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import java.nio.charset.StandardCharsets;
@@ -35,13 +37,9 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
-import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.PutItemResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -52,6 +50,7 @@ class DynamoCardsTest {
   private static final WorkspaceId WORKSPACE = new WorkspaceId("w-1");
   private static final BoardId BOARD = new BoardId("b-1");
   private static final ColumnId TODO = new ColumnId("c-todo");
+  private static final ColumnId DOING = new ColumnId("c-doing");
   private static final CardId COFFEE = new CardId("card-1");
   private static final String IN_TODO = "WS#w-1#BOARD#b-1#COLUMN#c-todo";
   private static final Revision SAVED = new Revision(2);
@@ -60,7 +59,8 @@ class DynamoCardsTest {
 
   private final MockedDynamo dynamo = new MockedDynamo();
   private final DynamoCards cards = new DynamoCards(dynamo.enhanced,
-      dynamo.client, MockedDynamo.CONFIG);
+      MockedDynamo.CONFIG, dynamo.records());
+  private static final Authorship BY = MockedDynamo.by(WORKSPACE);
 
   private static Card card(CardId id, String title, Position position,
       long number) {
@@ -109,21 +109,9 @@ class DynamoCardsTest {
     Column column = new Column(TODO, BOARD, "A fazer", Position.first(),
         Optional.empty(), false, false, 1, Optional.of(Position.first()),
         SAVED);
-    Card fresh = Card.create(COFFEE, BOARD, TODO, 7, Position.first(),
-        "Comprar café");
+    Change<Card> fresh = Card.create(COFFEE, BOARD, TODO, 7,
+        Position.first(), "Comprar café", "", BY);
     return new Cards.NewCard(counted, column, fresh);
-  }
-
-  private void acceptsPuts() {
-    when(dynamo.client.putItem(any(PutItemRequest.class))).thenReturn(
-        CompletableFuture.completedFuture(PutItemResponse.builder().build()));
-  }
-
-  private PutItemRequest put() {
-    ArgumentCaptor<PutItemRequest> sent = ArgumentCaptor
-        .forClass(PutItemRequest.class);
-    verify(dynamo.client).putItem(sent.capture());
-    return sent.getValue();
   }
 
   @Test
@@ -164,11 +152,17 @@ class DynamoCardsTest {
   void createsTheCardTheBoardAndTheColumnInOneTransaction() {
     dynamo.acceptsWrites();
 
-    Card created = await(cards.create(creation()));
+    Card created = await(cards.create(creation(), MockedDynamo.CONTEXT));
 
     assertEquals(new Revision(1), created.revision());
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(3, actions.size());
+    assertEquals(6, actions.size());
+    assertEquals(actions.get(0).put().item(),
+        actions.get(3).put().item().get("result").m());
+    assertEquals("card.created.v1",
+        actions.get(4).put().item().get("type").s());
+    assertEquals("WS#w-1#CARD#card-1",
+        actions.get(5).put().item().get("pk").s());
     Map<String, AttributeValue> card = actions.get(0).put().item();
     assertEquals("WS#w-1#CARD#card-1", card.get("pk").s());
     assertEquals(IN_TODO, card.get("gsi1pk").s());
@@ -185,7 +179,7 @@ class DynamoCardsTest {
   void numbersTheCardOnTheBoardWithoutTouchingItsRevision() {
     dynamo.acceptsWrites();
 
-    await(cards.create(creation()));
+    await(cards.create(creation(), MockedDynamo.CONTEXT));
 
     Update board = dynamo.transaction().transactItems().get(1).update();
     assertEquals("WS#w-1#BOARD#b-1", board.key().get("pk").s());
@@ -201,7 +195,7 @@ class DynamoCardsTest {
   void writesTheWholeColumnOverTheRevisionRead() {
     dynamo.acceptsWrites();
 
-    await(cards.create(creation()));
+    await(cards.create(creation(), MockedDynamo.CONTEXT));
 
     TransactWriteItem column = dynamo.transaction().transactItems().get(2);
     Map<String, AttributeValue> item = column.put().item();
@@ -216,39 +210,91 @@ class DynamoCardsTest {
   @Test
   void refusesTheCreationWhenTheBoardOrTheColumnChanged() {
     dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
-        MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE));
+        MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE, MockedDynamo.NONE));
 
     BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.create(creation())));
+        () -> await(cards.create(creation(), MockedDynamo.CONTEXT)));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void answersTheCardOfTheSameRequestThatCreatedFirst() {
+    Card winner = coffee();
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        MockedDynamo.NONE, MockedDynamo.NONE,
+        MockedDynamo.CONDITION_FAILED));
+    dynamo.reads(ReceiptItem.of(WORKSPACE, MockedDynamo.CONTEXT,
+        Outcome.CREATED,
+        row(CardItem.class, CardItem.of(WORKSPACE, winner, SAVED)),
+        MockedDynamo.NOW.plusSeconds(60)));
+
+    Card created = await(cards.create(creation(), MockedDynamo.CONTEXT));
+
+    assertEquals(winner, created);
   }
 
   @Test
   void savesTheWholeCardOverTheRevisionRead() {
-    acceptsPuts();
+    dynamo.acceptsWrites();
 
-    Card saved = await(
-        cards.save(WORKSPACE, coffee().retitled("Comprar chá")));
+    Card saved = await(cards.save(WORKSPACE,
+        coffee().retitle("Comprar chá", BY), MockedDynamo.CONTEXT));
 
     assertEquals(SAVED.next(), saved.revision());
-    Map<String, AttributeValue> item = put().item();
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(4, actions.size());
+    Map<String, AttributeValue> item = actions.get(0).put().item();
     assertEquals("Comprar chá", item.get("title").s());
     assertEquals("3", item.get("revision").n());
-    assertTrue(put().conditionExpression().contains("= :revision"));
+    assertTrue(actions.get(0).put().conditionExpression()
+        .contains("= :revision"));
+    assertEquals("card.retitled.v1",
+        actions.get(2).put().item().get("type").s());
+    assertTrue(actions.get(3).put().item().get("sk").s()
+        .startsWith("ACTIVITY#"));
+  }
+
+  @Test
+  void answersTheCardOfTheSameRequestThatSavedFirst() {
+    Card winner = coffee();
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        MockedDynamo.CONDITION_FAILED));
+    dynamo.reads(ReceiptItem.of(WORKSPACE, MockedDynamo.CONTEXT,
+        Outcome.CHANGED,
+        row(CardItem.class, CardItem.of(WORKSPACE, winner, SAVED)),
+        MockedDynamo.NOW.plusSeconds(60)));
+
+    Card saved = await(cards.save(WORKSPACE,
+        coffee().retitle("Comprar chá", BY), MockedDynamo.CONTEXT));
+
+    assertEquals(winner, saved);
   }
 
   @Test
   void refusesASaveOverAStaleRevision() {
-    when(dynamo.client.putItem(any(PutItemRequest.class)))
-        .thenReturn(CompletableFuture.failedFuture(
-            ConditionalCheckFailedException.builder().message("stale")
-                .build()));
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.CONDITION_FAILED,
+        MockedDynamo.NONE, MockedDynamo.NONE, MockedDynamo.NONE));
 
     BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.save(WORKSPACE, coffee())));
+        () -> await(cards.save(WORKSPACE, coffee().retitle("Chá", BY),
+            MockedDynamo.CONTEXT)));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void keepsACancellationForAnotherReason() {
+    TransactionCanceledException busy = MockedDynamo
+        .canceled("TransactionConflict");
+    dynamo.refusesWrites(busy);
+
+    TransactionCanceledException kept = assertThrows(
+        TransactionCanceledException.class,
+        () -> await(cards.save(WORKSPACE, coffee().retitle("Chá", BY),
+            MockedDynamo.CONTEXT)));
+
+    assertSame(busy, kept);
   }
 
   @Test
@@ -347,5 +393,151 @@ class DynamoCardsTest {
 
     assertNull(found.nextCursor());
     assertFalse(dynamo.queries().get(0).hasExclusiveStartKey());
+  }
+
+  private static Column column(ColumnId id, Position position, int occupancy,
+      Optional<Position> cardsEnd) {
+    return new Column(id, BOARD, "Coluna " + id.value(), position,
+        Optional.empty(), false, false, occupancy, cardsEnd, SAVED);
+  }
+
+  private static CardMove toDoing() {
+    Column todo = column(TODO, Position.first(), 1,
+        Optional.of(Position.first()));
+    Column doing = column(DOING, Position.after(Position.first()).orElseThrow(),
+        0, Optional.empty());
+    return CardMove.of(coffee(), todo, Slot.atEnd(doing), BY);
+  }
+
+  @Test
+  void readsTheCardsBeforeTheAnchorClosestFirstFromTheIndex() {
+    Card tea = card(new CardId("card-0"), "Comprar chá", Position.first(), 6);
+    Card anchor = card(COFFEE, "Comprar café",
+        Position.after(Position.first()).orElseThrow(), 7);
+    dynamo.queryPages(page(List.of(tea), null));
+
+    List<Card> before = await(cards.preceding(WORKSPACE, anchor, 3));
+
+    assertEquals(List.of(tea), before);
+    QueryRequest sent = dynamo.queries().get(0);
+    assertEquals("gsi1", sent.indexName());
+    assertFalse(sent.scanIndexForward());
+    assertEquals(3, sent.limit());
+    assertTrue(sent.keyConditionExpression().contains(" < "));
+    assertTrue(sent.expressionAttributeValues().containsValue(
+        AttributeValue.fromS(anchor.position().value() + "#card-1")));
+    assertTrue(sent.expressionAttributeValues()
+        .containsValue(AttributeValue.fromS(IN_TODO)));
+  }
+
+  @Test
+  void readsTheCardsAfterTheAnchorClosestFirstFromTheIndex() {
+    Card tea = card(new CardId("card-2"), "Comprar chá",
+        Position.after(Position.first()).orElseThrow(), 8);
+    dynamo.queryPages(page(List.of(tea), null));
+
+    List<Card> after = await(cards.following(WORKSPACE, coffee(), 1));
+
+    assertEquals(List.of(tea), after);
+    QueryRequest sent = dynamo.queries().get(0);
+    assertEquals("gsi1", sent.indexName());
+    assertTrue(sent.scanIndexForward() == null || sent.scanIndexForward());
+    assertEquals(1, sent.limit());
+    assertTrue(sent.keyConditionExpression().contains(" > "));
+  }
+
+  @Test
+  void movesTheCardAndBothColumnsInOneTransaction() {
+    dynamo.acceptsWrites();
+    CardMove move = toDoing();
+
+    Card moved = await(cards.move(WORKSPACE, move, MockedDynamo.CONTEXT));
+
+    assertEquals(SAVED.next(), moved.revision());
+    assertTrue(moved.isIn(DOING));
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(6, actions.size());
+    Map<String, AttributeValue> card = actions.get(0).put().item();
+    assertEquals("WS#w-1#CARD#card-1", card.get("pk").s());
+    assertEquals("WS#w-1#BOARD#b-1#COLUMN#c-doing", card.get("gsi1pk").s());
+    assertEquals("3", card.get("revision").n());
+    assertEquals("2",
+        actions.get(0).put().expressionAttributeValues().get(":revision").n());
+    Map<String, AttributeValue> source = actions.get(1).put().item();
+    assertEquals("COLUMN#c-todo", source.get("sk").s());
+    assertEquals("0", source.get("occupancy").n());
+    assertEquals("3", source.get("revision").n());
+    Map<String, AttributeValue> target = actions.get(2).put().item();
+    assertEquals("COLUMN#c-doing", target.get("sk").s());
+    assertEquals("1", target.get("occupancy").n());
+    assertEquals(move.card().state().position().value(),
+        target.get("cardsEnd").s());
+    assertEquals(card, actions.get(3).put().item().get("result").m());
+    assertEquals("card.moved.v1", actions.get(4).put().item().get("type").s());
+    assertTrue(actions.get(5).put().item().get("sk").s()
+        .startsWith("ACTIVITY#"));
+  }
+
+  @Test
+  void writesTheShiftedNeighborsOverTheirRevisions() {
+    dynamo.acceptsWrites();
+    Position later = Position.after(Position.first()).orElseThrow();
+    Card tea = card(new CardId("card-2"), "Comprar chá", later, 8);
+    Card shifted = tea
+        .shiftedTo(Position.after(later).orElseThrow());
+    CardMove move = new CardMove(coffee().moveTo(TODO, later, BY), List.of(),
+        List.of(shifted));
+
+    await(cards.move(WORKSPACE, move, MockedDynamo.CONTEXT));
+
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(5, actions.size());
+    Map<String, AttributeValue> neighbor = actions.get(1).put().item();
+    assertEquals("WS#w-1#CARD#card-2", neighbor.get("pk").s());
+    assertEquals(shifted.position().value(), neighbor.get("position").s());
+    assertEquals("3", neighbor.get("revision").n());
+    assertEquals("2",
+        actions.get(1).put().expressionAttributeValues().get(":revision").n());
+  }
+
+  @Test
+  void refusesTheMoveWhenAColumnChanged() {
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        MockedDynamo.NONE, MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE,
+        MockedDynamo.NONE, MockedDynamo.NONE));
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT)));
+
+    assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void keepsACancellationOfTheMoveForAnotherReason() {
+    TransactionCanceledException busy = MockedDynamo
+        .canceled("TransactionConflict");
+    dynamo.refusesWrites(busy);
+
+    TransactionCanceledException kept = assertThrows(
+        TransactionCanceledException.class,
+        () -> await(cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT)));
+
+    assertSame(busy, kept);
+  }
+
+  @Test
+  void answersTheCardOfTheSameRequestThatMovedFirst() {
+    Card winner = coffee();
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        MockedDynamo.NONE, MockedDynamo.NONE,
+        MockedDynamo.CONDITION_FAILED));
+    dynamo.reads(ReceiptItem.of(WORKSPACE, MockedDynamo.CONTEXT,
+        Outcome.CHANGED,
+        row(CardItem.class, CardItem.of(WORKSPACE, winner, SAVED)),
+        MockedDynamo.NOW.plusSeconds(60)));
+
+    Card moved = await(cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT));
+
+    assertEquals(winner, moved);
   }
 }

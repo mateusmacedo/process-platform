@@ -1,15 +1,21 @@
 package dev.playground.board.adapters.out.persistence;
 
+import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.util.List;
+import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
+import software.amazon.awssdk.services.dynamodb.model.Delete;
+import software.amazon.awssdk.services.dynamodb.model.Put;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 /**
@@ -22,7 +28,11 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * ordenados por {@code NAME#<nome comparável>#<id>}. O cartão tem a partição
  * dele, {@code WS#<ws>#CARD#<id>} / {@code CARD}, e o índice {@code gsi1} lista
  * os cartões de uma coluna, sob {@code WS#<ws>#BOARD#<id>#COLUMN#<id>} e
- * ordenados por {@code <posição>#<id>}.
+ * ordenados por {@code <posição>#<id>}. O recibo da chave de idempotência
+ * fica em {@code WS#<ws>#IDEMPOTENCY#<autor>#<chave>} / {@code RECEIPT}, cada
+ * evento da outbox em {@code WS#<ws>#OUTBOX#<eventId>} / {@code EVENT}, fora da
+ * partição do agregado, que a exclusão do quadro apaga inteira, e o histórico
+ * do cartão na partição dele, em {@code ACTIVITY#<instante>#<eventId>}.
  */
 final class BoardTable {
 
@@ -33,6 +43,9 @@ final class BoardTable {
   static final String NAME_PREFIX = "NAME#";
   static final String COLUMN_PREFIX = "COLUMN#";
   static final String CARD = "CARD";
+  static final String RECEIPT = "RECEIPT";
+  static final String EVENT = "EVENT";
+  static final String ACTIVITY_PREFIX = "ACTIVITY#";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
   private static final String CONDITION_FAILED = "ConditionalCheckFailed";
@@ -67,6 +80,21 @@ final class BoardTable {
    */
   static String cardInColumn(Position position, CardId id) {
     return position.value() + "#" + id.value();
+  }
+
+  static String receipt(WorkspaceId workspace, Actor actor,
+      IdempotencyKey key) {
+    return "WS#" + workspace.value() + "#IDEMPOTENCY#" + actor.value() + "#"
+        + key.value();
+  }
+
+  static String outbox(WorkspaceId workspace, String eventId) {
+    return "WS#" + workspace.value() + "#OUTBOX#" + eventId;
+  }
+
+  static Map<String, AttributeValue> keyOf(String partition, String sort) {
+    return Map.of("pk", AttributeValue.fromS(partition), "sk",
+        AttributeValue.fromS(sort));
   }
 
   static String boards(WorkspaceId workspace) {
@@ -117,6 +145,33 @@ final class BoardTable {
             AttributeValue.fromN(Long.toString(revision)))
         .putExpressionValue(":none", AttributeValue.fromN("0"))
         .build();
+  }
+
+  /**
+   * NOTE: a condição de item ausente não tem nomes nem valores; o mapa nulo não
+   * vai no pedido, porque o DynamoDB recusaria um mapa vazio. Sem condição, o
+   * item é gravado como vier.
+   */
+  static TransactWriteItem put(String table, Map<String, AttributeValue> item,
+      Expression condition) {
+    Put.Builder put = Put.builder().tableName(table).item(item);
+    if (condition != null) {
+      put.conditionExpression(condition.expression())
+          .expressionAttributeNames(condition.expressionNames())
+          .expressionAttributeValues(condition.expressionValues());
+    }
+    return TransactWriteItem.builder().put(put.build()).build();
+  }
+
+  static TransactWriteItem delete(String table, Map<String, AttributeValue> key,
+      Expression condition) {
+    Delete.Builder delete = Delete.builder().tableName(table).key(key);
+    if (condition != null) {
+      delete.conditionExpression(condition.expression())
+          .expressionAttributeNames(condition.expressionNames())
+          .expressionAttributeValues(condition.expressionValues());
+    }
+    return TransactWriteItem.builder().delete(delete.build()).build();
   }
 
   /** Se a condição da ação {@code index} da transação foi a que falhou. */

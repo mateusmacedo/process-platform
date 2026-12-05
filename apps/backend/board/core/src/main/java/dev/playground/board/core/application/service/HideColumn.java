@@ -1,0 +1,30 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/** Oculta a coluna; o quadro precisa continuar com uma coluna visível. */
+public final class HideColumn {
+
+  private final ColumnPolicy policy;
+
+  public HideColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    this.policy = new ColumnPolicy(grants, boards, columns, clock);
+  }
+
+  public Uni<Column> execute(ColumnTarget target) {
+    Objects.requireNonNull(target, "target");
+    return policy.apply(target, (read, by) -> {
+      if (!read.column().hidden()) {
+        read.columns().requireVisibleBesides(read.column().id());
+      }
+      return read.column().hide(by);
+    });
+  }
+}

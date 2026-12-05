@@ -4,10 +4,8 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.BoardRules;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * Os nomes das regras do quadro na API, os mesmos do painel
@@ -28,15 +26,7 @@ final class BoardRuleNames {
     return names;
   }
 
-  static BoardRules parse(List<String> names) {
-    Set<BoardRule> enabled = EnumSet.noneOf(BoardRule.class);
-    for (String name : names) {
-      enabled.add(ruleNamed(name));
-    }
-    return new BoardRules(enabled);
-  }
-
-  private static BoardRule ruleNamed(String name) {
+  static BoardRule ruleNamed(String name) {
     for (BoardRule rule : BoardRule.values()) {
       if (nameOf(rule).equals(name)) {
         return rule;

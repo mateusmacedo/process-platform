@@ -2,6 +2,8 @@ package dev.playground.board.adapters.out.persistence;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -22,6 +24,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InMemoryColumns implements Columns {
 
   private final Map<String, Column> stored = new ConcurrentHashMap<>();
+  private final InMemoryReceipts receipts;
+
+  InMemoryColumns(InMemoryReceipts receipts) {
+    this.receipts = receipts;
+  }
 
   public void clear() {
     stored.clear();
@@ -50,29 +57,38 @@ public class InMemoryColumns implements Columns {
   }
 
   @Override
-  public Uni<Column> create(WorkspaceId workspace, Column column) {
+  public Uni<Column> create(WorkspaceId workspace, Change<Column> creation,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
-      Column saved = revised(column);
+      Column saved = revised(creation.state());
       put(workspace, saved);
+      receipts.record(workspace, context, Outcome.CREATED, saved,
+          creation.facts());
       return saved;
     });
   }
 
   @Override
-  public Uni<Column> save(WorkspaceId workspace, Column column) {
+  public Uni<Column> save(WorkspaceId workspace, Change<Column> change,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
-      requireUnchanged(workspace, column);
-      Column saved = revised(column);
+      requireUnchanged(workspace, change.state());
+      Column saved = revised(change.state());
       put(workspace, saved);
+      receipts.record(workspace, context, Outcome.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
 
   @Override
-  public Uni<Void> delete(WorkspaceId workspace, Column column) {
+  public Uni<Void> delete(WorkspaceId workspace, Change<Column> removal,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
-      requireUnchanged(workspace, column);
-      stored.remove(key(workspace, column));
+      requireUnchanged(workspace, removal.state());
+      stored.remove(key(workspace, removal.state()));
+      receipts.record(workspace, context, Outcome.DELETED, null,
+          removal.facts());
       return null;
     });
   }

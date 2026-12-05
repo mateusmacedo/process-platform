@@ -1,15 +1,27 @@
 package dev.playground.board.config;
 
 import dev.playground.board.core.application.service.AddColumn;
-import dev.playground.board.core.application.service.ConfigureBoard;
-import dev.playground.board.core.application.service.ConfigureColumn;
+import dev.playground.board.core.application.service.ChooseDoneColumn;
+import dev.playground.board.core.application.service.ClearDoneColumn;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.DeleteBoard;
+import dev.playground.board.core.application.service.DisableBoardRule;
+import dev.playground.board.core.application.service.EditBoard;
 import dev.playground.board.core.application.service.EditCard;
+import dev.playground.board.core.application.service.EditColumn;
+import dev.playground.board.core.application.service.EnableBoardRule;
+import dev.playground.board.core.application.service.HideColumn;
 import dev.playground.board.core.application.service.ListBoards;
 import dev.playground.board.core.application.service.ListCards;
+import dev.playground.board.core.application.service.LockColumn;
+import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.RemoveColumn;
+import dev.playground.board.core.application.service.RemoveWipLimit;
+import dev.playground.board.core.application.service.RepositionColumn;
+import dev.playground.board.core.application.service.SetWipLimit;
+import dev.playground.board.core.application.service.ShowColumn;
+import dev.playground.board.core.application.service.UnlockColumn;
 import dev.playground.board.core.application.service.ViewBoard;
 import dev.playground.board.core.application.service.ViewCard;
 import dev.playground.board.core.domain.model.BoardId;
@@ -21,6 +33,8 @@ import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Singleton;
+import java.time.Clock;
 import java.util.UUID;
 
 /**
@@ -31,6 +45,13 @@ import java.util.UUID;
 @ApplicationScoped
 public class UseCases {
 
+  /** NOTE: {@code Singleton}, porque um {@code Clock} do JDK não aceita proxy. */
+  @Produces
+  @Singleton
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
   @Produces
   @ApplicationScoped
   ListBoards listBoards(Grants grants, Boards boards) {
@@ -39,8 +60,8 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  CreateBoard createBoard(Grants grants, Boards boards) {
-    return new CreateBoard(grants, boards, () -> new BoardId(newId()));
+  CreateBoard createBoard(Grants grants, Boards boards, Clock clock) {
+    return new CreateBoard(grants, boards, () -> new BoardId(newId()), clock);
   }
 
   @Produces
@@ -51,35 +72,110 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  ConfigureBoard configureBoard(Grants grants, Boards boards,
-      Columns columns) {
-    return new ConfigureBoard(grants, boards, columns);
+  EditBoard editBoard(Grants grants, Boards boards, Clock clock) {
+    return new EditBoard(grants, boards, clock);
   }
 
   @Produces
   @ApplicationScoped
-  DeleteBoard deleteBoard(Grants grants, Boards boards) {
-    return new DeleteBoard(grants, boards);
+  ChooseDoneColumn chooseDoneColumn(Grants grants, Boards boards,
+      Columns columns, Clock clock) {
+    return new ChooseDoneColumn(grants, boards, columns, clock);
   }
 
   @Produces
   @ApplicationScoped
-  AddColumn addColumn(Grants grants, Boards boards, Columns columns) {
-    return new AddColumn(grants, boards, columns,
-        () -> new ColumnId(newId()));
+  ClearDoneColumn clearDoneColumn(Grants grants, Boards boards, Clock clock) {
+    return new ClearDoneColumn(grants, boards, clock);
   }
 
   @Produces
   @ApplicationScoped
-  ConfigureColumn configureColumn(Grants grants, Boards boards,
-      Columns columns) {
-    return new ConfigureColumn(grants, boards, columns);
+  EnableBoardRule enableBoardRule(Grants grants, Boards boards, Clock clock) {
+    return new EnableBoardRule(grants, boards, clock);
   }
 
   @Produces
   @ApplicationScoped
-  RemoveColumn removeColumn(Grants grants, Boards boards, Columns columns) {
-    return new RemoveColumn(grants, boards, columns);
+  DisableBoardRule disableBoardRule(Grants grants, Boards boards, Clock clock) {
+    return new DisableBoardRule(grants, boards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeleteBoard deleteBoard(Grants grants, Boards boards, Clock clock) {
+    return new DeleteBoard(grants, boards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AddColumn addColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new AddColumn(grants, boards, columns, () -> new ColumnId(newId()),
+        clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  EditColumn editColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new EditColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RepositionColumn repositionColumn(Grants grants, Boards boards,
+      Columns columns, Clock clock) {
+    return new RepositionColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SetWipLimit setWipLimit(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new SetWipLimit(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveWipLimit removeWipLimit(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new RemoveWipLimit(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  LockColumn lockColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new LockColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  UnlockColumn unlockColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new UnlockColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  HideColumn hideColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new HideColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ShowColumn showColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new ShowColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveColumn removeColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new RemoveColumn(grants, boards, columns, clock);
   }
 
   @Produces
@@ -91,9 +187,9 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   CreateCard createCard(Grants grants, Boards boards, Columns columns,
-      Cards cards) {
+      Cards cards, Clock clock) {
     return new CreateCard(grants, boards, columns, cards,
-        () -> new CardId(newId()));
+        () -> new CardId(newId()), clock);
   }
 
   @Produces
@@ -104,8 +200,15 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  EditCard editCard(Grants grants, Boards boards, Cards cards) {
-    return new EditCard(grants, boards, cards);
+  EditCard editCard(Grants grants, Boards boards, Cards cards, Clock clock) {
+    return new EditCard(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  MoveCard moveCard(Grants grants, Boards boards, Columns columns, Cards cards,
+      Clock clock) {
+    return new MoveCard(grants, boards, columns, cards, clock);
   }
 
   private static String newId() {

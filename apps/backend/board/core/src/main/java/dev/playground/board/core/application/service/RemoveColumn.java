@@ -1,17 +1,23 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
+import java.time.Clock;
 import java.util.Objects;
 
 /**
@@ -21,44 +27,51 @@ import java.util.Objects;
 public final class RemoveColumn {
 
   public record Command(WorkspaceId workspace, BoardId board, ColumnId column,
-      Revision expected) {
+      Revision expected, CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
       Objects.requireNonNull(board, "board");
       Objects.requireNonNull(column, "column");
       Objects.requireNonNull(expected, "expected");
+      Objects.requireNonNull(request, "request");
     }
   }
 
   private final Grants grants;
   private final Boards boards;
   private final Columns columns;
+  private final Clock clock;
 
-  public RemoveColumn(Grants grants, Boards boards, Columns columns) {
+  public RemoveColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.columns = Objects.requireNonNull(columns, "columns");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   public Uni<Void> execute(Command command) {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(BoardPermission.UPDATE))
-        .flatMap(granted -> BoardLookup.require(boards, command.workspace(),
-            command.board()))
-        .flatMap(board -> columns.of(command.workspace(), board.id())
-            .map(found -> removable(board, new BoardColumns(found),
-                command)))
-        .flatMap(column -> columns.delete(command.workspace(), column));
+        .map(granted -> command.request().by(Actor.of(granted.person())))
+        .flatMap(context -> BoardLookup
+            .require(boards, command.workspace(), command.board())
+            .flatMap(board -> columns.of(command.workspace(), board.id())
+                .map(found -> removal(board, new BoardColumns(found), command,
+                    context)))
+            .flatMap(removal -> columns.delete(command.workspace(), removal,
+                context)));
   }
 
-  private static Column removable(Board board, BoardColumns all,
-      Command command) {
+  private Change<Column> removal(Board board, BoardColumns all,
+      Command command, CommandContext context) {
     Column read = all.require(command.column());
     read.revision().requireMatches(command.expected(), "A coluna");
-    read.requireRemovable();
     all.requireAnotherBesides(read.id());
     board.requireNotDone(read.id());
-    return read;
+    Authorship by = new Authorship(command.workspace(), context.actor(),
+        clock.instant());
+    return read.remove(by);
   }
 }

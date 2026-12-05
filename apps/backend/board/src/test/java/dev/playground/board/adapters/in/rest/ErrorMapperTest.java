@@ -44,7 +44,10 @@ class ErrorMapperTest {
             (Function<String, BoardError>) BoardError::columnWipBelowOccupancy,
             409, "column_wip_below_occupancy"),
         Arguments.of((Function<String, BoardError>) BoardError::boardHasCards,
-            409, "board_has_cards"));
+            409, "board_has_cards"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::idempotencyKeyReused,
+            409, "idempotency_key_reused"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")

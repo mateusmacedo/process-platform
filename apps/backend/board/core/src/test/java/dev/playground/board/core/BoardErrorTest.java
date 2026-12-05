@@ -30,6 +30,8 @@ class BoardErrorTest {
         BoardError.columnWipBelowOccupancy("x").code().value());
     assertEquals("board_has_cards",
         BoardError.boardHasCards("x").code().value());
+    assertEquals("idempotency_key_reused",
+        BoardError.idempotencyKeyReused("x").code().value());
   }
 
   @Test

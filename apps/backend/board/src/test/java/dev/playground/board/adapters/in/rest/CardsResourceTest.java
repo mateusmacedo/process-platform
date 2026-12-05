@@ -1,5 +1,6 @@
 package dev.playground.board.adapters.in.rest;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.when;
 import dev.playground.board.adapters.out.persistence.InMemoryBoards;
 import dev.playground.board.adapters.out.persistence.InMemoryCards;
 import dev.playground.board.adapters.out.persistence.InMemoryColumns;
+import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
@@ -20,6 +22,7 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WipLimit;
@@ -29,6 +32,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import io.smallrye.mutiny.Uni;
@@ -53,6 +57,7 @@ class CardsResourceTest {
   private static final ColumnId DOING = new ColumnId("c-doing");
   private static final String BOARD_CARDS = "/v1/workspaces/w-legal/boards/b-compras/cards";
   private static final String COFFEE = "/v1/workspaces/w-legal/cards/card-7";
+  private static final String MOVES = COFFEE + "/moves";
   private static final Revision SAVED = new Revision(1);
 
   @Inject
@@ -64,6 +69,9 @@ class CardsResourceTest {
   @Inject
   InMemoryCards cards;
 
+  @Inject
+  InMemoryReceipts receipts;
+
   @InjectMock
   @RestClient
   AccessClient access;
@@ -73,6 +81,8 @@ class CardsResourceTest {
     boards.clear();
     columns.clear();
     cards.clear();
+    receipts.clear();
+    RestAssured.replaceFiltersWith(FreshKeys.FILTER);
     boards.put(new Board(PURCHASES, LEGAL, "Compras", CodePrefix.standard(),
         BoardRules.none(), Optional.empty(), 8, 1, SAVED));
     Position first = Position.first();
@@ -103,6 +113,10 @@ class CardsResourceTest {
     return new Card(new CardId(id), PURCHASES, column, number, position,
         title, "", Optional.empty(), Optional.empty(), Optional.empty(),
         SAVED);
+  }
+
+  private List<String> types() {
+    return receipts.facts().stream().map(DomainFact::type).toList();
   }
 
   private static RequestSpecification json(Object body) {
@@ -271,5 +285,172 @@ class CardsResourceTest {
 
     json(Map.of("title", " ")).header("If-Match", "1").when().patch(COFFEE)
         .then().statusCode(400).body("error.fields.name", contains("title"));
+  }
+
+  @Test
+  void repeatsTheCreationForTheSameKeyWithTheCodeOfTheBoard() {
+    grantInLegal("boards:update");
+    Map<String, Object> body = Map.of("columnId", "c-todo", "title",
+        "Comprar papel");
+    String id = json(body).header(FreshKeys.HEADER, "key-1").when()
+        .post(BOARD_CARDS).then().statusCode(201).extract().path("id");
+
+    json(body).header(FreshKeys.HEADER, "key-1").when().post(BOARD_CARDS)
+        .then().statusCode(201).body("id", is(id)).body("code", is("QD-8"));
+    assertEquals(List.of("card.created.v1"), types());
+  }
+
+  @Test
+  void repeatsTheEditForTheSameKeyWithoutWritingAgain() {
+    grantInLegal("boards:update");
+
+    json(Map.of("title", "Comprar chá")).header("If-Match", "1")
+        .header(FreshKeys.HEADER, "key-1").when().patch(COFFEE).then()
+        .statusCode(200).header("ETag", "\"2\"");
+    json(Map.of("title", "Comprar chá")).header("If-Match", "1")
+        .header(FreshKeys.HEADER, "key-1").when().patch(COFFEE).then()
+        .statusCode(200).header("ETag", "\"2\"")
+        .body("title", is("Comprar chá"));
+    assertEquals(List.of("card.retitled.v1"), types());
+  }
+
+  @Test
+  void refusesTheSameKeyForAnotherEdit() {
+    grantInLegal("boards:update");
+    json(Map.of("title", "Comprar chá")).header("If-Match", "1")
+        .header(FreshKeys.HEADER, "key-1").when().patch(COFFEE).then()
+        .statusCode(200);
+
+    json(Map.of("title", "Comprar mate")).header("If-Match", "2")
+        .header(FreshKeys.HEADER, "key-1").when().patch(COFFEE).then()
+        .statusCode(409).body("error.code", is("idempotency_key_reused"));
+  }
+
+  @Test
+  void movesTheCardToTheEndOfAnotherColumnWithTheRevisionInTheETag() {
+    grantInLegal("boards:update");
+
+    json(Map.of("columnId", "c-doing")).header("If-Match", "1").when()
+        .post(MOVES).then().statusCode(200).header("ETag", "\"2\"")
+        .body("columnId", is("c-doing")).body("revision", is(2))
+        .body("code", is("QD-7"));
+    assertEquals(0, columns.get(LEGAL, column(TODO)).occupancy());
+    assertEquals(1, columns.get(LEGAL, column(DOING)).occupancy());
+    assertEquals(List.of("card.moved.v1"), types());
+  }
+
+  @Test
+  void movesTheCardBeforeACardOfTheTargetColumn() {
+    grantInLegal("boards:update");
+    Position first = Position.first();
+    storeColumn(DOING, Position.after(first).orElseThrow(), Optional.empty(),
+        false, 1);
+    cards.put(LEGAL, card("card-8", DOING, 8, first, "Pagar boleto"));
+
+    json(Map.of("columnId", "c-doing", "beforeCardId", "card-8")).when()
+        .post(MOVES).then().statusCode(200).body("columnId", is("c-doing"));
+    assertEquals(2, columns.get(LEGAL, column(DOING)).occupancy());
+  }
+
+  @Test
+  void refusesAMoveWithoutIdempotencyKey() {
+    grantInLegal("boards:update");
+
+    json(Map.of("columnId", "c-doing")).noFilters().when().post(MOVES).then()
+        .statusCode(400).body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void refusesAMoveWithoutTheTargetColumn() {
+    grantInLegal("boards:update");
+
+    json(Map.of()).when().post(MOVES).then().statusCode(400)
+        .body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void refusesABlankReferenceCard() {
+    grantInLegal("boards:update");
+
+    json(Map.of("columnId", "c-doing", "beforeCardId", " ")).when()
+        .post(MOVES).then().statusCode(400)
+        .body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void refusesAReferenceCardOutsideTheTargetColumn() {
+    grantInLegal("boards:update");
+    cards.put(LEGAL,
+        card("card-8", TODO, 8, Position.after(Position.first()).orElseThrow(),
+            "Pagar boleto"));
+
+    json(Map.of("columnId", "c-doing", "beforeCardId", "card-8")).when()
+        .post(MOVES).then().statusCode(400)
+        .body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void refusesAMoveIntoALockedColumn() {
+    grantInLegal("boards:update");
+    storeColumn(DOING, Position.after(Position.first()).orElseThrow(),
+        Optional.empty(), true, 0);
+
+    json(Map.of("columnId", "c-doing")).when().post(MOVES).then()
+        .statusCode(409).body("error.code", is("column_locked"));
+  }
+
+  @Test
+  void refusesAMoveIntoAColumnFullUnderAStrictLimit() {
+    grantInLegal("boards:update");
+    storeColumn(DOING, Position.after(Position.first()).orElseThrow(),
+        Optional.of(new WipLimit(1, true)), false, 1);
+
+    json(Map.of("columnId", "c-doing")).when().post(MOVES).then()
+        .statusCode(409).body("error.code", is("column_wip_limit"));
+  }
+
+  @Test
+  void refusesAMoveOverAnOldRevision() {
+    grantInLegal("boards:update");
+
+    json(Map.of("columnId", "c-doing")).header("If-Match", "9").when()
+        .post(MOVES).then().statusCode(412)
+        .body("error.code", is("precondition_failed"));
+  }
+
+  @Test
+  void refusesToMoveWithoutTheUpdatePermission() {
+    grantInLegal("boards:read");
+
+    json(Map.of("columnId", "c-doing")).when().post(MOVES).then()
+        .statusCode(403);
+  }
+
+  @Test
+  void repeatsTheMoveForTheSameKeyWithoutMovingAgain() {
+    grantInLegal("boards:update");
+
+    json(Map.of("columnId", "c-doing")).header(FreshKeys.HEADER, "key-1")
+        .when().post(MOVES).then().statusCode(200).header("ETag", "\"2\"");
+    json(Map.of("columnId", "c-doing")).header(FreshKeys.HEADER, "key-1")
+        .when().post(MOVES).then().statusCode(200).header("ETag", "\"2\"")
+        .body("columnId", is("c-doing"));
+    assertEquals(List.of("card.moved.v1"), types());
+  }
+
+  @Test
+  void refusesTheSameKeyForAnotherMove() {
+    grantInLegal("boards:update");
+    json(Map.of("columnId", "c-doing")).header(FreshKeys.HEADER, "key-1")
+        .when().post(MOVES).then().statusCode(200);
+
+    json(Map.of("columnId", "c-todo")).header(FreshKeys.HEADER, "key-1")
+        .when().post(MOVES).then().statusCode(409)
+        .body("error.code", is("idempotency_key_reused"));
+  }
+
+  private static Column column(ColumnId id) {
+    return new Column(id, PURCHASES, id.value(), Position.first(),
+        Optional.empty(), false, false, 0, Optional.empty(), SAVED);
   }
 }

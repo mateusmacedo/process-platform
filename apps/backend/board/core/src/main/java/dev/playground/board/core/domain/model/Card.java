@@ -1,6 +1,10 @@
 package dev.playground.board.core.domain.model;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.CardFact.CardCreated;
+import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
+import dev.playground.board.core.domain.model.CardFact.CardMoved;
+import dev.playground.board.core.domain.model.CardFact.CardRetitled;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -9,7 +13,8 @@ import java.util.Optional;
  *
  * <p>
  * NOTE: {@code number} é o número do código ({@code QD-12}), dado pelo quadro
- * na criação e nunca reaproveitado.
+ * na criação e nunca reaproveitado. Cada mudança devolve o cartão novo e o fato
+ * dela; a que não muda nada não tem fato.
  */
 public record Card(CardId id, BoardId board, ColumnId column, long number,
     Position position, String title, String description,
@@ -47,42 +52,59 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
   }
 
-  public static Card create(CardId id, BoardId board, ColumnId column,
-      long number, Position position, String title) {
-    return new Card(id, board, column, number, position, title, "",
-        Optional.empty(), Optional.empty(), Optional.empty(),
+  public static Change<Card> create(CardId id, BoardId board,
+      ColumnId column, long number, Position position, String title,
+      String description, Authorship by) {
+    Card created = new Card(id, board, column, number, position, title,
+        description, Optional.empty(), Optional.empty(), Optional.empty(),
         Revision.unsaved());
+    return Change.of(created, new CardCreated(by.occurrence(id.value()),
+        board.value(), column.value(), number, created.title()));
   }
 
-  public Card retitled(String newTitle) {
-    return new Card(id, board, column, number, position, newTitle, description,
-        type, assignee, parent, revision);
-  }
-
-  public Card withDescription(String newDescription) {
-    return new Card(id, board, column, number, position, title, newDescription,
-        type, assignee, parent, revision);
-  }
-
-  public Card withType(Optional<CardTypeId> newType) {
-    return new Card(id, board, column, number, position, title, description,
-        newType, assignee, parent, revision);
-  }
-
-  public Card withAssignee(Optional<PersonId> newAssignee) {
-    return new Card(id, board, column, number, position, title, description,
-        type, newAssignee, parent, revision);
-  }
-
-  public Card withParent(Optional<CardId> newParent) {
-    return new Card(id, board, column, number, position, title, description,
-        type, assignee, newParent, revision);
-  }
-
-  /** O cartão na coluna e na posição de destino; a mesma coluna é só uma troca de lugar. */
-  public Card moveTo(ColumnId targetColumn, Position targetPosition) {
-    return new Card(id, board, targetColumn, number, targetPosition, title,
+  public Change<Card> retitle(String newTitle, Authorship by) {
+    Card retitled = new Card(id, board, column, number, position, newTitle,
         description, type, assignee, parent, revision);
+    if (retitled.title().equals(title)) {
+      return Change.none(this);
+    }
+    return Change.of(retitled,
+        new CardRetitled(by.occurrence(id.value()), retitled.title()));
+  }
+
+  /** Troca a descrição; texto em branco deixa o cartão sem ela. */
+  public Change<Card> changeDescription(String newDescription, Authorship by) {
+    Card described = new Card(id, board, column, number, position, title,
+        newDescription, type, assignee, parent, revision);
+    if (described.description().equals(description)) {
+      return Change.none(this);
+    }
+    return Change.of(described,
+        new CardDescriptionChanged(by.occurrence(id.value())));
+  }
+
+  /**
+   * Leva o cartão à coluna e à posição de destino; a mesma coluna é só uma
+   * troca de lugar, e o mesmo lugar não muda nada.
+   */
+  public Change<Card> moveTo(ColumnId targetColumn, Position targetPosition,
+      Authorship by) {
+    if (column.equals(targetColumn) && position.equals(targetPosition)) {
+      return Change.none(this);
+    }
+    Card moved = new Card(id, board, targetColumn, number, targetPosition,
+        title, description, type, assignee, parent, revision);
+    return Change.of(moved, new CardMoved(by.occurrence(id.value()),
+        column.value(), targetColumn.value(), targetPosition.value()));
+  }
+
+  /**
+   * O cartão noutra posição da mesma coluna, sem fato: ele muda de lugar só
+   * para abrir espaço a um cartão que entra ao lado.
+   */
+  public Card shiftedTo(Position newPosition) {
+    return new Card(id, board, column, number, newPosition, title, description,
+        type, assignee, parent, revision);
   }
 
   public boolean isIn(ColumnId candidate) {

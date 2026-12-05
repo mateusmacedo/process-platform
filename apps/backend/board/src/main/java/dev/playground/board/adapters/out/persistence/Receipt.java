@@ -1,0 +1,23 @@
+package dev.playground.board.adapters.out.persistence;
+
+import java.util.Objects;
+
+/**
+ * NOTE: {@code result} é o quadro, a coluna ou o cartão como o comando o
+ * gravou, e {@code null} quando o comando apagou o recurso.
+ */
+public record Receipt(String requestHash, Outcome outcome, Object result) {
+
+  public Receipt {
+    Objects.requireNonNull(requestHash, "requestHash");
+    Objects.requireNonNull(outcome, "outcome");
+  }
+
+  public boolean answers(String hash) {
+    return requestHash.equals(hash);
+  }
+
+  public <T> T result(Class<T> type) {
+    return type.cast(result);
+  }
+}

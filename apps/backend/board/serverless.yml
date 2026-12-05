@@ -114,6 +114,18 @@ functions:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}
           method: delete
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/done-column
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/done-column
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}
+          method: delete
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns
           method: post
       - httpApi:
@@ -123,6 +135,27 @@ functions:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}
           method: delete
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/moves
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/wip-limit
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/wip-limit
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/lock
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/unlock
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/hide
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/show
+          method: post
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/cards
           method: get
       - httpApi:
@@ -134,6 +167,9 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}
           method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/moves
+          method: post
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por

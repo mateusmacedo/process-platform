@@ -3,6 +3,8 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
 import io.smallrye.mutiny.Uni;
@@ -19,6 +21,23 @@ class InMemoryBoards implements Boards {
       .comparing(Board::nameKey).thenComparing(board -> board.id().value());
 
   private final Map<WorkspaceId, Map<BoardId, Board>> stored = new LinkedHashMap<>();
+  private final FactLog log;
+  private Runnable interference = () -> {
+  };
+  private int saves;
+
+  InMemoryBoards(FactLog log) {
+    this.log = log;
+  }
+
+  /** Outro pedido que grava logo antes de cada gravação de quadro. */
+  void interfere(Runnable change) {
+    interference = change;
+  }
+
+  int saves() {
+    return saves;
+  }
 
   void put(Board board) {
     of(board.workspace()).put(board.id(), board);
@@ -34,37 +53,44 @@ class InMemoryBoards implements Boards {
   }
 
   @Override
-  public Uni<Board> create(Board board) {
+  public Uni<Board> create(Change<Board> creation, CommandContext context) {
     return Uni.createFrom().item(() -> {
-      requireFreeName(board);
-      Board saved = withNextRevision(board);
+      requireFreeName(creation.state());
+      Board saved = withNextRevision(creation.state());
       put(saved);
+      log.record(creation.facts(), context);
       return saved;
     });
   }
 
   @Override
-  public Uni<Board> save(Board read, Board changed) {
+  public Uni<Board> save(Board read, Change<Board> change,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
+      saves++;
+      interference.run();
       Board current = of(read.workspace()).get(read.id());
       if (current == null || !current.revision().equals(read.revision())) {
         throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
       }
-      requireFreeName(changed);
-      Board saved = withNextRevision(changed);
+      requireFreeName(change.state());
+      Board saved = withNextRevision(change.state());
       put(saved);
+      log.record(change.facts(), context);
       return saved;
     });
   }
 
   @Override
-  public Uni<Void> delete(Board board) {
+  public Uni<Void> delete(Change<Board> deletion, CommandContext context) {
     return Uni.createFrom().item(() -> {
+      Board board = deletion.state();
       Board current = of(board.workspace()).get(board.id());
       if (current == null || !current.revision().equals(board.revision())) {
         throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
       }
       of(board.workspace()).remove(board.id());
+      log.record(deletion.facts(), context);
       return null;
     });
   }
