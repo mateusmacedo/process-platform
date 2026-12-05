@@ -214,7 +214,9 @@ mesmo nome, com as tags `type:lib`, `scope:shared` e `stack:java`. O
 `build.gradle` da lib fica só com as dependências dela, porque o da raiz já
 aplica o `java-library`, o Spotless, o JaCoCo e o lock. A lib nasce com uma
 classe de exemplo e o teste dela, para trocar pelo código de verdade, e com um
-README que mostra como usá-la (`implementation project(':<nome>')`).
+README que mostra como usá-la (`implementation project(':<nome>')`). O
+`.gitignore` da lib deixa fora do git o `build/` do Gradle e o `bin/` que o
+compilador da IDE grava.
 
 Cada palavra do nome vira um segmento do pacote Java:
 `rest-errors` gera `<basePackage>.rest.errors` (`--basePackage`, padrão
