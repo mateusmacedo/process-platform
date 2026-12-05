@@ -71,3 +71,5 @@ Definição do mantenedor (02/12/2026): um ADR reflete a decisão **em vigor** e
 | [0032](./0032-outbox-eventos-e-idempotencia.md)                              | Outbox, eventos e idempotência                                 | Aceito                                                      |
 | [0033](./0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)        | Isolamento por workspace e autorização nos serviços            | Aceito                                                      |
 | [0034](./0034-lib-java-do-corpo-de-erro-http.md)                             | Lib Java do corpo de erro HTTP e gerador de lib Java           | Aceito                                                      |
+| [0035](./0035-campos-por-tipo-de-cartao-como-recorte-de-json-schema.md)      | Campos por tipo de cartão como recorte de JSON Schema          | Aceito                                                      |
+| [0036](./0036-anexos-do-cartao-no-s3-pelo-bff.md)                            | Anexos do cartão no S3, pelo BFF                               | Aceito                                                      |
