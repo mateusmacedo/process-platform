@@ -74,6 +74,7 @@ describe('libJavaGenerator', () => {
     for (const file of [
       `${ROOT}/build.gradle`,
       `${ROOT}/README.md`,
+      `${ROOT}/.gitignore`,
       `${MAIN_PACKAGE}/Greeter.java`,
       `${TEST_PACKAGE}/GreeterTest.java`,
     ]) {
@@ -108,6 +109,14 @@ describe('libJavaGenerator', () => {
 
     expect(read('settings.gradle')).toBe(
       `${SETTINGS}include ':rest-errors'\nproject(':rest-errors').projectDir =\n    file('packages/rest-errors')\n`,
+    );
+  });
+
+  it('deixa fora do git a saída do Gradle e da IDE', async () => {
+    await generate();
+
+    expect(read(`${ROOT}/.gitignore`).split('\n')).toEqual(
+      expect.arrayContaining(['build/', 'bin/']),
     );
   });
 
