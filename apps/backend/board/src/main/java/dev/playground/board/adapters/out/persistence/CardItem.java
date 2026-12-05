@@ -1,0 +1,197 @@
+package dev.playground.board.adapters.out.persistence;
+
+import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.PersonId;
+import dev.playground.board.core.domain.model.Position;
+import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import java.util.Optional;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSecondaryPartitionKey;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSecondarySortKey;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;
+
+/**
+ * NOTE: o cartão tem a partição dele e entra no índice {@code gsi1} pela
+ * coluna, em ordem de posição. A descrição vazia, o tipo, o responsável e o
+ * pai ausentes ficam fora do item.
+ */
+@DynamoDbBean
+public class CardItem {
+
+  private String pk;
+  private String sk;
+  private String gsi1pk;
+  private String gsi1sk;
+  private String cardId;
+  private String boardId;
+  private String columnId;
+  private Long number;
+  private String position;
+  private String title;
+  private String description;
+  private String typeId;
+  private String assigneeId;
+  private String parentId;
+  private Long revision;
+
+  static CardItem of(WorkspaceId workspace, Card card, Revision stored) {
+    CardItem item = new CardItem();
+    item.pk = BoardTable.card(workspace, card.id());
+    item.sk = BoardTable.CARD;
+    item.gsi1pk = BoardTable.cardsOf(workspace, card.board(), card.column());
+    item.gsi1sk = BoardTable.cardInColumn(card.position(), card.id());
+    item.cardId = card.id().value();
+    item.boardId = card.board().value();
+    item.columnId = card.column().value();
+    item.number = card.number();
+    item.position = card.position().value();
+    item.title = card.title();
+    item.description = card.description().isEmpty()
+        ? null
+        : card.description();
+    item.typeId = card.type().map(CardTypeId::value).orElse(null);
+    item.assigneeId = card.assignee().map(PersonId::value).orElse(null);
+    item.parentId = card.parent().map(CardId::value).orElse(null);
+    item.revision = stored.value();
+    return item;
+  }
+
+  Card toCard() {
+    return new Card(new CardId(cardId), new BoardId(boardId),
+        new ColumnId(columnId), number, new Position(position), title,
+        description, Optional.ofNullable(typeId).map(CardTypeId::new),
+        Optional.ofNullable(assigneeId).map(PersonId::new),
+        Optional.ofNullable(parentId).map(CardId::new),
+        new Revision(revision));
+  }
+
+  @DynamoDbPartitionKey
+  public String getPk() {
+    return pk;
+  }
+
+  public void setPk(String pk) {
+    this.pk = pk;
+  }
+
+  @DynamoDbSortKey
+  public String getSk() {
+    return sk;
+  }
+
+  public void setSk(String sk) {
+    this.sk = sk;
+  }
+
+  @DynamoDbSecondaryPartitionKey(indexNames = BoardTable.BY_COLUMN_INDEX)
+  public String getGsi1pk() {
+    return gsi1pk;
+  }
+
+  public void setGsi1pk(String gsi1pk) {
+    this.gsi1pk = gsi1pk;
+  }
+
+  @DynamoDbSecondarySortKey(indexNames = BoardTable.BY_COLUMN_INDEX)
+  public String getGsi1sk() {
+    return gsi1sk;
+  }
+
+  public void setGsi1sk(String gsi1sk) {
+    this.gsi1sk = gsi1sk;
+  }
+
+  public String getCardId() {
+    return cardId;
+  }
+
+  public void setCardId(String cardId) {
+    this.cardId = cardId;
+  }
+
+  public String getBoardId() {
+    return boardId;
+  }
+
+  public void setBoardId(String boardId) {
+    this.boardId = boardId;
+  }
+
+  public String getColumnId() {
+    return columnId;
+  }
+
+  public void setColumnId(String columnId) {
+    this.columnId = columnId;
+  }
+
+  public Long getNumber() {
+    return number;
+  }
+
+  public void setNumber(Long number) {
+    this.number = number;
+  }
+
+  public String getPosition() {
+    return position;
+  }
+
+  public void setPosition(String position) {
+    this.position = position;
+  }
+
+  public String getTitle() {
+    return title;
+  }
+
+  public void setTitle(String title) {
+    this.title = title;
+  }
+
+  public String getDescription() {
+    return description;
+  }
+
+  public void setDescription(String description) {
+    this.description = description;
+  }
+
+  public String getTypeId() {
+    return typeId;
+  }
+
+  public void setTypeId(String typeId) {
+    this.typeId = typeId;
+  }
+
+  public String getAssigneeId() {
+    return assigneeId;
+  }
+
+  public void setAssigneeId(String assigneeId) {
+    this.assigneeId = assigneeId;
+  }
+
+  public String getParentId() {
+    return parentId;
+  }
+
+  public void setParentId(String parentId) {
+    this.parentId = parentId;
+  }
+
+  public Long getRevision() {
+    return revision;
+  }
+
+  public void setRevision(Long revision) {
+    this.revision = revision;
+  }
+}

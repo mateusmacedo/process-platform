@@ -16,6 +16,7 @@ public class ErrorMapper {
   private static final int FORBIDDEN = 403;
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
+  private static final int PRECONDITION_FAILED = 412;
 
   @ServerExceptionMapper
   public Response domain(BoardError error, HttpHeaders headers) {
@@ -28,7 +29,10 @@ public class ErrorMapper {
       case INVALID_INPUT -> BAD_REQUEST;
       case FORBIDDEN -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
-      case CONFLICT -> CONFLICT;
+      case CONFLICT, COLUMN_WIP_LIMIT, COLUMN_LOCKED, COLUMN_HAS_CARDS,
+          COLUMN_WIP_BELOW_OCCUPANCY, BOARD_HAS_CARDS ->
+        CONFLICT;
+      case PRECONDITION_FAILED -> PRECONDITION_FAILED;
     };
   }
 }

@@ -1,0 +1,85 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Columns;
+import io.smallrye.mutiny.Uni;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Segue o contrato da porta: revisão conferida e ocupação zero ao remover. */
+class InMemoryColumns implements Columns {
+
+  private final Map<WorkspaceId, Map<ColumnId, Column>> stored = new LinkedHashMap<>();
+
+  void put(WorkspaceId workspace, Column column) {
+    of(workspace).put(column.id(), column);
+  }
+
+  Column get(WorkspaceId workspace, ColumnId id) {
+    return of(workspace).get(id);
+  }
+
+  @Override
+  public Uni<List<Column>> of(WorkspaceId workspace, BoardId board) {
+    return Uni.createFrom().item(() -> {
+      List<Column> found = new ArrayList<>();
+      for (Column column : of(workspace).values()) {
+        if (column.board().equals(board)) {
+          found.add(column);
+        }
+      }
+      return found;
+    });
+  }
+
+  @Override
+  public Uni<Column> create(WorkspaceId workspace, Column column) {
+    return Uni.createFrom().item(() -> {
+      Column saved = revised(column);
+      put(workspace, saved);
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Column> save(WorkspaceId workspace, Column column) {
+    return Uni.createFrom().item(() -> {
+      requireUnchanged(workspace, column);
+      Column saved = revised(column);
+      put(workspace, saved);
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Void> delete(WorkspaceId workspace, Column column) {
+    return Uni.createFrom().item(() -> {
+      requireUnchanged(workspace, column);
+      of(workspace).remove(column.id());
+      return null;
+    });
+  }
+
+  private void requireUnchanged(WorkspaceId workspace, Column read) {
+    Column current = of(workspace).get(read.id());
+    if (current == null || !current.revision().equals(read.revision())) {
+      throw BoardError.preconditionFailed("A coluna mudou desde a leitura");
+    }
+  }
+
+  private static Column revised(Column column) {
+    return new Column(column.id(), column.board(), column.name(),
+        column.position(), column.wip(), column.hidden(), column.locked(),
+        column.occupancy(), column.cardsEnd(), column.revision().next());
+  }
+
+  private Map<ColumnId, Column> of(WorkspaceId workspace) {
+    return stored.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
+  }
+}

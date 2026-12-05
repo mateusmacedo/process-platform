@@ -1,0 +1,23 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Cards;
+import io.smallrye.mutiny.Uni;
+
+/**
+ * Lê o cartão do workspace do pedido. O cartão de outro workspace responde
+ * como inexistente, sem revelar que existe (ADR 0033).
+ */
+final class CardLookup {
+
+  private CardLookup() {
+  }
+
+  static Uni<Card> require(Cards cards, WorkspaceId workspace, CardId id) {
+    return cards.find(workspace, id).onItem().ifNull()
+        .failWith(() -> BoardError.notFound("Cartão não encontrado"));
+  }
+}
