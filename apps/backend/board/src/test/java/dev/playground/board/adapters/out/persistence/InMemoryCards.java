@@ -97,7 +97,7 @@ public class InMemoryCards implements Cards {
           current.codePrefix(), current.rules(), current.doneColumn(),
           current.labels(),
           creation.board().nextNumber(), current.cardCount() + 1,
-          current.revision()));
+          current.revision(), current.legacy()));
       columns.put(workspace, revised(creation.column()));
       Card saved = revised(card);
       put(workspace, saved);
@@ -309,7 +309,8 @@ public class InMemoryCards implements Cards {
       boards.put(new Board(current.id(), current.workspace(), current.name(),
           current.codePrefix(), current.rules(), current.doneColumn(),
           current.labels(), copy.board().nextNumber(),
-          current.cardCount() + copy.copies().size(), current.revision()));
+          current.cardCount() + copy.copies().size(), current.revision(),
+          current.legacy()));
       saveColumns(workspace, copy.columns());
       copy.parent().ifPresent(parent -> put(workspace, revised(parent)));
       copy.typeUses().forEach((type, uses) -> cardTypes.count(workspace,
@@ -442,7 +443,8 @@ public class InMemoryCards implements Cards {
         card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.blockers(), card.relations(),
         card.children(),
-        card.attachments(), card.archival(), card.revision().next());
+        card.attachments(), card.archival(), card.revision().next(),
+        card.legacy());
   }
 
   private static Column revised(Column column) {

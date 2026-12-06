@@ -57,7 +57,10 @@ class ErrorMapperTest {
             (Function<String, BoardError>) BoardError::attachmentTooLarge, 413,
             "attachment_too_large"),
         Arguments.of((Function<String, BoardError>) BoardError::cardBlocked,
-            409, "card_blocked"));
+            409, "card_blocked"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::legacyFieldTooLarge,
+            413, "legacy_field_too_large"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")
