@@ -15,11 +15,12 @@ Prefira o modelo reativo, com Mutiny, **onde ele fizer sentido**: onde há I/O, 
 ## Dois projetos por serviço
 
 - Cada serviço Java são dois projetos Gradle, que viram dois projetos do Nx: o `<serviço>-core` (pasta `core/`, Java **puro**, com o domínio e os casos de uso) e o `<serviço>` (a aplicação Quarkus, na pasta do `serverless.yml`).
+- O serviço que consome o próprio DynamoDB Streams ganha um terceiro projeto: o `<serviço>-<nome>` (pasta `<nome>/` dentro da do serviço, como `board-consumer` em `apps/backend/board/consumer`), a aplicação Quarkus separada de gatilhos não HTTP, só com `quarkus-amazon-lambda` e sobre o mesmo `-core` ([ADR 0008](../../../../docs/adr/0008-adapters-de-runtime.md)). Ela nunca importa a aplicação HTTP; os adaptadores da tabela que as duas usam vão para uma lib do serviço em `packages/` (referência: `board-persistence`, tag `scope:<serviço>`), e cada raiz de composição produz o que é dela (o nome da tabela, o relógio).
 - O núcleo **nunca** importa Quarkus: ele não está no classpath do `core`, e o compilador barra o import.
 - **Quando o código é assíncrono, o tipo é o Mutiny, também no núcleo.** Porta e caso de uso que fazem I/O devolvem `Uni` (ou `Multi`, quando há fluxo). O núcleo depende só da biblioteca `io.smallrye.reactive:mutiny`, que não traz o Quarkus ([ADR 0022](../../../../docs/adr/0022-mutiny-no-nucleo-dos-servicos-java.md)).
 - **Use o reativo onde ele paga.** Cálculo, validação, value object e regra sem I/O ficam síncronos: não embrulhe em `Uni` o que não espera por nada. Se o operador deixa o código mais difícil de ler sem ganho, prefira a forma simples.
 - Não use `CompletionStage` nem `CompletableFuture` como tipo assíncrono do serviço: é um contorno para evitar o Mutiny. Biblioteca que só devolve `CompletionStage` é convertida no adaptador, com `Uni.createFrom().completionStage(...)`.
-- Serviço novo nasce do gerador: `pnpm nx g ./tools/serverless:service-java <nome>`.
+- Serviço novo nasce do gerador: `pnpm nx g ./tools/serverless:service-java <nome>`; o consumidor do stream, de `--type=dynamodb-stream --service=<serviço>`.
 - Código Java que dois ou mais serviços usam vai para uma lib em `packages/`, criada por `pnpm nx g ./tools/serverless:lib-java <nome>` e usada com `implementation project(':<lib>')` ([ADR 0034](../../../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)). O corpo de erro HTTP comum já está na lib `rest-errors`: o serviço escreve só o `ErrorMapper` do próprio erro de domínio, com `ErrorReplies.reply`.
 
 ## Pacotes
@@ -36,6 +37,7 @@ access/core  (dev.playground.access.core, Java puro)
   AccessError              erro de domínio, na raiz do núcleo
 access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
   adapters/in/rest/         recursos JAX-RS, corpos de requisição e resposta, tradução de erro
+  adapters/in/stream/       handler de lote do DynamoDB Streams e tradução do registro no caso de uso (na aplicação de gatilhos não HTTP)
   adapters/out/persistence/ adaptadores das portas de dados (DynamoDB e S3) e os itens da tabela
   adapters/out/rest/        adaptadores que consultam outro serviço por HTTP (REST Client do Quarkus)
   adapters/out/validation/  adaptadores de biblioteca de validação (o validador de JSON Schema)
@@ -45,7 +47,7 @@ access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
 - **Um caso de uso por classe, com um único método público `execute`** e nome de ação (`CreateRole`, e não `ManageRoles` com `create` e `update`). O caso de uso carrega, chama o domínio, persiste e devolve; a regra de negócio fica no `domain/model` (skill `skill-ddd`).
 - A dependência aponta para dentro: `adapters` e `config` conhecem o núcleo; `application` conhece `domain`; `domain` não conhece ninguém.
 - Não crie pasta fora desta lista nem nome de camada próprio. Caso que a lista não cobre é levado ao usuário, com as referências, antes de escrever.
-- O gerador `service-java` ainda não segue esta estrutura.
+- O tipo `http` do gerador `service-java` ainda não segue esta estrutura; o `dynamodb-stream` já nasce com `adapters/in/stream`.
 
 ## Gradle e Quarkus
 
@@ -63,6 +65,7 @@ access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
 ```bash
 ./gradlew resolveAndLockAll --write-locks
 ./gradlew -Pruntime=container :<serviço>:resolveAndLockAll --write-locks
+./gradlew --write-verification-metadata sha256 :<serviço>-<nome>:quarkusBuild   # se o serviço tem o consumidor do stream
 ./gradlew --write-verification-metadata sha256 classes testClasses spotlessCheck :<serviço>:quarkusBuild
 ./gradlew --write-verification-metadata sha256 -Pcoverage test :<serviço>:quarkusBuild -Pruntime=container
 ```
@@ -77,4 +80,4 @@ access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
 - JUnit 5 nos dois projetos; na aplicação, `@QuarkusTest` com REST Assured. `pnpm nx run-many -t test -p <serviço> <serviço>-core`.
 - A meta de cobertura (acima de 90% em linhas e ramos) é cobrada pelo `jacocoTestCoverageVerification` com `-Pcoverage`.
 - Nomes de teste em inglês, no padrão do `access` (`listsTheMembersOfAWorkspace`), um comportamento por teste.
-- Teste de integração contra o Floci (referência: `FlociConcurrencyTest` do `board`): `@QuarkusTest` com a tag JUnit `floci`, num arquivo próprio do `src/test`, e um `QuarkusTestProfile` que aponta o cliente da AWS para o Floci, com as credenciais fictícias, e tira os fakes `@Mock` da descoberta de beans (`quarkus.arc.exclude-types`). O `test` exclui a tag, e a task `flociTest` do projeto roda só ela, sem cache e com `-Pruntime=container`, porque no runtime `lambda` o servidor de teste atende um pedido por vez. Fica fora do CI ([ADR 0028](../../../../docs/adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)).
+- Teste de integração contra o Floci (referência: `FlociConcurrencyTest` do `board`): `@QuarkusTest` com a tag JUnit `floci`, num arquivo próprio do `src/test`, e um `QuarkusTestProfile` que aponta o cliente da AWS para o Floci, com as credenciais fictícias, e tira os fakes `@Mock` da descoberta de beans (`quarkus.arc.exclude-types`). O `test` exclui a tag, e a task `flociTest` do projeto roda só ela, sem cache e com `-Pruntime=container`, porque no runtime `lambda` o servidor de teste atende um pedido por vez. Fica fora do CI ([ADR 0028](../../../../docs/adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)). No consumidor do stream, que só tem o runtime da Lambda, o `flociTest` é um JUnit sem `@QuarkusTest` que lê o stream do Floci pelo SDK e chama o handler (referência: `FlociFollowChildrenTest` do `board-consumer`).

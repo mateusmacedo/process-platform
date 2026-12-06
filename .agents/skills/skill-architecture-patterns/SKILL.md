@@ -85,7 +85,7 @@ No Quarkus, a escolha é no build: `-Pruntime=lambda` (o padrão) liga a `quarku
 | Handler de lote | Lambda | Recebe o `SQSEvent`, chama o núcleo e devolve `batchItemFailures` |
 | Worker de long-polling | Container | Faz `ReceiveMessage` na fila e chama o **mesmo** caso de uso |
 
-O gerador `service-go --type=sqs` traz o handler de lote (`handleSQS`) e o caso de uso `ProcessMessage` no núcleo; o worker de long-polling no container é roadmap. Não há consumidor de fila em Java ainda. Teste os dois drivers.
+O gerador `service-go --type=sqs` traz o handler de lote (`handleSQS`) e o caso de uso `ProcessMessage` no núcleo; o worker de long-polling no container é roadmap. Não há consumidor de fila em Java ainda; o consumidor do DynamoDB Streams em Java é o `board-consumer` (`service-java --type=dynamodb-stream`), por ora só com o handler de lote da Lambda, sobre um caso de uso do núcleo. Teste os dois drivers quando houver dois.
 
 ## Composição e injeção de dependência
 
