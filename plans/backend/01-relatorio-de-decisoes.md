@@ -1404,6 +1404,90 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: inventário (os testes de tela passam ao cliente simulado na porta; os do documento saem com ele no 01.28); rule `testing-conventions` (não apagar teste do que existe).
 
+### 01.26: Quem é a pessoa logada, para excluir só o próprio comentário
+
+- **Opções**: 1) o BFF devolve `user.personId` em `GET /auth/session`, lido do `id` que o `GET /v1/me` do `access` já responde, e o painel o guarda opcional em `SessionUser`: ganha a fonte de verdade, o mesmo ID que o `board` grava como `authorId`; perde uma mudança pequena no BFF (cliente do `access`, `core.Authorization`, resposta da sessão, testes e README) dentro de um passo do painel. 2) casar o `email` da sessão com o dos membros do espaço: ganha ficar só no painel; perde a confiabilidade (e-mail vazio ou repetido vindo do provedor) e é código esperto. 3) mostrar "Excluir" em todo comentário e deixar o `403` recusar: ganha zero código; perde o pedido do passo ("remover só o próprio pelo `authorId`") e mostra um botão que falha.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `MeResponse.java` do `access` já devolve `id`; README do `board` ("Só quem escreveu remove o comentário (outra pessoa recebe `403`)", `authorId` é o ID interno); rule `services-bff` (o BFF cuida da sessão); o campo é opcional e aditivo, então o e2e e as sessões antigas seguem válidos.
+
+### 01.26: Como os detalhes do card leem à parte
+
+- **Opções**: 1) um contexto com as leituras da porta (`BoardReadingsProvider`, montado pelo layout só no quadro do serviço) e um hook por seção (`use-card-readings.ts`), que no modo do navegador devolve o que o próprio card traz: ganha os componentes de apresentação iguais nos dois modos e nenhum spec de tela do documento mudando; perde um ramo por hook até o 01.28. 2) um adaptador assíncrono de `BoardReadings` sobre o documento, usado nos dois modos: ganha um caminho só; perde a resposta síncrona do modo do navegador, e os specs de tela do documento passariam a esperar promessas (59 arquivos, medidos na parte 3). 3) passar as leituras por props desde a tela: ganha ser explícito; perde props atravessando seis níveis de componentes.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão da parte 3 (o modo do navegador segue até o 01.28 sem migrar os 59 specs); skill `skill-react-best-practices` (estado lido no hook, componente de apresentação); `AGENTS.md` do painel ("os dois modos precisam continuar funcionando").
+
+### 01.26: Releitura do que a tela lê à parte depois de um comando
+
+- **Opções**: 1) versões por leitura (`reading-versions.ts`), marcadas por uma porta que embrulha o `send` (`trackReadings`) quando a resposta é aceita: o histórico em toda intenção aceita, e comentários, anexos, relações e arquivo nas intenções de cada um; os hooks releem quando a versão muda: ganha os comandos da tela sem mudar de assinatura e o motor de processos também marcando; perde uma releitura do histórico por comando aceito do card aberto. 2) os comandos de comentário, anexo, relação e arquivo devolvem `Promise` e cada seção relê ao fim: ganha precisão; perde a mudança de assinatura também nos comandos do documento e nos testes deles. 3) reler tudo a cada mudança do `snapshot`: ganha simplicidade; perde dezenas de leituras por digitação, porque a prévia recria o card a cada publicação.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (o comentário não entra no histórico; o anexo e a relação entram); rule `performance` (evitar leitura desnecessária); a fila já junta as edições seguidas, então a releitura do histórico acontece uma vez por comando enviado.
+
+### 01.26: Arquivo do quadro no modo da API
+
+- **Opções**: 1) o `useBoard` do serviço lê `readings.archive` aos poucos (`useServiceReadings`, `useReadPages`) e põe o que leu em `board.archive`; a coluna, a janela, a contagem e `use-archive-view.ts` seguem lendo `board.archive`, e o modo do navegador segue com o arquivo do documento: ganha nenhum consumidor mudando de forma e nenhum adaptador novo; perde a contagem total, que o serviço não dá (a tela mostra "+" enquanto há mais). 2) um adaptador de `BoardReadings` sobre o documento, como o pedido sugeria, e os quatro consumidores lendo pela porta: ganha o mesmo caminho nos dois modos; perde a leitura síncrona do documento, com os specs de arquivo do documento esperando promessas, e um arquivo novo que sai no 01.28.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o objetivo do pedido ("o modo do navegador seguir igual até o 01.28") é atendido sem adaptador, porque o documento já é a fonte do arquivo no navegador; OpenAPI do `board` (`GET .../archive` paginado, sem total); restaurar continua por `restore-card`, e a releitura do arquivo vem da versão `archive`.
+
+### 01.26: Contagem do que vem aos poucos
+
+- **Opções**: 1) a contagem do que já foi lido, com "+" enquanto há página seguinte ("Arquivados (20+)", "Comentários (20+)"); os anexos usam o `attachmentCount` do card: ganha um número honesto sem rota nova; perde o total exato. 2) ler todas as páginas para contar: ganha o total; perde leituras que a pessoa não pediu. 3) esconder a contagem: perde a informação que a tela já mostrava.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: OpenAPI do `board` (as listas paginadas não trazem total; o card traz `attachmentCount` e `children`); rule `performance` (paginar e ler só o que usa).
+
+### 01.26: Junção das edições seguidas na fila
+
+- **Opções**: 1) no `send` do adaptador por comandos, a intenção `edit-card` se junta à última da fila quando é do mesmo card e essa última ainda não foi enviada (`intent-merge.ts`); o que a segunda traz vale, os campos se somam, a chave é a da que ficou na fila e as duas esperas terminam com o mesmo desfecho: ganha um `PATCH` por pausa de digitação e a nova tentativa repetindo o pedido já enviado igual, com a mesma chave; perde nada que a tela use. 2) esperar a digitação parar na tela (`setTimeout`): ganha menos intenções; perde a prévia na hora e reimplementa um agendador, que a rule global de reatividade pede para não fazer. 3) juntar também com a intenção já enviada: perde a garantia da `Idempotency-Key` (a mesma chave com outro corpo responde `409 idempotency_key_reused`).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0037 (a mesma chave repete o mesmo pedido); `board-service-test-kit.ts` (o recibo da mesma chave em outro corpo responde `409`); decisão "Chave da intenção e nova tentativa" da parte 1; os testes cobrem a junção e a edição já enviada.
+
+### 01.26: Campos do tipo no card
+
+- **Opções**: 1) uma seção "Campos de <tipo>" no card, com um campo por definição na forma do valor (caixa de marcação pelo `CheckField`, lista de opções, data, número ou texto), que grava sozinho ao sair do campo pelo comando novo `setCardFields` (intenção `edit-card` com `fields`) e marca o campo recusado com o motivo do `422 invalid_card_fields`; a troca de tipo leva os valores iniciais do tipo: ganha a edição dos valores pela tela e a recusa no lugar certo; perde nada no modo do navegador, onde o tipo não tem campos e o comando devolve vazio. 2) um formulário com "Salvar" para todos os campos: ganha um comando por formulário; perde o padrão do painel, em que cada campo do card grava sozinho. 3) só mostrar os valores: perde o pedido do passo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (valores pelo nome do campo, `422 invalid_card_fields` com cada campo em `fields`, `null` tira o valor); modelo `CardFieldDefinition` ("valor inicial que a tela mostra; o serviço não o grava sozinho"); `AGENTS.md` do painel (`CheckField` para caixa de marcação).
+
+### 01.26: Download do anexo na tela
+
+- **Opções**: 1) `saveFile` em `details/save-file.ts`: endereço do `Blob` (`URL.createObjectURL`), um link com `download` e o nome que o serviço deu, liberado 40 s depois: ganha zero dependência; perde poucas linhas próprias. 2) a biblioteca `file-saver`: ganha o tratamento de navegadores antigos; perde uma dependência nova para o que o navegador atual já faz e pede a apresentação de opções ao mantenedor.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `process-enforcement` (biblioteca padrão antes de pacote novo); o FileSaver.js, a referência, libera o endereço depois de 40 s, porque liberar na hora pode cancelar o download.
+
+### 01.26: Relações no modo da API
+
+- **Opções**: 1) o `ServiceBoardWorkspace` monta o `RelationsProvider` com um `RelatedBoards` do serviço (`createServiceRelatedBoards`): as opções são os cards de todas as colunas e páginas do outro quadro, e a outra ponta não é gravada pela tela, porque o serviço grava as duas numa transação; a lista vem de `readings.relations`, com o "(arquivado)" da outra ponta: ganha a seção de relações de volta no modo da API, com a mesma tela; perde a leitura de todas as páginas do outro quadro ao escolhê-lo. 2) uma busca por título no outro quadro (`listCards` com `query`): ganha menos leitura; perde a escolha por lista que a tela tem hoje e pede um componente novo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0038 (as duas pontas numa transação, com `boards:update` nos dois quadros); achado 7 do inventário (o custo de percorrer páginas é aceito na fase beta); o adaptador HTTP do documento (`createHttpRelatedBoards`) saiu, porque o BFF real responde `404` nas rotas antigas, e os testes dele saíram com ele.
+
+### 01.26: Progresso dos filhos no modo da API
+
+- **Opções**: 1) `countedProgress` em `model/completion.ts` e `boardProgress` em `model/card-lookups.ts`: o card que traz `children` usa a contagem do serviço, e o do documento segue com a contagem das colunas, tanto no painel de detalhes quanto no selo do card: ganha o número certo com as colunas paginadas; perde os netos, que o serviço não conta (o texto fala em filhos). 2) só nos detalhes: perde a mesma informação errada no selo do card.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: achado 5 do inventário ("com as colunas paginadas, a contagem de filhos concluídos precisa vir do backend"); contrato do `board` (`children` com `total` e `done` dos filhos diretos).
+
+### 01.26: Divisão de `service-board-commands.ts`
+
+- **Opções**: 1) por papel: `service-command-kit.ts` (como mandar), `service-board-configure.ts` (a janela de configuração), `service-card-commands.ts` (conteúdo do card), `service-catalog-commands.ts` (etiquetas e tipos), `service-tree-commands.ts` (pai, cópias, arquivo, bloqueios e relações) e `service-board-commands.ts` (colunas, lugar dos cards e a composição): ganha arquivos de 50 a 135 linhas, cada um com um assunto; perde imports a mais. 2) cortar o arquivo ao meio: perde a coesão, que a rule pede para não quebrar de forma mecânica.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `file-size-limits` (referência de ~300 linhas, dividir por papel); o arquivo nasceu com 365 linhas na parte 3.
+
+### 01.26: Leitura das execuções e das tarefas pelo `board`
+
+- **Opções**: 1) `createHttpBoardsSource` lê todas as páginas da lista de quadros do workspace e, de cada quadro, as colunas e os cards de todas as páginas, em turnos de até 4 quadros (`BOARD_READ_LIMIT`) com as colunas em sequência e um teto de 20 páginas por lista; a tradução para o formato que `collectRuns` e `boardTasksOf` já leem (`config.keyPrefix`, `config.people`, `processes`, `lanes[].cards[]` com `process` e `stepOf` dos campos de transição) fica em `board-service-content.ts`; a coluna que responde `404` (saiu depois da leitura do quadro) é pulada, e o quadro que falha vai para os não lidos: ganha a lista de execuções e a caixa de tarefas de volta no modo da API, sem rota nova; perde o custo de percorrer quadros e páginas. 2) uma rota de listagem dos campos de transição no `board`: ganha uma chamada só; perde o escopo da entrega (o achado 7 manda ler pelas rotas de listagem, sem rota nova). 3) ler só a primeira página de cada coluna: perde execuções sem aviso.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: achado 7 do inventário ("passam a ler pelas rotas de listagem do `board` (quadros e cartões), sem rota nova; o custo de percorrer quadros e páginas é aceito na fase beta"); rule `performance` (concorrência com limite); o teto repete o `MAX_LIST_PAGES` que o arquivo já tinha.
+
+### 01.26: Situação da execução de um card pelo `board`
+
+- **Opções**: 1) `loadRemoteRunView` lê o card (`viewCard`, que acha também o arquivado) e o quadro (`viewBoard`, pelo prefixo e pelos processos dos campos de transição) em paralelo; `404` do quadro é "quadro não encontrado", `404` do card ou o card de outro quadro é "card não encontrado": ganha duas chamadas no lugar do documento inteiro; perde nada que a tela use. 2) percorrer as colunas do quadro até achar o card: perde o card arquivado e lê páginas à toa.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (`GET {ws}/cards/{id}` devolve o cartão, inclusive o arquivado); rule `performance` (chamadas independentes em paralelo).
+
+### 01.26: Workspace e nomes nas leituras de processos
+
+- **Opções**: 1) os hooks de `processos` (`use-boards-reading.ts`, `use-remote-run.ts`) leem o workspace ativo da sessão e relêem ao trocá-lo; sem workspace, a tela mostra a falha "Escolha um espaço de trabalho para ver os quadros.", a mesma frase do quadro; `shared/process` recebe o workspace obrigatório; o nome do responsável vem dos membros do espaço pelo `access` e, se essa leitura falhar, a lista segue sem nomes; os testes de tela simulam o BFF com `fetch` falso para os membros: ganha `shared` sem conhecer a sessão e nenhum componente de `processos` mudando de forma; perde uma leitura do `access` por carga da lista. 2) `shared` aceitar o workspace opcional e decidir sozinho: perde a fronteira (o que é da tela fica na tela). 3) uma prop `people` atravessando `RunList`, `TaskInbox` e o hook: perde o escopo, mudando componentes fora do pedido.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `AGENTS.md` do painel (a dependência aponta para dentro; `quadro` e `processos` não se importam); rule `login-required` (o teste simula o BFF com `fetch` falso); o texto de erro passa por `boardErrorMessage`, como no quadro.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
