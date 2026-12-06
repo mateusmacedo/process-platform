@@ -1,3 +1,4 @@
+import type { ProblemField } from '@/shared/api/problem';
 import type { RunAction } from '@/shared/process/engine';
 
 import type {
@@ -8,6 +9,7 @@ import type {
   BoardRules,
   BoardStartBinding,
   CardAttachment,
+  CardFieldValue,
   CardRelation,
 } from './model/board';
 import type { CardPatch } from './model/cards';
@@ -133,6 +135,12 @@ export interface SetCardTypeChange {
   readonly typeId: string | undefined;
 }
 
+/** Valores dos campos do tipo do card, pelo nome do campo; `null` tira o valor. */
+export interface SetCardFieldsChange {
+  readonly cardId: string;
+  readonly fields: Readonly<Record<string, CardFieldValue | null>>;
+}
+
 export interface CreateCardTypeInput {
   readonly name: string;
   readonly color: BoardCardType['color'];
@@ -247,6 +255,10 @@ export interface BoardCommands {
   readonly removeLabel: (labelId: string) => void;
 
   readonly setCardType: (change: SetCardTypeChange) => void;
+  /** Devolve os campos recusados, com o motivo; vazio quando gravou ou quando a recusa foi outra, dita no aviso. */
+  readonly setCardFields: (
+    change: SetCardFieldsChange,
+  ) => Promise<readonly ProblemField[]>;
   /** Devolve o id do tipo criado, ou `undefined` quando o nome veio vazio ou repetido, ou foi recusado. */
   readonly createCardType: (
     input: CreateCardTypeInput,

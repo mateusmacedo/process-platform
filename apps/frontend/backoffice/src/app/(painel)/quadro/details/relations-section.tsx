@@ -5,8 +5,10 @@ import type { Announce } from '../board-notices';
 import type { Board, BoardCard, CardRelation } from '../model/board';
 import { cardKey } from '../model/card-key';
 import { relationText } from '../model/relations';
+import { ReadMore } from '../read-more';
 import type { RelationsScope } from '../relations-scope';
 import { RelationAddForm, type RelationChoice } from './relation-add-form';
+import { useCardRelations } from './use-card-readings';
 
 export interface RelationsSectionProps {
   readonly card: BoardCard;
@@ -27,8 +29,8 @@ function relationHref(relation: CardRelation): string {
 }
 
 /**
- * Relações do card com cards de outros quadros. Cada relação fica gravada nos dois cards: a ponta do outro quadro é
- * gravada primeiro e, só se der certo, a deste.
+ * Relações do card com cards de outros quadros. Cada relação fica gravada nos dois cards: no navegador, a ponta do
+ * outro quadro é gravada primeiro e, só se der certo, a deste; no serviço, as duas juntas, e a lista é lida à parte.
  */
 export function RelationsSection({
   card,
@@ -40,7 +42,7 @@ export function RelationsSection({
   const headingId = useId();
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const relations = card.relations ?? [];
+  const { relations, pages } = useCardRelations(card);
   const takenKeys = new Set(
     relations.map((relation) => `${relation.boardId}/${relation.cardId}`),
   );
@@ -120,6 +122,7 @@ export function RelationsSection({
                   <span className="text-body-secondary">
                     {' '}
                     · {relation.boardName}
+                    {relation.archived ? ' (arquivado)' : ''}
                   </span>
                 </a>
                 <CButton
@@ -137,11 +140,20 @@ export function RelationsSection({
             );
           })}
         </ul>
-      ) : (
+      ) : null}
+      {relations.length === 0 && pages?.phase.kind !== 'loading' ? (
         <p className="small text-body-secondary mb-2">
           Nenhuma relação com cards de outros quadros.
         </p>
-      )}
+      ) : null}
+      {pages ? (
+        <ReadMore
+          pages={pages}
+          loadingLabel="Carregando as relações…"
+          moreLabel="Carregar mais relações"
+          retryLabel="Ler as relações de novo"
+        />
+      ) : null}
       {refusal ? (
         <p role="alert" className="small text-danger mb-2">
           {refusal}

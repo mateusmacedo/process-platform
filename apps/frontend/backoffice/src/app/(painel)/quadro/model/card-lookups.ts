@@ -1,5 +1,9 @@
 import { allCards, type Board, type BoardLane } from './board';
-import { aggregateProgress, type ChildProgress } from './completion';
+import {
+  aggregateProgress,
+  type ChildProgress,
+  countedProgress,
+} from './completion';
 import { blockedCardIds } from './dependencies';
 import { childCounts } from './hierarchy';
 
@@ -23,6 +27,30 @@ export interface CardLookupsParams {
   readonly shown: readonly BoardLane[];
 }
 
+/** O progresso de cada card: o contado pelo serviço, quando ele contou, ou o das colunas na tela. */
+export function boardProgress(
+  board: Board,
+): ReadonlyMap<string, ChildProgress> {
+  const progress = new Map(
+    aggregateProgress({
+      lanes: board.lanes,
+      doneLaneId: board.config.doneLaneId,
+    }),
+  );
+  for (const card of allCards(board.lanes)) {
+    if (card.children === undefined) {
+      continue;
+    }
+    const counted = countedProgress(card.children);
+    if (counted === undefined) {
+      progress.delete(card.id);
+    } else {
+      progress.set(card.id, counted);
+    }
+  }
+  return progress;
+}
+
 export function cardLookups(params: CardLookupsParams): CardLookups {
   const { board, shown } = params;
 
@@ -39,10 +67,7 @@ export function cardLookups(params: CardLookupsParams): CardLookups {
   return {
     titles,
     childCounts: childCounts(board.lanes),
-    progress: aggregateProgress({
-      lanes: board.lanes,
-      doneLaneId: board.config.doneLaneId,
-    }),
+    progress: boardProgress(board),
     people,
     blocked: blockedCardIds(board),
   };

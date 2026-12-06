@@ -1,12 +1,19 @@
 'use client';
 
-import { createContext, type ReactNode, useContext, useState } from 'react';
-import { usePanelApi } from '@/shared/api/panel-api-context';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
+
 import type { WorkspaceBoard } from './model/workspace';
 import {
   createBrowserRelatedBoards,
-  createHttpRelatedBoards,
+  createServiceRelatedBoards,
   type RelatedBoards,
+  type ServiceRelatedBoardsParams,
 } from './store/related-boards';
 
 /** O quadro aberto, os outros quadros e onde a outra ponta de cada relação é lida e gravada. */
@@ -25,13 +32,22 @@ export function useRelationsScope(): RelationsScope | null {
   return useContext(RelationsContext);
 }
 
-/** Os outros quadros na API do painel, quando ela está ligada, ou no navegador; a escolha é feita ao montar. */
+/** Os outros quadros guardados no navegador, com a API do painel desligada. */
 export function useRelatedBoards(): RelatedBoards {
-  const api = usePanelApi();
-  const [related] = useState<RelatedBoards>(() =>
-    api ? createHttpRelatedBoards(api.boards) : createBrowserRelatedBoards(),
-  );
+  const [related] = useState<RelatedBoards>(createBrowserRelatedBoards);
   return related;
+}
+
+/** Os outros quadros do workspace no serviço `board`; trocar de workspace troca a leitura. */
+export function useServiceRelatedBoards(
+  params: ServiceRelatedBoardsParams,
+): RelatedBoards {
+  const { api, workspaceId } = params;
+  const { board, cards } = api;
+  return useMemo(
+    () => createServiceRelatedBoards({ api: { board, cards }, workspaceId }),
+    [board, cards, workspaceId],
+  );
 }
 
 export interface RelationsProviderProps {

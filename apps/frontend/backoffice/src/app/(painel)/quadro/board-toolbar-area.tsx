@@ -50,6 +50,7 @@ export function BoardToolbarArea({
       view={{ view: screen.view, onChange: screen.setView }}
       hiddenLanes={hiddenLanesProps({ board, commands, focus })}
       archivedCount={board.archive.length}
+      archivedMore={screen.archivePages?.hasMore}
       onOpenArchive={() => listDialogs.show('archive')}
       onOpenSettings={
         hasSettings ? () => listDialogs.show('settings') : undefined

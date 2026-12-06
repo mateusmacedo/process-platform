@@ -3,6 +3,8 @@ import { type SubmitEvent, useId, useState } from 'react';
 import type { BoardCommands } from '../board-commands';
 import type { BoardCard } from '../model/board';
 import { MAX_COMMENT_LENGTH } from '../model/comments';
+import { ReadMore } from '../read-more';
+import { useCardComments } from './use-card-readings';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -14,7 +16,10 @@ export interface CommentsSectionProps {
   readonly commands: Pick<BoardCommands, 'addComment' | 'removeComment'>;
 }
 
-/** Comentários do card, do mais antigo para o mais recente, e o campo para comentar. */
+/**
+ * Comentários do card, do mais antigo para o mais recente, e o campo para comentar. No quadro do serviço, os
+ * comentários chegam aos poucos, com o nome de quem escreveu, e só quem escreveu vê "Excluir".
+ */
 export function CommentsSection({
   card,
   commands,
@@ -22,7 +27,8 @@ export function CommentsSection({
   const headingId = useId();
   const inputId = useId();
   const [draft, setDraft] = useState('');
-  const comments = card.comments ?? [];
+  const { comments, canRemove, pages } = useCardComments(card);
+  const more = pages?.hasMore === true ? '+' : '';
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,7 +41,8 @@ export function CommentsSection({
   return (
     <section aria-labelledby={headingId}>
       <h3 id={headingId} className="h6">
-        Comentários ({comments.length})
+        Comentários ({comments.length}
+        {more})
       </h3>
       {comments.length > 0 ? (
         <ul className="list-unstyled d-grid gap-2 mb-2">
@@ -46,27 +53,37 @@ export function CommentsSection({
                 <span className="small text-body-secondary">
                   {moment.format(new Date(comment.at))}
                 </span>
-                <CButton
-                  type="button"
-                  color="danger"
-                  variant="ghost"
-                  size="sm"
-                  className="ms-auto py-0"
-                  aria-label={`Excluir o comentário de ${comment.author}`}
-                  onClick={() =>
-                    commands.removeComment({
-                      cardId: card.id,
-                      commentId: comment.id,
-                    })
-                  }
-                >
-                  Excluir
-                </CButton>
+                {canRemove(comment) ? (
+                  <CButton
+                    type="button"
+                    color="danger"
+                    variant="ghost"
+                    size="sm"
+                    className="ms-auto py-0"
+                    aria-label={`Excluir o comentário de ${comment.author}`}
+                    onClick={() =>
+                      commands.removeComment({
+                        cardId: card.id,
+                        commentId: comment.id,
+                      })
+                    }
+                  >
+                    Excluir
+                  </CButton>
+                ) : null}
               </div>
               <p className="mb-0 kanban-comment__text">{comment.text}</p>
             </li>
           ))}
         </ul>
+      ) : null}
+      {pages ? (
+        <ReadMore
+          pages={pages}
+          loadingLabel="Carregando os comentários…"
+          moreLabel="Carregar mais comentários"
+          retryLabel="Ler os comentários de novo"
+        />
       ) : null}
       <form onSubmit={submit} className="d-grid gap-2">
         <CFormTextarea

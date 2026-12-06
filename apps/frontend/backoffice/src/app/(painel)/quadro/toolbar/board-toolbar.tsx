@@ -18,6 +18,8 @@ export interface BoardToolbarProps {
   readonly view: ViewSwitchProps;
   readonly hiddenLanes: HiddenLanesProps;
   readonly archivedCount: number;
+  /** O arquivo tem mais do que já foi lido: a contagem ganha um "+". */
+  readonly archivedMore?: boolean;
   readonly onOpenArchive: () => void;
   /** Sem ela, o quadro não tem configuração na tela. */
   readonly onOpenSettings?: () => void;
@@ -33,6 +35,7 @@ export function BoardToolbar({
   view,
   hiddenLanes,
   archivedCount,
+  archivedMore = false,
   onOpenArchive,
   onOpenSettings,
 }: Readonly<BoardToolbarProps>) {
@@ -55,7 +58,8 @@ export function BoardToolbar({
             onClick={onOpenArchive}
           >
             <CIcon icon={cilInbox} aria-hidden="true" className="me-1" />
-            Arquivados ({archivedCount})
+            Arquivados ({archivedCount}
+            {archivedMore ? '+' : ''})
           </CButton>
           {onOpenSettings ? (
             <CButton

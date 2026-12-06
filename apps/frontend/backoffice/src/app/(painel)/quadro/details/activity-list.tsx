@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
-import { activityText } from '../model/activity-text';
-import type { CardActivity } from '../model/board';
+import { ReadMore, type ReadMoreState } from '../read-more';
+import type { ActivityLineView } from './use-card-readings';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -14,33 +14,47 @@ function formatMoment(at: string): string {
 }
 
 export interface ActivityListProps {
-  readonly activity: readonly CardActivity[];
+  /** Do mais recente ao mais antigo. */
+  readonly lines: readonly ActivityLineView[];
+  /** Só no quadro do serviço, que lê o histórico aos poucos. */
+  readonly pages?: ReadMoreState;
 }
 
-/** Histórico do card, do mais recente para o mais antigo. */
-export function ActivityList({ activity }: Readonly<ActivityListProps>) {
+/** Histórico do card, do mais recente para o mais antigo, com quem agiu quando o serviço diz. */
+export function ActivityList({ lines, pages }: Readonly<ActivityListProps>) {
   const id = useId();
-  const recentFirst = [...activity].reverse();
+  const empty = lines.length === 0 && pages?.phase.kind !== 'loading';
   return (
     <section aria-labelledby={id}>
       <h3 id={id} className="h6">
         Histórico
       </h3>
-      {recentFirst.length > 0 ? (
-        <ol className="list-unstyled d-grid gap-2 mb-0 small">
-          {recentFirst.map((entry, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: o registro não tem identidade própria e a lista só cresce no topo
-            <li key={`${entry.at}-${index}`}>
-              <span>{activityText(entry)}</span>{' '}
-              <time dateTime={entry.at} className="text-body-secondary">
-                {formatMoment(entry.at)}
+      {lines.length > 0 ? (
+        <ol className="list-unstyled d-grid gap-2 mb-2 small">
+          {lines.map((line) => (
+            <li key={line.id}>
+              <span>{line.text}</span>{' '}
+              {line.actor ? (
+                <span className="text-body-secondary">por {line.actor}, </span>
+              ) : null}
+              <time dateTime={line.at} className="text-body-secondary">
+                {formatMoment(line.at)}
               </time>
             </li>
           ))}
         </ol>
-      ) : (
-        <p className="small text-body-secondary mb-0">Nenhum registro ainda.</p>
-      )}
+      ) : null}
+      {empty ? (
+        <p className="small text-body-secondary mb-2">Nenhum registro ainda.</p>
+      ) : null}
+      {pages ? (
+        <ReadMore
+          pages={pages}
+          loadingLabel="Carregando o histórico…"
+          moreLabel="Carregar registros mais antigos"
+          retryLabel="Ler o histórico de novo"
+        />
+      ) : null}
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { type RefObject, useId, useRef } from 'react';
 import { useIsClient } from '@/shared/hooks/use-is-client';
 import type { BoardCommands } from './board-commands';
 import { type LockWarning, lockWarning } from './lock-warning';
-import type { Board, BoardLane } from './model/board';
+import type { ArchiveEntry, Board, BoardLane } from './model/board';
 import { cardKey } from './model/card-key';
 import { cardTypesOf } from './model/card-types';
 import { todayIso } from './model/due';
@@ -19,6 +19,7 @@ import { type BoardWindows, useBoardWindows } from './use-board-windows';
 import { useCardUrl } from './use-card-url';
 import { type CollapsedLanes, useCollapsedLanes } from './use-collapsed-lanes';
 import { type ListSortState, useListSort } from './use-list-sort';
+import type { PagedReading } from './use-read-pages';
 
 /** Tudo o que a tela do quadro tem: o quadro, os comandos e o estado de cada parte da tela. */
 export interface BoardScreen {
@@ -30,6 +31,8 @@ export interface BoardScreen {
   readonly storage: BoardStorage;
   /** Só no quadro do serviço `board`: lê a página seguinte dos cards da coluna, ou de novo a primeira, depois da falha. */
   readonly loadMore?: (laneId: string) => void;
+  /** Só no quadro do serviço `board`: o arquivo, lido aos poucos. */
+  readonly archivePages?: PagedReading<ArchiveEntry>;
   readonly feedback: BoardFeedback;
   readonly focus: BoardFocus;
   readonly filter: BoardFilter;
@@ -122,6 +125,7 @@ export function useBoardScreen(params: UseBoardScreenParams): BoardScreen {
     commands,
     storage,
     loadMore: state.loadMore,
+    archivePages: state.archivePages,
     feedback,
     focus,
     filter,

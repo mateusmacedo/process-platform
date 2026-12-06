@@ -5,28 +5,25 @@ import type { BoardCommands } from '../board-commands';
 import type { Announce } from '../board-notices';
 import type { Board, CardLocation } from '../model/board';
 import { cardKey } from '../model/card-key';
-import { cardTypesOf } from '../model/card-types';
-import { aggregateProgress } from '../model/completion';
+import { boardProgress } from '../model/card-lookups';
 import { ancestorsOf } from '../model/hierarchy';
 import { useRelationsScope } from '../relations-scope';
 import { ActivityList } from './activity-list';
-import { AssigneeField } from './assignee-field';
 import { AttachmentsSection } from './attachments-section';
 import { CardActionButtons } from './card-action-buttons';
+import { CardDataFields } from './card-data-fields';
 import { CardHeader } from './card-header';
-import { CardTypeField } from './card-type-field';
 import { ChecklistSection } from './checklist-section';
 import { ChildrenSection } from './children-section';
 import { CommentsSection } from './comments-section';
 import { DelegatedStepSection } from './delegated-step-section';
 import { DependenciesSection } from './dependencies-section';
-import { DueField } from './due-field';
 import { duplicateTreeAction } from './duplicate-tree';
-import { LabelsField } from './labels-field';
 import { PlacementFields } from './placement-fields';
 import { ProcessSection } from './process-section';
 import { RelationsSection } from './relations-section';
 import { TitleField } from './title-field';
+import { useCardActivity } from './use-card-readings';
 
 /** Ações do card que passam pelo quadro (confirmação, foco, anúncio). */
 export interface CardDetailsActions {
@@ -63,10 +60,8 @@ export function CardDetails({
   const cardId = card.id;
   const ancestors = ancestorsOf({ lanes, cardId });
   const pathFromRoot = [...ancestors].reverse();
-  const progress = aggregateProgress({
-    lanes,
-    doneLaneId: board.config.doneLaneId,
-  }).get(cardId);
+  const progress = boardProgress(board).get(cardId);
+  const activity = useCardActivity(card);
   const duplicateTree = duplicateTreeAction({
     card,
     lanes,
@@ -97,18 +92,7 @@ export function CardDetails({
           })
         }
       />
-      <CardTypeField
-        card={card}
-        types={cardTypesOf(board)}
-        commands={commands}
-      />
-      <LabelsField card={card} labels={board.labels} commands={commands} />
-      <AssigneeField
-        card={card}
-        people={board.config.people ?? []}
-        commands={commands}
-      />
-      <DueField card={card} commands={commands} />
+      <CardDataFields card={card} board={board} commands={commands} />
       <ChecklistSection
         card={card}
         commands={commands}
@@ -156,7 +140,7 @@ export function CardDetails({
       ) : null}
       <AttachmentsSection card={card} commands={commands} />
       <CommentsSection card={card} commands={commands} />
-      <ActivityList activity={card.activity ?? []} />
+      <ActivityList lines={activity.lines} pages={activity.pages} />
       <CardActionButtons
         cardId={cardId}
         onDuplicate={actions.onDuplicate}

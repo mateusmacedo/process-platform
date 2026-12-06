@@ -1,19 +1,15 @@
-import type { BoardRuleName } from '@/shared/api/board-contract';
-import type { BoardCommands, ConfigureSettings } from './board-commands';
-import {
-  type Board,
-  type BoardCard,
-  type BoardRules,
-  findCard,
-} from './model/board';
-import { isValidKeyPrefix, normalizeKeyPrefix } from './model/config';
+import type { BoardCommands } from './board-commands';
+import type { Board } from './model/board';
 import { visibleLanes } from './model/lane-state';
+import { serviceConfigure } from './service-board-configure';
+import { serviceCardCommands } from './service-card-commands';
+import { serviceCatalogCommands } from './service-catalog-commands';
+import { createCommandKit } from './service-command-kit';
 import {
   type IntentSender,
-  sendIntent,
   serviceProcessCommands,
 } from './service-process-commands';
-import type { BoardIntent } from './store/board-intents';
+import { serviceTreeCommands } from './service-tree-commands';
 import type { BoardCommandStore } from './store/board-store';
 import { moveIntentOf } from './store/lanes-move';
 import { transitionRefusal } from './store/transition-intents';
@@ -28,149 +24,26 @@ export interface ServiceBoardCommandsParams {
   readonly setArchiveLaneHidden: (hidden: boolean) => void;
 }
 
-const RULE_NAMES: readonly BoardRuleName[] = [
-  'parentWaitsChildren',
-  'parentFollowsChildren',
-  'doneWaitsProcess',
-  'processEndMovesCard',
-  'doneWaitsBlockers',
-  'childInherits',
-];
-
-interface ConfigurePart {
-  /** Nome da parte, para dizer qual não foi salva. */
-  readonly part: string;
-  readonly intent: BoardIntent;
-}
-
-/** A configuração pedida na janela, sobre o quadro como está na tela. */
-export interface ConfigureRequest {
-  readonly board: Board;
-  readonly settings: ConfigureSettings;
-}
-
-function prefixPart({ board, settings }: ConfigureRequest): ConfigurePart[] {
-  if (settings.keyPrefix === undefined) {
-    return [];
-  }
-  const codePrefix = normalizeKeyPrefix(settings.keyPrefix);
-  if (!isValidKeyPrefix(codePrefix) || codePrefix === board.config.keyPrefix) {
-    return [];
-  }
-  return [
-    {
-      part: 'o prefixo do código',
-      intent: { kind: 'code-prefix', codePrefix },
-    },
-  ];
-}
-
-function donePart({ board, settings }: ConfigureRequest): ConfigurePart[] {
-  const { doneLaneId } = settings;
-  if (
-    doneLaneId === undefined ||
-    (doneLaneId ?? undefined) === board.config.doneLaneId
-  ) {
-    return [];
-  }
-  return [
-    {
-      part: 'a coluna de conclusão',
-      intent: { kind: 'done-column', columnId: doneLaneId },
-    },
-  ];
-}
-
-function ruleParts({ board, settings }: ConfigureRequest): ConfigurePart[] {
-  const { rules } = settings;
-  if (rules === undefined) {
-    return [];
-  }
-  const current: BoardRules = board.config.rules ?? {};
-  const parts: ConfigurePart[] = [];
-  for (const rule of RULE_NAMES) {
-    const enabled = rules[rule] === true;
-    if (enabled !== (current[rule] === true)) {
-      parts.push({
-        part: 'uma regra do quadro',
-        intent: { kind: 'rule', rule, enabled },
-      });
-    }
-  }
-  return parts;
-}
-
-function bindingsPart({ board, settings }: ConfigureRequest): ConfigurePart[] {
-  const { startBindings } = settings;
-  if (
-    startBindings === undefined ||
-    startBindings === board.config.startBindings
-  ) {
-    return [];
-  }
-  return [
-    {
-      part: 'os inícios automáticos de processo',
-      intent: {
-        kind: 'legacy-bindings',
-        startBindings,
-        processes: board.processes ?? [],
-      },
-    },
-  ];
-}
-
-/** Um comando por parte da configuração que mudou, na ordem da janela. */
-export function configureParts(request: ConfigureRequest): ConfigurePart[] {
-  return [
-    ...prefixPart(request),
-    ...donePart(request),
-    ...ruleParts(request),
-    ...bindingsPart(request),
-  ];
-}
-
-interface CardLookup {
-  readonly board: Board;
-  readonly cardId: string;
-}
-
-function cardOf({ board, cardId }: CardLookup): BoardCard | undefined {
-  return findCard({ lanes: board.lanes, cardId })?.card;
-}
-
 /**
  * Os comandos da tela sobre o quadro que vive no serviço `board`: cada pedido vira uma intenção, enviada na ordem em
- * que foi feita. O que cria espera o id do serviço; a recusa chega pelo aviso do quadro.
+ * que foi feita. O que cria espera o id do serviço; a recusa chega pelo aviso do quadro. Aqui ficam as colunas e o
+ * lugar dos cards; o conteúdo, o catálogo, a hierarquia e o processo, nos módulos de cada papel.
  */
 export function serviceBoardCommands(
   params: ServiceBoardCommandsParams,
 ): BoardCommands {
   const { store, board, refuse } = params;
   const sender: IntentSender = { store, refuse };
-
-  function fire(intent: BoardIntent) {
-    void sendIntent(sender, intent);
-  }
-
-  async function create(intent: BoardIntent): Promise<string | undefined> {
-    const outcome = await sendIntent(sender, intent);
-    return outcome.kind === 'done' ? outcome.createdId : undefined;
-  }
-
+  const kit = createCommandKit({ board, sender });
+  const { fire, create } = kit;
   const process = serviceProcessCommands({ sender, board });
 
   return {
     ...process.commands,
-    configure: (settings) => {
-      for (const { part, intent } of configureParts({ board, settings })) {
-        void store.send(intent).then((outcome) => {
-          if (outcome.kind === 'refused') {
-            refuse(`Não foi possível salvar ${part}: ${outcome.message}`);
-          }
-        });
-      }
-    },
+    ...serviceCardCommands(kit),
+    ...serviceCatalogCommands(kit),
+    ...serviceTreeCommands(kit),
+    configure: serviceConfigure({ store, board, refuse }),
     setLanes: (change) => {
       const after = { ...board, lanes: change.lanes };
       const refusal = transitionRefusal({ before: board, after });
@@ -255,111 +128,5 @@ export function serviceBoardCommands(
     moveCardToLane: ({ cardId, laneId }) => {
       fire({ kind: 'move-card', cardId, columnId: laneId });
     },
-    setParent: ({ cardId, parentId }) =>
-      fire({ kind: 'parent', cardId, parentId: parentId ?? null }),
-    duplicateCard: (cardId) => create({ kind: 'copy-card', cardId }),
-
-    setAssignee: ({ cardId, assigneeId }) =>
-      fire({ kind: 'assignee', cardId, personId: assigneeId ?? null }),
-    setDueDate: ({ cardId, dueDate }) =>
-      fire({ kind: 'due', cardId, date: dueDate ?? null }),
-    setDueDone: ({ cardId, done }) => fire({ kind: 'due-done', cardId, done }),
-    addChecklistItem: ({ cardId, text }) =>
-      fire({ kind: 'add-checklist-item', cardId, text }),
-    toggleChecklistItem: ({ cardId, itemId }) => {
-      const item = cardOf({ board, cardId })?.checklist?.find(
-        (entry) => entry.id === itemId,
-      );
-      fire({ kind: 'check-item', cardId, itemId, done: item?.done !== true });
-    },
-    removeChecklistItem: ({ cardId, itemId }) =>
-      fire({ kind: 'remove-checklist-item', cardId, itemId }),
-    addComment: ({ cardId, text }) =>
-      fire({ kind: 'add-comment', cardId, text }),
-    removeComment: ({ cardId, commentId }) =>
-      fire({ kind: 'remove-comment', cardId, commentId }),
-    addAttachment: ({ cardId, attachment }) =>
-      fire({
-        kind: 'add-attachment',
-        cardId,
-        name: attachment.name,
-        url: attachment.url,
-      }),
-    removeAttachment: ({ cardId, attachmentId }) =>
-      fire({ kind: 'remove-attachment', cardId, attachmentId }),
-
-    toggleLabel: ({ cardId, labelId }) => {
-      const on =
-        cardOf({ board, cardId })?.labelIds?.includes(labelId) !== true;
-      fire({ kind: 'card-label', cardId, labelId, on });
-    },
-    createLabel: async ({ name, color, cardId }) => {
-      if (!name.trim()) {
-        return undefined;
-      }
-      const labelId = await create({ kind: 'add-label', name, color });
-      if (labelId !== undefined && cardId !== undefined) {
-        fire({ kind: 'card-label', cardId, labelId, on: true });
-      }
-      return labelId;
-    },
-    updateLabel: ({ labelId, patch }) =>
-      fire({
-        kind: 'edit-label',
-        labelId,
-        name: patch.name,
-        color: patch.color,
-      }),
-    removeLabel: (labelId) => fire({ kind: 'remove-label', labelId }),
-
-    setCardType: ({ cardId, typeId }) =>
-      fire({ kind: 'set-card-type', cardId, typeId: typeId ?? null }),
-    createCardType: ({ name, color }) => {
-      if (!name.trim()) {
-        return Promise.resolve(undefined);
-      }
-      return create({ kind: 'add-card-type', name, color });
-    },
-    updateCardType: ({ typeId, patch }) =>
-      fire({
-        kind: 'edit-card-type',
-        typeId,
-        name: patch.name,
-        color: patch.color,
-      }),
-    removeCardType: (typeId) => fire({ kind: 'remove-card-type', typeId }),
-
-    archiveCard: (cardId) => fire({ kind: 'archive-card', cardId }),
-    restoreArchived: (entryId) =>
-      fire({ kind: 'restore-card', cardId: entryId }),
-
-    addBlocker: async ({ cardId, blockerId }) => {
-      const outcome = await store.send({
-        kind: 'blocker',
-        cardId,
-        blockerId,
-        on: true,
-      });
-      return outcome.kind === 'refused' ? outcome.message : undefined;
-    },
-    removeBlocker: ({ cardId, blockerId }) =>
-      fire({ kind: 'blocker', cardId, blockerId, on: false }),
-    addRelation: ({ cardId, relation }) =>
-      fire({
-        kind: 'relation',
-        cardId,
-        relatedCardId: relation.cardId,
-        on: true,
-      }),
-    removeRelation: ({ cardId, target }) =>
-      fire({
-        kind: 'relation',
-        cardId,
-        relatedCardId: target.cardId,
-        on: false,
-      }),
-    convertChecklistItem: ({ cardId, itemId }) =>
-      create({ kind: 'convert-checklist-item', cardId, itemId }),
-    duplicateCardTree: (cardId) => create({ kind: 'copy-card', cardId }),
   };
 }

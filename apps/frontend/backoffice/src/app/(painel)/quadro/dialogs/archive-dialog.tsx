@@ -10,6 +10,7 @@ import { useId } from 'react';
 
 import type { ArchiveEntry } from '../model/board';
 import { cardKey } from '../model/card-key';
+import { ReadMore, type ReadMoreState } from '../read-more';
 import { OnClosed } from './on-closed';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
@@ -91,6 +92,8 @@ export interface ArchiveDialogProps {
   /** Abre o card arquivado só para leitura. */
   readonly onView?: (entryId: string) => void;
   readonly onRestore: (entryId: string) => void;
+  /** Só no quadro do serviço `board`, que lê o arquivo aos poucos. */
+  readonly pages?: ReadMoreState;
   readonly onClose: () => void;
   /** A janela terminou de fechar. */
   readonly onClosed: () => void;
@@ -103,6 +106,7 @@ export function ArchiveDialog({
   keyPrefix,
   onView,
   onRestore,
+  pages,
   onClose,
   onClosed,
 }: Readonly<ArchiveDialogProps>) {
@@ -138,6 +142,16 @@ export function ArchiveDialog({
             ))}
           </ul>
         )}
+        {pages ? (
+          <div className="mt-2">
+            <ReadMore
+              pages={pages}
+              loadingLabel="Carregando os cards arquivados…"
+              moreLabel="Carregar mais arquivados"
+              retryLabel="Ler os arquivados de novo"
+            />
+          </div>
+        ) : null}
         <OnClosed
           onClosed={() => {
             if (!visible) {

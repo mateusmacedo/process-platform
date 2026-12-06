@@ -3,6 +3,7 @@
 import { BoardLoadState } from './board-load-state';
 import { BoardNotices } from './board-notices';
 import { BoardOverlays } from './board-overlays';
+import { BoardReadingsProvider } from './board-readings-context';
 import { BoardToolbarArea } from './board-toolbar-area';
 import { BoardViews } from './board-views';
 import type { BoardSettings } from './dialogs/board-settings-dialog';
@@ -66,8 +67,10 @@ export function KanbanBoardLayout({
       />
       <BoardToolbarArea screen={screen} hasSettings={settings !== undefined} />
       <ProcessBoardProvider board={screen.board} flush={storage.flush}>
-        <BoardViews screen={screen} />
-        <BoardOverlays screen={screen} settings={settings} author={author} />
+        <BoardReadingsProvider scope={state.readings ?? null}>
+          <BoardViews screen={screen} />
+          <BoardOverlays screen={screen} settings={settings} author={author} />
+        </BoardReadingsProvider>
       </ProcessBoardProvider>
       <div
         className="visually-hidden"

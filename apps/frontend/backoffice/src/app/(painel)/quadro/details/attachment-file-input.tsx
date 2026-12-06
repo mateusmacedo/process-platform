@@ -1,6 +1,8 @@
 import { CFormInput } from '@coreui/react';
 import { type ChangeEvent, useId, useState } from 'react';
 
+import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
+
 import { formatBytes, MAX_ATTACHMENT_BYTES } from '../model/attachments';
 
 /** Arquivo a anexar, já lido como `data:` URL. */
@@ -13,6 +15,22 @@ export interface FileAttachment {
 
 export interface AttachmentFileInputProps {
   readonly onAdd: (file: FileAttachment) => void;
+  /** O arquivo vai para o serviço `board`, e não fica no navegador junto com o quadro. */
+  readonly inService?: boolean;
+}
+
+interface LimitTextParams {
+  readonly file: File;
+  readonly limit: string;
+  readonly inService: boolean;
+}
+
+/** A recusa do arquivo grande: no serviço, o mesmo texto do `413`; no navegador, com o tamanho e a saída. */
+function tooLargeText({ file, limit, inService }: LimitTextParams): string {
+  if (inService) {
+    return BOARD_ERROR_MESSAGES.attachment_too_large;
+  }
+  return `O arquivo ${file.name} tem ${formatBytes(file.size)}; o limite é ${limit}. Anexe um link para ele.`;
 }
 
 /** Lê o arquivo como `data:` URL. */
@@ -36,6 +54,7 @@ function readAsDataUrl(file: File): Promise<string> {
 /** Campo para anexar um arquivo pequeno ao card; o arquivo acima do limite é recusado com a explicação. */
 export function AttachmentFileInput({
   onAdd,
+  inService = false,
 }: Readonly<AttachmentFileInputProps>) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
@@ -43,9 +62,7 @@ export function AttachmentFileInput({
 
   async function attach(file: File) {
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      setError(
-        `O arquivo ${file.name} tem ${formatBytes(file.size)}; o limite é ${limit}. Anexe um link para ele.`,
-      );
+      setError(tooLargeText({ file, limit, inService }));
       return;
     }
     try {
@@ -74,7 +91,11 @@ export function AttachmentFileInput({
         type="file"
         size="sm"
         label="Anexar arquivo"
-        text={`Até ${limit}; o arquivo fica guardado no navegador, junto com o quadro.`}
+        text={
+          inService
+            ? `Até ${limit}.`
+            : `Até ${limit}; o arquivo fica guardado no navegador, junto com o quadro.`
+        }
         onChange={onChange}
       />
       {error ? (

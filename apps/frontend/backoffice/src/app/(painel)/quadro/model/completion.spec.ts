@@ -2,6 +2,7 @@ import type { BoardLane } from './board';
 import {
   aggregateProgress,
   childProgress,
+  countedProgress,
   descendantProgress,
   progressNoun,
   progressText,
@@ -84,5 +85,19 @@ describe('progressText e progressNoun', () => {
     const progress = { done: 2, total: 3, nested: true };
     expect(progressText(progress)).toBe('2 de 3 descendentes concluídos');
     expect(progressNoun(progress)).toBe('descendentes');
+  });
+});
+
+describe('countedProgress', () => {
+  it('usa os filhos diretos contados pelo serviço', () => {
+    expect(countedProgress({ total: 3, done: 1 })).toEqual({
+      done: 1,
+      total: 3,
+    });
+  });
+
+  it('não tem progresso sem a contagem ou sem filhos', () => {
+    expect(countedProgress(undefined)).toBeUndefined();
+    expect(countedProgress({ total: 0, done: 0 })).toBeUndefined();
   });
 });

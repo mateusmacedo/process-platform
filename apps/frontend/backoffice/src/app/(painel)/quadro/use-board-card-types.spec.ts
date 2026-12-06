@@ -88,4 +88,15 @@ describe('useDocumentBoard e os tipos de card', () => {
 
     expect(hook.result.current.board.config.cardTypes).toBeUndefined();
   });
+
+  it('não tem campos do tipo para gravar no quadro guardado como documento', async () => {
+    const hook = renderBoard();
+
+    const refused = await hook.result.current.commands.setCardFields({
+      cardId: 'a',
+      fields: { nota: 'NF-1' },
+    });
+
+    expect(refused).toEqual([]);
+  });
 });

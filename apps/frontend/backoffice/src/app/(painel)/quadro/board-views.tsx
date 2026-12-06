@@ -165,6 +165,7 @@ function LanesView({ screen, renderCard }: Readonly<LanesViewProps>) {
   const archiveLane = board.config.archiveLaneHidden ? null : (
     <ArchiveLane
       archive={board.archive}
+      pages={screen.archivePages}
       keyPrefix={board.config.keyPrefix}
       dropActive={moves.archiveDrop.active}
       onDragOver={moves.archiveDrop.onDragOver}

@@ -5,9 +5,12 @@ import { type DragEvent, useId } from 'react';
 import type { ArchivedView } from './dialogs/archived-card-dialog';
 import type { ArchiveEntry } from './model/board';
 import { cardKey } from './model/card-key';
+import { ReadMore, type ReadMoreState } from './read-more';
 
 export interface ArchiveLaneProps {
   readonly archive: readonly ArchiveEntry[];
+  /** Só no quadro do serviço `board`, que lê o arquivo aos poucos. */
+  readonly pages?: ReadMoreState;
   readonly keyPrefix: string;
   /** Um card arrastado está sobre a coluna e será arquivado ao soltar. */
   readonly dropActive: boolean;
@@ -24,6 +27,7 @@ export interface ArchiveLaneProps {
  */
 export function ArchiveLane({
   archive,
+  pages,
   keyPrefix,
   dropActive,
   onDragOver,
@@ -53,6 +57,7 @@ export function ArchiveLane({
         </h2>
         <span className="badge text-bg-secondary">
           {archive.length}
+          {pages?.hasMore === true ? '+' : ''}
           <span className="visually-hidden">
             {archive.length === 1 ? ' arquivamento' : ' arquivamentos'}
           </span>
@@ -108,6 +113,14 @@ export function ArchiveLane({
             })}
           </ul>
         )}
+        {pages ? (
+          <ReadMore
+            pages={pages}
+            loadingLabel="Carregando os arquivados…"
+            moreLabel="Carregar mais arquivados"
+            retryLabel="Ler os arquivados de novo"
+          />
+        ) : null}
       </div>
     </section>
   );

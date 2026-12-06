@@ -1,8 +1,9 @@
-import type { BoardsApi } from '@/shared/api/boards-api';
+import type { CardData } from '@/shared/api/board-contract';
+import { boardErrorMessage } from '@/shared/api/board-errors';
+import type { PanelApi } from '@/shared/api/panel-api';
 import { boardStorageKey } from '@/shared/board/storage-keys';
 import { readStorage, writeStorage } from '../browser-storage';
 import type { Board, CardRelation } from '../model/board';
-import { boardOfDocument, toBoardDocument } from '../model/board-document';
 import {
   type MirrorMode,
   mirrorRelation,
@@ -40,11 +41,6 @@ export const UNREADABLE_RELATED =
 export const MISSING_RELATED =
   'O card escolhido não está mais no outro quadro.';
 const NOT_SAVED = 'Não foi possível gravar a relação no navegador.';
-const BUSY_RELATED =
-  'O outro quadro mudou várias vezes seguidas. Tente de novo em instantes.';
-
-/** Quantas vezes a gravação no outro quadro é tentada quando alguém o gravou no meio. */
-const MIRROR_ATTEMPTS = 3;
 
 interface ApplyMirrorParams {
   readonly board: Board;
@@ -73,15 +69,6 @@ const MIRRORED: MirrorResult = { ok: true };
 
 function refusal(message: string): MirrorResult {
   return { ok: false, message };
-}
-
-/** Uma tentativa de gravar no outro quadro: terminou, com o resultado, ou esbarrou na gravação de outra pessoa. */
-type MirrorStep =
-  | { readonly done: true; readonly result: MirrorResult }
-  | { readonly done: false };
-
-function finished(result: MirrorResult): MirrorStep {
-  return { done: true, result };
 }
 
 /** Os outros quadros gravados neste navegador, cada um na chave dele. */
@@ -115,61 +102,74 @@ export function createBrowserRelatedBoards(): RelatedBoards {
   };
 }
 
-/** Os outros quadros gravados na API, cada um como documento inteiro, com a revisão lida. */
-export function createHttpRelatedBoards(api: BoardsApi): RelatedBoards {
-  async function mirrorOnce(request: MirrorRequest): Promise<MirrorStep> {
-    const read = await api.get(request.boardId);
-    if (!read.ok) {
-      const gone = read.error.kind === 'not-found' && request.mode === 'remove';
-      return finished(gone ? MIRRORED : refusal(read.error.message));
-    }
-    const board = boardOfDocument(read.value);
-    if (board === null) {
-      return finished(refusal(UNREADABLE_RELATED));
-    }
-    const plan = planMirror({ board, request });
-    if (plan.kind === 'refuse') {
-      return finished(refusal(plan.message));
-    }
-    if (plan.kind === 'skip') {
-      return finished(MIRRORED);
-    }
-    const { id, name, revision } = read.value;
-    const written = await api.update({
-      ...toBoardDocument({ id, name, board: plan.board }),
-      revision,
-    });
-    if (written.ok) {
-      return finished(MIRRORED);
-    }
-    if (written.error.kind === 'conflict') {
-      return { done: false };
-    }
-    return finished(refusal(written.error.message));
+export interface ServiceRelatedBoardsParams {
+  readonly api: Pick<PanelApi, 'board' | 'cards'>;
+  readonly workspaceId: string;
+}
+
+interface ColumnRead {
+  readonly boardId: string;
+  readonly columnId: string;
+}
+
+type CardsRead =
+  | { readonly ok: true; readonly cards: readonly CardData[] }
+  | { readonly ok: false; readonly message: string };
+
+/**
+ * Os outros quadros do workspace no serviço `board`: os cards de cada coluna, todas as páginas, como opções de relação.
+ * A outra ponta não é gravada aqui, porque o serviço grava as duas na mesma transação.
+ */
+export function createServiceRelatedBoards(
+  params: ServiceRelatedBoardsParams,
+): RelatedBoards {
+  const { api, workspaceId } = params;
+
+  async function columnCards({
+    boardId,
+    columnId,
+  }: ColumnRead): Promise<CardsRead> {
+    const cards: CardData[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await api.cards.listCards({
+        workspaceId,
+        boardId,
+        columnId,
+        cursor,
+      });
+      if (!page.ok) {
+        return { ok: false, message: boardErrorMessage(page.error) };
+      }
+      cards.push(...page.value.items);
+      cursor = page.value.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    return { ok: true, cards };
   }
 
   return {
     async cards(boardId) {
-      const read = await api.get(boardId);
-      if (!read.ok) {
-        return { ok: false, message: read.error.message };
+      const board = await api.board.viewBoard({ workspaceId, boardId });
+      if (!board.ok) {
+        return { ok: false, message: boardErrorMessage(board.error) };
       }
-      const board = boardOfDocument(read.value);
-      if (board === null) {
-        return { ok: false, message: UNREADABLE_RELATED };
-      }
-      return { ok: true, cards: relatedCardsOf(board) };
-    },
-    async mirror(request) {
-      // WHY: outra pessoa pode gravar o quadro de destino entre a leitura e a gravação; a revisão recusada faz ler de
-      // novo e reaplicar, o que é seguro porque a relação repetida não muda nada.
-      for (let attempt = 1; attempt <= MIRROR_ATTEMPTS; attempt += 1) {
-        const step = await mirrorOnce(request);
-        if (step.done) {
-          return step.result;
+      const related: RelatedCard[] = [];
+      for (const column of board.value.columns) {
+        const read = await columnCards({ boardId, columnId: column.id });
+        if (!read.ok) {
+          return read;
+        }
+        for (const card of read.cards) {
+          related.push({
+            id: card.id,
+            key: card.code,
+            title: card.title,
+            laneTitle: column.name,
+          });
         }
       }
-      return { ok: false, message: BUSY_RELATED };
+      return { ok: true, cards: related };
     },
+    mirror: () => Promise.resolve(MIRRORED),
   };
 }
