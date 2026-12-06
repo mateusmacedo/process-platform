@@ -1,16 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { BoardDocument } from '@/shared/api/contract';
-import type { PanelApi } from '@/shared/api/panel-api';
-import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
-  boardDocument,
-  fakeBoardsListApi,
   storeBoards,
   storedPlan,
   testBoard,
+  testServiceBoard,
 } from '@/shared/process/board-runs-test-kit';
-import { fakeDefinitionsApi } from '@/shared/process/definitions-api-fake';
+import { serviceCard } from '@/shared/process/board-service-records';
 import {
   begin,
   end,
@@ -19,6 +15,11 @@ import {
   step,
 } from '@/shared/process/engine-test-kit';
 
+import {
+  ServiceProviders,
+  serviceServer,
+  stubWorkspaceMembers,
+} from '../service-test-kit';
 import { TaskInbox } from './task-inbox';
 import { TASK_FILTER_STORAGE_KEY } from './use-task-filter';
 
@@ -212,49 +213,62 @@ describe('TaskInbox com os quadros gravados no navegador', () => {
 });
 
 describe('TaskInbox com a API do painel', () => {
-  function server(documents: readonly BoardDocument[]): PanelApi {
-    return {
-      boards: fakeBoardsListApi(documents),
-      board: {} as never,
-      cards: {} as never,
-      processDefinitions: fakeDefinitionsApi(),
-    };
-  }
+  /** O quadro "Vendas" no serviço `board`, com os mesmos cards do quadro gravado no navegador. */
+  const serviceSales = testServiceBoard({
+    id: 'board-1',
+    name: 'Vendas',
+    processes: [storedPlan(plan)],
+    cards: [
+      serviceCard({
+        id: 'card-1',
+        number: 1,
+        title: 'Atender o pedido',
+        assigneeId: 'p1',
+        process: begin(plan),
+      }),
+      serviceCard({
+        id: 'card-2',
+        number: 2,
+        title: 'Cobrar o cliente',
+        process: resolve({ plan, run: begin(plan), stepRef: 'pick' }),
+      }),
+    ],
+  });
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
+    stubWorkspaceMembers([{ personId: 'p1', name: 'Ana Souza' }]);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     window.localStorage.clear();
   });
 
-  it('lê as tarefas dos quadros da API', async () => {
+  it('lê as tarefas dos quadros do workspace, com o responsável pelos membros do espaço', async () => {
+    const { api } = serviceServer({ boards: [serviceSales] });
     render(
-      <PanelApiProvider value={server([boardDocument(sales)])}>
+      <ServiceProviders api={api}>
         <TaskInbox />
-      </PanelApiProvider>,
+      </ServiceProviders>,
     );
 
     expect(await stepsInOrder()).toEqual(['Separar Atrasada', 'Cobrar']);
+    const [late] = within(await table())
+      .getAllByRole('row')
+      .slice(1);
+    expect(within(late as HTMLElement).getByText('Ana Souza')).toBeTruthy();
   });
 
   it('quando a lista de quadros falha, oferece tentar de novo e mostra as tarefas depois', async () => {
-    const boards = fakeBoardsListApi([boardDocument(sales)]);
-    boards.failNextList('network');
+    const { service, api } = serviceServer({ boards: [serviceSales] });
+    service.failNext({ operation: 'listBoards', kind: 'network' });
     render(
-      <PanelApiProvider
-        value={{
-          boards,
-          board: {} as never,
-          cards: {} as never,
-          processDefinitions: fakeDefinitionsApi(),
-        }}
-      >
+      <ServiceProviders api={api}>
         <TaskInbox />
-      </PanelApiProvider>,
+      </ServiceProviders>,
     );
 
     expect(

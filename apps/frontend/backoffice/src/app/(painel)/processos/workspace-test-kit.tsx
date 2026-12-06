@@ -1,7 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
-import { fakeBoardsApi } from '@/shared/process/boards-api-fake';
 import type { ProcessCatalog } from '@/shared/process/catalog';
 import {
   type FakeDefinitionsApi,
@@ -132,7 +131,7 @@ export async function renderRemoteWorkspace(
   render(
     <PanelApiProvider
       value={{
-        boards: fakeBoardsApi(),
+        boards: {} as never,
         board: {} as never,
         cards: {} as never,
         processDefinitions: api,

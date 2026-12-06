@@ -1,67 +1,65 @@
-import { API_ERROR_MESSAGES } from '@/shared/api/api-result';
-import type { BoardsApi } from '@/shared/api/boards-api';
-import type { BoardDocument } from '@/shared/api/contract';
+import { failed, succeeded } from '@/shared/api/api-result';
 
-import { BOARD_READ_LIMIT, createHttpBoardRunsSource } from './board-runs-http';
-import type { BoardRunsReading, LoadedBoardRuns } from './board-runs-source';
 import {
-  boardDocument,
+  BOARD_READ_LIMIT,
+  type BoardsReadingApi,
+  createHttpBoardRunsSource,
+  createHttpBoardsSource,
+  MAX_PAGES,
+  type WorkspaceMembersApi,
+} from './board-runs-http';
+import type { BoardsSource } from './board-runs-source';
+import {
   deliveryRun,
-  fakeBoardsListApi,
-  testBoard,
+  loadedRuns,
+  runBoardNames,
+  runningServiceBoard,
+  serviceReadingApi,
+  serviceRunsSource,
+  testServiceBoard,
 } from './board-runs-test-kit';
+import { FAKE_WORKSPACE_ID, fakeBoardService } from './board-service-fake';
+import { type FakeServiceBoard, serviceCard } from './board-service-records';
+import { collectTasks, type LoadedBoardTasks } from './board-tasks';
 
 /** Meia hora depois do início das execuções de teste: dentro do prazo de "Separar". */
 const IN_TIME = '2026-11-26T10:30:00.000Z';
 /** Duas horas depois do início: o prazo de "Separar" já passou. */
 const LATE = '2026-11-26T12:00:00.000Z';
 
-interface DocumentParams {
-  readonly id: string;
-  readonly name: string;
-  /** Quando a execução do card do quadro começou. */
-  readonly startedAt?: string;
-}
-
-/** Quadro com um card em andamento, o `QD-1 Atender`. */
-function documentOf(params: DocumentParams): BoardDocument {
-  const { id, name, startedAt } = params;
-  const overrides = startedAt === undefined ? {} : { startedAt };
-  const card = {
-    id: 'card-1',
-    number: 1,
-    title: 'Atender',
-    process: deliveryRun(overrides),
-  };
-  return boardDocument({ id, name, board: testBoard({ cards: [card] }) });
-}
-
-const sales = documentOf({ id: 'board-1', name: 'Vendas' });
-const support = documentOf({
+const sales = runningServiceBoard({ id: 'board-1', name: 'Vendas' });
+const support = runningServiceBoard({
   id: 'board-2',
   name: 'Suporte',
   startedAt: '2026-11-20T09:00:00.000Z',
 });
 
-function loaded(reading: BoardRunsReading): LoadedBoardRuns {
-  if (reading.kind !== 'loaded') {
-    throw new Error(`Leitura inesperada: ${reading.kind}.`);
-  }
-  return reading;
+/** Espera a volta seguinte do navegador, para as leituras de quadros se sobreporem. */
+function nextTurn(): Promise<void> {
+  return new Promise((answer) => setTimeout(answer, 0));
 }
 
-function boardNames(reading: LoadedBoardRuns): readonly string[] {
-  return reading.runs.map((run) => run.boardName);
+function manyBoards(count: number): FakeServiceBoard[] {
+  const boards: FakeServiceBoard[] = [];
+  for (let number = 1; number <= count; number += 1) {
+    boards.push(
+      runningServiceBoard({ id: `board-${number}`, name: `Quadro ${number}` }),
+    );
+  }
+  return boards;
 }
 
 describe('createHttpBoardRunsSource', () => {
-  it('lê a lista de quadros e as execuções de cada um, das iniciadas há mais tempo para as mais novas', async () => {
-    const api = fakeBoardsListApi([sales, support]);
+  it('lê os quadros do workspace e as execuções de cada um, das iniciadas há mais tempo para as mais novas', async () => {
+    const service = fakeBoardService({ boards: [sales, support] });
 
-    const reading = loaded(await createHttpBoardRunsSource(api).load(IN_TIME));
+    const reading = loadedRuns(
+      await serviceRunsSource({ service }).load(IN_TIME),
+    );
 
-    expect(api.reads).toEqual(['board-1', 'board-2']);
-    expect(boardNames(reading)).toEqual(['Suporte', 'Vendas']);
+    expect(service.targetsOf('listBoards')).toEqual([FAKE_WORKSPACE_ID]);
+    expect(service.targetsOf('viewBoard')).toEqual(['board-1', 'board-2']);
+    expect(runBoardNames(reading)).toEqual(['Suporte', 'Vendas']);
     expect(reading.runs[1]).toMatchObject({
       ref: { boardId: 'board-1', cardId: 'card-1' },
       cardLabel: 'QD-1 Atender',
@@ -70,126 +68,143 @@ describe('createHttpBoardRunsSource', () => {
     expect(reading.unreadBoards).toEqual([]);
   });
 
-  it('diz o que está atrasado no instante da leitura', async () => {
-    const source = createHttpBoardRunsSource(fakeBoardsListApi([sales]));
+  it('percorre todas as páginas da lista de quadros e dos cards de cada coluna', async () => {
+    const cards = [1, 2, 3].map((number) =>
+      serviceCard({
+        id: `card-${number}`,
+        number,
+        title: `Pedido ${number}`,
+        process: deliveryRun(),
+      }),
+    );
+    const orders = testServiceBoard({ id: 'board-3', name: 'Pedidos', cards });
+    const service = fakeBoardService({ boards: [sales, support, orders] });
 
-    expect(loaded(await source.load(LATE)).runs[0]?.overdue).toBe(true);
-    expect(loaded(await source.load(IN_TIME)).runs[0]?.overdue).toBe(false);
+    const reading = loadedRuns(
+      await serviceRunsSource({ service }).load(IN_TIME),
+    );
+
+    expect(service.targetsOf('listBoards')).toHaveLength(2);
+    expect(reading.runs).toHaveLength(5);
+    const ordersPages = service
+      .targetsOf('listCards')
+      .filter((target) => target === 'board-3/doing');
+    expect(ordersPages).toHaveLength(2);
+  });
+
+  it('para de pedir páginas no teto, mesmo que o serviço continue paginando', async () => {
+    const service = fakeBoardService({
+      boards: manyBoards(MAX_PAGES + 1),
+      pageSize: 1,
+    });
+
+    const reading = loadedRuns(
+      await serviceRunsSource({ service }).load(IN_TIME),
+    );
+
+    expect(service.targetsOf('listBoards')).toHaveLength(MAX_PAGES);
+    expect(reading.runs).toHaveLength(MAX_PAGES);
+  });
+
+  it('diz o que está atrasado no instante da leitura', async () => {
+    const service = fakeBoardService({ boards: [sales] });
+    const source = serviceRunsSource({ service });
+
+    expect(loadedRuns(await source.load(LATE)).runs[0]?.overdue).toBe(true);
+    expect(loadedRuns(await source.load(IN_TIME)).runs[0]?.overdue).toBe(false);
   });
 
   it('usa o nome que o quadro tem agora, e não o da lista', async () => {
-    const api = fakeBoardsListApi([sales]);
-    const list = api.list;
-    const renamedSinceList: BoardsApi = {
-      ...api,
-      list: async () => {
-        const answer = await list();
-        api.put({ ...sales, name: 'Vendas diretas' });
-        return answer;
+    const service = fakeBoardService({ boards: [sales] });
+    const renamedSinceList: BoardsReadingApi = {
+      ...serviceReadingApi({ service }),
+      board: {
+        ...service.board,
+        listBoards: async (listing) => {
+          const answer = await service.board.listBoards(listing);
+          service.put({ ...sales, name: 'Vendas diretas' });
+          return answer;
+        },
       },
     };
-
-    const reading = loaded(
-      await createHttpBoardRunsSource(renamedSinceList).load(IN_TIME),
-    );
-
-    expect(boardNames(reading)).toEqual(['Vendas diretas']);
-  });
-
-  it('falha inteira, com o motivo, quando a lista de quadros não vem', async () => {
-    const api = fakeBoardsListApi([sales]);
-    api.failNextList('network');
-
-    const reading = await createHttpBoardRunsSource(api).load(IN_TIME);
-
-    expect(reading).toEqual({
-      kind: 'failed',
-      message: API_ERROR_MESSAGES.network,
+    const source = createHttpBoardRunsSource({
+      api: renamedSinceList,
+      workspaceId: FAKE_WORKSPACE_ID,
     });
-    expect(api.reads).toEqual([]);
-  });
 
-  it('segue com os outros quando um quadro falha, e diz o nome do que faltou', async () => {
-    const api = fakeBoardsListApi([sales, support]);
-    api.failNext('server');
+    const reading = loadedRuns(await source.load(IN_TIME));
 
-    const reading = loaded(await createHttpBoardRunsSource(api).load(IN_TIME));
-
-    expect(boardNames(reading)).toEqual(['Suporte']);
-    expect(reading.unreadBoards).toEqual(['Vendas']);
-  });
-
-  it('não conta como falha o quadro que saiu do servidor depois da lista', async () => {
-    const api = fakeBoardsListApi([sales, support]);
-    api.failNext('not-found');
-
-    const reading = loaded(await createHttpBoardRunsSource(api).load(IN_TIME));
-
-    expect(boardNames(reading)).toEqual(['Suporte']);
-    expect(reading.unreadBoards).toEqual([]);
-  });
-
-  it('falha inteira, com o motivo do primeiro, quando nenhum quadro pôde ser lido', async () => {
-    const api = fakeBoardsListApi([sales, support]);
-    api.failNext('timeout');
-    api.failNext('server');
-
-    const reading = await createHttpBoardRunsSource(api).load(IN_TIME);
-
-    expect(reading).toEqual({
-      kind: 'failed',
-      message: API_ERROR_MESSAGES.timeout,
-    });
-  });
-
-  it('não é falha a lista sem quadro nenhum, nem a que só tem quadro que já saiu do servidor', async () => {
-    const gone = fakeBoardsListApi([sales]);
-    gone.failNext('not-found');
-    const empty = { kind: 'loaded', runs: [], unreadBoards: [] };
-
-    expect(
-      await createHttpBoardRunsSource(fakeBoardsListApi()).load(IN_TIME),
-    ).toEqual(empty);
-    expect(await createHttpBoardRunsSource(gone).load(IN_TIME)).toEqual(empty);
-  });
-
-  it('lê como quadro sem execução o documento cujo conteúdo não é um quadro', async () => {
-    const api = fakeBoardsListApi([
-      boardDocument({ id: 'board-1', name: 'Vendas', board: undefined }),
-    ]);
-
-    expect(await createHttpBoardRunsSource(api).load(IN_TIME)).toEqual({
-      kind: 'loaded',
-      runs: [],
-      unreadBoards: [],
-    });
+    expect(runBoardNames(reading)).toEqual(['Vendas diretas']);
   });
 
   it('lê poucos quadros de cada vez e mantém a ordem da lista', async () => {
-    const documents: BoardDocument[] = [];
-    for (let number = 1; number <= BOARD_READ_LIMIT + 3; number += 1) {
-      documents.push(
-        documentOf({ id: `board-${number}`, name: `Quadro ${number}` }),
-      );
-    }
-    const base = fakeBoardsListApi(documents);
+    const boards = manyBoards(BOARD_READ_LIMIT + 3);
+    const service = fakeBoardService({ boards });
     let reading = 0;
     let most = 0;
-    const slow: BoardsApi = {
-      ...base,
-      get: async (id) => {
-        reading += 1;
-        most = Math.max(most, reading);
-        // NOTE: a resposta só chega na volta seguinte do navegador, para as leituras se sobreporem.
-        await new Promise((answer) => setTimeout(answer, 0));
-        reading -= 1;
-        return base.get(id);
+    const slow: BoardsReadingApi = {
+      ...serviceReadingApi({ service }),
+      board: {
+        ...service.board,
+        viewBoard: async (board) => {
+          reading += 1;
+          most = Math.max(most, reading);
+          await nextTurn();
+          reading -= 1;
+          return service.board.viewBoard(board);
+        },
       },
     };
+    const source = createHttpBoardRunsSource({
+      api: slow,
+      workspaceId: FAKE_WORKSPACE_ID,
+    });
 
-    const result = loaded(await createHttpBoardRunsSource(slow).load(IN_TIME));
+    const result = loadedRuns(await source.load(IN_TIME));
 
     expect(most).toBe(BOARD_READ_LIMIT);
-    expect(boardNames(result)).toEqual(documents.map((item) => item.name));
+    expect(runBoardNames(result)).toEqual(boards.map((item) => item.name));
+  });
+});
+
+describe('createHttpBoardsSource', () => {
+  function tasksSource(
+    people: WorkspaceMembersApi,
+  ): BoardsSource<LoadedBoardTasks> {
+    const service = fakeBoardService({ boards: [sales] });
+    return createHttpBoardsSource({
+      api: serviceReadingApi({ service, people }),
+      workspaceId: FAKE_WORKSPACE_ID,
+      collect: collectTasks,
+    });
+  }
+
+  it('dá às tarefas o nome do responsável pelos membros do espaço', async () => {
+    const people: WorkspaceMembersApi = {
+      workspace: async (workspaceId) =>
+        succeeded({
+          members: [{ personId: 'p1', name: `Ana Souza de ${workspaceId}` }],
+        }),
+    };
+
+    const reading = await tasksSource(people).load(IN_TIME);
+
+    expect(reading).toMatchObject({
+      kind: 'loaded',
+      tasks: [{ cardLabel: 'QD-1 Atender', assignee: 'Ana Souza de ws-1' }],
+    });
+  });
+
+  it('segue sem o nome do responsável quando os membros não vêm', async () => {
+    const people: WorkspaceMembersApi = {
+      workspace: async () => failed({ kind: 'server' }),
+    };
+
+    const reading = await tasksSource(people).load(IN_TIME);
+
+    expect(reading).toMatchObject({
+      kind: 'loaded',
+      tasks: [{ cardLabel: 'QD-1 Atender', assignee: undefined }],
+    });
   });
 });

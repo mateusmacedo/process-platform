@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useOptionalSession } from '@/core/session/session-context';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { useReloadOnFocus } from '@/shared/hooks/use-reload-on-focus';
 import {
@@ -8,6 +9,7 @@ import {
 } from '@/shared/process/run-view-http';
 import { parseRunViewRef } from '@/shared/process/run-view-store';
 
+import { NO_WORKSPACE_MESSAGE } from '../use-boards-reading';
 import { REF_PARAM } from './use-run-view';
 
 /** O que o endereço e a API dizem sobre a execução pedida. */
@@ -26,16 +28,23 @@ export interface RemoteRun {
 
 const PENDING: RemoteRunReading = { kind: 'pending' };
 
+const NO_WORKSPACE: RemoteRunReading = {
+  kind: 'failed',
+  message: NO_WORKSPACE_MESSAGE,
+};
+
 interface LoadParams {
   /** Releitura de quem já está vendo a situação: não troca a tela pelo carregamento nem pela falha. */
   readonly silent: boolean;
 }
 
 /**
- * Situação da execução pedida no endereço, lida da API do painel. A leitura acontece depois de montar, no navegador,
- * para a rota continuar estática, e de novo quando a pessoa volta para a aba, para a situação não ficar velha.
+ * Situação da execução pedida no endereço, lida da API do painel, no workspace ativo; sem workspace ativo, a falha que
+ * pede para escolher um. A leitura acontece depois de montar, no navegador, para a rota continuar estática, e de novo
+ * quando a pessoa volta para a aba ou troca de workspace, para a situação não ficar velha.
  */
 export function useRemoteRun(api: PanelApi): RemoteRun {
+  const workspaceId = useOptionalSession()?.activeWorkspace?.id;
   const [reading, setReading] = useState<RemoteRunReading>(PENDING);
   /** Número do pedido mais recente; a resposta de um pedido anterior é descartada. */
   const latestRequest = useRef(0);
@@ -50,11 +59,16 @@ export function useRemoteRun(api: PanelApi): RemoteRun {
         setReading({ kind: 'no-ref' });
         return;
       }
+      if (!workspaceId) {
+        setReading(NO_WORKSPACE);
+        return;
+      }
       if (!params.silent) {
         setReading(PENDING);
       }
       const result = await loadRemoteRunView({
         api,
+        workspaceId,
         ref,
         at: new Date().toISOString(),
       });
@@ -66,7 +80,7 @@ export function useRemoteRun(api: PanelApi): RemoteRun {
       }
       setReading(result);
     },
-    [api],
+    [api, workspaceId],
   );
 
   useEffect(() => {
