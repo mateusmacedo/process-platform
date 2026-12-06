@@ -1,8 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.playground.board.core.application.service.ViewBoard;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.LegacyField;
 import java.util.List;
 
 /**
@@ -12,7 +14,7 @@ import java.util.List;
  */
 public record BoardDetailsResponse(String id, String name, String codePrefix,
     List<String> rules, String doneColumnId, List<LabelResponse> labels,
-    long cardCount, long revision,
+    long cardCount, JsonNode legacyBindings, long revision,
     List<ColumnResponse> columns, List<CardTypeResponse> cardTypes) {
 
   static BoardDetailsResponse of(ViewBoard.View view) {
@@ -21,7 +23,9 @@ public record BoardDetailsResponse(String id, String name, String codePrefix,
         board.codePrefix().value(), BoardRuleNames.of(board.rules()),
         board.doneColumn().map(ColumnId::value).orElse(null),
         board.labels().ordered().stream().map(LabelResponse::of).toList(),
-        board.cardCount(), board.revision().value(),
+        board.cardCount(),
+        RawJson.readOrNull(board.legacy().value(LegacyField.BINDINGS)),
+        board.revision().value(),
         view.columns().ordered().stream().map(ColumnResponse::of).toList(),
         view.cardTypes().ordered().stream().map(CardTypeResponse::of)
             .toList());

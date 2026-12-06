@@ -1,5 +1,6 @@
 package dev.playground.board.adapters.in.rest;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.Card;
@@ -7,6 +8,7 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ChecklistItem;
 import dev.playground.board.core.domain.model.LabelId;
+import dev.playground.board.core.domain.model.LegacyField;
 import dev.playground.board.core.domain.model.PersonId;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,8 @@ import java.util.Map;
  * {@code .../relations}; e {@code children} conta os filhos diretos e os que estão
  * na coluna de conclusão do quadro. Nas colunas, {@code archived} é
  * {@code null}; arquivado, traz quando e com qual cartão ele saiu.
+ * {@code legacyProcess} e {@code legacyStepOf} são os campos de transição do
+ * motor de processos do painel, como foram gravados, ou {@code null}.
  * {@code revision} é a mesma do {@code ETag} que o cartão devolve ao ser
  * lido, criado ou alterado.
  */
@@ -38,7 +42,8 @@ public record CardResponse(String id, String boardId, String columnId,
     String assigneeId, int attachmentCount, String parentId,
     List<String> blockedBy,
     List<String> relatedCardIds, ChildrenResponse children,
-    ArchivedResponse archived, long revision) {
+    ArchivedResponse archived, JsonNode legacyProcess, JsonNode legacyStepOf,
+    long revision) {
 
   /**
    * Os filhos diretos do cartão: todos e os que estão na coluna de conclusão
@@ -85,6 +90,8 @@ public record CardResponse(String id, String boardId, String columnId,
         card.relations().stream().map(CardId::value).toList(),
         new ChildrenResponse(card.children().total(), view.doneChildren()),
         card.archival().map(ArchivedResponse::of).orElse(null),
+        RawJson.readOrNull(card.legacy().value(LegacyField.PROCESS)),
+        RawJson.readOrNull(card.legacy().value(LegacyField.STEP_OF)),
         card.revision().value());
   }
 }

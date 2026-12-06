@@ -147,7 +147,8 @@ public class InMemoryBoards implements Boards {
   private static Board revised(Board board) {
     return new Board(board.id(), board.workspace(), board.name(),
         board.codePrefix(), board.rules(), board.doneColumn(), board.labels(),
-        board.nextNumber(), board.cardCount(), board.revision().next());
+        board.nextNumber(), board.cardCount(), board.revision().next(),
+        board.legacy());
   }
 
   private static String key(WorkspaceId workspace, BoardId id) {

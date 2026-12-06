@@ -330,18 +330,18 @@ public class BoardsResource {
         BoardsResource::replay);
   }
 
-  private static BoardTarget target(String workspaceId, String boardId,
+  static BoardTarget target(String workspaceId, String boardId,
       String ifMatch, CommandRequest command) {
     return new BoardTarget(new WorkspaceId(workspaceId), new BoardId(boardId),
         Revisions.fromOptionalIfMatch(ifMatch), command);
   }
 
-  private static Uni<RestResponse<BoardResponse>> replay(Receipt receipt) {
+  static Uni<RestResponse<BoardResponse>> replay(Receipt receipt) {
     return Uni.createFrom()
         .item(reply(receipt.outcome(), receipt.result(Board.class)));
   }
 
-  private static RestResponse<BoardResponse> reply(Outcome outcome,
+  static RestResponse<BoardResponse> reply(Outcome outcome,
       Board board) {
     RestResponse.Status status = outcome == Outcome.CREATED
         ? RestResponse.Status.CREATED

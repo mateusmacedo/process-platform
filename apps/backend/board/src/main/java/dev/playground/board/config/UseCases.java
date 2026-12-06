@@ -15,7 +15,9 @@ import dev.playground.board.core.application.service.AttachLink;
 import dev.playground.board.core.application.service.ChangeCardType;
 import dev.playground.board.core.application.service.CheckChecklistItem;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
+import dev.playground.board.core.application.service.ClearBoardLegacy;
 import dev.playground.board.core.application.service.ClearCardDue;
+import dev.playground.board.core.application.service.ClearCardLegacy;
 import dev.playground.board.core.application.service.ClearCardParent;
 import dev.playground.board.core.application.service.ClearCardType;
 import dev.playground.board.core.application.service.ClearDoneColumn;
@@ -38,6 +40,7 @@ import dev.playground.board.core.application.service.HideColumn;
 import dev.playground.board.core.application.service.ListArchivedCards;
 import dev.playground.board.core.application.service.ListAttachments;
 import dev.playground.board.core.application.service.ListBoards;
+import dev.playground.board.core.application.service.ListCardActivity;
 import dev.playground.board.core.application.service.ListCardRelations;
 import dev.playground.board.core.application.service.ListCards;
 import dev.playground.board.core.application.service.ListComments;
@@ -60,6 +63,8 @@ import dev.playground.board.core.application.service.SetCardDue;
 import dev.playground.board.core.application.service.SetCardParent;
 import dev.playground.board.core.application.service.SetWipLimit;
 import dev.playground.board.core.application.service.ShowColumn;
+import dev.playground.board.core.application.service.StoreBoardLegacy;
+import dev.playground.board.core.application.service.StoreCardLegacy;
 import dev.playground.board.core.application.service.UnassignCard;
 import dev.playground.board.core.application.service.UncheckChecklistItem;
 import dev.playground.board.core.application.service.UnlockColumn;
@@ -76,6 +81,7 @@ import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.port.out.AttachmentFiles;
 import dev.playground.board.core.domain.port.out.Attachments;
 import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CardActivities;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Cards;
@@ -512,6 +518,41 @@ public class UseCases {
   @ApplicationScoped
   ListComments listComments(Grants grants, Cards cards, Comments comments) {
     return new ListComments(grants, cards, comments);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListCardActivity listCardActivity(Grants grants, Cards cards,
+      CardActivities activities) {
+    return new ListCardActivity(grants, cards, activities);
+  }
+
+  @Produces
+  @ApplicationScoped
+  StoreCardLegacy storeCardLegacy(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new StoreCardLegacy(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ClearCardLegacy clearCardLegacy(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new ClearCardLegacy(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  StoreBoardLegacy storeBoardLegacy(Grants grants, Boards boards,
+      Clock clock) {
+    return new StoreBoardLegacy(grants, boards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ClearBoardLegacy clearBoardLegacy(Grants grants, Boards boards,
+      Clock clock) {
+    return new ClearBoardLegacy(grants, boards, clock);
   }
 
   @Produces
