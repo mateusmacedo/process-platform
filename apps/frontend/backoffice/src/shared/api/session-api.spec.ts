@@ -38,6 +38,46 @@ describe('createSessionApi: current', () => {
     );
   });
 
+  it('lê o ID interno da pessoa quando o BFF o informa', async () => {
+    const api = sessionApiOver(
+      respondWith({
+        status: 200,
+        body: { user: { displayName: 'Ana', personId: 'p-1' } },
+      }),
+    );
+
+    expect(await api.current()).toEqual({
+      kind: 'signed-in',
+      user: { displayName: 'Ana', personId: 'p-1' },
+      access: { platformAdmin: false, workspaces: [] },
+    });
+  });
+
+  it.each<[string, unknown]>([
+    ['vem vazio', ''],
+    ['não é texto', 7],
+    ['vem nulo', null],
+  ])(
+    'quando o ID da pessoa %s, a sessão segue válida sem ele',
+    async (_, personId) => {
+      const api = sessionApiOver(
+        respondWith({
+          status: 200,
+          body: { user: { displayName: 'Ana', personId } },
+        }),
+      );
+
+      const check = await api.current();
+
+      expect(check).toEqual({
+        kind: 'signed-in',
+        user: { displayName: 'Ana' },
+        access: { platformAdmin: false, workspaces: [] },
+      });
+      expect(check).not.toHaveProperty('user.personId');
+    },
+  );
+
   it('lê a autorização que o BFF repassa da API', async () => {
     const api = sessionApiOver(
       respondWith({
