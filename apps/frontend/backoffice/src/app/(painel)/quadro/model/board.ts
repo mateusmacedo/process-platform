@@ -188,7 +188,17 @@ export interface BoardLane {
   readonly hidden?: boolean;
   /** Não recebe nem solta cards, e a ordem deles não muda; editar o conteúdo dos cards continua valendo. */
   readonly locked?: boolean;
+  /** Total de cards da coluna no servidor; com a leitura paginada, `cards` pode ter só uma parte deles. */
+  readonly cardCount?: number;
+  /** A leitura paginada dos cards da coluna; só o quadro que vem do serviço `board` tem. */
+  readonly page?: LanePage;
 }
+
+/** Onde está a leitura dos cards da coluna: lendo, pronta (com ou sem mais páginas) ou com falha. */
+export type LanePage =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'ready'; readonly hasMore: boolean }
+  | { readonly kind: 'failed'; readonly message: string };
 
 export type LabelColor =
   | 'danger'
