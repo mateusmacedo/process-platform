@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Smoke test do BFF no modo HTTP contra o Cognito do Floci: entrar pelo fluxo
-# de código com PKCE, ler a sessão com a autorização do access, renovar e sair.
+# de código com PKCE, ler a sessão com a autorização do access, chegar ao board
+# pelo repasse (no modo HTTP e na Lambda implantada), renovar e sair.
 #
 # NOTE: o script faz o papel do navegador com um pote de cookies. O retorno do
 # login está cadastrado para o endereço do painel, então a chamada ao
 # /auth/callback do BFF é feita aqui, com o código que o provedor devolveu.
-# Cria um usuário descartável e o apaga no fim.
+# Cria um usuário e um workspace descartáveis; na saída, apaga o usuário e,
+# direto nas tabelas e no bucket, o que o workspace deixou, porque nem o board
+# nem o access excluem o que ele criou.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -15,9 +18,21 @@ export PORT="${SMOKE_PORT:-4021}"
 readonly bff="http://localhost:${PORT}"
 readonly work_dir="$(mktemp -d)"
 readonly jar="${work_dir}/cookies.txt"
-readonly email="bff-smoke.$(date +%s).$$@example.com"
+readonly run_id="$(date +%s).$$"
+readonly email="bff-smoke.${run_id}@example.com"
 readonly password='Smoke-Senha-12345'
 readonly pool_id="$(contract_value platform/cognito-user-pool/id)"
+readonly board_table="$(contract_value board/table/name)"
+readonly bucket="$(contract_value board/attachments-bucket/name)"
+readonly access_table="$(contract_value access/table/name)"
+# NOTE: o teto do anexo no board; no teto, o envio em base64 e a resposta
+# binária são os maiores que o repasse leva.
+readonly attachment_bytes=512000
+readonly headers="${work_dir}/headers"
+readonly upload="${work_dir}/upload.bin"
+readonly upload_json="${work_dir}/upload.json"
+readonly download="${work_dir}/download.bin"
+workspace_id=""
 
 failed=0
 ok() { printf 'ok     %s\n' "$1"; }
@@ -35,15 +50,91 @@ expect() {
   fi
 }
 
+delete_items() {
+  local table="$1"
+  jq -c '.Items[] | {pk, sk}' | while read -r key; do
+    aws dynamodb delete-item --table-name "${table}" --key "${key}" >/dev/null
+  done
+}
+
+delete_board_items() {
+  aws dynamodb scan --table-name "${board_table}" --consistent-read --projection-expression 'pk, sk' \
+    --filter-expression 'begins_with(pk, :prefix)' --output json \
+    --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${board_table}"
+}
+
+# WHY: o bucket é versionado; a remoção pela rota deixa a versão antiga e o
+# marcador de exclusão, que só saem apagando cada versão.
+delete_object_versions() {
+  aws s3api list-object-versions --bucket "${bucket}" --prefix "${workspace_id}/" --output json |
+    jq -c '((.Versions // []) + (.DeleteMarkers // []))[] | {Key, VersionId}' |
+    while read -r version; do
+      aws s3api delete-object --bucket "${bucket}" --key "$(jq -r .Key <<<"${version}")" \
+        --version-id "$(jq -r .VersionId <<<"${version}")" >/dev/null
+    done
+}
+
+delete_workspace() {
+  aws dynamodb query --table-name "${access_table}" --key-condition-expression 'pk = :pk' --output json \
+    --expression-attribute-values "{\":pk\":{\"S\":\"WORKSPACE#${workspace_id}\"}}" | delete_items "${access_table}"
+}
+
 cleanup() {
   [[ -n "${bff_pid:-}" ]] && kill "${bff_pid}" 2>/dev/null
   aws cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true
+  if [[ -n "${workspace_id}" && "${workspace_id}" != null ]]; then
+    delete_board_items || true
+    delete_object_versions || true
+    delete_workspace || true
+  fi
   [[ "${failed}" == 0 ]] || cat "${work_dir}/bff.log"
 }
 trap cleanup EXIT
 
 status_of() {
   curl -sS -o "${work_dir}/body" -w '%{http_code}' -b "${jar}" -c "${jar}" "$@"
+}
+
+call_panel() {
+  local method="$1" url="$2"
+  shift 2
+  curl -sS -o "${work_dir}/body" -D "${headers}" -w '%{http_code}' --max-time 60 -b "${jar}" -c "${jar}" \
+    -X "${method}" "$@" "${url}"
+}
+
+# NOTE: toda escrita do board exige a chave de idempotência; o nome dado a cada
+# comando a torna única no teste. A origem é a do painel, como no navegador.
+write_panel() {
+  local method="$1" url="$2" key="$3"
+  shift 3
+  call_panel "${method}" "${url}" -H "Origin: ${PUBLIC_BASE_URL}" -H "Idempotency-Key: bff-smoke-${run_id}-${key}" "$@"
+}
+
+write_panel_json() {
+  local method="$1" url="$2" key="$3" json="$4"
+  shift 4
+  write_panel "${method}" "${url}" "${key}" -H 'Content-Type: application/json' --data "${json}" "$@"
+}
+
+download_from() {
+  curl -sS -o "${download}" -D "${headers}" -w '%{http_code}' --max-time 60 -b "${jar}" -c "${jar}" "$1"
+}
+
+header_value() {
+  grep -i "^$1:" "${headers}" | head -n 1 | cut -d ' ' -f 2- | tr -d '\r' || true
+}
+
+sha256_of() {
+  sha256sum "$1" | cut -d ' ' -f 1
+}
+
+expect_download_headers() {
+  local where="$1"
+  expect "${where}: o anexo volta como application/octet-stream" "$(header_value content-type)" application/octet-stream
+  expect "${where}: o anexo volta para baixar com o nome dele" "$(header_value content-disposition)" \
+    "attachment; filename=\"smoke.bin\"; filename*=UTF-8''smoke.bin"
+  expect "${where}: o anexo volta com nosniff" "$(header_value x-content-type-options)" nosniff
+  expect "${where}: o anexo volta sem cache" "$(header_value cache-control)" no-store
 }
 
 redirect_of() {
@@ -81,6 +172,12 @@ sign_in_at_provider() {
     "${AWS_ENDPOINT_URL}/cognito-idp/login"
 }
 
+[[ -n "${BOARD_BASE_URL}" ]] || { fail "o board não está implantado no Floci (pnpm nx deploy board)"; exit 1; }
+lambda_api_id="$(aws apigatewayv2 get-apis --query "Items[?Name=='local-backoffice-bff'].ApiId | [0]" --output text)"
+[[ -n "${lambda_api_id}" && "${lambda_api_id}" != None ]] ||
+  { fail "o BFF não está implantado no Floci (pnpm nx deploy backoffice-bff)"; exit 1; }
+readonly lambda_bff="${AWS_ENDPOINT_URL}/_aws/execute-api/${lambda_api_id}/\$default"
+
 go build -o "${work_dir}/backoffice-bff" ./cmd/backoffice-bff
 "${work_dir}/backoffice-bff" >"${work_dir}/bff.log" 2>&1 &
 bff_pid=$!
@@ -112,6 +209,71 @@ expect "a sessão traz a lista de workspaces" "$(jq -r '.workspaces | type' "${w
 
 replay="$(redirect_of "${bff}/auth/callback?${panel_callback#*\?}")"
 expect "o mesmo retorno não vale duas vezes" "${replay}" "${PUBLIC_BASE_URL}/entrar?erro=invalido"
+
+expect "o access cria o workspace do teste pelo BFF" \
+  "$(call_panel POST "${bff}/access/workspaces" -H "Origin: ${PUBLIC_BASE_URL}" -H 'Content-Type: application/json' \
+    --data "{\"name\":\"Smoke BFF ${run_id}\"}")" 201
+workspace_id="$(jq -r .id "${work_dir}/body")"
+readonly boards_url="${bff}/panel-api/v1/workspaces/${workspace_id}/boards"
+readonly cards_url="${bff}/panel-api/v1/workspaces/${workspace_id}/cards"
+
+expect "o board responde a lista de quadros pelo BFF" "$(call_panel GET "${boards_url}")" 200
+expect "a lista do workspace novo vem vazia" "$(jq -c .items "${work_dir}/body")" "[]"
+expect "a resposta leva o id da requisição" "$([[ -n "$(header_value x-request-id)" ]] && echo sim)" sim
+expect "criar o quadro pelo BFF responde 201" "$(write_panel_json POST "${boards_url}" board '{"name":"Quadro smoke"}')" 201
+board_id="$(jq -r .id "${work_dir}/body")"
+expect "o quadro volta com a revisão no ETag" "$(header_value etag)" "\"$(jq -r .revision "${work_dir}/body")\""
+expect "repetir a mesma chave pelo BFF devolve o mesmo quadro" \
+  "$(write_panel_json POST "${boards_url}" board '{"name":"Quadro smoke"}') $(jq -r .id "${work_dir}/body")" "201 ${board_id}"
+expect "acrescentar a coluna responde 201" \
+  "$(write_panel_json POST "${boards_url}/${board_id}/columns" column '{"name":"A fazer"}')" 201
+column_id="$(jq -r .id "${work_dir}/body")"
+expect "criar o cartão responde 201" \
+  "$(write_panel_json POST "${boards_url}/${board_id}/cards" card "{\"columnId\":\"${column_id}\",\"title\":\"Cartão\"}")" 201
+card_id="$(jq -r .id "${work_dir}/body")"
+expect "editar com revisão velha responde o 412 do board" \
+  "$(write_panel_json PATCH "${cards_url}/${card_id}" stale-edit '{"title":"Outro"}' -H 'If-Match: "99"')" 412
+expect "o 412 volta com o código do board" "$(jq -r .error.code "${work_dir}/body")" precondition_failed
+
+head -c "${attachment_bytes}" /dev/urandom >"${upload}"
+jq -n --rawfile content <(base64 -w 0 "${upload}") \
+  '{name: "smoke.bin", mediaType: "application/octet-stream", content: $content}' >"${upload_json}"
+expect "anexar 500 KB pelo BFF responde 201" \
+  "$(write_panel POST "${cards_url}/${card_id}/attachments" attachment -H 'Content-Type: application/json' \
+    --data-binary "@${upload_json}")" 201
+attachment_id="$(jq -r .id "${work_dir}/body")"
+expect "o anexo guarda o tamanho decodificado" "$(jq -r .size "${work_dir}/body")" "${attachment_bytes}"
+expect "baixar o anexo pelo BFF responde 200" \
+  "$(download_from "${cards_url}/${card_id}/attachments/${attachment_id}/content")" 200
+expect "pelo BFF, o anexo volta com os mesmos bytes" "$(sha256_of "${download}")" "$(sha256_of "${upload}")"
+expect_download_headers "pelo BFF"
+
+head -c "$((attachment_bytes + 1))" /dev/urandom >"${work_dir}/too-large.bin"
+jq -n --rawfile content <(base64 -w 0 "${work_dir}/too-large.bin") \
+  '{name: "grande.bin", mediaType: "application/octet-stream", content: $content}' >"${work_dir}/too-large.json"
+expect "o anexo acima do teto responde o 413 do board" \
+  "$(write_panel POST "${cards_url}/${card_id}/attachments" too-large -H 'Content-Type: application/json' \
+    --data-binary "@${work_dir}/too-large.json")" 413
+expect "o 413 volta com o código do board" "$(jq -r .error.code "${work_dir}/body")" attachment_too_large
+expect "rota fora da lista responde 404 do BFF" \
+  "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/outra") $(jq -r .error.code "${work_dir}/body")" "404 not_found"
+expect "a rota antiga dos quadros não passa mais" "$(call_panel GET "${bff}/panel-api/boards")" 404
+
+readonly lambda_cards_url="${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/cards"
+expect "na Lambda, a lista de quadros responde 200" \
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/boards")" 200
+expect "na Lambda, a lista traz o quadro criado" "$(jq -r '.items[0].id' "${work_dir}/body")" "${board_id}"
+expect "na Lambda, anexar 500 KB responde 201" \
+  "$(write_panel POST "${lambda_cards_url}/${card_id}/attachments" lambda-attachment -H 'Content-Type: application/json' \
+    --data-binary "@${upload_json}")" 201
+lambda_attachment_id="$(jq -r .id "${work_dir}/body")"
+expect "na Lambda, baixar o anexo responde 200" \
+  "$(download_from "${lambda_cards_url}/${card_id}/attachments/${lambda_attachment_id}/content")" 200
+expect "na Lambda, o anexo volta com os mesmos bytes" "$(sha256_of "${download}")" "$(sha256_of "${upload}")"
+expect_download_headers "na Lambda"
+
+expect "tirar o anexo pelo BFF responde 204" \
+  "$(write_panel DELETE "${cards_url}/${card_id}/attachments/${attachment_id}" attachment-removal)" 204
 
 cp "${jar}" "${work_dir}/before-logout.txt"
 sed -i '/\tbo_id\t/d' "${jar}"
