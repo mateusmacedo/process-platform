@@ -137,6 +137,7 @@ class CommandRecordsTest {
     assertEquals("w-1", event.get("workspaceId").s());
     assertEquals("b-1", event.get("aggregateId").s());
     assertEquals("4", event.get("aggregateVersion").n());
+    assertEquals("p-ana", event.get("actor").s());
     assertEquals("req-1", event.get("correlationId").s());
     assertEquals("key-1", event.get("causationId").s());
     assertEquals("board", event.get("origin").s());
