@@ -57,6 +57,7 @@ const TYPE_DESCRIPTION: Readonly<Record<ServiceType, string>> = {
   http: 'HTTP acionado pelo API Gateway (HTTP API)',
   sqs: 'consumidor de fila SQS',
   scheduled: 'agendado pelo EventBridge',
+  'dynamodb-stream': 'consumidor do DynamoDB Streams',
 };
 
 function parseExtraTags(raw: string | undefined): string[] {
@@ -66,12 +67,15 @@ function parseExtraTags(raw: string | undefined): string[] {
     .filter((tag) => tag.length > 0);
 }
 
-function resolveServiceType(options: BaseServiceSchema): ServiceType {
+interface ServiceTypeInput {
+  readonly options: BaseServiceSchema;
+  readonly types: readonly ServiceType[];
+}
+
+function resolveServiceType({ options, types }: ServiceTypeInput): ServiceType {
   const type = options.type ?? 'http';
-  if (!SERVICE_TYPES.includes(type)) {
-    throw new Error(
-      `Tipo "${type}" não suportado. Use: ${SERVICE_TYPES.join(', ')}.`,
-    );
+  if (!types.includes(type)) {
+    throw new Error(`Tipo "${type}" não suportado. Use: ${types.join(', ')}.`);
   }
   return type;
 }
@@ -162,8 +166,9 @@ export function normalizeServiceOptions(
   tree: Tree,
   options: BaseServiceSchema,
   stack: Stack,
+  types: readonly ServiceType[] = SERVICE_TYPES,
 ): NormalizedService {
-  const type = resolveServiceType(options);
+  const type = resolveServiceType({ options, types });
   const queue = resolveQueueOwnership({ options, type });
   assertQueueParam({ queueParam: options.queueParam, type, queue });
 

@@ -1,6 +1,7 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: os specs comparam a sintaxe ${...} de variáveis do Serverless e do Gradle.
 import {
   addDependenciesToPackageJson,
+  addProjectConfiguration,
   formatFiles,
   readJson,
   readProjectConfiguration,
@@ -14,7 +15,10 @@ import { getObject, parseYamlObject } from '../../core/yaml.js';
 import { biomeFormatTask } from '../shared/biome-format.js';
 import { gradleTasks } from '../shared/gradle-tasks.js';
 import { serviceJavaGenerator } from './generator.js';
-import { serviceGradleInvocations } from './gradle-invocations.js';
+import {
+  serviceGradleInvocations,
+  streamGradleInvocations,
+} from './gradle-invocations.js';
 
 // WHY: o formatador real depende do que o workspace tem instalado; o que
 // importa aqui é o gerador chamá-lo ou não. A instalação das dependências
@@ -241,11 +245,21 @@ describe('serviceJavaGenerator', () => {
     expect(devDependencies['serverless-localstack']).toBeDefined();
   });
 
-  it('recusa tipo diferente de http', async () => {
+  it('recusa tipo que o Java não tem', async () => {
     await expect(generate({ type: 'sqs' })).rejects.toThrow(
-      'Só existe o modelo http',
+      'Use: http, dynamodb-stream',
     );
     expect(tree.exists(ROOT)).toBe(false);
+  });
+
+  it('recusa as opções do consumidor do stream no tipo http', async () => {
+    await expect(generate({ service: 'board' })).rejects.toThrow(
+      'só se aplicam ao tipo dynamodb-stream',
+    );
+    await expect(generate({ streamParam: 'board/table' })).rejects.toThrow(
+      'só se aplicam ao tipo dynamodb-stream',
+    );
+    expect(read('settings.gradle')).toBe(SETTINGS);
   });
 
   it('recusa nome que vira palavra reservada do Java', async () => {
@@ -265,6 +279,168 @@ describe('serviceJavaGenerator', () => {
     tree.delete('settings.gradle');
 
     await expect(generate()).rejects.toThrow('settings.gradle da raiz');
+  });
+});
+
+const STREAM_ROOT = 'apps/backend/board/consumer';
+const STREAM_PACKAGE = `${STREAM_ROOT}/src/main/java/dev/playground/board/consumer/adapters/in/stream`;
+const STREAM_TESTS = `${STREAM_ROOT}/src/test/java/dev/playground/board/consumer/adapters/in/stream`;
+
+describe('serviceJavaGenerator: tipo dynamodb-stream', () => {
+  let tree: Tree;
+
+  beforeEach(() => {
+    tree = createTree();
+    addProjectConfiguration(tree, 'board-core', {
+      root: 'apps/backend/board/core',
+      projectType: 'library',
+    });
+  });
+
+  const generate = (
+    options: Partial<Parameters<typeof serviceJavaGenerator>[1]> = {},
+  ) =>
+    serviceJavaGenerator(tree, {
+      name: 'board-consumer',
+      type: 'dynamodb-stream',
+      service: 'board',
+      skipFormat: true,
+      skipGradle: true,
+      ...options,
+    });
+
+  const read = (path: string) => tree.read(path, 'utf-8') ?? '';
+
+  it('cria a aplicação dentro da pasta do serviço, sem núcleo próprio', async () => {
+    await generate();
+
+    expect(readProjectConfiguration(tree, 'board-consumer')).toMatchObject({
+      root: STREAM_ROOT,
+      projectType: 'application',
+      tags: ['type:app', 'stack:java', 'platform:serverless'],
+    });
+    expect(tree.exists(`${STREAM_ROOT}/core`)).toBe(false);
+    for (const file of [
+      `${STREAM_ROOT}/build.gradle`,
+      `${STREAM_ROOT}/serverless.yml`,
+      `${STREAM_ROOT}/README.md`,
+      `${STREAM_ROOT}/.gitignore`,
+      `${STREAM_ROOT}/src/main/resources/application.properties`,
+      `${STREAM_PACKAGE}/StreamHandler.java`,
+      `${STREAM_PACKAGE}/ChangeRecord.java`,
+      `${STREAM_PACKAGE}/Changes.java`,
+      `${STREAM_PACKAGE}/LoggedChanges.java`,
+      `${STREAM_TESTS}/StreamHandlerTest.java`,
+      `${STREAM_TESTS}/LoggedChangesTest.java`,
+      `${STREAM_TESTS}/StreamHandlerWiringTest.java`,
+    ]) {
+      expect(tree.exists(file), file).toBe(true);
+    }
+    expect(read(`${STREAM_PACKAGE}/StreamHandler.java`)).toContain(
+      'package dev.playground.board.consumer.adapters.in.stream;',
+    );
+  });
+
+  it('usa o núcleo do serviço só com a extensão da Lambda sem HTTP', async () => {
+    await generate();
+
+    const build = read(`${STREAM_ROOT}/build.gradle`);
+    expect(build).toContain("implementation project(':board-core')");
+    expect(build).toContain(
+      "implementation 'io.quarkus:quarkus-amazon-lambda'",
+    );
+    expect(build).not.toContain("'io.quarkus:quarkus-amazon-lambda-http'");
+    expect(build).not.toContain("gradleProperty('runtime')");
+    expect(read('settings.gradle')).toBe(`${SETTINGS}include ':board-consumer'
+project(':board-consumer').projectDir =
+    file('apps/backend/board/consumer')
+`);
+  });
+
+  it('liga o stream do SSM com falha parcial do lote e fila de falhas', async () => {
+    await generate();
+
+    const raw = read(`${STREAM_ROOT}/serverless.yml`);
+    expect(parseServerlessManifest(raw)).toMatchObject({
+      service: 'board-consumer',
+      language: 'java',
+      gradleProject: 'board-consumer',
+    });
+    const yaml = parseYamlObject(raw);
+    expect(getObject(yaml, 'provider')).toMatchObject({ timeout: 60 });
+    const stream = getObject(getObject(yaml, 'functions'), 'stream');
+    expect(stream).toMatchObject({
+      environment: { QUARKUS_LAMBDA_HANDLER: 'stream' },
+      events: [
+        {
+          stream: {
+            type: 'dynamodb',
+            arn: '${ssm:${self:custom.ssm}/board/table/stream-arn}',
+            startingPosition: 'LATEST',
+            batchSize: 100,
+            maximumRetryAttempts: 5,
+            bisectBatchOnFunctionError: true,
+            functionResponseType: 'ReportBatchItemFailures',
+            destinations: {
+              onFailure: {
+                arn: { 'Fn::GetAtt': ['FailedBatches', 'Arn'] },
+                type: 'sqs',
+              },
+            },
+          },
+        },
+      ],
+    });
+    expect(raw).toContain('dynamodb:GetRecords');
+    expect(raw).toContain('Type: AWS::SQS::Queue');
+    expect(
+      read(`${STREAM_ROOT}/src/main/resources/application.properties`),
+    ).toContain('quarkus.lambda.handler=stream');
+  });
+
+  it('aceita outro contrato do stream, diretório e timeout', async () => {
+    await generate({
+      streamParam: 'board/events-table',
+      directory: 'apps/backend/board-stream',
+      timeout: 120,
+    });
+
+    const raw = read('apps/backend/board-stream/serverless.yml');
+    expect(raw).toContain('board/events-table/stream-arn');
+    expect(raw).toContain('timeout: 120');
+  });
+
+  it('recusa sem o serviço, com nome de outro serviço ou sem o núcleo', async () => {
+    await expect(generate({ service: undefined })).rejects.toThrow(
+      'pede a opção "service"',
+    );
+    await expect(generate({ name: 'access-consumer' })).rejects.toThrow(
+      'precisa começar por "board-"',
+    );
+    await expect(generate({ name: 'board-' })).rejects.toThrow(
+      'precisa começar por "board-"',
+    );
+    await expect(
+      generate({ name: 'run-consumer', service: 'run' }),
+    ).rejects.toThrow('O núcleo "run-core" não existe');
+    expect(read('settings.gradle')).toBe(SETTINGS);
+  });
+
+  it('recusa contrato do stream fora do formato do SSM', async () => {
+    await expect(generate({ streamParam: 'board' })).rejects.toThrow(
+      'streamParam "board" inválido',
+    );
+  });
+
+  it('agenda o Gradle só para o consumidor', async () => {
+    const callback = await generate({ skipGradle: false });
+
+    expect(gradleTasks).toHaveBeenCalledWith({
+      workspaceRoot: tree.root,
+      projectName: 'board-consumer',
+      invocations: streamGradleInvocations('board-consumer'),
+    });
+    expect(callback).toBeTypeOf('function');
   });
 });
 

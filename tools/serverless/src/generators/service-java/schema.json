@@ -15,13 +15,21 @@
     },
     "type": {
       "type": "string",
-      "description": "Gatilho do serviço. Em Java só existe o modelo http.",
-      "enum": ["http"],
+      "description": "Gatilho do serviço: http (API Gateway, com a aplicação e o núcleo) ou dynamodb-stream (consumidor do DynamoDB Streams, uma aplicação separada sobre o núcleo de um serviço que já existe).",
+      "enum": ["http", "dynamodb-stream"],
       "default": "http"
+    },
+    "service": {
+      "type": "string",
+      "description": "Só no tipo dynamodb-stream: o serviço Java do qual a aplicação faz parte. Ela usa o <service>-core e fica em apps/backend/<service>/<resto do nome>; o nome precisa começar por <service>-."
+    },
+    "streamParam": {
+      "type": "string",
+      "description": "Só no tipo dynamodb-stream: <domínio>/<recurso> da tabela no contrato SSM, que publica name, arn e stream-arn (padrão: <service>/table)."
     },
     "directory": {
       "type": "string",
-      "description": "Diretório do serviço (padrão: apps/backend/<name>)."
+      "description": "Diretório do serviço (padrão: apps/backend/<name> no http e apps/backend/<service>/<resto do nome> no dynamodb-stream)."
     },
     "domain": {
       "type": "string",
@@ -46,10 +54,9 @@
     },
     "timeout": {
       "type": "integer",
-      "description": "Timeout da Lambda em segundos (o HTTP API corta em 30 s).",
+      "description": "Timeout da Lambda em segundos (o HTTP API corta em 30 s; padrão 29 no http e 60 no dynamodb-stream).",
       "minimum": 1,
-      "maximum": 900,
-      "default": 29
+      "maximum": 900
     },
     "skipFormat": {
       "type": "boolean",

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { serviceGradleInvocations } from './gradle-invocations.js';
+import {
+  serviceGradleInvocations,
+  streamGradleInvocations,
+} from './gradle-invocations.js';
 
 describe('serviceGradleInvocations', () => {
   it('formata o código e grava os locks dos dois runtimes', () => {
@@ -12,6 +15,15 @@ describe('serviceGradleInvocations', () => {
         '--write-locks',
       ],
       [':access:resolveAndLockAll', '-Pruntime=container', '--write-locks'],
+    ]);
+  });
+});
+
+describe('streamGradleInvocations', () => {
+  it('formata e grava o lock só do consumidor, que roda só na Lambda', () => {
+    expect(streamGradleInvocations('board-consumer')).toEqual([
+      [':board-consumer:spotlessApply'],
+      [':board-consumer:resolveAndLockAll', '--write-locks'],
     ]);
   });
 });
