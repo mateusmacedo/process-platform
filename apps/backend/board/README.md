@@ -112,7 +112,7 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` ([ADR 0031]
 | `AWS_ENDPOINT_URL`         | Endpoint do Floci; sem valor na AWS                                     |
 | `LOG_LEVEL`                | Nível do log (padrão `INFO`)                                            |
 
-O `serverless.yml` lê os valores do SSM; no Floci, o endereço do `access` é montado com o id da API dele e o nome que o DNS do Floci resolve, e por isso o `access` é implantado antes do `board`. A role da função tem `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` e `Query` na tabela e nos índices e só `PutObject`, `GetObject` e `DeleteObject` nos objetos do bucket dos anexos, com o ARN do SSM (`board/attachments-bucket/arn`), sem listar o bucket. O stage `local` liga o `BOARD_S3_PATH_STYLE`.
+O `serverless.yml` lê os valores do SSM; no Floci, o endereço do `access` é montado com o id da API dele e o nome que o DNS do Floci resolve, e por isso o `access` é implantado antes do `board`. A role da função tem `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem` (a conferência dos bloqueadores no movimento) e `Query` na tabela e nos índices e só `PutObject`, `GetObject` e `DeleteObject` nos objetos do bucket dos anexos, com o ARN do SSM (`board/attachments-bucket/arn`), sem listar o bucket. O stage `local` liga o `BOARD_S3_PATH_STYLE`.
 
 ## Estrutura
 
