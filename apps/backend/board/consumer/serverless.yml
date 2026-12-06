@@ -1,0 +1,124 @@
+service: board-consumer
+
+frameworkVersion: '4'
+
+# WHY: o núcleo do Serverless v4 fala com CloudFormation e S3 pelo AWS SDK v2,
+# que ignora AWS_ENDPOINT_URL; o plugin redireciona essas chamadas ao Floci.
+plugins:
+  - serverless-localstack
+
+# WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
+# stages da AWS é o executável nativo, com cold start curto.
+params:
+  default:
+    lambdaRuntime: provided.al2023
+  local:
+    lambdaRuntime: java21
+
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
+custom:
+  localstack:
+    stages:
+      - local
+    host: http://localhost
+    edgePort: 4566
+    autostart: false
+  logRetentionInDays:
+    prod: 30
+  nxServerless:
+    language: java
+    type: dynamodb-stream
+    gradleProject: board-consumer
+  ssm: /playground/${sls:stage}/${aws:region}
+
+# WHY: em provider.architecture, o native-image não faz cross-compile; o
+# executável tem a arquitetura da máquina do build.
+# NOTE: a tabela e o stream são do Terraform (ADR 0004): o serviço só lê o nome
+# e os ARNs no contrato SSM, e o deploy falha se eles ainda não existirem. A
+# role lê o stream, manda para a fila de falhas e, na tabela, só lê (o cartão,
+# o quadro e as colunas pela chave, os vizinhos pelo gsi1 e o recibo) e grava o
+# movimento: a transação pede PutItem para cada item que grava e
+# ConditionCheckItem para os bloqueadores que só confere.
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: ${param:lambdaRuntime}
+  architecture: ${env:SLS_ARCH, 'x86_64'}
+  memorySize: 256
+  timeout: 60
+  logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
+  environment:
+    LOG_LEVEL: ${ssm:${self:custom.ssm}/board-consumer/config/log-level, 'info'}
+    BOARD_TABLE_NAME: ${ssm:${self:custom.ssm}/board/table/name}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:Query
+            - dynamodb:PutItem
+            - dynamodb:ConditionCheckItem
+          Resource:
+            - ${ssm:${self:custom.ssm}/board/table/arn}
+            - ${ssm:${self:custom.ssm}/board/table/arn}/index/*
+        - Effect: Allow
+          Action:
+            - dynamodb:DescribeStream
+            - dynamodb:GetRecords
+            - dynamodb:GetShardIterator
+            - dynamodb:ListStreams
+          Resource:
+            - ${ssm:${self:custom.ssm}/board/table/stream-arn}
+        - Effect: Allow
+          Action:
+            - sqs:SendMessage
+          Resource:
+            - Fn::GetAtt: [FailedBatches, Arn]
+
+package:
+  individually: true
+
+# NOTE: o runtime provided.al2023 ignora o handler e executa o bootstrap; o
+# handler da aplicação sai de QUARKUS_LAMBDA_HANDLER.
+# WHY: em events, LATEST para o primeiro deploy não reprocessar as últimas 24 h
+# do stream; o lote para no primeiro registro que falha
+# (ReportBatchItemFailures), as tentativas têm fim e a divisão do lote isola o
+# registro que derruba a função; o que esgota as tentativas vai para a fila de
+# falhas, com o shard e a faixa de sequência para reprocessar.
+functions:
+  stream:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: stream
+    events:
+      - stream:
+          type: dynamodb
+          arn: ${ssm:${self:custom.ssm}/board/table/stream-arn}
+          startingPosition: LATEST
+          batchSize: 100
+          maximumRetryAttempts: 5
+          bisectBatchOnFunctionError: true
+          functionResponseType: ReportBatchItemFailures
+          destinations:
+            onFailure:
+              arn:
+                Fn::GetAtt: [FailedBatches, Arn]
+              type: sqs
+
+# NOTE: a fila de falhas pertence só a esta função e pode morrer com ela (ADR
+# 0004): ela guarda a posição dos lotes que esgotaram as tentativas, e não os
+# dados, que ficam na tabela.
+resources:
+  Resources:
+    FailedBatches:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-${sls:stage}-failed-batches
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true

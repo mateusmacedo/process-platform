@@ -1,0 +1,15 @@
+{
+  "name": "board-consumer",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": ["type:app", "stack:java", "platform:serverless", "scope:board"],
+  "targets": {
+    "flociTest": {
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "excludeDependsOn": false
+      }
+    }
+  }
+}
