@@ -38,6 +38,7 @@ dependencies {
   implementation 'io.quarkus:quarkus-smallrye-openapi'
   implementation 'io.quarkus:quarkus-smallrye-health'
   implementation 'io.quarkus:quarkus-logging-json'
+  implementation 'com.networknt:json-schema-validator:2.0.8'
   if (runtime == 'lambda') {
     implementation 'io.quarkus:quarkus-amazon-lambda-http'
   }
