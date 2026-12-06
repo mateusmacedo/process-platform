@@ -1,8 +1,8 @@
 package dev.playground.board.adapters.in.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import dev.playground.board.adapters.out.persistence.Outcome;
-import dev.playground.board.adapters.out.persistence.Receipt;
+import dev.playground.board.persistence.Outcome;
+import dev.playground.board.persistence.Receipt;
 import dev.playground.board.core.application.service.AddCardType;
 import dev.playground.board.core.application.service.DefineCardTypeFields;
 import dev.playground.board.core.application.service.EditCardType;

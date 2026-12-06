@@ -1,5 +1,6 @@
 package dev.playground.board.adapters.out.persistence;
 
+import dev.playground.board.persistence.Outcome;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentId;

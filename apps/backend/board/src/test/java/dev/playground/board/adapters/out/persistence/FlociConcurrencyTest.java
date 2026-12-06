@@ -8,8 +8,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import dev.playground.board.adapters.out.rest.AccessClient;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.WorkspaceId;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -387,20 +385,19 @@ class FlociConcurrencyTest {
   }
 
   private int movedFacts(String card) {
-    String partition = BoardTable.card(new WorkspaceId(workspace),
-        new CardId(card));
+    String partition = "WS#" + workspace + "#CARD#" + card;
     QueryRequest query = QueryRequest.builder().tableName(FlociProfile.TABLE)
         .keyConditionExpression("pk = :pk AND begins_with(sk, :activity)")
         .filterExpression("#type = :moved")
         .expressionAttributeNames(Map.of("#type", "type"))
         .expressionAttributeValues(Map.of(":pk", text(partition), ":activity",
-            text(BoardTable.ACTIVITY_PREFIX), ":moved", text(MOVED)))
+            text("ACTIVITY#"), ":moved", text(MOVED)))
         .consistentRead(true).build();
     return awaited(dynamo.query(query)).items().size();
   }
 
   private int eventsCausedBy(String key) {
-    String outbox = BoardTable.outbox(new WorkspaceId(workspace), "");
+    String outbox = "WS#" + workspace + "#OUTBOX#";
     return scan("begins_with(pk, :outbox) AND causationId = :key",
         Map.of(":outbox", text(outbox), ":key", text(key))).size();
   }

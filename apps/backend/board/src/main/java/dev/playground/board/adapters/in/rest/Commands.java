@@ -1,7 +1,7 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.adapters.out.persistence.Receipt;
-import dev.playground.board.adapters.out.persistence.Receipts;
+import dev.playground.board.persistence.Receipt;
+import dev.playground.board.persistence.Receipts;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.CommandRequest;

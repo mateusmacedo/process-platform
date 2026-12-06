@@ -1,7 +1,7 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.adapters.out.persistence.Outcome;
-import dev.playground.board.adapters.out.persistence.Receipt;
+import dev.playground.board.persistence.Outcome;
+import dev.playground.board.persistence.Receipt;
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.WorkspaceId;
