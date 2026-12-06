@@ -1488,6 +1488,72 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: `AGENTS.md` do painel (a dependência aponta para dentro; `quadro` e `processos` não se importam); rule `login-required` (o teste simula o BFF com `fetch` falso); o texto de erro passa por `boardErrorMessage`, como no quadro.
 
+### 01.27: Onde fica a barreira por permissão da rota
+
+- **Opções**: 1) a `permission` do item do menu vale também para a rota dele e as de baixo (`allowsRoute` em `layout/nav.ts`, pelo mesmo item ativo de `activeHref`), e o `SessionGate` leva para `/sem-acesso` quem não a tem no workspace ativo, como já faz com quem não tem workspace, conferindo a cada troca de rota e de sessão: ganha uma declaração só por área (o item) para o menu e a rota, e a próxima entrega só declara a `permission`; perde a rota sem item no menu, que confere na própria tela. 2) um mapa de permissões por rota ao lado de `routes.ts`: ganha a rota sem item; perde a mesma permissão escrita em dois lugares, que podem divergir. 3) um componente de barreira em cada página: perde a página de servidor intacta e repete a ida para `/sem-acesso` por tela. 4) no `proxy.ts`: perde porque o painel nunca lê o token, e o proxy só confere a presença do cookie.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: plano ("criar mecanismo de `permission` nos itens de `layout/nav.ts` e a barreira por permissão na rota [...] O mesmo mecanismo serve às entregas seguintes"); o padrão da barreira que o painel já tinha (`useNoAccessRedirect` em `layout/default-layout.tsx`, com o `WHY:` da checagem a cada troca de rota); ADR 0023 (o `proxy.ts` confere só a presença do cookie); `AGENTS.md` do painel (o menu é conveniência; a autorização é do servidor, e o `board` confere `boards:read`).
+
+### 01.27: Quais rotas pedem permissão agora
+
+- **Opções**: 1) só o "Quadro", com `boards:read`; "Execuções" e "Tarefas", que hoje também leem quadros, ficam livres e, sem a permissão, mostram a recusa do `board` pelo texto do `forbidden`: ganha a permissão de cada área na entrega dona dela; perde a tela aberta que falha com `403` para quem não lê quadros. 2) `boards:read` também em "Execuções" e "Tarefas": perde porque essas áreas passam a ter permissões próprias, e quem tiver `tasks:read` sem `boards:read` perderia o item. 3) já `executions:read` e `tasks:read`: perde porque o dado dessas telas ainda vem do `board`, que pede `boards:read`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: plano desta entrega (só o item "Quadro" com `boards:read`); `plans/backend/03-execucao-e-vinculo.md` ("Item de menu com `permission: 'executions:read'`") e `04-tarefas-humanas.md` ("Item de menu com `permission: 'tasks:read'`"); catálogo do `access` (`Permission.java`).
+
+### 01.27: O que a página sem acesso diz
+
+- **Opções**: 1) um componente de cliente na página lê a sessão: sem workspace, o texto de hoje ("Nenhuma área do painel está liberada para você"); com workspace, "Esta área não está liberada para você", com o nome do workspace ativo e as saídas (trocar de workspace no cabeçalho ou pedir o acesso): ganha o motivo certo nos dois casos, com a página ainda estática; perde um arquivo pequeno. 2) um texto genérico para os dois casos: perde a informação do workspace, que muda as permissões. 3) o `ErrorState` no lugar da página, sem ir para `/sem-acesso`: perde o pedido do plano ("quem não tem vai para `/sem-acesso`").
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: plano (o destino é `/sem-acesso`); `AGENTS.md` do painel (as `permissions` são do workspace ativo, escolhido no cabeçalho); o texto antigo diria "nenhuma área" a quem tem outras.
+
+### 01.27: Testes de tela que abriam o quadro sem permissão
+
+- **Opções**: 1) os testes do `SessionGate` sobre os estados da sessão passam a abrir `/`, que não pede permissão, e ganham os casos com e sem `boards:read` em `/quadro`; a sessão do teste do menu lateral passa a ter `boards:read`, porque ele confere o item "Quadro", e ganha o caso sem a permissão; a página sem acesso é testada com a sessão: ganha os testes no comportamento novo, sem mudar o que cada um confere; perde nada. 2) dar `boards:read` a toda sessão desses testes: perde o caso de quem não tem a permissão.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o que os testes conferiam (estado da sessão, item ativo) não dependia da rota `/quadro` estar livre; rule `testing-conventions` (um comportamento por teste); o `AGENTS.md` da raiz pede explicar a mudança de teste, e o motivo é a regra nova, e não um teste errado.
+
+### 01.27: Como a tela grava os campos do tipo
+
+- **Opções**: 1) cada ação (criar, salvar a edição, subir, descer, remover) grava a lista inteira pelo comando novo `defineCardTypeFields` da porta e trava as outras até a resposta; o formulário confere antes só o que impede montar o campo (rótulo vazio, lista sem opções): ganha nenhum rascunho para perder ao fechar a janela e nenhuma lista incompleta enviada; perde um pedido por ação. 2) um rascunho da lista com "Salvar campos": ganha um pedido por sessão de edição; perde o estado não salvo, que pede aviso ao fechar, e foge do padrão do painel, em que cada ação grava sozinha. 3) editar em linha, gravando a cada tecla: perde porque mandaria listas fora do recorte no meio da digitação.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: OpenAPI do `board` (`PUT {ws}/boards/{boardId}/card-types/{typeId}/fields` troca o esquema inteiro); ADR 0035 (quem decide se serve é o `board`); decisão "Campos do tipo no card" do 01.26 (cada campo grava sozinho); decisão "If-Match nos comandos novos" do 01.26 (os campos do tipo vão sem revisão).
+
+### 01.27: Nome do campo nos valores do card
+
+- **Opções**: 1) tirado do rótulo ao criar, por `suggestDataKey` e `uniqueDataKey` de `shared/process/data-keys.ts` ("Nota fiscal" vira `nota_fiscal`; repetido, `nota_fiscal_2`), e fixo depois: editar muda o rótulo, e não o nome: ganha a regra que o painel já usa para as chaves dos dados de um processo e os valores dos cards preservados; perde o nome escolhido pela pessoa. 2) a pessoa digita o nome: perde porque expõe um identificador técnico na tela. 3) o nome acompanha o rótulo: perde os valores gravados, que ficam pelo nome.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `process-enforcement` (o que o repositório já tem); a regra de `data-keys.ts` (letra no começo, letras minúsculas, números e `_`, até 40) cabe na do `board` (`CardField.NAME`, README do `board`: "começa por letra e tem só letras, números e `_`, até 40 caracteres"); README do `board` (os valores ficam pelo nome, e os de campos que o tipo não tem mais saem).
+
+### 01.27: Mudar os campos de lugar
+
+- **Opções**: 1) "Subir" e "Descer" em cada campo, com o primeiro sem subir e o último sem descer: ganha o uso pelo teclado, sem biblioteca; perde o arraste. 2) arrastar e soltar: perde o teclado sem trabalho a mais. 3) sem reordenar: perde o pedido, já que o contrato guarda a ordem.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o contrato guarda a ordem (`CardFields`, "na ordem da tela", e `LinkedHashMap` na leitura e na escrita de `CardFieldsSchema.java`; README do `board`: tipos lidos com `fields` na ordem); `AGENTS.md` do painel (acessível por papel e rótulo).
+
+### 01.27: Recusa dos campos do tipo na tela
+
+- **Opções**: 1) o comando devolve a recusa (`CardTypeFieldsRefusal`: a frase e os pontos recusados); com pontos, a frase do `invalid_input` sem os caminhos, e cada ponto (`properties.<campo>.<palavra>`) vai para a parte do formulário (`title` ao rótulo, `type` e `format` ao formato, `enum` às opções, `default` ao valor inicial) ou, se é de outro campo ou da raiz, para o aviso da janela com o rótulo do campo; sem pontos, a frase do `code` (`403`, `409`, `412`); o aviso do quadro não é usado: ganha o motivo no lugar certo, dentro da janela; perde a tradução do caminho. 2) o aviso do quadro, como nos outros comandos: perde porque fica atrás da janela aberta. 3) só a frase: perde a marca por campo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0035 e README do `board` (o esquema fora do recorte responde `400 invalid_input` com cada ponto em `fields`, como `properties.valor.type`); `board-errors.ts` (texto da tela pelo `code`); decisão "Campos por tipo na porta" do 01.26 (a recusa volta com os `fields`).
+
+### 01.27: Onde a tela dos campos aparece, e o modo do navegador
+
+- **Opções**: 1) um botão "Campos (n)" em cada tipo da janela "Tipos de card do quadro", só no tipo que tem `fields` (o lido do serviço), com um tipo aberto por vez; no modo do navegador o botão não aparece, e o comando do documento devolve `undefined`, como o `setCardFields` dele: ganha a tela no lugar em que a pessoa já cuida dos tipos, sem quebrar o modo que sai no 01.28; perde nada. 2) uma janela própria para os campos: perde a ligação com a lista dos tipos e mais um caminho de foco. 3) o comando opcional na porta: perde a porta igual nos dois adaptadores.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `model/board.ts` (`BoardCardType.fields`: "só o tipo lido do serviço tem"); `commands/card-type-commands.ts` (o `noCardFields` do documento); pedido do passo (o modo do navegador pode ficar sem a seção).
+
+### 01.27: Recorte no serviço simulado
+
+- **Opções**: 1) o `defineCardTypeFields` do kit `fake-*` recusa com `400 invalid_input` e o caminho de cada ponto o rótulo vazio ou acima de 80 caracteres, a lista de opções vazia ou acima de 50 e mais de 30 campos: ganha os testes da tela com a recusa por parte, como o serviço responde; perde nada, porque o resto do recorte continua com o `board`. 2) só o `failNext`, sem os pontos: perde o teste da marca por parte.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: limites do README do `board` e mensagens de `CardFieldsSchema.java`; o cliente (`board-catalog-api.ts`, `defineCardTypeFields`) e o adaptador (`card-type-fields` em `catalog-intent-requests.ts`) já existiam e foram conferidos contra o OpenAPI do `board` (corpo `object`, resposta `CardTypeResponse`, `400`, `403`, `404`, `409`, `412`).
+
+### 01.27: Nome do responsável no card da coluna
+
+- **Opções**: 1) o `BoardViews` lê as pessoas por `useBoardPeople(board)` (no quadro do serviço, `readings.people`, que guarda os membros lidos e serve também ao painel de detalhes; no documento, `config.people`) e as passa a `cardLookups`, que monta os nomes do card da coluna, das linhas por card pai e da lista: ganha uma leitura do `access` por quadro aberto, nenhuma por card; perde nada. 2) pôr os membros em `board.config.people` ao carregar o quadro: perde porque mistura no quadro um dado que o serviço não guarda. 3) cada card procura o nome: perde uma leitura por card.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "Nomes das pessoas" do 01.26 (os membros pelo `access`, uma vez por quadro aberto); `createBoardReadings` em `store/board-readings.ts` (guarda as pessoas lidas); pedido do passo ("sem nova chamada por card").
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
