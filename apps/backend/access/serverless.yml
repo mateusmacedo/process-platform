@@ -115,6 +115,9 @@ functions:
           method: put
       - httpApi:
           path: /workspaces/{id}/members/{personId}
+          method: get
+      - httpApi:
+          path: /workspaces/{id}/members/{personId}
           method: put
       - httpApi:
           path: /workspaces/{id}/members/{personId}

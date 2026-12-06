@@ -2,6 +2,7 @@ package dev.playground.access.adapters.in.rest;
 
 import dev.playground.access.core.application.service.AssignMember;
 import dev.playground.access.core.application.service.RemoveMember;
+import dev.playground.access.core.application.service.ViewMember;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.rest.errors.ErrorResponse;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -21,7 +23,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.RestPath;
 
-/** NOTE: quem pode atribuir e remover membros é decidido pelo núcleo. */
+/** NOTE: quem pode ver, atribuir e remover membros é decidido pelo núcleo. */
 @APIResponse(responseCode = "500", description = "Erro interno",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @Path("/workspaces/{id}/members")
@@ -31,14 +33,36 @@ import org.jboss.resteasy.reactive.RestPath;
 public class WorkspaceMembersResource {
 
   private final Caller caller;
+  private final ViewMember viewMember;
   private final AssignMember assignMember;
   private final RemoveMember removeMember;
 
-  WorkspaceMembersResource(Caller caller, AssignMember assignMember,
-      RemoveMember removeMember) {
+  WorkspaceMembersResource(Caller caller, ViewMember viewMember,
+      AssignMember assignMember, RemoveMember removeMember) {
     this.caller = caller;
+    this.viewMember = viewMember;
     this.assignMember = assignMember;
     this.removeMember = removeMember;
+  }
+
+  @APIResponse(responseCode = "200", description = "O membro",
+      content = @Content(
+          schema = @Schema(implementation = MemberResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404",
+      description = "Workspace não encontrado ou pessoa que não participa dele",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @GET
+  @Path("/{personId}")
+  public Uni<MemberResponse> viewMember(@RestPath @NotBlank String id,
+      @RestPath @NotBlank String personId) {
+    return caller.actor()
+        .flatMap(actor -> viewMember.execute(actor, new WorkspaceId(id),
+            new PersonId(personId)))
+        .map(MemberResponse::of);
   }
 
   @APIResponse(responseCode = "200", description = "Membro atribuído",

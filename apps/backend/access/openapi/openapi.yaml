@@ -374,6 +374,52 @@ paths:
       security:
       - SecurityScheme: []
   /workspaces/{id}/members/{personId}:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: O membro
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Workspace não encontrado ou pessoa que não participa dele
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View Member
+      tags:
+      - Workspace Members Resource
+      security:
+      - SecurityScheme: []
     delete:
       parameters:
       - name: id

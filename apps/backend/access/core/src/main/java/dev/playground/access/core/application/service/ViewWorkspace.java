@@ -2,8 +2,6 @@ package dev.playground.access.core.application.service;
 
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.Membership;
-import dev.playground.access.core.domain.model.Person;
-import dev.playground.access.core.domain.model.Profile;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Memberships;
 import dev.playground.access.core.domain.port.out.People;
@@ -16,7 +14,6 @@ public final class ViewWorkspace {
   // WHY: cada membro custa uma leitura do perfil; o teto evita disparar todas
   // de uma vez num workspace grande.
   private static final int CONCURRENCY = 4;
-  private static final Profile UNKNOWN = new Profile("", "");
 
   private final ResolveGrants resolveGrants;
   private final Memberships memberships;
@@ -49,13 +46,6 @@ public final class ViewWorkspace {
 
   private Uni<WorkspaceMember> withProfile(Membership membership) {
     return people.find(membership.person())
-        .map(person -> new WorkspaceMember(membership, profileOf(person)));
-  }
-
-  private static Profile profileOf(Person person) {
-    if (person == null) {
-      return UNKNOWN;
-    }
-    return person.profile();
+        .map(person -> WorkspaceMember.of(membership, person));
   }
 }
