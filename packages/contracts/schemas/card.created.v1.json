@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:card.created.v1",
+  "title": "card.created.v1",
+  "description": "Evento de integração do board: um cartão foi criado numa coluna do quadro, por uma pessoa ou por uma política.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "card.created.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace do cartão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador do cartão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão do cartão depois da mudança, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem fez a mudança: o ID interno da pessoa no access, ou system quando foi uma política do quadro.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: a Idempotency-Key do pedido, ou o eventId do fato que acionou a política.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "board"
+    },
+    "occurredAt": {
+      "description": "Instante da mudança, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "O cartão criado.",
+      "type": "object",
+      "required": ["boardId", "columnId", "number", "title"],
+      "properties": {
+        "boardId": {
+          "description": "Quadro do cartão.",
+          "type": "string",
+          "minLength": 1
+        },
+        "columnId": {
+          "description": "Coluna em que o cartão entrou.",
+          "type": "string",
+          "minLength": 1
+        },
+        "number": {
+          "description": "Número do cartão no quadro, que forma o código com o prefixo do quadro.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "description": "Título do cartão na criação.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

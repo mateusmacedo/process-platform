@@ -11,6 +11,9 @@
     },
     {
       "path": "./tools/serverless"
+    },
+    {
+      "path": "./packages/contracts"
     }
   ],
   "compilerOptions": {}
