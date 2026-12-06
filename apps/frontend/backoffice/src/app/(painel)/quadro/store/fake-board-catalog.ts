@@ -3,7 +3,8 @@ import type { BoardCatalogApi } from '@/shared/api/board-catalog-api';
 import type { LabelData } from '@/shared/api/board-contract';
 import type { RevisedLabelData } from '@/shared/api/card-extras-contract';
 import type { BoardLegacyApi } from '@/shared/api/legacy-api';
-import { isRecord } from '@/shared/process/stored-values';
+import type { ProblemField } from '@/shared/api/problem';
+import { isRecord, type UnknownRecord } from '@/shared/process/stored-values';
 
 import {
   boardCards,
@@ -22,6 +23,59 @@ interface CatalogEntry<T> {
 
 function revisedLabel(board: FakeBoard, label: LabelData): RevisedLabelData {
   return { ...label, revision: board.revision };
+}
+
+const MAX_FIELDS = 30;
+const TITLE_MAX_LENGTH = 80;
+const OPTIONS_MAX = 50;
+
+function propertyRefusals(name: string, property: unknown): ProblemField[] {
+  const refusals: ProblemField[] = [];
+  const path = `properties.${name}`;
+  const title = isRecord(property) ? property.title : undefined;
+  if (
+    typeof title !== 'string' ||
+    title.trim() === '' ||
+    title.length > TITLE_MAX_LENGTH
+  ) {
+    refusals.push({
+      name: `${path}.title`,
+      message:
+        'O campo precisa de title, o rótulo da tela, com até 80 caracteres.',
+    });
+  }
+  const options = isRecord(property) ? property.enum : undefined;
+  const badOptions =
+    options !== undefined &&
+    (!Array.isArray(options) ||
+      options.length === 0 ||
+      options.length > OPTIONS_MAX);
+  if (badOptions) {
+    refusals.push({
+      name: `${path}.enum`,
+      message: 'enum lista de 1 a 50 opções de texto, até 80 caracteres.',
+    });
+  }
+  return refusals;
+}
+
+/** O que o serviço recusa no recorte de JSON Schema dos campos; só o que os testes da tela precisam. */
+function schemaRefusals(schema: UnknownRecord): ProblemField[] {
+  const properties = isRecord(schema.properties) ? schema.properties : {};
+  const entries = Object.entries(properties);
+  if (entries.length > MAX_FIELDS) {
+    return [
+      {
+        name: 'properties',
+        message: 'O tipo de cartão tem no máximo 30 campos.',
+      },
+    ];
+  }
+  const refusals: ProblemField[] = [];
+  for (const [name, property] of entries) {
+    refusals.push(...propertyRefusals(name, property));
+  }
+  return refusals;
 }
 
 /** Os tipos de cartão e as etiquetas do quadro, e o campo de transição dele. */
@@ -103,6 +157,10 @@ export function createFakeBoardCatalog(
     defineCardTypeFields: (definition) =>
       handle({ method: 'defineCardTypeFields', ...definition }, () =>
         onType({ ...definition, revision: undefined }, ({ board, entry }) => {
+          const refused = schemaRefusals(definition.fields);
+          if (refused.length > 0) {
+            return refusal(400, 'invalid_input', refused);
+          }
           entry.fields = definition.fields;
           entry.revision += 1;
           return succeeded(cardTypeOf(board, entry));
