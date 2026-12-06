@@ -1,4 +1,4 @@
-import { fireEvent, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
 import { salesService, section } from './card-details-api-test-data';
 import {
@@ -130,6 +130,28 @@ describe('detalhes do card com a API ligada', () => {
       'Ana',
       'Bruno',
     ]);
+  });
+
+  it('mostra no card da coluna as iniciais do responsável, pelo nome do membro do espaço', async () => {
+    const service = serviceWith({
+      id: 'b-1',
+      name: 'Vendas',
+      columns: [
+        {
+          id: 'c-1',
+          name: 'A fazer',
+          cards: [{ id: 'x', title: 'Contrato', assigneeId: 'p-2' }],
+        },
+      ],
+    });
+    service.seedMembers([{ personId: 'p-2', name: 'Bruno Lima' }]);
+
+    renderServiceWorkspace(service);
+    await settle();
+
+    const badge = screen.getByTitle('Bruno Lima');
+    expect(badge.textContent).toContain('BL');
+    expect(within(badge).getByText('Responsável: Bruno Lima')).toBeTruthy();
   });
 
   it('mostra o progresso dos filhos pela contagem do serviço', async () => {

@@ -1,4 +1,9 @@
-import { allCards, type Board, type BoardLane } from './board';
+import {
+  allCards,
+  type Board,
+  type BoardLane,
+  type BoardPerson,
+} from './board';
 import {
   aggregateProgress,
   type ChildProgress,
@@ -15,7 +20,7 @@ export interface CardLookups {
   readonly childCounts: ReadonlyMap<string, number>;
   /** Descendentes na coluna de conclusão, quando o quadro tem uma. */
   readonly progress: ReadonlyMap<string, ChildProgress>;
-  /** Nome de cada pessoa do quadro. */
+  /** Nome de cada pessoa que pode ser responsável. */
   readonly people: ReadonlyMap<string, string>;
   /** Cards com bloqueador fora da coluna de conclusão. */
   readonly blocked: ReadonlySet<string>;
@@ -25,6 +30,8 @@ export interface CardLookupsParams {
   readonly board: Board;
   /** As colunas que estão na tela. */
   readonly shown: readonly BoardLane[];
+  /** Quem pode ser responsável: as pessoas do documento ou os membros do espaço, no quadro do serviço. */
+  readonly people: readonly BoardPerson[];
 }
 
 /** O progresso de cada card: o contado pelo serviço, quando ele contou, ou o das colunas na tela. */
@@ -60,7 +67,7 @@ export function cardLookups(params: CardLookupsParams): CardLookups {
   }
 
   const people = new Map<string, string>();
-  for (const person of board.config.people ?? []) {
+  for (const person of params.people) {
     people.set(person.id, person.name);
   }
 
