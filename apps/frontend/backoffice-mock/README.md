@@ -30,7 +30,7 @@ O `test` e o `validate` não precisam do container e rodam no CI com os outros p
 
 ## Endereço e variáveis
 
-O mock responde em `http://127.0.0.1:4010`, publicado só em loopback. O painel não o chama direto: ele usa `/panel-api/*` na própria origem, e o `backoffice-bff` leva a chamada ao mock (`PANEL_API_BASE_URL`, que no modo HTTP local o `scripts/local-env.sh` aponta para `http://127.0.0.1:4010`; [guia](../../../docs/guides/backoffice-api.md)). No e2e, quem faz esse papel é um repasse no navegador, sem BFF.
+O mock responde em `http://127.0.0.1:4010`, publicado só em loopback. O painel não o chama direto: ele usa `/panel-api/*` na própria origem, e o `backoffice-bff` leva ao mock só as definições de processo, porque o quadro vai para o serviço `board` (`PANEL_API_BASE_URL`, que no modo HTTP local o `scripts/local-env.sh` aponta para `http://127.0.0.1:4010`; [guia](../../../docs/guides/backoffice-api.md)). No e2e, quem faz esse papel é um repasse no navegador, sem BFF.
 
 Sem `.env`, o compose usa os padrões abaixo; para mudar, copie `.env.example` para `.env` (ignorado pelo git).
 

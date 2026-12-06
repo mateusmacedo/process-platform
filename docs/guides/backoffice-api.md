@@ -2,13 +2,14 @@
 
 O painel [`apps/frontend/backoffice`](../../apps/frontend/backoffice/README.md) guarda quadros e definições de processo no navegador ou, com `NEXT_PUBLIC_PANEL_API=on`, numa API HTTP, que ele alcança pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). O backend real fica para outra fase; até lá, quem responde é um servidor de mock em container, e o contrato OpenAPI é a referência dos dois lados ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
 
-| O quê                             | Onde                                                                                                                                                |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contrato (OpenAPI 3.1)            | [`apps/frontend/backoffice-mock/openapi.yaml`](../../apps/frontend/backoffice-mock/openapi.yaml)                                                    |
-| Mock (Mockoon CLI em container)   | [`apps/frontend/backoffice-mock`](../../apps/frontend/backoffice-mock/README.md): targets, variáveis, dados iniciais, operações só do mock, limites |
-| Cliente HTTP do painel            | `apps/frontend/backoffice/src/shared/api`                                                                                                           |
-| Repasse `/panel-api/*` ao mock    | [`apps/backend/backoffice-bff`](../../apps/backend/backoffice-bff/README.md#tradução-para-a-api-do-painel), com o `Bearer` de quem está logado      |
-| Apoio dos testes de ponta a ponta | `apps/frontend/backoffice-e2e/src/support`                                                                                                          |
+| O quê                                | Onde                                                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contrato (OpenAPI 3.1)               | [`apps/frontend/backoffice-mock/openapi.yaml`](../../apps/frontend/backoffice-mock/openapi.yaml)                                                    |
+| Mock (Mockoon CLI em container)      | [`apps/frontend/backoffice-mock`](../../apps/frontend/backoffice-mock/README.md): targets, variáveis, dados iniciais, operações só do mock, limites |
+| Cliente HTTP do painel               | `apps/frontend/backoffice/src/shared/api`                                                                                                           |
+| Repasse `/panel-api/*` ao mock       | [`apps/backend/backoffice-bff`](../../apps/backend/backoffice-bff/README.md#tradução-para-a-api-do-painel), com o `Bearer` de quem está logado      |
+| Repasse `/panel-api/v1/*` ao `board` | [`apps/backend/backoffice-bff`](../../apps/backend/backoffice-bff/README.md#tradução-para-o-board), com o `Bearer` de quem está logado              |
+| Apoio dos testes de ponta a ponta    | `apps/frontend/backoffice-e2e/src/support`                                                                                                          |
 
 O mock é só HTTP: não emula serviço da AWS e fica fora do `infra/local`, onde o Floci segue como o único ambiente AWS virtualizado.
 
@@ -40,12 +41,14 @@ BFF_URL=http://127.0.0.1:4020
 - A flag entra no bundle no build: depois de mudar, reinicie o `pnpm nx dev backoffice` ou refaça o build. O cache do Nx separa o build com a flag do build sem ela.
 - Ela é pública, como toda `NEXT_PUBLIC_*`: nunca leva segredo.
 - `BFF_URL` é variável do servidor. No ambiente local, o rewrite `/panel-api/:path*` do `next.config.js` leva a chamada ao BFF.
-- O BFF só registra as rotas `/panel-api/*` com `PANEL_API_BASE_URL` definida. No modo HTTP local (`pnpm nx serve backoffice-bff`), o `scripts/local-env.sh` a aponta para o mock, em `http://127.0.0.1:4010` (`BACKOFFICE_MOCK_PORT` muda a porta; `PANEL_API_BASE_URL=` vazia desliga as rotas). O passo a passo de subir o BFF e o painel está na seção [Sessão](../../apps/frontend/backoffice/README.md#sessão) do README do painel.
+- O BFF só registra as rotas das definições de processo (`/panel-api/process-definitions*`) com `PANEL_API_BASE_URL` definida. No modo HTTP local (`pnpm nx serve backoffice-bff`), o `scripts/local-env.sh` a aponta para o mock, em `http://127.0.0.1:4010` (`BACKOFFICE_MOCK_PORT` muda a porta; `PANEL_API_BASE_URL=` vazia desliga as rotas). O passo a passo de subir o BFF e o painel está na seção [Sessão](../../apps/frontend/backoffice/README.md#sessão) do README do painel.
 - Passam só as rotas do contrato, com `If-Match` e `If-None-Match` na ida e `ETag` e `Location` na volta, e o corpo do pedido e a resposta vão até 5 MiB. A tabela de rotas e os códigos de erro (`502` com `panel_api_unavailable`) estão no [README do BFF](../../apps/backend/backoffice-bff/README.md#tradução-para-a-api-do-painel).
+- O quadro não passa mais pelo mock: o BFF leva `/panel-api/v1/workspaces/{workspaceId}/...` ao serviço `board` (endereço `BOARD_BASE_URL`, lido do SSM `board/api/base-url`), só com as operações do contrato do `board` ([`openapi.yaml`](../../apps/backend/board/openapi/openapi.yaml)), `Idempotency-Key`, `If-Match`, `Content-Type` e `Accept` na ida e `ETag` e os cabeçalhos do download do anexo na volta, pedido até 1 MiB e resposta até 5 MiB. Os detalhes estão no [README do BFF](../../apps/backend/backoffice-bff/README.md#tradução-para-o-board).
 
 ### Limites conhecidos
 
-- O `serverless.yml` do BFF só declara `/auth/*` no API Gateway: `/access/*` e `/panel-api/*` só funcionam no modo HTTP local, pelo rewrite do Next.
+- O `serverless.yml` do BFF declara no API Gateway só `/auth/*` e as rotas do `board` (`/panel-api/v1/workspaces/{proxy+}`): `/access/*` e as definições de processo só funcionam no modo HTTP local, pelo rewrite do Next, e nada roteia o API Gateway do BFF para a origem do painel.
+- O BFF não repassa mais `/panel-api/boards` (`404`): até o cliente do painel usar as rotas do `board`, o quadro com `NEXT_PUBLIC_PANEL_API=on` não carrega pelo BFF. O e2e não sente a mudança, porque simula o BFF no navegador.
 - No stage `local` do Floci, `panelApiBaseUrl` fica vazio, porque a Lambda não alcança o mock, que escuta em `127.0.0.1:4010` do host.
 - O mock ignora o `Bearer`: validar o token fica para a API real.
 
@@ -87,7 +90,7 @@ O link "Ver diagrama" de um card abre uma página que lê o quadro do servidor. 
 
 ## Simular lentidão e falha
 
-O cabeçalho `X-Mock-Scenario` existe só no mock e fica fora do contrato. O painel nunca o envia, e o BFF não o repassa (só passam `If-Match` e `If-None-Match`): ele vale em chamada direta ao mock, como no `curl` abaixo, e no e2e, que o põe na chamada a `/panel-api/*` antes de levá-la ao mock.
+O cabeçalho `X-Mock-Scenario` existe só no mock e fica fora do contrato. O painel nunca o envia, e o BFF não o repassa (só passam os cabeçalhos da lista do BFF, como `If-Match`, `If-None-Match` e `Idempotency-Key`): ele vale em chamada direta ao mock, como no `curl` abaixo, e no e2e, que o põe na chamada a `/panel-api/*` antes de levá-la ao mock.
 
 | Valor         | Efeito                                     |
 | ------------- | ------------------------------------------ |
