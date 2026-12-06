@@ -1,13 +1,19 @@
 package dev.playground.board.adapters.in.rest;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardFieldChanges;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Optional;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O que muda no cartão; o campo ausente fica como está. {@code description}
- * com {@code null} ou em branco deixa o cartão sem descrição.
+ * com {@code null} ou em branco deixa o cartão sem descrição. {@code fields}
+ * traz os valores dos campos do tipo que mudam, pelo nome, e o campo com
+ * {@code null} fica sem valor.
  *
  * <p>
  * WHY: classe com setters, e não {@code record}, porque o Jackson só chama o
@@ -25,6 +31,11 @@ public class CardChangesRequest {
 
   private boolean descriptionSent;
 
+  @Schema(type = SchemaType.OBJECT,
+      description = "Os valores dos campos do tipo que mudam, pelo nome;"
+          + " null tira o valor")
+  private JsonNode fields;
+
   public void setTitle(String title) {
     this.title = title;
   }
@@ -32,6 +43,10 @@ public class CardChangesRequest {
   public void setDescription(String description) {
     this.description = description;
     this.descriptionSent = true;
+  }
+
+  public void setFields(JsonNode fields) {
+    this.fields = fields;
   }
 
   Optional<String> newTitle() {
@@ -43,5 +58,12 @@ public class CardChangesRequest {
       return Optional.empty();
     }
     return Optional.of(description == null ? "" : description);
+  }
+
+  Optional<CardFieldChanges> newFields() {
+    if (fields == null || fields.isNull()) {
+      return Optional.empty();
+    }
+    return Optional.of(FieldsBody.changesOf(fields));
   }
 }

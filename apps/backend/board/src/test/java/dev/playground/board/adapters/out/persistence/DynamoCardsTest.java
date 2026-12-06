@@ -14,6 +14,7 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardRules;
@@ -31,6 +32,7 @@ import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.Slot;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -38,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
@@ -65,7 +68,8 @@ class DynamoCardsTest {
   private static Card card(CardId id, String title, Position position,
       long number) {
     return new Card(id, BOARD, TODO, number, position, title, "",
-        Optional.empty(), Optional.empty(), Optional.empty(), SAVED);
+        Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        Optional.empty(), SAVED);
   }
 
   private static Card coffee() {
@@ -137,6 +141,7 @@ class DynamoCardsTest {
   void keepsTheOptionalFieldsOfTheCard() {
     Card full = new Card(COFFEE, BOARD, TODO, 7, Position.first(),
         "Comprar café", "Do mês", Optional.of(new CardTypeId("t-1")),
+        CardFieldValues.none(),
         Optional.of(new PersonId("p-ana")), Optional.of(new CardId("card-0")),
         SAVED);
 
@@ -286,7 +291,7 @@ class DynamoCardsTest {
   @Test
   void keepsACancellationForAnotherReason() {
     TransactionCanceledException busy = MockedDynamo
-        .canceled("TransactionConflict");
+        .canceled("ThrottlingError");
     dynamo.refusesWrites(busy);
 
     TransactionCanceledException kept = assertThrows(
@@ -515,7 +520,7 @@ class DynamoCardsTest {
   @Test
   void keepsACancellationOfTheMoveForAnotherReason() {
     TransactionCanceledException busy = MockedDynamo
-        .canceled("TransactionConflict");
+        .canceled("ThrottlingError");
     dynamo.refusesWrites(busy);
 
     TransactionCanceledException kept = assertThrows(
@@ -539,5 +544,128 @@ class DynamoCardsTest {
     Card moved = await(cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT));
 
     assertEquals(winner, moved);
+  }
+  private static final CardTypeId ORDER = new CardTypeId("t-order");
+  private static final CardTypeId ASSET = new CardTypeId("t-asset");
+
+  private static Card ordered(CardFieldValues values) {
+    Card plain = coffee();
+    return new Card(plain.id(), plain.board(), plain.column(), plain.number(),
+        plain.position(), plain.title(), plain.description(),
+        Optional.of(ORDER), values, plain.assignee(), plain.parent(),
+        plain.revision());
+  }
+
+  @Test
+  void keepsTheValuesOfTheFieldsAsJsonInTheCard() {
+    Card card = ordered(new CardFieldValues(Map.of("invoice", "NF-1",
+        "amount", new BigDecimal("12.5"), "paid", true)));
+
+    Map<String, AttributeValue> item = stored(card);
+
+    assertEquals("t-order", item.get("typeId").s());
+    assertEquals("{\"amount\":12.5,\"invoice\":\"NF-1\",\"paid\":true}",
+        item.get("fields").s());
+    assertEquals(card,
+        TableSchema.fromBean(CardItem.class).mapToItem(item).toCard());
+    assertFalse(stored(coffee()).containsKey("fields"));
+  }
+
+  @Test
+  void movesTheCountFromThePreviousTypeToTheNewOneWithTheCard() {
+    dynamo.acceptsWrites();
+    Card asset = coffee().retype(ASSET, CardFieldValues.none(), BY).state();
+
+    Card saved = await(cards.retype(WORKSPACE,
+        ordered(CardFieldValues.none()).retype(ASSET, CardFieldValues.none(),
+            BY),
+        Optional.of(ORDER), MockedDynamo.CONTEXT));
+
+    assertEquals(SAVED.next(), saved.revision());
+    assertEquals(Optional.of(ASSET), saved.type());
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(stored(asset).get("typeId"),
+        actions.get(0).put().item().get("typeId"));
+    assertTrue(actions.get(0).put().conditionExpression()
+        .contains("= :revision"));
+    Update added = actions.get(1).update();
+    assertEquals("TYPE#t-asset", added.key().get("sk").s());
+    assertEquals("WS#w-1#BOARD#b-1", added.key().get("pk").s());
+    assertEquals("ADD #usage :delta", added.updateExpression());
+    assertEquals("attribute_exists(pk)", added.conditionExpression());
+    assertEquals("1", added.expressionAttributeValues().get(":delta").n());
+    Update removed = actions.get(2).update();
+    assertEquals("TYPE#t-order", removed.key().get("sk").s());
+    assertEquals("-1", removed.expressionAttributeValues().get(":delta").n());
+    assertEquals("card.type-changed.v1",
+        actions.get(4).put().item().get("type").s());
+  }
+
+  @Test
+  void writesOnlyTheCardWhenTheTypeStaysTheSame() {
+    dynamo.acceptsWrites();
+    Card card = ordered(CardFieldValues.none());
+
+    await(cards.retype(WORKSPACE,
+        card.retype(ORDER, new CardFieldValues(Map.of("invoice", "NF-1")), BY),
+        Optional.of(ORDER), MockedDynamo.CONTEXT));
+
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertNotNull(actions.get(0).put());
+    assertEquals("RECEIPT", actions.get(1).put().item().get("sk").s());
+  }
+
+  @Test
+  void takesOneCardFromTheTypeThatTheCardLeaves() {
+    dynamo.acceptsWrites();
+
+    await(cards.retype(WORKSPACE,
+        ordered(CardFieldValues.none()).clearType(BY), Optional.of(ORDER),
+        MockedDynamo.CONTEXT));
+
+    Update removed = dynamo.transaction().transactItems().get(1).update();
+    assertEquals("TYPE#t-order", removed.key().get("sk").s());
+    assertEquals("-1", removed.expressionAttributeValues().get(":delta").n());
+  }
+
+  @Test
+  void refusesTheRetypeWhenTheCardOrTheTypeChanged() {
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE, MockedDynamo.NONE,
+        MockedDynamo.NONE, MockedDynamo.NONE));
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(cards.retype(WORKSPACE,
+            coffee().retype(ASSET, CardFieldValues.none(), BY),
+            Optional.empty(), MockedDynamo.CONTEXT)));
+
+    assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void keepsACancellationOfTheRetypeForAnotherReason() {
+    TransactionCanceledException busy = MockedDynamo
+        .canceled("ThrottlingError");
+    dynamo.refusesWrites(busy);
+
+    TransactionCanceledException kept = assertThrows(
+        TransactionCanceledException.class,
+        () -> await(cards.retype(WORKSPACE,
+            coffee().retype(ASSET, CardFieldValues.none(), BY),
+            Optional.empty(), MockedDynamo.CONTEXT)));
+
+    assertSame(busy, kept);
+  }
+
+  @Test
+  void treatsAMoveDisputedByATransactionInCourseAsStale() {
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        "TransactionConflict", MockedDynamo.NONE, MockedDynamo.NONE,
+        MockedDynamo.NONE, MockedDynamo.NONE));
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT)));
+
+    assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
 }

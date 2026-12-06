@@ -2,6 +2,8 @@ package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.adapters.out.persistence.Outcome;
 import dev.playground.board.core.application.service.CardView;
+import dev.playground.board.core.application.service.ChangeCardType;
+import dev.playground.board.core.application.service.ClearCardType;
 import dev.playground.board.core.application.service.EditCard;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.ViewCard;
@@ -15,9 +17,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -48,16 +52,21 @@ public class CardsResource {
   private final ViewCard viewCard;
   private final EditCard editCard;
   private final MoveCard moveCard;
+  private final ChangeCardType changeCardType;
+  private final ClearCardType clearCardType;
   private final Commands commands;
   private final CardReplies replies;
 
   CardsResource(ViewCard viewCard, EditCard editCard, MoveCard moveCard,
+      ChangeCardType changeCardType, ClearCardType clearCardType,
       Commands commands, CardReplies replies) {
     this.commands = commands;
     this.replies = replies;
     this.viewCard = viewCard;
     this.editCard = editCard;
     this.moveCard = moveCard;
+    this.changeCardType = changeCardType;
+    this.clearCardType = clearCardType;
   }
 
   @APIResponse(responseCode = "200",
@@ -87,6 +96,11 @@ public class CardsResource {
       description = "O cartão mudou desde a leitura do If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "422",
+      description = "Valores que não servem aos campos do tipo do cartão,"
+          + " em fields",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @PATCH
   @Path("/{cardId}")
   public Uni<RestResponse<CardResponse>> edit(
@@ -101,7 +115,8 @@ public class CardsResource {
         command -> editCard
             .execute(new EditCard.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), Revisions.fromIfMatch(ifMatch),
-                request.newTitle(), request.newDescription(), command))
+                request.newTitle(), request.newDescription(),
+                request.newFields(), command))
             .map(view -> CardReplies.reply(Outcome.CHANGED, view)),
         receipt -> replies.replay(workspaceId, receipt));
   }
@@ -139,6 +154,80 @@ public class CardsResource {
             .execute(new MoveCard.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), request.target(), request.before(),
                 Revisions.fromOptionalIfMatch(ifMatch), command))
+            .map(view -> CardReplies.reply(Outcome.CHANGED, view)),
+        receipt -> replies.replay(workspaceId, receipt));
+  }
+
+  @APIResponse(responseCode = "200",
+      description = "Cartão no tipo, com os valores dos campos e a revisão"
+          + " nova no ETag",
+      content = @Content(
+          schema = @Schema(implementation = CardResponse.class)))
+  @APIResponse(responseCode = "400",
+      description = "Entrada inválida, tipo fora do quadro do cartão ou"
+          + " Idempotency-Key ausente",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Disputa com outro pedido ou chave de idempotência"
+          + " reaproveitada",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O cartão mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "422",
+      description = "Valores que não servem aos campos do tipo, em fields",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @PUT
+  @Path("/{cardId}/type")
+  public Uni<RestResponse<CardResponse>> changeType(
+      @RestPath @NotBlank String workspaceId,
+      @RestPath @NotBlank String cardId,
+      @RestHeader(HttpHeaders.IF_MATCH) @Pattern(
+          regexp = Revisions.IF_MATCH) String ifMatch,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey,
+      @NotNull @Valid CardTypeChoiceRequest request) {
+    return commands.run(workspaceId, idempotencyKey,
+        command -> changeCardType
+            .execute(new ChangeCardType.Command(new WorkspaceId(workspaceId),
+                new CardId(cardId), request.type(), request.values(),
+                Revisions.fromOptionalIfMatch(ifMatch), command))
+            .map(view -> CardReplies.reply(Outcome.CHANGED, view)),
+        receipt -> replies.replay(workspaceId, receipt));
+  }
+
+  @APIResponse(responseCode = "200",
+      description = "Cartão no tipo padrão, sem os valores dos campos, com a"
+          + " revisão nova no ETag",
+      content = @Content(
+          schema = @Schema(implementation = CardResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Disputa com outro pedido ou chave de idempotência"
+          + " reaproveitada",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O cartão mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @DELETE
+  @Path("/{cardId}/type")
+  public Uni<RestResponse<CardResponse>> clearType(
+      @RestPath @NotBlank String workspaceId,
+      @RestPath @NotBlank String cardId,
+      @RestHeader(HttpHeaders.IF_MATCH) @Pattern(
+          regexp = Revisions.IF_MATCH) String ifMatch,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey) {
+    return commands.run(workspaceId, idempotencyKey,
+        command -> clearCardType
+            .execute(new ClearCardType.Command(new WorkspaceId(workspaceId),
+                new CardId(cardId), Revisions.fromOptionalIfMatch(ifMatch),
+                command))
             .map(view -> CardReplies.reply(Outcome.CHANGED, view)),
         receipt -> replies.replay(workspaceId, receipt));
   }

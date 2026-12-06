@@ -1,14 +1,19 @@
 package dev.playground.board.config;
 
+import dev.playground.board.core.application.service.AddCardType;
 import dev.playground.board.core.application.service.AddColumn;
+import dev.playground.board.core.application.service.ChangeCardType;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
+import dev.playground.board.core.application.service.ClearCardType;
 import dev.playground.board.core.application.service.ClearDoneColumn;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
+import dev.playground.board.core.application.service.DefineCardTypeFields;
 import dev.playground.board.core.application.service.DeleteBoard;
 import dev.playground.board.core.application.service.DisableBoardRule;
 import dev.playground.board.core.application.service.EditBoard;
 import dev.playground.board.core.application.service.EditCard;
+import dev.playground.board.core.application.service.EditCardType;
 import dev.playground.board.core.application.service.EditColumn;
 import dev.playground.board.core.application.service.EnableBoardRule;
 import dev.playground.board.core.application.service.HideColumn;
@@ -16,6 +21,7 @@ import dev.playground.board.core.application.service.ListBoards;
 import dev.playground.board.core.application.service.ListCards;
 import dev.playground.board.core.application.service.LockColumn;
 import dev.playground.board.core.application.service.MoveCard;
+import dev.playground.board.core.application.service.RemoveCardType;
 import dev.playground.board.core.application.service.RemoveColumn;
 import dev.playground.board.core.application.service.RemoveWipLimit;
 import dev.playground.board.core.application.service.RepositionColumn;
@@ -26,8 +32,11 @@ import dev.playground.board.core.application.service.ViewBoard;
 import dev.playground.board.core.application.service.ViewCard;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -66,8 +75,9 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  ViewBoard viewBoard(Grants grants, Boards boards, Columns columns) {
-    return new ViewBoard(grants, boards, columns);
+  ViewBoard viewBoard(Grants grants, Boards boards, Columns columns,
+      CardTypes cardTypes) {
+    return new ViewBoard(grants, boards, columns, cardTypes);
   }
 
   @Produces
@@ -200,8 +210,9 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  EditCard editCard(Grants grants, Boards boards, Cards cards, Clock clock) {
-    return new EditCard(grants, boards, cards, clock);
+  EditCard editCard(Grants grants, Boards boards, Cards cards,
+      CardTypes cardTypes, CardFieldsValidator validator, Clock clock) {
+    return new EditCard(grants, boards, cards, cardTypes, validator, clock);
   }
 
   @Produces
@@ -209,6 +220,50 @@ public class UseCases {
   MoveCard moveCard(Grants grants, Boards boards, Columns columns, Cards cards,
       Clock clock) {
     return new MoveCard(grants, boards, columns, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AddCardType addCardType(Grants grants, Boards boards, CardTypes cardTypes,
+      Clock clock) {
+    return new AddCardType(grants, boards, cardTypes,
+        () -> new CardTypeId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  EditCardType editCardType(Grants grants, Boards boards, CardTypes cardTypes,
+      Clock clock) {
+    return new EditCardType(grants, boards, cardTypes, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DefineCardTypeFields defineCardTypeFields(Grants grants, Boards boards,
+      CardTypes cardTypes, Clock clock) {
+    return new DefineCardTypeFields(grants, boards, cardTypes, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveCardType removeCardType(Grants grants, Boards boards,
+      CardTypes cardTypes, Clock clock) {
+    return new RemoveCardType(grants, boards, cardTypes, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ChangeCardType changeCardType(Grants grants, Boards boards, Cards cards,
+      CardTypes cardTypes, CardFieldsValidator validator, Clock clock) {
+    return new ChangeCardType(grants, boards, cards, cardTypes, validator,
+        clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ClearCardType clearCardType(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new ClearCardType(grants, boards, cards, clock);
   }
 
   private static String newId() {

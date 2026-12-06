@@ -4,6 +4,9 @@ import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardFieldChanges;
+import dev.playground.board.core.domain.model.CardFieldValues;
+import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
@@ -11,6 +14,8 @@ import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
@@ -19,15 +24,20 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Muda o título ou a descrição do cartão, sobre a revisão que quem pede leu; o
- * que vem vazio fica como está, e sem mudança nada é gravado.
+ * Muda o título, a descrição ou os valores dos campos do tipo do cartão, sobre
+ * a revisão que quem pede leu; o que vem vazio fica como está, e sem mudança
+ * nada é gravado. Os valores pedidos são conferidos contra os campos do tipo
+ * ({@code invalid_card_fields}), e os de campos que o tipo não tem mais saem.
  */
 public final class EditCard {
 
-  /** NOTE: {@code description} com texto em branco deixa o cartão sem ela. */
+  /**
+   * NOTE: {@code description} com texto em branco deixa o cartão sem ela; em
+   * {@code fields}, o campo pedido sem valor fica sem ele.
+   */
   public record Command(WorkspaceId workspace, CardId card, Revision expected,
       Optional<String> title, Optional<String> description,
-      CommandRequest request) {
+      Optional<CardFieldChanges> fields, CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
@@ -35,6 +45,7 @@ public final class EditCard {
       Objects.requireNonNull(expected, "expected");
       Objects.requireNonNull(title, "title");
       Objects.requireNonNull(description, "description");
+      Objects.requireNonNull(fields, "fields");
       Objects.requireNonNull(request, "request");
     }
   }
@@ -42,12 +53,17 @@ public final class EditCard {
   private final Grants grants;
   private final Boards boards;
   private final Cards cards;
+  private final CardTypes cardTypes;
+  private final CardFieldsValidator validator;
   private final Clock clock;
 
-  public EditCard(Grants grants, Boards boards, Cards cards, Clock clock) {
+  public EditCard(Grants grants, Boards boards, Cards cards,
+      CardTypes cardTypes, CardFieldsValidator validator, Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.cards = Objects.requireNonNull(cards, "cards");
+    this.cardTypes = Objects.requireNonNull(cardTypes, "cardTypes");
+    this.validator = Objects.requireNonNull(validator, "validator");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
@@ -65,9 +81,38 @@ public final class EditCard {
 
   private Uni<Card> edit(Card read, Command command, CommandContext context) {
     read.revision().requireMatches(command.expected(), "O cartão");
+    return valuesOf(read, command)
+        .flatMap(values -> save(read, command, values, context));
+  }
+
+  private Uni<Optional<CardFieldValues>> valuesOf(Card read,
+      Command command) {
+    if (command.fields().isEmpty()) {
+      return Uni.createFrom().item(Optional.empty());
+    }
+    CardFieldChanges changes = command.fields().get();
+    return fieldsOf(read, command.workspace())
+        .map(fields -> Optional.of(CardFieldsCheck.require(validator, fields,
+            changes.applyTo(read.fields().restrictedTo(fields)))));
+  }
+
+  /** Os campos do tipo do cartão; o cartão sem tipo não tem campos. */
+  private Uni<CardFields> fieldsOf(Card read, WorkspaceId workspace) {
+    if (read.type().isEmpty()) {
+      return Uni.createFrom().item(CardFields.none());
+    }
+    return cardTypes.find(workspace, read.board(), read.type().get())
+        .map(type -> type == null ? CardFields.none() : type.fields());
+  }
+
+  private Uni<Card> save(Card read, Command command,
+      Optional<CardFieldValues> values, CommandContext context) {
     Authorship by = new Authorship(command.workspace(), context.actor(),
         clock.instant());
     Change<Card> change = edited(read, command, by);
+    if (values.isPresent()) {
+      change = change.andThen(card -> card.fill(values.get(), by));
+    }
     if (change.isEmpty()) {
       return Uni.createFrom().item(read);
     }

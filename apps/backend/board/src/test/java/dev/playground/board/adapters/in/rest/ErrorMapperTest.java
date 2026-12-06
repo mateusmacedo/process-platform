@@ -5,11 +5,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
+import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -47,7 +50,9 @@ class ErrorMapperTest {
             409, "board_has_cards"),
         Arguments.of(
             (Function<String, BoardError>) BoardError::idempotencyKeyReused,
-            409, "idempotency_key_reused"));
+            409, "idempotency_key_reused"),
+        Arguments.of((Function<String, BoardError>) BoardError::cardTypeInUse,
+            409, "card_type_in_use"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")
@@ -60,6 +65,21 @@ class ErrorMapperTest {
 
     assertEquals(status, response.getStatus());
     assertEquals(ErrorResponse.of(code, "Motivo", "req-1"),
+        response.getEntity());
+  }
+
+  @Test
+  void answersTheValuesRefusedByTheTypeWithTheirFields() {
+    when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
+    BoardError refused = BoardError.invalidCardFields("Recusados", List
+        .of(new FieldRefusal("amount", "O campo Valor recebe um número.")));
+
+    Response response = mapper.domain(refused, headers);
+
+    assertEquals(422, response.getStatus());
+    assertEquals(ErrorResponse.of("invalid_card_fields", "Recusados", "req-1",
+        List.of(new ErrorResponse.Field("amount",
+            "O campo Valor recebe um número."))),
         response.getEntity());
   }
 }

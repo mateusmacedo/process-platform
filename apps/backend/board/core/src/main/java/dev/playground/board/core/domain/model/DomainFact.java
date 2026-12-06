@@ -9,7 +9,8 @@ package dev.playground.board.core.domain.model;
  * da outbox (ADR 0032); só os fatos com esquema em {@code packages/contracts}
  * saem do serviço como evento de integração.
  */
-public sealed interface DomainFact permits BoardFact, ColumnFact, CardFact {
+public sealed interface DomainFact
+    permits BoardFact, ColumnFact, CardFact, CardTypeFact {
 
   Occurrence occurrence();
 

@@ -2,6 +2,8 @@ package dev.playground.board.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.playground.board.core.BoardError.FieldRefusal;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +34,25 @@ class BoardErrorTest {
         BoardError.boardHasCards("x").code().value());
     assertEquals("idempotency_key_reused",
         BoardError.idempotencyKeyReused("x").code().value());
+    assertEquals("card_type_in_use",
+        BoardError.cardTypeInUse("x").code().value());
+  }
+
+  @Test
+  void listsTheRefusedFieldsOfTheSchemaAndOfTheCardValues() {
+    List<FieldRefusal> refused = List
+        .of(new FieldRefusal("amount", "Valor recebe um número."));
+
+    BoardError values = BoardError.invalidCardFields("Recusados", refused);
+    BoardError schema = BoardError.invalidInput("Fora do recorte", refused);
+
+    assertEquals("invalid_card_fields", values.code().value());
+    assertEquals(refused, values.fields());
+    assertEquals("invalid_input", schema.code().value());
+    assertEquals(refused, schema.fields());
+    assertEquals(List.of(), BoardError.invalidInput("x").fields());
+    assertEquals(List.of(),
+        BoardError.columnWipLimit("Cheia", "c-1", 1, 1).fields());
   }
 
   @Test

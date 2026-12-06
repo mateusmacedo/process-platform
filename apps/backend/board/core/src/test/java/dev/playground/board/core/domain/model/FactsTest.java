@@ -17,9 +17,17 @@ import dev.playground.board.core.domain.model.BoardFact.DoneColumnChosen;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnCleared;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
+import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
+import dev.playground.board.core.domain.model.CardFact.CardTypeChanged;
+import dev.playground.board.core.domain.model.CardFact.CardTypeCleared;
 import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
+import dev.playground.board.core.domain.model.CardTypeFact.CardTypeAdded;
+import dev.playground.board.core.domain.model.CardTypeFact.CardTypeFieldsDefined;
+import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRecolored;
+import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRemoved;
+import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRenamed;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnAdded;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnHidden;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnLocked;
@@ -56,7 +64,13 @@ class FactsTest {
         new CardCreated(AT, "b-1", "c-todo", 1, "Comprar"),
         new CardRetitled(AT, "Comprar café"), new CardDescriptionChanged(AT),
         new CardMoved(AT, "c-todo", "c-doing", "a1"),
-        new WipLimitExceeded(AT, "c-doing", 4, 3));
+        new WipLimitExceeded(AT, "c-doing", 4, 3),
+        new CardTypeChanged(AT, "t-1"), new CardTypeCleared(AT),
+        new CardFieldsChanged(AT, List.of("amount")),
+        new CardTypeAdded(AT, "b-1", "Pedido", "info", List.of("amount")),
+        new CardTypeRenamed(AT, "Compra"), new CardTypeRecolored(AT, "danger"),
+        new CardTypeFieldsDefined(AT, List.of("amount")),
+        new CardTypeRemoved(AT));
 
     List<String> types = new ArrayList<>();
     for (DomainFact fact : facts) {
@@ -73,7 +87,10 @@ class FactsTest {
         "column.hidden.v1", "column.shown.v1", "column.locked.v1",
         "column.unlocked.v1", "column.removed.v1", "card.created.v1",
         "card.retitled.v1", "card.description-changed.v1", "card.moved.v1",
-        "card.wip-limit-exceeded.v1"), types);
+        "card.wip-limit-exceeded.v1", "card.type-changed.v1",
+        "card.type-cleared.v1", "card.fields-changed.v1", "card-type.added.v1",
+        "card-type.renamed.v1", "card-type.recolored.v1",
+        "card-type.fields-defined.v1", "card-type.removed.v1"), types);
   }
 
   @Test

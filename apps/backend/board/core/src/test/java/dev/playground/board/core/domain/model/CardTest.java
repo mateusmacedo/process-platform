@@ -10,10 +10,14 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
+import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
+import dev.playground.board.core.domain.model.CardFact.CardTypeChanged;
+import dev.playground.board.core.domain.model.CardFact.CardTypeCleared;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +39,8 @@ class CardTest {
 
   private static Card withParent(Optional<CardId> parent) {
     return new Card(ID, BOARD, TODO, 12, Position.first(), "Comprar", "",
-        Optional.empty(), Optional.empty(), parent, Revision.unsaved());
+        Optional.empty(), CardFieldValues.none(), Optional.empty(), parent,
+        Revision.unsaved());
   }
 
   @Test
@@ -193,5 +198,57 @@ class CardTest {
         () -> card.changeDescription(tooLong, BY));
 
     assertEquals(Code.INVALID_INPUT, error.code());
+  }
+  private static final CardTypeId ORDER = new CardTypeId("t-order");
+  private static final CardTypeId ASSET = new CardTypeId("t-asset");
+
+  @Test
+  void entersATypeWithTheValuesOfItsFields() {
+    CardFieldValues values = new CardFieldValues(Map.of("invoice", "NF-1"));
+
+    Change<Card> retyped = compra().retype(ORDER, values, BY);
+
+    assertEquals(Optional.of(ORDER), retyped.state().type());
+    assertEquals(values, retyped.state().fields());
+    assertEquals(List.of(new CardTypeChanged(AT_CARD, "t-order")),
+        retyped.facts());
+  }
+
+  @Test
+  void changesOnlyTheValuesWhenTheTypeIsTheSame() {
+    Card ordered = compra()
+        .retype(ORDER, new CardFieldValues(Map.of("invoice", "NF-1")), BY)
+        .state();
+
+    Change<Card> refilled = ordered.retype(ORDER,
+        new CardFieldValues(Map.of("invoice", "NF-2", "paid", true)), BY);
+
+    assertEquals(List.of(new CardFieldsChanged(AT_CARD,
+        List.of("invoice", "paid"))), refilled.facts());
+    assertTrue(ordered.retype(ORDER, ordered.fields(), BY).isEmpty());
+    assertEquals(List.of(new CardTypeChanged(AT_CARD, "t-asset")),
+        ordered.retype(ASSET, CardFieldValues.none(), BY).facts());
+  }
+
+  @Test
+  void goesBackToTheStandardTypeWithoutValues() {
+    Card ordered = compra()
+        .retype(ORDER, new CardFieldValues(Map.of("invoice", "NF-1")), BY)
+        .state();
+
+    Change<Card> cleared = ordered.clearType(BY);
+
+    assertEquals(Optional.empty(), cleared.state().type());
+    assertTrue(cleared.state().fields().isEmpty());
+    assertEquals(List.of(new CardTypeCleared(AT_CARD)), cleared.facts());
+    assertTrue(compra().clearType(BY).isEmpty());
+  }
+
+  @Test
+  void neverHoldsValuesWithoutAType() {
+    assertThrows(IllegalArgumentException.class,
+        () -> new Card(ID, BOARD, TODO, 12, Position.first(), "Comprar", "",
+            Optional.empty(), new CardFieldValues(Map.of("invoice", "NF-1")),
+            Optional.empty(), Optional.empty(), Revision.unsaved()));
   }
 }

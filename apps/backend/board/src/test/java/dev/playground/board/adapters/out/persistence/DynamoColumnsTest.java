@@ -163,7 +163,7 @@ class DynamoColumnsTest {
 
   @Test
   void keepsACancellationForAnotherReason() {
-    TransactionCanceledException busy = canceled("TransactionConflict",
+    TransactionCanceledException busy = canceled("ThrottlingError",
         NONE, NONE);
     dynamo.refusesWrites(busy);
 

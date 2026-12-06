@@ -225,6 +225,30 @@ class CommandRecordsTest {
   }
 
   @Test
+  void treatsATransactionInCourseOnTheAggregateAsAStaleWrite() {
+    dynamo.refusesWrites(canceled("TransactionConflict", NONE, NONE));
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(records.commit(List.of(aggregate()),
+            written(Outcome.CHANGED, IMAGE, renamed()),
+            canceled -> canceled)));
+
+    assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void treatsATransactionInCourseOnTheReceiptAsAStaleWrite() {
+    dynamo.refusesWrites(canceled(NONE, "TransactionConflict", NONE));
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(records.commit(List.of(aggregate()),
+            written(Outcome.CHANGED, IMAGE, renamed()),
+            canceled -> canceled)));
+
+    assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
   void translatesARefusalOfTheAggregate() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
     BoardError stale = BoardError.preconditionFailed("mudou");

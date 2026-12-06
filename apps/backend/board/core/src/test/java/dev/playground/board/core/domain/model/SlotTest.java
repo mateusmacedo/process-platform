@@ -27,7 +27,8 @@ class SlotTest {
 
   static Card card(String id, ColumnId column, Position position) {
     return new Card(new CardId(id), BOARD, column, 1, position, "Cartão " + id,
-        "", Optional.empty(), Optional.empty(), Optional.empty(), SAVED);
+        "", Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        Optional.empty(), SAVED);
   }
 
   /** As posições de baixo e de cima, sem chave livre entre elas. */

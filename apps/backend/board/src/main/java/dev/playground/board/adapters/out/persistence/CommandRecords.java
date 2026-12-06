@@ -50,6 +50,8 @@ public class CommandRecords {
   static final String ORIGIN = "board";
   private static final String KEY_REUSED = "A chave de idempotência já foi"
       + " usada em outro pedido.";
+  private static final String DISPUTED = "Outro pedido mudava os mesmos dados"
+      + " ao mesmo tempo. Recarregue e tente de novo.";
   private static final ObjectMapper JSON = new ObjectMapper();
 
   /**
@@ -139,16 +141,29 @@ public class CommandRecords {
     return actions;
   }
 
+  /**
+   * WHY: a transação que encontra outra em curso nos mesmos itens volta com
+   * {@code TransactionConflict}, sem a condição conferida; é a mesma disputa
+   * da revisão velha, e o caso de uso lê de novo e tenta outra vez.
+   */
   private Uni<Receipt> settle(TransactionCanceledException canceled,
       int receiptAction, Written written,
       Function<TransactionCanceledException, Throwable> refusal) {
     if (!BoardTable.refusedAt(canceled, receiptAction)) {
-      return Uni.createFrom().failure(refusal.apply(canceled));
+      return Uni.createFrom().failure(disputedOr(canceled, refusal));
     }
     CommandContext context = written.context();
     return receipts
         .find(written.workspace(), context.actor(), context.idempotencyKey())
         .map(receipt -> sameRequest(receipt, context, canceled));
+  }
+
+  private static Throwable disputedOr(TransactionCanceledException canceled,
+      Function<TransactionCanceledException, Throwable> refusal) {
+    if (BoardTable.disputed(canceled)) {
+      return BoardError.preconditionFailed(DISPUTED);
+    }
+    return refusal.apply(canceled);
   }
 
   private static Receipt sameRequest(Receipt receipt, CommandContext context,

@@ -1,6 +1,9 @@
 package dev.playground.board.core.application.service;
 
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
+import static dev.playground.board.core.application.service.PurchasesBoard.NOW;
+import static dev.playground.board.core.application.service.PurchasesBoard.SAVED;
+import static dev.playground.board.core.application.service.PurchasesBoard.orderType;
 import static dev.playground.board.core.application.service.PurchasesBoard.OTHER_WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
@@ -10,6 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.CardFields;
+import dev.playground.board.core.domain.model.CardType;
+import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Column;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -18,7 +25,7 @@ class ViewBoardTest {
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final ViewBoard viewBoard = new ViewBoard(purchases.grants,
-      purchases.boards, purchases.columns);
+      purchases.boards, purchases.columns, purchases.cardTypes);
 
   @Test
   void showsTheBoardWithItsColumnsInOrder() {
@@ -30,6 +37,20 @@ class ViewBoardTest {
     assertEquals(PurchasesBoard.stored(0), view.board());
     assertEquals(List.of("A fazer", "Fazendo", "Feito"),
         view.columns().ordered().stream().map(Column::name).toList());
+  }
+
+  @Test
+  void showsTheCardTypesInTheOrderTheyWereCreated() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.READ);
+    CardType asset = new CardType(new CardTypeId("t-asset"), ID, "Patrimônio",
+        Color.SUCCESS, CardFields.none(), 0, NOW, SAVED);
+    purchases.cardTypes.put(WORKSPACE, asset);
+    purchases.cardTypes.put(WORKSPACE, orderType(0));
+
+    ViewBoard.View view = await(
+        viewBoard.execute(new ViewBoard.Command(WORKSPACE, ID)));
+
+    assertEquals(List.of(orderType(0), asset), view.cardTypes().ordered());
   }
 
   @Test

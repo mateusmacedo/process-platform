@@ -6,6 +6,7 @@ import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
 import dev.playground.board.core.domain.model.CardSearch;
+import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -14,6 +15,7 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * NOTE: {@code find} emite {@code null} quando o cartão não existe no
@@ -37,6 +39,11 @@ import java.util.Objects;
  * nada, o cartão, as colunas e os vizinhos do movimento, cada um com a condição
  * da revisão lida, e emite o cartão com a revisão nova; falha com
  * {@code precondition_failed} quando algum deles mudou desde a leitura.
+ * {@code retype} grava junto, ou não grava nada, o cartão, com a condição da
+ * revisão lida, e, quando o tipo muda, mais um cartão na contagem do tipo
+ * novo, que precisa existir, e menos um na do anterior; emite o cartão com a
+ * revisão nova e falha com {@code precondition_failed} quando o cartão mudou
+ * ou o tipo novo saiu do quadro desde a leitura.
  */
 public interface Cards {
 
@@ -52,6 +59,9 @@ public interface Cards {
   Uni<List<Card>> following(WorkspaceId workspace, Card anchor, int limit);
 
   Uni<Card> move(WorkspaceId workspace, CardMove move, CommandContext context);
+
+  Uni<Card> retype(WorkspaceId workspace, Change<Card> change,
+      Optional<CardTypeId> previous, CommandContext context);
 
   Uni<Results> list(WorkspaceId workspace, Listing listing);
 

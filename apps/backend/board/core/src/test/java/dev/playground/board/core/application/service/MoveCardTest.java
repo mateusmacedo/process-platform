@@ -20,6 +20,7 @@ import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
+import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -221,7 +222,8 @@ class MoveCardTest {
   void refusesAReferenceOfAnotherBoard() {
     fillBoth();
     Card elsewhere = new Card(D, new BoardId("b-other"), DOING, 9, SECOND,
-        "Outro quadro", "", Optional.empty(), Optional.empty(),
+        "Outro quadro", "", Optional.empty(), CardFieldValues.none(),
+        Optional.empty(),
         Optional.empty(), SAVED);
     purchases.cards.put(WORKSPACE, elsewhere);
 

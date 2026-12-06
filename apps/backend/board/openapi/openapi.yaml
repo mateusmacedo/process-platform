@@ -1,5 +1,4 @@
 ---
-openapi: 3.1.0
 components:
   schemas:
     BoardChangesRequest:
@@ -64,6 +63,11 @@ components:
           maxLength: 10000
         descriptionSent:
           type: boolean
+        fields:
+          description: "Os valores dos campos do tipo que mudam, pelo nome; null tira\
+            \ o valor"
+          type: object
+          $ref: "#/components/schemas/JsonObject"
     CardMoveRequest:
       type: object
       required:
@@ -109,6 +113,81 @@ components:
           type: string
         description:
           type: string
+        typeId:
+          type: string
+        fields:
+          type: object
+          additionalProperties: {}
+        revision:
+          type: integer
+          format: int64
+    CardTypeChangesRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          pattern: .*\S.*
+          maxLength: 80
+        color:
+          type: string
+          enum:
+          - danger
+          - warning
+          - success
+          - info
+          - primary
+          - secondary
+    CardTypeChoiceRequest:
+      type: object
+      required:
+      - typeId
+      properties:
+        typeId:
+          type: string
+          pattern: \S
+        fields:
+          description: "Os valores dos campos do tipo, pelo nome"
+          type: object
+          $ref: "#/components/schemas/JsonObject"
+    CardTypeRequest:
+      type: object
+      required:
+      - name
+      - color
+      properties:
+        name:
+          type: string
+          pattern: \S
+          maxLength: 80
+        color:
+          type: string
+          enum:
+          - danger
+          - warning
+          - success
+          - info
+          - primary
+          - secondary
+          pattern: \S
+        fields:
+          description: O recorte de JSON Schema 2020-12 dos campos
+          type: object
+          $ref: "#/components/schemas/JsonObject"
+    CardTypeResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+        fields:
+          type: object
+          additionalProperties: {}
+        cardCount:
+          type: integer
+          format: int32
         revision:
           type: integer
           format: int64
@@ -198,6 +277,9 @@ components:
           type: string
         message:
           type: string
+    JsonObject:
+      type: object
+      additionalProperties: true
     WipLimitRequest:
       type: object
       required:
@@ -221,6 +303,7 @@ components:
     SecurityScheme:
       type: openIdConnect
       description: Authentication
+openapi: 3.1.0
 paths:
   /v1/workspaces/{workspaceId}/boards:
     get:
@@ -533,6 +616,348 @@ paths:
       summary: Delete
       tags:
       - Boards Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/card-types:
+    post:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardTypeRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, esquema dos campos fora do recorte ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Nome de outro tipo, tipo em uso, disputa com outro pedido\
+            \ ou chave de idempotência já usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O tipo mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "Tipo acrescentado ao catálogo, com a revisão no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTypeResponse"
+        "401":
+          description: Not Authorized
+      summary: Add
+      tags:
+      - Card Types Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/card-types/{typeId}:
+    delete:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: typeId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, esquema dos campos fora do recorte ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Nome de outro tipo, tipo em uso, disputa com outro pedido\
+            \ ou chave de idempotência já usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O tipo mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Tipo removido
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Card Types Resource
+      security:
+      - SecurityScheme: []
+    patch:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: typeId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardTypeChangesRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, esquema dos campos fora do recorte ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Nome de outro tipo, tipo em uso, disputa com outro pedido\
+            \ ou chave de idempotência já usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O tipo mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Tipo alterado, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTypeResponse"
+        "401":
+          description: Not Authorized
+      summary: Edit
+      tags:
+      - Card Types Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/card-types/{typeId}/fields:
+    put:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: typeId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        description: "O recorte de JSON Schema 2020-12 dos campos: properties e required,\
+          \ com campos de texto, número, data, sim ou não e lista de opções"
+        content:
+          application/json:
+            schema:
+              type: object
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, esquema dos campos fora do recorte ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Nome de outro tipo, tipo em uso, disputa com outro pedido\
+            \ ou chave de idempotência já usada em outro pedido"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O tipo mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Campos do tipo definidos, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTypeResponse"
+        "401":
+          description: Not Authorized
+      summary: Define Fields
+      tags:
+      - Card Types Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/cards:
@@ -1933,6 +2358,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Valores que não servem aos campos do tipo do cartão, em fields"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Edit
@@ -2020,6 +2451,166 @@ paths:
         "401":
           description: Not Authorized
       summary: Move
+      tags:
+      - Cards Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/type:
+    delete:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Cartão no tipo padrão, sem os valores dos campos, com a revisã\
+            o nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Clear Type
+      tags:
+      - Cards Resource
+      security:
+      - SecurityScheme: []
+    put:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardTypeChoiceRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Cartão no tipo, com os valores dos campos e a revisão nova\
+            \ no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: "Entrada inválida, tipo fora do quadro do cartão ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Valores que não servem aos campos do tipo, em fields"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Change Type
       tags:
       - Cards Resource
       security:

@@ -1,14 +1,19 @@
 package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.rest.errors.ErrorReplies;
+import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
+import java.util.ArrayList;
+import java.util.List;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
- * NOTE: traduz o erro de domínio do serviço para o status HTTP. O corpo comum,
- * o erro de validação e a falha inesperada ficam na lib rest-errors (ADR 0034).
+ * NOTE: traduz o erro de domínio do serviço para o status HTTP, com os campos
+ * recusados em {@code fields} quando o erro os traz. O corpo comum, o erro de
+ * validação e a falha inesperada ficam na lib rest-errors (ADR 0034).
  */
 public class ErrorMapper {
 
@@ -17,11 +22,26 @@ public class ErrorMapper {
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
   private static final int PRECONDITION_FAILED = 412;
+  private static final int UNPROCESSABLE_CONTENT = 422;
 
   @ServerExceptionMapper
   public Response domain(BoardError error, HttpHeaders headers) {
-    return ErrorReplies.reply(statusOf(error.code()), error.code().value(),
-        error.getMessage(), headers);
+    int status = statusOf(error.code());
+    if (error.fields().isEmpty()) {
+      return ErrorReplies.reply(status, error.code().value(),
+          error.getMessage(), headers);
+    }
+    return ErrorReplies.reply(status, error.code().value(), error.getMessage(),
+        fieldsOf(error.fields()), headers);
+  }
+
+  private static List<ErrorResponse.Field> fieldsOf(
+      List<FieldRefusal> refused) {
+    List<ErrorResponse.Field> fields = new ArrayList<>();
+    for (FieldRefusal refusal : refused) {
+      fields.add(new ErrorResponse.Field(refusal.name(), refusal.message()));
+    }
+    return fields;
   }
 
   private static int statusOf(BoardError.Code code) {
@@ -30,9 +50,11 @@ public class ErrorMapper {
       case FORBIDDEN -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT, COLUMN_WIP_LIMIT, COLUMN_LOCKED, COLUMN_HAS_CARDS,
-          COLUMN_WIP_BELOW_OCCUPANCY, BOARD_HAS_CARDS, IDEMPOTENCY_KEY_REUSED ->
+          COLUMN_WIP_BELOW_OCCUPANCY, BOARD_HAS_CARDS, IDEMPOTENCY_KEY_REUSED,
+          CARD_TYPE_IN_USE ->
         CONFLICT;
       case PRECONDITION_FAILED -> PRECONDITION_FAILED;
+      case INVALID_CARD_FIELDS -> UNPROCESSABLE_CONTENT;
     };
   }
 }

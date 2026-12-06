@@ -7,20 +7,31 @@ import static dev.playground.board.core.application.service.PurchasesBoard.OTHER
 import static dev.playground.board.core.application.service.PurchasesBoard.SAVED;
 import static dev.playground.board.core.application.service.PurchasesBoard.TODO;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
+import static dev.playground.board.core.application.service.PurchasesBoard.ORDER;
+import static dev.playground.board.core.application.service.PurchasesBoard.orderType;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
+import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.FieldRefusal;
+import dev.playground.board.core.domain.model.CardFieldChanges;
+import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class EditCardTest {
@@ -29,20 +40,22 @@ class EditCardTest {
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final EditCard editCard = new EditCard(purchases.grants,
-      purchases.boards, purchases.cards, CLOCK);
+      purchases.boards, purchases.cards, purchases.cardTypes,
+      purchases.validator, CLOCK);
 
   EditCardTest() {
     Card stored = PurchasesBoard.card(COFFEE, TODO, 7, Position.first(),
         "Comprar café");
     purchases.cards.put(WORKSPACE, new Card(stored.id(), stored.board(),
         stored.column(), stored.number(), stored.position(), stored.title(),
-        "Do mês", stored.type(), stored.assignee(), stored.parent(),
+        "Do mês", stored.type(), stored.fields(), stored.assignee(),
+        stored.parent(),
         stored.revision()));
   }
 
   private CardView edit(Optional<String> title, Optional<String> description) {
     return await(editCard.execute(new EditCard.Command(WORKSPACE, COFFEE,
-        SAVED, title, description, REQUEST)));
+        SAVED, title, description, Optional.empty(), REQUEST)));
   }
 
   @Test
@@ -97,6 +110,7 @@ class EditCardTest {
     assertFails(Code.PRECONDITION_FAILED,
         editCard.execute(new EditCard.Command(WORKSPACE, COFFEE,
             new Revision(2), Optional.of("Comprar chá"), Optional.empty(),
+            Optional.empty(),
             REQUEST)));
   }
 
@@ -106,6 +120,7 @@ class EditCardTest {
 
     assertFails(Code.INVALID_INPUT, editCard.execute(new EditCard.Command(
         WORKSPACE, COFFEE, SAVED, Optional.of(" "), Optional.empty(),
+        Optional.empty(),
         REQUEST)));
   }
 
@@ -115,7 +130,7 @@ class EditCardTest {
 
     assertFails(Code.FORBIDDEN, editCard.execute(new EditCard.Command(
         WORKSPACE, COFFEE, SAVED, Optional.of("Comprar chá"),
-        Optional.empty(), REQUEST)));
+        Optional.empty(), Optional.empty(), REQUEST)));
 
     Card stored = purchases.cards.get(WORKSPACE, COFFEE);
     assertEquals("Comprar café", stored.title());
@@ -127,6 +142,87 @@ class EditCardTest {
 
     assertFails(Code.NOT_FOUND, editCard.execute(new EditCard.Command(
         OTHER_WORKSPACE, COFFEE, SAVED, Optional.of("Comprar chá"),
-        Optional.empty(), REQUEST)));
+        Optional.empty(), Optional.empty(), REQUEST)));
+  }
+  private void storeOrdered(Map<String, Object> values) {
+    Card stored = purchases.cards.get(WORKSPACE, COFFEE);
+    purchases.cards.put(WORKSPACE, new Card(stored.id(), stored.board(),
+        stored.column(), stored.number(), stored.position(), stored.title(),
+        stored.description(), Optional.of(ORDER), new CardFieldValues(values),
+        stored.assignee(), stored.parent(), stored.revision()));
+    purchases.cardTypes.put(WORKSPACE, orderType(1));
+  }
+
+  private CardView fill(CardFieldChanges changes) {
+    return await(editCard.execute(new EditCard.Command(WORKSPACE, COFFEE,
+        SAVED, Optional.empty(), Optional.empty(), Optional.of(changes),
+        REQUEST)));
+  }
+
+  @Test
+  void fillsTheFieldsOfTheTypeOfTheCard() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    storeOrdered(Map.of("invoice", "NF-1", "amount", 10));
+
+    CardView edited = fill(new CardFieldChanges(
+        Map.of("urgency", "alta"), Set.of("amount")));
+
+    assertEquals(new CardFieldValues(Map.of("invoice", "NF-1", "urgency",
+        "alta")), edited.card().fields());
+    assertEquals(List.of(new CardFieldsChanged(occurrence("card-7"),
+        List.of("amount", "urgency"))), purchases.log.facts());
+  }
+
+  @Test
+  void dropsTheValuesOfFieldsThatTheTypeNoLongerHas() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    storeOrdered(Map.of("invoice", "NF-1", "gone", "x"));
+
+    CardView edited = fill(new CardFieldChanges(
+        Map.of("amount", new BigDecimal("3")), Set.of()));
+
+    assertEquals(new CardFieldValues(Map.of("invoice", "NF-1", "amount", 3)),
+        edited.card().fields());
+    assertEquals(List.of(new CardFieldsChanged(occurrence("card-7"),
+        List.of("amount", "gone"))), purchases.log.facts());
+  }
+
+  @Test
+  void refusesTheValuesThatDoNotFitTheTypeOfTheCard() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    storeOrdered(Map.of("invoice", "NF-1"));
+
+    BoardError refused = assertThrows(BoardError.class,
+        () -> fill(new CardFieldChanges(Map.of("amount", "dez"),
+            Set.of("invoice"))));
+
+    assertEquals(Code.INVALID_CARD_FIELDS, refused.code());
+    assertEquals(List.of(new FieldRefusal("amount", "fora do tipo"),
+        new FieldRefusal("invoice", "obrigatório")), refused.fields());
+    assertEquals(List.of(), purchases.log.facts());
+  }
+
+  @Test
+  void refusesValuesForACardWithoutAType() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+
+    BoardError refused = assertThrows(BoardError.class,
+        () -> fill(new CardFieldChanges(Map.of("invoice", "NF-1"), Set.of())));
+
+    assertEquals(List.of(new FieldRefusal("invoice", "desconhecido")),
+        refused.fields());
+    assertEquals(SAVED, fill(new CardFieldChanges(Map.of(), Set.of("x")))
+        .card().revision());
+  }
+
+  @Test
+  void treatsATypeThatLeftTheCatalogAsATypeWithoutFields() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    storeOrdered(Map.of("invoice", "NF-1"));
+    purchases.cardTypes.remove(WORKSPACE, ORDER);
+
+    CardView edited = fill(new CardFieldChanges(Map.of(), Set.of()));
+
+    assertEquals(CardFieldValues.none(), edited.card().fields());
   }
 }
