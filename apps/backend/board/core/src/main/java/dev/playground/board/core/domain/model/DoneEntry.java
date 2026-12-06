@@ -14,7 +14,9 @@ import java.util.Objects;
  * <p>
  * NOTE: os filhos pendentes saem da contagem por coluna do próprio cartão, e
  * os bloqueios, dos cartões bloqueadores que ainda existem, lidos no momento
- * do movimento.
+ * do movimento. O filho arquivado já saiu da contagem, e o bloqueador
+ * arquivado não segura o cartão, como no painel, que só conta os cartões das
+ * colunas.
  */
 public record DoneEntry(Board board, Column done, Card card) {
 
@@ -60,7 +62,8 @@ public record DoneEntry(Board board, Column done, Card card) {
   private void requireBlockersDone(List<Card> blockers) {
     List<String> pending = new ArrayList<>();
     for (Card blocker : blockers) {
-      boolean blocking = card.blockers().contains(blocker.id());
+      boolean blocking = card.blockers().contains(blocker.id())
+          && !blocker.isArchived();
       if (blocking && !blocker.isIn(done.id())) {
         pending.add(blocker.title());
       }

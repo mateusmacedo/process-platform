@@ -5,7 +5,9 @@ import dev.playground.board.core.domain.model.CardFact.AttachmentAdded;
 import dev.playground.board.core.domain.model.CardFact.AttachmentRemoved;
 import dev.playground.board.core.domain.model.CardFact.BlockerAdded;
 import dev.playground.board.core.domain.model.CardFact.BlockerRemoved;
+import dev.playground.board.core.domain.model.CardFact.CardArchived;
 import dev.playground.board.core.domain.model.CardFact.CardChecklistChanged;
+import dev.playground.board.core.domain.model.CardFact.CardCopied;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
 import dev.playground.board.core.domain.model.CardFact.CardDueChanged;
@@ -17,6 +19,7 @@ import dev.playground.board.core.domain.model.CardFact.CardLabelsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.CardParentChanged;
 import dev.playground.board.core.domain.model.CardFact.CardRef;
+import dev.playground.board.core.domain.model.CardFact.CardRestored;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
 import dev.playground.board.core.domain.model.CardFact.CardTypeChanged;
 import dev.playground.board.core.domain.model.CardFact.CardTypeCleared;
@@ -43,21 +46,24 @@ import java.util.Optional;
  * sair um anexo muda o cartão, e por isso a revisão dele. {@code parent} é o
  * pai, do mesmo quadro; {@code blockers} são os cartões do mesmo quadro que o
  * bloqueiam, na ordem em que entraram; e {@code children} conta os filhos
- * diretos por coluna, que mudam com os filhos e não geram fato no pai. Cada
- * mudança devolve o cartão novo e o fato dela; a que não muda nada não tem
- * fato.
+ * diretos por coluna, que mudam com os filhos e não geram fato no pai.
+ * {@code archival} é o arquivamento: o cartão arquivado guarda a coluna e a
+ * posição de onde saiu, fica fora da ocupação dela e da contagem de filhos do
+ * pai, e não muda até ser restaurado. Cada mudança devolve o cartão novo e o
+ * fato dela; a que não muda nada não tem fato.
  */
 public record Card(CardId id, BoardId board, ColumnId column, long number,
     Position position, String title, String description,
     Optional<CardTypeId> type, CardFieldValues fields, List<LabelId> labels,
     Optional<CardDue> due, Checklist checklist, Optional<PersonId> assignee,
     Optional<CardId> parent, List<CardId> blockers, ChildCounts children,
-    int attachments, Revision revision) {
+    int attachments, Optional<Archival> archival, Revision revision) {
 
   public static final int TITLE_MAX_LENGTH = 200;
   public static final int DESCRIPTION_MAX_LENGTH = 10_000;
   public static final int ATTACHMENTS_MAX = 50;
   public static final int BLOCKERS_MAX = 20;
+  public static final String COPY_MARK = " (cópia)";
 
   public Card {
     Objects.requireNonNull(id, "id");
@@ -71,6 +77,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Objects.requireNonNull(assignee, "assignee");
     Objects.requireNonNull(parent, "parent");
     Objects.requireNonNull(children, "children");
+    Objects.requireNonNull(archival, "archival");
     Objects.requireNonNull(revision, "revision");
     labels = List.copyOf(labels);
     blockers = List.copyOf(blockers);
@@ -110,6 +117,18 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
   }
 
+  /** O cartão que está nas colunas, sem arquivamento. */
+  public Card(CardId id, BoardId board, ColumnId column, long number,
+      Position position, String title, String description,
+      Optional<CardTypeId> type, CardFieldValues fields, List<LabelId> labels,
+      Optional<CardDue> due, Checklist checklist, Optional<PersonId> assignee,
+      Optional<CardId> parent, List<CardId> blockers, ChildCounts children,
+      int attachments, Revision revision) {
+    this(id, board, column, number, position, title, description, type,
+        fields, labels, due, checklist, assignee, parent, blockers, children,
+        attachments, Optional.empty(), revision);
+  }
+
   /** O cartão sem bloqueadores e sem filhos. */
   public Card(CardId id, BoardId board, ColumnId column, long number,
       Position position, String title, String description,
@@ -136,7 +155,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Card retitled = new Card(id, board, column, number, position, newTitle,
         description, type, fields, labels, due, checklist, assignee, parent,
         blockers, children,
-        attachments,
+        attachments, archival,
         revision);
     if (retitled.title().equals(title)) {
       return Change.none(this);
@@ -150,7 +169,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Card described = new Card(id, board, column, number, position, title,
         newDescription, type, fields, labels, due, checklist, assignee, parent,
         blockers, children,
-        attachments,
+        attachments, archival,
         revision);
     if (described.description().equals(description)) {
       return Change.none(this);
@@ -170,7 +189,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card moved = new Card(id, board, targetColumn, number, targetPosition,
         title, description, type, fields, labels, due, checklist, assignee,
-        parent, blockers, children, attachments, revision);
+        parent, blockers, children, attachments, archival, revision);
     return Change.of(moved, new CardMoved(by.occurrence(id.value()),
         column.value(), targetColumn.value(), targetPosition.value()));
   }
@@ -182,7 +201,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   public Card shiftedTo(Position newPosition) {
     return new Card(id, board, column, number, newPosition, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        children, attachments,
+        children, attachments, archival,
         revision);
   }
 
@@ -197,7 +216,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card retyped = new Card(id, board, column, number, position, title,
         description, Optional.of(newType), values, labels, due, checklist,
-        assignee, parent, blockers, children, attachments, revision);
+        assignee, parent, blockers, children, attachments, archival, revision);
     return Change.of(retyped,
         new CardTypeChanged(by.occurrence(id.value()), newType.value()));
   }
@@ -209,7 +228,8 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card cleared = new Card(id, board, column, number, position, title,
         description, Optional.empty(), CardFieldValues.none(), labels, due,
-        checklist, assignee, parent, blockers, children, attachments, revision);
+        checklist, assignee, parent, blockers, children, attachments, archival,
+        revision);
     return Change.of(cleared,
         new CardTypeCleared(by.occurrence(id.value())));
   }
@@ -223,7 +243,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Card filled = new Card(id, board, column, number, position, title,
         description, type, values, labels, due, checklist, assignee, parent,
         blockers, children,
-        attachments,
+        attachments, archival,
         revision);
     return Change.of(filled,
         new CardFieldsChanged(by.occurrence(id.value()), changed));
@@ -352,7 +372,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     ChecklistItem item = checklist.require(itemId);
     Card converted = new Card(id, board, column, number, position, title,
         description, type, fields, labels, due, checklist.without(itemId),
-        assignee, parent, blockers, children, attachments, revision);
+        assignee, parent, blockers, children, attachments, archival, revision);
     return Change.of(converted,
         new ChecklistItemConverted(by.occurrence(id.value()),
             itemId.value(), item.text(),
@@ -372,6 +392,10 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     if (!newParent.board().equals(board)) {
       throw BoardError
           .invalidInput("O pai precisa ser um cartão do mesmo quadro");
+    }
+    if (newParent.isArchived()) {
+      throw BoardError.conflict("O cartão " + newParent.title()
+          + " está arquivado e não pode ser pai de outro cartão.");
     }
     if (parent.isPresent() && parent.get().equals(newParent.id())) {
       return Change.none(this);
@@ -426,6 +450,10 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
       throw BoardError
           .invalidInput("O bloqueador precisa ser um cartão do mesmo quadro");
     }
+    if (blocker.isArchived()) {
+      throw BoardError.conflict("O cartão " + blocker.title()
+          + " está arquivado e não pode bloquear outro cartão.");
+    }
     if (blockers.contains(blocker.id())) {
       return Change.none(this);
     }
@@ -470,7 +498,91 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     return new Card(id, board, column, number, position, title, description,
         type, fields, from.labelsIn(catalog), due, checklist,
         from.assignee().or(() -> assignee), parent, blockers, children,
-        attachments, revision);
+        attachments, archival, revision);
+  }
+
+  public boolean isArchived() {
+    return archival.isPresent();
+  }
+
+  /**
+   * Recusa com {@code conflict} a mudança do cartão arquivado, que fica como
+   * saiu até ser restaurado.
+   */
+  public void requireLive() {
+    if (isArchived()) {
+      throw BoardError.conflict("O cartão " + title
+          + " está arquivado: restaure-o antes de mudá-lo.");
+    }
+  }
+
+  /**
+   * Tira o cartão das colunas junto com {@code root}, o cartão arquivado, que
+   * pode ser ele mesmo; ele guarda a coluna e a posição de onde saiu.
+   */
+  public Change<Card> archiveWith(Card root, Authorship by) {
+    requireLive();
+    Card archived = withArchival(
+        Optional.of(new Archival(by.at(), root.id())));
+    return Change.of(archived, new CardArchived(by.occurrence(id.value()),
+        column.value(), refUnlessSelf(root)));
+  }
+
+  /**
+   * Recusa com {@code conflict} a restauração do cartão que não está
+   * arquivado ou que saiu junto com outro, o único que o traz de volta.
+   */
+  public void requireRestorable() {
+    if (archival.isEmpty()) {
+      throw BoardError.conflict("O cartão " + title + " não está arquivado.");
+    }
+    if (!archival.get().isRoot(id)) {
+      throw BoardError.conflict("O cartão " + title
+          + " foi arquivado junto com outro cartão: restaure aquele cartão"
+          + " para trazer este de volta.");
+    }
+  }
+
+  /**
+   * Devolve o cartão arquivado à coluna e à posição de destino, junto com
+   * {@code root}, o cartão restaurado, que pode ser ele mesmo. As etiquetas
+   * que o catálogo do quadro perdeu enquanto ele estava no arquivo saem dele.
+   */
+  public Change<Card> restoreWith(Card root, ColumnId targetColumn,
+      Position targetPosition, BoardLabels catalog, Authorship by) {
+    if (!isArchived()) {
+      throw new IllegalStateException(
+          "o cartão não está arquivado: " + id.value());
+    }
+    Card restored = new Card(id, board, targetColumn, number, targetPosition,
+        title, description, type, fields, labelsIn(catalog), due, checklist,
+        assignee, parent, blockers, children, attachments, Optional.empty(),
+        revision);
+    return Change.of(restored, new CardRestored(by.occurrence(id.value()),
+        targetColumn.value(), refUnlessSelf(root)));
+  }
+
+  /**
+   * A cópia do cartão, que nasce como cartão novo, na mesma coluna, com o
+   * título, a descrição, o tipo e os valores, as etiquetas que o catálogo
+   * ainda tem, o prazo, o checklist e o responsável dele. Bloqueadores,
+   * filhos, anexos e arquivamento ficam só no original; {@code root} marca a
+   * cópia do cartão escolhido, a única com {@value #COPY_MARK} no título.
+   */
+  public Change<Card> copyAs(CardId copyId, long copyNumber,
+      Position copyPosition, Optional<CardId> copyParent, boolean root,
+      BoardLabels catalog, CodePrefix prefix, Authorship by) {
+    String copyTitle = root ? markedAsCopy() : title;
+    Card copy = new Card(copyId, board, column, copyNumber, copyPosition,
+        copyTitle, description, type, fields, labelsIn(catalog), due,
+        checklist, assignee, copyParent, List.of(), ChildCounts.none(), 0,
+        Optional.empty(), Revision.unsaved());
+    Occurrence occurrence = by.occurrence(copyId.value());
+    return new Change<>(copy,
+        List.of(
+            new CardCreated(occurrence, board.value(), column.value(),
+                copyNumber, copyTitle),
+            new CardCopied(occurrence, CardRef.of(this), code(prefix))));
   }
 
   public boolean isIn(ColumnId candidate) {
@@ -523,22 +635,45 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
   }
 
+  private Card withArchival(Optional<Archival> changed) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, labels, due, checklist, assignee, parent, blockers,
+        children, attachments, changed, revision);
+  }
+
+  /** O cartão arquivado ou restaurado junto, no fato; nulo quando é este. */
+  private CardRef refUnlessSelf(Card root) {
+    return root.id().equals(id) ? null : CardRef.of(root);
+  }
+
+  /**
+   * WHY: o título da cópia cabe no teto do título; o original longo perde o
+   * fim para caber a marca.
+   */
+  private String markedAsCopy() {
+    int room = TITLE_MAX_LENGTH - COPY_MARK.length();
+    String kept = title.length() > room
+        ? title.substring(0, room).strip()
+        : title;
+    return kept + COPY_MARK;
+  }
+
   private Card withParent(Optional<CardId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, changed, blockers,
-        children, attachments, revision);
+        children, attachments, archival, revision);
   }
 
   private Card withBlockers(List<CardId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, changed,
-        children, attachments, revision);
+        children, attachments, archival, revision);
   }
 
   private Card withChildren(ChildCounts changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        changed, attachments, revision);
+        changed, attachments, archival, revision);
   }
 
   /** O pai de agora no fato; sem o cartão dele, só o id, quando há. */
@@ -552,21 +687,21 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   private Card withAttachments(int count) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        children, count,
+        children, count, archival,
         revision);
   }
 
   private Card withLabels(List<LabelId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, changed, due, checklist, assignee, parent, blockers,
-        children, attachments,
+        children, attachments, archival,
         revision);
   }
 
   private Card withDue(Optional<CardDue> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, changed, checklist, assignee, parent, blockers,
-        children, attachments,
+        children, attachments, archival,
         revision);
   }
 
@@ -574,7 +709,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Card checked = new Card(id, board, column, number, position, title,
         description, type, fields, labels, due, changed, assignee, parent,
         blockers, children,
-        attachments,
+        attachments, archival,
         revision);
     return Change.of(checked, new CardChecklistChanged(
         by.occurrence(id.value()), changed.done(), changed.total()));

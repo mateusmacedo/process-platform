@@ -6,6 +6,8 @@ import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
 import dev.playground.board.core.domain.model.CardSearch;
+import dev.playground.board.core.domain.model.CardTreeCopy;
+import dev.playground.board.core.domain.model.CardTreeShift;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
@@ -51,6 +53,20 @@ import java.util.Optional;
  * nada, o cartão e os pais de antes e de depois, com a contagem, cada um com
  * a condição da revisão lida, e emite o cartão com a revisão nova; falha com
  * {@code precondition_failed} quando algum deles mudou desde a leitura.
+ * Toda gravação que liga um filho a um pai (criação sob o pai, conversão,
+ * troca do pai e cópia) grava junto o índice dos filhos do pai, que
+ * {@code children} lê com leitura forte, com os filhos nas colunas e os
+ * arquivados. {@code shift} grava junto, ou não grava nada, os cartões
+ * arquivados ou restaurados, as colunas e o pai da raiz, cada um com a
+ * condição da revisão lida, e tira a raiz do índice do pai solto; emite a
+ * raiz com a revisão nova. {@code copy} grava junto, ou não grava nada, as
+ * cópias, que ainda não podem existir, o quadro com os números delas (na
+ * condição de que o gravado ainda tenha o primeiro) e a contagem, as colunas
+ * e o pai, com a condição da revisão lida, e a contagem dos tipos das
+ * cópias; emite a cópia da raiz. As duas falham com
+ * {@code precondition_failed} quando algum deles mudou desde a leitura.
+ * {@code archived} emite os cartões arquivados do quadro (só as raízes), do
+ * mais recente ao mais antigo, como {@code list}, pelo índice do arquivo.
  */
 public interface Cards {
 
@@ -70,8 +86,22 @@ public interface Cards {
   Uni<Card> retype(WorkspaceId workspace, Change<Card> change,
       Optional<CardTypeId> previous, CommandContext context);
 
+  /**
+   * NOTE: {@code previous} é o pai que o cartão tinha antes da mudança, que
+   * deixa de listá-lo entre os filhos.
+   */
   Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
-      List<Card> parents, CommandContext context);
+      Optional<CardId> previous, List<Card> parents, CommandContext context);
+
+  Uni<List<CardId>> children(WorkspaceId workspace, CardId parent);
+
+  Uni<Card> shift(WorkspaceId workspace, CardTreeShift shift,
+      CommandContext context);
+
+  Uni<Card> copy(WorkspaceId workspace, CardTreeCopy copy,
+      CommandContext context);
+
+  Uni<Results> archived(WorkspaceId workspace, ArchiveListing listing);
 
   Uni<Results> list(WorkspaceId workspace, Listing listing);
 
@@ -102,6 +132,13 @@ public interface Cards {
       Objects.requireNonNull(board, "board");
       Objects.requireNonNull(column, "column");
       Objects.requireNonNull(search, "search");
+    }
+  }
+
+  /** NOTE: {@code cursor} é {@code null} na primeira página. */
+  record ArchiveListing(BoardId board, String cursor, int limit) {
+    public ArchiveListing {
+      Objects.requireNonNull(board, "board");
     }
   }
 

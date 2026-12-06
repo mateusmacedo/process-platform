@@ -1,6 +1,13 @@
 ---
 components:
   schemas:
+    ArchivedResponse:
+      type: object
+      properties:
+        at:
+          type: string
+        rootId:
+          type: string
     AttachmentFileRequest:
       type: object
       required:
@@ -272,6 +279,8 @@ components:
             type: string
         children:
           $ref: "#/components/schemas/ChildrenResponse"
+        archived:
+          $ref: "#/components/schemas/ArchivedResponse"
         revision:
           type: integer
           format: int64
@@ -837,6 +846,64 @@ paths:
       summary: Delete
       tags:
       - Boards Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/archive:
+    get:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Quadro não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Página do arquivo do quadro, do arquivamento mais recente\
+            \ ao mais antigo"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardsResponse"
+        "400":
+          description: Cursor inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Board Archive Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/card-types:
@@ -2834,6 +2901,85 @@ paths:
       - Cards Resource
       security:
       - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/archive:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Cartão arquivado com os descendentes que estavam nas colunas,\
+            \ com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Cartão já arquivado, descendentes demais para uma transaçã\
+            o, coluna travada (column_locked), disputa com outro pedido ou chave de\
+            \ idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Archive
+      tags:
+      - Cards Resource
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/attachments:
     get:
       parameters:
@@ -3968,6 +4114,85 @@ paths:
       - Card Comments Resource
       security:
       - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/copies:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "Cópia do cartão, com os descendentes copiados logo abaixo\
+            \ dos originais, com a revisão no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Cartão arquivado, descendentes demais para uma transação,\
+            \ coluna travada (column_locked), coluna cheia sob limite rígido (column_wip_limit),\
+            \ disputa com outro pedido ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Copy
+      tags:
+      - Cards Resource
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/due:
     put:
       parameters:
@@ -4686,6 +4911,85 @@ paths:
       summary: Clear
       tags:
       - Card Parent Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/restore:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Cartão restaurado com os descendentes que saíram com ele,\
+            \ cada um no fim da coluna de onde saiu, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Cartão que não está arquivado ou que saiu junto com outro,\
+            \ coluna travada (column_locked), coluna cheia sob limite rígido (column_wip_limit),\
+            \ disputa com outro pedido ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Restore
+      tags:
+      - Cards Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/type:

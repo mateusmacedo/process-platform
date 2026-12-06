@@ -20,4 +20,13 @@ final class CardLookup {
     return cards.find(workspace, id).onItem().ifNull()
         .failWith(() -> BoardError.notFound("Cartão não encontrado"));
   }
+
+  /**
+   * O cartão do workspace que ainda está nas colunas; o arquivado recusa a
+   * mudança com {@code conflict}.
+   */
+  static Uni<Card> requireLive(Cards cards, WorkspaceId workspace,
+      CardId id) {
+    return require(cards, workspace, id).invoke(Card::requireLive);
+  }
 }

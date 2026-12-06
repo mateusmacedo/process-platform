@@ -7,6 +7,7 @@ import dev.playground.board.core.application.service.AddCardType;
 import dev.playground.board.core.application.service.AddChecklistItem;
 import dev.playground.board.core.application.service.AddColumn;
 import dev.playground.board.core.application.service.AddComment;
+import dev.playground.board.core.application.service.ArchiveCard;
 import dev.playground.board.core.application.service.AttachFile;
 import dev.playground.board.core.application.service.AttachLink;
 import dev.playground.board.core.application.service.ChangeCardType;
@@ -18,6 +19,7 @@ import dev.playground.board.core.application.service.ClearCardType;
 import dev.playground.board.core.application.service.ClearDoneColumn;
 import dev.playground.board.core.application.service.CompleteCardDue;
 import dev.playground.board.core.application.service.ConvertChecklistItem;
+import dev.playground.board.core.application.service.CopyCard;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.DefineCardTypeFields;
@@ -31,6 +33,7 @@ import dev.playground.board.core.application.service.EditCardType;
 import dev.playground.board.core.application.service.EditColumn;
 import dev.playground.board.core.application.service.EnableBoardRule;
 import dev.playground.board.core.application.service.HideColumn;
+import dev.playground.board.core.application.service.ListArchivedCards;
 import dev.playground.board.core.application.service.ListAttachments;
 import dev.playground.board.core.application.service.ListBoards;
 import dev.playground.board.core.application.service.ListCards;
@@ -48,6 +51,7 @@ import dev.playground.board.core.application.service.RemoveComment;
 import dev.playground.board.core.application.service.RemoveWipLimit;
 import dev.playground.board.core.application.service.ReopenCardDue;
 import dev.playground.board.core.application.service.RepositionColumn;
+import dev.playground.board.core.application.service.RestoreCard;
 import dev.playground.board.core.application.service.SetCardDue;
 import dev.playground.board.core.application.service.SetCardParent;
 import dev.playground.board.core.application.service.SetWipLimit;
@@ -396,6 +400,35 @@ public class UseCases {
       Columns columns, Cards cards, Clock clock) {
     return new ConvertChecklistItem(grants, boards, columns, cards,
         () -> new CardId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ArchiveCard archiveCard(Grants grants, Boards boards, Columns columns,
+      Cards cards, Clock clock) {
+    return new ArchiveCard(grants, boards, columns, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RestoreCard restoreCard(Grants grants, Boards boards, Columns columns,
+      Cards cards, Clock clock) {
+    return new RestoreCard(grants, boards, columns, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CopyCard copyCard(Grants grants, Boards boards, Columns columns, Cards cards,
+      Clock clock) {
+    return new CopyCard(grants, boards, columns, cards,
+        () -> new CardId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListArchivedCards listArchivedCards(Grants grants, Boards boards,
+      Cards cards) {
+    return new ListArchivedCards(grants, boards, cards);
   }
 
   @Produces

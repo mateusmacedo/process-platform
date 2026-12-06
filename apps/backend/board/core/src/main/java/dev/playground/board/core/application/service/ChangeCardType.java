@@ -78,7 +78,7 @@ public final class ChangeCardType {
   }
 
   private Uni<CardView> attempt(Command command, CommandContext context) {
-    return CardLookup.require(cards, command.workspace(), command.card())
+    return CardLookup.requireLive(cards, command.workspace(), command.card())
         .invoke(card -> command.expected().ifPresent(
             expected -> card.revision().requireMatches(expected, "O cartão")))
         .flatMap(card -> BoardLookup

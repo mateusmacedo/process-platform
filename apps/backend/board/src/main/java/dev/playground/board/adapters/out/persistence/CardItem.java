@@ -1,5 +1,6 @@
 package dev.playground.board.adapters.out.persistence;
 
+import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardDue;
@@ -14,6 +15,7 @@ import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -34,7 +36,10 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * {@link ChecklistJson}). {@code attachments} conta os anexos, que ficam em
  * itens próprios ({@link AttachmentItem}), e fica fora do item quando é zero.
  * {@code blockedBy} lista os ids dos bloqueadores, e {@code children} conta
- * os filhos diretos por id de coluna; os dois ficam fora quando vazios.
+ * os filhos diretos por id de coluna; os dois ficam fora quando vazios. O
+ * cartão arquivado guarda {@code archivedAt} e {@code archivedWith} (o cartão
+ * arquivado que o levou) e sai do índice da coluna: a raiz entra no arquivo
+ * do quadro, no mesmo índice, e os descendentes ficam fora dele.
  */
 @DynamoDbBean
 public class CardItem {
@@ -61,14 +66,15 @@ public class CardItem {
   private List<String> blockedBy;
   private Map<String, Integer> children;
   private Integer attachments;
+  private String archivedAt;
+  private String archivedWith;
   private Long revision;
 
   static CardItem of(WorkspaceId workspace, Card card, Revision stored) {
     CardItem item = new CardItem();
     item.pk = BoardTable.card(workspace, card.id());
     item.sk = BoardTable.CARD;
-    item.gsi1pk = BoardTable.cardsOf(workspace, card.board(), card.column());
-    item.gsi1sk = BoardTable.cardInColumn(card.position(), card.id());
+    item.placeInIndex(workspace, card);
     item.cardId = card.id().value();
     item.boardId = card.board().value();
     item.columnId = card.column().value();
@@ -99,8 +105,25 @@ public class CardItem {
         : card.blockers().stream().map(CardId::value).toList();
     item.children = childrenOf(card.children());
     item.attachments = card.attachments() == 0 ? null : card.attachments();
+    item.archivedAt = card.archival().map(archival -> archival.at().toString())
+        .orElse(null);
+    item.archivedWith = card.archival()
+        .map(archival -> archival.root().value()).orElse(null);
     item.revision = stored.value();
     return item;
+  }
+
+  private void placeInIndex(WorkspaceId workspace, Card card) {
+    if (card.archival().isEmpty()) {
+      gsi1pk = BoardTable.cardsOf(workspace, card.board(), card.column());
+      gsi1sk = BoardTable.cardInColumn(card.position(), card.id());
+      return;
+    }
+    Archival archival = card.archival().get();
+    if (archival.isRoot(card.id())) {
+      gsi1pk = BoardTable.archiveOf(workspace, card.board());
+      gsi1sk = BoardTable.archivedAt(archival.at(), card.id());
+    }
   }
 
   Card toCard() {
@@ -115,7 +138,14 @@ public class CardItem {
         Optional.ofNullable(assigneeId).map(PersonId::new),
         Optional.ofNullable(parentId).map(CardId::new), blockersOf(blockedBy),
         childCountsOf(children), attachments == null ? 0 : attachments,
-        new Revision(revision));
+        archivalOf(archivedAt, archivedWith), new Revision(revision));
+  }
+
+  private static Optional<Archival> archivalOf(String at, String with) {
+    if (at == null) {
+      return Optional.empty();
+    }
+    return Optional.of(new Archival(Instant.parse(at), new CardId(with)));
   }
 
   private static Map<String, Integer> childrenOf(ChildCounts counts) {
@@ -340,6 +370,22 @@ public class CardItem {
 
   public void setAttachments(Integer attachments) {
     this.attachments = attachments;
+  }
+
+  public String getArchivedAt() {
+    return archivedAt;
+  }
+
+  public void setArchivedAt(String archivedAt) {
+    this.archivedAt = archivedAt;
+  }
+
+  public String getArchivedWith() {
+    return archivedWith;
+  }
+
+  public void setArchivedWith(String archivedWith) {
+    this.archivedWith = archivedWith;
   }
 
   public Long getRevision() {

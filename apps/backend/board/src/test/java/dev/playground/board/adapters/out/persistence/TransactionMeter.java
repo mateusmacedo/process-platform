@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
 import software.amazon.awssdk.core.interceptor.Context;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
@@ -18,7 +19,7 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * A disputa medida no teste contra o Floci: as transações de escrita que o
  * serviço manda, as que o DynamoDB cancela e, em cada cancelamento, o motivo e
  * o tipo do item recusado (o começo da {@code sk}: {@code COLUMN},
- * {@code CARD}, {@code RECEIPT}).
+ * {@code CARD}, {@code RECEIPT}), e o número de ações da maior transação.
  *
  * <p>
  * NOTE: o SDK cria o interceptador pelo construtor sem argumentos, fora do
@@ -30,9 +31,16 @@ public class TransactionMeter implements ExecutionInterceptor {
   static final String CANCELED = "canceled";
   private static final String NO_REASON = "None";
   private static final Map<String, LongAdder> COUNTS = new ConcurrentHashMap<>();
+  private static final AtomicInteger LARGEST = new AtomicInteger();
 
   static void reset() {
     COUNTS.clear();
+    LARGEST.set(0);
+  }
+
+  /** As ações da maior transação mandada desde o último {@link #reset()}. */
+  static int largest() {
+    return LARGEST.get();
   }
 
   static Map<String, Long> snapshot() {
@@ -44,8 +52,9 @@ public class TransactionMeter implements ExecutionInterceptor {
   @Override
   public void beforeExecution(Context.BeforeExecution context,
       ExecutionAttributes attributes) {
-    if (context.request() instanceof TransactWriteItemsRequest) {
+    if (context.request() instanceof TransactWriteItemsRequest request) {
       count(SENT);
+      LARGEST.accumulateAndGet(request.transactItems().size(), Math::max);
     }
   }
 

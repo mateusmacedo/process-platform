@@ -8,6 +8,8 @@ import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
 import dev.playground.board.core.domain.model.CardSearch;
+import dev.playground.board.core.domain.model.CardTreeCopy;
+import dev.playground.board.core.domain.model.CardTreeShift;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
@@ -19,6 +21,7 @@ import dev.playground.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +54,9 @@ import software.amazon.awssdk.services.dynamodb.model.Update;
  * da revisão, sem gravação. A lista e os vizinhos do movimento
  * saem do índice {@code gsi1}, que o DynamoDB atualiza logo depois da escrita:
  * um cartão recém-criado ou recém-movido pode levar um instante para aparecer
- * nela.
+ * nela. Quem liga um filho a um pai grava junto o item {@code CHILD#} dele na
+ * partição do pai ({@link ChildItem}), e quem o solta o apaga; arquivar,
+ * restaurar e copiar gravam a árvore inteira numa transação.
  */
 @ApplicationScoped
 public class DynamoCards implements Cards {
@@ -73,19 +78,27 @@ public class DynamoCards implements Cards {
       + " desde a última leitura. Recarregue e tente de novo.";
   private static final String MOVE_CHANGED = "O cartão, as colunas ou os"
       + " vizinhos mudaram desde a leitura.";
+  private static final String TREE_CHANGED = "O cartão, os descendentes, as"
+      + " colunas ou o pai mudaram desde a leitura.";
+  private static final String COPY_CHANGED = "O quadro, as colunas, o pai ou"
+      + " os tipos mudaram desde a leitura.";
   private static final TableSchema<CardItem> CARD_SCHEMA = TableSchema
       .fromBean(CardItem.class);
   private static final TableSchema<ColumnItem> COLUMN_SCHEMA = TableSchema
       .fromBean(ColumnItem.class);
+  private static final TableSchema<ChildItem> CHILD_SCHEMA = TableSchema
+      .fromBean(ChildItem.class);
 
   private final String table;
   private final DynamoDbAsyncTable<CardItem> cards;
+  private final DynamoDbAsyncTable<ChildItem> childIndex;
   private final CommandRecords records;
 
   DynamoCards(DynamoDbEnhancedAsyncClient client, BoardConfig config,
       CommandRecords records) {
     this.table = config.tableName();
     this.cards = client.table(config.tableName(), CARD_SCHEMA);
+    this.childIndex = client.table(config.tableName(), CHILD_SCHEMA);
     this.records = records;
   }
 
@@ -108,7 +121,7 @@ public class DynamoCards implements Cards {
         .itemToMap(CardItem.of(workspace, card, cardStored), true);
     List<TransactWriteItem> actions = new ArrayList<>(List.of(
         BoardTable.put(table, image, BoardTable.ABSENT),
-        numbering(creation.board(), card.number()),
+        numbering(creation.board(), card.number(), 1),
         BoardTable.put(table,
             COLUMN_SCHEMA.itemToMap(ColumnItem.of(workspace, column,
                 column.revision().next()), true),
@@ -118,6 +131,7 @@ public class DynamoCards implements Cards {
     creation.parent().ifPresent(parent -> {
       Card counted = parent.state();
       actions.add(overRevision(workspace, counted));
+      actions.add(childLink(workspace, counted.id(), card.id()));
       facts.addAll(parent.facts());
       versions.put(counted.id().value(), counted.revision().next());
     });
@@ -208,7 +222,8 @@ public class DynamoCards implements Cards {
 
   @Override
   public Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
-      List<Card> parents, CommandContext context) {
+      Optional<CardId> previous, List<Card> parents,
+      CommandContext context) {
     Card card = change.state();
     Revision stored = card.revision().next();
     Map<String, AttributeValue> image = CARD_SCHEMA
@@ -220,6 +235,11 @@ public class DynamoCards implements Cards {
       actions.add(overRevision(workspace, parent));
     }
     int written = actions.size();
+    previous.ifPresent(
+        former -> actions.add(childUnlink(workspace, former, card.id())));
+    card.parent()
+        .ifPresent(current -> actions.add(childLink(workspace, current,
+            card.id())));
     return records
         .commit(actions,
             new CommandRecords.Written(workspace, context, change.facts(),
@@ -228,6 +248,153 @@ public class DynamoCards implements Cards {
         .map(winner -> winner == null
             ? revised(card, stored)
             : winner.result(Card.class));
+  }
+
+  @Override
+  public Uni<List<CardId>> children(WorkspaceId workspace, CardId parent) {
+    QueryEnhancedRequest request = QueryEnhancedRequest.builder()
+        .queryConditional(QueryConditional.sortBeginsWith(BoardTable.key(
+            BoardTable.card(workspace, parent), BoardTable.CHILD_PREFIX)))
+        .consistentRead(true).build();
+    return Uni.createFrom().completionStage(() -> {
+      List<CardId> found = new ArrayList<>();
+      return childIndex.query(request).items()
+          .subscribe(item -> found.add(item.toChild()))
+          .thenApply(done -> found);
+    });
+  }
+
+  @Override
+  public Uni<Card> shift(WorkspaceId workspace, CardTreeShift shift,
+      CommandContext context) {
+    Card root = shift.root().state();
+    Revision rootStored = root.revision().next();
+    Map<String, AttributeValue> image = CARD_SCHEMA
+        .itemToMap(CardItem.of(workspace, root, rootStored), true);
+    List<TransactWriteItem> actions = new ArrayList<>();
+    List<DomainFact> facts = new ArrayList<>();
+    Map<String, Revision> versions = new HashMap<>();
+    for (Change<Card> change : shift.cards()) {
+      Card card = change.state();
+      actions.add(overRevision(workspace, card));
+      facts.addAll(change.facts());
+      versions.put(card.id().value(), card.revision().next());
+    }
+    for (Column column : shift.columns()) {
+      actions.add(columnOverRevision(workspace, column));
+    }
+    shift.parent()
+        .ifPresent(parent -> actions.add(overRevision(workspace, parent)));
+    int written = actions.size();
+    shift.released().ifPresent(
+        released -> actions.add(childUnlink(workspace, released, root.id())));
+    return records
+        .commit(actions,
+            new CommandRecords.Written(workspace, context, facts, rootStored,
+                Outcome.CHANGED, image, versions),
+            canceled -> refusedAmong(canceled, written, TREE_CHANGED))
+        .map(winner -> winner == null
+            ? revised(root, rootStored)
+            : winner.result(Card.class));
+  }
+
+  @Override
+  public Uni<Card> copy(WorkspaceId workspace, CardTreeCopy copy,
+      CommandContext context) {
+    Card root = copy.root().state();
+    Revision rootStored = root.revision().next();
+    Map<String, AttributeValue> image = CARD_SCHEMA
+        .itemToMap(CardItem.of(workspace, root, rootStored), true);
+    List<TransactWriteItem> actions = new ArrayList<>();
+    List<DomainFact> facts = new ArrayList<>();
+    Map<String, Revision> versions = new HashMap<>();
+    for (Change<Card> change : copy.copies()) {
+      Card card = change.state();
+      Revision stored = card.revision().next();
+      actions.add(BoardTable.put(table,
+          CARD_SCHEMA.itemToMap(CardItem.of(workspace, card, stored), true),
+          BoardTable.ABSENT));
+      facts.addAll(change.facts());
+      versions.put(card.id().value(), stored);
+    }
+    actions.add(numbering(copy.board(), copy.firstNumber(),
+        copy.copies().size()));
+    for (Column column : copy.columns()) {
+      actions.add(columnOverRevision(workspace, column));
+    }
+    copy.parent()
+        .ifPresent(parent -> actions.add(overRevision(workspace, parent)));
+    for (Map.Entry<CardTypeId, Integer> use : byTypeId(copy.typeUses())) {
+      actions.add(usage(workspace, root.board(), use.getKey(), use.getValue()));
+    }
+    int written = actions.size();
+    for (Change<Card> change : copy.copies()) {
+      Card card = change.state();
+      card.parent().ifPresent(
+          parent -> actions.add(childLink(workspace, parent, card.id())));
+    }
+    return records
+        .commit(actions,
+            new CommandRecords.Written(workspace, context, facts, rootStored,
+                Outcome.CREATED, image, versions),
+            canceled -> refusedAmong(canceled, written, COPY_CHANGED))
+        .map(winner -> winner == null
+            ? revised(root, rootStored)
+            : winner.result(Card.class));
+  }
+
+  @Override
+  public Uni<Results> archived(WorkspaceId workspace,
+      ArchiveListing listing) {
+    String partition = BoardTable.archiveOf(workspace, listing.board());
+    return Uni.createFrom().deferred(() -> {
+      QueryEnhancedRequest request = QueryEnhancedRequest.builder()
+          .queryConditional(
+              QueryConditional.keyEqualTo(BoardTable.partition(partition)))
+          .scanIndexForward(false).limit(listing.limit())
+          .exclusiveStartKey(
+              CardsCursor.decode(workspace, partition, listing.cursor()))
+          .build();
+      return firstPage(request).map(page -> {
+        List<Card> found = new ArrayList<>();
+        for (CardItem item : page.items()) {
+          found.add(item.toCard());
+        }
+        return new Results(found, CardsCursor.encode(page.lastEvaluatedKey()));
+      });
+    });
+  }
+
+  private TransactWriteItem childLink(WorkspaceId workspace, CardId parent,
+      CardId child) {
+    return BoardTable.put(table, CHILD_SCHEMA
+        .itemToMap(ChildItem.of(workspace, parent, child), true), null);
+  }
+
+  private TransactWriteItem childUnlink(WorkspaceId workspace, CardId parent,
+      CardId child) {
+    return BoardTable.delete(table, BoardTable
+        .keyOf(BoardTable.card(workspace, parent), BoardTable.child(child)),
+        null);
+  }
+
+  /** A coluna inteira com a revisão seguinte, sobre a revisão lida. */
+  private TransactWriteItem columnOverRevision(WorkspaceId workspace,
+      Column column) {
+    return BoardTable.put(table,
+        COLUMN_SCHEMA.itemToMap(
+            ColumnItem.of(workspace, column, column.revision().next()), true),
+        BoardTable.revisionIs(column.revision().value()));
+  }
+
+  /** WHY: a ordem fixa das ações deixa a transação igual a cada tentativa. */
+  private static List<Map.Entry<CardTypeId, Integer>> byTypeId(
+      Map<CardTypeId, Integer> uses) {
+    List<Map.Entry<CardTypeId, Integer>> ordered = new ArrayList<>(
+        uses.entrySet());
+    ordered.sort(Map.Entry.comparingByKey(
+        Comparator.comparing(CardTypeId::value)));
+    return ordered;
   }
 
   /** O cartão inteiro com a revisão seguinte, sobre a revisão lida. */
@@ -370,21 +537,22 @@ public class DynamoCards implements Cards {
     return canceled;
   }
 
-  private TransactWriteItem numbering(Board counted, long number) {
+  private TransactWriteItem numbering(Board counted, long firstNumber,
+      int count) {
     return TransactWriteItem.builder().update(Update.builder()
         .tableName(table)
         .key(Map.of("pk",
             AttributeValue
                 .fromS(BoardTable.board(counted.workspace(), counted.id())),
             "sk", AttributeValue.fromS(BoardTable.BOARD)))
-        .updateExpression("SET #nextNumber = :next ADD #cardCount :one")
+        .updateExpression("SET #nextNumber = :next ADD #cardCount :count")
         .conditionExpression("#nextNumber = :number")
         .expressionAttributeNames(
             Map.of("#nextNumber", "nextNumber", "#cardCount", "cardCount"))
         .expressionAttributeValues(Map.of(":next",
-            AttributeValue.fromN(Long.toString(counted.nextNumber())), ":one",
-            AttributeValue.fromN("1"), ":number",
-            AttributeValue.fromN(Long.toString(number))))
+            AttributeValue.fromN(Long.toString(counted.nextNumber())),
+            ":count", AttributeValue.fromN(Integer.toString(count)), ":number",
+            AttributeValue.fromN(Long.toString(firstNumber))))
         .build()).build();
   }
 
@@ -400,6 +568,6 @@ public class DynamoCards implements Cards {
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.blockers(), card.children(),
-        card.attachments(), stored);
+        card.attachments(), card.archival(), stored);
   }
 }
