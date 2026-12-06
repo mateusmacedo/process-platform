@@ -15,6 +15,11 @@ export const SERVICE_TYPES: readonly ServiceType[] = [
   'scheduled',
 ];
 
+export const JAVA_SERVICE_TYPES: readonly ServiceType[] = [
+  'http',
+  'dynamodb-stream',
+];
+
 export const QUEUE_OWNERSHIPS: readonly QueueOwnership[] = [
   'external',
   'owned',

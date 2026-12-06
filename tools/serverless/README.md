@@ -145,10 +145,12 @@ bit de execução, então o artefato é reprodutível.
 ```bash
 pnpm nx g ./tools/serverless:service-go payments --type=sqs --architecture=arm64
 pnpm nx g ./tools/serverless:service-java access
+pnpm nx g ./tools/serverless:service-java board-consumer --type=dynamodb-stream --service=board
 ```
 
-Tipos: `http` (HTTP API), `sqs` (fila com DLQ) e `scheduled` (EventBridge); o
-`service-java` só tem o `http`. Os
+Tipos: `http` (HTTP API), `sqs` (fila com DLQ) e `scheduled` (EventBridge) no
+`service-go`; `http` e `dynamodb-stream` (consumidor do DynamoDB Streams) no
+`service-java`. Os
 serviços vão para `apps/backend/<nome>`, com `frameworkVersion: '4'`,
 `stage: ${opt:stage, 'local'}` e parâmetros em
 `${ssm:/playground/<stage>/<região>/<serviço>/<recurso>/<atributo>, <padrão>}`.
@@ -200,6 +202,24 @@ gerador avisa qual comando rodar à mão e o serviço continua gerado. O pacote
 Java é `<basePackage>.<nome sem hífens>` (`--basePackage`, padrão
 `dev.playground`), e um nome que vira palavra reservada do Java é recusado.
 O gerador não cria `Dockerfile` nem os targets `docker:*`.
+
+No `service-java`, o tipo `dynamodb-stream` cria a aplicação Quarkus separada
+de gatilhos não HTTP de um serviço Java que já existe
+([ADR 0008](../../docs/adr/0008-adapters-de-runtime.md)), sem núcleo próprio:
+`--service=<serviço>` é obrigatório (o `<serviço>-core` precisa existir), o
+nome começa por `<serviço>-` e a pasta padrão é
+`apps/backend/<serviço>/<resto do nome>`, com o pacote
+`<basePackage>.<cada palavra do nome>` (`board-consumer` vira
+`dev.playground.board.consumer`). Ele gera o `StreamHandler` (handler de lote
+que para no primeiro registro que falha e devolve `batchItemFailures`), o
+`ChangeRecord`, a porta `Changes` e um `LoggedChanges` de partida, em
+`adapters/in/stream/`, só com `quarkus-amazon-lambda` (sem `-Pruntime`). O
+`serverless.yml` lê o ARN do stream do contrato SSM
+(`--streamParam=<domínio>/<recurso>`, padrão `<serviço>/table`), começa em
+`LATEST`, com lotes de 100, 5 tentativas, divisão do lote e
+`ReportBatchItemFailures`, e cria a fila de falhas do gatilho, que é da função
+pela regra 5 do ADR 0004. O timeout padrão é 60 s. O Gradle roda duas vezes:
+`spotlessApply` e `resolveAndLockAll --write-locks`, só da aplicação.
 
 ### Lib Java
 
@@ -257,9 +277,11 @@ de `nx reset`.
   passo seguinte é trocar o comando por `golangci-lint run` com um
   `.golangci.yml` na raiz, o que exige instalar a ferramenta no ambiente local
   e no CI.
-- **Tipos `sqs` e `scheduled` no `service-java`**: hoje ele só gera o `http`,
-  porque não há modelo Java desses gatilhos no repositório. O primeiro serviço
-  Java de fila ou agendado define o modelo, que então vira template.
+- **Tipos `sqs` e `scheduled` no `service-java`**: hoje ele gera o `http` e o
+  `dynamodb-stream`, porque não há modelo Java de fila nem de agendamento no
+  repositório. O primeiro serviço Java de fila ou agendado define o modelo,
+  que então vira template, de preferência como outra função da aplicação de
+  gatilhos não HTTP.
 - **Imagem de container no `service-java`**: o gerador não cria o
   `Dockerfile` nem os targets `docker:*`, e hoje nenhum serviço do repositório
   tem imagem. O primeiro serviço Java em container define o modelo, que então

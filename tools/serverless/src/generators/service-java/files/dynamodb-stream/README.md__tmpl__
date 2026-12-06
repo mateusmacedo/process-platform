@@ -1,0 +1,38 @@
+# <%= serviceName %>
+
+Consumidor do DynamoDB Streams do serviço `<%= ownerService %>`, em Java 21 com Quarkus: uma aplicação separada da API, só com a extensão `quarkus-amazon-lambda` e sobre o núcleo `<%= coreProject %>` ([ADR 0008](<%= offsetFromRoot %>docs/adr/0008-adapters-de-runtime.md)). O build é o Gradle multi-projeto da raiz do repositório, sempre pelo wrapper `./gradlew`.
+
+## Estrutura
+
+- `adapters/in/stream/`: o `StreamHandler` (o handler de lote da Lambda, escolhido por `QUARKUS_LAMBDA_HANDLER=stream`), o `ChangeRecord` (um registro do stream) e a porta `Changes`, que traduz cada registro e chama o caso de uso do núcleo. O `LoggedChanges` é o ponto de partida do gerador, que só registra cada mudança.
+- O handler para no primeiro registro que falha e o devolve em `batchItemFailures`, e a Lambda entrega de novo o lote a partir dele; quem implementa `Changes` precisa ser idempotente.
+
+Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.
+
+## Gatilho e recursos
+
+| O quê                                     | Dono                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| Tabela e stream (`<%= streamParam %>/stream-arn` no SSM) | Terraform                                                                           |
+| Função, gatilho do stream e role          | este `serverless.yml`                                                               |
+| Fila de falhas (`<%= serviceName %>-<stage>-failed-batches`) | este `serverless.yml`; guarda a posição dos lotes que esgotaram as tentativas |
+
+O gatilho começa em `LATEST`, com lotes de até 100 registros, até 5 tentativas, divisão do lote que derruba a função e `ReportBatchItemFailures`.
+
+## Comandos
+
+```bash
+pnpm nx test <%= serviceName %>
+pnpm nx spotlessCheck <%= serviceName %>
+pnpm nx build <%= serviceName %>     # zip JVM, para o Floci
+pnpm nx deploy <%= serviceName %>    # deploy no Floci, depois do Terraform da tabela
+pnpm nx remove <%= serviceName %>    # tira a função, o gatilho e a fila de falhas
+```
+
+## Dependências
+
+O projeto tem o próprio lock (`gradle.lockfile`). Depois de mudar uma dependência:
+
+```bash
+./gradlew :<%= serviceName %>:resolveAndLockAll --write-locks
+```
