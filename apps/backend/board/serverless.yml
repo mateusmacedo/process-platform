@@ -156,6 +156,18 @@ functions:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/show
           method: post
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/card-types
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/card-types/{typeId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/card-types/{typeId}
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/card-types/{typeId}/fields
+          method: put
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/cards
           method: get
       - httpApi:
@@ -170,6 +182,12 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/moves
           method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/type
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/type
+          method: delete
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por

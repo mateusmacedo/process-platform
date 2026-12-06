@@ -26,6 +26,8 @@ final class ReceiptItem {
       .fromBean(ColumnItem.class);
   private static final TableSchema<CardItem> CARD_SCHEMA = TableSchema
       .fromBean(CardItem.class);
+  private static final TableSchema<CardTypeItem> TYPE_SCHEMA = TableSchema
+      .fromBean(CardTypeItem.class);
 
   private ReceiptItem() {
   }
@@ -79,6 +81,9 @@ final class ReceiptItem {
     }
     if (BoardTable.CARD.equals(sort)) {
       return CARD_SCHEMA.mapToItem(image).toCard();
+    }
+    if (sort.startsWith(BoardTable.TYPE_PREFIX)) {
+      return TYPE_SCHEMA.mapToItem(image).toCardType();
     }
     return COLUMN_SCHEMA.mapToItem(image).toColumn();
   }

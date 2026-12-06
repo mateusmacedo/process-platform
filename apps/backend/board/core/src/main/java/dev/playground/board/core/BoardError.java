@@ -1,12 +1,16 @@
 package dev.playground.board.core;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
  * NOTE: o código é estável e é o que o entrypoint traduz para a fronteira; a
  * mensagem é segura para exibir a quem chama, e {@code details} leva os dados
- * que a recusa precisa mostrar (vazio na maioria dos erros).
+ * que a recusa precisa mostrar (vazio na maioria dos erros). {@code fields}
+ * lista os campos recusados do esquema fora do recorte ({@code invalid_input})
+ * e dos valores que não servem ao tipo do cartão
+ * ({@code invalid_card_fields}); nos outros erros, fica vazio.
  */
 public final class BoardError extends RuntimeException {
 
@@ -21,7 +25,9 @@ public final class BoardError extends RuntimeException {
     COLUMN_HAS_CARDS("column_has_cards"),
     COLUMN_WIP_BELOW_OCCUPANCY("column_wip_below_occupancy"),
     BOARD_HAS_CARDS("board_has_cards"),
-    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused");
+    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused"),
+    INVALID_CARD_FIELDS("invalid_card_fields"),
+    CARD_TYPE_IN_USE("card_type_in_use");
 
     private final String value;
 
@@ -34,21 +40,37 @@ public final class BoardError extends RuntimeException {
     }
   }
 
+  /** Um campo recusado: o nome dele e o motivo, seguro para exibir. */
+  public record FieldRefusal(String name, String message) {
+    public FieldRefusal {
+      Objects.requireNonNull(name, "name");
+      Objects.requireNonNull(message, "message");
+    }
+  }
+
   private final Code code;
   private final Map<String, Object> details;
+  private final List<FieldRefusal> fields;
 
-  private BoardError(Code code, String message, Map<String, Object> details) {
+  private BoardError(Code code, String message, Map<String, Object> details,
+      List<FieldRefusal> fields) {
     super(message);
     this.code = Objects.requireNonNull(code, "code");
     this.details = Map.copyOf(details);
+    this.fields = List.copyOf(fields);
   }
 
   private BoardError(Code code, String message) {
-    this(code, message, Map.of());
+    this(code, message, Map.of(), List.of());
   }
 
   public static BoardError invalidInput(String message) {
     return new BoardError(Code.INVALID_INPUT, message);
+  }
+
+  public static BoardError invalidInput(String message,
+      List<FieldRefusal> fields) {
+    return new BoardError(Code.INVALID_INPUT, message, Map.of(), fields);
   }
 
   public static BoardError forbidden(String message) {
@@ -71,7 +93,7 @@ public final class BoardError extends RuntimeException {
       int occupancy, int limit) {
     Map<String, Object> details = Map.of("columnId", columnId, "occupancy",
         occupancy, "limit", limit);
-    return new BoardError(Code.COLUMN_WIP_LIMIT, message, details);
+    return new BoardError(Code.COLUMN_WIP_LIMIT, message, details, List.of());
   }
 
   public static BoardError columnLocked(String message) {
@@ -94,11 +116,25 @@ public final class BoardError extends RuntimeException {
     return new BoardError(Code.IDEMPOTENCY_KEY_REUSED, message);
   }
 
+  public static BoardError invalidCardFields(String message,
+      List<FieldRefusal> fields) {
+    return new BoardError(Code.INVALID_CARD_FIELDS, message, Map.of(),
+        fields);
+  }
+
+  public static BoardError cardTypeInUse(String message) {
+    return new BoardError(Code.CARD_TYPE_IN_USE, message);
+  }
+
   public Code code() {
     return code;
   }
 
   public Map<String, Object> details() {
     return details;
+  }
+
+  public List<FieldRefusal> fields() {
+    return fields;
   }
 }

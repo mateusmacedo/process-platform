@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import dev.playground.board.adapters.out.persistence.InMemoryBoards;
+import dev.playground.board.adapters.out.persistence.InMemoryCardTypes;
 import dev.playground.board.adapters.out.persistence.InMemoryCards;
 import dev.playground.board.adapters.out.persistence.InMemoryColumns;
 import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
@@ -18,7 +19,14 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardField;
+import dev.playground.board.core.domain.model.CardFieldKind;
+import dev.playground.board.core.domain.model.CardFieldValues;
+import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardType;
+import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -37,6 +45,7 @@ import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +68,8 @@ class CardsResourceTest {
   private static final String COFFEE = "/v1/workspaces/w-legal/cards/card-7";
   private static final String MOVES = COFFEE + "/moves";
   private static final Revision SAVED = new Revision(1);
+  private static final CardTypeId ORDER = new CardTypeId("t-pedido");
+  private static final String TYPE = COFFEE + "/type";
 
   @Inject
   InMemoryBoards boards;
@@ -72,6 +83,9 @@ class CardsResourceTest {
   @Inject
   InMemoryReceipts receipts;
 
+  @Inject
+  InMemoryCardTypes cardTypes;
+
   @InjectMock
   @RestClient
   AccessClient access;
@@ -82,9 +96,17 @@ class CardsResourceTest {
     columns.clear();
     cards.clear();
     receipts.clear();
+    cardTypes.clear();
     RestAssured.replaceFiltersWith(FreshKeys.FILTER);
     boards.put(new Board(PURCHASES, LEGAL, "Compras", CodePrefix.standard(),
         BoardRules.none(), Optional.empty(), 8, 1, SAVED));
+    cardTypes.put(LEGAL, new CardType(ORDER, PURCHASES, "Pedido", Color.INFO,
+        new CardFields(List.of(
+            new CardField("invoice", "Nota fiscal", CardFieldKind.TEXT,
+                List.of(), Optional.empty(), true),
+            new CardField("amount", "Valor", CardFieldKind.NUMBER, List.of(),
+                Optional.empty(), false))),
+        0, Instant.parse("2026-12-01T10:00:00Z"), SAVED));
     Position first = Position.first();
     storeColumn(TODO, first, Optional.empty(), false, 1);
     storeColumn(DOING, Position.after(first).orElseThrow(), Optional.empty(),
@@ -111,7 +133,8 @@ class CardsResourceTest {
   private static Card card(String id, ColumnId column, long number,
       Position position, String title) {
     return new Card(new CardId(id), PURCHASES, column, number, position,
-        title, "", Optional.empty(), Optional.empty(), Optional.empty(),
+        title, "", Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        Optional.empty(),
         SAVED);
   }
 
@@ -452,5 +475,99 @@ class CardsResourceTest {
   private static Column column(ColumnId id) {
     return new Column(id, PURCHASES, id.value(), Position.first(),
         Optional.empty(), false, false, 0, Optional.empty(), SAVED);
+  }
+  @Test
+  void putsTheCardInATypeWithTheValuesOfItsFields() {
+    grantInLegal("boards:update", "boards:read");
+
+    json(Map.of("typeId", "t-pedido", "fields",
+        Map.of("invoice", "NF-1", "amount", 12.50))).when().put(TYPE).then()
+        .statusCode(200).header("ETag", "\"2\"")
+        .body("typeId", is("t-pedido")).body("fields.invoice", is("NF-1"))
+        .body("fields.amount", is(12.5f));
+
+    given().when().get(COFFEE).then().statusCode(200)
+        .body("typeId", is("t-pedido")).body("fields.invoice", is("NF-1"));
+    assertEquals(1, cardTypes.get(LEGAL, PURCHASES, ORDER).usage());
+    assertEquals(List.of("card.type-changed.v1"), types());
+  }
+
+  @Test
+  void refusesTheValuesThatDoNotFitTheTypeWithTheRefusedFields() {
+    grantInLegal("boards:update");
+
+    json(Map.of("typeId", "t-pedido", "fields", Map.of("amount", "dez")))
+        .when().put(TYPE).then().statusCode(422)
+        .body("error.code", is("invalid_card_fields"))
+        .body("error.fields.name", contains("amount", "invoice"))
+        .body("error.fields[0].message",
+            is("O campo Valor recebe um número."));
+    assertEquals(0, cardTypes.get(LEGAL, PURCHASES, ORDER).usage());
+  }
+
+  @Test
+  void refusesATypeThatIsNotOfTheBoardOfTheCard() {
+    grantInLegal("boards:update");
+
+    json(Map.of("typeId", "t-unknown")).when().put(TYPE).then()
+        .statusCode(400).body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void answersTheSameCardForTheSameTypeRequestWithTheSameKey() {
+    grantInLegal("boards:update");
+    Map<String, Object> body = Map.of("typeId", "t-pedido", "fields",
+        Map.of("invoice", "NF-1"));
+
+    json(body).header("Idempotency-Key", "k-type").when().put(TYPE).then()
+        .statusCode(200).header("ETag", "\"2\"");
+    json(body).header("Idempotency-Key", "k-type").when().put(TYPE).then()
+        .statusCode(200).header("ETag", "\"2\"").body("code", is("QD-7"))
+        .body("fields.invoice", is("NF-1"));
+    assertEquals(1, cardTypes.get(LEGAL, PURCHASES, ORDER).usage());
+  }
+
+  @Test
+  void takesTheCardBackToTheStandardType() {
+    grantInLegal("boards:update");
+    json(Map.of("typeId", "t-pedido", "fields", Map.of("invoice", "NF-1")))
+        .when().put(TYPE).then().statusCode(200);
+
+    given().header("If-Match", "2").when().delete(TYPE).then()
+        .statusCode(200).header("ETag", "\"3\"")
+        .body("typeId", nullValue()).body("fields", is(Map.of()));
+    assertEquals(0, cardTypes.get(LEGAL, PURCHASES, ORDER).usage());
+  }
+
+  @Test
+  void fillsAndClearsTheFieldsByPatch() {
+    grantInLegal("boards:update");
+    json(Map.of("typeId", "t-pedido", "fields", Map.of("invoice", "NF-1")))
+        .when().put(TYPE).then().statusCode(200);
+    Map<String, Object> fields = new HashMap<>();
+    fields.put("amount", 30);
+    fields.put("invoice", "NF-2");
+
+    json(Map.of("fields", fields)).header("If-Match", "2").when().patch(COFFEE)
+        .then().statusCode(200).body("fields.amount", is(30))
+        .body("fields.invoice", is("NF-2"));
+    Map<String, Object> clearing = new HashMap<>();
+    clearing.put("amount", null);
+    json(Map.of("fields", clearing)).header("If-Match", "3").when()
+        .patch(COFFEE).then().statusCode(200)
+        .body("fields.amount", nullValue());
+    assertEquals(List.of("card.type-changed.v1", "card.fields-changed.v1",
+        "card.fields-changed.v1"), types());
+  }
+
+  @Test
+  void refusesFieldsByPatchThatDoNotFitTheType() {
+    grantInLegal("boards:update");
+
+    json(Map.of("fields", Map.of("invoice", "NF-1"))).header("If-Match", "1")
+        .when().patch(COFFEE).then().statusCode(422)
+        .body("error.fields.name", contains("invoice"));
+    json(Map.of("fields", "texto")).header("If-Match", "1").when()
+        .patch(COFFEE).then().statusCode(400);
   }
 }

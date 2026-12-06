@@ -8,8 +8,15 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardField;
+import dev.playground.board.core.domain.model.CardFieldKind;
+import dev.playground.board.core.domain.model.CardFieldValues;
+import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardType;
+import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.CodePrefix;
+import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Occurrence;
@@ -24,6 +31,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -49,7 +57,10 @@ final class PurchasesBoard {
   final FactLog log = new FactLog();
   final InMemoryBoards boards = new InMemoryBoards(log);
   final InMemoryColumns columns = new InMemoryColumns(log);
-  final InMemoryCards cards = new InMemoryCards(boards, columns, log);
+  final InMemoryCardTypes cardTypes = new InMemoryCardTypes(log);
+  final InMemoryCards cards = new InMemoryCards(boards, columns, cardTypes,
+      log);
+  final SimpleFieldsValidator validator = new SimpleFieldsValidator();
   final FixedGrants grants = new FixedGrants();
 
   PurchasesBoard() {
@@ -71,7 +82,8 @@ final class PurchasesBoard {
   static Card card(CardId id, ColumnId column, long number, Position position,
       String title) {
     return new Card(id, ID, column, number, position, title, "",
-        Optional.empty(), Optional.empty(), Optional.empty(), SAVED);
+        Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        Optional.empty(), SAVED);
   }
 
   static Board storedWithDoneColumn(ColumnId done) {
@@ -124,6 +136,21 @@ final class PurchasesBoard {
   static ColumnTarget columnTarget(ColumnId column,
       Optional<Revision> expected) {
     return new ColumnTarget(WORKSPACE, ID, column, expected, REQUEST);
+  }
+
+  static final CardTypeId ORDER = new CardTypeId("t-pedido");
+  static final CardFields ORDER_FIELDS = new CardFields(List.of(
+      new CardField("invoice", "Nota fiscal", CardFieldKind.TEXT, List.of(),
+          Optional.empty(), true),
+      new CardField("amount", "Valor", CardFieldKind.NUMBER, List.of(),
+          Optional.empty(), false),
+      new CardField("urgency", "Urgência", CardFieldKind.OPTIONS,
+          List.of("baixa", "alta"), Optional.of("baixa"), false)));
+
+  /** O tipo "Pedido", com a nota fiscal (obrigatória), o valor e a urgência. */
+  static CardType orderType(int usage) {
+    return new CardType(ORDER, ID, "Pedido", Color.INFO, ORDER_FIELDS, usage,
+        NOW.minusSeconds(60), SAVED);
   }
 
   static <T> T await(Uni<T> uni) {

@@ -11,7 +11,12 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardFieldValues;
+import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardType;
+import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -80,11 +85,24 @@ class DynamoReceiptsTest {
   void bringsBackTheCardOfACardCommand() {
     Card card = new Card(new CardId("k-1"), new BoardId("b-1"),
         new ColumnId("c-1"), 7, Position.first(), "Comprar papel", "",
-        Optional.empty(), Optional.empty(), Optional.empty(), STORED);
+        Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        Optional.empty(), STORED);
     dynamo.reads(receipt(Outcome.CHANGED,
         row(CardItem.class, CardItem.of(WORKSPACE, card, STORED)), VALID));
 
     assertEquals(card, found().result(Card.class));
+  }
+
+  @Test
+  void bringsBackTheTypeOfACardTypeCommand() {
+    CardType type = new CardType(new CardTypeId("t-1"), new BoardId("b-1"),
+        "Pedido", Color.INFO, CardFields.none(), 2,
+        Instant.parse("2026-12-05T12:00:00Z"), STORED);
+    dynamo.reads(receipt(Outcome.CREATED,
+        row(CardTypeItem.class, CardTypeItem.of(WORKSPACE, type, STORED)),
+        VALID));
+
+    assertEquals(type, found().result(CardType.class));
   }
 
   @Test

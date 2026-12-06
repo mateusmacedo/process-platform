@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -111,13 +112,16 @@ class ValueObjectsTest {
   @Test
   void cardTypeHasANameAndAColor() {
     BoardId board = new BoardId("b-1");
+    Authorship by = new Authorship(WORKSPACE,
+        Actor.of(new PersonId("p-ana")), Instant.parse("2026-12-05T12:00:00Z"));
     CardType type = CardType.create(new CardTypeId("t-1"), board, " Pedido ",
-        Color.INFO);
+        Color.INFO, CardFields.none(), by).state();
 
     assertEquals("Pedido", type.name());
     assertEquals(Revision.unsaved(), type.revision());
-    assertEquals("Compra", type.renamed("Compra").name());
-    assertEquals(Color.SUCCESS, type.withColor(Color.SUCCESS).color());
-    assertFails(Code.INVALID_INPUT, () -> type.renamed(" "));
+    assertEquals("Compra", type.rename("Compra", by).state().name());
+    assertEquals(Color.SUCCESS,
+        type.recolor(Color.SUCCESS, by).state().color());
+    assertFails(Code.INVALID_INPUT, () -> type.rename(" ", by));
   }
 }

@@ -5,6 +5,7 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
+import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
@@ -16,12 +17,14 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Segue o contrato da porta: a criação grava o cartão, o quadro e a coluna
  * juntos, com as condições da leitura; a edição confere a revisão; e o
  * movimento grava o cartão, as colunas e os vizinhos juntos, conferindo a
- * revisão de cada um.
+ * revisão de cada um; a troca de tipo grava o cartão e as contagens dos tipos
+ * juntas, conferindo que o tipo novo existe.
  */
 class InMemoryCards implements Cards {
 
@@ -30,6 +33,7 @@ class InMemoryCards implements Cards {
 
   private final InMemoryBoards boards;
   private final InMemoryColumns columns;
+  private final InMemoryCardTypes cardTypes;
   private final FactLog log;
   private final Map<WorkspaceId, Map<CardId, Card>> stored = new LinkedHashMap<>();
   private Runnable interference = () -> {
@@ -38,10 +42,15 @@ class InMemoryCards implements Cards {
   private Runnable moveInterference = () -> {
   };
   private int moves;
+  private Runnable retypeInterference = () -> {
+  };
+  private int retypes;
 
-  InMemoryCards(InMemoryBoards boards, InMemoryColumns columns, FactLog log) {
+  InMemoryCards(InMemoryBoards boards, InMemoryColumns columns,
+      InMemoryCardTypes cardTypes, FactLog log) {
     this.boards = boards;
     this.columns = columns;
+    this.cardTypes = cardTypes;
     this.log = log;
   }
 
@@ -179,6 +188,39 @@ class InMemoryCards implements Cards {
     });
   }
 
+  @Override
+  public Uni<Card> retype(WorkspaceId workspace, Change<Card> change,
+      Optional<CardTypeId> previous, CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      retypes++;
+      retypeInterference.run();
+      Card card = change.state();
+      boolean typeChanged = !previous.equals(card.type());
+      boolean typeGone = typeChanged && card.type().isPresent()
+          && !cardTypes.has(workspace, card.type().get());
+      if (!sameRevision(workspace, card) || typeGone) {
+        throw BoardError.preconditionFailed("O cartão ou o tipo mudaram");
+      }
+      if (typeChanged) {
+        card.type().ifPresent(type -> cardTypes.count(workspace, type, 1));
+        previous.ifPresent(type -> cardTypes.count(workspace, type, -1));
+      }
+      Card saved = revised(card);
+      put(workspace, saved);
+      log.record(change.facts(), context);
+      return saved;
+    });
+  }
+
+  /** Outro pedido que grava logo antes de cada troca de tipo. */
+  void interfereWithRetypes(Runnable change) {
+    retypeInterference = change;
+  }
+
+  int retypes() {
+    return retypes;
+  }
+
   private boolean sameRevision(WorkspaceId workspace, Card card) {
     Card current = of(workspace).get(card.id());
     return current != null && current.revision().equals(card.revision());
@@ -233,6 +275,7 @@ class InMemoryCards implements Cards {
   private static Card revised(Card card) {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
+        card.fields(),
         card.assignee(), card.parent(), card.revision().next());
   }
 

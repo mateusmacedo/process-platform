@@ -1,5 +1,7 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.List;
+
 /**
  * Fatos do cartão (ADR 0037), dos quais sai o histórico dele.
  *
@@ -56,6 +58,44 @@ public sealed interface CardFact extends DomainFact {
     @Override
     public String type() {
       return "card.wip-limit-exceeded.v1";
+    }
+  }
+
+  /** O cartão passou a ser do tipo {@code typeId}, com os valores dele. */
+  record CardTypeChanged(Occurrence occurrence, String typeId)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.type-changed.v1";
+    }
+  }
+
+  /** O cartão voltou ao tipo padrão, sem tipo do catálogo e sem valores. */
+  record CardTypeCleared(Occurrence occurrence) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.type-cleared.v1";
+    }
+  }
+
+  /**
+   * Os campos que ganharam, perderam ou trocaram de valor; como a descrição,
+   * o fato não leva os valores.
+   */
+  record CardFieldsChanged(Occurrence occurrence, List<String> fields)
+      implements
+        CardFact {
+
+    public CardFieldsChanged {
+      fields = List.copyOf(fields);
+    }
+
+    @Override
+    public String type() {
+      return "card.fields-changed.v1";
     }
   }
 }

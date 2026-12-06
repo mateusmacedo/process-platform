@@ -19,7 +19,8 @@ public class FlociProfile implements QuarkusTestProfile {
   static final String TABLE = "playground-local-board";
   private static final String ENDPOINT = "http://localhost:4566";
   private static final String FLOCI_CREDENTIAL = "test";
-  private static final String FAKES = "InMemoryBoards,InMemoryColumns,InMemoryCards,InMemoryReceipts";
+  private static final String FAKES = "InMemoryBoards,InMemoryColumns,"
+      + "InMemoryCardTypes,InMemoryCards,InMemoryReceipts";
 
   @Override
   public Map<String, String> getConfigOverrides() {

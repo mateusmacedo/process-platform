@@ -223,7 +223,7 @@ class DynamoBoardsTest {
 
   @Test
   void keepsACancellationForAnotherReason() {
-    TransactionCanceledException busy = canceled(NONE, "TransactionConflict");
+    TransactionCanceledException busy = canceled(NONE, "ThrottlingError");
     dynamo.refusesWrites(busy);
 
     TransactionCanceledException kept = assertThrows(

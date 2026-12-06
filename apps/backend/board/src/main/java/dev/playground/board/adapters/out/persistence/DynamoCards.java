@@ -3,10 +3,12 @@ package dev.playground.board.adapters.out.persistence;
 import dev.playground.board.config.BoardConfig;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
 import dev.playground.board.core.domain.model.CardSearch;
+import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
@@ -18,6 +20,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
@@ -59,6 +62,8 @@ public class DynamoCards implements Cards {
       + " leitura. Recarregue e tente de novo.";
   private static final String BOARD_CHANGED = "O quadro ou a coluna mudaram"
       + " desde a leitura.";
+  private static final String TYPE_CHANGED = "O cartão ou o tipo mudaram"
+      + " desde a última leitura. Recarregue e tente de novo.";
   private static final String MOVE_CHANGED = "O cartão, as colunas ou os"
       + " vizinhos mudaram desde a leitura.";
   private static final TableSchema<CardItem> CARD_SCHEMA = TableSchema
@@ -257,6 +262,62 @@ public class DynamoCards implements Cards {
     });
   }
 
+  @Override
+  public Uni<Card> retype(WorkspaceId workspace, Change<Card> change,
+      Optional<CardTypeId> previous, CommandContext context) {
+    Card card = change.state();
+    Revision stored = card.revision().next();
+    Map<String, AttributeValue> image = CARD_SCHEMA
+        .itemToMap(CardItem.of(workspace, card, stored), true);
+    List<TransactWriteItem> actions = new ArrayList<>();
+    actions.add(BoardTable.put(table, image,
+        BoardTable.revisionIs(card.revision().value())));
+    if (!previous.equals(card.type())) {
+      card.type().ifPresent(
+          type -> actions.add(usage(workspace, card.board(), type, 1)));
+      previous.ifPresent(
+          type -> actions.add(usage(workspace, card.board(), type, -1)));
+    }
+    int written = actions.size();
+    return records
+        .commit(actions,
+            new CommandRecords.Written(workspace, context, change.facts(),
+                stored, Outcome.CHANGED, image),
+            canceled -> retypeRefusal(canceled, written))
+        .map(winner -> winner == null
+            ? revised(card, stored)
+            : winner.result(Card.class));
+  }
+
+  /**
+   * Soma {@code delta} à contagem de cartões do tipo, sem trocar a revisão
+   * dele; o tipo precisa existir, para a soma não criar um item solto.
+   */
+  private TransactWriteItem usage(WorkspaceId workspace,
+      BoardId board, CardTypeId type,
+      int delta) {
+    return TransactWriteItem.builder().update(Update.builder()
+        .tableName(table)
+        .key(BoardTable.keyOf(BoardTable.board(workspace, board),
+            BoardTable.cardType(type)))
+        .updateExpression("ADD #usage :delta")
+        .conditionExpression("attribute_exists(pk)")
+        .expressionAttributeNames(Map.of("#usage", "usage"))
+        .expressionAttributeValues(
+            Map.of(":delta", AttributeValue.fromN(Integer.toString(delta))))
+        .build()).build();
+  }
+
+  private static Throwable retypeRefusal(
+      TransactionCanceledException canceled, int written) {
+    for (int action = 0; action < written; action++) {
+      if (BoardTable.refusedAt(canceled, action)) {
+        return BoardError.preconditionFailed(TYPE_CHANGED);
+      }
+    }
+    return canceled;
+  }
+
   private static Throwable movementRefusal(
       TransactionCanceledException canceled, int moved) {
     for (int action = 0; action < moved; action++) {
@@ -295,6 +356,7 @@ public class DynamoCards implements Cards {
   private static Card revised(Card card, Revision stored) {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
+        card.fields(),
         card.assignee(), card.parent(), stored);
   }
 }

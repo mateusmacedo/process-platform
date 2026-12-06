@@ -3,6 +3,7 @@ package dev.playground.board.adapters.out.persistence;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Position;
@@ -21,7 +22,8 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
 /**
  * NOTE: uma tabela só, com toda chave começando pelo workspace (ADR 0033). O
  * quadro fica em {@code WS#<ws>#BOARD#<id>} / {@code BOARD}, na partição que
- * também guarda as colunas ({@code COLUMN#<id>}) e os tipos de cartão. O nome reservado fica em
+ * também guarda as colunas ({@code COLUMN#<id>}) e os tipos de cartão
+ * ({@code TYPE#<id>}). O nome reservado fica em
  * {@code WS#<ws>#BOARDNAME#<nome comparável>} / {@code NAME}, gravado na mesma
  * transação que o quadro, para dois quadros nunca terem o mesmo nome. O índice
  * {@code gsi2} lista os quadros do workspace, sob {@code WS#<ws>#BOARDS} e
@@ -42,6 +44,7 @@ final class BoardTable {
   static final String NAME = "NAME";
   static final String NAME_PREFIX = "NAME#";
   static final String COLUMN_PREFIX = "COLUMN#";
+  static final String TYPE_PREFIX = "TYPE#";
   static final String CARD = "CARD";
   static final String RECEIPT = "RECEIPT";
   static final String EVENT = "EVENT";
@@ -49,6 +52,7 @@ final class BoardTable {
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
   private static final String CONDITION_FAILED = "ConditionalCheckFailed";
+  private static final String TRANSACTION_CONFLICT = "TransactionConflict";
 
   private BoardTable() {
   }
@@ -63,6 +67,10 @@ final class BoardTable {
 
   static String column(ColumnId id) {
     return COLUMN_PREFIX + id.value();
+  }
+
+  static String cardType(CardTypeId id) {
+    return TYPE_PREFIX + id.value();
   }
 
   static String card(WorkspaceId workspace, CardId id) {
@@ -179,5 +187,19 @@ final class BoardTable {
     List<CancellationReason> reasons = canceled.cancellationReasons();
     return index < reasons.size()
         && CONDITION_FAILED.equals(reasons.get(index).code());
+  }
+
+  /**
+   * Se outra transação em curso disputou algum item desta: o DynamoDB da AWS
+   * cancela com {@code TransactionConflict} quando a outra ainda não
+   * terminou, sem ter conferido a condição.
+   */
+  static boolean disputed(TransactionCanceledException canceled) {
+    for (CancellationReason reason : canceled.cancellationReasons()) {
+      if (TRANSACTION_CONFLICT.equals(reason.code())) {
+        return true;
+      }
+    }
+    return false;
   }
 }

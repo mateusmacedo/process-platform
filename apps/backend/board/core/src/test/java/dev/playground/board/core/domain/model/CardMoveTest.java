@@ -32,7 +32,8 @@ class CardMoveTest {
 
   private static Card card() {
     return new Card(new CardId("card-1"), BOARD, TODO, 1, Position.first(),
-        "Comprar", "", Optional.empty(), Optional.empty(), Optional.empty(),
+        "Comprar", "", Optional.empty(), CardFieldValues.none(),
+        Optional.empty(), Optional.empty(),
         SAVED);
   }
 
@@ -141,7 +142,8 @@ class CardMoveTest {
   void carriesTheShiftedNeighbors() {
     Column todo = column(TODO, Optional.empty(), false, 1);
     Card neighbor = new Card(new CardId("card-2"), BOARD, DOING, 2,
-        Position.first(), "Pagar", "", Optional.empty(), Optional.empty(),
+        Position.first(), "Pagar", "", Optional.empty(), CardFieldValues.none(),
+        Optional.empty(),
         Optional.empty(), SAVED);
     Card shifted = neighbor
         .shiftedTo(Position.after(Position.first()).orElseThrow());

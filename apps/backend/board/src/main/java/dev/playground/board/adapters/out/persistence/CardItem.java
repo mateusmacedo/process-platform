@@ -2,6 +2,7 @@ package dev.playground.board.adapters.out.persistence;
 
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -18,8 +19,9 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
 
 /**
  * NOTE: o cartão tem a partição dele e entra no índice {@code gsi1} pela
- * coluna, em ordem de posição. A descrição vazia, o tipo, o responsável e o
- * pai ausentes ficam fora do item.
+ * coluna, em ordem de posição. A descrição vazia, o tipo, os valores dos
+ * campos, o responsável e o pai ausentes ficam fora do item; os valores vão em
+ * texto JSON ({@link FieldsJson}).
  */
 @DynamoDbBean
 public class CardItem {
@@ -36,6 +38,7 @@ public class CardItem {
   private String title;
   private String description;
   private String typeId;
+  private String fields;
   private String assigneeId;
   private String parentId;
   private Long revision;
@@ -56,6 +59,9 @@ public class CardItem {
         ? null
         : card.description();
     item.typeId = card.type().map(CardTypeId::value).orElse(null);
+    item.fields = card.fields().isEmpty()
+        ? null
+        : FieldsJson.write(card.fields().values());
     item.assigneeId = card.assignee().map(PersonId::value).orElse(null);
     item.parentId = card.parent().map(CardId::value).orElse(null);
     item.revision = stored.value();
@@ -66,6 +72,9 @@ public class CardItem {
     return new Card(new CardId(cardId), new BoardId(boardId),
         new ColumnId(columnId), number, new Position(position), title,
         description, Optional.ofNullable(typeId).map(CardTypeId::new),
+        fields == null
+            ? CardFieldValues.none()
+            : new CardFieldValues(FieldsJson.read(fields)),
         Optional.ofNullable(assigneeId).map(PersonId::new),
         Optional.ofNullable(parentId).map(CardId::new),
         new Revision(revision));
@@ -169,6 +178,14 @@ public class CardItem {
 
   public void setTypeId(String typeId) {
     this.typeId = typeId;
+  }
+
+  public String getFields() {
+    return fields;
+  }
+
+  public void setFields(String fields) {
+    this.fields = fields;
   }
 
   public String getAssigneeId() {

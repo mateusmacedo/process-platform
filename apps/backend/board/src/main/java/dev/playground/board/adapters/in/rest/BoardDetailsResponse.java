@@ -6,12 +6,13 @@ import dev.playground.board.core.domain.model.ColumnId;
 import java.util.List;
 
 /**
- * O quadro como a leitura dele devolve: os campos de {@link BoardResponse} e
- * as colunas, na ordem da tela.
+ * O quadro como a leitura dele devolve: os campos de {@link BoardResponse},
+ * as colunas, na ordem da tela, e os tipos de cartão, na ordem em que foram
+ * criados.
  */
 public record BoardDetailsResponse(String id, String name, String codePrefix,
     List<String> rules, String doneColumnId, long cardCount, long revision,
-    List<ColumnResponse> columns) {
+    List<ColumnResponse> columns, List<CardTypeResponse> cardTypes) {
 
   static BoardDetailsResponse of(ViewBoard.View view) {
     Board board = view.board();
@@ -19,6 +20,8 @@ public record BoardDetailsResponse(String id, String name, String codePrefix,
         board.codePrefix().value(), BoardRuleNames.of(board.rules()),
         board.doneColumn().map(ColumnId::value).orElse(null),
         board.cardCount(), board.revision().value(),
-        view.columns().ordered().stream().map(ColumnResponse::of).toList());
+        view.columns().ordered().stream().map(ColumnResponse::of).toList(),
+        view.cardTypes().ordered().stream().map(CardTypeResponse::of)
+            .toList());
   }
 }

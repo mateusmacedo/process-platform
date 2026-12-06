@@ -5,6 +5,7 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
+import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -35,14 +37,20 @@ public class InMemoryCards implements Cards {
 
   private final InMemoryBoards boards;
   private final InMemoryColumns columns;
+  private final InMemoryCardTypes cardTypes;
   private final Map<String, Card> stored = new ConcurrentHashMap<>();
   private final InMemoryReceipts receipts;
 
   InMemoryCards(InMemoryBoards boards, InMemoryColumns columns,
-      InMemoryReceipts receipts) {
+      InMemoryCardTypes cardTypes, InMemoryReceipts receipts) {
     this.boards = boards;
     this.columns = columns;
+    this.cardTypes = cardTypes;
     this.receipts = receipts;
+  }
+
+  public Card get(WorkspaceId workspace, CardId id) {
+    return stored.get(key(workspace, id));
   }
 
   public void clear() {
@@ -93,6 +101,29 @@ public class InMemoryCards implements Cards {
       Card current = stored.get(key(workspace, card.id()));
       if (current == null || !current.revision().equals(card.revision())) {
         throw BoardError.preconditionFailed("O cartão mudou desde a leitura");
+      }
+      Card saved = revised(card);
+      put(workspace, saved);
+      receipts.record(workspace, context, Outcome.CHANGED, saved,
+          change.facts());
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Card> retype(WorkspaceId workspace, Change<Card> change,
+      Optional<CardTypeId> previous, CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      Card card = change.state();
+      Card current = stored.get(key(workspace, card.id()));
+      if (current == null || !current.revision().equals(card.revision())) {
+        throw BoardError.preconditionFailed("O cartão mudou desde a leitura");
+      }
+      if (!previous.equals(card.type())) {
+        card.type().ifPresent(
+            type -> cardTypes.count(workspace, card.board(), type, 1));
+        previous.ifPresent(
+            type -> cardTypes.count(workspace, card.board(), type, -1));
       }
       Card saved = revised(card);
       put(workspace, saved);
@@ -221,6 +252,7 @@ public class InMemoryCards implements Cards {
   private static Card revised(Card card) {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
+        card.fields(),
         card.assignee(), card.parent(), card.revision().next());
   }
 
