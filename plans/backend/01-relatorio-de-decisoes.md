@@ -264,6 +264,120 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: o pedido manda rodar o `flociTest` quando a persistência muda de forma relevante; a rule `services-java` põe o teste de integração com o Floci num arquivo próprio com a tag `floci`.
 
+### 01.17: Onde moram os dados do anexo
+
+- **Opções**: 1) item `ATTACHMENT#<attachmentId>` na partição do cartão, com a contagem no item do cartão: ganha o desenho do 01.3 (README do `board`, "Dados"), o item do cartão pequeno e a busca direta pelo id; perde uma rota a mais para listar. 2) lista em texto JSON dentro do item do cartão, como o checklist: ganha a leitura do cartão já com os anexos e o `CardPolicy` sem adaptador novo; perde o desenho aprovado e soma até cerca de 150 KB ao item de 400 KB (50 links de 2.000 caracteres). 3) agregado próprio, como o comentário: perde porque o ADR 0037 põe `AttachmentAdded` e `AttachmentRemoved` no agregado Cartão, com histórico.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o 01.3 já fixava o item `ATTACHMENT` na partição do cartão; o catálogo do ADR 0037 e o ADR 0036 ("o envio entra no histórico do cartão") pedem fato de cartão, e o item separado mantém o cartão longe do teto de 400 KB do DynamoDB.
+
+### 01.17: A contagem de anexos e a revisão do cartão
+
+- **Opções**: 1) o cartão guarda `attachments`, e anexar ou tirar grava o cartão inteiro com a condição da revisão e a revisão seguinte, junto do item: ganha a contagem na face do cartão (o painel mostra o clipe com o número em `kanban-card-meta.tsx`), o teto conferido na transação e o `aggregateVersion` do fato igual à revisão nova do cartão; perde a disputa com as outras escritas do cartão (nova tentativa). 2) `ADD` na contagem sem mudar a revisão, como o `cardCount` do quadro: perde porque a gravação do cartão escreve o item inteiro (`DynamoCards.save`) e apagaria uma soma feita no meio. 3) sem contagem: perde a face do cartão (uma consulta por cartão na lista) e o teto atômico.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o anexo é parte do agregado Cartão (ADR 0037), e a revisão é o que o envelope da outbox usa para ordenar os fatos (ADR 0032); a transação continua sendo de um agregado (cartão e o item dele), sem exceção nova no ADR 0037.
+
+### 01.17: Teto de anexos por cartão
+
+- **Opções**: 1) 50 anexos, `409 conflict` no seguinte: ganha a lista numa página só, o mesmo teto das etiquetas do quadro e um limite ao bucket por cartão (25 MB); perde a liberdade do painel, que não tinha teto. 2) sem teto: perde a lista sem página e o limite de abuso. 3) 100, como o checklist: dobra a lista e o volume por cartão sem uso que o peça.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: 50 × cerca de 600 bytes por item cabe com folga numa página de 1 MB da consulta; subir o teto depois é aditivo, baixar quebraria cartões que já passaram dele.
+
+### 01.17: Link como anexo
+
+- **Opções**: 1) o anexo é um arquivo ou um link `http` ou `https`, como no painel (`isWebLink` em `attachments.ts`, `attachment-link-form.tsx`): ganha a paridade, que a retirada do 01.28 exige; perde um caso de uso e uma rota a mais. 2) só arquivos: perde uma função que o quadro tem hoje, o que o ADR 0036 recusou ao descartar "deixar os anexos fora".
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o inventário do 01.2 leva `attachments.ts` inteiro ao backend; o serviço nunca busca o endereço do link, então não há SSRF, e o esquema `http` ou `https` barra `javascript:` na tela.
+
+### 01.17: Formato do envio do arquivo
+
+- **Opções**: 1) JSON com `name`, `mediaType` e `content` em base64: ganha o mesmo caminho das outras rotas (o `BodyCapture`, o hash da `Idempotency-Key` sobre o corpo inteiro, o Jackson e o repasse JSON do BFF) e o que o painel já produz (URL `data:` em base64); perde cerca de 33% de tamanho (683 KB no teto, bem abaixo dos 5 MiB do repasse). 2) corpo binário com o nome no endereço ou num cabeçalho: ganha o tamanho; perde o nome fora do hash da chave (`IncomingRequest` cobre método, caminho sem consulta e corpo), e o mesmo arquivo com outro nome repetiria a resposta do primeiro. 3) `multipart/form-data`: perde porque o limite (boundary) muda a cada tentativa do navegador, e a repetição legítima viraria `409 idempotency_key_reused`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0032 confere a repetição pelo hash do corpo; o teto de 500 KB do ADR 0036 cabe no JSON, e a Lambda do `board` recebe texto, sem a conversão de corpo binário do API Gateway.
+
+### 01.17: Rotas dos anexos
+
+- **Opções**: 1) `GET` e `POST {ws}/cards/{cardId}/attachments` (lista e arquivo), `POST .../attachments/links`, `DELETE .../attachments/{attachmentId}` e `GET .../attachments/{attachmentId}/content`: ganha a rota do arquivo como o plano previa (tabela do Escopo, com o `413`), uma intenção por rota e o download como recurso próprio, que a tela usa num link; perde a simetria entre arquivo e link. 2) `.../attachments/files` e `.../attachments/links`: ganha a simetria; perde a rota prevista no plano. 3) uma rota com corpo de arquivo ou link: perde porque volta a ser um saco de campos (ADR 0037).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0037 pede rota com o nome da intenção; anexar responde `201` com o anexo, como o comentário, e tirar responde `204`; o `If-Match` é opcional, como nos comandos de política.
+
+### 01.17: Como o arquivo sai no download
+
+- **Opções**: 1) sempre `application/octet-stream`, com `Content-Disposition: attachment` e o nome (RFC 6266 e 8187), `X-Content-Type-Options: nosniff` e `Cache-Control: no-store`: ganha que nenhum arquivo enviado abre na origem do painel (HTML ou SVG viraria XSS armazenado), que nenhum cache guarda o que a permissão deixou de autorizar e que a Lambda devolve os bytes em base64; perde a pré-visualização direta na tela. 2) o tipo declarado, com `attachment`: perde porque o `LambdaHttpHandler` do Quarkus 3.40.1.2 manda como texto UTF-8 todo tipo `text/*`, `json`, `xml` e `yaml` (conferido no bytecode, método `isText`), o que corromperia um `.txt` ou `.csv` em Latin-1 e um SVG. 3) JSON com o base64: perde o download nativo do navegador.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: segurança (rule `security`, ADR 0036: permissão a cada leitura) e a medida do comportamento da Lambda; o tipo declarado continua no anexo (`mediaType`) para a tela mostrar. O Quarkus normaliza `private, no-store` para `no-store`, que já impede guardar a resposta.
+
+### 01.17: Consistência entre o objeto no S3 e o item no DynamoDB
+
+- **Opções**: 1) objeto antes e item depois, com o objeto apagado quando a transação falha ou quando outro pedido com a mesma chave respondeu antes; ao tirar, item antes e objeto depois: ganha que todo item aponta para um objeto que existe e que o caso raro (queda entre as gravações, S3 fora do ar ao apagar) só deixa um objeto que nenhuma leitura alcança; perde a limpeza automática desse objeto. 2) item `pending` antes, objeto, item `ready` depois: perde porque o histórico e a outbox nasceriam antes do arquivo, as leituras teriam de filtrar o pendente e sobraria item a limpar. 3) objeto num prefixo `pending/` com expiração por ciclo de vida e cópia depois: perde porque a cópia ou a troca de etiqueta que falha apagaria o arquivo de um anexo gravado.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o S3 não entra na `TransactWriteItems` (ADR 0032); a regra é "o item nunca aponta para o que não existe", e a sobra é custo, registrado no log (`attachment_file_not_discarded`) e coberto pelo gatilho do ADR 0036 (varredura ou remoção pelo consumidor do stream do 01.18b). Antes do envio, o caso de uso confere permissão, cartão, revisão e teto, para não gravar arquivo que a transação recusaria.
+
+### 01.17: Chave do objeto no bucket
+
+- **Opções**: 1) `<workspaceId>/<cardId>/<attachmentId>`, derivada dos ids pelo adaptador, sem guardar no item: ganha a chave começando pelo workspace, como toda chave do serviço (ADR 0033), e nenhuma informação duplicada; perde a troca do esquema de chave sem migração. 2) chave guardada no item: ganha a troca do esquema; perde um campo de armazenamento no domínio ou no item que só repete os ids.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a porta `AttachmentFiles` endereça o arquivo pelo anexo, e só o adaptador conhece o bucket; o ADR 0036 e o README do `board` foram atualizados ("a chave sai dos ids").
+
+### 01.17: Onde mora o adaptador do S3
+
+- **Opções**: 1) `adapters/out/persistence`, ao lado dos adaptadores do DynamoDB: ganha a lista de pacotes da rule `services-java` sem pasta nova (o S3 é persistência de dado); perde a separação visual entre tabela e arquivo. 2) pacote novo `adapters/out/storage`: perde porque a rule manda levar ao mantenedor pasta fora da lista.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `services-java` ("Não crie pasta fora desta lista"); a linha do pacote passou a dizer "adaptadores das portas de dados (DynamoDB e S3)".
+
+### 01.17: Cliente do S3
+
+- **Opções**: 1) `io.quarkiverse.amazonservices:quarkus-amazon-s3` 3.22.1, do BOM `quarkus-amazon-services-bom` 3.40.1.2 que o build já importa, com o `S3AsyncClient` e o cliente netty: ganha a mesma família, configuração e cliente do DynamoDB (`quarkus.s3.*`, prazos, `devservices` desligado) e nenhuma versão nova a manter; perde cerca de 9 artefatos a mais no lock (o SDK `s3` 2.54.13, `arns`, os protocolos XML e Query). 2) o `software.amazon.awssdk:s3` direto, montado à mão: perde a configuração e o bean do Quarkus. 3) o cliente síncrono: perde o modelo reativo (rule `services-java`, ADR 0022).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a dependência está no BOM conferido no cache do Gradle (`quarkus-amazon-services-bom-3.40.1.2.pom`, linha do `quarkus-amazon-s3` 3.22.1); as chaves de configuração foram conferidas no `quarkus-config-model.json` do jar (`path-style-access`, `api-call-timeout`, `devservices.enabled`); o Floci 2.6.0 aceitou o envio com as somas de verificação novas do SDK.
+
+### 01.17: Endereço do bucket por caminho
+
+- **Opções**: 1) `quarkus.s3.path-style-access` pela variável `BOARD_S3_PATH_STYLE`, ligada só no stage `local` do `serverless.yml` e no perfil do teste no Floci: ganha o endereço que o emulador entende sem DNS curinga e o padrão da AWS (bucket no nome do host) fora dele; perde uma variável. 2) sempre por caminho: perde o padrão que a AWS recomenda. 3) sempre no nome do host: perde o Floci, que precisaria resolver `<bucket>.localhost`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o env `platform` do Terraform já usa `s3_use_path_style` contra o Floci, e o `data` passou a usar também; a escolha é configuração, sem código.
+
+### 01.17: Proteções do bucket (módulo `s3-bucket`)
+
+- **Opções**: 1) bucket com acesso público bloqueado, `BucketOwnerEnforced`, SSE-S3, versionamento (30 dias para a versão antiga), política que só aceita HTTPS e registro de acesso num bucket `-logs` com as mesmas proteções e 90 dias: ganha a nota A de segurança do Sonar (o `terraform:S6258` é vulnerabilidade para bucket sem registro, conferido com `show_rule`) e o mesmo desenho dos buckets de log do módulo `alb` (ADR 0014), já aceito pelo Floci; perde um bucket a mais. 2) só o bucket com bloqueio e cifragem: perde a nota A (S6258) e a recuperação do objeto apagado. 3) registrar no bucket de registro do `alb` (L1): perde porque a política dele só aceita o bucket do ALB, e mudá-la faria L1 conhecer um recurso de L2.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0015 (notas A, sem aceitar achado), ADR 0014 e ADR 0009 (dependência só para camadas de número menor); a busca no Sonar não mostra achado de segurança aberto no módulo `alb` com o mesmo desenho; o `apply` e o AWS CLI conferiram as configurações no Floci.
+
+### 01.17: Proteção contra exclusão do bucket
+
+- **Opções**: 1) `force_destroy` desligado por padrão, com o S3 recusando apagar bucket com objetos, e ligado só no Floci: ganha o mesmo critério do módulo `dynamodb-table` (proteção da própria API, desligável por variável) e o `destroy` do ambiente descartável; perde o bloqueio no próprio plano do Terraform. 2) `prevent_destroy` literal: perde o `infra-local-data:destroy`, porque o `lifecycle` não aceita variável. 3) nenhuma proteção: perde o dado que sobrevive ao código (ADR 0004).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `WHY` e o `NOTE` do `modules/dynamodb-table/main.tf` já registram que o `prevent_destroy` não serve ao ambiente descartável; o ADR 0036 dizia `prevent_destroy` e foi atualizado. A rule `security` e o guia de ordem de implantação ainda dizem `prevent_destroy` em geral, como já acontecia com as tabelas (reportado como achado, sem mudar aqui).
+
+### 01.17: Quem tira o anexo
+
+- **Opções**: 1) qualquer pessoa com `boards:update`, como no painel e nos outros comandos do cartão: ganha a paridade e o mesmo critério do checklist e das etiquetas; perde a proteção do anexo de uma pessoa contra outra. 2) só quem anexou, como o comentário: perde a paridade, sem um texto de autoria a proteger.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o comentário ficou restrito porque é a palavra de alguém (01.16); o anexo é material do cartão. O anexo guarda o autor (`addedBy`), e restringir depois continua possível.
+
+### 01.17: Limites do nome, do tipo e do link
+
+- **Opções**: 1) teto de 512.000 bytes (500 × 1024, o `MAX_ATTACHMENT_BYTES` do painel) depois de decodificar, com `413 attachment_too_large`; nome até 255 caracteres, sem caractere de controle; tipo de mídia `type/subtype` da RFC 6838, sem parâmetros, ou `application/octet-stream` sem tipo; link até 2.000 caracteres, `http` ou `https` com host: ganha o teto igual ao do painel, o nome seguro para o `Content-Disposition` e o tipo que a tela pode mostrar; perde o arquivo de nome com quebra de linha. 2) 500.000 bytes: perde a paridade com o painel. 3) aceitar qualquer tipo declarado: perde a garantia de um valor que não injeta nada no cabeçalho de quem o usar.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0036 fixa 500 KB, e o painel mede em 500 × 1024; o `413` é o código do plano (tabela do Escopo); o nome tem o teto comum de nome de arquivo dos sistemas de arquivos.
+
+### 01.17: Fatos e histórico dos anexos
+
+- **Opções**: 1) `card.attachment-added.v1` e `card.attachment-removed.v1`, com o id e o nome do anexo, na outbox e no histórico do cartão: ganha o texto do histórico do painel ("Anexo X adicionado.", `activity-text.ts`) e o catálogo do ADR 0037; perde o tipo e o tamanho no fato. 2) fato com o anexo inteiro: perde porque o fato leva o que o histórico precisa, como a descrição, que não leva o texto.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `CommandRecords` grava histórico para todo fato de cartão, pelo id do agregado do fato, que é o cartão; o `aggregateVersion` é a revisão nova do cartão.
+
+### 01.17: Permissões da role no bucket
+
+- **Opções**: 1) `s3:PutObject`, `s3:GetObject` e `s3:DeleteObject` só em `${ssm:.../board/attachments-bucket/arn}/*`: ganha o privilégio mínimo da rule `security`, com o ARN do SSM; perde o `404` do S3 para objeto ausente (sem `s3:ListBucket`, a AWS responde `403`), que só aconteceria com um item sem objeto e vira `500` com log. 2) somar `s3:ListBucket` no bucket: perde privilégio mínimo sem uso.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o serviço nunca lista o bucket; o versionamento não pede permissão a mais para apagar (o `DeleteObject` cria o marcador de exclusão).
+
+### 01.17: Teste contra o Floci
+
+- **Opções**: 1) arquivo novo com a tag `floci` (`FlociAttachmentsTest`), que anexa pelo HTTP um arquivo de 300 KB, confere o objeto no bucket do Floci, baixa os mesmos bytes, anexa um link, tira o anexo e confere que o objeto saiu, limpando as versões do bucket ao fim: ganha a prova do "pronto quando" do passo e das chamadas que o cliente simulado não confere (endereço por caminho, somas de verificação, versionamento); perde mais um arquivo no `flociTest`. 2) só o teste com o cliente simulado: perde essa prova.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o passo pede o teste de integração que grava e lê no S3 do Floci; a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`, e o perfil `FlociProfile` passou a apontar o S3 para o Floci, com o bucket do contrato.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
