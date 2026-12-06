@@ -1152,6 +1152,84 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: rule `process-enforcement` ("ADR descreve a decisão em vigor e o estado atual"); ADR 0030 (destino por serviço); rule `services-bff` (o BFF não confere permissão nem WIP, o que segue igual).
 
+### 01.26: Divisão do passo em duas partes
+
+- **Opções**: 1) o passo inteiro numa execução: ganha uma entrega só; perde porque não cabe (a tela do quadro tem cerca de 15 mil linhas fora do `model`, 49 arquivos de teste de tela a migrar e 72 operações no contrato). 2) parte 1 com a camada abaixo da tela (o cliente das rotas de quadro, coluna e cartão com movimento, as mensagens dos `code`, a leitura paginada e os comandos por intenção na porta, testados com o serviço simulado na porta) e parte 2 com as demais capacidades e a troca da tela: ganha a fronteira natural da porta, sem quebrar a tela, o modo do navegador nem o e2e; perde porque a tela segue gravando o documento até a parte 2. 3) parte 1 com o cliente e a tela do núcleo, parte 2 com as demais capacidades: ganha a tela usável antes; perde porque a tela usa o `BoardCommands` inteiro, e trocar só parte dos comandos deixaria os outros gravando o documento que o BFF já não serve (`404` desde o 01.25) ou sem gravar, em silêncio.
+- **Escolhida**: 2 (recomendada).
+- **Por quê**: o pedido autoriza dividir por uma fronteira natural; a porta é a fronteira que o inventário já desenha (`board-store.ts` e `workspace-store.ts`, "ganham o adaptador por comandos"); a rule `frontend-delivery` exige a tela na mesma entrega (a 01), e a parte 2 a entrega dentro dela.
+
+### 01.26: Forma da porta por comandos
+
+- **Opções**: 1) acrescentar `BoardCommandStore` e `WorkspaceCommandStore` nos mesmos arquivos das portas, ao lado das formas de documento, que saem na 01.28: ganha não tocar a tela, os adaptadores do navegador nem os testes na parte 1; perde dois formatos por um tempo. 2) trocar `BoardStore` e `WorkspaceStore` por uma união documento ou comandos: perde porque obriga a tela e o `useBoardStorage` a estreitar o tipo já agora. 3) manter a porta igual e traduzir a diferença entre dois quadros em comandos no `save(board)`: perde porque as regras continuariam rodando no navegador (critério de aceite "nenhuma regra de quadro roda mais no navegador"), a intenção seria adivinhada pelo estado e a reação `parentFollowsChildren` sairia duas vezes (no navegador e no `board-consumer`).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: inventário do plano (as portas ficam e ganham o adaptador; os adaptadores de documento e do navegador saem na 01.28); ADR 0037 (um comando por intenção).
+
+### 01.26: Cliente das rotas: onde e com que forma
+
+- **Opções**: 1) `src/shared/api/board-api.ts` (quadro, colunas e políticas) e `card-api.ts` (cartões), com `board-routes.ts` comum, um método por intenção sobre o `HttpClient` do painel, e `PATCH` e `Idempotency-Key` acrescentados ao `HttpClient`: ganha o padrão do `access-api.ts`, arquivos abaixo de ~300 linhas e o lugar dos extras da parte 2 (`card-api.ts`); perde nada relevante. 2) um `send(command)` genérico com tabela de rotas: perde o tipo da resposta por comando e a leitura. 3) cliente gerado do OpenAPI (`openapi-fetch` ou semelhante): perde porque é dependência nova sem necessidade (rule `reuse-before-build`) e não traz a tradução de erro nem a sessão expirada que o cliente do painel já tem.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `AGENTS.md` do painel (`fetch` só em `src/shared/api`, erro como valor `ApiResult`); `http-client.ts` já trata tempo limite, corpo de erro, `ETag` no formato `"<inteiro>"` e `If-Match`; rule `file-size-limits`.
+
+### 01.26: Prazo do cliente acima dos 10 s do BFF
+
+- **Opções**: 1) `PANEL_API_TIMEOUT_MS` de 15 s para toda a `/panel-api`: ganha mostrar o `502 board_unavailable` do BFF, com o `code`, em vez do tempo esgotado do próprio painel; perde 5 s a mais de espera antes de desistir. 2) 15 s só no cliente do `board`: perde porque o mesmo BFF responde as definições de processo com o mesmo prazo de 10 s. 3) 30 s: perde porque segura a tela tempo demais sem ganho, já que o BFF desiste em 10 s.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Registro do 01.25 ("o BFF espera até 10 s pelo `board`, e o cliente do painel hoje desiste em 10 s"); ADR 0023 (prazo por destino); teste novo em `panel-api.spec.ts` confere que aos 10 s a chamada ainda espera.
+
+### 01.26: Texto dos erros pelo code
+
+- **Opções**: 1) tabela do painel por `code` (`board-errors.ts`) com os 19 `code` do `board` e do BFF, os campos de `fields` juntados ao texto do `invalid_input` e do `invalid_card_fields`, o `401` como sessão expirada e, para `code` desconhecido, a mensagem padrão do painel pelo tipo de falha: ganha texto PT-BR estável e testado; perde manter a tabela quando o serviço ganhar um `code`. 2) mostrar a `message` do serviço, como o `accessErrorMessage` faz: perde porque o Escopo pede "erro com a mensagem do `code`" e o texto do serviço é de diagnóstico, sem compromisso de tela.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Escopo do plano (seção Painel); `BoardError.Code` e `ErrorMapper.java` do `board` (lista dos `code`); Registro do 01.25 (códigos do BFF); `problem.ts` passou a ler os `fields` do corpo comum.
+
+### 01.26: Ocupação no 409 column_wip_limit
+
+- **Opções**: 1) no `409`, reler o quadro e montar "Em andamento está com 3 de 3 cartões. Seu cartão continua em A fazer." com o `cardCount` e o `wip.limit` da coluna de destino lidos agora e a coluna de origem do cartão na tela; sem a releitura, o texto do `code`: ganha número atual sem mudar o backend; perde uma leitura a mais no caminho da recusa. 2) usar a contagem que a tela já tem: perde porque pode estar velha (outra pessoa moveu). 3) mudar o `board` para mandar os detalhes no corpo do erro: perde porque mexe no contrato, no `rest-errors` e no BFF fora deste passo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o corpo HTTP não leva os `details()` do `BoardError` (o `ErrorMapper` só escreve `code`, `message` e `fields`, conferido no código); fica como achado para o contrato. Texto do Escopo e da proposta (seção 6).
+
+### 01.26: Fila de intenções e efeito na hora
+
+- **Opções**: 1) uma intenção de cada vez, na ordem pedida, com o efeito provável na tela (mover, reordenar, renomear, editar o texto e as políticas da coluna e do quadro), desfeito se o serviço recusar; criar e remover esperam a resposta: ganha ordem garantida (criar e depois mover o mesmo cartão), revisões coerentes e arrastar sem espera; perde a soma das latências numa sequência longa de ações. 2) enviar em paralelo: perde a ordem e cria `412` entre comandos do mesmo recurso. 3) esperar o serviço em tudo: perde o arrastar fluido.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `serial-writer` do painel já envia um por vez; ADR 0037 (uma intenção, um comando); é o serviço quem dá o id e confere permissão e WIP (rule `security`).
+
+### 01.26: Chave da intenção e nova tentativa
+
+- **Opções**: 1) a chave (`crypto.randomUUID()`) nasce quando a intenção entra na fila; a falha passageira (rede, tempo esgotado, 5xx, inclusive o `502 board_unavailable`) para a fila no status `failed`, e `retry()` reenvia a mesma chave; a recusa (4xx) descarta a intenção e devolve o texto; nos comandos da lista de quadros, a tela pode mandar a chave dela para repetir a mesma ação: ganha a idempotência do ADR 0037 e a decisão com a pessoa; perde a fila parada até a pessoa pedir. 2) repetir sozinho com espera crescente: perde porque a pessoa não vê o problema, e o painel já tem "Tentar de novo" na gravação. 3) chave nova a cada tentativa: perde a idempotência (a repetição criaria outro cartão).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: pedido do passo ("repetida nas tentativas da mesma ação"); ADR 0037 (`Idempotency-Key` em todo comando de escrita); rule global de engenharia (repetir só o que é idempotente).
+
+### 01.26: If-Match em quais comandos
+
+- **Opções**: 1) as edições (`PATCH` do quadro, da coluna e do cartão) e as exclusões (`DELETE` do quadro e da coluna) levam a revisão lida; o movimento e os comandos de política vão sem ela: ganha a proteção da edição concorrente sem recusar o movimento de um cartão que só mudou de texto; perde nada, porque as barreiras do movimento (WIP, trava, bloqueio) ficam no serviço. 2) `If-Match` em todos: perde porque o movimento e as políticas responderiam `412` a qualquer mudança paralela. 3) em nenhum: perde o critério de aceite "dois editores que salvam a mesma revisão recebem um sucesso e um conflito recuperável".
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (`If-Match` opcional no movimento, no arquivo e nas políticas); Registro do 01.25; critérios de aceite do plano.
+
+### 01.26: O que reler no 412
+
+- **Opções**: 1) na edição do cartão, reler o cartão; na coluna e no quadro, reler o quadro com as colunas, mantendo os cartões já lidos; nos dois casos, a intenção volta recusada com "faça a mudança de novo": ganha a tela com a versão atual e a decisão com a pessoa; perde refazer à mão. 2) reler o quadro inteiro com todas as páginas: perde custo e a posição de leitura de cada coluna. 3) reler e reenviar sozinho: perde porque gravaria por cima da mudança da outra pessoa.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Escopo do plano ("`412` recarrega o cartão"); critério de aceite do conflito recuperável. Na lista de quadros, o `412` da renomeação e da exclusão relê o quadro para a próxima tentativa sair com a revisão nova.
+
+### 01.26: Leitura paginada por coluna
+
+- **Opções**: 1) a abertura lê o quadro (colunas na ordem do serviço) e a primeira página de cada coluna, 4 colunas por vez; a situação fica em `BoardLane.page` (`loading`, `ready` com `hasMore`, `failed` com o texto) e o total em `BoardLane.cardCount`, e `loadMore(columnId)` lê a página seguinte ou de novo a primeira depois da falha: ganha os estados por coluna do Escopo e a contagem do WIP sem ter todos os cartões; perde o modelo da tela com dois campos a mais. 2) ler todas as páginas na abertura: perde o propósito da paginação. 3) ler a coluna só quando ela aparece: perde porque a visão em colunas mostra todas juntas.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Escopo ("carregando por coluna (paginação)"); rule `performance` (paginar e paralelo com limite); `board.ts` é "painel, muda" no inventário.
+
+### 01.26: Lista de quadros vazia e revisões divididas
+
+- **Opções**: 1) a porta por comandos devolve a lista como o serviço a tem, inclusive vazia (sem criar quadro padrão, como o adaptador do documento fazia), lendo até 20 páginas, e divide um caderno de revisões entre a lista e os quadros abertos: ganha o estado vazio do Escopo ("Nenhum quadro neste espaço") e a renomeação com a revisão que as políticas acabaram de mudar; perde nada. 2) criar um quadro padrão na lista vazia: perde porque criar é ação de quem tem `boards:create`, e o Escopo pede a ação de criar na tela vazia. 3) um caderno por adaptador: perde porque a renomeação depois de uma política daria `412`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Escopo (estado vazio com ação de criar se `boards:create`); README do `board` (políticas e `PATCH` mudam a mesma revisão do quadro).
+
+### 01.26: Kit de teste na porta
+
+- **Opções**: 1) `board-service-test-kit.ts`: o serviço simulado em memória atrás das interfaces do cliente (quadros, colunas e cartões, revisão, limite rígido, coluna travada, recibo da mesma chave, páginas e falha pedida por método): ganha testes do adaptador sem `fetch` e reaproveitáveis pela tela na parte 2; perde reproduzir parte da regra do serviço no teste. 2) simular o `fetch` com o JSON do contrato: perde porque esse é o teste do cliente, já coberto pelos specs dele com o `apiResponse`. 3) MSW: perde porque é dependência nova.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `testing-conventions` (mock só na porta, preferindo um fake simples); inventário ("um kit novo simula as rotas do `board` na porta").
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
