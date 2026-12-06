@@ -918,6 +918,96 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: conferido à mão (o Floci não confere IAM): a leitura do histórico usa `Query` na tabela, e os campos de transição gravam pelo `TransactWriteItems` com `PutItem` (cartão) e `UpdateItem` (quadro), ações que a role já tem.
 
+### 01.23: Base do diff do OpenAPI
+
+- **Opções**: 1) o `origin/main` (`a9181c4`), o merge-base da branch, onde a entrega começou (o commit seguinte, `fa70294`, é o primeiro da entrega): ganha a comparação com o contrato que existia antes da entrega; perde nada. 2) a `main` local (`84557c9`): perde porque está atrás do remoto e nem tem o `board`. 3) o primeiro commit da branch: perde porque já traz mudanças da entrega.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `git merge-base HEAD origin/main` = `a9181c4`; `git ls-tree main -- apps/backend/board` vazio. Resultado: o contrato da base tinha 1 caminho e 1 operação (`GET {ws}/boards`); o de agora tem 49 caminhos e 72 operações, com 71 operações novas, nenhuma removida e a de listagem mantida (com `cursor`, `400`, `500` e os itens tipados). As 72 batem uma a uma com os eventos `httpApi` do `serverless.yml`; só o `GET /health` fica fora do OpenAPI. Todas são rotas `/v1/workspaces/{workspaceId}/...` desta entrega.
+
+### 01.23: Desencontros entre a resposta declarada e a devolvida
+
+- **Opções**: 1) corrigir nas anotações dos recursos e regenerar pelo build: a leitura do quadro declara `BoardDetailsResponse`; `409` em `DELETE done-column`, `PUT` e `DELETE rules/{rule}` e no `PATCH` do cartão (chave reaproveitada e disputa); `400` no `DELETE` do tipo do cartão (sem `Idempotency-Key`); `500` na leitura do histórico: ganha o contrato fiel com uma fonte só; perde nada. 2) editar o YAML à mão: perde no build seguinte.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0031 (OpenAPI gerado do código). A varredura comparou o tipo de retorno de cada método com o esquema do `2xx`, os códigos de método e de classe com os cabeçalhos aceitos e o que o núcleo lança; o `412` dos `POST` de coluna e de tipo ficou, porque a transação disputada (`TransactionConflict`) responde `412` nesses comandos sem novas tentativas (`CommandRecords.disputedOr`). O `ErrorResponse` já trazia `fields`, e o `Idempotency-Key` e o `If-Match` já saíam como cabeçalhos do pedido.
+
+### 01.23: Campos que podem vir `null`
+
+- **Opções**: 1) `@Schema(nullable = true)` nos componentes que o serviço devolve `null` (`doneColumnId`, `legacyBindings`, `wip`, `typeId`, `dueDate`, `assigneeId`, `parentId`, `archived`, `legacyProcess`, `legacyStepOf`, `mediaType`, `size`, `url`, `causationId` e os `nextCursor`): ganha o tipo com `null` (`["string","null"]` ou `anyOf` com `null`), sem mudar a resposta; perde 20 anotações. 2) tirar os `null` da resposta (`NON_NULL` no Jackson): perde porque muda o que o painel e os testes leem hoje. 3) deixar: perde porque um validador do contrato recusaria a resposta real.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o Jackson do Quarkus escreve `null` por padrão (sem `quarkus.jackson.serialization-inclusion`), e o e2e vai conferir as respostas contra o OpenAPI; o smallrye-openapi 4.3.5 gerou as duas formas, conferidas no YAML.
+
+### 01.23: O `ETag` como cabeçalho da resposta
+
+- **Opções**: 1) declarar o cabeçalho uma vez em `components.headers` de um `META-INF/openapi.yaml`, que o Quarkus junta ao gerado, e referenciá-lo nas 56 respostas `2xx` que levam a revisão (`@Header(ref = Revisions.ETAG)`): ganha o cabeçalho no contrato com uma linha por resposta; perde um arquivo estático. 2) o cabeçalho escrito por inteiro em cada resposta: perde em repetição. 3) só na descrição, como estava: perde porque o contrato não diz que o cabeçalho existe.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o guia do Quarkus ("Loading OpenAPI Schema From Static Files": o documento servido junta o arquivo estático ao gerado) e o YAML conferido (`$ref: '#/components/headers/ETag'` nas 56). As respostas escolhidas são as que já diziam "revisão no ETag", feitas pelos `reply` que chamam `tag(...)`.
+
+### 01.23: Esquema de segurança do OpenAPI
+
+- **Opções**: 1) `quarkus.smallrye-openapi.security-scheme=jwt` (`http`, `bearer`, `JWT`): ganha um documento OpenAPI 3.1 válido e fiel ao `Authorization: Bearer`; perde nada. 2) o `openIdConnect` deduzido do OIDC com `openIdConnectUrl` por configuração: perde porque o endereço muda por ambiente e entraria no arquivo versionado. 3) deixar: perde porque o documento é recusado pelo validador.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `@seriousme/openapi-schema-validator` (do catálogo, que o e2e vai usar) recusava o documento por falta de `openIdConnectUrl` (o mesmo acontece no `access`, fora desta entrega); com a opção 1, o documento passa.
+
+### 01.23: Quais mensagens ganham esquema
+
+- **Opções**: 1) só os eventos de integração `card.created.v1` e `card.moved.v1`: ganha o que tem consumidor fora do serviço; perde nada. 2) todos os fatos da outbox: perde porque congela o modelo interno em cerca de 46 esquemas sem consumidor.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0037 ("Fatos e eventos" e a alternativa recusada "Todo fato como evento de integração"); o "e demais" do passo se lê pelo ADR, e os registros do 01.21 e do 01.22 já deixavam os fatos novos fora de `packages/contracts`.
+
+### 01.23: O autor no envelope
+
+- **Opções**: 1) gravar o `actor` no item de outbox, no envelope, ao lado do `occurredAt`, e exigi-lo no esquema: ganha o que o ADR 0037 promete ("os dois levam o autor"); perde uma linha no `CommandRecords`. 2) esquema sem o autor: perde porque contradiz o ADR e o `run` não saberia se o movimento foi de uma pessoa ou de uma política. 3) autor opcional: perde porque o produtor sempre o tem.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `CommandRecords` tirava a `Occurrence` do corpo ("que o envelope já leva"), mas o envelope só levava o workspace, o agregado e o instante; o item de histórico já gravava o `actor`. Mudança compatível: os itens antigos sem o campo expiram em 7 dias e nenhum consumidor os lê. ADR 0032 (envelope) e ADR 0037 atualizados.
+
+### 01.23: O corpo do evento: objeto ou texto
+
+- **Opções**: 1) `body` como objeto JSON na mensagem, com os campos do fato: ganha o corpo validado pelo esquema, como o ADR 0032 descreve; perde o publicador ter de ler o texto da outbox. 2) `body` como o texto JSON, como a outbox grava: perde porque o esquema não validaria o conteúdo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0032 ("mais o corpo validado pelo esquema"); o texto da outbox é detalhe de armazenamento do DynamoDB. O exemplo inválido `body-as-text.json` fixa a diferença.
+
+### 01.23: Envelope repetido ou referenciado
+
+- **Opções**: 1) o envelope inteiro em cada esquema, com um teste que confere que ele é o mesmo em todos: ganha cada arquivo lido sozinho pelo Java (como recurso) e pelo Go (copiado); perde repetição. 2) `$ref` para um arquivo comum: perde porque cada validador precisaria resolver referências entre arquivos (mapeamento de `$id` no `networknt`, cópia junto no Go).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0031 ("um arquivo por mensagem e versão" e a leitura por linguagem); são dois esquemas, e o teste do envelope pega a divergência.
+
+### 01.23: Rigor dos esquemas
+
+- **Opções**: 1) objeto aberto (sem `additionalProperties: false`), identificadores como texto não vazio, `aggregateVersion` e `number` inteiros a partir de 1, `type` e `origin` fixos, `occurredAt` com `format: date-time` só como anotação e um `pattern` de instante UTC, sem tetos de tamanho: ganha a evolução compatível do ADR 0031 e a mesma resposta no Ajv e no `networknt`; perde a recusa de campo a mais. 2) objeto fechado: perde porque o campo opcional novo quebraria o consumidor com o esquema antigo. 3) `format` conferido (com `ajv-formats`): perde porque traz dependência nova e o `networknt` trata `format` como anotação por padrão na 2020-12.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0031 ("Compatível: acrescentar campo opcional na mesma versão"); o `validateFormats: false` segue o validador do `backoffice-mock` (`src/contract.mjs`); o `pattern` cobre o `Instant.toString()` do `Authorship`, com ou sem fração.
+
+### 01.23: Gerador e forma do projeto `contracts`
+
+- **Opções**: 1) `@nx/js:library packages/contracts --bundler=none --unitTestRunner=vitest --linter=eslint`, com `project.json` e tags `type:lib` e `scope:shared`: ganha o projeto TypeScript do setup de solução (referência no `tsconfig.json`, `typecheck` inferido, Vitest e ESLint como o `tools/serverless`); perde ajustes no que o gerador escreve. 2) pasta com `project.json` à mão e `.mjs`, como o `backoffice-mock`: perde porque projeto novo nasce de gerador (`AGENTS.md` da raiz). 3) o `lib-java` do plugin local: perde porque o projeto não é Java.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `AGENTS.md` da raiz ("Projeto ou lib nova nasce de um gerador do Nx") e `docs/guides/nx-tarefas.md` (`pnpm nx g @nx/js:lib packages/my-lib`); dry-run antes. Desfeito do que o gerador escreveu: a reformatação do `nx.json` e do `eslint.config.mjs` da raiz e um `targetDefaults.test` com `^build` sem filtro, que passaria a valer para os testes Go e Java (contra o `AGENTS.md`, que limita o `^build` ao `@nx/vitest`); o exemplo gerado deu lugar à conferência.
+
+### 01.23: O target `validate`
+
+- **Opções**: 1) `node src/check-contracts.ts`, pelo Node 24, que roda TypeScript apagando os tipos (`erasableSyntaxOnly`), com a conferência num arquivo só e os testes Vitest sobre as mesmas funções: ganha o `validate` no CI (`nx affected -t validate`) sem dependência nova; perde um arquivo de cerca de 360 linhas, porque o Node não troca `.js` por `.ts` num import relativo. 2) `validate` como outro nome do `test`: perde a conferência própria. 3) `ajv-cli`: perde porque é dependência nova e não confere nomes nem exemplos.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Node 24.16.0 conferido (`node arquivo.ts` roda e `import.meta.main` existe); `ci.yml` já roda `nx affected -t ... validate`. A conferência cobre o nome `<nome>.v<n>.json`, `$schema`, `$id`, `type`, a compilação no `Ajv2020` estrito e os exemplos válidos e inválidos.
+
+### 01.23: Ajv
+
+- **Opções**: 1) o `ajv` do catálogo (`8.20.0`), com `catalog:` no `package.json` do projeto: ganha a versão que o repositório já usa; perde nada. 2) outra versão: perde porque não há mais nova.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `pnpm-workspace.yaml` (`ajv: 8.20.0`); `pnpm view ajv version` = `8.20.0`, `dist-tags.latest` = `8.20.0`, `time.modified` = `2026-04-24`. O `ajv-formats` não entrou (decisão acima).
+
+### 01.23: Validar na saída do `board` agora ou no publicador
+
+- **Opções**: 1) a leitura dos esquemas como recurso e a validação com o `networknt` entram no publicador, com o barramento e o primeiro consumidor (o `run`): ganha a validação onde o evento sai do serviço, como o ADR 0032 descreve, sem custo no comando; perde a conferência do produtor até lá. 2) validar agora, no `CommandRecords`, a cada comando: perde latência na transação de todo comando por eventos que ainda não saem do serviço, e o `networknt` entraria na lib `board-persistence` com lock e checksums. 3) um teste do Java contra o esquema agora: perde porque pede a mesma dependência e o recurso no Gradle para um contrato sem consumidor.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0037 (publicado no barramento quando ele existir) e ADR 0032 (o publicador lê a outbox); até lá, o `CommandRecordsTest` fixa o envelope gravado e os exemplos do `contracts` seguem a forma da outbox, com o `body` como objeto.
+
+### 01.23: Cobertura do TypeScript de `packages/` no Sonar
+
+- **Opções**: 1) acrescentar `packages/**/test-output/vitest/coverage/lcov.info` no `sonar.javascript.lcov.reportPaths` e `packages` na correção dos caminhos do lcov do `sonar.yml`: ganha a cobertura do `contracts` no gate; perde nada. 2) deixar: perde porque o Sonar contaria o código novo do `contracts` com 0%.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `sonar.yml` já roda o `test` do `contracts` com cobertura (ele entra na lista `ts`), mas o lcov só era lido em `apps` e `tools`; `bash tools/lint-actions.sh` passou.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
