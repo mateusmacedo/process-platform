@@ -636,6 +636,96 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: o Floci 2.6.0 entrega o stream à Lambda (sonda do `infra-local` e ADR 0032), e o mapeamento implantado ficou com `LATEST`, lote de 100, 5 tentativas, divisão do lote, `ReportBatchItemFailures` e a fila de falhas. O teste mostra o pai movido depois do último filho, um único fato causado pelo `eventId` mesmo com o registro repetido duas vezes (inclusive depois de uma pessoa tirar o pai da conclusão) e o pai parado enquanto há filho pendente; a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`, fora do CI.
 
+### 01.19: Onde a relação fica gravada
+
+- **Opções**: 1) a lista dos ids da outra ponta no próprio cartão (`Card.relations`, atributo `relatedTo` do item `CARD`), gravada com os dois cartões inteiros e a condição da revisão lida: ganha a leitura do cartão numa `GetItem` só, a transação com 7 ações (2 cartões, recibo, 2 eventos e 2 itens de histórico) e o mesmo mecanismo dos bloqueadores (`blockedBy`); perde o desenho de itens `RELATION#` do README do `board` e cresce o item do cartão (cerca de 40 bytes por relação). 2) itens `RELATION#<outroCardId>` na partição de cada cartão, com a contagem no cartão (como os anexos): ganha espaço para dados por relação; perde uma consulta a mais na leitura do cartão e dois itens a mais na transação, sem dado por relação que alguém use, e o cartão precisaria do componente novo do mesmo jeito, para a contagem e a revisão.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o painel guarda a relação no próprio cartão (`BoardCard.relations`, `model/board.ts`) e o ADR 0037 já põe "os dois cartões" na transação; a revisão das duas pontas precisa mudar de qualquer jeito, então os itens dos cartões entram na transação nas duas opções. Quando só uma ponta muda (dado parcial anterior), as duas são gravadas, cada uma com a própria condição, e só a que mudou tem fato. O desenho da seção "Dados" do README do `board` foi atualizado (a linha `RELATION#` saiu).
+
+### 01.19: Tipo da relação
+
+- **Opções**: 1) uma relação só, simétrica e sem tipo, como no painel; o tipo entra depois, num campo opcional: ganha a regra de origem sem domínio inventado e a rota do plano (`PUT` e `DELETE .../relations/{id}`) sem corpo; perde a recusa "tipo inválido". 2) tipo numa lista fechada com só `related` hoje: ganha o campo pronto; perde porque é um contrato sem caso de uso. 3) tipos com espelho (bloqueia e é bloqueado, duplica): perde porque inventa regra que o painel não tem e mistura com os bloqueadores, que são do mesmo quadro.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `relations.ts`, `relation-mirror.ts` e `CardRelation` (`board.ts`) não têm tipo; o espelho do painel é só a mesma relação vista da outra ponta. O ADR 0020 já listava "tipos de relação" como gatilho de revisão, e o ADR 0038 o mantém; acrescentar um campo opcional depois não quebra o contrato.
+
+### 01.19: Cartão do mesmo quadro e relação entre workspaces
+
+- **Opções**: 1) só cartões de outro quadro do mesmo workspace: o do mesmo quadro responde `400`, e o de outro workspace é lido como inexistente e responde `400`, sem revelar que existe: ganha a regra de origem e o isolamento por chave; perde a relação dentro do mesmo quadro. 2) aceitar o mesmo quadro: ganha um uso que o painel não oferece; perde a paridade (o painel escolhe só entre os outros quadros). 3) relação entre workspaces com `403`: perde porque a chave de todo item começa pelo workspace da rota e o `403` revelaria que o cartão existe.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o painel oferece só "os quadros que podem receber a outra ponta, sem o aberto" (`relations-scope.tsx`) e o título do ADR 0020 é "Relação entre cards de quadros diferentes"; dentro do quadro já existem o pai e os bloqueadores. O ADR 0033 manda responder o item de outro workspace como inexistente; o inexistente da outra ponta segue o bloqueador e o pai (`400`, porque está no caminho do pedido, e não é o recurso da rota). Aceitar o mesmo quadro depois é um acréscimo.
+
+### 01.19: Permissão nos dois quadros
+
+- **Opções**: 1) `boards:update` no workspace, conferida uma vez, que cobre as duas pontas: ganha a regra atual, sem consulta a mais ao `access`; perde nada hoje. 2) conferir por quadro: perde porque não existe permissão por quadro (`WorkspaceGrants`, `GET /me` do `access`).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a permissão é do workspace (ADR 0033, `WorkspaceGrants.require`), e os dois quadros estão no mesmo workspace por construção; o ADR 0038 põe a permissão por quadro como gatilho de revisão.
+
+### 01.19: Relação repetida e desfazer a que não existe
+
+- **Opções**: 1) `200` sem gravar, como os outros comandos de política: ganha o `PUT` e o `DELETE` idempotentes e a regra de origem; perde a recusa "repetida". 2) `409` para a repetida: perde porque o painel trata a repetição como sem efeito (`addRelation` não duplica e a gravação "pode ser repetida sem efeito novo") e o README do `board` diz que comando sem efeito responde `200` sem gravar.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `Card.addBlocker` já devolve `Change.none` para o bloqueador repetido; o desfazer da relação que o cartão não tem decide sem ler a outra ponta (`RelationChange.none`).
+
+### 01.19: Cartão arquivado na relação
+
+- **Opções**: 1) relacionar recusa o arquivado nas duas pontas (`409 conflict`); desfazer vale com a outra ponta arquivada, que perde a relação junto, com o fato no histórico dela; o comando sobre o arquivado da rota responde `409`, como todo comando dele: ganha as duas pontas sempre iguais e o desfazer sem restaurar; perde o "arquivado não muda" estrito na outra ponta. 2) recusar também o desfazer com a outra ponta arquivada: ganha o arquivado intocado; perde porque obriga a restaurar só para desfazer. 3) desfazer só a ponta viva: perde a garantia de duas pontas ou nenhuma.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o registro do 01.18 pede `CardLookup.requireLive` e a recusa da outra ponta arquivada, como no pai e no bloqueador; no painel, desfazer com a outra ponta fora das colunas é aceito (`planMirror` só recusa o `missing` ao acrescentar). A restauração que solta o pai arquivado já muda dado de um cartão arquivado como consequência (o índice dos filhos).
+
+### 01.19: Arquivar, restaurar, copiar e excluir quadro
+
+- **Opções**: 1) arquivar e restaurar mantêm as relações nas duas pontas; a cópia nasce sem relações; nada a fazer na exclusão do quadro: ganha a regra de origem sem código a mais; perde a relação que aponta para um arquivado até alguém a desfazer. 2) arquivar tira as relações: perde porque o painel não tira e o restaurado voltaria sem elas.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0020 diz que arquivar não tira as relações, e `archive.spec.ts` e `card-tree-copy.spec.ts` fixam que a cópia não as leva; `Card.copyAs` nasce com a lista vazia. O quadro só é excluído sem cartões (`cardCount`, que conta os arquivados), e nenhum cartão é excluído, então nenhuma relação aponta para um cartão que sumiu; a leitura mostra a outra ponta arquivada com `archived`.
+
+### 01.19: Teto de relações por cartão
+
+- **Opções**: 1) 50 por cartão (`409 conflict` no seguinte, com o título do cartão cheio, que pode ser a outra ponta): ganha o mesmo teto dos anexos e do catálogo de etiquetas, o item longe dos 400 KB (cerca de 2 KB) e a leitura da lista em 13 rodadas de 4 leituras; perde um limite que o painel não tem. 2) 20, como os bloqueadores: perde porque o teto dos bloqueadores vem das ações da transação do movimento, e a relação não entra em transação nenhuma além da dela. 3) sem teto: perde o limite da leitura da lista e do item.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a transação da relação tem 7 ações em qualquer caso, longe das 100; o que cresce com o teto é o item do cartão e a lista das relações, que lê cada outra ponta e o quadro dela (`CardGraph.existing`, quatro em paralelo). O número fica em `Card.RELATIONS_MAX`.
+
+### 01.19: Como o painel lê a outra ponta
+
+- **Opções**: 1) a resposta do cartão traz `relatedCardIds`, e uma rota de leitura `GET .../cards/{id}/relations` devolve cada outra ponta como está agora (`cardId`, `code` pelo prefixo atual, `title`, `boardId`, `boardName` e `archived`), num pedido só: ganha o selo de contagem sem leitura a mais, a outra ponta sempre atual e o padrão dos comentários e anexos (sub-recurso de leitura); perde um pedido a mais quando o painel abre a seção das relações. 2) o resumo dentro da leitura do cartão: perde porque `CardView` serve também à lista e a toda resposta de comando, que passariam a ler as outras pontas. 3) o painel lê cada cartão da outra ponta: perde um pedido por relação, cada um com a consulta ao `access`. 4) cópia do código, do título e do nome na relação, como no ADR 0020: perde porque mostra dado velho.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0020 aponta a cópia velha como custo; a rule `services-bff` põe na API o que outro cliente também precisaria (a outra ponta é parte da relação, e não um recorte de tela). Os ids saem na ordem em que entraram, como os bloqueadores.
+
+### 01.19: Fatos da relação
+
+- **Opções**: 1) `card.relation-added.v1` e `card.relation-removed.v1`, um em cada ponta, com a outra (`RelationRef`: id, código, título, id e nome do quadro, do momento): ganha o texto do histórico do painel (`relationText`: "PES-3 Admissão (Pessoas)") e o fato no catálogo do ADR 0037 (`RelationAdded` e `RelationRemoved`); perde dois fatos por comando. 2) só ids: perde o que o histórico mostra, que pode mudar depois.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o catálogo do ADR 0037 já tinha os dois fatos; cada um leva no envelope a revisão nova do próprio cartão (`CommandRecords.Written.versions`, como o pai na conversão do item do checklist). O `board-consumer` só reage a `card.moved.v1` e `card.archived.v1` (`OutboxFacts`), então os fatos novos passam sem efeito.
+
+### 01.19: Rotas e nomes do contrato
+
+- **Opções**: 1) `PUT` e `DELETE {ws}/cards/{cardId}/relations/{relatedCardId}`, `GET {ws}/cards/{cardId}/relations` e `relatedCardIds` na resposta do cartão: ganha o formato das rotas do pai e dos bloqueadores (política com valor: `PUT` para pôr, `DELETE` para tirar, ADR 0037) e o nome que diz o que a lista tem, como `labelIds`; perde o nome `{otherCardId}` da tabela do plano. 2) `POST .../relations` com corpo: perde porque a relação não tem dado além do id.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: segue a tabela de rotas de política do ADR 0037, que ganhou a linha da relação.
+
+### 01.19: Como o cartão ganhou a lista
+
+- **Opções**: 1) componente novo `relations` no record `Card`, depois de `blockers`, com os dois construtores de compatibilidade que já existiam ("sem arquivamento" e "sem bloqueadores e sem filhos") passando a lista vazia, e as chamadas do construtor canônico levando a lista: ganha a regra no agregado, só 3 testes mudados e nenhum construtor a mais; perde que as chamadas pelos construtores de compatibilidade criam o cartão sem relações (o que os testes antigos querem). 2) um terceiro construtor de compatibilidade "sem relações", na forma antiga do canônico: perde porque só 3 testes usavam essa forma, e o construtor a mais deixaria uma reconstrução do cartão descartar as relações em silêncio.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: contadas as chamadas de teste: 26 pelo construtor "sem bloqueadores e sem filhos", 25 pelo "sem arquivamento" e 3 pelo canônico, que reconstroem o cartão lido e agora levam `card.relations()`; no código de produção, as 19 chamadas internas do `Card`, o `CardItem` e o `DynamoCards.revised` usam o canônico, como as falsificações `InMemoryCards` e o `PurchasesBoard.touchCard`.
+
+### 01.19: Teste contra o Floci da recusa da segunda ponta
+
+- **Opções**: 1) `FlociRelationsTest` com a tag `floci`: o caminho pela API (as duas pontas, os fatos e o histórico, e o desfazer) e, para a recusa, o adaptador `Cards.relate` chamado com a outra ponta lida antes de um `PATCH` que mudou a revisão dela, conferindo que nenhum item do workspace mudou: ganha a condição do DynamoDB de verdade e a prova de "as duas pontas ou nenhuma"; perde que a recusa não passa pelo HTTP. 2) só pela API: perde porque não há como pôr a mudança da outra ponta entre a leitura e a escrita do caso de uso sem um gancho de teste.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`; o perfil `FlociProfile` tira as falsificações, e o bean de `Cards` é o `DynamoCards`. O teste comparou as chaves e as revisões de todos os itens do workspace antes e depois da transação recusada.
+
+### 01.19: IAM da role do `board`
+
+- **Opções**: 1) sem ação nova: a transação usa `PutItem` (as duas pontas, o recibo, a outbox e o histórico) e a leitura, `GetItem`, que a role já tem; ganha a role do mesmo tamanho. 2) acrescentar `BatchGetItem` para ler as pontas de uma vez: perde porque a leitura usa a porta `Cards.find` e o `Boards.find`, quatro em paralelo, como as cadeias de bloqueadores.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: conferido à mão no `serverless.yml` (o Floci não confere IAM): `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem` e `Query`; as 3 rotas novas entraram nos eventos da função.
+
+### 01.19: ADR novo e o ADR 0020
+
+- **Opções**: 1) ADR 0038 com a gravação, as regras e a leitura da relação no `board`, e o ADR 0020 "substituído em parte", valendo para o painel até ele usar as rotas do `board`: ganha o que está em vigor nos dois lados (o painel ainda grava o documento do quadro até o fim da entrega); perde dois ADRs sobre o mesmo assunto por um tempo. 2) o ADR 0020 inteiro como substituído: perde porque o painel segue gravando do jeito dele até a retirada.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o índice dos ADRs pede "Substituído por" só para a decisão que deixou de valer por inteiro, e já tem os casos "em parte" (ADR 0009 e ADR 0018); a retirada do quadro do navegador atualiza o status de novo.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
