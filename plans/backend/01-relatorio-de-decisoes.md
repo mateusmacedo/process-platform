@@ -1320,6 +1320,90 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: rule `file-size-limits`; Biome com `noImportCycles` como erro (`AGENTS.md` da raiz); o Registro da parte 1 já apontava o `command-board-store.ts` acima da referência.
 
+### 01.26: Modo do navegador do quadro até o 01.28
+
+- **Opções**: 1) manter o modo do navegador compilando e funcionando com a forma nova da porta até o 01.28: ganha a tela e os testes de tela de hoje valendo (o quadro na memória e no `localStorage` é o que 59 arquivos de teste de tela, com 9.740 linhas, renderizam, 26 deles pelo `localStorage`); custa mover o adaptador do documento para `use-document-board.ts` (cerca de 130 linhas) e devolver `Promise` nos 12 comandos que criam ou esperam, em 8 módulos de `commands/`; perde manter duas implementações da porta da tela por mais um passo. 2) antecipar do 01.28 a retirada do modo do navegador: ganha uma implementação só; perde porque obrigaria a migrar já os 59 arquivos de teste de tela para o kit da porta (o quadro na memória também é o adaptador do documento) e a mandar para a lixeira cerca de 800 linhas de fontes do navegador, além de deixar o `AGENTS.md` do painel (os dois modos) errado até o 01.28.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: custo medido com `grep` e `wc -l` (59 specs de tela, 9.740 linhas; 26 com `localStorage`; fontes do navegador com cerca de 800 linhas); `AGENTS.md` do painel ("os dois modos precisam continuar funcionando") e ADR 0028 (a retirada é do 01.28); a forma nova da porta vale para os dois adaptadores.
+
+### 01.26: Divisão da parte 3
+
+- **Opções**: 1) uma parte só com a troca da tela inteira: perde porque não coube (a forma nova da porta, a tela do serviço, o motor de processos traduzido em comandos e a migração dos testes já somam cerca de 60 arquivos). 2) parte 3 com a forma nova do `BoardCommands`, a tela e a lista de quadros pelo `board` (colunas paginadas, WIP pelo `cardCount`, recusa pelo `code`, `412`, motor de processos pelos campos de transição) e os testes de tela da API no kit; parte 4 com os detalhes do card e o arquivo pelo `readings` e as leituras fora do quadro (relações, lista de execuções, tarefas): ganha um ponto em que teste, lint, build e os tipos dos specs passam, com o quadro do serviço já usável; perde os detalhes do card do serviço sem comentários, anexos, histórico e relações até a parte 4.
+- **Escolhida**: 2 (recomendada).
+- **Por quê**: o pedido manda parar num ponto verde e registrar "parte 3 de 4" quando o passo não couber; a fronteira entre a tela do quadro e as leituras à parte (`BoardReadings`) é a mesma que a parte 2 desenhou.
+
+### 01.26: Como a tela escolhe quem guarda o quadro
+
+- **Opções**: 1) dois contêineres finos, `KanbanBoard` (documento) e `ServiceKanbanBoard` (serviço), que montam o `BoardState` e desenham o mesmo `KanbanBoardLayout`, e `BoardWorkspace` escolhendo `ServiceBoardWorkspace` pela API do painel: ganha os hooks sempre na mesma ordem, os testes de hoje do `KanbanBoard` intactos e a retirada do 01.28 como apagar o contêiner do documento; perde dois arquivos pequenos a mais. 2) um `useBoard` que chama os dois adaptadores e escolhe um: perde porque leria e gravaria nos dois e deixaria hook sem uso rodando. 3) `if` em volta dos hooks: perde a regra dos hooks do React.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: skill `skill-react-best-practices` (hooks no topo, componente por papel); rule `file-size-limits`; o `useBoardScreen` passou a receber o `BoardState` e os avisos, sem saber quem guarda o quadro.
+
+### 01.26: Arraste e passo pelo teclado como comando
+
+- **Opções**: 1) o `setLanes` continua recebendo as colunas inteiras, e o adaptador do serviço tira delas a coluna que mudou de lugar (`move-column` com o índice) ou o card que mudou de coluna ou de posição (`move-card` com o `beforeCardId`, o card que ficou logo depois dele), em `store/lanes-move.ts`: ganha o arraste, o teclado e o Esc de hoje sem mudar quem chama; perde a comparação das duas ordens. 2) trocar o `setLanes` por `moveCard` e `moveLane` em toda a tela: perde porque mexe nos hooks de arraste e de teclado, que o adaptador do documento ainda usa.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Registro da parte 2 ("o arraste (`setLanes`) vira `move-card` com o `beforeCardId`"); ADR 0037 (corpo `{columnId, beforeCardId}`, sem ele o fim da coluna).
+
+### 01.26: Motor de processos no modo da API
+
+- **Opções**: 1) o motor do navegador calcula a mudança como antes, sobre o quadro da tela, e a diferença vira comandos: os roteiros e os inícios automáticos (`legacy-bindings`, comparados pelo conteúdo), a execução (`card-process`), a ligação com a etapa (`card-step-of`) e o card que ele levou a outra coluna (`move-card`); o card filho de uma etapa é criado antes (`add-card`) e a delegação é refeita com o id do serviço; depois de um movimento ou de uma criação da pessoa, as reações que seguem no navegador (início automático, etapa concluída pelo filho, marcos e processo concluído que leva o card) viram os mesmos comandos, sem a `parentFollowsChildren`, que é do `board-consumer`; na tela, só a coluna protegida e a "conclusão espera o processo" são conferidas antes: ganha o motor de hoje até a 03 e uma regra em um lugar só; perde a atomicidade entre o campo de transição e o movimento (risco aceito no achado 4). 2) mandar o quadro calculado inteiro: perde porque o serviço não grava documento. 3) desligar os processos no quadro do serviço até a 03: perde porque a P06 escolheu os campos de transição.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0028 (campos de transição gravados pelo motor do navegador); achados 4 e 8 do inventário; inventário de `reactions.ts` (`parentFollowsChildren` no backend, o resto na transição); `store/transition-intents.ts` e `service-process-commands.ts` com testes.
+
+### 01.26: Conferência do limite e da trava na tela
+
+- **Opções**: 1) manter na tela o aviso de coluna bloqueada e de coluna cheia, contando pelo `cardCount`, e deixar o `409 column_wip_limit` do serviço para quando outra pessoa encheu a coluna, com a ocupação relida: ganha a resposta na hora para o que a tela já sabe e a decisão final do serviço; perde dois textos para a coluna cheia (o da tela e o do `code`). 2) tirar a conferência da tela no modo da API: perde a resposta na hora e manda ao serviço um pedido que a tela já sabe que volta recusado.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `security` (a decisão é do backend; a tela só antecipa); `laneCardCount` em `model/board.ts` usa o total do serviço e, sem ele, os cards da tela; o teste de tela do `409` simula outra pessoa criando o card.
+
+### 01.26: Configuração do quadro por partes
+
+- **Opções**: 1) o diálogo continua mandando a configuração inteira, e o adaptador do serviço manda um comando por parte que mudou (prefixo válido, coluna de conclusão, cada regra e os inícios automáticos), avisando "Não foi possível salvar <parte>: <motivo>" na recusa: ganha o diálogo de hoje e o que o ADR 0037 pede ("mostra quais partes não foram salvas"); perde nada. 2) um botão de salvar por parte: perde a janela única.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0037 ("o diálogo de configuração do quadro manda um comando por parte mudada e mostra quais partes não foram salvas").
+
+### 01.26: O que sai da tela nos dois modos
+
+- **Opções**: 1) tirar da tela, nos dois modos, o desfazer e o refazer (botões, atalhos e o texto de ajuda), "Restaurar exemplo", "Excluir card", "Excluir de vez" do arquivo, as pessoas e as "colunas com limite" do diálogo de configuração e o autor do comentário, com os testes deles: ganha uma tela só e a forma nova da porta inteira; perde essas ações também no modo do navegador, que sai no 01.28. 2) tirar só no modo da API: perde porque a porta da tela teria duas formas.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: pedido do passo ("o que sai da tela sai com os testes dele e com o texto de ajuda que o cita"); P54 (desfazer sai na 01); o serviço não exclui cartão (Registro da parte 1); decisão do 01.11 (sem `wipEnabled`); o aviso do responsável sem pessoas passou a "Nenhuma pessoa pode ser responsável neste quadro.".
+
+### 01.26: Cópia do card no serviço
+
+- **Opções**: 1) "Duplicar card" e "Duplicar com filhos" mandam o mesmo `copy-card`, que copia com os descendentes: ganha usar a única rota que o serviço tem; perde a cópia só do card quando ele tem filhos. 2) criar o card novo com o mesmo título e copiar campo a campo: perde porque refaz no navegador a regra da cópia.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` e ADR 0037 (`POST {ws}/cards/{id}/copies`, com os descendentes); o botão "Duplicar com filhos" passa a contar os filhos pelo `children` que o serviço dá.
+
+### 01.26: Excluir coluna com cards no modo da API
+
+- **Opções**: 1) mover para a coluna escolhida os cards já lidos e depois excluir a coluna; se ainda houver cards no serviço, a recusa dele aparece: ganha o diálogo de hoje; perde a exclusão de uma vez quando a coluna tem mais páginas. 2) ler todas as páginas antes: perde o custo e a espera.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `RemoveColumn` recusa a coluna com cards (01.11); a fila manda um comando por vez, na ordem.
+
+### 01.26: Coluna de arquivados oculta no modo da API
+
+- **Opções**: 1) preferência desta tela, em estado do `useBoard`: ganha o botão de hoje sem comando novo; perde a preferência ao recarregar. 2) comando novo no serviço: perde porque é preferência de tela, e não regra do quadro.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o contrato do `board` não tem esse campo (OpenAPI); ADR 0018 (preferência de tela fica no navegador).
+
+### 01.26: De onde vêm as pessoas do espaço
+
+- **Opções**: 1) o `BoardWorkspace` recebe a porta `people` (`WorkspacePeopleApi`) e, sem ela, usa o `createAccessApi()` do painel; o teste passa a do serviço simulado: ganha a injeção para o teste sem `fetch`; perde uma prop só usada pelo teste. 2) contexto novo de pessoas: perde código a mais para um uso. 3) importar o `defaultAccessApi` de `administracao`: perde a fronteira entre as rotas.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Registro da parte 2 (o `AccessApi` do painel como `people`); rule `testing-conventions` (injete o que varia); `AGENTS.md` do painel (as rotas de `app` não se importam).
+
+### 01.26: Testes de tela que esperam a resposta
+
+- **Opções**: 1) depois da ação que chama um comando que agora devolve `Promise`, o teste espera a fila de microtarefas com `await act(() => Promise.resolve())`, só onde há resposta; nos testes do serviço, `settle` repete a espera algumas vezes: ganha os testes de hoje com o mesmo comportamento; perde algumas linhas por teste. 2) relógio simulado em todos: perde porque o painel de detalhes recebe o foco num `requestAnimationFrame`, e avançar o relógio muda o foco que os testes conferem.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: conferido nos testes de foco (a espera por macrotarefa deixava o foco do painel chegar antes); rule `testing-conventions` (determinismo); o `useCardProcess` marca a ação antes de esperar, para o foco ir ao título no mesmo desenho em que o botão sai.
+
+### 01.26: Testes da API de documento na tela
+
+- **Opções**: 1) reescrever no kit da porta os testes de tela da API (`board-workspace-api.spec.tsx`, `kanban-process-api.spec.tsx`) e criar `use-service-workspace.spec.tsx` para a lista do serviço; o conflito de documento (`keepMine`, `takeTheirs`) sai da tela, porque o serviço não tem; os testes de `useWorkspace` sobre o adaptador de documento ficam até ele sair, no 01.28: ganha a tela do serviço coberta e nenhum teste apagado do que ainda existe; perde manter por um passo testes de um adaptador que a tela não usa. 2) apagar já os testes do adaptador de documento: perde porque o código dele ainda está no projeto.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: inventário (os testes de tela passam ao cliente simulado na porta; os do documento saem com ele no 01.28); rule `testing-conventions` (não apagar teste do que existe).
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
