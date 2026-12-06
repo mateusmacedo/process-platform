@@ -14,6 +14,7 @@ import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
+import dev.playground.board.core.domain.model.RelationChange;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
@@ -81,6 +82,8 @@ public class DynamoCards implements Cards {
       + " colunas ou o pai mudaram desde a leitura.";
   private static final String COPY_CHANGED = "O quadro, as colunas, o pai ou"
       + " os tipos mudaram desde a leitura.";
+  private static final String RELATION_CHANGED = "Um dos cartões da relação"
+      + " mudou desde a leitura. Recarregue e tente de novo.";
   private static final TableSchema<CardItem> CARD_SCHEMA = TableSchema
       .fromBean(CardItem.class);
   private static final TableSchema<ColumnItem> COLUMN_SCHEMA = TableSchema
@@ -244,6 +247,31 @@ public class DynamoCards implements Cards {
             new CommandRecords.Written(workspace, context, change.facts(),
                 stored, Outcome.CHANGED, image),
             canceled -> refusedAmong(canceled, written, NESTING_CHANGED))
+        .map(winner -> winner == null
+            ? revised(card, stored)
+            : winner.result(Card.class));
+  }
+
+  @Override
+  public Uni<Card> relate(WorkspaceId workspace, RelationChange change,
+      CommandContext context) {
+    Card card = change.card().state();
+    Card other = change.other().state();
+    Revision stored = card.revision().next();
+    Map<String, AttributeValue> image = CARD_SCHEMA
+        .itemToMap(CardItem.of(workspace, card, stored), true);
+    List<TransactWriteItem> actions = List.of(
+        BoardTable.put(table, image,
+            BoardTable.revisionIs(card.revision().value())),
+        overRevision(workspace, other));
+    Map<String, Revision> versions = Map.of(other.id().value(),
+        other.revision().next());
+    return records
+        .commit(actions,
+            new CommandRecords.Written(workspace, context, change.facts(),
+                stored, Outcome.CHANGED, image, versions),
+            canceled -> refusedAmong(canceled, actions.size(),
+                RELATION_CHANGED))
         .map(winner -> winner == null
             ? revised(card, stored)
             : winner.result(Card.class));
@@ -566,7 +594,8 @@ public class DynamoCards implements Cards {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
-        card.assignee(), card.parent(), card.blockers(), card.children(),
+        card.assignee(), card.parent(), card.blockers(), card.relations(),
+        card.children(),
         card.attachments(), card.archival(), stored);
   }
 }

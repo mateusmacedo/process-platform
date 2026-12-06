@@ -7,6 +7,7 @@ import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.RelationChange;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -17,10 +18,9 @@ import java.util.Objects;
 
 /**
  * Aplica ao cartão uma mudança por intenção: confere a permissão, lê o cartão
- * e o quadro dele, confere a revisão que quem pede mandou e grava sobre a
- * revisão lida, de novo quando outro pedido grava antes
- * ({@link WriteAttempts}). Sem mudança, não grava; a troca do pai grava junto
- * os pais recontados.
+ * e o quadro, confere a revisão mandada e grava sobre a lida, de novo quando
+ * outro pedido grava antes ({@link WriteAttempts}). Sem mudança, não grava; a
+ * troca do pai grava junto os pais recontados, e a relação, as duas pontas.
  */
 final class CardPolicy {
 
@@ -61,6 +61,21 @@ final class CardPolicy {
     Uni<Nesting> apply(Card read, Board board, Authorship by);
   }
 
+  /** A relação pedida, que lê a outra ponta antes de sair. */
+  @FunctionalInterface
+  interface RelationPlan {
+
+    Uni<RelationChange> apply(Card read, Board board, Authorship by);
+  }
+
+  /** O que o comando faz com o cartão lido, até a gravação. */
+  @FunctionalInterface
+  private interface Step {
+
+    Uni<CardView> apply(Card read, Board board, Authorship by,
+        CommandContext context);
+  }
+
   private final Grants grants;
   private final Boards boards;
   private final Cards cards;
@@ -84,24 +99,34 @@ final class CardPolicy {
   }
 
   Uni<CardView> nested(CardTarget target, NestingPlan plan) {
+    return run(target, (read, board, by, context) -> plan
+        .apply(read, board, by)
+        .flatMap(nesting -> save(target, read, board, nesting, context)));
+  }
+
+  Uni<CardView> related(CardTarget target, RelationPlan plan) {
+    return run(target, (read, board, by, context) -> plan
+        .apply(read, board, by)
+        .flatMap(relation -> link(target, read, board, relation, context)));
+  }
+
+  private Uni<CardView> run(CardTarget target, Step step) {
     return grants.in(target.workspace())
         .invoke(granted -> granted.require(BoardPermission.UPDATE))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(target, context, plan), BUSY));
+            .retrying(() -> attempt(target, context, step), BUSY));
   }
 
   private Uni<CardView> attempt(CardTarget target, CommandContext context,
-      NestingPlan plan) {
+      Step step) {
     Authorship by = new Authorship(target.workspace(), context.actor(),
         clock.instant());
     return CardLookup.requireLive(cards, target.workspace(), target.card())
         .invoke(read -> requireExpected(read, target))
         .flatMap(read -> BoardLookup
             .require(boards, target.workspace(), read.board())
-            .flatMap(board -> plan.apply(read, board, by)
-                .flatMap(nesting -> save(target, read, board, nesting,
-                    context))));
+            .flatMap(board -> step.apply(read, board, by, context)));
   }
 
   static void requireExpected(Card read, CardTarget target) {
@@ -121,5 +146,15 @@ final class CardPolicy {
         : cards.reparent(target.workspace(), change, read.parent(),
             nesting.parents(), context);
     return WriteAttempts.stale(write).map(saved -> CardView.of(saved, board));
+  }
+
+  private Uni<CardView> link(CardTarget target, Card read, Board board,
+      RelationChange relation, CommandContext context) {
+    if (relation.isEmpty()) {
+      return Uni.createFrom().item(CardView.of(read, board));
+    }
+    return WriteAttempts
+        .stale(cards.relate(target.workspace(), relation, context))
+        .map(saved -> CardView.of(saved, board));
   }
 }

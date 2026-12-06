@@ -270,6 +270,15 @@ functions:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/blockers/{blockerId}
           method: delete
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/relations
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/relations/{relatedCardId}
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/relations/{relatedCardId}
+          method: delete
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/comments
           method: get
       - httpApi:
