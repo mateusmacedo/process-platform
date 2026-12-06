@@ -21,6 +21,8 @@ import dev.playground.board.core.domain.model.BoardFact.DoneColumnChosen;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnCleared;
 import dev.playground.board.core.domain.model.CardFact.AttachmentAdded;
 import dev.playground.board.core.domain.model.CardFact.AttachmentRemoved;
+import dev.playground.board.core.domain.model.CardFact.BlockerAdded;
+import dev.playground.board.core.domain.model.CardFact.BlockerRemoved;
 import dev.playground.board.core.domain.model.CardFact.CardChecklistChanged;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
@@ -31,9 +33,12 @@ import dev.playground.board.core.domain.model.CardFact.CardDueReopened;
 import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardLabelsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
+import dev.playground.board.core.domain.model.CardFact.CardParentChanged;
+import dev.playground.board.core.domain.model.CardFact.CardRef;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
 import dev.playground.board.core.domain.model.CardFact.CardTypeChanged;
 import dev.playground.board.core.domain.model.CardFact.CardTypeCleared;
+import dev.playground.board.core.domain.model.CardFact.ChecklistItemConverted;
 import dev.playground.board.core.domain.model.CardFact.LabelRef;
 import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeAdded;
@@ -227,5 +232,23 @@ class FactsTest {
         () -> new CommandRequest(key, null, "corr"));
     assertEquals(Optional.of(new PersonId("p-ana")),
         context.actor().person());
+  }
+
+  @Test
+  void namesTheFactsOfTheHierarchyAndTheBlockers() {
+    CardRef parent = new CardRef("card-2", "Mudança");
+    List<DomainFact> facts = List.of(new CardParentChanged(AT, null, parent),
+        new BlockerAdded(AT, parent), new BlockerRemoved(AT, parent),
+        new ChecklistItemConverted(AT, "i-1", "Caixas", parent));
+
+    List<String> types = new ArrayList<>();
+    for (DomainFact fact : facts) {
+      types.add(fact.type());
+      assertEquals(AT, fact.occurrence());
+    }
+
+    assertEquals(List.of("card.parent-changed.v1", "card.blocker-added.v1",
+        "card.blocker-removed.v1", "card.checklist-item-converted.v1"),
+        types);
   }
 }

@@ -19,6 +19,7 @@ import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
+import software.amazon.awssdk.services.dynamodb.model.ConditionCheck;
 import software.amazon.awssdk.services.dynamodb.model.Delete;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -210,6 +211,16 @@ final class BoardTable {
           .expressionAttributeValues(condition.expressionValues());
     }
     return TransactWriteItem.builder().delete(delete.build()).build();
+  }
+
+  /** Confere a condição no item, sem gravá-lo. */
+  static TransactWriteItem check(String table, Map<String, AttributeValue> key,
+      Expression condition) {
+    return TransactWriteItem.builder().conditionCheck(ConditionCheck.builder()
+        .tableName(table).key(key).conditionExpression(condition.expression())
+        .expressionAttributeNames(condition.expressionNames())
+        .expressionAttributeValues(condition.expressionValues()).build())
+        .build();
   }
 
   /** Se a condição da ação {@code index} da transação foi a que falhou. */

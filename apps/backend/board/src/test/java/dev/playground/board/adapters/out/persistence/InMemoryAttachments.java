@@ -115,7 +115,8 @@ public class InMemoryAttachments implements Attachments {
     cards.put(workspace, new Card(card.id(), card.board(), card.column(),
         card.number(), card.position(), card.title(), card.description(),
         card.type(), card.fields(), card.labels(), card.due(),
-        card.checklist(), card.assignee(), card.parent(), card.attachments(),
+        card.checklist(), card.assignee(), card.parent(), card.blockers(),
+        card.children(), card.attachments(),
         card.revision().next()));
   }
 

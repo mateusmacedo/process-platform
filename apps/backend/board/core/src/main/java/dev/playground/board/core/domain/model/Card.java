@@ -3,6 +3,8 @@ package dev.playground.board.core.domain.model;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.AttachmentAdded;
 import dev.playground.board.core.domain.model.CardFact.AttachmentRemoved;
+import dev.playground.board.core.domain.model.CardFact.BlockerAdded;
+import dev.playground.board.core.domain.model.CardFact.BlockerRemoved;
 import dev.playground.board.core.domain.model.CardFact.CardChecklistChanged;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
@@ -13,9 +15,12 @@ import dev.playground.board.core.domain.model.CardFact.CardDueReopened;
 import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardLabelsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
+import dev.playground.board.core.domain.model.CardFact.CardParentChanged;
+import dev.playground.board.core.domain.model.CardFact.CardRef;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
 import dev.playground.board.core.domain.model.CardFact.CardTypeChanged;
 import dev.playground.board.core.domain.model.CardFact.CardTypeCleared;
+import dev.playground.board.core.domain.model.CardFact.ChecklistItemConverted;
 import dev.playground.board.core.domain.model.CardFact.LabelRef;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,18 +40,24 @@ import java.util.Optional;
  * o catálogo perdeu continua aqui até a próxima mudança das etiquetas do
  * cartão, e a leitura não a mostra ({@link #labelsIn(BoardLabels)}).
  * {@code attachments} conta os anexos, que ficam fora do cartão: entrar ou
- * sair um anexo muda o cartão, e por isso a revisão dele. Cada mudança devolve
- * o cartão novo e o fato dela; a que não muda nada não tem fato.
+ * sair um anexo muda o cartão, e por isso a revisão dele. {@code parent} é o
+ * pai, do mesmo quadro; {@code blockers} são os cartões do mesmo quadro que o
+ * bloqueiam, na ordem em que entraram; e {@code children} conta os filhos
+ * diretos por coluna, que mudam com os filhos e não geram fato no pai. Cada
+ * mudança devolve o cartão novo e o fato dela; a que não muda nada não tem
+ * fato.
  */
 public record Card(CardId id, BoardId board, ColumnId column, long number,
     Position position, String title, String description,
     Optional<CardTypeId> type, CardFieldValues fields, List<LabelId> labels,
     Optional<CardDue> due, Checklist checklist, Optional<PersonId> assignee,
-    Optional<CardId> parent, int attachments, Revision revision) {
+    Optional<CardId> parent, List<CardId> blockers, ChildCounts children,
+    int attachments, Revision revision) {
 
   public static final int TITLE_MAX_LENGTH = 200;
   public static final int DESCRIPTION_MAX_LENGTH = 10_000;
   public static final int ATTACHMENTS_MAX = 50;
+  public static final int BLOCKERS_MAX = 20;
 
   public Card {
     Objects.requireNonNull(id, "id");
@@ -59,8 +70,10 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Objects.requireNonNull(checklist, "checklist");
     Objects.requireNonNull(assignee, "assignee");
     Objects.requireNonNull(parent, "parent");
+    Objects.requireNonNull(children, "children");
     Objects.requireNonNull(revision, "revision");
     labels = List.copyOf(labels);
+    blockers = List.copyOf(blockers);
     title = Text.required(title, "O título do cartão é obrigatório");
     description = Text.optional(description);
     if (title.length() > TITLE_MAX_LENGTH) {
@@ -90,6 +103,22 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
       throw new IllegalArgumentException(
           "a contagem de anexos não é negativa: " + id.value());
     }
+    if (new HashSet<>(blockers).size() != blockers.size()
+        || blockers.contains(id)) {
+      throw new IllegalArgumentException(
+          "o cartão não repete bloqueador nem bloqueia a si: " + id.value());
+    }
+  }
+
+  /** O cartão sem bloqueadores e sem filhos. */
+  public Card(CardId id, BoardId board, ColumnId column, long number,
+      Position position, String title, String description,
+      Optional<CardTypeId> type, CardFieldValues fields, List<LabelId> labels,
+      Optional<CardDue> due, Checklist checklist, Optional<PersonId> assignee,
+      Optional<CardId> parent, int attachments, Revision revision) {
+    this(id, board, column, number, position, title, description, type,
+        fields, labels, due, checklist, assignee, parent, List.of(),
+        ChildCounts.none(), attachments, revision);
   }
 
   public static Change<Card> create(CardId id, BoardId board,
@@ -106,6 +135,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   public Change<Card> retitle(String newTitle, Authorship by) {
     Card retitled = new Card(id, board, column, number, position, newTitle,
         description, type, fields, labels, due, checklist, assignee, parent,
+        blockers, children,
         attachments,
         revision);
     if (retitled.title().equals(title)) {
@@ -119,6 +149,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   public Change<Card> changeDescription(String newDescription, Authorship by) {
     Card described = new Card(id, board, column, number, position, title,
         newDescription, type, fields, labels, due, checklist, assignee, parent,
+        blockers, children,
         attachments,
         revision);
     if (described.description().equals(description)) {
@@ -139,7 +170,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card moved = new Card(id, board, targetColumn, number, targetPosition,
         title, description, type, fields, labels, due, checklist, assignee,
-        parent, attachments, revision);
+        parent, blockers, children, attachments, revision);
     return Change.of(moved, new CardMoved(by.occurrence(id.value()),
         column.value(), targetColumn.value(), targetPosition.value()));
   }
@@ -150,7 +181,8 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
    */
   public Card shiftedTo(Position newPosition) {
     return new Card(id, board, column, number, newPosition, title, description,
-        type, fields, labels, due, checklist, assignee, parent, attachments,
+        type, fields, labels, due, checklist, assignee, parent, blockers,
+        children, attachments,
         revision);
   }
 
@@ -165,7 +197,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card retyped = new Card(id, board, column, number, position, title,
         description, Optional.of(newType), values, labels, due, checklist,
-        assignee, parent, attachments, revision);
+        assignee, parent, blockers, children, attachments, revision);
     return Change.of(retyped,
         new CardTypeChanged(by.occurrence(id.value()), newType.value()));
   }
@@ -177,7 +209,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card cleared = new Card(id, board, column, number, position, title,
         description, Optional.empty(), CardFieldValues.none(), labels, due,
-        checklist, assignee, parent, attachments, revision);
+        checklist, assignee, parent, blockers, children, attachments, revision);
     return Change.of(cleared,
         new CardTypeCleared(by.occurrence(id.value())));
   }
@@ -190,6 +222,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card filled = new Card(id, board, column, number, position, title,
         description, type, values, labels, due, checklist, assignee, parent,
+        blockers, children,
         attachments,
         revision);
     return Change.of(filled,
@@ -310,6 +343,136 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     return withChecklist(checklist.without(itemId), by);
   }
 
+  /**
+   * O item sai do checklist e vira o cartão filho {@code child}; o filho nasce
+   * à parte, com o texto do item como título.
+   */
+  public Change<Card> convertChecklistItem(ChecklistItemId itemId,
+      CardId child, Authorship by) {
+    ChecklistItem item = checklist.require(itemId);
+    Card converted = new Card(id, board, column, number, position, title,
+        description, type, fields, labels, due, checklist.without(itemId),
+        assignee, parent, blockers, children, attachments, revision);
+    return Change.of(converted,
+        new ChecklistItemConverted(by.occurrence(id.value()),
+            itemId.value(), item.text(),
+            new CardRef(child.value(), item.text())));
+  }
+
+  /**
+   * Põe o cartão sob o pai, do mesmo quadro; {@code current} é o pai de agora,
+   * quando há. O mesmo pai não muda nada. Quem chama confere antes que o pai
+   * não descende do cartão ({@link #refuseParentCycle(Card)}).
+   */
+  public Change<Card> nestUnder(Card newParent, Optional<Card> current,
+      Authorship by) {
+    if (newParent.id().equals(id)) {
+      throw BoardError.invalidInput("Um cartão não pode ser pai de si mesmo");
+    }
+    if (!newParent.board().equals(board)) {
+      throw BoardError
+          .invalidInput("O pai precisa ser um cartão do mesmo quadro");
+    }
+    if (parent.isPresent() && parent.get().equals(newParent.id())) {
+      return Change.none(this);
+    }
+    return Change.of(withParent(Optional.of(newParent.id())),
+        new CardParentChanged(by.occurrence(id.value()),
+            currentRef(current), CardRef.of(newParent)));
+  }
+
+  /** Solta o cartão do pai; {@code current} é o pai, quando ainda existe. */
+  public Change<Card> unnest(Optional<Card> current, Authorship by) {
+    if (parent.isEmpty()) {
+      return Change.none(this);
+    }
+    return Change.of(withParent(Optional.empty()),
+        new CardParentChanged(by.occurrence(id.value()), currentRef(current),
+            null));
+  }
+
+  /** A recusa do pai que descende do cartão e fecharia um ciclo. */
+  public BoardError refuseParentCycle(Card descendant) {
+    return BoardError.conflict("O cartão " + descendant.title()
+        + " descende de " + title + ": o pai fecharia um ciclo.");
+  }
+
+  /** O cartão como pai de mais um filho, que entrou na coluna. */
+  public Card childEntered(ColumnId childColumn) {
+    return withChildren(children.entered(childColumn));
+  }
+
+  /** O cartão como pai de um filho a menos na coluna. */
+  public Card childLeft(ColumnId childColumn) {
+    return withChildren(children.left(childColumn));
+  }
+
+  /** O cartão como pai de um filho que mudou de coluna. */
+  public Card childMoved(ColumnId from, ColumnId to) {
+    return withChildren(children.moved(from, to));
+  }
+
+  /**
+   * Faz {@code blocker}, do mesmo quadro, bloquear o cartão; o que já bloqueia
+   * não muda nada. Quem chama confere antes que o bloqueador não depende do
+   * cartão ({@link #refuseBlockerCycle(Card)}).
+   */
+  public Change<Card> addBlocker(Card blocker, Authorship by) {
+    if (blocker.id().equals(id)) {
+      throw BoardError
+          .invalidInput("Um cartão não pode bloquear a si mesmo");
+    }
+    if (!blocker.board().equals(board)) {
+      throw BoardError
+          .invalidInput("O bloqueador precisa ser um cartão do mesmo quadro");
+    }
+    if (blockers.contains(blocker.id())) {
+      return Change.none(this);
+    }
+    if (blockers.size() >= BLOCKERS_MAX) {
+      throw BoardError.conflict(
+          "O cartão tem no máximo " + BLOCKERS_MAX + " bloqueadores.");
+    }
+    List<CardId> grown = new ArrayList<>(blockers);
+    grown.add(blocker.id());
+    return Change.of(withBlockers(grown),
+        new BlockerAdded(by.occurrence(id.value()), CardRef.of(blocker)));
+  }
+
+  /**
+   * Tira o bloqueador do cartão; {@code blocker} é o cartão dele, quando
+   * ainda existe. O que não bloqueia não muda nada.
+   */
+  public Change<Card> removeBlocker(CardId blockerId, Optional<Card> blocker,
+      Authorship by) {
+    if (!blockers.contains(blockerId)) {
+      return Change.none(this);
+    }
+    List<CardId> kept = new ArrayList<>(blockers);
+    kept.remove(blockerId);
+    CardRef removed = blocker.map(CardRef::of)
+        .orElse(new CardRef(blockerId.value(), null));
+    return Change.of(withBlockers(kept),
+        new BlockerRemoved(by.occurrence(id.value()), removed));
+  }
+
+  /** A recusa do bloqueador que já depende do cartão e fecharia um ciclo. */
+  public BoardError refuseBlockerCycle(Card blocker) {
+    return BoardError.conflict("O cartão " + blocker.title() + " já depende de "
+        + title + ": a dependência fecharia um ciclo.");
+  }
+
+  /**
+   * O cartão novo com o responsável e as etiquetas do pai, as que o catálogo
+   * do quadro ainda tem; o que o pai não tem, o filho também não ganha.
+   */
+  public Card inheritFrom(Card from, BoardLabels catalog) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, from.labelsIn(catalog), due, checklist,
+        from.assignee().or(() -> assignee), parent, blockers, children,
+        attachments, revision);
+  }
+
   public boolean isIn(ColumnId candidate) {
     return column.equals(candidate);
   }
@@ -360,27 +523,57 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
   }
 
+  private Card withParent(Optional<CardId> changed) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, labels, due, checklist, assignee, changed, blockers,
+        children, attachments, revision);
+  }
+
+  private Card withBlockers(List<CardId> changed) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, labels, due, checklist, assignee, parent, changed,
+        children, attachments, revision);
+  }
+
+  private Card withChildren(ChildCounts changed) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, labels, due, checklist, assignee, parent, blockers,
+        changed, attachments, revision);
+  }
+
+  /** O pai de agora no fato; sem o cartão dele, só o id, quando há. */
+  private CardRef currentRef(Optional<Card> current) {
+    if (current.isPresent()) {
+      return CardRef.of(current.get());
+    }
+    return parent.map(id -> new CardRef(id.value(), null)).orElse(null);
+  }
+
   private Card withAttachments(int count) {
     return new Card(id, board, column, number, position, title, description,
-        type, fields, labels, due, checklist, assignee, parent, count,
+        type, fields, labels, due, checklist, assignee, parent, blockers,
+        children, count,
         revision);
   }
 
   private Card withLabels(List<LabelId> changed) {
     return new Card(id, board, column, number, position, title, description,
-        type, fields, changed, due, checklist, assignee, parent, attachments,
+        type, fields, changed, due, checklist, assignee, parent, blockers,
+        children, attachments,
         revision);
   }
 
   private Card withDue(Optional<CardDue> changed) {
     return new Card(id, board, column, number, position, title, description,
-        type, fields, labels, changed, checklist, assignee, parent, attachments,
+        type, fields, labels, changed, checklist, assignee, parent, blockers,
+        children, attachments,
         revision);
   }
 
   private Change<Card> withChecklist(Checklist changed, Authorship by) {
     Card checked = new Card(id, board, column, number, position, title,
         description, type, fields, labels, due, changed, assignee, parent,
+        blockers, children,
         attachments,
         revision);
     return Change.of(checked, new CardChecklistChanged(

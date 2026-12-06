@@ -7,6 +7,7 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardLabels;
+import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardField;
@@ -17,6 +18,7 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Checklist;
+import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.CommandRequest;
@@ -35,6 +37,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * O quadro "Compras", já gravado uma vez, no workspace dos testes, com as
@@ -89,6 +92,22 @@ final class PurchasesBoard {
         Optional.empty(), 0, SAVED);
   }
 
+  /** Um cartão do quadro, já gravado uma vez, com pai, bloqueios e filhos. */
+  static Card linked(CardId id, ColumnId column, long number, String title,
+      Optional<CardId> parent, List<CardId> blockers, ChildCounts children) {
+    return new Card(id, ID, column, number, Position.first(), title, "",
+        Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
+        Checklist.none(), Optional.empty(), parent, blockers, children, 0,
+        SAVED);
+  }
+
+  /** O quadro com a coluna "Feito" como conclusão e as regras ligadas. */
+  void storeRules(BoardRule... rules) {
+    boards.put(new Board(ID, WORKSPACE, "Compras", CodePrefix.standard(),
+        new BoardRules(Set.of(rules)), Optional.of(DONE), BoardLabels.none(),
+        1, 0, SAVED));
+  }
+
   static Board storedWithDoneColumn(ColumnId done) {
     return new Board(ID, WORKSPACE, "Compras", CodePrefix.standard(),
         BoardRules.none(), Optional.of(done), BoardLabels.none(), 1, 0, SAVED);
@@ -120,6 +139,7 @@ final class PurchasesBoard {
         current.title(), current.description(), current.type(),
         current.fields(), current.labels(), current.due(),
         current.checklist(), current.assignee(), current.parent(),
+        current.blockers(), current.children(),
         current.attachments(),
         current.revision().next()));
   }

@@ -2,6 +2,7 @@ package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ChecklistItem;
 import dev.playground.board.core.domain.model.LabelId;
@@ -16,14 +17,25 @@ import java.util.Map;
  * {@code labelIds} são as etiquetas do catálogo do quadro, na ordem em que
  * entraram no cartão; sem prazo, {@code dueDate} é {@code null} e
  * {@code dueDone}, {@code false}. {@code attachmentCount} conta os anexos,
- * listados em {@code .../attachments}. {@code revision} é a mesma do
+ * listados em {@code .../attachments}. Sem pai, {@code parentId} é
+ * {@code null}; {@code blockedBy} são os cartões que bloqueiam este, na ordem
+ * em que entraram; e {@code children} conta os filhos diretos e os que estão
+ * na coluna de conclusão do quadro. {@code revision} é a mesma do
  * {@code ETag} que o cartão devolve ao ser lido, criado ou alterado.
  */
 public record CardResponse(String id, String boardId, String columnId,
     long number, String code, String title, String description,
     String typeId, Map<String, Object> fields, List<String> labelIds,
     String dueDate, boolean dueDone, List<ChecklistItemResponse> checklist,
-    int attachmentCount, long revision) {
+    int attachmentCount, String parentId, List<String> blockedBy,
+    ChildrenResponse children, long revision) {
+
+  /**
+   * Os filhos diretos do cartão: todos e os que estão na coluna de conclusão
+   * do quadro (nenhum, sem ela).
+   */
+  public record ChildrenResponse(int total, int done) {
+  }
 
   /** Item do checklist, na ordem em que entrou. */
   public record ChecklistItemResponse(String id, String text, boolean done) {
@@ -45,6 +57,9 @@ public record CardResponse(String id, String boardId, String columnId,
         card.due().filter(due -> due.done()).isPresent(),
         card.checklist().items().stream().map(ChecklistItemResponse::of)
             .toList(),
-        card.attachments(), card.revision().value());
+        card.attachments(), card.parent().map(CardId::value).orElse(null),
+        card.blockers().stream().map(CardId::value).toList(),
+        new ChildrenResponse(card.children().total(), view.doneChildren()),
+        card.revision().value());
   }
 }

@@ -36,6 +36,7 @@ class BoardErrorTest {
         BoardError.idempotencyKeyReused("x").code().value());
     assertEquals("card_type_in_use",
         BoardError.cardTypeInUse("x").code().value());
+    assertEquals("card_blocked", BoardError.cardBlocked("x").code().value());
   }
 
   @Test

@@ -43,7 +43,14 @@ import java.util.Optional;
  * revisão lida, e, quando o tipo muda, mais um cartão na contagem do tipo
  * novo, que precisa existir, e menos um na do anterior; emite o cartão com a
  * revisão nova e falha com {@code precondition_failed} quando o cartão mudou
- * ou o tipo novo saiu do quadro desde a leitura.
+ * ou o tipo novo saiu do quadro desde a leitura. A criação de um filho grava
+ * junto o pai, com a contagem dos filhos e os fatos dele, quando houver, e com
+ * a condição da revisão lida; o movimento grava junto o pai do cartão que
+ * muda de coluna, com a contagem, e confere a revisão dos cartões de
+ * {@code guards}, sem gravá-los. {@code reparent} grava junto, ou não grava
+ * nada, o cartão e os pais de antes e de depois, com a contagem, cada um com
+ * a condição da revisão lida, e emite o cartão com a revisão nova; falha com
+ * {@code precondition_failed} quando algum deles mudou desde a leitura.
  */
 public interface Cards {
 
@@ -63,17 +70,28 @@ public interface Cards {
   Uni<Card> retype(WorkspaceId workspace, Change<Card> change,
       Optional<CardTypeId> previous, CommandContext context);
 
+  Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
+      List<Card> parents, CommandContext context);
+
   Uni<Results> list(WorkspaceId workspace, Listing listing);
 
   /**
    * NOTE: {@code board} já tem o número seguinte, e {@code column}, a ocupação e
    * o fim com o cartão; o número do cartão é o que o quadro gravado precisa ter.
+   * {@code parent} é o pai do cartão que nasce filho, já com ele na contagem
+   * dos filhos e, quando a criação também muda o pai, com os fatos dele.
    */
-  record NewCard(Board board, Column column, Change<Card> card) {
+  record NewCard(Board board, Column column, Change<Card> card,
+      Optional<Change<Card>> parent) {
     public NewCard {
       Objects.requireNonNull(board, "board");
       Objects.requireNonNull(column, "column");
       Objects.requireNonNull(card, "card");
+      Objects.requireNonNull(parent, "parent");
+    }
+
+    public NewCard(Board board, Column column, Change<Card> card) {
+      this(board, column, card, Optional.empty());
     }
   }
 

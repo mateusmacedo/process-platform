@@ -9,6 +9,7 @@ import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import io.quarkus.test.Mock;
@@ -77,9 +78,17 @@ public class InMemoryCards implements Cards {
           || current.nextNumber() != card.number();
       boolean columnChanged = column == null
           || !column.revision().equals(creation.column().revision());
-      if (numberTaken || columnChanged) {
+      boolean parentChanged = creation.parent()
+          .map(parent -> !sameRevision(workspace, parent.state()))
+          .orElse(false);
+      if (numberTaken || columnChanged || parentChanged) {
         throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
       }
+      List<DomainFact> facts = new ArrayList<>(creation.card().facts());
+      creation.parent().ifPresent(parent -> {
+        put(workspace, revised(parent.state()));
+        facts.addAll(parent.facts());
+      });
       boards.put(new Board(current.id(), current.workspace(), current.name(),
           current.codePrefix(), current.rules(), current.doneColumn(),
           current.labels(),
@@ -88,8 +97,7 @@ public class InMemoryCards implements Cards {
       columns.put(workspace, revised(creation.column()));
       Card saved = revised(card);
       put(workspace, saved);
-      receipts.record(workspace, context, Outcome.CREATED, saved,
-          creation.card().facts());
+      receipts.record(workspace, context, Outcome.CREATED, saved, facts);
       return saved;
     });
   }
@@ -176,9 +184,16 @@ public class InMemoryCards implements Cards {
       for (Card neighbor : move.shifted()) {
         changed |= !sameRevision(workspace, neighbor);
       }
+      for (Card guard : move.guards()) {
+        changed |= !sameRevision(workspace, guard);
+      }
+      if (move.parent().isPresent()) {
+        changed |= !sameRevision(workspace, move.parent().get());
+      }
       if (changed) {
         throw BoardError.preconditionFailed("O cartão ou a coluna mudaram");
       }
+      move.parent().ifPresent(parent -> put(workspace, revised(parent)));
       for (Column column : move.columns()) {
         columns.put(workspace, revised(column));
       }
@@ -189,6 +204,29 @@ public class InMemoryCards implements Cards {
       put(workspace, saved);
       receipts.record(workspace, context, Outcome.CHANGED, saved,
           move.card().facts());
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
+      List<Card> parents, CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      Card card = change.state();
+      boolean changed = !sameRevision(workspace, card);
+      for (Card parent : parents) {
+        changed |= !sameRevision(workspace, parent);
+      }
+      if (changed) {
+        throw BoardError.preconditionFailed("O cartão ou o pai mudaram");
+      }
+      for (Card parent : parents) {
+        put(workspace, revised(parent));
+      }
+      Card saved = revised(card);
+      put(workspace, saved);
+      receipts.record(workspace, context, Outcome.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
@@ -254,7 +292,8 @@ public class InMemoryCards implements Cards {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
-        card.assignee(), card.parent(), card.attachments(),
+        card.assignee(), card.parent(), card.blockers(), card.children(),
+        card.attachments(),
         card.revision().next());
   }
 

@@ -1,0 +1,65 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/**
+ * Faz um cartão do mesmo quadro bloquear o cartão. Recusa o próprio cartão, o
+ * que não existe ou é de outro quadro e o que já depende do cartão, direto ou
+ * por uma cadeia de bloqueadores, porque a dependência fecharia um ciclo.
+ */
+public final class AddCardBlocker {
+
+  public record Command(CardTarget target, CardId blocker) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(blocker, "blocker");
+    }
+  }
+
+  private final CardPolicy policy;
+  private final Cards cards;
+
+  public AddCardBlocker(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    this.policy = new CardPolicy(grants, boards, cards, clock);
+    this.cards = Objects.requireNonNull(cards, "cards");
+  }
+
+  public Uni<CardView> execute(Command command) {
+    WorkspaceId workspace = command.target().workspace();
+    return policy.planned(command.target(),
+        (card, board, by) -> cards.find(workspace, command.blocker())
+            .flatMap(blocker -> blocked(workspace, card, blocker, by)));
+  }
+
+  private Uni<Change<Card>> blocked(WorkspaceId workspace, Card card,
+      Card blocker, Authorship by) {
+    if (blocker == null) {
+      throw BoardError
+          .invalidInput("O bloqueador precisa ser um cartão do mesmo quadro");
+    }
+    Change<Card> change = card.addBlocker(blocker, by);
+    if (change.isEmpty()) {
+      return Uni.createFrom().item(change);
+    }
+    return CardGraph.dependsOn(cards, workspace, blocker, card.id())
+        .map(cycle -> {
+          if (cycle) {
+            throw card.refuseBlockerCycle(blocker);
+          }
+          return change;
+        });
+  }
+}

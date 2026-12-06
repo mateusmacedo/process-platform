@@ -242,6 +242,21 @@ functions:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}
           method: delete
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}/convert
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/parent
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/parent
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/blockers/{blockerId}
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/blockers/{blockerId}
+          method: delete
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/comments
           method: get
       - httpApi:

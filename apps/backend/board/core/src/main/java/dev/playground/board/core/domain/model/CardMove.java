@@ -1,8 +1,12 @@
 package dev.playground.board.core.domain.model;
 
 import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * O movimento de um cartão: o cartão no lugar novo com os fatos, as colunas que
@@ -13,15 +17,25 @@ import java.util.Objects;
  * lugar nela. Noutra coluna, o limite rígido cheio recusa com
  * {@code column_wip_limit}, e o flexível aceita, com o fato do limite
  * excedido. Na mesma coluna, a ocupação não muda, e a coluna só é gravada
- * quando o fim dela avança.
+ * quando o fim dela avança. O pai do cartão que muda de coluna entra com a
+ * contagem dos filhos por coluna ({@link #countedBy(Card, ColumnId)}), e
+ * {@code guards} são cartões que a gravação só confere, sem mudar: os
+ * bloqueadores que deixaram o cartão entrar na coluna de conclusão.
  */
 public record CardMove(Change<Card> card, List<Column> columns,
-    List<Card> shifted) {
+    List<Card> shifted, Optional<Card> parent, List<Card> guards) {
 
   public CardMove {
     Objects.requireNonNull(card, "card");
+    Objects.requireNonNull(parent, "parent");
     columns = List.copyOf(columns);
     shifted = List.copyOf(shifted);
+    guards = List.copyOf(guards);
+  }
+
+  public CardMove(Change<Card> card, List<Column> columns,
+      List<Card> shifted) {
+    this(card, columns, shifted, Optional.empty(), List.of());
   }
 
   /** O cartão que já está no lugar pedido: nada muda nem é gravado. */
@@ -51,6 +65,55 @@ public record CardMove(Change<Card> card, List<Column> columns,
     }
     return new CardMove(counted, List.of(source.release(), admitted),
         slot.shifted());
+  }
+
+  /**
+   * O movimento com o pai do cartão, que sai da contagem da coluna de origem
+   * e entra na de destino. O cartão que fica na mesma coluna não muda o pai.
+   * Quando o pai é um dos vizinhos reposicionados, a contagem muda nele, para
+   * o mesmo item não ser gravado duas vezes.
+   */
+  public CardMove countedBy(Card parentRead, ColumnId from) {
+    ColumnId to = card.state().column();
+    if (from.equals(to)) {
+      return this;
+    }
+    List<Card> neighbors = new ArrayList<>();
+    boolean amongNeighbors = false;
+    for (Card neighbor : shifted) {
+      if (neighbor.id().equals(parentRead.id())) {
+        neighbors.add(neighbor.childMoved(from, to));
+        amongNeighbors = true;
+      } else {
+        neighbors.add(neighbor);
+      }
+    }
+    if (amongNeighbors) {
+      return new CardMove(card, columns, neighbors, Optional.empty(), guards);
+    }
+    return new CardMove(card, columns, shifted,
+        Optional.of(parentRead.childMoved(from, to)), guards);
+  }
+
+  /**
+   * O movimento que confere, na mesma gravação, que os cartões lidos não
+   * mudaram; os que o movimento já grava, com a condição da revisão, ficam
+   * de fora.
+   */
+  public CardMove guardedBy(List<Card> read) {
+    Set<CardId> written = new HashSet<>();
+    written.add(card.state().id());
+    parent.ifPresent(stored -> written.add(stored.id()));
+    for (Card neighbor : shifted) {
+      written.add(neighbor.id());
+    }
+    List<Card> kept = new ArrayList<>();
+    for (Card candidate : read) {
+      if (!written.contains(candidate.id())) {
+        kept.add(candidate);
+      }
+    }
+    return new CardMove(card, columns, shifted, parent, kept);
   }
 
   public boolean isEmpty() {

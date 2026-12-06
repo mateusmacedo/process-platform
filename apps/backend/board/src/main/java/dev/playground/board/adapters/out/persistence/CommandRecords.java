@@ -55,11 +55,12 @@ public class CommandRecords {
   /**
    * O que o comando gravou: os fatos, a revisão nova do agregado e, para o
    * recibo, o desfecho e a imagem do item ({@code null} quando ele foi
-   * apagado).
+   * apagado). {@code versions} traz a revisão nova de outro agregado da
+   * mesma transação que também tem fatos, pelo id dele.
    */
   record Written(WorkspaceId workspace, CommandContext context,
       List<DomainFact> facts, Revision version, Outcome outcome,
-      Map<String, AttributeValue> image) {
+      Map<String, AttributeValue> image, Map<String, Revision> versions) {
 
     Written {
       Objects.requireNonNull(workspace, "workspace");
@@ -67,6 +68,17 @@ public class CommandRecords {
       Objects.requireNonNull(version, "version");
       Objects.requireNonNull(outcome, "outcome");
       facts = List.copyOf(facts);
+      versions = Map.copyOf(versions);
+    }
+
+    Written(WorkspaceId workspace, CommandContext context,
+        List<DomainFact> facts, Revision version, Outcome outcome,
+        Map<String, AttributeValue> image) {
+      this(workspace, context, facts, version, outcome, image, Map.of());
+    }
+
+    Revision versionOf(DomainFact fact) {
+      return versions.getOrDefault(fact.occurrence().aggregateId(), version);
     }
   }
 
@@ -183,7 +195,7 @@ public class CommandRecords {
     item.put("workspaceId", text(occurrence.workspaceId()));
     item.put("aggregateId", text(occurrence.aggregateId()));
     item.put("aggregateVersion",
-        AttributeValue.fromN(Long.toString(written.version().value())));
+        AttributeValue.fromN(Long.toString(written.versionOf(fact).value())));
     item.put("correlationId", text(context.correlationId()));
     item.put("causationId", text(context.idempotencyKey().value()));
     item.put("origin", text(ORIGIN));

@@ -1,6 +1,7 @@
 package dev.playground.board.config;
 
 import dev.playground.board.core.application.service.AddBoardLabel;
+import dev.playground.board.core.application.service.AddCardBlocker;
 import dev.playground.board.core.application.service.AddCardLabel;
 import dev.playground.board.core.application.service.AddCardType;
 import dev.playground.board.core.application.service.AddChecklistItem;
@@ -12,9 +13,11 @@ import dev.playground.board.core.application.service.ChangeCardType;
 import dev.playground.board.core.application.service.CheckChecklistItem;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
 import dev.playground.board.core.application.service.ClearCardDue;
+import dev.playground.board.core.application.service.ClearCardParent;
 import dev.playground.board.core.application.service.ClearCardType;
 import dev.playground.board.core.application.service.ClearDoneColumn;
 import dev.playground.board.core.application.service.CompleteCardDue;
+import dev.playground.board.core.application.service.ConvertChecklistItem;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.DefineCardTypeFields;
@@ -36,6 +39,7 @@ import dev.playground.board.core.application.service.LockColumn;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.RemoveAttachment;
 import dev.playground.board.core.application.service.RemoveBoardLabel;
+import dev.playground.board.core.application.service.RemoveCardBlocker;
 import dev.playground.board.core.application.service.RemoveCardLabel;
 import dev.playground.board.core.application.service.RemoveCardType;
 import dev.playground.board.core.application.service.RemoveChecklistItem;
@@ -45,6 +49,7 @@ import dev.playground.board.core.application.service.RemoveWipLimit;
 import dev.playground.board.core.application.service.ReopenCardDue;
 import dev.playground.board.core.application.service.RepositionColumn;
 import dev.playground.board.core.application.service.SetCardDue;
+import dev.playground.board.core.application.service.SetCardParent;
 import dev.playground.board.core.application.service.SetWipLimit;
 import dev.playground.board.core.application.service.ShowColumn;
 import dev.playground.board.core.application.service.UncheckChecklistItem;
@@ -383,6 +388,42 @@ public class UseCases {
   RemoveChecklistItem removeChecklistItem(Grants grants, Boards boards,
       Cards cards, Clock clock) {
     return new RemoveChecklistItem(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ConvertChecklistItem convertChecklistItem(Grants grants, Boards boards,
+      Columns columns, Cards cards, Clock clock) {
+    return new ConvertChecklistItem(grants, boards, columns, cards,
+        () -> new CardId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SetCardParent setCardParent(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new SetCardParent(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ClearCardParent clearCardParent(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new ClearCardParent(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AddCardBlocker addCardBlocker(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new AddCardBlocker(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveCardBlocker removeCardBlocker(Grants grants, Boards boards,
+      Cards cards, Clock clock) {
+    return new RemoveCardBlocker(grants, boards, cards, clock);
   }
 
   @Produces

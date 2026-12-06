@@ -199,6 +199,14 @@ components:
         beforeCardId:
           type: string
           pattern: \S+
+    CardParentRequest:
+      type: object
+      required:
+      - parentId
+      properties:
+        parentId:
+          type: string
+          pattern: \S
     CardRequest:
       type: object
       required:
@@ -215,6 +223,9 @@ components:
         description:
           type: string
           maxLength: 10000
+        parentId:
+          type: string
+          pattern: \S+
     CardResponse:
       type: object
       properties:
@@ -253,6 +264,14 @@ components:
         attachmentCount:
           type: integer
           format: int32
+        parentId:
+          type: string
+        blockedBy:
+          type: array
+          items:
+            type: string
+        children:
+          $ref: "#/components/schemas/ChildrenResponse"
         revision:
           type: integer
           format: int64
@@ -353,6 +372,15 @@ components:
           type: string
         done:
           type: boolean
+    ChildrenResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int32
+        done:
+          type: integer
+          format: int32
     ColumnChangesRequest:
       type: object
       properties:
@@ -1273,7 +1301,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/CardResponse"
         "400":
-          description: Entrada inválida ou coluna de outro quadro
+          description: "Entrada inválida, coluna de outro quadro ou pai que não é\
+            \ cartão do quadro"
           content:
             application/json:
               schema:
@@ -3155,6 +3184,177 @@ paths:
       - Card Attachments Resource
       security:
       - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/blockers/{blockerId}:
+    delete:
+      parameters:
+      - name: blockerId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: "Entrada inválida, o próprio cartão, bloqueador que não é cartã\
+            o do quadro ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Bloqueador que já depende do cartão (ciclo), cartão com o\
+            \ máximo de bloqueadores, disputa com outro pedido ou chave de idempotê\
+            ncia reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O bloqueador deixou de bloquear o cartão, com a revisão nova\
+            \ no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Card Blockers Resource
+      security:
+      - SecurityScheme: []
+    put:
+      parameters:
+      - name: blockerId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: "Entrada inválida, o próprio cartão, bloqueador que não é cartã\
+            o do quadro ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Bloqueador que já depende do cartão (ciclo), cartão com o\
+            \ máximo de bloqueadores, disputa com outro pedido ou chave de idempotê\
+            ncia reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O bloqueador passou a bloquear o cartão, com a revisão nova\
+            \ no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Add
+      tags:
+      - Card Blockers Resource
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/checklist:
     post:
       parameters:
@@ -3401,6 +3601,92 @@ paths:
         "401":
           description: Not Authorized
       summary: Check
+      tags:
+      - Card Checklist Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}/convert:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou item do checklist não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Coluna do pai travada (column_locked), coluna cheia sob limite\
+            \ rígido (column_wip_limit), disputa com outro pedido ou chave de idempotê\
+            ncia reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "Cartão filho criado no fim da coluna do pai, com o texto do\
+            \ item como título e a revisão dele no ETag; o item saiu do checklist\
+            \ do pai"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Convert
       tags:
       - Card Checklist Resource
       security:
@@ -4221,8 +4507,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "Coluna travada, limite rígido cheio, disputa com outro pedido\
-            \ ou chave de idempotência reaproveitada"
+          description: "Coluna travada, limite rígido cheio, entrada na coluna de\
+            \ conclusão segura por uma regra do quadro (card_blocked), disputa com\
+            \ outro pedido ou chave de idempotência reaproveitada"
           content:
             application/json:
               schema:
@@ -4238,6 +4525,167 @@ paths:
       summary: Move
       tags:
       - Cards Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/parent:
+    put:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardParentRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, o próprio cartão, pai que não é cartão do\
+            \ quadro ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Pai que descende do cartão (ciclo), disputa com outro pedido\
+            \ ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Cartão sob o pai, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Set
+      tags:
+      - Card Parent Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: "Entrada inválida, o próprio cartão, pai que não é cartão do\
+            \ quadro ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Pai que descende do cartão (ciclo), disputa com outro pedido\
+            \ ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Cartão sem pai, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Clear
+      tags:
+      - Card Parent Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/type:

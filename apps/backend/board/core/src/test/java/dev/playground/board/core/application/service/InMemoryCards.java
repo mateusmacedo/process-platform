@@ -100,9 +100,14 @@ class InMemoryCards implements Cards {
           || current.nextNumber() != creation.card().state().number();
       boolean columnChanged = column == null
           || !column.revision().equals(creation.column().revision());
-      if (numberTaken || columnChanged) {
+      boolean parentChanged = creation.parent()
+          .map(parent -> !sameRevision(workspace, parent.state()))
+          .orElse(false);
+      if (numberTaken || columnChanged || parentChanged) {
         throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
       }
+      creation.parent()
+          .ifPresent(parent -> put(workspace, revised(parent.state())));
       boards.put(new Board(current.id(), current.workspace(), current.name(),
           current.codePrefix(), current.rules(), current.doneColumn(),
           current.labels(),
@@ -112,6 +117,8 @@ class InMemoryCards implements Cards {
       Card saved = revised(creation.card().state());
       put(workspace, saved);
       log.record(creation.card().facts(), context);
+      creation.parent().filter(parent -> !parent.isEmpty())
+          .ifPresent(parent -> log.record(parent.facts(), context));
       return saved;
     });
   }
@@ -178,9 +185,16 @@ class InMemoryCards implements Cards {
       for (Card neighbor : move.shifted()) {
         changed |= !sameRevision(workspace, neighbor);
       }
+      for (Card guard : move.guards()) {
+        changed |= !sameRevision(workspace, guard);
+      }
+      if (move.parent().isPresent()) {
+        changed |= !sameRevision(workspace, move.parent().get());
+      }
       if (changed) {
         throw BoardError.preconditionFailed("O cartão ou a coluna mudaram");
       }
+      move.parent().ifPresent(parent -> put(workspace, revised(parent)));
       for (Column column : move.columns()) {
         columns.put(workspace, revised(column));
       }
@@ -210,6 +224,30 @@ class InMemoryCards implements Cards {
       if (typeChanged) {
         card.type().ifPresent(type -> cardTypes.count(workspace, type, 1));
         previous.ifPresent(type -> cardTypes.count(workspace, type, -1));
+      }
+      Card saved = revised(card);
+      put(workspace, saved);
+      log.record(change.facts(), context);
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
+      List<Card> parents, CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      saves++;
+      saveInterference.run();
+      Card card = change.state();
+      boolean changed = !sameRevision(workspace, card);
+      for (Card parent : parents) {
+        changed |= !sameRevision(workspace, parent);
+      }
+      if (changed) {
+        throw BoardError.preconditionFailed("O cartão ou o pai mudaram");
+      }
+      for (Card parent : parents) {
+        put(workspace, revised(parent));
       }
       Card saved = revised(card);
       put(workspace, saved);
@@ -291,8 +329,8 @@ class InMemoryCards implements Cards {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
-        card.assignee(), card.parent(), card.attachments(),
-        card.revision().next());
+        card.assignee(), card.parent(), card.blockers(), card.children(),
+        card.attachments(), card.revision().next());
   }
 
   private static Column revised(Column column) {

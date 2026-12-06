@@ -1,6 +1,7 @@
 package dev.playground.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -167,5 +168,71 @@ class CardMoveTest {
     assertEquals(card, move.card().state());
     assertEquals(List.of(), move.columns());
     assertEquals(List.of(), move.shifted());
+  }
+
+  private static Card parent(String id, ColumnId column, Position position) {
+    return new Card(new CardId(id), BOARD, column, 9, position, "Mudança", "",
+        Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
+        Checklist.none(), Optional.empty(), Optional.empty(), List.of(),
+        ChildCounts.none().entered(TODO), 0, SAVED);
+  }
+
+  @Test
+  void movesTheChildInTheCountOfTheParent() {
+    Column todo = column(TODO, Optional.empty(), false, 1);
+    Slot slot = Slot.atEnd(column(DOING, Optional.empty(), false, 0));
+    Card parent = parent("card-9", TODO, Position.first());
+
+    CardMove move = CardMove.of(card(), todo, slot, BY).countedBy(parent,
+        TODO);
+
+    Card counted = move.parent().orElseThrow();
+    assertEquals(0, counted.children().in(TODO));
+    assertEquals(1, counted.children().in(DOING));
+    assertEquals(SAVED, counted.revision());
+  }
+
+  @Test
+  void countsInTheNeighborWhenTheParentIsShifted() {
+    Column todo = column(TODO, Optional.empty(), false, 1);
+    Card parent = parent("card-9", DOING, Position.first());
+    Card shifted = parent
+        .shiftedTo(Position.after(Position.first()).orElseThrow());
+    Card other = parent("card-8", DOING, Position.first());
+    Slot slot = new Slot(column(DOING, Optional.empty(), false, 2),
+        Position.first(), List.of(other, shifted));
+
+    CardMove move = CardMove.of(card(), todo, slot, BY).countedBy(parent,
+        TODO);
+
+    assertEquals(Optional.empty(), move.parent());
+    assertEquals(1, move.shifted().get(1).children().in(DOING));
+    assertEquals(shifted.position(), move.shifted().get(1).position());
+    assertEquals(other, move.shifted().get(0));
+  }
+
+  @Test
+  void leavesTheParentOutWhenTheCardStaysInTheColumn() {
+    Column todo = column(TODO, Optional.empty(), false, 1);
+    Slot slot = new Slot(todo, Position.after(Position.first()).orElseThrow(),
+        List.of());
+
+    CardMove move = CardMove.of(card(), todo, slot, BY);
+
+    assertSame(move, move.countedBy(parent("card-9", TODO, Position.first()),
+        TODO));
+  }
+
+  @Test
+  void guardsOnlyTheCardsTheMoveDoesNotWrite() {
+    Column todo = column(TODO, Optional.empty(), false, 1);
+    Card parent = parent("card-9", TODO, Position.first());
+    Card blocker = parent("card-7", DOING, Position.first());
+    Slot slot = Slot.atEnd(column(DOING, Optional.empty(), false, 0));
+
+    CardMove move = CardMove.of(card(), todo, slot, BY)
+        .countedBy(parent, TODO).guardedBy(List.of(parent, blocker, card()));
+
+    assertEquals(List.of(blocker), move.guards());
   }
 }
