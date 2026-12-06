@@ -20,23 +20,28 @@ Criar um cartão grava cartão, quadro e coluna numa só `TransactWriteItems`, e
 ### Comandos
 
 - Toda mudança de **política** é um comando com o nome da intenção, numa rota própria, e não um campo de `PATCH`. Ação sem valor é `POST` num sub-recurso com o nome da ação; política com valor é `PUT` no sub-recurso da política para definir e `DELETE` para tirar.
-- `PATCH` só para **texto descritivo**: nome e prefixo do quadro, nome da coluna, nome e cor do tipo de cartão, título e descrição do cartão e os valores dos campos do tipo do cartão, que se editam juntos num formulário, como título e descrição. Cada campo mudado gera o fato dele; sem mudança, nada é gravado.
+- `PATCH` só para **texto descritivo**: nome e prefixo do quadro, nome e cor da etiqueta do catálogo do quadro, nome da coluna, nome e cor do tipo de cartão, título e descrição do cartão e os valores dos campos do tipo do cartão, que se editam juntos num formulário, como título e descrição. Cada campo mudado gera o fato dele; sem mudança, nada é gravado.
 - Todo pedido de escrita exige `Idempotency-Key` (ADR 0032), inclusive as criações. `If-Match` é obrigatório no `PATCH` e no `DELETE` do recurso. Nos comandos, é opcional e, quando vem, é conferido: o caso de uso lê o agregado, aplica a intenção e grava com a condição da revisão lida, tentando de novo em disputa. Assim, quem trava uma coluna não recebe `412` só porque um cartão entrou nela.
 - O método do agregado tem o nome da intenção (`lock`, `limitTo`, `retitle`) e devolve o estado novo junto com os fatos da mudança. Os agregados não têm setters.
 
 Rotas de política (prefixo `/v1/workspaces/{workspaceId}`):
 
-| Intenção                                     | Rota                                                                 |
-| -------------------------------------------- | -------------------------------------------------------------------- |
-| Escolher ou tirar a coluna de conclusão      | `PUT` e `DELETE {ws}/boards/{boardId}/done-column`                   |
-| Ligar ou desligar uma regra                  | `PUT` e `DELETE {ws}/boards/{boardId}/rules/{rule}`                  |
-| Pôr ou tirar o limite da coluna              | `PUT` e `DELETE {ws}/boards/{boardId}/columns/{columnId}/wip-limit`  |
-| Travar e destravar a coluna                  | `POST {ws}/boards/{boardId}/columns/{columnId}/lock` e `.../unlock`  |
-| Ocultar e mostrar a coluna                   | `POST {ws}/boards/{boardId}/columns/{columnId}/hide` e `.../show`    |
-| Mudar a coluna de lugar                      | `POST {ws}/boards/{boardId}/columns/{columnId}/moves`                |
-| Mover, arquivar, restaurar e copiar o cartão | `POST {ws}/cards/{cardId}/moves`, `/archive`, `/restore` e `/copies` |
-| Definir os campos do tipo de cartão          | `PUT {ws}/boards/{boardId}/card-types/{typeId}/fields`               |
-| Pôr o cartão num tipo ou voltá-lo ao padrão  | `PUT` e `DELETE {ws}/cards/{cardId}/type`                            |
+| Intenção                                     | Rota                                                                   |
+| -------------------------------------------- | ---------------------------------------------------------------------- |
+| Escolher ou tirar a coluna de conclusão      | `PUT` e `DELETE {ws}/boards/{boardId}/done-column`                     |
+| Ligar ou desligar uma regra                  | `PUT` e `DELETE {ws}/boards/{boardId}/rules/{rule}`                    |
+| Pôr ou tirar o limite da coluna              | `PUT` e `DELETE {ws}/boards/{boardId}/columns/{columnId}/wip-limit`    |
+| Travar e destravar a coluna                  | `POST {ws}/boards/{boardId}/columns/{columnId}/lock` e `.../unlock`    |
+| Ocultar e mostrar a coluna                   | `POST {ws}/boards/{boardId}/columns/{columnId}/hide` e `.../show`      |
+| Mudar a coluna de lugar                      | `POST {ws}/boards/{boardId}/columns/{columnId}/moves`                  |
+| Mover, arquivar, restaurar e copiar o cartão | `POST {ws}/cards/{cardId}/moves`, `/archive`, `/restore` e `/copies`   |
+| Definir os campos do tipo de cartão          | `PUT {ws}/boards/{boardId}/card-types/{typeId}/fields`                 |
+| Pôr o cartão num tipo ou voltá-lo ao padrão  | `PUT` e `DELETE {ws}/cards/{cardId}/type`                              |
+| Pôr e tirar etiqueta do cartão               | `PUT` e `DELETE {ws}/cards/{cardId}/labels/{labelId}`                  |
+| Pôr e tirar o prazo do cartão                | `PUT` e `DELETE {ws}/cards/{cardId}/due`                               |
+| Cumprir e reabrir o prazo                    | `POST {ws}/cards/{cardId}/due/complete` e `.../reopen`                 |
+| Acrescentar e tirar item do checklist        | `POST {ws}/cards/{cardId}/checklist` e `DELETE .../checklist/{itemId}` |
+| Marcar e desmarcar item do checklist         | `POST {ws}/cards/{cardId}/checklist/{itemId}/check` e `.../uncheck`    |
 
 O painel deixa de gravar a configuração inteira: o diálogo de configuração do quadro manda um comando por parte mudada e mostra quais partes não foram salvas.
 
@@ -65,12 +70,13 @@ Condições: tudo na tabela do `board`; cada agregado gravado com a própria con
 
 Catálogo inicial dos fatos internos (cresce com os comandos, sempre nessa forma):
 
-| Agregado       | Fatos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Quadro         | `BoardCreated`, `BoardRenamed`, `CodePrefixChanged`, `DoneColumnChosen`, `DoneColumnCleared`, `BoardRuleEnabled`, `BoardRuleDisabled`, `BoardDeleted`                                                                                                                                                                                                                                                                                                                                                  |
-| Tipo de cartão | `CardTypeAdded`, `CardTypeRenamed`, `CardTypeRecolored`, `CardTypeFieldsDefined`, `CardTypeRemoved`                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Coluna         | `ColumnAdded`, `ColumnRenamed`, `ColumnRepositioned`, `WipLimitSet`, `WipLimitRemoved`, `ColumnHidden`, `ColumnShown`, `ColumnLocked`, `ColumnUnlocked`, `ColumnRemoved`                                                                                                                                                                                                                                                                                                                               |
-| Cartão         | `CardCreated`, `CardMoved`, `WipLimitExceeded`, `CardRetitled`, `CardDescriptionChanged`, `CardParentChanged`, `CardLabelsChanged`, `CardDueChanged`, `CardDueCompleted`, `CardDueReopened`, `CardChecklistChanged`, `ChecklistItemConverted`, `CardArchived`, `CardRestored`, `CardCopied`, `CardAssigned`, `CardUnassigned`, `CardTypeChanged`, `CardTypeCleared`, `CardFieldsChanged`, `AttachmentAdded`, `AttachmentRemoved`, `BlockerAdded`, `BlockerRemoved`, `RelationAdded`, `RelationRemoved` |
+| Agregado       | Fatos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Quadro         | `BoardCreated`, `BoardRenamed`, `CodePrefixChanged`, `DoneColumnChosen`, `DoneColumnCleared`, `BoardRuleEnabled`, `BoardRuleDisabled`, `BoardLabelAdded`, `BoardLabelRenamed`, `BoardLabelRecolored`, `BoardLabelRemoved`, `BoardDeleted`                                                                                                                                                                                                                                                                                |
+| Tipo de cartão | `CardTypeAdded`, `CardTypeRenamed`, `CardTypeRecolored`, `CardTypeFieldsDefined`, `CardTypeRemoved`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Coluna         | `ColumnAdded`, `ColumnRenamed`, `ColumnRepositioned`, `WipLimitSet`, `WipLimitRemoved`, `ColumnHidden`, `ColumnShown`, `ColumnLocked`, `ColumnUnlocked`, `ColumnRemoved`                                                                                                                                                                                                                                                                                                                                                 |
+| Cartão         | `CardCreated`, `CardMoved`, `WipLimitExceeded`, `CardRetitled`, `CardDescriptionChanged`, `CardParentChanged`, `CardLabelsChanged`, `CardDueChanged`, `CardDueCleared`, `CardDueCompleted`, `CardDueReopened`, `CardChecklistChanged`, `ChecklistItemConverted`, `CardArchived`, `CardRestored`, `CardCopied`, `CardAssigned`, `CardUnassigned`, `CardTypeChanged`, `CardTypeCleared`, `CardFieldsChanged`, `AttachmentAdded`, `AttachmentRemoved`, `BlockerAdded`, `BlockerRemoved`, `RelationAdded`, `RelationRemoved` |
+| Comentário     | `CommentAdded`, `CommentRemoved`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Os fatos de processo que o histórico do painel também mostra (processo iniciado, etapa, concluído, cancelado) são do `run`, e não do `board`.
 
@@ -83,7 +89,7 @@ Os fatos de processo que o histórico do painel também mostra (processo iniciad
 
 ### Histórico
 
-O histórico do cartão é uma **projeção síncrona** dos fatos do cartão: na mesma transação da mudança e da outbox, o adaptador grava, a partir de cada fato, um item de histórico permanente na partição do cartão, com autor, instante, o que mudou e a correlação. O comando de uma política grava o próprio item da mesma forma. Fatos de quadro, de coluna e de tipo de cartão não têm histórico nesta decisão.
+O histórico do cartão é uma **projeção síncrona** dos fatos do cartão: na mesma transação da mudança e da outbox, o adaptador grava, a partir de cada fato, um item de histórico permanente na partição do cartão, com autor, instante, o que mudou e a correlação. O comando de uma política grava o próprio item da mesma forma. Fatos de quadro, de coluna, de tipo de cartão e de comentário não têm histórico nesta decisão: o comentário é um agregado próprio, já registrado com autor e instante, e o histórico do painel não o mostra.
 
 Alternativas que ficaram de fora:
 
