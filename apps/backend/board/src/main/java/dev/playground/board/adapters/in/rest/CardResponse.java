@@ -12,6 +12,7 @@ import dev.playground.board.core.domain.model.LegacyField;
 import dev.playground.board.core.domain.model.PersonId;
 import java.util.List;
 import java.util.Map;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: {@code code} é o código do cartão pelo prefixo atual do quadro
@@ -37,12 +38,17 @@ import java.util.Map;
  */
 public record CardResponse(String id, String boardId, String columnId,
     long number, String code, String title, String description,
-    String typeId, Map<String, Object> fields, List<String> labelIds,
-    String dueDate, boolean dueDone, List<ChecklistItemResponse> checklist,
-    String assigneeId, int attachmentCount, String parentId,
+    @Schema(nullable = true) String typeId, Map<String, Object> fields,
+    List<String> labelIds,
+    @Schema(nullable = true) String dueDate, boolean dueDone,
+    List<ChecklistItemResponse> checklist,
+    @Schema(nullable = true) String assigneeId, int attachmentCount,
+    @Schema(nullable = true) String parentId,
     List<String> blockedBy,
     List<String> relatedCardIds, ChildrenResponse children,
-    ArchivedResponse archived, JsonNode legacyProcess, JsonNode legacyStepOf,
+    @Schema(nullable = true) ArchivedResponse archived,
+    @Schema(nullable = true) JsonNode legacyProcess,
+    @Schema(nullable = true) JsonNode legacyStepOf,
     long revision) {
 
   /**

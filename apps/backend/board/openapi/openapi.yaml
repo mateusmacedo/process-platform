@@ -1,5 +1,12 @@
 ---
+openapi: 3.1.0
 components:
+  headers:
+    ETag:
+      description: "A revisão do recurso, entre aspas (como \"3\"), que volta no If-Match\
+        \ do próximo comando."
+      schema:
+        type: string
   schemas:
     ActivityEntryResponse:
       type: object
@@ -15,7 +22,9 @@ components:
         correlationId:
           type: string
         causationId:
-          type: string
+          type:
+          - string
+          - "null"
         body:
           $ref: "#/components/schemas/JsonObject"
     ArchivedResponse:
@@ -68,12 +77,18 @@ components:
         kind:
           type: string
         mediaType:
-          type: string
+          type:
+          - string
+          - "null"
         size:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
         url:
-          type: string
+          type:
+          - string
+          - "null"
         addedBy:
           type: string
         addedAt:
@@ -94,6 +109,45 @@ components:
           maxLength: 80
         codePrefix:
           type: string
+    BoardDetailsResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        codePrefix:
+          type: string
+        rules:
+          type: array
+          items:
+            type: string
+        doneColumnId:
+          type:
+          - string
+          - "null"
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelResponse"
+        cardCount:
+          type: integer
+          format: int64
+        legacyBindings:
+          anyOf:
+          - $ref: "#/components/schemas/JsonObject"
+          - type: "null"
+        revision:
+          type: integer
+          format: int64
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColumnResponse"
+        cardTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardTypeResponse"
     BoardLabelChangesRequest:
       type: object
       properties:
@@ -167,7 +221,9 @@ components:
           items:
             type: string
         doneColumnId:
-          type: string
+          type:
+          - string
+          - "null"
         labels:
           type: array
           items:
@@ -176,7 +232,9 @@ components:
           type: integer
           format: int64
         legacyBindings:
-          $ref: "#/components/schemas/JsonObject"
+          anyOf:
+          - $ref: "#/components/schemas/JsonObject"
+          - type: "null"
         revision:
           type: integer
           format: int64
@@ -188,7 +246,9 @@ components:
           items:
             $ref: "#/components/schemas/BoardResponse"
         nextCursor:
-          type: string
+          type:
+          - string
+          - "null"
     CardActivityResponse:
       type: object
       properties:
@@ -197,7 +257,9 @@ components:
           items:
             $ref: "#/components/schemas/ActivityEntryResponse"
         nextCursor:
-          type: string
+          type:
+          - string
+          - "null"
     CardAssigneeRequest:
       type: object
       required:
@@ -310,7 +372,9 @@ components:
         description:
           type: string
         typeId:
-          type: string
+          type:
+          - string
+          - "null"
         fields:
           type: object
           additionalProperties: {}
@@ -319,7 +383,9 @@ components:
           items:
             type: string
         dueDate:
-          type: string
+          type:
+          - string
+          - "null"
         dueDone:
           type: boolean
         checklist:
@@ -327,12 +393,16 @@ components:
           items:
             $ref: "#/components/schemas/ChecklistItemResponse"
         assigneeId:
-          type: string
+          type:
+          - string
+          - "null"
         attachmentCount:
           type: integer
           format: int32
         parentId:
-          type: string
+          type:
+          - string
+          - "null"
         blockedBy:
           type: array
           items:
@@ -344,11 +414,17 @@ components:
         children:
           $ref: "#/components/schemas/ChildrenResponse"
         archived:
-          $ref: "#/components/schemas/ArchivedResponse"
+          anyOf:
+          - $ref: "#/components/schemas/ArchivedResponse"
+          - type: "null"
         legacyProcess:
-          $ref: "#/components/schemas/JsonObject"
+          anyOf:
+          - $ref: "#/components/schemas/JsonObject"
+          - type: "null"
         legacyStepOf:
-          $ref: "#/components/schemas/JsonObject"
+          anyOf:
+          - $ref: "#/components/schemas/JsonObject"
+          - type: "null"
         revision:
           type: integer
           format: int64
@@ -430,7 +506,9 @@ components:
           items:
             $ref: "#/components/schemas/CardResponse"
         nextCursor:
-          type: string
+          type:
+          - string
+          - "null"
     ChecklistItemRequest:
       type: object
       required:
@@ -491,7 +569,9 @@ components:
         name:
           type: string
         wip:
-          $ref: "#/components/schemas/WipResponse"
+          anyOf:
+          - $ref: "#/components/schemas/WipResponse"
+          - type: "null"
         hidden:
           type: boolean
         locked:
@@ -532,7 +612,9 @@ components:
           items:
             $ref: "#/components/schemas/CommentResponse"
         nextCursor:
-          type: string
+          type:
+          - string
+          - "null"
     Detail:
       type: object
       properties:
@@ -599,9 +681,10 @@ components:
           type: boolean
   securitySchemes:
     SecurityScheme:
-      type: openIdConnect
       description: Authentication
-openapi: 3.1.0
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
 paths:
   /v1/workspaces/{workspaceId}/boards:
     get:
@@ -689,6 +772,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "Quadro criado, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -742,11 +828,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: "O quadro, com a revisão no ETag"
+          description: "O quadro, com as colunas e os tipos de cartão, e a revisã\
+            o no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BoardResponse"
+                $ref: "#/components/schemas/BoardDetailsResponse"
         "404":
           description: Não encontrado
           content:
@@ -813,6 +903,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Quadro alterado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1042,6 +1135,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "Tipo acrescentado ao catálogo, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1213,6 +1309,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Tipo alterado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1305,6 +1404,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Campos do tipo definidos, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1431,6 +1533,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "Cartão criado no fim da coluna, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1523,6 +1628,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "Coluna acrescentada no fim do quadro, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1692,6 +1800,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna renomeada, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1775,6 +1886,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna oculta, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1858,6 +1972,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna travada, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1947,6 +2064,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna no lugar novo, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2030,6 +2150,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna visível de novo, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2113,6 +2236,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna destravada, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2202,6 +2328,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Limite de cartões definido, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2284,6 +2413,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Limite de cartões tirado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2342,12 +2474,21 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O quadro sem coluna de conclusão, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BoardResponse"
         "404":
           description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
           content:
             application/json:
               schema:
@@ -2418,6 +2559,9 @@ paths:
         "200":
           description: "A coluna de conclusão escolhida, com a revisão nova do quadro\
             \ no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2503,6 +2647,9 @@ paths:
         "201":
           description: "Etiqueta no fim do catálogo, com a revisão nova do quadro\
             \ no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2582,6 +2729,9 @@ paths:
         "204":
           description: "Etiqueta fora do catálogo, com a revisão nova do quadro no\
             \ ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
         "409":
           description: Chave de idempotência reaproveitada
           content:
@@ -2666,6 +2816,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Etiqueta alterada, com a revisão nova do quadro no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2760,6 +2913,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Quadro com o legacyBindings, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2841,6 +2997,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Quadro sem o legacyBindings, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2905,12 +3064,21 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "A regra ligada, com a revisão nova do quadro no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BoardResponse"
         "404":
           description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
           content:
             application/json:
               schema:
@@ -2980,12 +3148,21 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "A regra desligada, com a revisão nova do quadro no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BoardResponse"
         "404":
           description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
           content:
             application/json:
               schema:
@@ -3039,6 +3216,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O cartão, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -3103,12 +3283,21 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão alterado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CardResponse"
         "400":
           description: Entrada inválida ou If-Match ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A chave de idempotência já foi usada em outro pedido
           content:
             application/json:
               schema:
@@ -3176,6 +3365,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: List
@@ -3231,6 +3426,9 @@ paths:
         "200":
           description: "Cartão arquivado com os descendentes que estavam nas colunas,\
             \ com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -3329,6 +3527,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão sem responsável, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -3412,6 +3613,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão com o responsável, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -3848,6 +4052,9 @@ paths:
         "200":
           description: "O bloqueador deixou de bloquear o cartão, com a revisão nova\
             \ no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -3933,6 +4140,9 @@ paths:
         "200":
           description: "O bloqueador passou a bloquear o cartão, com a revisão nova\
             \ no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4017,6 +4227,9 @@ paths:
         "200":
           description: "Item no fim do checklist, com a revisão nova do cartão no\
             \ ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4100,6 +4313,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Item fora do checklist, com a revisão nova do cartão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4183,6 +4399,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Item feito, com a revisão nova do cartão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4269,6 +4488,9 @@ paths:
           description: "Cartão filho criado no fim da coluna do pai, com o texto do\
             \ item como título e a revisão dele no ETag; o item saiu do checklist\
             \ do pai"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4352,6 +4574,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Item desmarcado, com a revisão nova do cartão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4605,6 +4830,9 @@ paths:
         "201":
           description: "Cópia do cartão, com os descendentes copiados logo abaixo\
             \ dos originais, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4707,6 +4935,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Prazo na data pedida, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4782,6 +5013,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão sem prazo, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4858,6 +5092,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Prazo cumprido, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -4934,6 +5171,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Prazo de novo em aberto, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5017,6 +5257,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Etiqueta fora do cartão, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5099,6 +5342,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Etiqueta no cartão, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5182,6 +5428,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão com o legacyProcess, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5264,6 +5513,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão sem o legacyProcess, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5347,6 +5599,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão com o legacyStepOf, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5429,6 +5684,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão sem o legacyStepOf, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5493,6 +5751,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão no lugar novo, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5598,6 +5859,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão sob o pai, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5675,6 +5939,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão sem pai, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5788,6 +6055,9 @@ paths:
         "200":
           description: "O cartão e o da outra ponta deixaram de se relacionar, com\
             \ a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5871,6 +6141,9 @@ paths:
         "200":
           description: "O cartão passou a se relacionar com o da outra ponta, que\
             \ também o lista, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -5950,6 +6223,9 @@ paths:
         "200":
           description: "Cartão restaurado com os descendentes que saíram com ele,\
             \ cada um no fim da coluna de onde saiu, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -6029,10 +6305,19 @@ paths:
         "200":
           description: "Cartão no tipo padrão, sem os valores dos campos, com a revisã\
             o nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: If-Match fora do formato ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: Disputa com outro pedido ou chave de idempotência reaproveitada
           content:
@@ -6105,6 +6390,9 @@ paths:
         "200":
           description: "Cartão no tipo, com os valores dos campos e a revisão nova\
             \ no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:

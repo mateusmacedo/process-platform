@@ -47,6 +47,9 @@ public class CardActivityResource {
   @APIResponse(responseCode = "404", description = "Cartão não encontrado",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "500", description = "Erro interno",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @GET
   public Uni<CardActivityResponse> list(
       @RestPath @NotBlank String workspaceId,

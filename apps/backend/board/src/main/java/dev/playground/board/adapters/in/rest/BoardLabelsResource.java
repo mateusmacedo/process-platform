@@ -25,6 +25,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -67,7 +68,7 @@ public class BoardLabelsResource {
     this.commands = commands;
   }
 
-  @APIResponse(responseCode = "201",
+  @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
       description = "Etiqueta no fim do catálogo, com a revisão nova do quadro"
           + " no ETag",
       content = @Content(
@@ -93,7 +94,7 @@ public class BoardLabelsResource {
         receipt -> replayNamed(receipt, request.name()));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Etiqueta alterada, com a revisão nova do quadro no ETag",
       content = @Content(
           schema = @Schema(implementation = BoardLabelResponse.class)))
@@ -126,7 +127,7 @@ public class BoardLabelsResource {
         receipt -> replayOf(receipt, label));
   }
 
-  @APIResponse(responseCode = "204",
+  @APIResponse(responseCode = "204", headers = @Header(ref = Revisions.ETAG),
       description = "Etiqueta fora do catálogo, com a revisão nova do quadro"
           + " no ETag")
   @APIResponse(responseCode = "409",

@@ -6,6 +6,7 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LegacyField;
 import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O quadro como a leitura dele devolve: os campos de {@link BoardResponse},
@@ -13,8 +14,10 @@ import java.util.List;
  * criados.
  */
 public record BoardDetailsResponse(String id, String name, String codePrefix,
-    List<String> rules, String doneColumnId, List<LabelResponse> labels,
-    long cardCount, JsonNode legacyBindings, long revision,
+    List<String> rules, @Schema(nullable = true) String doneColumnId,
+    List<LabelResponse> labels,
+    long cardCount, @Schema(nullable = true) JsonNode legacyBindings,
+    long revision,
     List<ColumnResponse> columns, List<CardTypeResponse> cardTypes) {
 
   static BoardDetailsResponse of(ViewBoard.View view) {

@@ -16,6 +16,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -62,7 +63,7 @@ public class CardLabelsResource {
     this.commands = commands;
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Etiqueta no cartão, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
@@ -82,7 +83,7 @@ public class CardLabelsResource {
             new AddCardLabel.Command(target, new LabelId(labelId))));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Etiqueta fora do cartão, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))

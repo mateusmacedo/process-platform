@@ -28,6 +28,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
@@ -82,7 +83,7 @@ public class CardTypesResource {
     this.commands = commands;
   }
 
-  @APIResponse(responseCode = "201",
+  @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
       description = "Tipo acrescentado ao catálogo, com a revisão no ETag",
       content = @Content(
           schema = @Schema(implementation = CardTypeResponse.class)))
@@ -102,7 +103,7 @@ public class CardTypesResource {
         CardTypesResource::replay);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Tipo alterado, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardTypeResponse.class)))
@@ -126,7 +127,7 @@ public class CardTypesResource {
         CardTypesResource::replay);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Campos do tipo definidos, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardTypeResponse.class)))

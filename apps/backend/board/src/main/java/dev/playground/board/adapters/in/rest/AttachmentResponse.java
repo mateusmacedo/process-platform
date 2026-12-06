@@ -3,6 +3,7 @@ package dev.playground.board.adapters.in.rest;
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.Attachment.StoredFile;
 import dev.playground.board.core.domain.model.Attachment.WebLink;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: {@code kind} é {@code file} ou {@code link}. O arquivo traz
@@ -12,7 +13,9 @@ import dev.playground.board.core.domain.model.Attachment.WebLink;
  * pessoa que anexou, e {@code addedAt}, o instante em ISO-8601.
  */
 public record AttachmentResponse(String id, String cardId, String name,
-    String kind, String mediaType, Long size, String url, String addedBy,
+    String kind, @Schema(nullable = true) String mediaType,
+    @Schema(nullable = true) Long size, @Schema(nullable = true) String url,
+    String addedBy,
     String addedAt) {
 
   static AttachmentResponse of(Attachment attachment) {

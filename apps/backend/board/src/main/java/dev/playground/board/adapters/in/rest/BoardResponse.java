@@ -5,6 +5,7 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LegacyField;
 import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: {@code revision} é a mesma do cabeçalho {@code ETag}, e quem altera ou
@@ -15,8 +16,10 @@ import java.util.List;
  * {@code null}.
  */
 public record BoardResponse(String id, String name, String codePrefix,
-    List<String> rules, String doneColumnId, List<LabelResponse> labels,
-    long cardCount, JsonNode legacyBindings, long revision) {
+    List<String> rules, @Schema(nullable = true) String doneColumnId,
+    List<LabelResponse> labels,
+    long cardCount, @Schema(nullable = true) JsonNode legacyBindings,
+    long revision) {
 
   static BoardResponse of(Board board) {
     return new BoardResponse(board.id().value(), board.name(),

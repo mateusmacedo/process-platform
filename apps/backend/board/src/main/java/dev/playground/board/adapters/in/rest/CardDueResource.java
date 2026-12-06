@@ -19,6 +19,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -68,7 +69,7 @@ public class CardDueResource {
     this.commands = commands;
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Prazo na data pedida, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
@@ -88,7 +89,7 @@ public class CardDueResource {
             .execute(new SetCardDue.Command(target, request.toDate())));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão sem prazo, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
@@ -104,7 +105,7 @@ public class CardDueResource {
         ifMatch, idempotencyKey), clearCardDue::execute);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Prazo cumprido, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
@@ -121,7 +122,7 @@ public class CardDueResource {
         ifMatch, idempotencyKey), completeCardDue::execute);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Prazo de novo em aberto, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))

@@ -12,6 +12,12 @@ final class Revisions {
   /** NOTE: até 18 dígitos, para caber num {@code long} sem estourar. */
   static final String IF_MATCH = "\"?\\d{1,18}\"?";
 
+  /**
+   * O cabeçalho que leva a revisão na resposta, declarado uma vez em
+   * {@code components.headers} do {@code META-INF/openapi.yaml}.
+   */
+  static final String ETAG = "ETag";
+
   private Revisions() {
   }
 
