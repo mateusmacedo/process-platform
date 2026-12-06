@@ -3,6 +3,8 @@ export type SessionStatus = 'loading' | 'ready' | 'error' | 'expired';
 export interface SessionUser {
   readonly displayName: string;
   readonly organization?: string;
+  /** ID interno da pessoa no `access`, o mesmo que o quadro grava como autor. */
+  readonly personId?: string;
 }
 
 /** As permissões de uma pessoa num workspace, como a API de autorização informa. */

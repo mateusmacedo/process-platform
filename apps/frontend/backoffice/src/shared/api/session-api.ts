@@ -36,19 +36,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+function isText(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
 function userOf(body: Record<string, unknown>): SessionUser | null {
   if (!isRecord(body.user)) {
     return null;
   }
-  const { displayName } = body.user;
+  const { displayName, personId } = body.user;
   if (typeof displayName !== 'string' || displayName === '') {
     return null;
   }
+  if (isText(personId) && personId !== '') {
+    return { displayName, personId };
+  }
   return { displayName };
-}
-
-function isText(value: unknown): value is string {
-  return typeof value === 'string';
 }
 
 function workspaceIfValid(entry: unknown): WorkspaceAccess[] {
