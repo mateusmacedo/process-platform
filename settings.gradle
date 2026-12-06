@@ -49,3 +49,6 @@ project(':task-core').projectDir =
 include ':board-persistence'
 project(':board-persistence').projectDir =
     file('packages/board-persistence')
+include ':board-consumer'
+project(':board-consumer').projectDir =
+    file('apps/backend/board/consumer')
