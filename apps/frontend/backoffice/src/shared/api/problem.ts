@@ -4,6 +4,12 @@ import {
   optionalText,
 } from '@/shared/process/stored-values';
 
+/** Campo recusado, com o motivo que o serviço deu. */
+export interface ProblemField {
+  readonly name: string;
+  readonly message: string;
+}
+
 /** Erro que a API devolve em `application/problem+json`. */
 export interface Problem {
   readonly type: string;
@@ -11,6 +17,8 @@ export interface Problem {
   readonly status: number;
   readonly detail?: string;
   readonly instance?: string;
+  /** Campos recusados, quando o serviço os lista (`invalid_input` e `invalid_card_fields`). */
+  readonly fields?: readonly ProblemField[];
 }
 
 export interface ProblemSource {
@@ -57,9 +65,28 @@ function serviceErrorAsProblem(source: ProblemSource): Problem | null {
   if (!isRecord(body) || !isFilledText(body.message)) {
     return null;
   }
+  const fields = refusedFields(body.fields);
   return {
     type: optionalText(body.code) ?? UNTYPED_PROBLEM,
     title: body.message,
     status,
+    ...(fields.length > 0 ? { fields } : {}),
   };
+}
+
+/** Os campos recusados que vieram no formato do contrato; o que vier fora dele fica de fora. */
+function refusedFields(value: unknown): ProblemField[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const fields: ProblemField[] = [];
+  for (const entry of value) {
+    if (isRecord(entry) && isFilledText(entry.name)) {
+      fields.push({
+        name: entry.name,
+        message: optionalText(entry.message) ?? '',
+      });
+    }
+  }
+  return fields;
 }

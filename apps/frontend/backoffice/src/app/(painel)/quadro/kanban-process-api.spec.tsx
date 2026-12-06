@@ -68,6 +68,8 @@ async function openRunningCard(): Promise<FakeBoardsApi> {
   putRunningBoard({ api, revision: 1 });
   const panelApi: PanelApi = {
     boards: api,
+    board: {} as never,
+    cards: {} as never,
     processDefinitions: fakeDefinitionsApi(),
   };
   render(

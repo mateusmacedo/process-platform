@@ -1,6 +1,6 @@
 import { API_ERROR_MESSAGES } from './api-result';
 import { apiResponse, sentRequest } from './api-test-kit';
-import { createPanelApi } from './panel-api';
+import { createPanelApi, PANEL_API_TIMEOUT_MS } from './panel-api';
 
 describe('createPanelApi', () => {
   afterEach(() => {
@@ -25,6 +25,54 @@ describe('createPanelApi', () => {
       '/panel-api/boards',
       '/panel-api/process-definitions',
     ]);
+  });
+
+  it('ligada, entrega o quadro e os cartões do serviço board pelo BFF, sob o workspace', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      apiResponse({ body: { items: [], nextCursor: null } }),
+    );
+    const api = createPanelApi({ enabled: true, fetch: fetchMock });
+
+    await api?.board.listBoards({ workspaceId: 'w-1' });
+    await api?.cards.listCards({
+      workspaceId: 'w-1',
+      boardId: 'b-1',
+      columnId: 'c-1',
+    });
+
+    const urls = fetchMock.mock.calls.map((call) => sentRequest(call).url);
+    expect(urls).toEqual([
+      '/panel-api/v1/workspaces/w-1/boards',
+      '/panel-api/v1/workspaces/w-1/boards/b-1/cards?columnId=c-1',
+    ]);
+  });
+
+  it('sem tempo limite escolhido, espera mais que os 10 s do BFF antes de desistir', async () => {
+    vi.useFakeTimers();
+    const api = createPanelApi({
+      enabled: true,
+      fetch: (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error()));
+        }),
+    });
+    let settled = false;
+
+    const pending = api?.board
+      .listBoards({ workspaceId: 'w-1' })
+      .finally(() => {
+        settled = true;
+      });
+    await vi.advanceTimersByTimeAsync(10_000);
+    const settledAtBffDeadline = settled;
+    await vi.advanceTimersByTimeAsync(PANEL_API_TIMEOUT_MS - 10_000);
+
+    expect(settledAtBffDeadline).toBe(false);
+    expect(PANEL_API_TIMEOUT_MS).toBeGreaterThan(10_000);
+    expect(await pending).toMatchObject({
+      ok: false,
+      error: { kind: 'timeout' },
+    });
   });
 
   it('repassa o tempo limite às chamadas', async () => {
