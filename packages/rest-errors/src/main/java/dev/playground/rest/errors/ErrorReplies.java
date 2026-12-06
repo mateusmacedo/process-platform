@@ -3,6 +3,7 @@ package dev.playground.rest.errors;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.util.List;
 import java.util.UUID;
 import org.jboss.logging.MDC;
 
@@ -23,6 +24,13 @@ public final class ErrorReplies {
   public static Response reply(int status, String code, String message,
       HttpHeaders headers) {
     return json(status, ErrorResponse.of(code, message, requestId(headers)));
+  }
+
+  /** A resposta de erro que lista os campos recusados, em {@code fields}. */
+  public static Response reply(int status, String code, String message,
+      List<ErrorResponse.Field> fields, HttpHeaders headers) {
+    return json(status,
+        ErrorResponse.of(code, message, requestId(headers), fields));
   }
 
   public static String requestId(HttpHeaders headers) {
