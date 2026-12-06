@@ -1,6 +1,7 @@
 package dev.playground.access.core.application.service;
 
 import dev.playground.access.core.domain.model.Membership;
+import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.Profile;
 import java.util.Objects;
 
@@ -12,8 +13,18 @@ import java.util.Objects;
  */
 public record WorkspaceMember(Membership membership, Profile profile) {
 
+  private static final Profile UNKNOWN = new Profile("", "");
+
   public WorkspaceMember {
     Objects.requireNonNull(membership, "membership");
     Objects.requireNonNull(profile, "profile");
+  }
+
+  /** O membro com o perfil da pessoa, ou vazio, sem ela no cadastro. */
+  static WorkspaceMember of(Membership membership, Person person) {
+    if (person == null) {
+      return new WorkspaceMember(membership, UNKNOWN);
+    }
+    return new WorkspaceMember(membership, person.profile());
   }
 }

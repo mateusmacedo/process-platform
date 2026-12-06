@@ -212,6 +212,29 @@ class WorkspacesResourceTest {
   }
 
   @Test
+  void showsAMemberOfTheWorkspace() {
+    String workspace = createWorkspace();
+    String person = seeds.person("Edu", "edu@example.com").value();
+    String role = createRole(workspace, "Leitura", "boards:read");
+    assign(workspace, person, role).then().statusCode(200);
+
+    given().when().get("/workspaces/" + workspace + "/members/" + person)
+        .then().statusCode(200).body("personId", is(person))
+        .body("name", is("Edu")).body("email", is("edu@example.com"))
+        .body("roles", contains(role));
+  }
+
+  @Test
+  void reportsWhoDoesNotParticipateAsAMissingMember() {
+    String workspace = createWorkspace();
+    String person = seeds.person("Fabi").value();
+
+    given().when().get("/workspaces/" + workspace + "/members/" + person)
+        .then().statusCode(404).body("error.code", is("not_found"))
+        .body("error.message", is("Membro não encontrado"));
+  }
+
+  @Test
   void reportsAMissingMemberOnRemoval() {
     String workspace = createWorkspace();
 

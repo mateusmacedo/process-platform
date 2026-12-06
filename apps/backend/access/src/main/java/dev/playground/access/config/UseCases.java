@@ -11,6 +11,7 @@ import dev.playground.access.core.application.service.RemoveMember;
 import dev.playground.access.core.application.service.ResolveGrants;
 import dev.playground.access.core.application.service.SearchPeople;
 import dev.playground.access.core.application.service.UpdateRole;
+import dev.playground.access.core.application.service.ViewMember;
 import dev.playground.access.core.application.service.ViewWorkspace;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.RoleId;
@@ -76,6 +77,13 @@ public class UseCases {
   ViewWorkspace viewWorkspace(ResolveGrants resolveGrants,
       Memberships memberships, People people) {
     return new ViewWorkspace(resolveGrants, memberships, people);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewMember viewMember(ResolveGrants resolveGrants, Memberships memberships,
+      People people) {
+    return new ViewMember(resolveGrants, memberships, people);
   }
 
   @Produces
