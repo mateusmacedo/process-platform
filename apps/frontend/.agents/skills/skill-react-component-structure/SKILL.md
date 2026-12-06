@@ -119,7 +119,7 @@ Resumo do [guia](../../../../../docs/guides/backoffice-nova-pagina.md), que tem 
 | 5     | `*.spec.ts` ao lado                       | Teste da regra de negócio da tela; fluxo no e2e                                                       |
 
 - Dentro de `(painel)` a página já recebe menu, cabeçalho e rodapé.
-- **O menu só esconde o item; não protege a rota.** Quem digitar a URL chega à página. Autorização de verdade é do servidor (`AGENTS.md`); na interface, confira `useSession().permissions` e mostre `ErrorState` ou vá para `/sem-acesso`.
+- **A `permission` do item esconde o item e barra a rota na interface**: o `SessionGate` leva para `/sem-acesso` quem abre a rota (ou uma abaixo dela) sem a permissão (`allowsRoute` em `layout/nav.ts`). Rota sem item no menu confere `useSession().permissions` na tela e mostra `ErrorState`. Autorização de verdade é do servidor (`AGENTS.md`).
 - Reaproveite `@/shared/ui/states`, `useToast()` e `ConfirmModal` antes de criar algo novo.
 
 ## Checklist

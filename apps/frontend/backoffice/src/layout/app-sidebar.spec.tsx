@@ -26,14 +26,14 @@ function ShellState() {
 const SIGNED_IN_SESSION: Session = {
   status: 'ready',
   user: { displayName: 'Ana' },
-  permissions: new Set(),
+  permissions: new Set(['boards:read']),
   reload: () => undefined,
 };
 
-function renderSidebar(pathname = '/') {
+function renderSidebar(pathname = '/', session = SIGNED_IN_SESSION) {
   navigation.pathname = pathname;
   render(
-    <SessionProvider value={SIGNED_IN_SESSION}>
+    <SessionProvider value={session}>
       <ShellProvider>
         <AppSidebar />
         <ShellState />
@@ -62,6 +62,13 @@ describe('AppSidebar', () => {
   it('mostra os itens que a sessão libera', () => {
     renderSidebar();
 
+    expect(screen.getByRole('link', { name: 'Início' })).toBeTruthy();
+  });
+
+  it('mostra o Quadro a quem lê quadros e o esconde de quem não lê', () => {
+    renderSidebar('/', { ...SIGNED_IN_SESSION, permissions: new Set() });
+
+    expect(screen.queryByRole('link', { name: /Quadro/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Início' })).toBeTruthy();
   });
 

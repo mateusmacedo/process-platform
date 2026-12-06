@@ -1,5 +1,6 @@
 import {
   activeHref,
+  allowsRoute,
   buildNav,
   isActivePath,
   type NavItem,
@@ -44,6 +45,23 @@ describe('navItems', () => {
       (item) => item.kind === 'link' && item.href === '/quadro',
     );
     expect(board).toMatchObject({ badge: { text: 'Beta', color: 'info' } });
+  });
+
+  it('libera o Quadro só a quem lê quadros', () => {
+    const board = navItems.find(
+      (item) => item.kind === 'link' && item.href === '/quadro',
+    );
+
+    expect(board).toMatchObject({ permission: 'boards:read' });
+  });
+
+  it('mostra o Quadro a quem tem boards:read e o esconde de quem não tem', () => {
+    const quadro = (nav: NavItem[]) =>
+      nav.some((item) => item.kind === 'link' && item.href === '/quadro');
+
+    expect(quadro(buildNav(navItems, new Set(['boards:read'])))).toBe(true);
+    expect(quadro(buildNav(navItems, new Set(['tasks:read'])))).toBe(false);
+    expect(quadro(buildNav(navItems, new Set(), true))).toBe(true);
   });
 
   it('agrupa as rotas de processos em "Processos", marcado como beta, com o editor, as execuções e as tarefas como filhos', () => {
@@ -224,5 +242,66 @@ describe('activeHref', () => {
     expect(active('/processos/execucao', navItems)).toBe('/processos/execucao');
     expect(active('/processos', navItems)).toBe('/processos');
     expect(active('/', navItems)).toBe('/');
+  });
+});
+
+describe('allowsRoute', () => {
+  interface RouteCase {
+    readonly pathname: string;
+    readonly permissions?: readonly string[];
+    readonly platformAdmin?: boolean;
+    readonly menu?: readonly NavItem[];
+  }
+
+  const allows = (route: RouteCase) =>
+    allowsRoute({
+      pathname: route.pathname,
+      items: route.menu ?? navItems,
+      permissions: new Set(route.permissions ?? []),
+      platformAdmin: route.platformAdmin ?? false,
+    });
+
+  it('abre o quadro a quem tem boards:read, também abaixo da rota', () => {
+    expect(allows({ pathname: '/quadro', permissions: ['boards:read'] })).toBe(
+      true,
+    );
+    expect(
+      allows({ pathname: '/quadro/qualquer', permissions: ['boards:read'] }),
+    ).toBe(true);
+  });
+
+  it('fecha o quadro a quem não tem boards:read', () => {
+    expect(allows({ pathname: '/quadro' })).toBe(false);
+    expect(
+      allows({ pathname: '/quadro', permissions: ['boards:create'] }),
+    ).toBe(false);
+  });
+
+  it('abre o quadro a quem administra a plataforma, mesmo sem a permissão', () => {
+    expect(allows({ pathname: '/quadro', platformAdmin: true })).toBe(true);
+  });
+
+  it('deixa livres a rota de item sem permissão e a que nenhum item cobre', () => {
+    expect(allows({ pathname: '/' })).toBe(true);
+    expect(allows({ pathname: '/processos/tarefas' })).toBe(true);
+    expect(allows({ pathname: '/sem-acesso' })).toBe(true);
+  });
+
+  it('vale a permissão do item mais específico que casa com a rota', () => {
+    expect(
+      allows({
+        pathname: '/ocorrencias/relatorios',
+        menu: items,
+        permissions: [],
+      }),
+    ).toBe(true);
+    expect(allows({ pathname: '/ocorrencias/42', menu: items })).toBe(false);
+    expect(
+      allows({
+        pathname: '/ocorrencias/42',
+        menu: items,
+        permissions: ['operations:read'],
+      }),
+    ).toBe(true);
   });
 });

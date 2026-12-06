@@ -53,6 +53,7 @@ export const navItems: readonly NavItem[] = [
     href: '/quadro',
     icon: cilColumns,
     badge: { text: 'Beta', color: 'info' },
+    permission: 'boards:read',
   },
   {
     kind: 'group',
@@ -79,18 +80,27 @@ export const navItems: readonly NavItem[] = [
   },
 ];
 
-/**
- * Tira do menu o que a sessão não libera, os grupos que ficaram sem filhos e os títulos que ficaram sem itens.
- *
- * NOTE: quem administra a plataforma tem todas as permissões em qualquer workspace, então vê o menu inteiro.
- */
+/** O que a sessão libera: as permissões do workspace ativo e se a pessoa administra a plataforma. */
+export interface NavAccess {
+  readonly permissions: ReadonlySet<string>;
+  readonly platformAdmin: boolean;
+}
+
+/** NOTE: quem administra a plataforma tem todas as permissões em qualquer workspace. */
+function linkAllowance(access: NavAccess): (link: NavLink) => boolean {
+  return (link) =>
+    access.platformAdmin ||
+    !link.permission ||
+    access.permissions.has(link.permission);
+}
+
+/** Tira do menu o que a sessão não libera, os grupos que ficaram sem filhos e os títulos que ficaram sem itens. */
 export function buildNav(
   items: readonly NavItem[],
   permissions: ReadonlySet<string>,
   platformAdmin = false,
 ): NavItem[] {
-  const allowed = (link: NavLink) =>
-    platformAdmin || !link.permission || permissions.has(link.permission);
+  const allowed = linkAllowance({ permissions, platformAdmin });
   const visible = items.flatMap((item): NavItem[] => {
     if (item.kind === 'link') {
       return allowed(item) ? [item] : [];
@@ -147,15 +157,38 @@ export interface ActiveHrefParams {
  * quando nenhum item casa.
  */
 export function activeHref(params: ActiveHrefParams): string | undefined {
+  return activeLink(params)?.href;
+}
+
+function activeLink(params: ActiveHrefParams): NavLink | undefined {
   const { pathname, items } = params;
-  let active: string | undefined;
+  let active: NavLink | undefined;
   for (const link of linksOf(items)) {
     if (!isActivePath(pathname, link.href)) {
       continue;
     }
-    if (active === undefined || link.href.length > active.length) {
-      active = link.href;
+    if (active === undefined || link.href.length > active.href.length) {
+      active = link;
     }
   }
   return active;
+}
+
+export interface RouteAccessParams extends NavAccess {
+  readonly pathname: string;
+  readonly items: readonly NavItem[];
+}
+
+/**
+ * A sessão pode abrir a rota: vale a `permission` do item do menu que fica ativo nela, o de endereço mais longo, como
+ * em `activeHref`. Rota que nenhum item cobre, e item sem `permission`, são livres.
+ *
+ * NOTE: é conveniência de interface, como o filtro do menu; quem protege o dado é o servidor que o entrega.
+ */
+export function allowsRoute(params: RouteAccessParams): boolean {
+  const link = activeLink(params);
+  if (link === undefined) {
+    return true;
+  }
+  return linkAllowance(params)(link);
 }

@@ -5,7 +5,7 @@ import { SessionProvider } from '@/core/session/session-context';
 import { SessionGate } from './default-layout';
 
 const navigation = vi.hoisted(() => ({
-  pathname: '/quadro',
+  pathname: '/',
   router: { replace: vi.fn() },
 }));
 
@@ -13,6 +13,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
   useRouter: () => navigation.router,
 }));
+
+const WORKSPACE = { id: 'w-1', name: 'Jurídico', permissions: [] };
 
 function renderGate(session: Partial<Session>) {
   const value: Session = {
@@ -33,7 +35,7 @@ function renderGate(session: Partial<Session>) {
 
 describe('SessionGate', () => {
   beforeEach(() => {
-    navigation.pathname = '/quadro';
+    navigation.pathname = '/';
     navigation.router.replace.mockClear();
   });
 
@@ -76,6 +78,50 @@ describe('SessionGate', () => {
     });
 
     expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('mostra o quadro a quem tem boards:read no workspace ativo', () => {
+    navigation.pathname = '/quadro';
+
+    renderGate({
+      permissions: new Set(['boards:read']),
+      workspaces: [WORKSPACE],
+    });
+
+    expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('leva para a página sem acesso quem abre o quadro sem boards:read, sem mostrar a página pedida', () => {
+    navigation.pathname = '/quadro';
+
+    renderGate({
+      permissions: new Set(['tasks:read']),
+      workspaces: [WORKSPACE],
+    });
+
+    expect(navigation.router.replace).toHaveBeenCalledWith('/sem-acesso');
+    expect(screen.getByRole('status').textContent).toContain(
+      'Carregando suas permissões…',
+    );
+    expect(screen.queryByText('Conteúdo da página')).toBeNull();
+  });
+
+  it('abre o quadro a quem administra a plataforma, mesmo sem boards:read', () => {
+    navigation.pathname = '/quadro';
+
+    renderGate({ platformAdmin: true, workspaces: [WORKSPACE] });
+
+    expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('não confere a permissão da rota enquanto a sessão carrega', () => {
+    navigation.pathname = '/quadro';
+
+    renderGate({ status: 'loading' });
+
     expect(navigation.router.replace).not.toHaveBeenCalled();
   });
 
