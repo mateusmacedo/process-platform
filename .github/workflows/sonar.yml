@@ -118,7 +118,7 @@ jobs:
           # WHY: o Vitest grava no lcov os caminhos relativos ao projeto, e o
           # SonarQube os resolve a partir da raiz do repositório; só o caminho
           # relativo (sem `/` no início) ganha o prefixo.
-          find apps tools -path '*/test-output/vitest/coverage/lcov.info' | while read -r report; do
+          find apps packages tools -path '*/test-output/vitest/coverage/lcov.info' | while read -r report; do
             root="${report%/test-output/vitest/coverage/lcov.info}"
             sed -i "s#^SF:\([^/]\)#SF:${root}/\1#" "${report}"
           done
