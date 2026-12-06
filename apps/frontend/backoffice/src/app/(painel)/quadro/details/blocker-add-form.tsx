@@ -14,7 +14,7 @@ export interface BlockerAddFormProps {
   /** O campo, para quem monta a seção levar o foco a ele quando um bloqueador entra na lista ou sai dela. */
   readonly selectRef: RefObject<HTMLSelectElement | null>;
   /** Devolve o motivo da recusa, ou `undefined` quando o quadro aceitou; quem aceita cuida do foco. */
-  readonly onAdd: (blocker: BoardCard) => string | undefined;
+  readonly onAdd: (blocker: BoardCard) => Promise<string | undefined>;
 }
 
 /** Campo que escolhe o novo bloqueador entre os cards que podem bloquear o card aberto, com a recusa do quadro. */
@@ -29,15 +29,18 @@ export function BlockerAddForm({
   // NOTE: o card escolhido pode sair do quadro, ou passar a fechar um ciclo, antes de ser adicionado.
   const chosen = candidates.find(({ card }) => card.id === selected)?.card;
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!chosen) {
-      return;
-    }
-    const reason = onAdd(chosen);
+  async function add(blocker: BoardCard) {
+    const reason = await onAdd(blocker);
     setRefusal(reason ?? null);
     if (reason === undefined) {
       setSelected('');
+    }
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (chosen) {
+      void add(chosen);
     }
   }
 

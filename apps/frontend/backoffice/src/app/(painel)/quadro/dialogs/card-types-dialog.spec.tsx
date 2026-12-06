@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { Board } from '../model/board';
 import { createBoard } from '../model/board-state';
@@ -28,7 +28,7 @@ function boardWithTypes(): Board {
 
 function renderDialog(board: Board = boardWithTypes()) {
   const commands = {
-    createCardType: vi.fn(() => 'type-3' as string | undefined),
+    createCardType: vi.fn(() => Promise.resolve<string | undefined>('type-3')),
     updateCardType: vi.fn(),
     removeCardType: vi.fn(),
   };
@@ -45,7 +45,7 @@ function renderDialog(board: Board = boardWithTypes()) {
 }
 
 describe('CardTypesDialog', () => {
-  it('diz quantos cards usam cada tipo e só deixa excluir o que ninguém usa', () => {
+  it('diz quantos cards usam cada tipo e só deixa excluir o que ninguém usa', async () => {
     const commands = renderDialog();
     const dialog = screen.getByRole('dialog', {
       name: 'Tipos de card do quadro',
@@ -59,19 +59,22 @@ describe('CardTypesDialog', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Excluir o tipo Patrimônio' }),
     );
+    await act(() => Promise.resolve());
 
     expect(commands.removeCardType).toHaveBeenCalledWith('asset');
   });
 
-  it('renomeia e troca a cor do tipo', () => {
+  it('renomeia e troca a cor do tipo', async () => {
     const commands = renderDialog();
 
     fireEvent.change(screen.getByLabelText('Nome do tipo Pedido'), {
       target: { value: 'Pedido de compra' },
     });
+    await act(() => Promise.resolve());
     fireEvent.change(screen.getByLabelText('Cor do tipo Pedido'), {
       target: { value: 'warning' },
     });
+    await act(() => Promise.resolve());
 
     expect(commands.updateCardType.mock.calls).toEqual([
       [{ typeId: 'order', patch: { name: 'Pedido de compra' } }],
@@ -79,24 +82,28 @@ describe('CardTypesDialog', () => {
     ]);
   });
 
-  it('cria um tipo e avisa quando o nome já existe', () => {
+  it('cria um tipo e avisa quando o nome já existe', async () => {
     const commands = renderDialog();
     const name = screen.getByLabelText('Nome do novo tipo');
 
     fireEvent.change(name, { target: { value: 'Serviço' } });
+    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
+    await act(() => Promise.resolve());
     expect(commands.createCardType).toHaveBeenCalledWith({
       name: 'Serviço',
       color: 'primary',
     });
 
-    commands.createCardType.mockReturnValueOnce(undefined);
+    commands.createCardType.mockReturnValueOnce(Promise.resolve(undefined));
     fireEvent.change(name, { target: { value: 'Pedido' } });
+    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
+    await act(() => Promise.resolve());
     expect(screen.getByText('Já existe um tipo com esse nome.')).toBeTruthy();
   });
 
-  it('mostra o catálogo vazio', () => {
+  it('mostra o catálogo vazio', async () => {
     renderDialog(createBoard({ lanes: [] }));
 
     expect(screen.getByText('Nenhum tipo ainda.')).toBeTruthy();

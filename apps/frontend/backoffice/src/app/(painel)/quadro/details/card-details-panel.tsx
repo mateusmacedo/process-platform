@@ -16,7 +16,7 @@ export interface CardDetailsPanelProps {
   readonly board: Board;
   readonly commands: BoardCommands;
   readonly actions: CardDetailsActions;
-  /** Nome de quem comenta. */
+  /** Nome de quem age no processo do card. */
   readonly author: string;
   readonly onClose: () => void;
 }

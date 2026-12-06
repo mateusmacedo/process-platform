@@ -77,8 +77,8 @@ export function DelegatedStepSection({
   const step = summary?.steps.find((item) => item.active.token.id === tokenId);
   const initial = processData({ board, card: owner }).initials[tokenId];
 
-  function advance(request: AdvanceRequest): string | undefined {
-    const refusal = commands.resolveDelegatedStep({
+  async function advance(request: AdvanceRequest): Promise<string | undefined> {
+    const refusal = await commands.resolveDelegatedStep({
       cardId: card.id,
       action: request.action,
       by: author,

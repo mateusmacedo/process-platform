@@ -68,10 +68,11 @@ export function DependenciesSection({
     target?.focus();
   }
 
-  function add(blocker: BoardCard): string | undefined {
-    const refusal = flushSync(() =>
+  async function add(blocker: BoardCard): Promise<string | undefined> {
+    const pending = flushSync(() =>
       commands.addBlocker({ cardId, blockerId: blocker.id }),
     );
+    const refusal = await pending;
     if (refusal === undefined) {
       onAnnounce?.(`Card ${blocker.title} passou a bloquear ${card.title}.`);
       focusAfterChange();

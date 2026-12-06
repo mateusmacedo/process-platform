@@ -5,7 +5,6 @@ import {
   addCard,
   duplicateCard,
   moveCardToLane,
-  removeCard,
   updateCard,
 } from '../model/cards';
 import { inheritedFromParent } from '../model/child-inherit';
@@ -15,12 +14,7 @@ import type { CommandContext } from './command-context';
 
 export type CardCommands = Pick<
   BoardCommands,
-  | 'addCard'
-  | 'updateCard'
-  | 'moveCardToLane'
-  | 'setParent'
-  | 'removeCard'
-  | 'duplicateCard'
+  'addCard' | 'updateCard' | 'moveCardToLane' | 'setParent' | 'duplicateCard'
 >;
 
 /** Id do próximo card; conta também os arquivados, para um card restaurado não colidir com um novo. */
@@ -42,14 +36,14 @@ function editKey(change: UpdateCardChange): string | undefined {
   return undefined;
 }
 
-/** Comandos do card no quadro: criar, editar o texto, mudar de coluna ou de pai, excluir e duplicar. */
+/** Comandos do card no quadro: criar, editar o texto, mudar de coluna ou de pai e duplicar. */
 export function cardCommands(context: CommandContext): CardCommands {
   const { board, commit, commitLanes } = context;
 
   return {
     addCard: (card) => {
       if (!card.title.trim()) {
-        return undefined;
+        return Promise.resolve(undefined);
       }
       const id = nextCardId(board);
       commit({
@@ -74,7 +68,7 @@ export function cardCommands(context: CommandContext): CardCommands {
           return { ...current, lanes, nextNumber: current.nextNumber + 1 };
         },
       });
-      return id;
+      return Promise.resolve(id);
     },
     updateCard: (change) =>
       commitLanes({
@@ -85,8 +79,6 @@ export function cardCommands(context: CommandContext): CardCommands {
       commitLanes({ update: (lanes) => moveCardToLane({ lanes, ...change }) }),
     setParent: (change) =>
       commitLanes({ update: (lanes) => setParent({ lanes, ...change }) }),
-    removeCard: (cardId) =>
-      commitLanes({ update: (lanes) => removeCard({ lanes, cardId }) }),
     duplicateCard: (cardId) => {
       const newId = nextCardId(board);
       const at = new Date().toISOString();
@@ -94,7 +86,7 @@ export function cardCommands(context: CommandContext): CardCommands {
         update: (current) =>
           duplicateCard({ board: current, cardId, newId, at }),
       });
-      return newId;
+      return Promise.resolve(newId);
     },
   };
 }

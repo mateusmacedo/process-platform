@@ -1,5 +1,5 @@
 import type { Notify } from './board-notices';
-import type { BoardLane } from './model/board';
+import { type BoardLane, laneCardCount } from './model/board';
 import { lockedLaneOf } from './model/lane-state';
 import { fullLaneOf } from './model/lanes';
 
@@ -37,7 +37,7 @@ export function lockWarning(params: LockWarningParams): LockWarning {
     }
     params.notify({
       color: 'warning',
-      text: `A coluna ${full.title} está com ${full.cards.length} de ${full.wipLimit} cards: o card continua onde está.`,
+      text: `A coluna ${full.title} está com ${laneCardCount(full)} de ${full.wipLimit} cards: o card continua onde está.`,
     });
     return true;
   };

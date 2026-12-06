@@ -71,7 +71,7 @@ async function opened(params: SetupParams = {}) {
   return context;
 }
 
-describe('useWorkspace com os quadros na API', () => {
+describe('useWorkspace com os quadros na API de documento', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.useFakeTimers();
@@ -133,8 +133,8 @@ describe('useWorkspace com os quadros na API', () => {
     const { api, result } = await opened();
     let id: string | undefined;
 
-    act(() => {
-      id = result.current.commands.create({
+    await act(async () => {
+      id = await result.current.commands.create({
         name: ' Compras ',
         keyPrefix: 'CP',
       });
@@ -158,11 +158,11 @@ describe('useWorkspace com os quadros na API', () => {
     const { api, result } = await opened();
     let ids: (string | undefined)[] = [];
 
-    act(() => {
-      ids = [
+    await act(async () => {
+      ids = await Promise.all([
         result.current.commands.create({ name: '  ', keyPrefix: 'QD' }),
         result.current.commands.create({ name: 'vendas', keyPrefix: 'QD' }),
-      ];
+      ]);
     });
     await advance(WRITE_DELAY);
 

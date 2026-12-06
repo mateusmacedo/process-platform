@@ -128,7 +128,10 @@ export function LabelsDialog({
           </ul>
         )}
         <NewLabelForm
-          onCreate={(label) => commands.createLabel(label) !== undefined}
+          onCreate={async (label) => {
+            const labelId = await commands.createLabel(label);
+            return labelId !== undefined;
+          }}
         />
         <OnClosed
           onClosed={() => {

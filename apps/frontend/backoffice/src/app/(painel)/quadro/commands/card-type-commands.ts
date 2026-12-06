@@ -39,12 +39,12 @@ export function cardTypeCommands(context: CommandContext): CardTypeCommands {
       };
       // NOTE: nome vazio ou repetido não cria nada; o teste é feito aqui para devolver `undefined` a quem pediu.
       if (createCardType({ board, cardType }) === board) {
-        return undefined;
+        return Promise.resolve(undefined);
       }
       commit({
         update: (current) => createCardType({ board: current, cardType }),
       });
-      return cardType.id;
+      return Promise.resolve(cardType.id);
     },
     updateCardType: (change) =>
       commit({

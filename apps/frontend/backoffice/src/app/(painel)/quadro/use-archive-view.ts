@@ -8,7 +8,7 @@ import { brokenLock } from './model/lane-state';
 
 export interface UseArchiveViewParams {
   readonly board: Board;
-  readonly commands: Pick<BoardCommands, 'restoreArchived' | 'deleteArchived'>;
+  readonly commands: Pick<BoardCommands, 'restoreArchived'>;
   readonly announce: Announce;
   readonly notify: Notify;
 }
@@ -25,11 +25,9 @@ export interface ArchiveViewState {
   readonly close: () => void;
   /** Restaura o arquivamento; devolve `false`, com aviso, quando ele voltaria para uma coluna bloqueada. */
   readonly restore: (entryId: string) => boolean;
-  /** Exclui o arquivamento de vez. */
-  readonly remove: (entryId: string) => void;
 }
 
-/** Janela do card arquivado (só leitura) e as ações sobre um arquivamento: restaurar e excluir de vez. */
+/** Janela do card arquivado (só leitura) e a ação sobre um arquivamento: restaurar. */
 export function useArchiveView(params: UseArchiveViewParams): ArchiveViewState {
   const { board, commands, announce, notify } = params;
   const [view, setView] = useState<ArchivedView | null>(null);
@@ -83,12 +81,6 @@ export function useArchiveView(params: UseArchiveViewParams): ArchiveViewState {
     return true;
   }
 
-  function remove(entryId: string) {
-    const title = entryTitle(entryId);
-    commands.deleteArchived(entryId);
-    announce(`Card ${title} excluído de vez.`);
-  }
-
   return {
     view,
     visible,
@@ -97,6 +89,5 @@ export function useArchiveView(params: UseArchiveViewParams): ArchiveViewState {
     showEntry,
     close: () => setVisible(false),
     restore,
-    remove,
   };
 }

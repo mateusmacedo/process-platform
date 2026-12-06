@@ -98,26 +98,4 @@ describe('KanbanBoard: quadro gravado no navegador', () => {
 
     expect(screen.getByRole('region', { name: 'Revisão' })).toBeTruthy();
   });
-
-  it('restaura o quadro de exemplo com confirmação', async () => {
-    localStorage.setItem(BOARD_STORAGE_KEY, serializeBoard(saved));
-    render(
-      <KanbanBoard initialLanes={sampleLanes} storageKey={BOARD_STORAGE_KEY} />,
-    );
-    await screen.findByRole('region', { name: 'Gravada' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Restaurar exemplo' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Restaurar' }));
-
-    expect(screen.getByRole('region', { name: 'A fazer' })).toBeTruthy();
-    expect(document.querySelector('[aria-live="assertive"]')?.textContent).toBe(
-      'Quadro de exemplo restaurado.',
-    );
-    await waitFor(() => expect(storedLaneTitles()).toHaveLength(4));
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Restaurar exemplo' }),
-      ),
-    );
-  });
 });

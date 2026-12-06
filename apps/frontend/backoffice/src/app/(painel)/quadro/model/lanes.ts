@@ -1,4 +1,4 @@
-import type { BoardLane } from './board';
+import { type BoardLane, laneCardCount } from './board';
 
 export type LaneDirection = 'left' | 'right';
 
@@ -156,7 +156,7 @@ export function setWipLimit(params: SetWipLimitParams): readonly BoardLane[] {
 }
 
 export function isOverLimit(lane: BoardLane): boolean {
-  return lane.wipLimit !== undefined && lane.cards.length > lane.wipLimit;
+  return lane.wipLimit !== undefined && laneCardCount(lane) > lane.wipLimit;
 }
 
 /** A coluna bloqueia pelo limite e não tem vaga: recusa a entrada de card movido por pessoa. */
@@ -164,7 +164,7 @@ export function isFull(lane: BoardLane): boolean {
   return (
     lane.wipStrict === true &&
     lane.wipLimit !== undefined &&
-    lane.cards.length >= lane.wipLimit
+    laneCardCount(lane) >= lane.wipLimit
   );
 }
 

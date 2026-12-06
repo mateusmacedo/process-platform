@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -50,40 +51,48 @@ describe('KanbanBoard: dados do card', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('mostra o código de cada card na ordem do quadro', () => {
+  it('mostra o código de cada card na ordem do quadro', async () => {
     renderBoard();
     expect(within(cardItem('Item A')).getByText('QD-1')).toBeTruthy();
     expect(within(cardItem('Item B')).getByText('QD-2')).toBeTruthy();
   });
 
-  it('marca, desmarca e cria etiquetas no painel', () => {
+  it('marca, desmarca e cria etiquetas no painel', async () => {
     renderBoard();
     openCard('Item B');
     const field = within(panel()).getByRole('group', { name: 'Etiquetas' });
     fireEvent.click(within(field).getByRole('checkbox', { name: 'Urgente' }));
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item B')).getByText('Urgente')).toBeTruthy();
     fireEvent.click(within(field).getByRole('checkbox', { name: 'Urgente' }));
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item B')).queryByText('Urgente')).toBeNull();
 
     const name = within(field).getByRole('textbox', {
       name: 'Nome da nova etiqueta',
     });
     fireEvent.submit(name);
+    await act(() => Promise.resolve());
     expect(within(field).getByText('Dê um nome à etiqueta.')).toBeTruthy();
     fireEvent.change(name, { target: { value: 'urgente' } });
+    await act(() => Promise.resolve());
     fireEvent.submit(name);
+    await act(() => Promise.resolve());
     expect(
       within(field).getByText('Já existe uma etiqueta com esse nome.'),
     ).toBeTruthy();
 
     fireEvent.change(name, { target: { value: 'Ideia' } });
+    await act(() => Promise.resolve());
     fireEvent.change(
       within(field).getByRole('combobox', { name: 'Cor da nova etiqueta' }),
       {
         target: { value: 'info' },
       },
     );
+    await act(() => Promise.resolve());
     fireEvent.submit(name);
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item B')).getByText('Ideia').className).toContain(
       'text-bg-info',
     );
@@ -93,9 +102,11 @@ describe('KanbanBoard: dados do card', () => {
   it('renomeia, recolore, cria e exclui etiquetas no catálogo', async () => {
     renderBoard();
     fireEvent.click(screen.getByRole('button', { name: /^Etiquetas/ }));
+    await act(() => Promise.resolve());
     fireEvent.click(
       screen.getByRole('button', { name: 'Gerenciar etiquetas' }),
     );
+    await act(() => Promise.resolve());
     const dialog = await screen.findByRole('dialog', {
       name: 'Etiquetas do quadro',
     });
@@ -104,8 +115,10 @@ describe('KanbanBoard: dados do card', () => {
       name: 'Nome da etiqueta Urgente',
     });
     fireEvent.change(nameField, { target: { value: '' } });
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item A')).getByText('Urgente')).toBeTruthy();
     fireEvent.change(nameField, { target: { value: 'Crítica' } });
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item A')).getByText('Crítica')).toBeTruthy();
     fireEvent.blur(nameField);
 
@@ -115,6 +128,7 @@ describe('KanbanBoard: dados do card', () => {
         target: { value: 'warning' },
       },
     );
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item A')).getByText('Crítica').className).toContain(
       'text-bg-warning',
     );
@@ -123,7 +137,9 @@ describe('KanbanBoard: dados do card', () => {
       name: 'Nome da nova etiqueta',
     });
     fireEvent.change(newName, { target: { value: 'Ideia' } });
+    await act(() => Promise.resolve());
     fireEvent.submit(newName);
+    await act(() => Promise.resolve());
     expect(
       within(dialog).getByRole('textbox', { name: 'Nome da etiqueta Ideia' }),
     ).toBeTruthy();
@@ -133,13 +149,16 @@ describe('KanbanBoard: dados do card', () => {
         name: 'Excluir a etiqueta Crítica',
       }),
     );
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item A')).queryByText('Crítica')).toBeNull();
 
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Excluir a etiqueta Ideia' }),
     );
+    await act(() => Promise.resolve());
     expect(within(dialog).getByText('Nenhuma etiqueta ainda.')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar' }));
+    await act(() => Promise.resolve());
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: /^Etiquetas/ }),
@@ -147,7 +166,7 @@ describe('KanbanBoard: dados do card', () => {
     );
   });
 
-  it('define o prazo, mostra a situação e marca como cumprido', () => {
+  it('define o prazo, mostra a situação e marca como cumprido', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 24, 12));
     renderBoard();
@@ -159,6 +178,7 @@ describe('KanbanBoard: dados do card', () => {
     expect(done.disabled).toBe(true);
 
     fireEvent.change(date, { target: { value: '2026-11-20' } });
+    await act(() => Promise.resolve());
     expect(within(panel()).getByText('Atrasado.')).toBeTruthy();
     expect(
       within(cardItem('Item B')).getByText('20 de nov.').closest('.badge')
@@ -166,33 +186,42 @@ describe('KanbanBoard: dados do card', () => {
     ).toContain('text-bg-danger');
 
     fireEvent.change(date, { target: { value: '2026-11-24' } });
+    await act(() => Promise.resolve());
     expect(within(panel()).getByText('Vence hoje.')).toBeTruthy();
 
     // NOTE: o CoreUI recria o checkbox quando ele deixa de estar desabilitado; a busca pega o atual.
     fireEvent.click(
       within(panel()).getByRole('checkbox', { name: 'Prazo cumprido' }),
     );
+    await act(() => Promise.resolve());
     expect(within(panel()).getByText('Cumprido.')).toBeTruthy();
     expect(within(cardItem('Item B')).getByText(', cumprido')).toBeTruthy();
 
     fireEvent.change(date, { target: { value: '2026-12-01' } });
+    await act(() => Promise.resolve());
     fireEvent.change(date, { target: { value: '' } });
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item B')).queryByText(/Prazo:/)).toBeNull();
   });
 
-  it('inclui, marca e remove itens do checklist, com o progresso no card', () => {
+  it('inclui, marca e remove itens do checklist, com o progresso no card', async () => {
     renderBoard();
     openCard('Item B');
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Adicionar item' }),
     );
+    await act(() => Promise.resolve());
     const input = within(panel()).getByRole('textbox', {
       name: 'Texto do novo item do checklist',
     });
     fireEvent.change(input, { target: { value: 'Passo 1' } });
+    await act(() => Promise.resolve());
     fireEvent.submit(input);
+    await act(() => Promise.resolve());
     fireEvent.change(input, { target: { value: 'Passo 2' } });
+    await act(() => Promise.resolve());
     fireEvent.submit(input);
+    await act(() => Promise.resolve());
 
     expect(within(panel()).getByText('0 de 2')).toBeTruthy();
     expect(
@@ -200,7 +229,9 @@ describe('KanbanBoard: dados do card', () => {
     ).toBeTruthy();
 
     fireEvent.click(within(panel()).getByRole('checkbox', { name: 'Passo 1' }));
+    await act(() => Promise.resolve());
     fireEvent.click(within(panel()).getByRole('checkbox', { name: 'Passo 2' }));
+    await act(() => Promise.resolve());
     expect(within(panel()).getByText('2 de 2')).toBeTruthy();
     expect(
       within(cardItem('Item B'))
@@ -211,9 +242,11 @@ describe('KanbanBoard: dados do card', () => {
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Remover o item Passo 1' }),
     );
+    await act(() => Promise.resolve());
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Remover o item Passo 2' }),
     );
+    await act(() => Promise.resolve());
     expect(within(cardItem('Item B')).queryByText(/Checklist:/)).toBeNull();
   });
 });
@@ -240,6 +273,7 @@ describe('KanbanBoard: endereço do card', () => {
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Fechar os detalhes' }),
     );
+    await act(() => Promise.resolve());
     await waitFor(() => expect(window.location.search).toBe(''));
   });
 
@@ -250,6 +284,7 @@ describe('KanbanBoard: endereço do card', () => {
       await screen.findByText('O card QD-9 não existe neste quadro.'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await act(() => Promise.resolve());
     expect(
       screen.queryByText('O card QD-9 não existe neste quadro.'),
     ).toBeNull();
@@ -291,6 +326,7 @@ describe('KanbanBoard: endereço do card', () => {
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Copiar link' }),
     );
+    await act(() => Promise.resolve());
     expect(await screen.findByText('Link do card QD-1 copiado.')).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(
       expect.stringContaining('?card=QD-1'),
@@ -299,12 +335,13 @@ describe('KanbanBoard: endereço do card', () => {
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Copiar link' }),
     );
+    await act(() => Promise.resolve());
     expect(
       await screen.findByText('O navegador não deixou copiar o link.'),
     ).toBeTruthy();
   });
 
-  it('esconde o copiar link quando o navegador não oferece a área de transferência', () => {
+  it('esconde o copiar link quando o navegador não oferece a área de transferência', async () => {
     renderBoard();
     openCard('Item A');
     expect(

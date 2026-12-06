@@ -22,7 +22,6 @@ interface ArchiveItemProps {
   readonly keyPrefix: string;
   readonly onView?: (entryId: string) => void;
   readonly onRestore: (entryId: string) => void;
-  readonly onDelete: (entryId: string) => void;
 }
 
 function ArchiveItem({
@@ -30,7 +29,6 @@ function ArchiveItem({
   keyPrefix,
   onView,
   onRestore,
-  onDelete,
 }: Readonly<ArchiveItemProps>) {
   const root = entry.cards[0]?.card;
   if (!root) {
@@ -80,16 +78,6 @@ function ArchiveItem({
         >
           Restaurar
         </CButton>
-        <CButton
-          type="button"
-          color="danger"
-          variant="ghost"
-          size="sm"
-          aria-label={`Excluir de vez ${root.title}`}
-          onClick={() => onDelete(entry.id)}
-        >
-          Excluir de vez
-        </CButton>
       </div>
     </li>
   );
@@ -103,20 +91,18 @@ export interface ArchiveDialogProps {
   /** Abre o card arquivado só para leitura. */
   readonly onView?: (entryId: string) => void;
   readonly onRestore: (entryId: string) => void;
-  readonly onDelete: (entryId: string) => void;
   readonly onClose: () => void;
   /** A janela terminou de fechar. */
   readonly onClosed: () => void;
 }
 
-/** Lista dos cards arquivados, com restaurar e excluir de vez; as duas ações podem ser desfeitas. */
+/** Lista dos cards arquivados, com restaurar. */
 export function ArchiveDialog({
   visible,
   archive,
   keyPrefix,
   onView,
   onRestore,
-  onDelete,
   onClose,
   onClosed,
 }: Readonly<ArchiveDialogProps>) {
@@ -148,7 +134,6 @@ export function ArchiveDialog({
                 keyPrefix={keyPrefix}
                 onView={onView}
                 onRestore={onRestore}
-                onDelete={onDelete}
               />
             ))}
           </ul>

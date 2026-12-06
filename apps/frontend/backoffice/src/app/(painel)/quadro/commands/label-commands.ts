@@ -40,12 +40,12 @@ export function labelCommands(context: CommandContext): LabelCommands {
       // NOTE: nome vazio ou repetido não cria nada; o teste é feito aqui para devolver `undefined` a quem pediu.
       const wouldChange = createLabel({ board, label, cardId }) !== board;
       if (!wouldChange) {
-        return undefined;
+        return Promise.resolve(undefined);
       }
       commit({
         update: (current) => createLabel({ board: current, label, cardId }),
       });
-      return label.id;
+      return Promise.resolve(label.id);
     },
     updateLabel: (change) =>
       commit({

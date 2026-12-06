@@ -7,36 +7,8 @@ import type {
   BoardDialogRequest,
 } from './dialogs/board-dialogs';
 import type { LaneRemoval } from './dialogs/lane-dialogs';
-import type { LockWarning } from './lock-warning';
-import { type BoardLane, findCard } from './model/board';
-import { childCounts } from './model/hierarchy';
+import type { BoardLane } from './model/board';
 import type { BoardFocus } from './use-board-focus';
-
-interface CardRemovalParams {
-  readonly lanes: readonly BoardLane[];
-  readonly cardId: string;
-}
-
-/** Pedido de confirmação para excluir o card, com o que acontece com os filhos dele. */
-function cardRemovalRequest(
-  params: CardRemovalParams,
-): BoardDialogRequest | undefined {
-  const { lanes, cardId } = params;
-  const location = findCard({ lanes, cardId });
-  if (!location) {
-    return undefined;
-  }
-  const { card } = location;
-  const parentLocation = card.parentId
-    ? findCard({ lanes, cardId: card.parentId })
-    : undefined;
-  return {
-    kind: 'remove-card',
-    card,
-    childCount: childCounts(lanes).get(card.id) ?? 0,
-    parentTitle: parentLocation?.card.title,
-  };
-}
 
 interface FocusAfterRemovalParams {
   readonly lanes: readonly BoardLane[];
@@ -58,15 +30,9 @@ function laneToFocusAfterRemoval(
 
 export interface UseBoardDialogsParams {
   readonly lanes: readonly BoardLane[];
-  readonly commands: Pick<
-    BoardCommands,
-    'setWipLimit' | 'removeLane' | 'removeCard' | 'reset'
-  >;
+  readonly commands: Pick<BoardCommands, 'setWipLimit' | 'removeLane'>;
   readonly announce: Announce;
   readonly focus: Pick<BoardFocus, 'focusMarked'>;
-  readonly blockedByLock: LockWarning;
-  /** O quadro voltou ao exemplo: quem guarda estado de um card aberto precisa largar. */
-  readonly onReset: () => void;
 }
 
 export interface BoardDialogsState {
@@ -74,15 +40,13 @@ export interface BoardDialogsState {
   readonly handlers: BoardDialogHandlers;
   readonly requestLimit: (laneId: string) => void;
   readonly requestLaneRemoval: (laneId: string) => void;
-  readonly requestCardRemoval: (cardId: string) => void;
-  readonly requestReset: () => void;
 }
 
-/** Janelas de confirmação do quadro: limite da coluna, exclusão de coluna ou card e restauração do exemplo. */
+/** Janelas de confirmação do quadro: limite da coluna e exclusão de coluna. */
 export function useBoardDialogs(
   params: UseBoardDialogsParams,
 ): BoardDialogsState {
-  const { lanes, commands, announce, focus, blockedByLock, onReset } = params;
+  const { lanes, commands, announce, focus } = params;
   const [dialog, setDialog] = useState<BoardDialog | null>(null);
   const openCount = useRef(0);
 
@@ -114,13 +78,6 @@ export function useBoardDialogs(
     }
   }
 
-  function requestCardRemoval(cardId: string) {
-    const request = cardRemovalRequest({ lanes, cardId });
-    if (request && !blockedByLock({ cardId })) {
-      open(request);
-    }
-  }
-
   /** Coluna da janela aberta, que volta a ter o foco quando a janela é cancelada. */
   function dialogLaneId(): string | undefined {
     const request = dialog?.request;
@@ -141,24 +98,10 @@ export function useBoardDialogs(
       close(laneToFocusAfterRemoval({ lanes, removal }));
       announce(`Coluna ${lane?.title} excluída.`);
     },
-    onRemoveCard: (cardId) => {
-      const location = findCard({ lanes, cardId });
-      commands.removeCard(cardId);
-      close(location?.lane.id);
-      announce(`Card ${location?.card.title} excluído.`);
-    },
-    onReset: () => {
-      commands.reset();
-      onReset();
-      close(undefined);
-      announce('Quadro de exemplo restaurado.');
-    },
     onCancel: () => close(dialogLaneId()),
     onClosed: (focusLaneId) => {
       if (focusLaneId) {
         focus.focusMarked({ attribute: 'data-lane-title', id: focusLaneId });
-      } else {
-        focus.focusMarked({ attribute: 'data-board-reset', id: '' });
       }
     },
   };
@@ -168,7 +111,5 @@ export function useBoardDialogs(
     handlers,
     requestLimit,
     requestLaneRemoval,
-    requestCardRemoval,
-    requestReset: () => open({ kind: 'reset' }),
   };
 }

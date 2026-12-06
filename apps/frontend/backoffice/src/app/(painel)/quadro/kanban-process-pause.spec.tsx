@@ -1,4 +1,4 @@
-import { fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 
 import { linearPlan } from '@/shared/process/engine-test-plans';
 
@@ -23,6 +23,7 @@ describe('KanbanBoard: pausar e retomar o processo de um card', () => {
     const section = await renderRunning(linearPlan);
 
     fireEvent.click(button('Pausar processo'));
+    await act(() => Promise.resolve());
 
     expect(within(section).getByText(/^Processo pausado desde/)).toBeTruthy();
     expect(activeStepNames()).toEqual([]);
@@ -37,8 +38,10 @@ describe('KanbanBoard: pausar e retomar o processo de um card', () => {
   it('retoma: as etapas voltam a aceitar ação', async () => {
     const section = await renderRunning(linearPlan);
     fireEvent.click(button('Pausar processo'));
+    await act(() => Promise.resolve());
 
     fireEvent.click(button('Retomar processo'));
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['a']);
     expect(within(section).queryByText(/Processo pausado desde/)).toBeNull();

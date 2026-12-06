@@ -1,5 +1,4 @@
-import { ConfirmModal } from '@/shared/ui/confirm-modal';
-import type { BoardCard, BoardLane } from '../model/board';
+import type { BoardLane } from '../model/board';
 import {
   LaneLimitDialog,
   type LaneRemoval,
@@ -9,17 +8,7 @@ import { OnClosed } from './on-closed';
 
 export type BoardDialogRequest =
   | { readonly kind: 'limit'; readonly lane: BoardLane }
-  | { readonly kind: 'remove-lane'; readonly lane: BoardLane }
-  | {
-      readonly kind: 'remove-card';
-      readonly card: BoardCard;
-      readonly childCount: number;
-      /** Título do pai do card, que recebe os filhos. */
-      readonly parentTitle?: string;
-    }
-  | { readonly kind: 'reset' };
-
-type RemoveCardRequest = Extract<BoardDialogRequest, { kind: 'remove-card' }>;
+  | { readonly kind: 'remove-lane'; readonly lane: BoardLane };
 
 /** Janela aberta, ou fechando: o pedido continua guardado até o fim da animação de saída. */
 export interface BoardDialog {
@@ -27,7 +16,7 @@ export interface BoardDialog {
   readonly key: number;
   readonly open: boolean;
   readonly request: BoardDialogRequest;
-  /** Coluna cujo título recebe o foco quando a janela termina de fechar; sem ela, o foco vai para "Restaurar exemplo". */
+  /** Coluna cujo título recebe o foco quando a janela termina de fechar. */
   readonly focusLaneId?: string;
 }
 
@@ -40,26 +29,9 @@ export interface LaneLimitChange {
 export interface BoardDialogHandlers {
   readonly onSaveLimit: (change: LaneLimitChange) => void;
   readonly onRemoveLane: (change: LaneRemoval) => void;
-  readonly onRemoveCard: (cardId: string) => void;
-  readonly onReset: () => void;
   readonly onCancel: () => void;
   /** A janela terminou de fechar. */
   readonly onClosed: (focusLaneId: string | undefined) => void;
-}
-
-function removeCardText(request: RemoveCardRequest): string {
-  const { childCount, parentTitle } = request;
-  if (childCount === 0) {
-    return 'O card sai do quadro.';
-  }
-  const children =
-    childCount === 1
-      ? 'O card filho dele'
-      : `Os ${childCount} cards filhos dele`;
-  const verb = childCount === 1 ? 'passa' : 'passam';
-  return parentTitle
-    ? `O card sai do quadro. ${children} ${verb} para ${parentTitle}.`
-    : `O card sai do quadro. ${children} ${verb} a ficar sem card pai.`;
 }
 
 export interface BoardDialogsProps {
@@ -115,39 +87,6 @@ export function BoardDialogs({
         >
           {closed}
         </RemoveLaneDialog>
-      );
-    case 'remove-card':
-      return (
-        <ConfirmModal
-          key={key}
-          visible={open}
-          title={`Excluir o card ${request.card.title}`}
-          confirmLabel="Excluir"
-          confirmColor="danger"
-          onConfirm={() => handlers.onRemoveCard(request.card.id)}
-          onCancel={handlers.onCancel}
-        >
-          <p className="mb-0">{removeCardText(request)}</p>
-          {closed}
-        </ConfirmModal>
-      );
-    case 'reset':
-      return (
-        <ConfirmModal
-          key={key}
-          visible={open}
-          title="Restaurar o quadro de exemplo"
-          confirmLabel="Restaurar"
-          confirmColor="danger"
-          onConfirm={handlers.onReset}
-          onCancel={handlers.onCancel}
-        >
-          <p className="mb-0">
-            O quadro volta às colunas e aos cards de exemplo, e o que foi criado
-            ou alterado se perde.
-          </p>
-          {closed}
-        </ConfirmModal>
       );
   }
 }

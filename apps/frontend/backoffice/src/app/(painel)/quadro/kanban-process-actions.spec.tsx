@@ -1,4 +1,4 @@
-import { fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 
 import {
   approval,
@@ -41,6 +41,11 @@ function trail(): HTMLElement {
   return within(processSection()).getByRole('group');
 }
 
+// NOTE: o painel recebe o foco no quadro seguinte ao de abrir; quem confere o foco espera por ele antes de agir.
+async function panelFocused(): Promise<void> {
+  await act(() => new Promise(requestAnimationFrame));
+}
+
 describe('KanbanBoard: ações de cada tipo de etapa', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
@@ -54,6 +59,7 @@ describe('KanbanBoard: ações de cada tipo de etapa', () => {
     await renderRunning(planAround(route));
 
     click(activeStep('Rota'), 'Seguir por Completo');
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['other']);
     expect(announcement()).toBe('Etapa Rota: Completo.');
@@ -92,16 +98,22 @@ describe('KanbanBoard: ações de cada tipo de etapa', () => {
     const item = activeStep('Rota');
 
     click(item, 'Seguir pelos caminhos marcados');
+    await act(() => Promise.resolve());
     expect(refusal(item)).toBe('Escolha ao menos um caminho.');
 
     const paths = within(item).getByRole('group', {
       name: 'Caminhos a seguir',
     });
     fireEvent.click(within(paths).getByRole('checkbox', { name: 'Fiscal' }));
+    await act(() => Promise.resolve());
     fireEvent.click(within(paths).getByRole('checkbox', { name: 'Jurídico' }));
+    await act(() => Promise.resolve());
     fireEvent.click(within(paths).getByRole('checkbox', { name: 'Fiscal' }));
+    await act(() => Promise.resolve());
     fireEvent.click(within(paths).getByRole('checkbox', { name: 'Fiscal' }));
+    await act(() => Promise.resolve());
     click(item, 'Seguir pelos caminhos marcados');
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['done', 'other']);
     expect(announcement()).toBe('Etapa Rota: Fiscal, Jurídico.');
@@ -137,10 +149,13 @@ describe('KanbanBoard: ações de cada tipo de etapa', () => {
     expect(within(item).getByText('Obrigatória para rejeitar.')).toBeTruthy();
 
     click(item, 'Rejeitar');
+    await act(() => Promise.resolve());
     expect(refusal(item)).toBe('Informe o motivo da rejeição.');
 
     type(item, 'Observação', 'Falta documento');
+    await act(() => Promise.resolve());
     click(item, 'Rejeitar');
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['other']);
     expect(
@@ -162,6 +177,7 @@ describe('KanbanBoard: ações de cada tipo de etapa', () => {
     await renderRunning(planAround(check));
 
     click(activeStep('Aprovar pedido'), 'Aprovar');
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['done']);
     expect(announcement()).toBe('Etapa Aprovar pedido: Aprovado.');
@@ -177,6 +193,7 @@ describe('KanbanBoard: ações de cada tipo de etapa', () => {
     await renderRunning(planAround(wait));
 
     click(activeStep('Aguardar resposta'), 'Prazo expirado');
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['other']);
   });
@@ -190,6 +207,7 @@ describe('KanbanBoard: ações de cada tipo de etapa', () => {
       within(item).queryByRole('button', { name: 'Prazo expirado' }),
     ).toBeNull();
     click(item, 'Evento recebido');
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['done']);
   });
@@ -211,6 +229,7 @@ describe('KanbanBoard: exceção e card filho da etapa', () => {
       activeStep('Cobrar'),
       'Registrar exceção: Falha (interrompe a etapa)',
     );
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['other']);
     expect(announcement()).toBe('Exceção Falha registrada na etapa Cobrar.');
@@ -239,8 +258,10 @@ describe('KanbanBoard: exceção e card filho da etapa', () => {
     const item = activeStep('Cobrar');
     expect(within(item).getByText(/O tempo se esgota em/)).toBeTruthy();
     type(item, 'Observação', 'Cliente pediu prazo');
+    await act(() => Promise.resolve());
 
     click(item, 'Registrar exceção: Demora (a etapa continua)');
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['Cobrar', 'other']);
     const note = within(activeStep('Cobrar')).getByLabelText('Observação');
@@ -254,6 +275,7 @@ describe('KanbanBoard: exceção e card filho da etapa', () => {
     await renderRunning(linearPlan);
 
     click(activeStep('a'), 'Criar card filho para esta etapa');
+    await act(() => Promise.resolve());
 
     const item = activeStep('a');
     expect(announcement()).toBe('Card filho criado para a etapa a.');
@@ -269,6 +291,7 @@ describe('KanbanBoard: exceção e card filho da etapa', () => {
     ).toBeTruthy();
 
     click(item, 'a');
+    await act(() => Promise.resolve());
 
     const title = within(detailsPanel()).getByLabelText('Título');
     expect((title as HTMLInputElement).value).toBe('a');
@@ -276,12 +299,14 @@ describe('KanbanBoard: exceção e card filho da etapa', () => {
 
   it('ao criar o card filho, leva o foco ao título da seção, porque o botão sai da tela', async () => {
     await renderRunning(linearPlan);
+    await panelFocused();
     const create = within(activeStep('a')).getByRole('button', {
       name: 'Criar card filho para esta etapa',
     });
     create.focus();
 
     fireEvent.click(create);
+    await act(() => Promise.resolve());
 
     expect(document.activeElement).toBe(
       within(processSection()).getByRole('heading', { name: 'Processo' }),
@@ -292,6 +317,7 @@ describe('KanbanBoard: exceção e card filho da etapa', () => {
     await renderRunning(parallelPlan);
 
     click(activeStep('a'), 'Concluir etapa');
+    await act(() => Promise.resolve());
 
     expect(
       within(activeStep('join')).queryByRole('button', {

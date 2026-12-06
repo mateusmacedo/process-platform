@@ -7,7 +7,6 @@ function setup(withTree: boolean) {
     onDuplicate: vi.fn(),
     onDuplicateTree: vi.fn(),
     onArchive: vi.fn(),
-    onRequestRemove: vi.fn(),
   };
   render(
     <CardActionButtons
@@ -15,7 +14,6 @@ function setup(withTree: boolean) {
       onDuplicate={handlers.onDuplicate}
       onDuplicateTree={withTree ? handlers.onDuplicateTree : undefined}
       onArchive={handlers.onArchive}
-      onRequestRemove={handlers.onRequestRemove}
     />,
   );
   return handlers;
@@ -41,15 +39,14 @@ describe('CardActionButtons', () => {
     ).toBeNull();
   });
 
-  it('duplica, arquiva e pede a exclusão do card', () => {
+  it('duplica e arquiva o card, sem oferecer a exclusão', () => {
     const handlers = setup(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Duplicar card' }));
     fireEvent.click(screen.getByRole('button', { name: 'Arquivar card' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir card' }));
 
     expect(handlers.onDuplicate).toHaveBeenCalledWith('card-1');
     expect(handlers.onArchive).toHaveBeenCalledWith('card-1');
-    expect(handlers.onRequestRemove).toHaveBeenCalledWith('card-1');
+    expect(screen.queryByRole('button', { name: 'Excluir card' })).toBeNull();
   });
 });

@@ -51,7 +51,7 @@ export function cardDataCommands(context: CommandContext): CardDataCommands {
       }),
     addComment: (change) => {
       const comment = {
-        author: change.author,
+        author: context.author,
         text: change.text,
         at: new Date().toISOString(),
       };

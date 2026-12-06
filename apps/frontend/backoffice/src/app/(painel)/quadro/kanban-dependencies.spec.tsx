@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import type { Board } from './model/board';
 import { processBoard } from './model/process-test-data';
@@ -82,6 +82,7 @@ describe('KanbanBoard: dependências entre cards', () => {
     expect(within(dependencies()).getByText('Nenhum bloqueador.')).toBeTruthy();
 
     addBlocker('alfa');
+    await act(() => Promise.resolve());
 
     expect(listItems('Bloqueado por')).toEqual(['Alfa (A fazer) Pendente']);
     expect(announcement()).toBe('Card Alfa passou a bloquear Gama.');
@@ -100,6 +101,7 @@ describe('KanbanBoard: dependências entre cards', () => {
     fireEvent.click(
       within(dependencies()).getByRole('button', { name: 'Beta' }),
     );
+    await act(() => Promise.resolve());
 
     expect(
       (within(detailsPanel()).getByLabelText('Título') as HTMLInputElement)
@@ -146,6 +148,7 @@ describe('KanbanBoard: dependências entre cards', () => {
         name: 'Remover o bloqueador Alfa',
       }),
     );
+    await act(() => Promise.resolve());
 
     expect(within(dependencies()).getByText('Nenhum bloqueador.')).toBeTruthy();
     expect(announcement()).toBe('Card Alfa deixou de bloquear Beta.');
@@ -168,6 +171,7 @@ describe('KanbanBoard: dependências entre cards', () => {
     openCard('Um');
 
     addBlocker('dois');
+    await act(() => Promise.resolve());
 
     expect(
       within(dependencies()).getByText('Nenhum outro card pode bloquear este.'),
@@ -178,16 +182,5 @@ describe('KanbanBoard: dependências entre cards', () => {
     expect(document.activeElement).toBe(
       within(dependencies()).getByRole('heading', { name: 'Bloqueado por' }),
     );
-  });
-
-  it('desfaz a dependência num passo só', async () => {
-    await renderStoredBoard(board());
-    openCard('Gama');
-    addBlocker('delta');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
-
-    expect(within(cardItem('Gama')).queryByText('Bloqueado')).toBeNull();
-    expect(within(dependencies()).getByText('Nenhum bloqueador.')).toBeTruthy();
   });
 });

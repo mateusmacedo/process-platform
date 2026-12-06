@@ -27,7 +27,7 @@ const LABEL_TEXTS: NewLabelTexts = {
 };
 
 export interface NewLabelFormProps {
-  readonly onCreate: (label: NewLabel) => boolean;
+  readonly onCreate: (label: NewLabel) => Promise<boolean>;
   /** Sem eles, os textos são os da etiqueta. */
   readonly texts?: NewLabelTexts;
 }
@@ -41,18 +41,23 @@ export function NewLabelForm({
   const [color, setColor] = useState<LabelColor>('primary');
   const [error, setError] = useState('');
 
+  async function createNamed() {
+    const created = await onCreate({ name, color });
+    if (created) {
+      setName('');
+      setError('');
+    } else {
+      setError(texts.takenName);
+    }
+  }
+
   function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
       setError(texts.emptyName);
       return;
     }
-    if (onCreate({ name, color })) {
-      setName('');
-      setError('');
-    } else {
-      setError(texts.takenName);
-    }
+    void createNamed();
   }
 
   return (

@@ -70,11 +70,12 @@ export function useCardPanel(params: UseCardPanelParams): CardPanel {
       return;
     }
     const target = findCard({ lanes, cardId: targetCardId });
-    const copyId = commands.duplicateCard(targetCardId);
-    if (target && copyId) {
-      open(copyId);
-      announce(`Card ${target.card.title} duplicado.`);
-    }
+    void commands.duplicateCard(targetCardId).then((copyId) => {
+      if (target && copyId) {
+        open(copyId);
+        announce(`Card ${target.card.title} duplicado.`);
+      }
+    });
   }
 
   return {

@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -74,47 +75,61 @@ describe('KanbanBoard: colunas ocultas e bloqueadas', () => {
     render(<KanbanBoard initialLanes={lanes} />);
 
     fireEvent.click(laneMenu('Em andamento', 'Ocultar coluna'));
+    await act(() => Promise.resolve());
 
     expect(laneNames()).toEqual(['A fazer', 'Concluído']);
     expect(announcement()).toBe('Coluna Em andamento oculta.');
     fireEvent.click(button('Colunas ocultas (1)'));
+    await act(() => Promise.resolve());
     fireEvent.click(button('Mostrar Em andamento'));
+    await act(() => Promise.resolve());
     expect(laneNames()).toEqual(['A fazer', 'Em andamento', 'Concluído']);
     expect(
       screen.queryByRole('button', { name: /^Colunas ocultas/ }),
     ).toBeNull();
 
     fireEvent.click(laneMenu('A fazer', 'Ocultar coluna'));
+    await act(() => Promise.resolve());
     fireEvent.click(laneMenu('Concluído', 'Ocultar coluna'));
+    await act(() => Promise.resolve());
     expect(laneMenu('Em andamento', 'Ocultar coluna').disabled).toBe(true);
     fireEvent.click(button('Colunas ocultas (2)'));
+    await act(() => Promise.resolve());
     fireEvent.click(button('Mostrar todas'));
+    await act(() => Promise.resolve());
     await waitFor(() =>
       expect(laneNames()).toEqual(['A fazer', 'Em andamento', 'Concluído']),
     );
   });
 
-  it('move pelo teclado só entre as colunas visíveis, sem tirar a oculta do lugar', () => {
+  it('move pelo teclado só entre as colunas visíveis, sem tirar a oculta do lugar', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     fireEvent.click(laneMenu('Em andamento', 'Ocultar coluna'));
+    await act(() => Promise.resolve());
 
     let handle = button('Mover Item A');
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    await act(() => Promise.resolve());
     handle = button('Mover Item A');
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
 
     expect(cardTitles('Concluído')).toEqual(['Item A']);
     fireEvent.click(button('Colunas ocultas (1)'));
+    await act(() => Promise.resolve());
     fireEvent.click(button('Mostrar Em andamento'));
+    await act(() => Promise.resolve());
     expect(laneNames()).toEqual(['A fazer', 'Em andamento', 'Concluído']);
     expect(cardTitles('Em andamento')).toEqual(['Item C']);
   });
 
-  it('ao bloquear a coluna, trava os cards dela e tira "Adicionar card"; liberar desfaz', () => {
+  it('ao bloquear a coluna, trava os cards dela e tira "Adicionar card"; liberar desfaz', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
 
     fireEvent.click(laneMenu('Em andamento', 'Bloquear coluna'));
+    await act(() => Promise.resolve());
 
     expect(announcement()).toBe('Coluna Em andamento bloqueada.');
     expect(
@@ -130,19 +145,24 @@ describe('KanbanBoard: colunas ocultas e bloqueadas', () => {
     expect(laneMenu('Em andamento', 'Excluir coluna').disabled).toBe(true);
 
     fireEvent.click(laneMenu('Em andamento', 'Liberar coluna'));
+    await act(() => Promise.resolve());
     expect(announcement()).toBe('Coluna Em andamento liberada.');
     expect(button('Mover Item C').disabled).toBe(false);
   });
 
-  it('a coluna bloqueada não recebe card pelo teclado nem pelo arraste', () => {
+  it('a coluna bloqueada não recebe card pelo teclado nem pelo arraste', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     fireEvent.click(laneMenu('Em andamento', 'Bloquear coluna'));
+    await act(() => Promise.resolve());
 
     let handle = button('Mover Item A');
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    await act(() => Promise.resolve());
     handle = button('Mover Item A');
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
     expect(cardTitles('Em andamento')).toEqual(['Item C']);
 
     fireDrag({ kind: 'dragStart', element: cardItem('Item A') });
@@ -152,14 +172,16 @@ describe('KanbanBoard: colunas ocultas e bloqueadas', () => {
     fireDrag({ kind: 'dragEnd', element: cardItem('Item A') });
   });
 
-  it('a coluna bloqueada não solta o card pelo painel: nem mover, nem arquivar', () => {
+  it('a coluna bloqueada não solta o card pelo painel: nem mover, nem arquivar', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     fireEvent.click(laneMenu('Em andamento', 'Bloquear coluna'));
+    await act(() => Promise.resolve());
     openCard('Item C');
 
     fireEvent.change(within(panel()).getByLabelText('Coluna'), {
       target: { value: 'done' },
     });
+    await act(() => Promise.resolve());
     expect(
       screen.getByText(
         'A coluna Em andamento está bloqueada: libere a coluna para mudar os cards dela.',
@@ -170,6 +192,7 @@ describe('KanbanBoard: colunas ocultas e bloqueadas', () => {
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Arquivar card' }),
     );
+    await act(() => Promise.resolve());
     expect(cardTitles('Em andamento')).toEqual(['Item C']);
   });
 });
@@ -184,12 +207,14 @@ describe('KanbanBoard: coluna de arquivados', () => {
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Arquivar card' }),
     );
+    await act(() => Promise.resolve());
 
     expect(within(archive).getByText('QD-1')).toBeTruthy();
     expect(within(archive).getByText('e 1 card filho')).toBeTruthy();
     fireEvent.click(
       within(archive).getByRole('button', { name: 'Ver Item A, arquivado' }),
     );
+    await act(() => Promise.resolve());
     const view = await screen.findByRole('dialog', {
       name: 'Card arquivado QD-1',
     });
@@ -197,16 +222,18 @@ describe('KanbanBoard: coluna de arquivados', () => {
     expect(within(view).queryByRole('textbox')).toBeNull();
 
     fireEvent.click(within(view).getByRole('button', { name: 'QD-2 Item B' }));
+    await act(() => Promise.resolve());
     expect(
       await screen.findByRole('dialog', { name: 'Card arquivado QD-2' }),
     ).toBeTruthy();
     fireEvent.click(button('Restaurar com o grupo'));
+    await act(() => Promise.resolve());
 
     expect(cardTitles('A fazer')).toEqual(['Item A', 'Item B']);
     expect(announcement()).toBe('Card Item A restaurado.');
   });
 
-  it('arquiva o card solto na coluna de arquivados', () => {
+  it('arquiva o card solto na coluna de arquivados', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     const archive = lane('Arquivados');
 
@@ -231,15 +258,19 @@ describe('KanbanBoard: coluna de arquivados', () => {
     fireEvent.click(
       within(panel()).getByRole('button', { name: 'Arquivar card' }),
     );
+    await act(() => Promise.resolve());
     fireEvent.click(laneMenu('Em andamento', 'Bloquear coluna'));
+    await act(() => Promise.resolve());
 
     fireEvent.click(button('Arquivados (1)'));
+    await act(() => Promise.resolve());
     const list = await screen.findByRole('dialog', {
       name: 'Cards arquivados',
     });
     fireEvent.click(
       within(list).getByRole('button', { name: 'Restaurar Item C' }),
     );
+    await act(() => Promise.resolve());
     expect(
       screen.getByText(
         'A coluna Em andamento está bloqueada: libere a coluna para restaurar o card nela.',
@@ -248,25 +279,27 @@ describe('KanbanBoard: coluna de arquivados', () => {
     expect(cardTitles('Em andamento')).toEqual([]);
 
     fireEvent.click(within(list).getByRole('button', { name: 'Ver Item C' }));
+    await act(() => Promise.resolve());
     const view = await screen.findByRole('dialog', {
       name: 'Card arquivado QD-3',
     });
-    fireEvent.click(
-      within(view).getByRole('button', { name: 'Excluir de vez' }),
-    );
-    expect(within(lane('Arquivados')).queryByText('Item C')).toBeNull();
-    expect(announcement()).toBe('Card Item C excluído de vez.');
+    expect(
+      within(view).getByRole('button', { name: 'Restaurar' }),
+    ).toBeTruthy();
   });
 
-  it('oculta a coluna de arquivados e mostra de novo pela barra', () => {
+  it('oculta a coluna de arquivados e mostra de novo pela barra', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
 
     fireEvent.click(button('Ocultar a coluna Arquivados'));
+    await act(() => Promise.resolve());
 
     expect(screen.queryByRole('region', { name: 'Arquivados' })).toBeNull();
     expect(announcement()).toBe('Coluna Arquivados oculta.');
     fireEvent.click(button('Colunas ocultas (1)'));
+    await act(() => Promise.resolve());
     fireEvent.click(button('Mostrar Arquivados'));
+    await act(() => Promise.resolve());
     expect(lane('Arquivados')).toBeTruthy();
   });
 });

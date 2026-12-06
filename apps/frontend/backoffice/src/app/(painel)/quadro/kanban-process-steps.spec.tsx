@@ -1,4 +1,4 @@
-import { fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 
 import { begin, end, planOf, step } from '@/shared/process/engine-test-kit';
 import {
@@ -116,6 +116,7 @@ describe('KanbanBoard: o que a etapa ativa mostra', () => {
     expect(activeStepNames()).toEqual(['a', 'b']);
 
     click(activeStep('a'), 'Concluir etapa');
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['b', 'join']);
     const join = activeStep('join');
@@ -187,6 +188,7 @@ describe('KanbanBoard: o que a etapa ativa mostra', () => {
     ).toBeTruthy();
 
     click(activeStep('a'), 'Concluir etapa');
+    await act(() => Promise.resolve());
 
     expect(
       within(trail()).getByText('Trilha da execução (2 registros)'),

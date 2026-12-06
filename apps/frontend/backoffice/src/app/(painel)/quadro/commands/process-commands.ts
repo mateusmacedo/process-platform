@@ -25,25 +25,28 @@ export function processCommands(context: CommandContext): ProcessCommands {
   return {
     startProcess: (change) => {
       const at = new Date().toISOString();
-      return attemptChange({
+      const refusal = attemptChange({
         context,
         change: (current) => startProcess({ board: current, ...change, at }),
       });
+      return Promise.resolve(refusal);
     },
     advanceProcess: (change) => {
       const at = new Date().toISOString();
-      return attemptChange({
+      const refusal = attemptChange({
         context,
         change: (current) => advanceProcess({ board: current, ...change, at }),
       });
+      return Promise.resolve(refusal);
     },
     resolveDelegatedStep: (change) => {
       const at = new Date().toISOString();
-      return attemptChange({
+      const refusal = attemptChange({
         context,
         change: (current) =>
           resolveDelegatedStep({ board: current, ...change, at }),
       });
+      return Promise.resolve(refusal);
     },
     removeProcess: (cardId) =>
       commit({
@@ -59,9 +62,9 @@ export function processCommands(context: CommandContext): ProcessCommands {
       });
       if (refusal !== undefined) {
         refuse(refusal);
-        return undefined;
+        return Promise.resolve(undefined);
       }
-      return newId;
+      return Promise.resolve(newId);
     },
   };
 }

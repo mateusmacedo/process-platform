@@ -1,13 +1,13 @@
 import type { BoardCommands } from '../board-commands';
-import { archiveCard, deleteArchived, restoreArchived } from '../model/archive';
+import { archiveCard, restoreArchived } from '../model/archive';
 import type { CommandContext } from './command-context';
 
 export type ArchiveCommands = Pick<
   BoardCommands,
-  'archiveCard' | 'restoreArchived' | 'deleteArchived'
+  'archiveCard' | 'restoreArchived'
 >;
 
-/** Comandos do arquivo: arquivar o card com os descendentes, restaurar e excluir de vez. */
+/** Comandos do arquivo: arquivar o card com os descendentes e restaurar. */
 export function archiveCommands(context: CommandContext): ArchiveCommands {
   const { commit } = context;
 
@@ -21,10 +21,6 @@ export function archiveCommands(context: CommandContext): ArchiveCommands {
     restoreArchived: (entryId) =>
       commit({
         update: (current) => restoreArchived({ board: current, entryId }),
-      }),
-    deleteArchived: (entryId) =>
-      commit({
-        update: (current) => deleteArchived({ board: current, entryId }),
       }),
   };
 }

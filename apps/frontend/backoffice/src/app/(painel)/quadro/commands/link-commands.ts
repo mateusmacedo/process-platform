@@ -23,10 +23,12 @@ export function linkCommands(context: CommandContext): LinkCommands {
 
   return {
     addBlocker: (change) =>
-      attemptChange({
-        context,
-        change: (current) => addBlocker({ board: current, ...change }),
-      }),
+      Promise.resolve(
+        attemptChange({
+          context,
+          change: (current) => addBlocker({ board: current, ...change }),
+        }),
+      ),
     removeBlocker: (change) =>
       commit({
         update: (current) => removeBlocker({ board: current, ...change }),
@@ -57,16 +59,16 @@ export function linkCommands(context: CommandContext): LinkCommands {
       });
       if (refusal !== undefined) {
         refuse(refusal);
-        return undefined;
+        return Promise.resolve(undefined);
       }
-      return newId;
+      return Promise.resolve(newId);
     },
     duplicateCardTree: (cardId) => {
       const at = new Date().toISOString();
       const preview = duplicateCardTree({ board, cardId, at });
       if (!preview.ok) {
         refuse(preview.message);
-        return undefined;
+        return Promise.resolve(undefined);
       }
       commit({
         update: (current) => {
@@ -74,7 +76,7 @@ export function linkCommands(context: CommandContext): LinkCommands {
           return result.ok ? result.board : current;
         },
       });
-      return preview.copyId;
+      return Promise.resolve(preview.copyId);
     },
   };
 }

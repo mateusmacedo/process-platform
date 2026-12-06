@@ -227,10 +227,6 @@ describe('BoardWorkspace: vários quadros', () => {
     expect(
       await screen.findByRole('region', { name: 'Vinda da outra aba' }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Desfazer/ })).toHaveProperty(
-      'disabled',
-      true,
-    );
 
     storageEvent(
       BOARDS_STORAGE_KEY,

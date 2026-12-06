@@ -1,32 +1,41 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { usePanelApi } from '@/shared/api/panel-api-context';
+import { createAccessApi } from '@/shared/api/access-api';
+import type { PanelApi } from '@/shared/api/panel-api';
 
-import type { Board } from '../model/board';
 import { createBrowserWorkspaceStore } from './browser-workspace-store';
-import { createHttpWorkspaceStore } from './http-workspace-store';
-import type { WorkspaceStore } from './workspace-store';
+import { createCommandWorkspaceStore } from './command-workspace-store';
+import type { WorkspacePeopleApi } from './intent-acceptance';
+import type { WorkspaceCommandStore, WorkspaceStore } from './workspace-store';
 
-export interface UseWorkspaceStoreParams {
-  /** Conteúdo do quadro padrão, que a API recebe quando ainda não tem nenhum quadro. */
-  readonly defaultContent: () => Board;
+/** Os quadros guardados no navegador, com a API do painel desligada; o mesmo armazenamento vale enquanto a tela existir. */
+export function useWorkspaceStore(): WorkspaceStore {
+  const [store] = useState<WorkspaceStore>(createBrowserWorkspaceStore);
+  return store;
 }
 
-/**
- * Onde os quadros desta tela ficam: na API do painel, quando ela está ligada, ou no navegador. A escolha é feita uma
- * vez, ao montar, e o mesmo armazenamento vale enquanto a tela existir.
- */
-export function useWorkspaceStore(
-  params: UseWorkspaceStoreParams,
-): WorkspaceStore {
-  const api = usePanelApi();
-  const [store] = useState<WorkspaceStore>(() =>
-    api
-      ? createHttpWorkspaceStore({
-          api: api.boards,
-          defaultContent: params.defaultContent,
-        })
-      : createBrowserWorkspaceStore(),
+export interface UseCommandWorkspaceStoreParams {
+  readonly api: Pick<PanelApi, 'board' | 'cards'>;
+  /** As pessoas do espaço; sem ela, as do `access` do painel. */
+  readonly people?: WorkspacePeopleApi;
+  readonly workspaceId: string;
+}
+
+/** Os quadros do workspace no serviço `board`; trocar de workspace troca o armazenamento. */
+export function useCommandWorkspaceStore(
+  params: UseCommandWorkspaceStoreParams,
+): WorkspaceCommandStore {
+  const { api, people, workspaceId } = params;
+  return useMemo(
+    () =>
+      createCommandWorkspaceStore({
+        api: {
+          board: api.board,
+          cards: api.cards,
+          people: people ?? createAccessApi(),
+        },
+        workspaceId,
+      }),
+    [api.board, api.cards, people, workspaceId],
   );
-  return store;
 }

@@ -14,7 +14,9 @@ interface SetupParams {
 }
 
 function setup(params: SetupParams = {}) {
-  const commands = { duplicateCardTree: vi.fn(() => params.copyId) };
+  const commands = {
+    duplicateCardTree: vi.fn(() => Promise.resolve(params.copyId)),
+  };
   const onOpenCard = vi.fn();
   const onAnnounce = vi.fn();
   const action = duplicateTreeAction({
@@ -28,23 +30,24 @@ function setup(params: SetupParams = {}) {
 }
 
 describe('duplicateTreeAction', () => {
-  it('não existe para o card sem filhos', () => {
+  it('não existe para o card sem filhos', async () => {
     const action = duplicateTreeAction({
       card: child,
       lanes,
-      commands: { duplicateCardTree: vi.fn() },
+      commands: { duplicateCardTree: vi.fn(() => Promise.resolve(undefined)) },
       onOpenCard: vi.fn(),
     });
 
     expect(action).toBeUndefined();
   });
 
-  it('duplica o card com os filhos, abre a cópia e avisa o leitor de tela', () => {
+  it('duplica o card com os filhos, abre a cópia e avisa o leitor de tela', async () => {
     const { action, commands, onOpenCard, onAnnounce } = setup({
       copyId: 'copy',
     });
 
     action?.();
+    await Promise.resolve();
 
     expect(commands.duplicateCardTree).toHaveBeenCalledWith('p');
     expect(onOpenCard).toHaveBeenCalledWith('copy');
@@ -53,19 +56,21 @@ describe('duplicateTreeAction', () => {
     );
   });
 
-  it('não abre nem anuncia nada quando o quadro recusa a cópia', () => {
+  it('não abre nem anuncia nada quando o quadro recusa a cópia', async () => {
     const { action, onOpenCard, onAnnounce } = setup();
 
     action?.();
+    await Promise.resolve();
 
     expect(onOpenCard).not.toHaveBeenCalled();
     expect(onAnnounce).not.toHaveBeenCalled();
   });
 
-  it('abre a cópia mesmo sem ter como anunciar', () => {
+  it('abre a cópia mesmo sem ter como anunciar', async () => {
     const { action, onOpenCard } = setup({ copyId: 'copy', silent: true });
 
     action?.();
+    await Promise.resolve();
 
     expect(onOpenCard).toHaveBeenCalledWith('copy');
   });

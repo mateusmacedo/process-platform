@@ -41,14 +41,7 @@ export function useBoardWindows(params: UseBoardWindowsParams): BoardWindows {
     blockedByLock,
   });
   const archiveView = useArchiveView({ board, commands, announce, notify });
-  const dialogs = useBoardDialogs({
-    lanes,
-    commands,
-    announce,
-    focus,
-    blockedByLock,
-    onReset: panel.clear,
-  });
+  const dialogs = useBoardDialogs({ lanes, commands, announce, focus });
   const listDialogs = useListDialogs();
 
   return { panel, archiveView, dialogs, listDialogs };

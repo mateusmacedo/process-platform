@@ -2,7 +2,6 @@ import type { BoardCommands } from '../board-commands';
 import type { Announce } from '../board-notices';
 import type { Board } from '../model/board';
 import { cardTypesOf } from '../model/card-types';
-import { usesLimit } from '../model/lanes';
 import { activeBindings } from '../model/start-bindings';
 import { BoardFormDialog, type BoardFormValues } from './board-form-dialog';
 import { OnClosed } from './on-closed';
@@ -26,7 +25,7 @@ export interface BoardSettingsDialogProps {
   readonly onClosed: () => void;
 }
 
-/** Janela "Configurar quadro": nome, prefixo do código, coluna de conclusão, regras, colunas com limite, inícios automáticos de processo e pessoas. */
+/** Janela "Configurar quadro": nome, prefixo do código, coluna de conclusão, regras e inícios automáticos de processo. */
 export function BoardSettingsDialog({
   visible,
   settings,
@@ -41,9 +40,7 @@ export function BoardSettingsDialog({
     configure({
       keyPrefix: values.keyPrefix,
       doneLaneId: values.doneLaneId ?? null,
-      people: values.people,
       rules: values.rules,
-      limitLaneIds: values.limitLaneIds,
       startBindings: values.startBindings,
     });
     onClose();
@@ -59,13 +56,7 @@ export function BoardSettingsDialog({
         name: settings.name,
         keyPrefix: board.config.keyPrefix,
         doneLaneId: board.config.doneLaneId,
-        people: board.config.people,
         rules: board.config.rules,
-        limitLaneIds: board.lanes
-          .filter((lane) =>
-            usesLimit({ lane, doneLaneId: board.config.doneLaneId }),
-          )
-          .map((lane) => lane.id),
         startBindings: activeBindings(board),
       }}
       lanes={board.lanes}

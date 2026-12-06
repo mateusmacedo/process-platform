@@ -2,25 +2,33 @@ import { act, renderHook } from '@testing-library/react';
 
 import type { BoardLane } from './model/board';
 import { cardTypesOf } from './model/card-types';
-import { type UseBoardParams, useBoard } from './use-board';
+import {
+  type UseDocumentBoardParams,
+  useDocumentBoard,
+} from './use-document-board';
 
 const initialLanes: readonly BoardLane[] = [
   { id: 'todo', title: 'A fazer', cards: [{ id: 'a', title: 'Notebooks' }] },
 ];
 
-function renderBoard(params: Partial<UseBoardParams> = {}) {
+function renderBoard(params: Partial<UseDocumentBoardParams> = {}) {
   return renderHook(() =>
-    useBoard({ initialLanes, onRefused: vi.fn(), ...params }),
+    useDocumentBoard({
+      initialLanes,
+      onRefused: vi.fn(),
+      author: 'Ana',
+      ...params,
+    }),
   );
 }
 
-describe('useBoard e os tipos de card', () => {
-  it('cria o tipo, põe no card, renomeia e não exclui enquanto está em uso', () => {
+describe('useDocumentBoard e os tipos de card', () => {
+  it('cria o tipo, põe no card, renomeia e não exclui enquanto está em uso', async () => {
     const hook = renderBoard();
 
     let typeId: string | undefined;
-    act(() => {
-      typeId = hook.result.current.commands.createCardType({
+    await act(async () => {
+      typeId = await hook.result.current.commands.createCardType({
         name: 'Pedido',
         color: 'primary',
       });
@@ -44,7 +52,7 @@ describe('useBoard e os tipos de card', () => {
     expect(board.lanes[0]?.cards[0]?.typeId).toBe('type-1');
   });
 
-  it('não cria tipo com nome vazio nem repetido', () => {
+  it('não cria tipo com nome vazio nem repetido', async () => {
     const hook = renderBoard();
 
     act(() => {
@@ -54,8 +62,8 @@ describe('useBoard e os tipos de card', () => {
       });
     });
     let refused: string | undefined = 'x';
-    act(() => {
-      refused = hook.result.current.commands.createCardType({
+    await act(async () => {
+      refused = await hook.result.current.commands.createCardType({
         name: 'pedido',
         color: 'info',
       });

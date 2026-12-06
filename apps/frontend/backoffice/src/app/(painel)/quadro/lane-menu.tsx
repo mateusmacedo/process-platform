@@ -15,7 +15,7 @@ export interface LaneMenuProps {
   readonly canRemove: boolean;
   /** A última coluna visível não pode ser ocultada. */
   readonly canHide: boolean;
-  /** A coluna usa limite de cards; sem ele, o menu não oferece o limite. */
+  /** A coluna oferece limite de cards (toda coluna, menos a de conclusão); sem ele, o menu não oferece o limite. */
   readonly canLimit: boolean;
   readonly onRename: () => void;
   readonly onRequestLimit: () => void;

@@ -40,9 +40,13 @@ export function LabelsField({
         </div>
       ) : null}
       <NewLabelForm
-        onCreate={(label) =>
-          commands.createLabel({ ...label, cardId: card.id }) !== undefined
-        }
+        onCreate={async (label) => {
+          const labelId = await commands.createLabel({
+            ...label,
+            cardId: card.id,
+          });
+          return labelId !== undefined;
+        }}
       />
     </fieldset>
   );

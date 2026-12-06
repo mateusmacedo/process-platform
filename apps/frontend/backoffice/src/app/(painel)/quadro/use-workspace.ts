@@ -36,8 +36,8 @@ export interface BoardRename {
 }
 
 export interface WorkspaceCommands {
-  /** Cria o quadro e o abre; devolve o id, ou `undefined` quando o nome veio vazio ou repetido. */
-  readonly create: (board: NewBoard) => string | undefined;
+  /** Cria o quadro e o abre; devolve o id, ou `undefined` quando o nome veio vazio ou repetido, ou foi recusado. */
+  readonly create: (board: NewBoard) => Promise<string | undefined>;
   readonly rename: (change: BoardRename) => void;
   /** Tira o quadro da lista e apaga o que estava gravado nele; o último quadro não sai. */
   readonly remove: (boardId: string) => void;
@@ -69,13 +69,13 @@ export interface UseWorkspaceParams {
 }
 
 /** Apaga as preferências de tela do quadro, que ficam sempre no navegador. */
-function eraseBoardPreferences(boardId: string): void {
+export function eraseBoardPreferences(boardId: string): void {
   const key = boardStorageKey(boardId);
   removeStorage(collapsedLanesKey(key));
   removeStorage(boardViewKey(key));
 }
 
-interface RestoredBoardParams {
+export interface RestoredBoardParams {
   readonly boards: readonly WorkspaceBoard[];
   readonly board: WorkspaceBoard;
   /** Posição que o quadro tinha na lista. */
@@ -83,7 +83,7 @@ interface RestoredBoardParams {
 }
 
 /** A lista com o quadro de volta ao lugar dele, depois de uma exclusão que não deu certo. */
-function withRestoredBoard(
+export function withRestoredBoard(
   params: RestoredBoardParams,
 ): readonly WorkspaceBoard[] {
   const { boards, board, index } = params;
@@ -97,7 +97,7 @@ export function useWorkspace(params: UseWorkspaceParams): WorkspaceState {
     useStoredBoards(params);
   const [failure, setFailure] = useState<string | null>(null);
 
-  function create(board: NewBoard): string | undefined {
+  function createNow(board: NewBoard): string | undefined {
     const id = nextId({
       prefix: 'board',
       taken: boards.map((existing) => existing.id),
@@ -173,6 +173,11 @@ export function useWorkspace(params: UseWorkspaceParams): WorkspaceState {
     retryLoad: retry,
     failure,
     dismissFailure: () => setFailure(null),
-    commands: { create, rename, remove, select },
+    commands: {
+      create: (board) => Promise.resolve(createNow(board)),
+      rename,
+      remove,
+      select,
+    },
   };
 }

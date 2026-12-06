@@ -172,9 +172,10 @@ export function CardTypesDialog({
         )}
         <NewLabelForm
           texts={NEW_TYPE_TEXTS}
-          onCreate={(cardType) =>
-            commands.createCardType(cardType) !== undefined
-          }
+          onCreate={async (cardType) => {
+            const typeId = await commands.createCardType(cardType);
+            return typeId !== undefined;
+          }}
         />
         <OnClosed
           onClosed={() => {
