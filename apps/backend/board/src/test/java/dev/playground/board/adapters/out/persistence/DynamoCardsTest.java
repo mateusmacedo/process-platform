@@ -19,6 +19,8 @@ import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardDue;
+import dev.playground.board.core.domain.model.CardFact.CardRef;
+import dev.playground.board.core.domain.model.CardFact.ChecklistItemConverted;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
@@ -28,6 +30,7 @@ import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChecklistItem;
 import dev.playground.board.core.domain.model.ChecklistItemId;
+import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -49,6 +52,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ConditionCheck;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -567,7 +571,8 @@ class DynamoCardsTest {
     return new Card(plain.id(), plain.board(), plain.column(), plain.number(),
         plain.position(), plain.title(), plain.description(),
         Optional.of(ORDER), values, List.of(), Optional.empty(),
-        Checklist.none(), plain.assignee(), plain.parent(), plain.attachments(),
+        Checklist.none(), plain.assignee(), plain.parent(), plain.blockers(),
+        plain.children(), plain.attachments(),
         plain.revision());
   }
 
@@ -696,7 +701,8 @@ class DynamoCardsTest {
         new Checklist(List.of(
             new ChecklistItem(new ChecklistItemId("i-1"), "Cotar", true),
             new ChecklistItem(new ChecklistItemId("i-2"), "Pagar", false))),
-        plain.assignee(), plain.parent(), plain.attachments(),
+        plain.assignee(), plain.parent(), plain.blockers(), plain.children(),
+        plain.attachments(),
         plain.revision());
 
     Card saved = await(cards.save(WORKSPACE,
@@ -740,5 +746,168 @@ class DynamoCardsTest {
   void refusesChecklistJsonThatCannotBeRead() {
     assertThrows(IllegalStateException.class,
         () -> ChecklistJson.read("{not json"));
+  }
+
+  private static Card parentOf(String id, ChildCounts children) {
+    return new Card(new CardId(id), BOARD, TODO, 9, Position.first(),
+        "Mudança", "", Optional.empty(), CardFieldValues.none(), List.of(),
+        Optional.empty(), Checklist.none(), Optional.empty(), Optional.empty(),
+        List.of(), children, 0, SAVED);
+  }
+
+  @Test
+  void keepsTheBlockersAndTheChildCountsOfTheCard() {
+    Card linked = new Card(COFFEE, BOARD, TODO, 7, Position.first(),
+        "Comprar café", "", Optional.empty(), CardFieldValues.none(),
+        List.of(), Optional.empty(), Checklist.none(), Optional.empty(),
+        Optional.empty(), List.of(new CardId("card-8"), new CardId("card-9")),
+        ChildCounts.none().entered(TODO).entered(DOING), 0, SAVED);
+
+    dynamo.reads(stored(linked));
+
+    assertEquals(linked, await(cards.find(WORKSPACE, COFFEE)));
+    assertEquals(List.of("card-8", "card-9"), stored(linked).get("blockedBy")
+        .l().stream().map(AttributeValue::s).toList());
+    assertEquals("1", stored(linked).get("children").m().get("c-doing").n());
+    assertFalse(stored(coffee()).containsKey("blockedBy"));
+    assertFalse(stored(coffee()).containsKey("children"));
+  }
+
+  @Test
+  void createsTheChildWithTheParentAndItsFactsVersions() {
+    dynamo.acceptsWrites();
+    Cards.NewCard plain = creation();
+    Card parent = parentOf("card-9", ChildCounts.none().entered(TODO));
+    ChecklistItemConverted converted = new ChecklistItemConverted(
+        BY.occurrence("card-9"), "i-1", "Comprar café",
+        new CardRef("card-1", "Comprar café"));
+    Cards.NewCard child = new Cards.NewCard(plain.board(), plain.column(),
+        plain.card(), Optional.of(new Change<>(parent, List.of(converted))));
+
+    await(cards.create(child, MockedDynamo.CONTEXT));
+
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(9, actions.size());
+    Map<String, AttributeValue> stored = actions.get(3).put().item();
+    assertEquals("WS#w-1#CARD#card-9", stored.get("pk").s());
+    assertEquals("3", stored.get("revision").n());
+    assertEquals("1", stored.get("children").m().get("c-todo").n());
+    assertEquals("2",
+        actions.get(3).put().expressionAttributeValues().get(":revision").n());
+    Map<String, AttributeValue> created = actions.get(5).put().item();
+    Map<String, AttributeValue> fromParent = actions.get(7).put().item();
+    assertEquals("card.created.v1", created.get("type").s());
+    assertEquals("1", created.get("aggregateVersion").n());
+    assertEquals("card.checklist-item-converted.v1",
+        fromParent.get("type").s());
+    assertEquals("3", fromParent.get("aggregateVersion").n());
+    assertEquals("WS#w-1#CARD#card-9",
+        actions.get(8).put().item().get("pk").s());
+  }
+
+  @Test
+  void movesTheChildWithItsParentAndChecksTheGuards() {
+    dynamo.acceptsWrites();
+    Card parent = parentOf("card-9", ChildCounts.none().entered(TODO));
+    Card blocker = card(new CardId("card-8"), "Caixas", Position.first(), 8);
+    CardMove move = toDoing().countedBy(parent, TODO)
+        .guardedBy(List.of(blocker));
+
+    await(cards.move(WORKSPACE, move, MockedDynamo.CONTEXT));
+
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(8, actions.size());
+    Map<String, AttributeValue> counted = actions.get(3).put().item();
+    assertEquals("WS#w-1#CARD#card-9", counted.get("pk").s());
+    assertEquals("1", counted.get("children").m().get("c-doing").n());
+    ConditionCheck guard = actions.get(4).conditionCheck();
+    assertEquals("WS#w-1#CARD#card-8", guard.key().get("pk").s());
+    assertEquals("CARD", guard.key().get("sk").s());
+    assertEquals("#revision = :revision", guard.conditionExpression());
+    assertEquals("2", guard.expressionAttributeValues().get(":revision").n());
+  }
+
+  @Test
+  void refusesTheMoveWhenAGuardChanged() {
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        MockedDynamo.NONE, MockedDynamo.NONE, MockedDynamo.CONDITION_FAILED,
+        MockedDynamo.NONE, MockedDynamo.NONE, MockedDynamo.NONE));
+    CardMove move = toDoing().guardedBy(
+        List.of(card(new CardId("card-8"), "Caixas", Position.first(), 8)));
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(cards.move(WORKSPACE, move, MockedDynamo.CONTEXT)));
+
+    assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void reparentsTheCardWithBothParentsInOneTransaction() {
+    dynamo.acceptsWrites();
+    Card previous = parentOf("card-8", ChildCounts.none());
+    Card next = parentOf("card-9", ChildCounts.none().entered(TODO));
+    Change<Card> nested = coffee().nestUnder(next, Optional.empty(), BY);
+
+    Card saved = await(cards.reparent(WORKSPACE, nested,
+        List.of(previous, next), MockedDynamo.CONTEXT));
+
+    assertEquals(SAVED.next(), saved.revision());
+    assertEquals(Optional.of(next.id()), saved.parent());
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(6, actions.size());
+    assertEquals("card-9", actions.get(0).put().item().get("parentId").s());
+    assertEquals("WS#w-1#CARD#card-8",
+        actions.get(1).put().item().get("pk").s());
+    assertEquals("WS#w-1#CARD#card-9",
+        actions.get(2).put().item().get("pk").s());
+    assertEquals("card.parent-changed.v1",
+        actions.get(4).put().item().get("type").s());
+  }
+
+  @Test
+  void refusesTheReparentWhenTheCardOrAParentChanged() {
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE, MockedDynamo.NONE,
+        MockedDynamo.NONE));
+    Card next = parentOf("card-9", ChildCounts.none().entered(TODO));
+    Change<Card> nested = coffee().nestUnder(next, Optional.empty(), BY);
+
+    BoardError error = assertThrows(BoardError.class, () -> await(cards
+        .reparent(WORKSPACE, nested, List.of(next), MockedDynamo.CONTEXT)));
+
+    assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void keepsACancellationOfTheReparentForAnotherReason() {
+    TransactionCanceledException busy = MockedDynamo
+        .canceled("ThrottlingError");
+    dynamo.refusesWrites(busy);
+    Card next = parentOf("card-9", ChildCounts.none().entered(TODO));
+    Change<Card> nested = coffee().nestUnder(next, Optional.empty(), BY);
+
+    TransactionCanceledException kept = assertThrows(
+        TransactionCanceledException.class, () -> await(cards
+            .reparent(WORKSPACE, nested, List.of(next), MockedDynamo.CONTEXT)));
+
+    assertSame(busy, kept);
+  }
+
+  @Test
+  void answersTheCardOfTheSameRequestThatReparentedFirst() {
+    Card winner = coffee();
+    dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
+        MockedDynamo.NONE, MockedDynamo.CONDITION_FAILED));
+    dynamo.reads(ReceiptItem.of(WORKSPACE, MockedDynamo.CONTEXT,
+        Outcome.CHANGED,
+        row(CardItem.class, CardItem.of(WORKSPACE, winner, SAVED)),
+        MockedDynamo.NOW.plusSeconds(60)));
+    Card next = parentOf("card-9", ChildCounts.none().entered(TODO));
+    Change<Card> nested = coffee().nestUnder(next, Optional.empty(), BY);
+
+    Card saved = await(cards.reparent(WORKSPACE, nested, List.of(next),
+        MockedDynamo.CONTEXT));
+
+    assertEquals(winner, saved);
   }
 }

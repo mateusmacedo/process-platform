@@ -28,7 +28,8 @@ public final class BoardError extends RuntimeException {
     IDEMPOTENCY_KEY_REUSED("idempotency_key_reused"),
     INVALID_CARD_FIELDS("invalid_card_fields"),
     CARD_TYPE_IN_USE("card_type_in_use"),
-    ATTACHMENT_TOO_LARGE("attachment_too_large");
+    ATTACHMENT_TOO_LARGE("attachment_too_large"),
+    CARD_BLOCKED("card_blocked");
 
     private final String value;
 
@@ -129,6 +130,10 @@ public final class BoardError extends RuntimeException {
 
   public static BoardError attachmentTooLarge(String message) {
     return new BoardError(Code.ATTACHMENT_TOO_LARGE, message);
+  }
+
+  public static BoardError cardBlocked(String message) {
+    return new BoardError(Code.CARD_BLOCKED, message);
   }
 
   public Code code() {

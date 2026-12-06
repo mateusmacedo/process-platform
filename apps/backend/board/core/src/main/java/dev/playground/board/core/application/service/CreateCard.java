@@ -3,14 +3,12 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
-import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
-import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.CommandRequest;
@@ -22,12 +20,14 @@ import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
  * Cria o cartão no fim da coluna, com o número seguinte do quadro. A coluna
  * travada e a de limite rígido cheia recusam o cartão; a de limite flexível
- * aceita.
+ * aceita. Com pai, do mesmo quadro, o cartão nasce filho dele ({@link
+ * CardBirth}).
  *
  * <p>
  * NOTE: quando outro pedido muda o quadro ou a coluna entre a leitura e a
@@ -41,13 +41,22 @@ public final class CreateCard {
 
   /** NOTE: {@code description} nula ou em branco deixa o cartão sem ela. */
   public record Command(WorkspaceId workspace, BoardId board, ColumnId column,
-      String title, String description, CommandRequest request) {
+      String title, String description, Optional<CardId> parent,
+      CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
       Objects.requireNonNull(board, "board");
       Objects.requireNonNull(column, "column");
+      Objects.requireNonNull(parent, "parent");
       Objects.requireNonNull(request, "request");
+    }
+
+    /** O cartão sem pai. */
+    public Command(WorkspaceId workspace, BoardId board, ColumnId column,
+        String title, String description, CommandRequest request) {
+      this(workspace, board, column, title, description, Optional.empty(),
+          request);
     }
   }
 
@@ -82,25 +91,31 @@ public final class CreateCard {
     Authorship by = new Authorship(command.workspace(), context.actor(),
         clock.instant());
     return BoardLookup.require(boards, command.workspace(), command.board())
-        .flatMap(board -> columns.of(command.workspace(), board.id())
-            .map(found -> placed(board, new BoardColumns(found), command, id,
-                by)))
+        .flatMap(board -> parentOf(command)
+            .flatMap(parent -> columns.of(command.workspace(), board.id())
+                .map(found -> CardBirth.of(board, new BoardColumns(found),
+                    new CardBirth.Request(id, command.column(),
+                        command.title(), command.description(),
+                        parent.map(Change::none)),
+                    by))))
         .flatMap(creation -> WriteAttempts
             .stale(cards.create(creation, context))
             .map(card -> CardView.of(card, creation.board())));
   }
 
-  private static Cards.NewCard placed(Board board, BoardColumns columns,
-      Command command, CardId id, Authorship by) {
-    Column column = columns.find(command.column())
-        .orElseThrow(() -> BoardError
-            .invalidInput("A coluna do cartão precisa ser deste quadro"));
-    Column.Appended appended = column.append();
-    Board.NumberedCard numbered = board.numberNextCard();
-    Change<Card> card = Card.create(id, board.id(), column.id(),
-        numbered.number(), appended.position(), command.title(),
-        command.description(), by);
-    Column admitted = appended.column().admit().column();
-    return new Cards.NewCard(numbered.board(), admitted, card);
+  private Uni<Optional<Card>> parentOf(Command command) {
+    if (command.parent().isEmpty()) {
+      return Uni.createFrom().item(Optional.empty());
+    }
+    return cards.find(command.workspace(), command.parent().get())
+        .map(parent -> Optional.of(requireParent(parent)));
+  }
+
+  private static Card requireParent(Card parent) {
+    if (parent == null) {
+      throw BoardError
+          .invalidInput("O pai precisa ser um cartão do mesmo quadro");
+    }
+    return parent;
   }
 }

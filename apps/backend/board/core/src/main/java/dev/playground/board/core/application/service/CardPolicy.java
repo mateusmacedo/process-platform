@@ -12,13 +12,15 @@ import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 
 /**
  * Aplica ao cartão uma mudança por intenção: confere a permissão, lê o cartão
- * e o quadro dele, confere a revisão do cartão quando quem pede a mandou e
- * grava sobre a revisão lida, tentando de novo quando outro pedido grava antes
- * ({@link WriteAttempts}). Sem mudança, não grava.
+ * e o quadro dele, confere a revisão que quem pede mandou e grava sobre a
+ * revisão lida, de novo quando outro pedido grava antes
+ * ({@link WriteAttempts}). Sem mudança, não grava; a troca do pai grava junto
+ * os pais recontados.
  */
 final class CardPolicy {
 
@@ -30,6 +32,33 @@ final class CardPolicy {
   interface Intention {
 
     Change<Card> apply(Card read, Board board, Authorship by);
+  }
+
+  /** A mudança pedida, que precisa ler outros cartões antes de sair. */
+  @FunctionalInterface
+  interface Plan {
+
+    Uni<Change<Card>> apply(Card read, Board board, Authorship by);
+  }
+
+  /** A mudança do pai do cartão, com os pais que ela recontou. */
+  record Nesting(Change<Card> card, List<Card> parents) {
+
+    Nesting {
+      Objects.requireNonNull(card, "card");
+      parents = List.copyOf(parents);
+    }
+
+    static Nesting none(Card card) {
+      return new Nesting(Change.none(card), List.of());
+    }
+  }
+
+  /** A troca do pai pedida, que lê os pais antes de sair. */
+  @FunctionalInterface
+  interface NestingPlan {
+
+    Uni<Nesting> apply(Card read, Board board, Authorship by);
   }
 
   private final Grants grants;
@@ -45,23 +74,34 @@ final class CardPolicy {
   }
 
   Uni<CardView> apply(CardTarget target, Intention intention) {
+    return planned(target, (read, board, by) -> Uni.createFrom()
+        .item(() -> intention.apply(read, board, by)));
+  }
+
+  Uni<CardView> planned(CardTarget target, Plan plan) {
+    return nested(target, (read, board, by) -> plan.apply(read, board, by)
+        .map(change -> new Nesting(change, List.of())));
+  }
+
+  Uni<CardView> nested(CardTarget target, NestingPlan plan) {
     return grants.in(target.workspace())
         .invoke(granted -> granted.require(BoardPermission.UPDATE))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(target, context, intention), BUSY));
+            .retrying(() -> attempt(target, context, plan), BUSY));
   }
 
   private Uni<CardView> attempt(CardTarget target, CommandContext context,
-      Intention intention) {
+      NestingPlan plan) {
     Authorship by = new Authorship(target.workspace(), context.actor(),
         clock.instant());
     return CardLookup.require(cards, target.workspace(), target.card())
         .invoke(read -> requireExpected(read, target))
         .flatMap(read -> BoardLookup
             .require(boards, target.workspace(), read.board())
-            .flatMap(board -> save(target, read, board,
-                intention.apply(read, board, by), context)));
+            .flatMap(board -> plan.apply(read, board, by)
+                .flatMap(nesting -> save(target, read, board, nesting,
+                    context))));
   }
 
   static void requireExpected(Card read, CardTarget target) {
@@ -71,12 +111,15 @@ final class CardPolicy {
   }
 
   private Uni<CardView> save(CardTarget target, Card read, Board board,
-      Change<Card> change, CommandContext context) {
+      Nesting nesting, CommandContext context) {
+    Change<Card> change = nesting.card();
     if (change.isEmpty()) {
       return Uni.createFrom().item(CardView.of(read, board));
     }
-    return WriteAttempts
-        .stale(cards.save(target.workspace(), change, context))
-        .map(saved -> CardView.of(saved, board));
+    Uni<Card> write = nesting.parents().isEmpty()
+        ? cards.save(target.workspace(), change, context)
+        : cards.reparent(target.workspace(), change, nesting.parents(),
+            context);
+    return WriteAttempts.stale(write).map(saved -> CardView.of(saved, board));
   }
 }

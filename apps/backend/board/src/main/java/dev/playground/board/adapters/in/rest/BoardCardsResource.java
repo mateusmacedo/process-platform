@@ -81,7 +81,8 @@ public class BoardCardsResource {
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
-      description = "Entrada inválida ou coluna de outro quadro",
+      description = "Entrada inválida, coluna de outro quadro ou pai que não"
+          + " é cartão do quadro",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
@@ -101,7 +102,8 @@ public class BoardCardsResource {
         command -> createCard
             .execute(new CreateCard.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), new ColumnId(request.columnId()),
-                request.title(), request.description(), command))
+                request.title(), request.description(), request.parent(),
+                command))
             .map(view -> CardReplies.reply(Outcome.CREATED, view)),
         receipt -> replies.replay(workspaceId, receipt));
   }

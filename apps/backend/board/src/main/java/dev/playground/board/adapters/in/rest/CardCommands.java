@@ -11,9 +11,10 @@ import java.util.function.Function;
 import org.jboss.resteasy.reactive.RestResponse;
 
 /**
- * Os comandos de política do cartão (etiquetas, prazo e checklist): o
- * {@code If-Match} opcional vira o alvo do comando, e a resposta é o cartão
- * com a revisão nova, ou a do recibo, na repetição da chave.
+ * Os comandos de política do cartão (etiquetas, prazo, checklist, pai e
+ * bloqueadores): o {@code If-Match} opcional vira o alvo do comando, e a
+ * resposta é o cartão com a revisão nova, ou a do recibo, na repetição da
+ * chave.
  */
 @ApplicationScoped
 public class CardCommands {
@@ -33,12 +34,23 @@ public class CardCommands {
 
   Uni<RestResponse<CardResponse>> run(Addressed addressed,
       Function<CardTarget, Uni<CardView>> intention) {
+    return answered(addressed, intention, Outcome.CHANGED);
+  }
+
+  /** O comando que cria um cartão a partir do endereçado e responde o novo. */
+  Uni<RestResponse<CardResponse>> create(Addressed addressed,
+      Function<CardTarget, Uni<CardView>> intention) {
+    return answered(addressed, intention, Outcome.CREATED);
+  }
+
+  private Uni<RestResponse<CardResponse>> answered(Addressed addressed,
+      Function<CardTarget, Uni<CardView>> intention, Outcome outcome) {
     return commands.run(addressed.workspaceId(), addressed.idempotencyKey(),
         command -> intention
             .apply(new CardTarget(new WorkspaceId(addressed.workspaceId()),
                 new CardId(addressed.cardId()),
                 Revisions.fromOptionalIfMatch(addressed.ifMatch()), command))
-            .map(view -> CardReplies.reply(Outcome.CHANGED, view)),
+            .map(view -> CardReplies.reply(outcome, view)),
         receipt -> replies.replay(addressed.workspaceId(), receipt));
   }
 }

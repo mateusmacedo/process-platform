@@ -107,6 +107,7 @@ class AttachmentCommandsTest {
         coffee.column(), coffee.number(), coffee.position(), coffee.title(),
         coffee.description(), coffee.type(), coffee.fields(), coffee.labels(),
         coffee.due(), coffee.checklist(), coffee.assignee(), coffee.parent(),
+        coffee.blockers(), coffee.children(),
         Card.ATTACHMENTS_MAX, coffee.revision()));
 
     assertFails(Code.CONFLICT, attachFile.execute(new AttachFile.Command(

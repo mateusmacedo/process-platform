@@ -13,6 +13,7 @@ import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.CommandRequest;
+import dev.playground.board.core.domain.model.DoneEntry;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.Slot;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -29,7 +30,10 @@ import java.util.Optional;
 /**
  * Move o cartão para outra coluna do quadro ou para outro lugar da mesma
  * coluna: logo antes de um cartão da coluna de destino ou, sem ele, no fim
- * dela. O cartão que já está no lugar pedido fica como está, sem gravação.
+ * dela. O cartão que já está no lugar pedido fica como está, sem gravação. Na
+ * entrada da coluna de conclusão valem as barreiras ligadas no quadro
+ * ({@link DoneEntry}), e o pai do cartão que muda de coluna é gravado junto,
+ * com a contagem dos filhos por coluna.
  *
  * <p>
  * NOTE: quando outro pedido muda o cartão, as colunas ou os vizinhos entre a
@@ -101,9 +105,43 @@ public final class MoveCard {
     return CardLookup.require(cards, command.workspace(), command.card())
         .invoke(card -> requireExpected(card, command.expected()))
         .flatMap(card -> read(command.workspace(), card))
-        .flatMap(reading -> planned(reading, command, by)
+        .flatMap(reading -> admitted(reading, command)
+            .flatMap(guards -> planned(reading, command, by)
+                .flatMap(move -> counted(reading, move))
+                .map(move -> move.guardedBy(guards)))
             .flatMap(move -> save(reading, move, context))
             .map(card -> CardView.of(card, reading.board())));
+  }
+
+  /**
+   * Confere as barreiras da coluna de conclusão e emite os bloqueadores
+   * lidos, que a gravação confere de novo, para o cartão não entrar com um
+   * bloqueador que saiu da coluna de conclusão entre a leitura e a escrita.
+   */
+  private Uni<List<Card>> admitted(Reading reading, Command command) {
+    if (!DoneEntry.enters(reading.board(), reading.card(), command.target())) {
+      return Uni.createFrom().item(List.of());
+    }
+    DoneEntry entry = new DoneEntry(reading.board(),
+        reading.target(command.target()), reading.card());
+    Uni<List<Card>> blockers = entry.readsBlockers()
+        ? CardGraph.existing(cards, reading.workspace(),
+            reading.card().blockers())
+        : Uni.createFrom().item(List.of());
+    return blockers.invoke(entry::require);
+  }
+
+  private Uni<CardMove> counted(Reading reading, CardMove move) {
+    Card card = reading.card();
+    boolean changesColumn = !move.isEmpty()
+        && !move.card().state().isIn(card.column());
+    if (!changesColumn || card.parent().isEmpty()) {
+      return Uni.createFrom().item(move);
+    }
+    return cards.find(reading.workspace(), card.parent().get())
+        .map(parent -> parent == null
+            ? move
+            : move.countedBy(parent, card.column()));
   }
 
   private Uni<Reading> read(WorkspaceId workspace, Card card) {

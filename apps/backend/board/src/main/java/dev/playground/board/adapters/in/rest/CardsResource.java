@@ -131,8 +131,9 @@ public class CardsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
-      description = "Coluna travada, limite rígido cheio, disputa com outro"
-          + " pedido ou chave de idempotência reaproveitada",
+      description = "Coluna travada, limite rígido cheio, entrada na coluna"
+          + " de conclusão segura por uma regra do quadro (card_blocked),"
+          + " disputa com outro pedido ou chave de idempotência reaproveitada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",

@@ -195,4 +195,64 @@ public sealed interface CardFact extends DomainFact {
       return "card.fields-changed.v1";
     }
   }
+
+  /**
+   * Outro cartão como estava quando o fato aconteceu; o título fica no fato
+   * porque o histórico o mostra, e o cartão pode ser renomeado depois.
+   */
+  record CardRef(String cardId, String title) {
+
+    static CardRef of(Card card) {
+      return new CardRef(card.id().value(), card.title());
+    }
+  }
+
+  /**
+   * O cartão ganhou, trocou ou perdeu o pai; {@code from} é nulo quando ele
+   * não tinha pai, e {@code to}, quando deixou de ter.
+   */
+  record CardParentChanged(Occurrence occurrence, CardRef from, CardRef to)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.parent-changed.v1";
+    }
+  }
+
+  /** {@code blocker} passou a bloquear o cartão. */
+  record BlockerAdded(Occurrence occurrence, CardRef blocker)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.blocker-added.v1";
+    }
+  }
+
+  /** {@code blocker} deixou de bloquear o cartão. */
+  record BlockerRemoved(Occurrence occurrence, CardRef blocker)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.blocker-removed.v1";
+    }
+  }
+
+  /**
+   * O item saiu do checklist do cartão e virou o cartão filho {@code child},
+   * com o texto do item como título.
+   */
+  record ChecklistItemConverted(Occurrence occurrence, String itemId,
+      String text, CardRef child) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.checklist-item-converted.v1";
+    }
+  }
 }

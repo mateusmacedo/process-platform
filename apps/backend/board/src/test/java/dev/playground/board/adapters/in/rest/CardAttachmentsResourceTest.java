@@ -301,6 +301,7 @@ class CardAttachmentsResourceTest {
         coffee.number(), coffee.position(), coffee.title(),
         coffee.description(), coffee.type(), coffee.fields(), coffee.labels(),
         coffee.due(), coffee.checklist(), coffee.assignee(), coffee.parent(),
+        coffee.blockers(), coffee.children(),
         1, coffee.revision()));
 
     given().when().delete(ATTACHMENTS + "/a-file").then().statusCode(204);

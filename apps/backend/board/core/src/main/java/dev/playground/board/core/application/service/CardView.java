@@ -7,10 +7,12 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * O cartão com o código ({@code QD-12}) pelo prefixo atual do quadro e as
- * etiquetas que o catálogo do quadro ainda tem.
+ * O cartão com o código ({@code QD-12}) pelo prefixo atual do quadro, as
+ * etiquetas que o catálogo do quadro ainda tem e quantos filhos diretos estão
+ * na coluna de conclusão atual do quadro (nenhum, sem ela).
  */
-public record CardView(Card card, String code, List<LabelId> labels) {
+public record CardView(Card card, String code, List<LabelId> labels,
+    int doneChildren) {
 
   public CardView {
     Objects.requireNonNull(card, "card");
@@ -20,6 +22,7 @@ public record CardView(Card card, String code, List<LabelId> labels) {
 
   public static CardView of(Card card, Board board) {
     return new CardView(card, card.code(board.codePrefix()),
-        card.labelsIn(board.labels()));
+        card.labelsIn(board.labels()),
+        card.children().doneIn(board.doneColumn()));
   }
 }

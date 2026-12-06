@@ -12,12 +12,14 @@ import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,7 +45,10 @@ import software.amazon.awssdk.services.dynamodb.model.Update;
  * configuração dele; e a coluna inteira, com a condição da revisão lida. A
  * edição grava o cartão inteiro, com a condição da revisão lida. O movimento
  * grava o cartão, as colunas que mudaram e os vizinhos reposicionados, cada um
- * inteiro e com a condição da revisão lida. A lista e os vizinhos do movimento
+ * inteiro e com a condição da revisão lida; o pai do cartão que nasce filho,
+ * muda de coluna ou troca de pai entra do mesmo jeito, com a contagem dos
+ * filhos, e os bloqueadores conferidos pelo movimento entram só como condição
+ * da revisão, sem gravação. A lista e os vizinhos do movimento
  * saem do índice {@code gsi1}, que o DynamoDB atualiza logo depois da escrita:
  * um cartão recém-criado ou recém-movido pode levar um instante para aparecer
  * nela.
@@ -60,8 +65,10 @@ public class DynamoCards implements Cards {
 
   private static final String CARD_CHANGED = "O cartão mudou desde a última"
       + " leitura. Recarregue e tente de novo.";
-  private static final String BOARD_CHANGED = "O quadro ou a coluna mudaram"
-      + " desde a leitura.";
+  private static final String BOARD_CHANGED = "O quadro, a coluna ou o pai"
+      + " mudaram desde a leitura.";
+  private static final String NESTING_CHANGED = "O cartão ou o pai mudaram"
+      + " desde a última leitura. Recarregue e tente de novo.";
   private static final String TYPE_CHANGED = "O cartão ou o tipo mudaram"
       + " desde a última leitura. Recarregue e tente de novo.";
   private static final String MOVE_CHANGED = "O cartão, as colunas ou os"
@@ -99,17 +106,25 @@ public class DynamoCards implements Cards {
     Revision cardStored = card.revision().next();
     Map<String, AttributeValue> image = CARD_SCHEMA
         .itemToMap(CardItem.of(workspace, card, cardStored), true);
-    List<TransactWriteItem> actions = List.of(
+    List<TransactWriteItem> actions = new ArrayList<>(List.of(
         BoardTable.put(table, image, BoardTable.ABSENT),
         numbering(creation.board(), card.number()),
         BoardTable.put(table,
             COLUMN_SCHEMA.itemToMap(ColumnItem.of(workspace, column,
                 column.revision().next()), true),
-            BoardTable.revisionIs(column.revision().value())));
+            BoardTable.revisionIs(column.revision().value()))));
+    List<DomainFact> facts = new ArrayList<>(creation.card().facts());
+    Map<String, Revision> versions = new HashMap<>();
+    creation.parent().ifPresent(parent -> {
+      Card counted = parent.state();
+      actions.add(overRevision(workspace, counted));
+      facts.addAll(parent.facts());
+      versions.put(counted.id().value(), counted.revision().next());
+    });
     return records
         .commit(actions,
-            new CommandRecords.Written(workspace, context,
-                creation.card().facts(), cardStored, Outcome.CREATED, image),
+            new CommandRecords.Written(workspace, context, facts, cardStored,
+                Outcome.CREATED, image, versions),
             canceled -> BoardError.preconditionFailed(BOARD_CHANGED))
         .map(winner -> winner == null
             ? revised(card, cardStored)
@@ -170,20 +185,57 @@ public class DynamoCards implements Cards {
           BoardTable.revisionIs(column.revision().value())));
     }
     for (Card neighbor : move.shifted()) {
-      actions.add(BoardTable.put(table,
-          CARD_SCHEMA.itemToMap(CardItem.of(workspace, neighbor,
-              neighbor.revision().next()), true),
-          BoardTable.revisionIs(neighbor.revision().value())));
+      actions.add(overRevision(workspace, neighbor));
+    }
+    move.parent()
+        .ifPresent(parent -> actions.add(overRevision(workspace, parent)));
+    for (Card guard : move.guards()) {
+      actions.add(BoardTable.check(table,
+          BoardTable.keyOf(BoardTable.card(workspace, guard.id()),
+              BoardTable.CARD),
+          BoardTable.revisionIs(guard.revision().value())));
     }
     int moved = actions.size();
     return records
         .commit(actions,
             new CommandRecords.Written(workspace, context, move.card().facts(),
                 cardStored, Outcome.CHANGED, image),
-            canceled -> movementRefusal(canceled, moved))
+            canceled -> refusedAmong(canceled, moved, MOVE_CHANGED))
         .map(winner -> winner == null
             ? revised(card, cardStored)
             : winner.result(Card.class));
+  }
+
+  @Override
+  public Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
+      List<Card> parents, CommandContext context) {
+    Card card = change.state();
+    Revision stored = card.revision().next();
+    Map<String, AttributeValue> image = CARD_SCHEMA
+        .itemToMap(CardItem.of(workspace, card, stored), true);
+    List<TransactWriteItem> actions = new ArrayList<>();
+    actions.add(BoardTable.put(table, image,
+        BoardTable.revisionIs(card.revision().value())));
+    for (Card parent : parents) {
+      actions.add(overRevision(workspace, parent));
+    }
+    int written = actions.size();
+    return records
+        .commit(actions,
+            new CommandRecords.Written(workspace, context, change.facts(),
+                stored, Outcome.CHANGED, image),
+            canceled -> refusedAmong(canceled, written, NESTING_CHANGED))
+        .map(winner -> winner == null
+            ? revised(card, stored)
+            : winner.result(Card.class));
+  }
+
+  /** O cartão inteiro com a revisão seguinte, sobre a revisão lida. */
+  private TransactWriteItem overRevision(WorkspaceId workspace, Card card) {
+    return BoardTable.put(table,
+        CARD_SCHEMA.itemToMap(
+            CardItem.of(workspace, card, card.revision().next()), true),
+        BoardTable.revisionIs(card.revision().value()));
   }
 
   @Override
@@ -283,7 +335,7 @@ public class DynamoCards implements Cards {
         .commit(actions,
             new CommandRecords.Written(workspace, context, change.facts(),
                 stored, Outcome.CHANGED, image),
-            canceled -> retypeRefusal(canceled, written))
+            canceled -> refusedAmong(canceled, written, TYPE_CHANGED))
         .map(winner -> winner == null
             ? revised(card, stored)
             : winner.result(Card.class));
@@ -308,21 +360,11 @@ public class DynamoCards implements Cards {
         .build()).build();
   }
 
-  private static Throwable retypeRefusal(
-      TransactionCanceledException canceled, int written) {
+  private static Throwable refusedAmong(TransactionCanceledException canceled,
+      int written, String message) {
     for (int action = 0; action < written; action++) {
       if (BoardTable.refusedAt(canceled, action)) {
-        return BoardError.preconditionFailed(TYPE_CHANGED);
-      }
-    }
-    return canceled;
-  }
-
-  private static Throwable movementRefusal(
-      TransactionCanceledException canceled, int moved) {
-    for (int action = 0; action < moved; action++) {
-      if (BoardTable.refusedAt(canceled, action)) {
-        return BoardError.preconditionFailed(MOVE_CHANGED);
+        return BoardError.preconditionFailed(message);
       }
     }
     return canceled;
@@ -357,6 +399,7 @@ public class DynamoCards implements Cards {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
-        card.assignee(), card.parent(), card.attachments(), stored);
+        card.assignee(), card.parent(), card.blockers(), card.children(),
+        card.attachments(), stored);
   }
 }

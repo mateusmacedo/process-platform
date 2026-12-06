@@ -7,6 +7,7 @@ import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Checklist;
+import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
@@ -14,7 +15,9 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
@@ -30,6 +33,8 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * valores dos campos e o checklist vão em texto JSON ({@link FieldsJson} e
  * {@link ChecklistJson}). {@code attachments} conta os anexos, que ficam em
  * itens próprios ({@link AttachmentItem}), e fica fora do item quando é zero.
+ * {@code blockedBy} lista os ids dos bloqueadores, e {@code children} conta
+ * os filhos diretos por id de coluna; os dois ficam fora quando vazios.
  */
 @DynamoDbBean
 public class CardItem {
@@ -53,6 +58,8 @@ public class CardItem {
   private String checklist;
   private String assigneeId;
   private String parentId;
+  private List<String> blockedBy;
+  private Map<String, Integer> children;
   private Integer attachments;
   private Long revision;
 
@@ -87,6 +94,10 @@ public class CardItem {
         : ChecklistJson.write(card.checklist());
     item.assigneeId = card.assignee().map(PersonId::value).orElse(null);
     item.parentId = card.parent().map(CardId::value).orElse(null);
+    item.blockedBy = card.blockers().isEmpty()
+        ? null
+        : card.blockers().stream().map(CardId::value).toList();
+    item.children = childrenOf(card.children());
     item.attachments = card.attachments() == 0 ? null : card.attachments();
     item.revision = stored.value();
     return item;
@@ -102,8 +113,38 @@ public class CardItem {
         labelsOf(labelIds), dueOf(due, dueDone),
         checklist == null ? Checklist.none() : ChecklistJson.read(checklist),
         Optional.ofNullable(assigneeId).map(PersonId::new),
-        Optional.ofNullable(parentId).map(CardId::new),
-        attachments == null ? 0 : attachments, new Revision(revision));
+        Optional.ofNullable(parentId).map(CardId::new), blockersOf(blockedBy),
+        childCountsOf(children), attachments == null ? 0 : attachments,
+        new Revision(revision));
+  }
+
+  private static Map<String, Integer> childrenOf(ChildCounts counts) {
+    if (counts.byColumn().isEmpty()) {
+      return null;
+    }
+    Map<String, Integer> stored = new HashMap<>();
+    for (Map.Entry<ColumnId, Integer> entry : counts.byColumn().entrySet()) {
+      stored.put(entry.getKey().value(), entry.getValue());
+    }
+    return stored;
+  }
+
+  private static ChildCounts childCountsOf(Map<String, Integer> stored) {
+    if (stored == null) {
+      return ChildCounts.none();
+    }
+    Map<ColumnId, Integer> counts = new HashMap<>();
+    for (Map.Entry<String, Integer> entry : stored.entrySet()) {
+      counts.put(new ColumnId(entry.getKey()), entry.getValue());
+    }
+    return new ChildCounts(counts);
+  }
+
+  private static List<CardId> blockersOf(List<String> stored) {
+    if (stored == null) {
+      return List.of();
+    }
+    return stored.stream().map(CardId::new).toList();
   }
 
   private static List<LabelId> labelsOf(List<String> stored) {
@@ -275,6 +316,22 @@ public class CardItem {
 
   public void setParentId(String parentId) {
     this.parentId = parentId;
+  }
+
+  public List<String> getBlockedBy() {
+    return blockedBy;
+  }
+
+  public void setBlockedBy(List<String> blockedBy) {
+    this.blockedBy = blockedBy;
+  }
+
+  public Map<String, Integer> getChildren() {
+    return children;
+  }
+
+  public void setChildren(Map<String, Integer> children) {
+    this.children = children;
   }
 
   public Integer getAttachments() {

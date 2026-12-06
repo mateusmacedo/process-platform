@@ -203,6 +203,17 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     return Text.key(name);
   }
 
+  /**
+   * O filho novo como a regra de herança do quadro o deixa: com ela ligada,
+   * ele nasce com o responsável e as etiquetas do pai.
+   */
+  public Card inherited(Card child, Card parent) {
+    if (!rules.isOn(BoardRule.CHILD_INHERITS)) {
+      return child;
+    }
+    return child.inheritFrom(parent, labels);
+  }
+
   public boolean isDoneColumn(ColumnId column) {
     return doneColumn.isPresent() && doneColumn.get().equals(column);
   }

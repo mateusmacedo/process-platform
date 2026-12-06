@@ -2,6 +2,7 @@ package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.core.application.service.AddChecklistItem;
 import dev.playground.board.core.application.service.CheckChecklistItem;
+import dev.playground.board.core.application.service.ConvertChecklistItem;
 import dev.playground.board.core.application.service.RemoveChecklistItem;
 import dev.playground.board.core.application.service.UncheckChecklistItem;
 import dev.playground.board.core.domain.model.ChecklistItemId;
@@ -28,7 +29,8 @@ import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * O checklist do cartão, comandos de política (ADR 0037): o {@code If-Match}
- * é opcional, e cada comando responde o cartão com o checklist inteiro.
+ * é opcional, e cada comando responde o cartão com o checklist inteiro, menos
+ * a conversão do item em cartão filho, que responde o filho criado.
  */
 @APIResponse(responseCode = "400",
     description = "Entrada inválida ou Idempotency-Key ausente",
@@ -57,16 +59,19 @@ public class CardChecklistResource {
   private final CheckChecklistItem checkChecklistItem;
   private final UncheckChecklistItem uncheckChecklistItem;
   private final RemoveChecklistItem removeChecklistItem;
+  private final ConvertChecklistItem convertChecklistItem;
   private final CardCommands commands;
 
   CardChecklistResource(AddChecklistItem addChecklistItem,
       CheckChecklistItem checkChecklistItem,
       UncheckChecklistItem uncheckChecklistItem,
-      RemoveChecklistItem removeChecklistItem, CardCommands commands) {
+      RemoveChecklistItem removeChecklistItem,
+      ConvertChecklistItem convertChecklistItem, CardCommands commands) {
     this.addChecklistItem = addChecklistItem;
     this.checkChecklistItem = checkChecklistItem;
     this.uncheckChecklistItem = uncheckChecklistItem;
     this.removeChecklistItem = removeChecklistItem;
+    this.convertChecklistItem = convertChecklistItem;
     this.commands = commands;
   }
 
@@ -129,6 +134,35 @@ public class CardChecklistResource {
             idempotencyKey),
         target -> uncheckChecklistItem.execute(
             new UncheckChecklistItem.Command(target,
+                new ChecklistItemId(itemId))));
+  }
+
+  @APIResponse(responseCode = "201",
+      description = "Cartão filho criado no fim da coluna do pai, com o texto"
+          + " do item como título e a revisão dele no ETag; o item saiu do"
+          + " checklist do pai",
+      content = @Content(
+          schema = @Schema(implementation = CardResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Coluna do pai travada (column_locked), coluna cheia sob"
+          + " limite rígido (column_wip_limit), disputa com outro pedido ou"
+          + " chave de idempotência reaproveitada",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @POST
+  @Path("/{itemId}/convert")
+  public Uni<RestResponse<CardResponse>> convert(
+      @RestPath @NotBlank String workspaceId,
+      @RestPath @NotBlank String cardId, @RestPath @NotBlank String itemId,
+      @RestHeader(HttpHeaders.IF_MATCH) @Pattern(
+          regexp = Revisions.IF_MATCH) String ifMatch,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey) {
+    return commands.create(
+        new CardCommands.Addressed(workspaceId, cardId, ifMatch,
+            idempotencyKey),
+        target -> convertChecklistItem.execute(
+            new ConvertChecklistItem.Command(target,
                 new ChecklistItemId(itemId))));
   }
 
