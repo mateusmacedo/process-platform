@@ -1,6 +1,10 @@
 import type { ProblemField } from '@/shared/api/problem';
 
-import type { BoardCommands, UpdateCardTypeChange } from '../board-commands';
+import type {
+  BoardCommands,
+  CardTypeFieldsRefusal,
+  UpdateCardTypeChange,
+} from '../board-commands';
 import {
   cardTypesOf,
   createCardType,
@@ -17,6 +21,7 @@ export type CardTypeCommands = Pick<
   | 'setCardFields'
   | 'createCardType'
   | 'updateCardType'
+  | 'defineCardTypeFields'
   | 'removeCardType'
 >;
 
@@ -25,6 +30,11 @@ const NO_REFUSED_FIELDS: readonly ProblemField[] = [];
 // NOTE: os tipos do quadro guardado como documento não têm campos; a tela não oferece o que gravar.
 function noCardFields(): Promise<readonly ProblemField[]> {
   return Promise.resolve(NO_REFUSED_FIELDS);
+}
+
+// NOTE: pelo mesmo motivo, a janela de tipos não oferece os campos do tipo no quadro guardado como documento.
+function noTypeFields(): Promise<CardTypeFieldsRefusal | undefined> {
+  return Promise.resolve(undefined);
 }
 
 /** Chave que junta a digitação seguida do nome do tipo num passo só do desfazer. */
@@ -65,6 +75,7 @@ export function cardTypeCommands(context: CommandContext): CardTypeCommands {
         update: (current) => updateCardType({ board: current, ...change }),
         key: renameKey(change),
       }),
+    defineCardTypeFields: noTypeFields,
     removeCardType: (typeId) =>
       commit({
         update: (current) => removeCardType({ board: current, typeId }),

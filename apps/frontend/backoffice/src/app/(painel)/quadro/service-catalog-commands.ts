@@ -1,5 +1,8 @@
-import type { BoardCommands } from './board-commands';
+import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
+
+import type { BoardCommands, CardTypeFieldsRefusal } from './board-commands';
 import type { ServiceCommandKit } from './service-command-kit';
+import type { IntentOutcome } from './store/board-intents';
 
 /** O catálogo do quadro: etiquetas e tipos de card. */
 export type ServiceCatalogCommands = Pick<
@@ -9,14 +12,32 @@ export type ServiceCatalogCommands = Pick<
   | 'removeLabel'
   | 'createCardType'
   | 'updateCardType'
+  | 'defineCardTypeFields'
   | 'removeCardType'
 >;
+
+/**
+ * A recusa dos campos do tipo para a janela, que marca cada ponto no formulário: com pontos recusados, a frase do
+ * `invalid_input` sem os caminhos do esquema; sem eles, a frase do `code`.
+ */
+function typeFieldsRefusal(
+  outcome: IntentOutcome,
+): CardTypeFieldsRefusal | undefined {
+  if (outcome.kind !== 'refused') {
+    return undefined;
+  }
+  const fields = outcome.fields ?? [];
+  if (fields.length === 0) {
+    return { message: outcome.message, fields };
+  }
+  return { message: BOARD_ERROR_MESSAGES.invalid_input, fields };
+}
 
 /** Os comandos do catálogo no serviço `board`: o que cria espera o id do serviço. */
 export function serviceCatalogCommands(
   kit: ServiceCommandKit,
 ): ServiceCatalogCommands {
-  const { fire, create } = kit;
+  const { fire, create, sender } = kit;
   return {
     createLabel: async ({ name, color, cardId }) => {
       if (!name.trim()) {
@@ -49,6 +70,14 @@ export function serviceCatalogCommands(
         name: patch.name,
         color: patch.color,
       }),
+    defineCardTypeFields: async ({ typeId, fields }) => {
+      const outcome = await sender.store.send({
+        kind: 'card-type-fields',
+        typeId,
+        fields,
+      });
+      return typeFieldsRefusal(outcome);
+    },
     removeCardType: (typeId) => fire({ kind: 'remove-card-type', typeId }),
   };
 }

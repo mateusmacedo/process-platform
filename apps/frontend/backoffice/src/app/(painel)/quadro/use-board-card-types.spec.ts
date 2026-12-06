@@ -99,4 +99,38 @@ describe('useDocumentBoard e os tipos de card', () => {
 
     expect(refused).toEqual([]);
   });
+
+  it('troca só a cor do tipo, sem mexer no nome', async () => {
+    const hook = renderBoard();
+    await act(async () => {
+      await hook.result.current.commands.createCardType({
+        name: 'Pedido',
+        color: 'primary',
+      });
+    });
+
+    act(() => {
+      hook.result.current.commands.updateCardType({
+        typeId: 'type-1',
+        patch: { color: 'danger' },
+      });
+    });
+
+    expect(cardTypesOf(hook.result.current.board)).toEqual([
+      { id: 'type-1', name: 'Pedido', color: 'danger' },
+    ]);
+  });
+
+  it('não tem os campos de um tipo para definir no quadro guardado como documento', async () => {
+    const hook = renderBoard();
+
+    const refusal = await hook.result.current.commands.defineCardTypeFields({
+      typeId: 'type-1',
+      fields: [
+        { name: 'nota', title: 'Nota', type: 'string', required: false },
+      ],
+    });
+
+    expect(refusal).toBeUndefined();
+  });
 });

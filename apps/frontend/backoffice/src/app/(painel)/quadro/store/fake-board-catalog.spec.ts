@@ -73,6 +73,48 @@ describe('tipos de card do serviço simulado', () => {
     });
   });
 
+  it('recusa com 400 o esquema fora do recorte, com cada ponto pelo caminho dele', async () => {
+    const { service, key } = setupFake();
+    const tooMany: Record<string, unknown> = {};
+    for (let index = 0; index < 31; index += 1) {
+      tooMany[`campo_${index}`] = { type: 'string', title: `Campo ${index}` };
+    }
+
+    const refused = await service.board.defineCardTypeFields({
+      ...ON_BOARD,
+      ...key(),
+      typeId: 't-task',
+      fields: {
+        type: 'object',
+        properties: {
+          valor: { type: 'number', title: '' },
+          estado: { type: 'string', title: 'Estado', enum: [] },
+          nota: { type: 'string' },
+          ok: { type: 'string', title: 'Ok', enum: 'sim' },
+        },
+      },
+    });
+    const crowded = await service.board.defineCardTypeFields({
+      ...ON_BOARD,
+      ...key(),
+      typeId: 't-task',
+      fields: { type: 'object', properties: tooMany },
+    });
+
+    expect(failureOf(refused)?.problem).toMatchObject({
+      type: 'invalid_input',
+      fields: [
+        { name: 'properties.valor.title' },
+        { name: 'properties.estado.enum' },
+        { name: 'properties.nota.title' },
+        { name: 'properties.ok.enum' },
+      ],
+    });
+    expect(failureOf(crowded)?.problem).toMatchObject({
+      fields: [{ name: 'properties' }],
+    });
+  });
+
   it('cria o tipo com os campos', async () => {
     const { service, key } = setupFake();
 

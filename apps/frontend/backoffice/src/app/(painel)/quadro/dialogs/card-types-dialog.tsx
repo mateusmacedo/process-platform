@@ -20,11 +20,15 @@ import {
   DEFAULT_CARD_TYPE_NAME,
 } from '../model/card-types';
 import { LABEL_COLORS } from '../model/labels';
+import { CardTypeFieldsEditor } from './card-type-fields-editor';
 import { OnClosed } from './on-closed';
 
 type CardTypeCommands = Pick<
   BoardCommands,
-  'createCardType' | 'updateCardType' | 'removeCardType'
+  | 'createCardType'
+  | 'updateCardType'
+  | 'defineCardTypeFields'
+  | 'removeCardType'
 >;
 
 const NEW_TYPE_TEXTS: NewLabelTexts = {
@@ -44,14 +48,54 @@ interface CardTypeRowProps {
   /** Cards que usam o tipo, contando os arquivados. */
   readonly useCount: number;
   readonly commands: CardTypeCommands;
+  /** Os campos do tipo estão abertos para edição. */
+  readonly fieldsOpen: boolean;
+  readonly onToggleFields: () => void;
 }
 
-/** Um tipo do catálogo; o nome tem rascunho para o campo poder ficar vazio enquanto a pessoa digita. */
+interface FieldsToggleProps {
+  readonly cardType: BoardCardType;
+  readonly fieldCount: number;
+  readonly open: boolean;
+  readonly controls: string;
+  readonly onToggle: () => void;
+}
+
+function FieldsToggle({
+  cardType,
+  fieldCount,
+  open,
+  controls,
+  onToggle,
+}: Readonly<FieldsToggleProps>) {
+  return (
+    <CButton
+      type="button"
+      color="secondary"
+      variant="outline"
+      size="sm"
+      aria-label={`Campos do tipo ${cardType.name} (${fieldCount})`}
+      aria-expanded={open}
+      aria-controls={open ? controls : undefined}
+      onClick={onToggle}
+    >
+      {`Campos (${fieldCount})`}
+    </CButton>
+  );
+}
+
+/**
+ * Um tipo do catálogo; o nome tem rascunho para o campo poder ficar vazio enquanto a pessoa digita. Só o tipo do
+ * serviço tem campos e oferece editá-los.
+ */
 function CardTypeRow({
   cardType,
   useCount,
   commands,
+  fieldsOpen,
+  onToggleFields,
 }: Readonly<CardTypeRowProps>) {
+  const fieldsId = useId();
   const [draft, setDraft] = useState(cardType.name);
   const [seen, setSeen] = useState(cardType.name);
   if (seen !== cardType.name) {
@@ -59,6 +103,7 @@ function CardTypeRow({
     setDraft(cardType.name);
   }
   const inUse = useCount > 0;
+  const fields = cardType.fields;
   return (
     <li className="d-flex flex-wrap align-items-center gap-2">
       <span
@@ -102,6 +147,15 @@ function CardTypeRow({
       {inUse ? (
         <span className="small text-body-secondary">{usageText(useCount)}</span>
       ) : null}
+      {fields ? (
+        <FieldsToggle
+          cardType={cardType}
+          fieldCount={fields.length}
+          open={fieldsOpen}
+          controls={fieldsId}
+          onToggle={onToggleFields}
+        />
+      ) : null}
       <CButton
         type="button"
         color="danger"
@@ -116,6 +170,11 @@ function CardTypeRow({
       >
         <CIcon icon={cilTrash} aria-hidden="true" />
       </CButton>
+      {fields && fieldsOpen ? (
+        <div id={fieldsId} className="w-100 ps-3 border-start">
+          <CardTypeFieldsEditor cardType={cardType} commands={commands} />
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -129,7 +188,10 @@ export interface CardTypesDialogProps {
   readonly onClosed: () => void;
 }
 
-/** Catálogo de tipos de card do quadro: renomear, trocar a cor, criar e excluir o que nenhum card usa. */
+/**
+ * Catálogo de tipos de card do quadro: renomear, trocar a cor, criar e excluir o que nenhum card usa e, no tipo do
+ * serviço, editar os campos, um tipo por vez.
+ */
 export function CardTypesDialog({
   visible,
   board,
@@ -139,6 +201,7 @@ export function CardTypesDialog({
 }: Readonly<CardTypesDialogProps>) {
   const titleId = useId();
   const types = cardTypesOf(board);
+  const [fieldsTypeId, setFieldsTypeId] = useState<string | null>(null);
   return (
     <CModal
       visible={visible}
@@ -166,6 +229,12 @@ export function CardTypesDialog({
                 cardType={cardType}
                 useCount={cardTypeUseCount({ board, typeId: cardType.id })}
                 commands={commands}
+                fieldsOpen={fieldsTypeId === cardType.id}
+                onToggleFields={() =>
+                  setFieldsTypeId(
+                    fieldsTypeId === cardType.id ? null : cardType.id,
+                  )
+                }
               />
             ))}
           </ul>

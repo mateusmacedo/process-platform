@@ -9,6 +9,7 @@ import type {
   BoardRules,
   BoardStartBinding,
   CardAttachment,
+  CardFieldDefinition,
   CardFieldValue,
   CardRelation,
 } from './model/board';
@@ -151,6 +152,18 @@ export interface UpdateCardTypeChange {
   readonly patch: Partial<Pick<BoardCardType, 'name' | 'color'>>;
 }
 
+/** Todos os campos do tipo, na ordem da tela: o campo que não vier sai do tipo. */
+export interface DefineCardTypeFieldsChange {
+  readonly typeId: string;
+  readonly fields: readonly CardFieldDefinition[];
+}
+
+/** A recusa dos campos do tipo: a frase para a tela e cada ponto recusado, pelo caminho no esquema. */
+export interface CardTypeFieldsRefusal {
+  readonly message: string;
+  readonly fields: readonly ProblemField[];
+}
+
 export interface ConfigureSettings {
   /** Prefixo do código dos cards; inválido não muda nada. */
   readonly keyPrefix?: string;
@@ -264,6 +277,10 @@ export interface BoardCommands {
     input: CreateCardTypeInput,
   ) => Promise<string | undefined>;
   readonly updateCardType: (change: UpdateCardTypeChange) => void;
+  /** Grava os campos do tipo. Devolve a recusa, ou `undefined` quando gravou. */
+  readonly defineCardTypeFields: (
+    change: DefineCardTypeFieldsChange,
+  ) => Promise<CardTypeFieldsRefusal | undefined>;
   /** Exclui o tipo que nenhum card usa; o tipo em uso continua no catálogo. */
   readonly removeCardType: (typeId: string) => void;
 
