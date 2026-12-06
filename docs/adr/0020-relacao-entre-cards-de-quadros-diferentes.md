@@ -1,6 +1,6 @@
 # ADR 0020: Relação entre cards de quadros diferentes
 
-- **Status**: Aceito
+- **Status**: Aceito. A gravação foi substituída em parte pelo [ADR 0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md): no serviço `board`, as duas pontas são gravadas numa transação, a leitura traz a outra ponta como ela está agora e a relação não guarda cópias. O painel segue gravando como abaixo até passar a usar as rotas do `board`.
 - **Data**: 2026-11-28
 
 ## Contexto
@@ -12,6 +12,8 @@ O trabalho real cruza quadros. A compra de um notebook existe por causa de uma a
 A API grava um documento por chamada. Não há gravação de dois quadros numa operação só, e cada quadro pode estar aberto por outra pessoa.
 
 ## Decisão
+
+Esta decisão vale para o painel enquanto ele grava o documento inteiro do quadro; no serviço `board`, a gravação e a leitura seguem o ADR 0038.
 
 **A relação fica gravada nos dois cards.** `BoardCard.relations` é uma lista opcional de `{ boardId, boardName, cardId, key, title }`. O código, o título e o nome do quadro são cópias do momento da relação, para o card mostrar a outra ponta sem ler o outro quadro.
 
@@ -34,4 +36,4 @@ Alternativa que ficou de fora:
   - Se a ponta do quadro aberto falhar depois de a outra ser gravada (conflito de revisão no quadro aberto), a relação fica de um lado só. Quem vê a ponta sozinha a desfaz pelo card em que ela aparece, e desfazer uma ponta que não existe é aceito.
   - Excluir ou arquivar um card, ou excluir um quadro, não tira as relações que apontam para ele: o link leva a um card que não existe mais.
   - O código e o título guardados ficam velhos quando o card relacionado muda; refazer a relação atualiza a cópia.
-- **Gatilho de revisão**: um backend que grave os dois quadros numa transação, ou a necessidade de tipos de relação (bloqueio entre quadros, por exemplo).
+- **Gatilho de revisão**: um backend que grave os dois quadros numa transação, que disparou com o serviço `board` (ADR 0038), ou a necessidade de tipos de relação (bloqueio entre quadros, por exemplo).

@@ -47,6 +47,7 @@ Rotas de política (prefixo `/v1/workspaces/{workspaceId}`):
 | Pôr e tirar o pai do cartão                   | `PUT` e `DELETE {ws}/cards/{cardId}/parent`                            |
 | Pôr e tirar bloqueador do cartão              | `PUT` e `DELETE {ws}/cards/{cardId}/blockers/{blockerId}`              |
 | Converter o item do checklist em cartão filho | `POST {ws}/cards/{cardId}/checklist/{itemId}/convert`                  |
+| Relacionar e desfazer a relação do cartão     | `PUT` e `DELETE {ws}/cards/{cardId}/relations/{relatedCardId}`         |
 
 O painel deixa de gravar a configuração inteira: o diálogo de configuração do quadro manda um comando por parte mudada e mostra quais partes não foram salvas.
 
@@ -64,10 +65,10 @@ A regra continua sendo um agregado por transação. As exceções são estas, e 
 | Copiar cartão com descendentes                | as cópias (até 10 cartões), o quadro (números e contagem), as colunas (ocupação), o pai do cartão copiado (contagem dos filhos) e os tipos das cópias (contagem de cartões do tipo) |
 | Converter o item do checklist em cartão filho | cartão novo, pai (checklist e contagem dos filhos), quadro e coluna, como na criação                                                                                                |
 | Pôr, trocar ou tirar o pai do cartão          | cartão e os pais de antes e de depois (contagem dos filhos por coluna)                                                                                                              |
-| Ligar e desligar uma relação                  | os dois cartões                                                                                                                                                                     |
+| Ligar e desligar uma relação                  | os dois cartões, as pontas da relação, de quadros diferentes do workspace ([ADR 0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md))                              |
 | Excluir quadro sem cartões                    | quadro e colunas                                                                                                                                                                    |
 
-Condições: tudo na tabela do `board`; cada agregado gravado com a própria condição (revisão ou contador); no máximo 100 ações por transação (limite do DynamoDB). Em disputa, o caso de uso tenta até 3 vezes antes de responder `409 conflict`. Arquivar e restaurar levam até 20 cartões, e copiar, até 10, contando com o escolhido, para o pior caso caber nas 100 ações (82 para arquivar, 85 para restaurar e 83 para copiar); a árvore maior responde `409 conflict`. Itens técnicos que entram na transação (idempotência, outbox, histórico, guarda do nome do quadro, índice dos filhos) não contam como agregado, nem os bloqueadores que a barreira da coluna de conclusão só confere, com um `ConditionCheck` da revisão lida, sem gravá-los. Quando outro agregado da transação também tem fatos (o pai na conversão do item do checklist), cada fato leva no envelope a revisão nova do próprio agregado. Caso novo só entra nesta lista por atualização deste ADR.
+Condições: tudo na tabela do `board`; cada agregado gravado com a própria condição (revisão ou contador); no máximo 100 ações por transação (limite do DynamoDB). Em disputa, o caso de uso tenta até 3 vezes antes de responder `409 conflict`. Arquivar e restaurar levam até 20 cartões, e copiar, até 10, contando com o escolhido, para o pior caso caber nas 100 ações (82 para arquivar, 85 para restaurar e 83 para copiar); a árvore maior responde `409 conflict`. Itens técnicos que entram na transação (idempotência, outbox, histórico, guarda do nome do quadro, índice dos filhos) não contam como agregado, nem os bloqueadores que a barreira da coluna de conclusão só confere, com um `ConditionCheck` da revisão lida, sem gravá-los. Quando outro agregado da transação também tem fatos (o pai na conversão do item do checklist, a outra ponta da relação), cada fato leva no envelope a revisão nova do próprio agregado. Caso novo só entra nesta lista por atualização deste ADR.
 
 ### Fatos e eventos
 
