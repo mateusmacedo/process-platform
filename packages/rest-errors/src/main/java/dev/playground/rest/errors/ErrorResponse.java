@@ -4,8 +4,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 /**
- * Corpo de erro comum dos serviços. {@code fields} só aparece no erro de
- * validação de entrada, com os campos recusados.
+ * Corpo de erro comum dos serviços. {@code fields} só aparece quando o erro
+ * recusa campos: na validação de entrada e nos valores que o esquema de um
+ * recurso recusa.
  */
 public record ErrorResponse(Detail error) {
 
@@ -19,6 +20,12 @@ public record ErrorResponse(Detail error) {
   public static ErrorResponse of(String code, String message,
       String requestId) {
     return new ErrorResponse(new Detail(code, message, requestId, null));
+  }
+
+  public static ErrorResponse of(String code, String message,
+      String requestId, List<Field> fields) {
+    return new ErrorResponse(
+        new Detail(code, message, requestId, List.copyOf(fields)));
   }
 
   public static ErrorResponse invalid(String requestId, List<Field> fields) {

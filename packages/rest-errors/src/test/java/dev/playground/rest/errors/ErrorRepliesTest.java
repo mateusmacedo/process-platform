@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.util.List;
 import org.jboss.logging.MDC;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,22 @@ class ErrorRepliesTest {
     assertEquals(MediaType.APPLICATION_JSON_TYPE, response.getMediaType());
     assertEquals(ErrorResponse.of("conflict", "Já existe", "req-1"),
         response.getEntity());
+  }
+
+  @Test
+  void listsTheRefusedFieldsWhenTheErrorHasThem() {
+    when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
+    List<ErrorResponse.Field> fields = List
+        .of(new ErrorResponse.Field("amount", "Valor recebe um número."));
+
+    Response response = ErrorReplies.reply(422, "invalid_card_fields",
+        "Valores recusados", fields, headers);
+
+    assertEquals(422, response.getStatus());
+    assertEquals(ErrorResponse.of("invalid_card_fields", "Valores recusados",
+        "req-1", fields), response.getEntity());
+    assertEquals(fields,
+        ((ErrorResponse) response.getEntity()).error().fields());
   }
 
   @Test
