@@ -1,35 +1,21 @@
-import type { ApiError, ApiErrorKind } from '@/shared/api/api-result';
-import type { BoardDetails } from '@/shared/api/board-contract';
-import {
-  boardErrorCode,
-  boardErrorMessage,
-  wipLimitMessage,
-} from '@/shared/api/board-errors';
+import type { ApiErrorKind } from '@/shared/api/api-result';
+import { boardErrorMessage } from '@/shared/api/board-errors';
 
-import { type Board, findCard } from '../model/board';
+import type { Board } from '../model/board';
 import type { BoardIntent, IntentOutcome } from './board-intents';
+import { createBoardReadings } from './board-readings';
+import { createBoardReads } from './board-reads';
 import {
   type BoardCommandSnapshot,
   type BoardCommandStore,
   SAVED,
   type SaveStatus,
 } from './board-store';
+import type { BoardServiceApi, FollowUp } from './intent-acceptance';
 import { previewIntent } from './intent-preview';
-import { type BoardServiceApi, sendIntent } from './intent-requests';
-import {
-  boardRevisionKey,
-  cardRevisionKey,
-  columnRevisionKey,
-  createRevisionBook,
-  type RevisionBook,
-} from './revision-book';
-import {
-  boardFromService,
-  LANE_LOADING,
-  withCard,
-  withLanePage,
-  withLayout,
-} from './service-board';
+import { refusalOf } from './intent-refusal';
+import { sendIntent } from './intent-requests';
+import { createRevisionBook, type RevisionBook } from './revision-book';
 
 export interface CommandBoardStoreParams {
   readonly api: BoardServiceApi;
@@ -47,9 +33,6 @@ interface QueuedIntent {
   readonly settle: (outcome: IntentOutcome) => void;
 }
 
-/** Colunas lidas ao mesmo tempo na abertura do quadro. */
-const COLUMN_READS_AT_ONCE = 4;
-
 /** Falhas que uma nova tentativa da mesma intenção pode resolver; as outras são a recusa do serviço. */
 const PASSING_FAILURES: ReadonlySet<ApiErrorKind> = new Set([
   'network',
@@ -61,22 +44,12 @@ function randomKey(): string {
   return crypto.randomUUID();
 }
 
-async function inBatches<T>(
-  items: readonly T[],
-  run: (item: T) => Promise<void>,
-): Promise<void> {
-  for (let start = 0; start < items.length; start += COLUMN_READS_AT_ONCE) {
-    const batch = items.slice(start, start + COLUMN_READS_AT_ONCE);
-    await Promise.all(batch.map(run));
-  }
-}
-
 /**
  * Adaptador por comandos da porta do quadro, sobre as rotas do serviço `board`: lê o quadro e os cards de cada coluna
  * em páginas, envia cada intenção como um comando, um de cada vez e na ordem pedida, e mostra na hora o efeito
- * provável da intenção, desfeito se o serviço recusar. A falha passageira para a fila até a nova tentativa, com a
- * mesma chave. No `412`, relê o card ou as colunas (sem perder os cards já lidos); no limite da coluna, relê as
- * colunas para dizer a ocupação.
+ * provável da intenção, desfeito se o serviço recusar. Depois da resposta, relê o que ela mudou sem trazer (o pai cuja
+ * contagem de filhos mudou, as colunas depois do arquivamento, o quadro depois da restauração). A falha passageira
+ * para a fila até a nova tentativa, com a mesma chave.
  */
 export function createCommandBoardStore(
   params: CommandBoardStoreParams,
@@ -87,7 +60,6 @@ export function createCommandBoardStore(
   const scope = { api, workspaceId, boardId, revisions };
   const listeners = new Set<() => void>();
   const queue: QueuedIntent[] = [];
-  const cursors = new Map<string, string | null>();
   let flushWaiters: (() => void)[] = [];
   let confirmed: Board | null = null;
   let sending = false;
@@ -122,129 +94,35 @@ export function createCommandBoardStore(
     publish();
   }
 
-  function noteDetails(details: BoardDetails) {
-    revisions.note(boardRevisionKey(details.id), details.revision);
-    for (const column of details.columns) {
-      revisions.note(columnRevisionKey(column.id), column.revision);
-    }
-  }
+  const reads = createBoardReads({
+    scope,
+    holder: {
+      current: () => confirmed,
+      replace: (board) => {
+        confirmed = board;
+        publish();
+      },
+      update: confirm,
+    },
+  });
 
-  async function readPage(columnId: string, cursor?: string): Promise<void> {
-    const result = await api.cards.listCards({
-      workspaceId,
-      boardId,
-      columnId,
-      cursor,
-    });
-    if (!result.ok) {
-      const message = boardErrorMessage(result.error);
-      confirm((board) =>
-        withLanePage(board, {
-          columnId,
-          cards: [],
-          page: { kind: 'failed', message },
-        }),
-      );
+  async function followUp(next: FollowUp): Promise<void> {
+    if (next.board) {
+      await reads.readBoard();
       return;
     }
-    const { items, nextCursor } = result.value;
-    for (const card of items) {
-      revisions.note(cardRevisionKey(card.id), card.revision);
+    if (next.layout) {
+      await reads.readLayout();
     }
-    cursors.set(columnId, nextCursor);
-    confirm((board) =>
-      withLanePage(board, {
-        columnId,
-        cards: items,
-        page: { kind: 'ready', hasMore: nextCursor !== null },
-      }),
-    );
-  }
-
-  async function readUnreadColumns(): Promise<void> {
-    const unread: string[] = [];
-    for (const lane of confirmed?.lanes ?? []) {
-      if (!cursors.has(lane.id) && lane.page?.kind === 'loading') {
-        unread.push(lane.id);
+    const cardIds = new Set<string>();
+    for (const cardId of next.cards ?? []) {
+      if (cardId !== undefined) {
+        cardIds.add(cardId);
       }
     }
-    await inBatches(unread, (columnId) => readPage(columnId));
-  }
-
-  async function readBoard(): Promise<ApiError | null> {
-    const result = await api.board.viewBoard({ workspaceId, boardId });
-    if (!result.ok) {
-      return result.error;
+    for (const cardId of cardIds) {
+      await reads.readKnownCard(cardId);
     }
-    noteDetails(result.value);
-    cursors.clear();
-    confirmed = boardFromService(result.value);
-    publish();
-    await readUnreadColumns();
-    return null;
-  }
-
-  async function readLayout(): Promise<BoardDetails | null> {
-    const result = await api.board.viewBoard({ workspaceId, boardId });
-    if (!result.ok) {
-      return null;
-    }
-    noteDetails(result.value);
-    const details = result.value;
-    confirm((board) => withLayout(board, details));
-    await readUnreadColumns();
-    return details;
-  }
-
-  async function readCard(cardId: string): Promise<void> {
-    const result = await api.cards.viewCard({ workspaceId, cardId });
-    if (!result.ok) {
-      return;
-    }
-    const card = result.value;
-    revisions.note(cardRevisionKey(card.id), card.revision);
-    confirm((board) => withCard(board, card, { kind: 'keep' }));
-  }
-
-  async function wipRefusal(
-    intent: Extract<BoardIntent, { kind: 'move-card' }>,
-    error: ApiError,
-  ): Promise<string> {
-    const lanes = confirmed?.lanes ?? [];
-    const origin = findCard({ lanes, cardId: intent.cardId })?.lane;
-    const known = lanes.find((lane) => lane.id === intent.columnId);
-    const details = await readLayout();
-    const column = details?.columns.find((item) => item.id === intent.columnId);
-    const limit = column?.wip?.limit ?? known?.wipLimit;
-    const columnName = column?.name ?? known?.title;
-    if (!origin || limit === undefined || columnName === undefined) {
-      return boardErrorMessage(error);
-    }
-    const occupancy = column?.cardCount ?? known?.cardCount ?? limit;
-    return wipLimitMessage({
-      columnName,
-      occupancy,
-      limit,
-      currentColumnName: origin.title,
-    });
-  }
-
-  async function refusalOf(
-    intent: BoardIntent,
-    error: ApiError,
-  ): Promise<string> {
-    const code = boardErrorCode(error);
-    if (code === 'column_wip_limit' && intent.kind === 'move-card') {
-      return wipRefusal(intent, error);
-    }
-    if (code === 'precondition_failed') {
-      if (intent.kind === 'edit-card') {
-        await readCard(intent.cardId);
-      } else {
-        await readLayout();
-      }
-    }
-    return boardErrorMessage(error);
   }
 
   async function perform(entry: QueuedIntent): Promise<IntentOutcome | null> {
@@ -254,7 +132,11 @@ export function createCommandBoardStore(
     if (result.ok) {
       stall = null;
       const accepted = result.value;
+      const before = confirmed;
       confirm(accepted.apply);
+      if (before !== null && accepted.followUp) {
+        await followUp(accepted.followUp(before));
+      }
       return { kind: 'done', createdId: accepted.createdId };
     }
     if (PASSING_FAILURES.has(result.error.kind)) {
@@ -262,7 +144,7 @@ export function createCommandBoardStore(
       return null;
     }
     stall = null;
-    return { kind: 'refused', message: await refusalOf(intent, result.error) };
+    return refusalOf({ intent, error: result.error, board: confirmed, reads });
   }
 
   function releaseFlushWaiters() {
@@ -296,7 +178,7 @@ export function createCommandBoardStore(
 
   return {
     async load() {
-      const failure = await readBoard();
+      const failure = await reads.readBoard();
       if (failure !== null) {
         return { kind: 'failed', message: boardErrorMessage(failure) };
       }
@@ -318,28 +200,7 @@ export function createCommandBoardStore(
         void drain();
       });
     },
-    async loadMore(columnId) {
-      const lane = confirmed?.lanes.find((item) => item.id === columnId);
-      if (!lane) {
-        return;
-      }
-      if (lane.page?.kind === 'failed') {
-        cursors.delete(columnId);
-        confirm((board) =>
-          withLanePage(board, { columnId, cards: [], page: LANE_LOADING }),
-        );
-        await readPage(columnId);
-        return;
-      }
-      const cursor = cursors.get(columnId);
-      if (!cursor) {
-        return;
-      }
-      confirm((board) =>
-        withLanePage(board, { columnId, cards: [], page: LANE_LOADING }),
-      );
-      await readPage(columnId, cursor);
-    },
+    loadMore: reads.loadMore,
     retry() {
       if (stall === null || retrying) {
         return;
@@ -351,7 +212,7 @@ export function createCommandBoardStore(
       if (sending || queue.length > 0) {
         return null;
       }
-      const failure = await readBoard();
+      const failure = await reads.readBoard();
       return failure === null ? snapshot.board : null;
     },
     flush() {
@@ -362,5 +223,6 @@ export function createCommandBoardStore(
         flushWaiters.push(release);
       });
     },
+    readings: createBoardReadings({ scope, board: () => snapshot.board }),
   };
 }

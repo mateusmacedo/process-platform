@@ -109,6 +109,8 @@ export interface CardComment {
   readonly at: string;
   readonly author: string;
   readonly text: string;
+  /** Id interno de quem escreveu, que é quem pode remover; só o comentário lido do serviço tem. */
+  readonly authorId?: string;
 }
 
 /** Anexo do card: um link, ou um arquivo pequeno guardado como `data:` URL. */
@@ -138,6 +140,15 @@ export interface CardRelation {
   readonly title: string;
 }
 
+/** Valor de um campo do tipo do card: texto (também a data `AAAA-MM-DD` e a opção da lista), número ou sim e não. */
+export type CardFieldValue = string | number | boolean;
+
+/** Filhos diretos do card e quantos deles estão na coluna de conclusão, como o serviço conta. */
+export interface ChildCount {
+  readonly total: number;
+  readonly done: number;
+}
+
 /** Card do quadro sem saber o que representa: identidade, texto e os dados genéricos de qualquer quadro. */
 export interface BoardCard {
   readonly id: string;
@@ -165,6 +176,14 @@ export interface BoardCard {
   readonly blockedBy?: readonly string[];
   readonly stepOf?: CardStepLink;
   readonly relations?: readonly CardRelation[];
+  /** Valores dos campos do tipo do card, pelo nome do campo; o campo sem valor fica de fora. */
+  readonly fields?: Readonly<Record<string, CardFieldValue>>;
+  /** Contagem dos filhos feita pelo serviço; só o card lido do serviço tem, porque a tela não lê todos os cards. */
+  readonly children?: ChildCount;
+  /** Cards de outros quadros relacionados a este, pelo id; o detalhe de cada um é lido à parte. Só o card do serviço. */
+  readonly relatedCardIds?: readonly string[];
+  /** Quantos anexos o card tem; a lista é lida à parte. Só o card lido do serviço tem. */
+  readonly attachmentCount?: number;
 }
 
 /** Coluna do quadro; a ordem de `cards` é a ordem na tela. */
@@ -215,11 +234,34 @@ export interface BoardLabel {
   readonly color: LabelColor;
 }
 
+/** Tipo do valor de um campo; a data e a lista de opções são campos de texto. */
+export type CardFieldType = 'string' | 'number' | 'boolean';
+
+/** Campo de um tipo de card, como "Valor" ou "Nota fiscal". */
+export interface CardFieldDefinition {
+  /** Nome do campo nos valores do card: começa por letra e tem só letras, números e `_`. */
+  readonly name: string;
+  /** Rótulo na tela. */
+  readonly title: string;
+  readonly type: CardFieldType;
+  /** O texto é uma data `AAAA-MM-DD`. */
+  readonly date?: boolean;
+  /** Lista de opções; o valor precisa ser uma delas. */
+  readonly options?: readonly CardFieldValue[];
+  /** Valor inicial que a tela mostra; o serviço não o grava sozinho. */
+  readonly defaultValue?: CardFieldValue;
+  readonly required: boolean;
+}
+
 /** Tipo de card do catálogo do quadro, como "Pedido" ou "Patrimônio"; os cards guardam só o id. */
 export interface BoardCardType {
   readonly id: string;
   readonly name: string;
   readonly color: LabelColor;
+  /** Campos do tipo, na ordem da tela; só o tipo lido do serviço tem. */
+  readonly fields?: readonly CardFieldDefinition[];
+  /** Cards do tipo, contando os arquivados; o tipo em uso não sai do catálogo. */
+  readonly cardCount?: number;
 }
 
 /** Card que saiu do quadro arquivado, com a coluna de onde saiu para voltar a ela. */

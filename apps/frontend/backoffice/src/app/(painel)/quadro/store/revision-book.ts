@@ -30,3 +30,7 @@ export function columnRevisionKey(columnId: string): string {
 export function cardRevisionKey(cardId: string): string {
   return `card:${cardId}`;
 }
+
+export function cardTypeRevisionKey(typeId: string): string {
+  return `card-type:${typeId}`;
+}

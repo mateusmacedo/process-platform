@@ -50,6 +50,15 @@ export async function call<T>(params: CallParams<T>): Promise<ApiResult<T>> {
   return succeeded(value);
 }
 
+/** Faz a chamada sem corpo de resposta e devolve a revisão nova do `ETag`; `null` sem ele. */
+export async function callRevision(
+  client: HttpClient,
+  request: HttpRequest,
+): Promise<ApiResult<number | null>> {
+  const result = await client.request(request);
+  return result.ok ? succeeded(result.value.revision) : result;
+}
+
 export function nothing(): undefined {
   return undefined;
 }

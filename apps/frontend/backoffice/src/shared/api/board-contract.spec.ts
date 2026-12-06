@@ -2,7 +2,9 @@ import {
   toBoardDetails,
   toBoardSummary,
   toCard,
+  toCardType,
   toColumn,
+  toLabel,
   toPage,
 } from './board-contract';
 
@@ -124,5 +126,91 @@ describe('toPage', () => {
     ['com um item fora do contrato', { items: [{ name: 'sem id' }] }],
   ])('não lê a página %s', (_caso, body) => {
     expect(toPage(body, toColumn)).toBeNull();
+  });
+});
+
+describe('toCard: arquivamento', () => {
+  it('lê o arquivamento do cartão arquivado', () => {
+    expect(
+      toCard({
+        id: 'k-1',
+        columnId: 'c-1',
+        archived: { at: '2026-12-01T10:00:00Z', rootId: 'k-0' },
+      })?.archived,
+    ).toEqual({ at: '2026-12-01T10:00:00Z', rootId: 'k-0' });
+  });
+
+  it('lê o arquivamento sem o cartão que levou junto como raiz vazia', () => {
+    expect(
+      toCard({
+        id: 'k-1',
+        columnId: 'c-1',
+        archived: { at: '2026-12-01T10:00:00Z' },
+      })?.archived,
+    ).toEqual({ at: '2026-12-01T10:00:00Z', rootId: '' });
+  });
+
+  it.each([
+    ['nulo', null],
+    ['sem a data', { rootId: 'k-0' }],
+    ['que não é objeto', 'sim'],
+    ['ausente', undefined],
+  ])('lê o arquivamento %s como cartão fora do arquivo', (_caso, archived) => {
+    expect(
+      toCard({ id: 'k-1', columnId: 'c-1', archived })?.archived,
+    ).toBeNull();
+  });
+});
+
+describe('toLabel', () => {
+  it('lê a etiqueta com a cor do contrato', () => {
+    expect(toLabel({ id: 'l-1', name: 'Urgente', color: 'danger' })).toEqual({
+      id: 'l-1',
+      name: 'Urgente',
+      color: 'danger',
+    });
+  });
+
+  it('lê o nome que falta como vazio', () => {
+    expect(toLabel({ id: 'l-1', color: 'info' })).toEqual({
+      id: 'l-1',
+      name: '',
+      color: 'info',
+    });
+  });
+
+  it.each([
+    ['sem id', { color: 'danger' }],
+    ['com a cor desconhecida', { id: 'l-1', color: 'roxo' }],
+    ['que não é objeto', 'l-1'],
+  ])('não lê a etiqueta %s', (_caso, value) => {
+    expect(toLabel(value)).toBeNull();
+  });
+});
+
+describe('toCardType', () => {
+  it('lê o tipo com os campos, a contagem e a revisão', () => {
+    expect(
+      toCardType({
+        id: 't-1',
+        name: 'Pedido',
+        color: 'info',
+        fields: { type: 'object' },
+        cardCount: 3,
+        revision: 2,
+      }),
+    ).toEqual({
+      id: 't-1',
+      name: 'Pedido',
+      color: 'info',
+      fields: { type: 'object' },
+      cardCount: 3,
+      revision: 2,
+    });
+  });
+
+  it('não lê o tipo sem cor conhecida', () => {
+    expect(toCardType({ id: 't-1', color: 'roxo' })).toBeNull();
+    expect(toCardType(null)).toBeNull();
   });
 });

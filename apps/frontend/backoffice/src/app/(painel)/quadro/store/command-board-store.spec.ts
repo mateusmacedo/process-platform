@@ -571,3 +571,15 @@ describe('createCommandBoardStore: releitura e espera', () => {
     await expect(store.flush()).resolves.toBeUndefined();
   });
 });
+
+describe('createCommandBoardStore: antes da leitura', () => {
+  it('aceita a intenção e segue sem quadro na tela, porque ainda não há o que mostrar', async () => {
+    const { service, store } = setup();
+
+    const outcome = await store.send({ kind: 'add-column', name: 'Revisão' });
+
+    expect(outcome.kind).toBe('done');
+    expect(store.snapshot().board).toBeNull();
+    expect(methods(service)).toEqual(['addColumn']);
+  });
+});

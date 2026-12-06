@@ -1,0 +1,190 @@
+import { ATTACHMENT_MAX_BYTES } from '@/shared/api/card-extras-api';
+import { CURRENT_PERSON_ID } from './board-service-test-kit';
+import { boardWithTodo } from './command-store-test-kit';
+import { failureOf, setupFake } from './fake-service-test-kit';
+
+describe('comentários, anexos e histórico do serviço simulado', () => {
+  const SEED = boardWithTodo([
+    {
+      id: 'k-a',
+      title: 'Papel',
+      comments: [
+        { id: 'm-1', authorId: CURRENT_PERSON_ID, text: 'Meu' },
+        { id: 'm-2', authorId: 'p-2', text: 'Dela' },
+      ],
+      attachments: [
+        { id: 'a-1', name: 'plano.txt' },
+        { id: 'a-2', name: 'Site', url: 'https://exemplo.com' },
+      ],
+    },
+  ]);
+
+  it('só o autor remove o comentário; os outros recebem 403', async () => {
+    const { service, key, onCard } = setupFake(SEED);
+
+    const others = await service.cards.removeComment({
+      ...onCard('k-a'),
+      ...key(),
+      commentId: 'm-2',
+    });
+    const own = await service.cards.removeComment({
+      ...onCard('k-a'),
+      ...key(),
+      commentId: 'm-1',
+    });
+    const comments = await service.cards.listComments(onCard('k-a'));
+
+    expect(failureOf(others)).toMatchObject({
+      status: 403,
+      problem: { type: 'forbidden' },
+    });
+    expect(own.ok).toBe(true);
+    expect(comments.ok && comments.value.items.map((item) => item.id)).toEqual([
+      'm-2',
+    ]);
+  });
+
+  it('recusa o 413 do arquivo acima de 512.000 bytes e aceita o que cabe', async () => {
+    const { service, key, onCard } = setupFake(SEED);
+    const tooBig = 'A'.repeat(((ATTACHMENT_MAX_BYTES + 1) / 3) * 4);
+
+    const refused = await service.cards.attachFile({
+      ...onCard('k-a'),
+      ...key(),
+      name: 'grande.bin',
+      content: tooBig,
+    });
+    const accepted = await service.cards.attachFile({
+      ...onCard('k-a'),
+      ...key(),
+      name: 'pequeno.bin',
+      content: 'YWJj',
+    });
+
+    expect(failureOf(refused)).toMatchObject({
+      status: 413,
+      problem: { type: 'attachment_too_large' },
+    });
+    expect(accepted).toMatchObject({
+      ok: true,
+      value: {
+        kind: 'file',
+        size: 3,
+        mediaType: 'application/octet-stream',
+        addedBy: CURRENT_PERSON_ID,
+      },
+    });
+  });
+
+  it('baixa só o arquivo, com o nome e o tipo, e recusa o link e o anexo que não existe', async () => {
+    const { service, onCard } = setupFake(SEED);
+
+    const file = await service.cards.downloadAttachment({
+      ...onCard('k-a'),
+      attachmentId: 'a-1',
+    });
+    const link = await service.cards.downloadAttachment({
+      ...onCard('k-a'),
+      attachmentId: 'a-2',
+    });
+
+    expect(file.ok && file.value.fileName).toBe('plano.txt');
+    expect(file.ok && file.value.blob.type).toBe('text/plain');
+    expect(failureOf(link)).toMatchObject({ status: 404 });
+  });
+
+  it('remove o anexo e recusa o que não existe', async () => {
+    const { service, key, onCard } = setupFake(SEED);
+
+    const removed = await service.cards.removeAttachment({
+      ...onCard('k-a'),
+      ...key(),
+      attachmentId: 'a-2',
+    });
+    const unknown = await service.cards.removeAttachment({
+      ...onCard('k-a'),
+      ...key(),
+      attachmentId: 'a-9',
+    });
+    const attachments = await service.cards.listAttachments(onCard('k-a'));
+
+    expect(removed.ok).toBe(true);
+    expect(failureOf(unknown)).toMatchObject({ status: 404 });
+    expect(attachments.ok && attachments.value.map((item) => item.id)).toEqual([
+      'a-1',
+    ]);
+  });
+
+  it('lê o histórico semeado, do mais recente ao mais antigo, em páginas', async () => {
+    const { service, onCard } = setupFake(SEED);
+    service.seedActivity('k-a', [
+      { type: 'card.created.v1' },
+      { type: 'card.retitled.v1', actor: 'p-2', body: { title: 'X' } },
+    ]);
+    service.pageSize = 1;
+
+    const first = await service.cards.listActivity(onCard('k-a'));
+    const second = await service.cards.listActivity({
+      ...onCard('k-a'),
+      cursor: '1',
+    });
+
+    expect(first.ok && first.value.items[0]).toMatchObject({
+      type: 'card.created.v1',
+      actor: CURRENT_PERSON_ID,
+      causationId: null,
+    });
+    expect(first.ok && first.value.nextCursor).toBe('1');
+    expect(second.ok && second.value.items[0]).toMatchObject({
+      type: 'card.retitled.v1',
+      actor: 'p-2',
+      body: { title: 'X' },
+    });
+  });
+
+  it('lê como vazio o histórico que ninguém semeou e recusa o card que não existe', async () => {
+    const { service, onCard } = setupFake(SEED);
+
+    const empty = await service.cards.listActivity(onCard('k-a'));
+    const unknown = await service.cards.listActivity(onCard('k-9'));
+
+    expect(empty).toEqual({ ok: true, value: { items: [], nextCursor: null } });
+    expect(failureOf(unknown)).toMatchObject({ status: 404 });
+  });
+
+  it('guarda e tira os campos de transição do card', async () => {
+    const { service, key, onCard } = setupFake(SEED);
+
+    const process = await service.cards.storeCardLegacy({
+      ...onCard('k-a'),
+      ...key(),
+      field: 'process',
+      value: { runId: 'r-1' },
+    });
+    const stepOf = await service.cards.storeCardLegacy({
+      ...onCard('k-a'),
+      ...key(),
+      field: 'stepOf',
+      value: { cardId: 'k-b' },
+    });
+    const cleared = await service.cards.storeCardLegacy({
+      ...onCard('k-a'),
+      ...key(),
+      field: 'process',
+      value: null,
+    });
+
+    expect(process).toMatchObject({
+      ok: true,
+      value: { legacyProcess: { runId: 'r-1' } },
+    });
+    expect(stepOf).toMatchObject({
+      ok: true,
+      value: { legacyStepOf: { cardId: 'k-b' } },
+    });
+    expect(cleared).toMatchObject({
+      ok: true,
+      value: { legacyProcess: null, legacyStepOf: { cardId: 'k-b' } },
+    });
+  });
+});

@@ -40,7 +40,6 @@ function lastSent(fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) {
   return sentRequest(fetchMock.mock.calls.at(-1) as Parameters<typeof fetch>);
 }
 
-const { archived: _archived, ...EXPECTED_CARD } = CARD;
 const KEY = { idempotencyKey: 'key-9' };
 
 describe('createCardApi', () => {
@@ -59,7 +58,7 @@ describe('createCardApi', () => {
 
     expect(result).toEqual({
       ok: true,
-      value: { items: [EXPECTED_CARD], nextCursor: null },
+      value: { items: [CARD], nextCursor: null },
     });
     expect(lastSent(fetchMock).url).toBe(
       '/panel-api/v1/workspaces/w-1/boards/b-1/cards?columnId=c-1&cursor=abc&query=papel',
@@ -180,6 +179,40 @@ describe('createCardApi', () => {
     expect(result).toMatchObject({
       ok: false,
       error: { status: 409, problem: { type: 'column_wip_limit' } },
+    });
+  });
+});
+
+describe('createCardApi: capacidades do cartão', () => {
+  it('entrega junto do cartão os comandos de conteúdo, de posição, os extras e os campos de transição', async () => {
+    const { api, fetchMock } = apiAnswering(apiResponse({ body: CARD }));
+    const on = { workspaceId: 'w-1', cardId: 'k-1', ...KEY };
+
+    await api.chooseDue({ ...on, date: null });
+    await api.archiveCard(on);
+    await api.storeCardLegacy({ ...on, field: 'process', value: null });
+
+    const sent = fetchMock.mock.calls.map((call) => sentRequest(call));
+    expect(sent.map((request) => [request.method, request.url])).toEqual([
+      ['DELETE', '/panel-api/v1/workspaces/w-1/cards/k-1/due'],
+      ['POST', '/panel-api/v1/workspaces/w-1/cards/k-1/archive'],
+      ['DELETE', '/panel-api/v1/workspaces/w-1/cards/k-1/legacy-process'],
+    ]);
+  });
+
+  it('edita os campos do tipo do cartão e tira o valor de um campo com null', async () => {
+    const { api, fetchMock } = apiAnswering(apiResponse({ body: CARD }));
+
+    await api.editCard({
+      workspaceId: 'w-1',
+      cardId: 'k-1',
+      fields: { quantidade: 12, nota: null },
+      ...KEY,
+    });
+
+    expect(lastSent(fetchMock)).toMatchObject({
+      method: 'PATCH',
+      body: { fields: { quantidade: 12, nota: null } },
     });
   });
 });

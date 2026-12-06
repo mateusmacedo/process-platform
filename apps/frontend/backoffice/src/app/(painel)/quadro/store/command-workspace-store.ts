@@ -5,7 +5,7 @@ import { boardErrorCode, boardErrorMessage } from '@/shared/api/board-errors';
 import type { WorkspaceBoard } from '../model/workspace';
 import type { BoardCommandStore } from './board-store';
 import { createCommandBoardStore } from './command-board-store';
-import type { BoardServiceApi } from './intent-requests';
+import type { BoardServiceApi } from './intent-acceptance';
 import {
   boardRevisionKey,
   createRevisionBook,

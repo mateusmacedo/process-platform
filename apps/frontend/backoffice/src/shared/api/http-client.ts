@@ -23,9 +23,18 @@ export interface HttpResponse {
   readonly revision: number | null;
 }
 
+/** O arquivo baixado: o corpo binário e o nome que o servidor deu a ele. */
+export interface FileDownload {
+  readonly blob: Blob;
+  /** Nome do `Content-Disposition`; `null` sem o cabeçalho ou sem o nome nele. */
+  readonly fileName: string | null;
+}
+
 export interface HttpClient {
   /** Faz a chamada e devolve a resposta de sucesso ou o erro tipado; não rejeita por falha de rede nem de servidor. */
   readonly request: (request: HttpRequest) => Promise<ApiResult<HttpResponse>>;
+  /** Baixa o arquivo do caminho (`GET`), sem ler o corpo como JSON; a falha chega como o erro tipado de `request`. */
+  readonly download: (path: string) => Promise<ApiResult<FileDownload>>;
 }
 
 export interface HttpClientConfig {
@@ -40,6 +49,40 @@ export interface HttpClientConfig {
 export const DEFAULT_TIMEOUT_MS = 10_000;
 
 const ETAG_REVISION = /^(?:W\/)?"(\d+)"$/;
+
+/**
+ * WHY: a rota do arquivo só produz `application/octet-stream`; pedir só JSON faria o servidor recusar a leitura, e o
+ * corpo de erro continua chegando em JSON.
+ */
+const DOWNLOAD_ACCEPT =
+  'application/octet-stream, application/problem+json;q=0.9, application/json;q=0.8';
+
+const UTF8_FILE_NAME = /filename\*\s*=\s*UTF-8''([^;]+)/i;
+const PLAIN_FILE_NAME = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i;
+
+function decodedFileName(encoded: string): string | null {
+  try {
+    return decodeURIComponent(encoded.trim());
+  } catch {
+    // WHY: o nome codificado fora do RFC 8187 não tem como ser lido; o nome em ASCII, quando vier, fica no lugar dele.
+    return null;
+  }
+}
+
+/** O nome do arquivo de um `Content-Disposition`: o `filename*` em UTF-8 (RFC 8187) antes do `filename` em ASCII. */
+export function fileNameOf(disposition: string | null): string | null {
+  if (disposition === null) {
+    return null;
+  }
+  const encoded = UTF8_FILE_NAME.exec(disposition)?.[1];
+  const decoded = encoded === undefined ? null : decodedFileName(encoded);
+  if (decoded !== null && decoded !== '') {
+    return decoded;
+  }
+  const plain = PLAIN_FILE_NAME.exec(disposition);
+  const name = (plain?.[1] ?? plain?.[2] ?? '').trim();
+  return name === '' ? null : name;
+}
 
 /** A revisão que um `ETag` no formato `"<inteiro>"` carrega; `null` para qualquer outro valor. */
 export function revisionOfEtag(etag: string | null): number | null {
@@ -119,16 +162,22 @@ interface ResultParams {
   readonly body: ReadBody;
 }
 
+function failedResponse(params: ResultParams): ApiResult<never> {
+  const { response, body } = params;
+  const { status } = response;
+  const problem = parseProblem({ body: body.value, status });
+  return failed({
+    kind: kindOfStatus(status),
+    status,
+    problem: problem ?? undefined,
+  });
+}
+
 function toResult(params: ResultParams): ApiResult<HttpResponse> {
   const { response, body } = params;
   const { status } = response;
   if (!response.ok) {
-    const problem = parseProblem({ body: body.value, status });
-    return failed({
-      kind: kindOfStatus(status),
-      status,
-      problem: problem ?? undefined,
-    });
+    return failedResponse(params);
   }
   if (!body.readable) {
     return failed({ kind: 'unexpected', status });
@@ -140,9 +189,28 @@ function toResult(params: ResultParams): ApiResult<HttpResponse> {
   });
 }
 
+interface ExchangeParams<T> {
+  readonly path: string;
+  readonly init: (signal: AbortSignal) => RequestInit;
+  readonly read: (response: Response) => Promise<ApiResult<T>>;
+}
+
+async function toDownload(
+  response: Response,
+): Promise<ApiResult<FileDownload>> {
+  if (!response.ok) {
+    const body = await readBody(response);
+    return failedResponse({ response, body });
+  }
+  const blob = await response.blob();
+  const fileName = fileNameOf(response.headers.get('Content-Disposition'));
+  return succeeded({ blob, fileName });
+}
+
 /**
  * Cliente HTTP da API do painel sobre o `fetch`: JSON na ida e na volta, tempo limite por chamada, a revisão do
- * documento lida do `ETag` e enviada em `If-Match`, e toda falha devolvida como erro tipado.
+ * documento lida do `ETag` e enviada em `If-Match`, o arquivo baixado com o nome dele, e toda falha devolvida como erro
+ * tipado.
  */
 export function createHttpClient(config: HttpClientConfig): HttpClient {
   const { baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS } = config;
@@ -150,24 +218,44 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
   const send: typeof fetch =
     config.fetch ?? ((input, init) => globalThis.fetch(input, init));
 
+  async function exchange<T>(params: ExchangeParams<T>): Promise<ApiResult<T>> {
+    const { path, init, read } = params;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await send(`${baseUrl}${path}`, init(controller.signal));
+      return await read(response);
+    } catch {
+      // WHY: o `fetch` rejeita sem dizer o motivo (rede, DNS, CORS) e também quando é abortado; o que separa os
+      // dois casos é o tempo limite deste cliente ter disparado. O erro em si não tem o que dizer ao usuário.
+      return failed({
+        kind: controller.signal.aborted ? 'timeout' : 'network',
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   return {
-    async request(request) {
-      const controller = new AbortController();
-      const init = toInit({ request, signal: controller.signal });
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const response = await send(`${baseUrl}${request.path}`, init);
-        const body = await readBody(response);
-        return toResult({ response, body });
-      } catch {
-        // WHY: o `fetch` rejeita sem dizer o motivo (rede, DNS, CORS) e também quando é abortado; o que separa os
-        // dois casos é o tempo limite deste cliente ter disparado. O erro em si não tem o que dizer ao usuário.
-        return failed({
-          kind: controller.signal.aborted ? 'timeout' : 'network',
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-    },
+    request: (request) =>
+      exchange({
+        path: request.path,
+        init: (signal) => toInit({ request, signal }),
+        read: async (response) => {
+          const body = await readBody(response);
+          return toResult({ response, body });
+        },
+      }),
+    download: (path) =>
+      exchange({
+        path,
+        init: (signal) => ({
+          method: 'GET',
+          headers: { Accept: DOWNLOAD_ACCEPT },
+          signal,
+          cache: 'no-store',
+        }),
+        read: toDownload,
+      }),
   };
 }
