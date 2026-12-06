@@ -369,7 +369,7 @@ A divisão de donos está no [ADR 0004](../adr/0004-serverless-e-terraform.md). 
 - Cada serviço tem **uma** HTTP API própria. Um API Gateway único e compartilhado foi rejeitado, porque acopla os deploys de serviços diferentes.
 - O `contract:check` (a implementar) é um target Nx que falha quando algum `${ssm:...}` de um `serverless.yml` não existe no catálogo de parâmetros publicado pelo Terraform.
 
-Hoje o Terraform só existe para o ambiente local e publica no SSM do Floci o contrato da plataforma; os parâmetros que um serviço Lambda lê (fila, tabela, bucket) vêm do bootstrap do Floci ou do valor padrão do próprio `serverless.yml`. A ordem em que tudo é criado está no [guia de ordem de implantação](./ordem-de-implantacao.md).
+Hoje o Terraform só existe para o ambiente local e publica no SSM do Floci o contrato da plataforma e dos dados dos serviços (como a tabela e o bucket dos anexos do `board`); os demais parâmetros que um serviço Lambda lê (fila e bucket de exemplo) vêm do bootstrap do Floci ou do valor padrão do próprio `serverless.yml`. A ordem em que tudo é criado está no [guia de ordem de implantação](./ordem-de-implantacao.md).
 
 ## O que o `pre-deploy` valida
 

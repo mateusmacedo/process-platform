@@ -42,6 +42,8 @@ Rotas de política (prefixo `/v1/workspaces/{workspaceId}`):
 | Cumprir e reabrir o prazo                    | `POST {ws}/cards/{cardId}/due/complete` e `.../reopen`                 |
 | Acrescentar e tirar item do checklist        | `POST {ws}/cards/{cardId}/checklist` e `DELETE .../checklist/{itemId}` |
 | Marcar e desmarcar item do checklist         | `POST {ws}/cards/{cardId}/checklist/{itemId}/check` e `.../uncheck`    |
+| Anexar arquivo e link ao cartão              | `POST {ws}/cards/{cardId}/attachments` e `.../attachments/links`       |
+| Tirar o anexo do cartão                      | `DELETE {ws}/cards/{cardId}/attachments/{attachmentId}`                |
 
 O painel deixa de gravar a configuração inteira: o diálogo de configuração do quadro manda um comando por parte mudada e mostra quais partes não foram salvas.
 

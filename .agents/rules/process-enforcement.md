@@ -25,7 +25,7 @@ Orientações que valem para qualquer alteração de código. Convenções gerai
 
 ## Mudança que cruza fronteira
 
-- Serviço que precisa de recurso de dono Terraform muda **dois lugares no mesmo PR**: o módulo e o `serverless.yml` que lê o parâmetro SSM. No ambiente local, o Terraform publica a plataforma (L1), os dados de serviço (L2, hoje as tabelas do `access` e do `board`) e os serviços de container (L4); fila, tabela de exemplo e bucket compartilhados ainda vêm do seed do `infra/local`, que então é o segundo lugar. O SSM é o contrato.
+- Serviço que precisa de recurso de dono Terraform muda **dois lugares no mesmo PR**: o módulo e o `serverless.yml` que lê o parâmetro SSM. No ambiente local, o Terraform publica a plataforma (L1), os dados de serviço (L2, hoje as tabelas do `access` e do `board` e o bucket dos anexos do `board`) e os serviços de container (L4); fila, tabela de exemplo e bucket compartilhados ainda vêm do seed do `infra/local`, que então é o segundo lugar. O SSM é o contrato.
 - Parâmetro novo segue `/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`.
 - Ao mudar convenção, estrutura ou comando, atualize na mesma entrega a documentação que a descreve (`docs/`, `README.md` do projeto, o `AGENTS.md` do escopo certo), **inclusive os ADRs que citam o que mudou**: ADR descreve a decisão em vigor e o estado atual, e não um registro histórico ([índice dos ADRs](../../docs/adr/README.md)).
 
