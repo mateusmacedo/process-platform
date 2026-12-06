@@ -1,7 +1,5 @@
 package dev.playground.board.adapters.out.persistence;
 
-import static dev.playground.board.adapters.out.persistence.MockedDynamo.NOW;
-import static dev.playground.board.adapters.out.persistence.MockedDynamo.await;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -11,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.playground.board.config.BoardConfig;
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.Attachment.StoredFile;
 import dev.playground.board.core.domain.model.AttachmentContent;
@@ -18,7 +17,10 @@ import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -37,6 +39,10 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 
 class S3AttachmentFilesTest {
 
+  private static final Instant NOW = Instant.parse("2026-12-05T12:00:00Z");
+  private static final Duration PATIENCE = Duration.ofSeconds(5);
+  private static final BoardConfig CONFIG = new Config("board-test",
+      "board-attachments-test");
   private static final WorkspaceId WORKSPACE = new WorkspaceId("w-1");
   private static final byte[] QUOTE = "orçamento"
       .getBytes(StandardCharsets.UTF_8);
@@ -45,8 +51,16 @@ class S3AttachmentFilesTest {
       new StoredFile("text/plain", QUOTE.length), new PersonId("p-ana"), NOW);
 
   private final S3AsyncClient s3 = mock(S3AsyncClient.class);
-  private final S3AttachmentFiles files = new S3AttachmentFiles(s3,
-      MockedDynamo.CONFIG);
+  private final S3AttachmentFiles files = new S3AttachmentFiles(s3, CONFIG);
+
+  private record Config(String tableName, String attachmentsBucket)
+      implements
+        BoardConfig {
+  }
+
+  private static <T> T await(Uni<T> pending) {
+    return pending.await().atMost(PATIENCE);
+  }
 
   @Test
   void storesTheFileUnderTheWorkspaceTheCardAndTheAttachment() {

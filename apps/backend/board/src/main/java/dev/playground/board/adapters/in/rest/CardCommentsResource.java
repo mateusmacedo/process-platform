@@ -1,6 +1,6 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.adapters.out.persistence.Receipt;
+import dev.playground.board.persistence.Receipt;
 import dev.playground.board.core.application.service.AddComment;
 import dev.playground.board.core.application.service.ListComments;
 import dev.playground.board.core.application.service.RemoveComment;

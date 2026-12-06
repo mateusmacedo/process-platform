@@ -77,6 +77,7 @@ import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Comments;
 import dev.playground.board.core.domain.port.out.Grants;
+import dev.playground.board.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
@@ -90,6 +91,13 @@ import java.util.UUID;
  */
 @ApplicationScoped
 public class UseCases {
+
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  TableName tableName(BoardConfig config) {
+    return new TableName(config.tableName());
+  }
 
   /** NOTE: {@code Singleton}, porque um {@code Clock} do JDK não aceita proxy. */
   @Produces

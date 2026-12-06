@@ -1,5 +1,9 @@
 package dev.playground.board.adapters.out.persistence;
 
+import dev.playground.board.persistence.Outcome;
+import dev.playground.board.persistence.Receipt;
+import dev.playground.board.persistence.Receipts;
+import dev.playground.board.persistence.CommandRecords;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
