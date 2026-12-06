@@ -1,4 +1,5 @@
 import type { Board } from '../model/board';
+import type { BoardIntent, IntentOutcome } from './board-intents';
 
 /**
  * O que a leitura do quadro devolveu. Com `empty` não há quadro gravado que dê para ler: a tela segue com o quadro
@@ -63,4 +64,35 @@ export interface BoardStore {
   readonly watch?: (onChange: (board: Board) => void) => () => void;
   /** Sem ele, o quadro fica no navegador: a leitura não espera nem falha. */
   readonly remote?: RemoteBoardActions;
+}
+
+/** O que a tela lê do quadro que vive no serviço `board`: o quadro (depois de lido) e a situação dos comandos. */
+export interface BoardCommandSnapshot {
+  /** O quadro confirmado pelo serviço, com as intenções ainda em envio já aplicadas; `null` antes da leitura. */
+  readonly board: Board | null;
+  /** `pending` com comando em envio; `failed` quando um comando parou por falha passageira e espera `retry`. */
+  readonly status: SaveStatus;
+}
+
+/**
+ * Porta do quadro que vive no serviço `board`: cada ação é uma intenção enviada como comando, na ordem em que foi
+ * pedida, e os cards são lidos por coluna, uma página por vez. O que muda chega por `subscribe` e `snapshot`.
+ */
+export interface BoardCommandStore {
+  /** Lê o quadro e a primeira página de cada coluna; a falha de uma coluna fica na `page` dela. */
+  readonly load: () => Promise<BoardLoad>;
+  readonly snapshot: () => BoardCommandSnapshot;
+  readonly subscribe: (listener: () => void) => () => void;
+  /**
+   * Envia a intenção depois das que já esperam a vez. Resolve quando o serviço aceita ou recusa; a falha passageira
+   * (rede, tempo esgotado, servidor) para a fila até `retry`, que repete a mesma chave.
+   */
+  readonly send: (intent: BoardIntent) => Promise<IntentOutcome>;
+  /** Lê a página seguinte dos cards da coluna, ou de novo a primeira, depois de uma falha. */
+  readonly loadMore: (columnId: string) => Promise<void>;
+  readonly retry: () => void;
+  /** Relê o quadro quando nada espera para ser enviado; `null` quando há envio pendente ou a leitura falha. */
+  readonly refresh: () => Promise<Board | null>;
+  /** Termina quando não há mais comando esperando a vez, tenha ele dado certo ou não. */
+  readonly flush: () => Promise<void>;
 }
