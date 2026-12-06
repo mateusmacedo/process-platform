@@ -12,6 +12,7 @@ import {
   type SaveStatus,
 } from './board-store';
 import type { BoardServiceApi, FollowUp } from './intent-acceptance';
+import { mergeIntents } from './intent-merge';
 import { previewIntent } from './intent-preview';
 import { refusalOf } from './intent-refusal';
 import { sendIntent } from './intent-requests';
@@ -45,11 +46,10 @@ function randomKey(): string {
 }
 
 /**
- * Adaptador por comandos da porta do quadro, sobre as rotas do serviço `board`: lê o quadro e os cards de cada coluna
- * em páginas, envia cada intenção como um comando, um de cada vez e na ordem pedida, e mostra na hora o efeito
- * provável da intenção, desfeito se o serviço recusar. Depois da resposta, relê o que ela mudou sem trazer (o pai cuja
- * contagem de filhos mudou, as colunas depois do arquivamento, o quadro depois da restauração). A falha passageira
- * para a fila até a nova tentativa, com a mesma chave.
+ * Adaptador por comandos da porta do quadro, sobre as rotas do serviço `board`: lê o quadro e os cards por coluna, em
+ * páginas, e envia cada intenção como um comando, um por vez, na ordem pedida, com o efeito provável na hora. Depois
+ * da resposta, relê o que ela mudou sem trazer. A falha passageira para a fila até a nova tentativa, com a mesma
+ * chave; edições seguidas do mesmo card que ainda esperam a vez, como a digitação do título, viram um comando só.
  */
 export function createCommandBoardStore(
   params: CommandBoardStoreParams,
@@ -60,6 +60,8 @@ export function createCommandBoardStore(
   const scope = { api, workspaceId, boardId, revisions };
   const listeners = new Set<() => void>();
   const queue: QueuedIntent[] = [];
+  /** As intenções já enviadas, que a nova tentativa repete com o mesmo corpo e a mesma chave. */
+  const sent = new WeakSet<QueuedIntent>();
   let flushWaiters: (() => void)[] = [];
   let confirmed: Board | null = null;
   let sending = false;
@@ -127,6 +129,7 @@ export function createCommandBoardStore(
 
   async function perform(entry: QueuedIntent): Promise<IntentOutcome | null> {
     const { intent, idempotencyKey } = entry;
+    sent.add(entry);
     const result = await sendIntent({ scope, intent, idempotencyKey });
     retrying = false;
     if (result.ok) {
@@ -153,6 +156,31 @@ export function createCommandBoardStore(
     for (const release of waiters) {
       release();
     }
+  }
+
+  /**
+   * Junta a intenção à última da fila quando as duas são edições seguidas do mesmo card e a última ainda não foi
+   * enviada; as duas esperas terminam com o mesmo desfecho. `false` quando não dá para juntar.
+   */
+  function joinLast(entry: QueuedIntent): boolean {
+    const index = queue.length - 1;
+    const last = queue[index];
+    if (last === undefined || sent.has(last)) {
+      return false;
+    }
+    const intent = mergeIntents({ earlier: last.intent, later: entry.intent });
+    if (intent === null) {
+      return false;
+    }
+    queue[index] = {
+      intent,
+      idempotencyKey: last.idempotencyKey,
+      settle: (outcome) => {
+        last.settle(outcome);
+        entry.settle(outcome);
+      },
+    };
+    return true;
   }
 
   async function drain(): Promise<void> {
@@ -195,7 +223,10 @@ export function createCommandBoardStore(
     },
     send(intent) {
       return new Promise((settle) => {
-        queue.push({ intent, idempotencyKey: newKey(), settle });
+        const entry = { intent, idempotencyKey: newKey(), settle };
+        if (!joinLast(entry)) {
+          queue.push(entry);
+        }
         publish();
         void drain();
       });
