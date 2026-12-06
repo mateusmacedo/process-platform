@@ -186,7 +186,8 @@ public class CommandRecords {
   }
 
   /**
-   * NOTE: o envelope do ADR 0032. A causa do comando de uma pessoa é a chave
+   * NOTE: o envelope do ADR 0032, com o autor do fato (a pessoa ou
+   * {@code system}). A causa do comando de uma pessoa é a chave
    * de idempotência; o comando de uma política usa como chave o
    * {@code eventId} do fato que a acionou, que vira a causa do mesmo jeito.
    */
@@ -202,6 +203,7 @@ public class CommandRecords {
     item.put("aggregateId", text(occurrence.aggregateId()));
     item.put("aggregateVersion",
         AttributeValue.fromN(Long.toString(written.versionOf(fact).value())));
+    item.put("actor", text(occurrence.actor()));
     item.put("correlationId", text(context.correlationId()));
     item.put("causationId", text(context.idempotencyKey().value()));
     item.put("origin", text(ORIGIN));
