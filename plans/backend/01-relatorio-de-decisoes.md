@@ -174,6 +174,96 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: sem o mapeamento, o SmallRye descrevia o `JsonNode` como bean (`valueNode`, `array`...), o que o e2e do 01.29 conferiria contra o OpenAPI; a configuração do MicroProfile OpenAPI troca o esquema da classe em todo o contrato.
 
+### 01.16: Onde mora o catálogo de etiquetas do quadro
+
+- **Opções**: 1) no agregado Quadro, como o atributo `labels` do item `BOARD`, em texto JSON, com a revisão do quadro: ganha o desenho de dados do 01.3 (o item `BOARD` já guardava "etiquetas"), a leitura do quadro sem item a mais e a exclusão do quadro sem ação a mais na transação de 100; perde porque mudar uma etiqueta troca a revisão do quadro (um `PATCH` do nome com revisão velha recebe `412`). 2) agregado próprio, num item `LABEL#<id>` da partição do quadro, com revisão própria, como o tipo de cartão: ganha a revisão separada; perde uma porta, um item por etiqueta e mais ações na exclusão do quadro, sem a razão que o tipo tinha (contagem de uso e campos).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o README do `board` (Dados, desde o 01.3) põe as etiquetas no item `BOARD`; o painel guarda o catálogo no quadro (`Board.labels` em `board.ts`); o tipo de cartão virou agregado no 01.15 pela contagem `usage` e pelos campos, que a etiqueta não tem; o teto de 50 etiquetas de até 80 caracteres deixa o item longe dos 400 KB.
+
+### 01.16: Rotas do catálogo de etiquetas
+
+- **Opções**: 1) `POST .../boards/{boardId}/labels` (nome e cor; `201` com a etiqueta e a revisão nova do quadro em `revision` e no `ETag`), `PATCH .../labels/{labelId}` (nome e cor, com `If-Match` do quadro) e `DELETE .../labels/{labelId}` (com `If-Match` do quadro; `204` com a revisão nova no `ETag`), e o catálogo na leitura do quadro: ganha o modelo do ADR 0037 (nome e cor são texto, como no tipo de cartão), a revisão para a próxima mudança sem reler o quadro e a repetição da chave desenhada do recibo (a criação acha a etiqueta pelo nome pedido, único no catálogo, e responde `201`); perde a rota de lista própria. 2) os comandos devolvem o quadro inteiro: ganha a repetição trivial; perde porque quem cria não recebe o id da etiqueta nova. 3) `If-Match` opcional no `PATCH` e no `DELETE`: perde a regra do ADR 0037 (obrigatório no `PATCH` e no `DELETE` do recurso).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o painel cria, renomeia, troca a cor e remove etiquetas (`createLabel`, `updateLabel`, `removeLabel` em `labels.ts`) e precisa do id da criada para pô-la no cartão; o teste de recurso achou o `200` na repetição da criação, porque o recibo guarda o desfecho da gravação do quadro, e a repetição passou a responder `201`.
+
+### 01.16: Etiqueta removida do catálogo e os cartões que a tinham
+
+- **Opções**: 1) o cartão continua com o id; a leitura do cartão mostra só as etiquetas que o catálogo ainda tem (`Card.labelsIn`, no `CardView`), e a próxima mudança das etiquetas do cartão poda as que saíram: ganha a remoção numa transação só, sem varrer cartões, e o mesmo efeito visível do painel; perde ids velhos no item até a próxima gravação e nenhum fato de cartão para a etiqueta que sumiu. 2) varrer os cartões do quadro e tirar a etiqueta de cada um: ganha o histórico de cada cartão, como o painel; perde porque é uma escrita em lote fora da transação do comando, sem teto. 3) recusar a etiqueta em uso, com contagem: ganha a consistência; perde a regra do painel, que remove de todos os cartões, e põe uma exceção nova na lista do ADR 0037.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: mesmo critério dos valores de campos que o tipo não tem mais (relatório, 01.15); o `removeLabel` do painel tira a etiqueta de todos os cartões, inclusive os arquivados, e a leitura filtrada entrega o mesmo resultado; o fato `board.label-removed.v1` registra a remoção.
+
+### 01.16: Comandos das etiquetas do cartão
+
+- **Opções**: 1) `PUT` e `DELETE {ws}/cards/{cardId}/labels/{labelId}`, uma etiqueta por comando, `If-Match` opcional e nova tentativa: ganha a intenção do painel (`toggleCardLabel` põe ou tira uma) sem perder a etiqueta que outra pessoa pôs ao mesmo tempo, como as relações do plano (`PUT` e `DELETE .../relations/{otherCardId}`); perde um pedido por etiqueta. 2) `PUT .../labels` com a lista inteira: perde porque, sem `If-Match`, a lista trocada apaga em silêncio a etiqueta de outra pessoa. 3) `labelIds` no `PATCH` do cartão: perde porque etiqueta não é texto descritivo (ADR 0037).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0037 manda política por rota de comando, com `PUT` e `DELETE` no sub-recurso; a etiqueta que não é do catálogo do quadro responde `400`, como o tipo que não é do quadro (01.15); tirar a que o cartão não mostra responde `200` sem gravar.
+
+### 01.16: O que o fato das etiquetas do cartão leva
+
+- **Opções**: 1) `card.labels-changed.v1` com `added` e `removed`, cada um com o id e o nome da etiqueta naquele instante: ganha o histórico do painel, que registra os nomes (`labelChange` em `activity-changes.ts`), mesmo depois de a etiqueta ser renomeada ou removida; perde o nome gravado duas vezes. 2) só os ids, como o `card.type-changed.v1`: perde o nome da etiqueta removida, que a remoção do catálogo apaga.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o catálogo de etiquetas se apaga com etiqueta em uso, ao contrário do de tipos (`card_type_in_use`); o histórico do 01.21 lê o corpo do fato.
+
+### 01.16: Rotas e fatos do prazo
+
+- **Opções**: 1) `PUT {ws}/cards/{cardId}/due` com `date` (`card.due-changed.v1`), `DELETE .../due` (`card.due-cleared.v1`, fato novo) e `POST .../due/complete` e `.../due/reopen` (`card.due-completed.v1` e `card.due-reopened.v1`), comandos com `If-Match` opcional; cumprir o prazo de cartão sem prazo responde `409 conflict`, e trocar a data mantém a marca de cumprido: ganha a convenção do ADR 0037 (política com valor por `PUT`/`DELETE`, ação por `POST`, como `lock`/`unlock`) e o comportamento do painel (`setDueDate`, `setDueDone`); perde um fato a mais no catálogo. 2) `CardDueChanged` com data nula para tirar o prazo: ganha um fato a menos; perde a forma do 01.15, que nomeou `CardTypeCleared` para o mesmo caso. 3) `dueDate` e `dueDone` no `PATCH`: perde porque prazo não é texto descritivo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o catálogo do ADR 0037 já tinha `CardDueChanged`, `CardDueCompleted` e `CardDueReopened`; a data é `AAAA-MM-DD` que existe no calendário (`isDateOnly` do painel; `CardDue.dateOf` com `LocalDate.parse`, de resolução estrita), e fora disso responde `400`.
+
+### 01.16: Onde mora o checklist
+
+- **Opções**: 1) no item do cartão, em texto JSON, com até 100 itens de até 200 caracteres: ganha a leitura do cartão com o checklist, como o painel, e o desenho do 01.3 (o item `CARD` já guardava o checklist); perde porque cada marcação regrava o cartão e troca a revisão dele. 2) cada item num item `CHECK#` da partição do cartão: ganha a revisão por item; perde a leitura do cartão numa consulta só e põe a contagem de progresso fora do cartão.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (Dados); o teto do texto é o do título do cartão, porque o item pode virar cartão filho (`checklist-convert.ts`, 01.18); 100 itens de 200 caracteres somam cerca de 25 KB, longe dos 400 KB.
+
+### 01.16: Comandos e fato do checklist
+
+- **Opções**: 1) `POST {ws}/cards/{cardId}/checklist` (texto; o item entra no fim, não feito), `POST .../checklist/{itemId}/check` e `.../uncheck` e `DELETE .../checklist/{itemId}`, todos respondendo `200` com o cartão, e o fato `card.checklist-changed.v1` com o progresso (`done` e `total`): ganha intenções explícitas, que repetem sem efeito, e o registro do painel (`checklistChange`, com o progresso); perde o texto do item no fato. 2) um comando que alterna o item, como o `toggleChecklistItem` do painel: perde porque dois pedidos juntos se anulam. 3) um fato por intenção (item acrescentado, marcado, desmarcado, removido): perde a forma do catálogo, que já tinha `CardChecklistChanged`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0037 nomeia `CardChecklistChanged` a partir do histórico do painel; o id do item é gerado uma vez por pedido e se mantém nas novas tentativas; o item que o checklist não tem responde `404`, e o checklist cheio, `409 conflict`.
+
+### 01.16: Onde moram os comentários
+
+- **Opções**: 1) agregado próprio, num item `COMMENT#<criadoEm>#<commentId>` da partição do cartão, com revisão interna: ganha o desenho do 01.3, comentários sem limite que não pesam no item do cartão nem disputam a gravação dele, e a lista paginada na ordem do tempo pela chave; perde a leitura do cartão com os comentários (outra rota). 2) dentro do item do cartão: ganha uma leitura só; perde o teto de 400 KB (2.000 caracteres por comentário) e faz cada comentário trocar a revisão do cartão.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (Dados: "o que cresce sem limite (filhos, relações, comentários, anexos e atividade) fica em itens separados"); a gravação é uma transação de um agregado, sem exceção nova no ADR 0037.
+
+### 01.16: Fato do comentário e histórico
+
+- **Opções**: 1) `comment.added.v1` e `comment.removed.v1`, do agregado Comentário, na outbox, sem item de histórico e sem o texto: ganha a regra do ADR 0037 (todo comando que muda algo grava o fato) e o histórico igual ao do painel, que não registra comentário; perde o comentário na linha do tempo do cartão. 2) fato de cartão, com histórico: perde porque o histórico do painel não tem comentário e o comentário já é um registro com autor e instante. 3) sem fato: perde a regra do ADR 0037.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: inventário do plano (01.2) e `activity-changes.ts`; o `CommandRecords` só grava histórico para fato de cartão, e o fato não leva o texto, como a descrição (`CardDescriptionChanged`). ADR 0037 atualizado (catálogo e histórico).
+
+### 01.16: Quem remove o comentário
+
+- **Opções**: 1) só quem o escreveu, com `boards:update`; outra pessoa recebe `403`: ganha o texto de uma pessoa protegido de outra e é o ponto de partida mais fácil de afrouxar depois; perde a moderação, que nenhuma permissão do catálogo do `access` cobre hoje. 2) qualquer pessoa com `boards:update`, como o painel: ganha a paridade; perde porque o painel não tinha identidade (o autor era um nome livre) e qualquer um apagaria a palavra do outro.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: com o autor pelo ID interno (ADR 0033) a regra passa a ser possível; liberar a moderação depois é aditivo, e restringir depois quebraria quem já usa. O comentário não se edita, como no painel (`comments.ts` só acrescenta e remove), e por isso não tem `If-Match`.
+
+### 01.16: Como achar o comentário pelo id
+
+- **Opções**: 1) a remoção lê a faixa `COMMENT#` da partição do cartão com um filtro pelo id: ganha a chave ordenada pelo tempo, que dá a lista em ordem, e nenhum item ou índice a mais; perde porque a leitura cresce com os comentários do cartão (uma página de 1 MB cobre centenas). 2) id do comentário ordenável no tempo e chave `COMMENT#<id>`: ganha o acesso direto; perde porque pede um gerador de id próprio (o JDK 21 não tem UUID v7). 3) id público composto do instante e do UUID: perde o id opaco.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o desenho do 01.3 já fixava `COMMENT#<criadoEm>#<commentId>`; a busca só serve à remoção, rara, e o teste no Floci confirma a consulta com filtro e a remoção condicional (`attribute_exists`).
+
+### 01.16: Limites de etiquetas e comentários
+
+- **Opções**: 1) etiqueta com nome de até 80 caracteres, único no catálogo sem contar maiúsculas e acentos, até 50 por quadro; comentário de até 2.000 caracteres, recusado acima disso com `400`: ganha os mesmos tetos dos outros nomes do serviço, o do painel para o comentário (`MAX_COMMENT_LENGTH`) e o item do quadro pequeno; perde o corte automático do painel. 2) cortar o comentário longo, como o painel: perde porque o serviço gravaria um texto que a pessoa não mandou.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o nome do quadro, da coluna e do tipo vai até 80 (README do `board`); o painel compara nomes de etiqueta sem maiúsculas e acentos (`nameTaken` em `labels.ts`); a tela do 01.26 limita o campo ao teto.
+
+### 01.16: `descriptionSent` fora do contrato
+
+- **Opções**: 1) `@Schema(hidden = true)` no campo: ganha o contrato limpo sem mudar o Jackson nem o comportamento do `PATCH`; perde uma anotação. 2) `@JsonIgnore`: ganha o mesmo efeito no OpenAPI; perde porque mexe no mapeamento do Jackson sem necessidade. 3) trocar a classe por outra forma de saber se o campo veio: perde porque a classe com setters existe justamente por isso (`WHY:` dela).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o SmallRye OpenAPI listava o campo privado como propriedade; com a anotação, o `openapi.yaml` regenerado não tem mais `descriptionSent`, e os testes do `PATCH` (descrição ausente e com `null`) passam sem mudança.
+
+### 01.16: Teste contra o Floci
+
+- **Opções**: 1) arquivo novo com a tag `floci` (`FlociCardExtrasTest`), que faz pelo HTTP o caminho inteiro (catálogo, etiquetas do cartão, prazo, checklist, comentários e a paginação deles) na tabela do Floci: ganha a conferência das expressões que o DynamoDB valida de verdade e que o cliente simulado não confere (a atualização com dois `REMOVE`, a lista e o booleano no item, a consulta com filtro e a remoção condicional); perde mais um arquivo no `flociTest`. 2) só os testes com o cliente simulado: perde essa conferência. 3) cenários novos no `FlociConcurrencyTest`: perde o foco daquele arquivo, que mede disputa.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o pedido manda rodar o `flociTest` quando a persistência muda de forma relevante; a rule `services-java` põe o teste de integração com o Floci num arquivo próprio com a tag `floci`.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
