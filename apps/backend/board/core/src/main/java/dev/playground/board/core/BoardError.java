@@ -27,7 +27,8 @@ public final class BoardError extends RuntimeException {
     BOARD_HAS_CARDS("board_has_cards"),
     IDEMPOTENCY_KEY_REUSED("idempotency_key_reused"),
     INVALID_CARD_FIELDS("invalid_card_fields"),
-    CARD_TYPE_IN_USE("card_type_in_use");
+    CARD_TYPE_IN_USE("card_type_in_use"),
+    ATTACHMENT_TOO_LARGE("attachment_too_large");
 
     private final String value;
 
@@ -124,6 +125,10 @@ public final class BoardError extends RuntimeException {
 
   public static BoardError cardTypeInUse(String message) {
     return new BoardError(Code.CARD_TYPE_IN_USE, message);
+  }
+
+  public static BoardError attachmentTooLarge(String message) {
+    return new BoardError(Code.ATTACHMENT_TOO_LARGE, message);
   }
 
   public Code code() {

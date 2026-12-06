@@ -29,7 +29,8 @@ class CardDueTest {
     return new Card(new CardId("card-1"), new BoardId("b-1"),
         new ColumnId("c-todo"), 1, Position.first(), "Comprar café", "",
         Optional.empty(), CardFieldValues.none(), List.of(), due,
-        Checklist.none(), Optional.empty(), Optional.empty(), new Revision(1));
+        Checklist.none(), Optional.empty(), Optional.empty(), 0,
+        new Revision(1));
   }
 
   @Test

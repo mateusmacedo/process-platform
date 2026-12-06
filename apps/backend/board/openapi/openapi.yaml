@@ -1,6 +1,66 @@
 ---
 components:
   schemas:
+    AttachmentFileRequest:
+      type: object
+      required:
+      - name
+      - content
+      properties:
+        name:
+          type: string
+          pattern: \S
+          maxLength: 255
+        mediaType:
+          type: string
+          maxLength: 255
+        content:
+          type: string
+          description: O conteúdo do arquivo em base64
+          format: byte
+    AttachmentLinkRequest:
+      type: object
+      required:
+      - name
+      - url
+      properties:
+        name:
+          type: string
+          pattern: \S
+          maxLength: 255
+        url:
+          type: string
+          pattern: \S
+          maxLength: 2000
+    AttachmentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        cardId:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        mediaType:
+          type: string
+        size:
+          type: integer
+          format: int64
+        url:
+          type: string
+        addedBy:
+          type: string
+        addedAt:
+          type: string
+    AttachmentsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentResponse"
     BoardChangesRequest:
       type: object
       properties:
@@ -190,6 +250,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ChecklistItemResponse"
+        attachmentCount:
+          type: integer
+          format: int32
         revision:
           type: integer
           format: int64
@@ -2740,6 +2803,356 @@ paths:
       summary: Edit
       tags:
       - Cards Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/attachments:
+    get:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou anexo não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Os anexos do cartão, do mais antigo ao mais recente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentsResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Card Attachments Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachmentFileRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou anexo não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Arquivo anexado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Cartão com o máximo de anexos, disputa com outro pedido ou\
+            \ chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Arquivo acima de 500 KB (attachment_too_large)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Attach File
+      tags:
+      - Card Attachments Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/attachments/links:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachmentLinkRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou anexo não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Link anexado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Cartão com o máximo de anexos, disputa com outro pedido ou\
+            \ chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Attach Link
+      tags:
+      - Card Attachments Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/attachments/{attachmentId}:
+    delete:
+      parameters:
+      - name: attachmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou anexo não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Anexo tirado do cartão
+        "400":
+          description: Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Card Attachments Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/attachments/{attachmentId}/content:
+    get:
+      parameters:
+      - name: attachmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou anexo não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O conteúdo do arquivo, para baixar com o nome dele"
+          content:
+            application/octet-stream:
+              schema:
+                format: binary
+                type: string
+        "401":
+          description: Not Authorized
+      summary: Download
+      tags:
+      - Card Attachments Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/checklist:

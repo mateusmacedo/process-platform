@@ -74,7 +74,8 @@ class CardTypeChoiceTest {
         stored.column(), stored.number(), stored.position(), stored.title(),
         stored.description(), Optional.of(ORDER), new CardFieldValues(values),
         List.of(), Optional.empty(), Checklist.none(),
-        stored.assignee(), stored.parent(), stored.revision()));
+        stored.assignee(), stored.parent(), stored.attachments(),
+        stored.revision()));
     purchases.cardTypes.count(WORKSPACE, ORDER, 1);
   }
 
@@ -84,7 +85,8 @@ class CardTypeChoiceTest {
         stored.column(), stored.number(), stored.position(), stored.title(),
         stored.description(), stored.type(), stored.fields(), stored.labels(),
         stored.due(), stored.checklist(),
-        stored.assignee(), stored.parent(), stored.revision().next()));
+        stored.assignee(), stored.parent(), stored.attachments(),
+        stored.revision().next()));
   }
 
   @Test

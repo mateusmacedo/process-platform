@@ -28,7 +28,8 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * campos, as etiquetas, o prazo, o checklist, o responsável e o pai ausentes
  * ficam fora do item, e {@code dueDone} só aparece com o prazo cumprido; os
  * valores dos campos e o checklist vão em texto JSON ({@link FieldsJson} e
- * {@link ChecklistJson}).
+ * {@link ChecklistJson}). {@code attachments} conta os anexos, que ficam em
+ * itens próprios ({@link AttachmentItem}), e fica fora do item quando é zero.
  */
 @DynamoDbBean
 public class CardItem {
@@ -52,6 +53,7 @@ public class CardItem {
   private String checklist;
   private String assigneeId;
   private String parentId;
+  private Integer attachments;
   private Long revision;
 
   static CardItem of(WorkspaceId workspace, Card card, Revision stored) {
@@ -85,6 +87,7 @@ public class CardItem {
         : ChecklistJson.write(card.checklist());
     item.assigneeId = card.assignee().map(PersonId::value).orElse(null);
     item.parentId = card.parent().map(CardId::value).orElse(null);
+    item.attachments = card.attachments() == 0 ? null : card.attachments();
     item.revision = stored.value();
     return item;
   }
@@ -100,7 +103,7 @@ public class CardItem {
         checklist == null ? Checklist.none() : ChecklistJson.read(checklist),
         Optional.ofNullable(assigneeId).map(PersonId::new),
         Optional.ofNullable(parentId).map(CardId::new),
-        new Revision(revision));
+        attachments == null ? 0 : attachments, new Revision(revision));
   }
 
   private static List<LabelId> labelsOf(List<String> stored) {
@@ -272,6 +275,14 @@ public class CardItem {
 
   public void setParentId(String parentId) {
     this.parentId = parentId;
+  }
+
+  public Integer getAttachments() {
+    return attachments;
+  }
+
+  public void setAttachments(Integer attachments) {
+    this.attachments = attachments;
   }
 
   public Long getRevision() {

@@ -15,14 +15,15 @@ import java.util.Map;
  * dos campos do tipo, pelo nome, e o campo sem valor fica fora.
  * {@code labelIds} são as etiquetas do catálogo do quadro, na ordem em que
  * entraram no cartão; sem prazo, {@code dueDate} é {@code null} e
- * {@code dueDone}, {@code false}. {@code revision} é a mesma do {@code ETag}
- * que o cartão devolve ao ser lido, criado ou alterado.
+ * {@code dueDone}, {@code false}. {@code attachmentCount} conta os anexos,
+ * listados em {@code .../attachments}. {@code revision} é a mesma do
+ * {@code ETag} que o cartão devolve ao ser lido, criado ou alterado.
  */
 public record CardResponse(String id, String boardId, String columnId,
     long number, String code, String title, String description,
     String typeId, Map<String, Object> fields, List<String> labelIds,
     String dueDate, boolean dueDone, List<ChecklistItemResponse> checklist,
-    long revision) {
+    int attachmentCount, long revision) {
 
   /** Item do checklist, na ordem em que entrou. */
   public record ChecklistItemResponse(String id, String text, boolean done) {
@@ -44,6 +45,6 @@ public record CardResponse(String id, String boardId, String columnId,
         card.due().filter(due -> due.done()).isPresent(),
         card.checklist().items().stream().map(ChecklistItemResponse::of)
             .toList(),
-        card.revision().value());
+        card.attachments(), card.revision().value());
   }
 }

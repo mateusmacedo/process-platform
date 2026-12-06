@@ -34,7 +34,7 @@ class CardMoveTest {
     return new Card(new CardId("card-1"), BOARD, TODO, 1, Position.first(),
         "Comprar", "", Optional.empty(), CardFieldValues.none(), List.of(),
         Optional.empty(), Checklist.none(),
-        Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), 0,
         SAVED);
   }
 
@@ -146,7 +146,7 @@ class CardMoveTest {
         Position.first(), "Pagar", "", Optional.empty(), CardFieldValues.none(),
         List.of(), Optional.empty(), Checklist.none(),
         Optional.empty(),
-        Optional.empty(), SAVED);
+        Optional.empty(), 0, SAVED);
     Card shifted = neighbor
         .shiftedTo(Position.after(Position.first()).orElseThrow());
     Slot slot = new Slot(column(DOING, Optional.empty(), false, 1),

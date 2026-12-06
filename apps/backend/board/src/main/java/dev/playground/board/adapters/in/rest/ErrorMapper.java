@@ -22,6 +22,7 @@ public class ErrorMapper {
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
   private static final int PRECONDITION_FAILED = 412;
+  private static final int CONTENT_TOO_LARGE = 413;
   private static final int UNPROCESSABLE_CONTENT = 422;
 
   @ServerExceptionMapper
@@ -55,6 +56,7 @@ public class ErrorMapper {
         CONFLICT;
       case PRECONDITION_FAILED -> PRECONDITION_FAILED;
       case INVALID_CARD_FIELDS -> UNPROCESSABLE_CONTENT;
+      case ATTACHMENT_TOO_LARGE -> CONTENT_TOO_LARGE;
     };
   }
 }

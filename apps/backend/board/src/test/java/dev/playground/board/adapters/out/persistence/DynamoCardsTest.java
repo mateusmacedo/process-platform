@@ -80,7 +80,7 @@ class DynamoCardsTest {
     return new Card(id, BOARD, TODO, number, position, title, "",
         Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
         Checklist.none(), Optional.empty(),
-        Optional.empty(), SAVED);
+        Optional.empty(), 0, SAVED);
   }
 
   private static Card coffee() {
@@ -155,14 +155,16 @@ class DynamoCardsTest {
         "Comprar café", "Do mês", Optional.of(new CardTypeId("t-1")),
         CardFieldValues.none(), List.of(), Optional.empty(), Checklist.none(),
         Optional.of(new PersonId("p-ana")), Optional.of(new CardId("card-0")),
-        SAVED);
+        3, SAVED);
 
     dynamo.reads(stored(full));
 
     assertEquals(full, await(cards.find(WORKSPACE, COFFEE)));
     assertEquals("Do mês", stored(full).get("description").s());
+    assertEquals("3", stored(full).get("attachments").n());
     assertFalse(stored(coffee()).containsKey("description"));
     assertFalse(stored(coffee()).containsKey("parentId"));
+    assertFalse(stored(coffee()).containsKey("attachments"));
   }
 
   @Test
@@ -565,7 +567,7 @@ class DynamoCardsTest {
     return new Card(plain.id(), plain.board(), plain.column(), plain.number(),
         plain.position(), plain.title(), plain.description(),
         Optional.of(ORDER), values, List.of(), Optional.empty(),
-        Checklist.none(), plain.assignee(), plain.parent(),
+        Checklist.none(), plain.assignee(), plain.parent(), plain.attachments(),
         plain.revision());
   }
 
@@ -694,7 +696,8 @@ class DynamoCardsTest {
         new Checklist(List.of(
             new ChecklistItem(new ChecklistItemId("i-1"), "Cotar", true),
             new ChecklistItem(new ChecklistItemId("i-2"), "Pagar", false))),
-        plain.assignee(), plain.parent(), plain.revision());
+        plain.assignee(), plain.parent(), plain.attachments(),
+        plain.revision());
 
     Card saved = await(cards.save(WORKSPACE,
         extras.addChecklistItem(new ChecklistItemId("i-3"), "Guardar", BY),

@@ -30,6 +30,8 @@ final class ReceiptItem {
       .fromBean(CardTypeItem.class);
   private static final TableSchema<CommentItem> COMMENT_SCHEMA = TableSchema
       .fromBean(CommentItem.class);
+  private static final TableSchema<AttachmentItem> ATTACHMENT_SCHEMA = TableSchema
+      .fromBean(AttachmentItem.class);
 
   private ReceiptItem() {
   }
@@ -89,6 +91,9 @@ final class ReceiptItem {
     }
     if (sort.startsWith(BoardTable.COMMENT_PREFIX)) {
       return COMMENT_SCHEMA.mapToItem(image).toComment();
+    }
+    if (sort.startsWith(BoardTable.ATTACHMENT_PREFIX)) {
+      return ATTACHMENT_SCHEMA.mapToItem(image).toAttachment();
     }
     return COLUMN_SCHEMA.mapToItem(image).toColumn();
   }

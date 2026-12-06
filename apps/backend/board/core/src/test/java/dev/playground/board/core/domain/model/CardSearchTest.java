@@ -18,7 +18,7 @@ class CardSearchTest {
       "Comprar Café do mês", "", Optional.empty(), CardFieldValues.none(),
       List.of(), Optional.empty(), Checklist.none(),
       Optional.empty(),
-      Optional.empty(), Revision.unsaved());
+      Optional.empty(), 0, Revision.unsaved());
 
   private static CardSearch search(String query) {
     return CardSearch.of(query, CodePrefix.standard());

@@ -157,6 +157,28 @@ public sealed interface CardFact extends DomainFact {
   }
 
   /**
+   * O anexo, arquivo ou link, que entrou no cartão; o fato leva o nome, que o
+   * histórico do painel mostra, e não o conteúdo.
+   */
+  record AttachmentAdded(Occurrence occurrence, String attachmentId,
+      String name) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.attachment-added.v1";
+    }
+  }
+
+  record AttachmentRemoved(Occurrence occurrence, String attachmentId,
+      String name) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.attachment-removed.v1";
+    }
+  }
+
+  /**
    * Os campos que ganharam, perderam ou trocaram de valor; como a descrição,
    * o fato não leva os valores.
    */

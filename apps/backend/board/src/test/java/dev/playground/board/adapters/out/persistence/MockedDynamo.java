@@ -46,7 +46,8 @@ import software.amazon.awssdk.services.dynamodb.paginators.QueryPublisher;
  */
 final class MockedDynamo {
 
-  static final BoardConfig CONFIG = new Config("board-test");
+  static final BoardConfig CONFIG = new Config("board-test",
+      "board-attachments-test");
   static final String CONDITION_FAILED = "ConditionalCheckFailed";
   static final String NONE = "None";
   private static final Duration PATIENCE = Duration.ofSeconds(5);
@@ -137,6 +138,8 @@ final class MockedDynamo {
     return sent.getValue();
   }
 
-  private record Config(String tableName) implements BoardConfig {
+  private record Config(String tableName, String attachmentsBucket)
+      implements
+        BoardConfig {
   }
 }

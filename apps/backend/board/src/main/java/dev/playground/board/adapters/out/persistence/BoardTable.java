@@ -1,6 +1,7 @@
 package dev.playground.board.adapters.out.persistence;
 
 import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
@@ -56,6 +57,7 @@ final class BoardTable {
   static final String EVENT = "EVENT";
   static final String ACTIVITY_PREFIX = "ACTIVITY#";
   static final String COMMENT_PREFIX = "COMMENT#";
+  static final String ATTACHMENT_PREFIX = "ATTACHMENT#";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
   private static final String CONDITION_FAILED = "ConditionalCheckFailed";
@@ -112,6 +114,10 @@ final class BoardTable {
 
   static String comment(Instant createdAt, CommentId id) {
     return COMMENT_PREFIX + sortable(createdAt) + "#" + id.value();
+  }
+
+  static String attachment(AttachmentId id) {
+    return ATTACHMENT_PREFIX + id.value();
   }
 
   static String receipt(WorkspaceId workspace, Actor actor,

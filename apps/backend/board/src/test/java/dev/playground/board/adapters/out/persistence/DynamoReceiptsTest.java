@@ -91,7 +91,7 @@ class DynamoReceiptsTest {
         new ColumnId("c-1"), 7, Position.first(), "Comprar papel", "",
         Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
         Checklist.none(), Optional.empty(),
-        Optional.empty(), STORED);
+        Optional.empty(), 0, STORED);
     dynamo.reads(receipt(Outcome.CHANGED,
         row(CardItem.class, CardItem.of(WORKSPACE, card, STORED)), VALID));
 

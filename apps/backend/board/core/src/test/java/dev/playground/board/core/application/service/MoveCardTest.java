@@ -226,7 +226,7 @@ class MoveCardTest {
         "Outro quadro", "", Optional.empty(), CardFieldValues.none(), List.of(),
         Optional.empty(), Checklist.none(),
         Optional.empty(),
-        Optional.empty(), SAVED);
+        Optional.empty(), 0, SAVED);
     purchases.cards.put(WORKSPACE, elsewhere);
 
     assertMoveFails(Code.INVALID_INPUT, A, DOING, Optional.of(D),

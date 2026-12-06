@@ -3,8 +3,9 @@ package dev.playground.board.adapters.out.persistence;
 import java.util.Objects;
 
 /**
- * NOTE: {@code result} é o quadro, a coluna, o tipo de cartão, o cartão ou o
- * comentário como o comando o gravou, e {@code null} quando o comando apagou o recurso.
+ * NOTE: {@code result} é o quadro, a coluna, o tipo de cartão, o cartão, o
+ * comentário ou o anexo como o comando o gravou, e {@code null} quando o
+ * comando apagou o recurso.
  */
 public record Receipt(String requestHash, Outcome outcome, Object result) {
 

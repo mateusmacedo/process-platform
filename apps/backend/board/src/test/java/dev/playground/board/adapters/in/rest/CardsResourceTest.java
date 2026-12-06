@@ -137,7 +137,7 @@ class CardsResourceTest {
     return new Card(new CardId(id), PURCHASES, column, number, position,
         title, "", Optional.empty(), CardFieldValues.none(), List.of(),
         Optional.empty(), Checklist.none(), Optional.empty(),
-        Optional.empty(),
+        Optional.empty(), 0,
         SAVED);
   }
 

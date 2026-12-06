@@ -1,6 +1,8 @@
 package dev.playground.board.core.domain.model;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.CardFact.AttachmentAdded;
+import dev.playground.board.core.domain.model.CardFact.AttachmentRemoved;
 import dev.playground.board.core.domain.model.CardFact.CardChecklistChanged;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
@@ -31,18 +33,20 @@ import java.util.Optional;
  * do tipo, e o cartão sem tipo não tem valores. {@code labels} são ids do
  * catálogo de etiquetas do quadro, na ordem em que entraram; a etiqueta que
  * o catálogo perdeu continua aqui até a próxima mudança das etiquetas do
- * cartão, e a leitura não a mostra ({@link #labelsIn(BoardLabels)}). Cada
- * mudança devolve o cartão novo e o fato dela; a que não muda nada não tem
- * fato.
+ * cartão, e a leitura não a mostra ({@link #labelsIn(BoardLabels)}).
+ * {@code attachments} conta os anexos, que ficam fora do cartão: entrar ou
+ * sair um anexo muda o cartão, e por isso a revisão dele. Cada mudança devolve
+ * o cartão novo e o fato dela; a que não muda nada não tem fato.
  */
 public record Card(CardId id, BoardId board, ColumnId column, long number,
     Position position, String title, String description,
     Optional<CardTypeId> type, CardFieldValues fields, List<LabelId> labels,
     Optional<CardDue> due, Checklist checklist, Optional<PersonId> assignee,
-    Optional<CardId> parent, Revision revision) {
+    Optional<CardId> parent, int attachments, Revision revision) {
 
   public static final int TITLE_MAX_LENGTH = 200;
   public static final int DESCRIPTION_MAX_LENGTH = 10_000;
+  public static final int ATTACHMENTS_MAX = 50;
 
   public Card {
     Objects.requireNonNull(id, "id");
@@ -82,6 +86,10 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
       throw new IllegalArgumentException(
           "o cartão não repete etiqueta: " + id.value());
     }
+    if (attachments < 0) {
+      throw new IllegalArgumentException(
+          "a contagem de anexos não é negativa: " + id.value());
+    }
   }
 
   public static Change<Card> create(CardId id, BoardId board,
@@ -90,7 +98,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Card created = new Card(id, board, column, number, position, title,
         description, Optional.empty(), CardFieldValues.none(), List.of(),
         Optional.empty(), Checklist.none(), Optional.empty(), Optional.empty(),
-        Revision.unsaved());
+        0, Revision.unsaved());
     return Change.of(created, new CardCreated(by.occurrence(id.value()),
         board.value(), column.value(), number, created.title()));
   }
@@ -98,6 +106,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   public Change<Card> retitle(String newTitle, Authorship by) {
     Card retitled = new Card(id, board, column, number, position, newTitle,
         description, type, fields, labels, due, checklist, assignee, parent,
+        attachments,
         revision);
     if (retitled.title().equals(title)) {
       return Change.none(this);
@@ -110,6 +119,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   public Change<Card> changeDescription(String newDescription, Authorship by) {
     Card described = new Card(id, board, column, number, position, title,
         newDescription, type, fields, labels, due, checklist, assignee, parent,
+        attachments,
         revision);
     if (described.description().equals(description)) {
       return Change.none(this);
@@ -129,7 +139,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card moved = new Card(id, board, targetColumn, number, targetPosition,
         title, description, type, fields, labels, due, checklist, assignee,
-        parent, revision);
+        parent, attachments, revision);
     return Change.of(moved, new CardMoved(by.occurrence(id.value()),
         column.value(), targetColumn.value(), targetPosition.value()));
   }
@@ -140,7 +150,8 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
    */
   public Card shiftedTo(Position newPosition) {
     return new Card(id, board, column, number, newPosition, title, description,
-        type, fields, labels, due, checklist, assignee, parent, revision);
+        type, fields, labels, due, checklist, assignee, parent, attachments,
+        revision);
   }
 
   /**
@@ -154,7 +165,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card retyped = new Card(id, board, column, number, position, title,
         description, Optional.of(newType), values, labels, due, checklist,
-        assignee, parent, revision);
+        assignee, parent, attachments, revision);
     return Change.of(retyped,
         new CardTypeChanged(by.occurrence(id.value()), newType.value()));
   }
@@ -166,7 +177,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card cleared = new Card(id, board, column, number, position, title,
         description, Optional.empty(), CardFieldValues.none(), labels, due,
-        checklist, assignee, parent, revision);
+        checklist, assignee, parent, attachments, revision);
     return Change.of(cleared,
         new CardTypeCleared(by.occurrence(id.value())));
   }
@@ -179,6 +190,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     }
     Card filled = new Card(id, board, column, number, position, title,
         description, type, values, labels, due, checklist, assignee, parent,
+        attachments,
         revision);
     return Change.of(filled,
         new CardFieldsChanged(by.occurrence(id.value()), changed));
@@ -317,19 +329,59 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
         checklist.replaced(new ChecklistItem(itemId, item.text(), done)), by);
   }
 
+  /**
+   * Conta o anexo que entra no cartão; o cartão que já tem
+   * {@value #ATTACHMENTS_MAX} anexos recusa com {@code conflict}.
+   */
+  public Change<Card> attach(Attachment attachment, Authorship by) {
+    requireOwn(attachment);
+    if (attachments >= ATTACHMENTS_MAX) {
+      throw BoardError.conflict(
+          "O cartão tem no máximo " + ATTACHMENTS_MAX + " anexos.");
+    }
+    return Change.of(withAttachments(attachments + 1),
+        new AttachmentAdded(by.occurrence(id.value()),
+            attachment.id().value(), attachment.name()));
+  }
+
+  /** Desconta o anexo que sai do cartão. */
+  public Change<Card> detach(Attachment attachment, Authorship by) {
+    requireOwn(attachment);
+    int remaining = Math.max(attachments - 1, 0);
+    return Change.of(withAttachments(remaining),
+        new AttachmentRemoved(by.occurrence(id.value()),
+            attachment.id().value(), attachment.name()));
+  }
+
+  private void requireOwn(Attachment attachment) {
+    if (!attachment.card().equals(id)) {
+      throw new IllegalArgumentException(
+          "o anexo é de outro cartão: " + attachment.id().value());
+    }
+  }
+
+  private Card withAttachments(int count) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, labels, due, checklist, assignee, parent, count,
+        revision);
+  }
+
   private Card withLabels(List<LabelId> changed) {
     return new Card(id, board, column, number, position, title, description,
-        type, fields, changed, due, checklist, assignee, parent, revision);
+        type, fields, changed, due, checklist, assignee, parent, attachments,
+        revision);
   }
 
   private Card withDue(Optional<CardDue> changed) {
     return new Card(id, board, column, number, position, title, description,
-        type, fields, labels, changed, checklist, assignee, parent, revision);
+        type, fields, labels, changed, checklist, assignee, parent, attachments,
+        revision);
   }
 
   private Change<Card> withChecklist(Checklist changed, Authorship by) {
     Card checked = new Card(id, board, column, number, position, title,
         description, type, fields, labels, due, changed, assignee, parent,
+        attachments,
         revision);
     return Change.of(checked, new CardChecklistChanged(
         by.occurrence(id.value()), changed.done(), changed.total()));

@@ -357,6 +357,6 @@ public class DynamoCards implements Cards {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
-        card.assignee(), card.parent(), stored);
+        card.assignee(), card.parent(), card.attachments(), stored);
   }
 }

@@ -86,7 +86,7 @@ final class PurchasesBoard {
     return new Card(id, ID, column, number, position, title, "",
         Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
         Checklist.none(), Optional.empty(),
-        Optional.empty(), SAVED);
+        Optional.empty(), 0, SAVED);
   }
 
   static Board storedWithDoneColumn(ColumnId done) {
@@ -120,6 +120,7 @@ final class PurchasesBoard {
         current.title(), current.description(), current.type(),
         current.fields(), current.labels(), current.due(),
         current.checklist(), current.assignee(), current.parent(),
+        current.attachments(),
         current.revision().next()));
   }
 
