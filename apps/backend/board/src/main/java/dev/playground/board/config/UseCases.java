@@ -9,6 +9,7 @@ import dev.playground.board.core.application.service.AddChecklistItem;
 import dev.playground.board.core.application.service.AddColumn;
 import dev.playground.board.core.application.service.AddComment;
 import dev.playground.board.core.application.service.ArchiveCard;
+import dev.playground.board.core.application.service.AssignCard;
 import dev.playground.board.core.application.service.AttachFile;
 import dev.playground.board.core.application.service.AttachLink;
 import dev.playground.board.core.application.service.ChangeCardType;
@@ -59,6 +60,7 @@ import dev.playground.board.core.application.service.SetCardDue;
 import dev.playground.board.core.application.service.SetCardParent;
 import dev.playground.board.core.application.service.SetWipLimit;
 import dev.playground.board.core.application.service.ShowColumn;
+import dev.playground.board.core.application.service.UnassignCard;
 import dev.playground.board.core.application.service.UncheckChecklistItem;
 import dev.playground.board.core.application.service.UnlockColumn;
 import dev.playground.board.core.application.service.ViewBoard;
@@ -80,6 +82,7 @@ import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Comments;
 import dev.playground.board.core.domain.port.out.Grants;
+import dev.playground.board.core.domain.port.out.People;
 import dev.playground.board.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -360,6 +363,20 @@ public class UseCases {
   ClearCardDue clearCardDue(Grants grants, Boards boards, Cards cards,
       Clock clock) {
     return new ClearCardDue(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AssignCard assignCard(Grants grants, People people, Boards boards,
+      Cards cards, Clock clock) {
+    return new AssignCard(grants, people, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  UnassignCard unassignCard(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new UnassignCard(grants, boards, cards, clock);
   }
 
   @Produces

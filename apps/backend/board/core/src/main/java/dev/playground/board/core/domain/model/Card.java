@@ -6,6 +6,7 @@ import dev.playground.board.core.domain.model.CardFact.AttachmentRemoved;
 import dev.playground.board.core.domain.model.CardFact.BlockerAdded;
 import dev.playground.board.core.domain.model.CardFact.BlockerRemoved;
 import dev.playground.board.core.domain.model.CardFact.CardArchived;
+import dev.playground.board.core.domain.model.CardFact.CardAssigned;
 import dev.playground.board.core.domain.model.CardFact.CardChecklistChanged;
 import dev.playground.board.core.domain.model.CardFact.CardCopied;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
@@ -23,6 +24,7 @@ import dev.playground.board.core.domain.model.CardFact.CardRestored;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
 import dev.playground.board.core.domain.model.CardFact.CardTypeChanged;
 import dev.playground.board.core.domain.model.CardFact.CardTypeCleared;
+import dev.playground.board.core.domain.model.CardFact.CardUnassigned;
 import dev.playground.board.core.domain.model.CardFact.ChecklistItemConverted;
 import dev.playground.board.core.domain.model.CardFact.LabelRef;
 import dev.playground.board.core.domain.model.CardFact.RelationAdded;
@@ -46,7 +48,10 @@ import java.util.Optional;
  * o catálogo perdeu continua aqui até a próxima mudança das etiquetas do
  * cartão, e a leitura não a mostra ({@link #labelsIn(BoardLabels)}).
  * {@code attachments} conta os anexos, que ficam fora do cartão: entrar ou
- * sair um anexo muda o cartão, e por isso a revisão dele. {@code parent} é o
+ * sair um anexo muda o cartão, e por isso a revisão dele. {@code assignee} é
+ * o responsável, pelo ID interno da pessoa, que participava do workspace
+ * quando foi escolhida; quem sai do workspace continua aqui até alguém tirar
+ * ou trocar o responsável, porque o cartão não sabe da saída. {@code parent} é o
  * pai, do mesmo quadro; {@code blockers} são os cartões do mesmo quadro que o
  * bloqueiam, na ordem em que entraram; {@code relations} são os cartões de
  * outros quadros do workspace relacionados a ele, na ordem em que entraram, e
@@ -355,6 +360,36 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     return Change.of(
         withDue(Optional.of(new CardDue(due.get().date(), false))),
         new CardDueReopened(by.occurrence(id.value())));
+  }
+
+  /**
+   * Põe como responsável o membro do workspace que o {@code access} confirmou
+   * na hora do comando; o mesmo responsável não muda nada.
+   */
+  public Change<Card> assignTo(WorkspaceMember member, Authorship by) {
+    if (!member.workspace().equals(by.workspace())) {
+      throw new IllegalArgumentException(
+          "o responsável participa de outro workspace: "
+              + member.person().value());
+    }
+    if (assignee.equals(Optional.of(member.person()))) {
+      return Change.none(this);
+    }
+    return Change.of(withAssignee(Optional.of(member.person())),
+        new CardAssigned(by.occurrence(id.value()), member.person().value(),
+            member.name()));
+  }
+
+  /**
+   * Tira o responsável, também o que já saiu do workspace; sem ele, nada
+   * muda.
+   */
+  public Change<Card> unassign(Authorship by) {
+    if (assignee.isEmpty()) {
+      return Change.none(this);
+    }
+    return Change.of(withAssignee(Optional.empty()),
+        new CardUnassigned(by.occurrence(id.value()), assignee.get().value()));
   }
 
   /** Acrescenta o item, ainda não feito, no fim do checklist. */
@@ -785,6 +820,12 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
         relations,
         children, attachments, archival,
         revision);
+  }
+
+  private Card withAssignee(Optional<PersonId> changed) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, labels, due, checklist, changed, parent, blockers,
+        relations, children, attachments, archival, revision);
   }
 
   private Change<Card> withChecklist(Checklist changed, Authorship by) {

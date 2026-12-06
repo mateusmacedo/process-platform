@@ -7,6 +7,7 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ChecklistItem;
 import dev.playground.board.core.domain.model.LabelId;
+import dev.playground.board.core.domain.model.PersonId;
 import java.util.List;
 import java.util.Map;
 
@@ -17,7 +18,9 @@ import java.util.Map;
  * dos campos do tipo, pelo nome, e o campo sem valor fica fora.
  * {@code labelIds} são as etiquetas do catálogo do quadro, na ordem em que
  * entraram no cartão; sem prazo, {@code dueDate} é {@code null} e
- * {@code dueDone}, {@code false}. {@code attachmentCount} conta os anexos,
+ * {@code dueDone}, {@code false}. Sem responsável, {@code assigneeId} é
+ * {@code null}; com ele, é o ID interno da pessoa, que pode já ter saído do
+ * workspace. {@code attachmentCount} conta os anexos,
  * listados em {@code .../attachments}. Sem pai, {@code parentId} é
  * {@code null}; {@code blockedBy} são os cartões que bloqueiam este, na ordem
  * em que entraram; {@code relatedCardIds} são os cartões de outros quadros
@@ -32,7 +35,8 @@ public record CardResponse(String id, String boardId, String columnId,
     long number, String code, String title, String description,
     String typeId, Map<String, Object> fields, List<String> labelIds,
     String dueDate, boolean dueDone, List<ChecklistItemResponse> checklist,
-    int attachmentCount, String parentId, List<String> blockedBy,
+    String assigneeId, int attachmentCount, String parentId,
+    List<String> blockedBy,
     List<String> relatedCardIds, ChildrenResponse children,
     ArchivedResponse archived, long revision) {
 
@@ -75,7 +79,8 @@ public record CardResponse(String id, String boardId, String columnId,
         card.due().filter(due -> due.done()).isPresent(),
         card.checklist().items().stream().map(ChecklistItemResponse::of)
             .toList(),
-        card.attachments(), card.parent().map(CardId::value).orElse(null),
+        card.assignee().map(PersonId::value).orElse(null), card.attachments(),
+        card.parent().map(CardId::value).orElse(null),
         card.blockers().stream().map(CardId::value).toList(),
         card.relations().stream().map(CardId::value).toList(),
         new ChildrenResponse(card.children().total(), view.doneChildren()),

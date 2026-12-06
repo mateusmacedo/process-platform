@@ -1,0 +1,93 @@
+package dev.playground.board.adapters.out.rest;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import dev.playground.board.core.domain.model.PersonId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.model.WorkspaceMember;
+import io.smallrye.mutiny.Uni;
+import jakarta.ws.rs.WebApplicationException;
+import java.time.Duration;
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class AccessPeopleTest {
+
+  private static final WorkspaceId LEGAL = new WorkspaceId("w-legal");
+  private static final PersonId BRUNO = new PersonId("p-bruno");
+  private static final Duration PATIENCE = Duration.ofSeconds(5);
+
+  private final AccessClient access = mock(AccessClient.class);
+  private final JsonWebToken token = mock(JsonWebToken.class);
+  private final AccessPeople people = new AccessPeople(access, token);
+
+  @BeforeEach
+  void signIn() {
+    when(token.getRawToken()).thenReturn("token-ana");
+  }
+
+  private void answer(Uni<AccessClient.Member> response) {
+    when(access.member(anyString(), anyString(), anyString()))
+        .thenReturn(response);
+  }
+
+  private static WorkspaceMember await(Uni<WorkspaceMember> pending) {
+    return pending.await().atMost(PATIENCE);
+  }
+
+  @Test
+  void answersTheMemberWithTheNameTheAccessKnows() {
+    answer(Uni.createFrom()
+        .item(new AccessClient.Member("p-bruno", "Bruno Lima")));
+
+    WorkspaceMember found = await(people.member(LEGAL, BRUNO));
+
+    assertEquals(new WorkspaceMember(LEGAL, BRUNO, "Bruno Lima"), found);
+  }
+
+  @Test
+  void asksWithTheBearerOfThePersonWhoCalled() {
+    answer(Uni.createFrom().item(new AccessClient.Member("p-bruno", "")));
+
+    await(people.member(LEGAL, BRUNO));
+
+    verify(access).member("Bearer token-ana", "w-legal", "p-bruno");
+  }
+
+  @Test
+  void answersNoMemberWhenTheAccessDoesNotFindThePerson() {
+    answer(Uni.createFrom().failure(new WebApplicationException(404)));
+
+    assertNull(await(people.member(LEGAL, BRUNO)));
+  }
+
+  @Test
+  void turnsAnyOtherFailureIntoAnInternalFailure() {
+    WebApplicationException unauthorized = new WebApplicationException(401);
+    answer(Uni.createFrom().failure(unauthorized));
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> await(people.member(LEGAL, BRUNO)));
+
+    assertSame(unauthorized, failure.getCause());
+  }
+
+  @Test
+  void turnsAFailureWithoutResponseIntoAnInternalFailure() {
+    IllegalArgumentException broken = new IllegalArgumentException("rede");
+    answer(Uni.createFrom().failure(broken));
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> await(people.member(LEGAL, BRUNO)));
+
+    assertSame(broken, failure.getCause());
+  }
+}

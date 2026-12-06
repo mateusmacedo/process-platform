@@ -1,0 +1,26 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/**
+ * Tira o responsável do cartão sem consultar o {@code access}: vale também
+ * para a pessoa que já saiu do workspace.
+ */
+public final class UnassignCard {
+
+  private final CardPolicy policy;
+
+  public UnassignCard(Grants grants, Boards boards, Cards cards, Clock clock) {
+    this.policy = new CardPolicy(grants, boards, cards, clock);
+  }
+
+  public Uni<CardView> execute(CardTarget target) {
+    Objects.requireNonNull(target, "target");
+    return policy.apply(target, (card, board, by) -> card.unassign(by));
+  }
+}
