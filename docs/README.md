@@ -13,6 +13,7 @@ Ponto de partida da documentação do monorepo. Tudo aqui é em PT-BR; o código
 | Criar uma página no painel                                  | [Guia: nova página no backoffice](./guides/backoffice-nova-pagina.md) |
 | Ligar o painel à API, subir o mock e semear o e2e           | [Guia: API do backoffice e o mock](./guides/backoffice-api.md)        |
 | Criar um serviço serverless                                 | [Guia: serviço serverless](./guides/servico-serverless.md)            |
+| Descrever uma mensagem entre serviços (evento ou comando)   | [`packages/contracts`](../packages/contracts/README.md)               |
 | Rodar, cachear e depurar tarefas                            | [Guia: tarefas do Nx](./guides/nx-tarefas.md)                         |
 | Entender a esteira, os limites de recurso e como ajustá-los | [Guia: desempenho e recursos](./guides/desempenho-e-recursos.md)      |
 | Saber em que ordem a infraestrutura é criada e promovida    | [Guia: ordem de implantação](./guides/ordem-de-implantacao.md)        |
