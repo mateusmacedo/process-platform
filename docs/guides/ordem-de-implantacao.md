@@ -50,6 +50,8 @@ Regras que valem sempre:
 pnpm nx up infra-local                     # sobe o Floci e roda o bootstrap (bucket, fila, SSM)
 pnpm nx run infra-local:local:provision    # L1, L2, L4 em container (hoje sem serviço) e smoke (L6)
 pnpm nx deploy access                      # L4: Lambda no Floci, configuration floci
+pnpm nx deploy board                       # consulta o access: depois dele
+pnpm nx deploy board-consumer              # lê o stream da tabela do board (L2)
 pnpm nx deploy backoffice-bff
 ```
 
