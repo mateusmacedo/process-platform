@@ -546,6 +546,96 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada), com um perfil de teste de prazos longos para o DynamoDB (`FlociLongTransactionsProfile`, 30 s por tentativa e 60 s no total).
 - **Por quê**: a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`, e o teto precisava de medida. Na primeira rodada, as duas transações grandes estouraram o prazo de 2 s por tentativa do serviço e responderam `500`: a tabela `playground-local-board` do Floci passou a custar cerca de 155 ms por ação de transação (medido com o AWS CLI: 10 ações em cerca de 1,7 s e 100 em cerca de 15,8 s, descontada a partida do CLI), enquanto uma tabela nova com o mesmo desenho (duas GSIs e stream) grava 100 ações em menos de 150 ms; a disputa do `FlociConcurrencyTest` subiu do p50 de 160 a 430 ms (ADR 0037) para 2.642 ms na mesma rodada. É o estado da tabela local, persistida há dias, e não o tamanho da transação; o perfil novo fica só nesse teste, que confere o contrato da transação, e os prazos do serviço não mudaram.
 
+### 01.18b: Nome e pasta do consumidor do stream
+
+- **Opções**: 1) `board-consumer` em `apps/backend/board/consumer`, pacote `dev.playground.board.consumer`: ganha o lugar dentro da pasta do serviço, como o `core/` (o `AGENTS.md` e o README do `board` passam a valer para ele), e o nome pelo papel, que cabe também o publicador da outbox e um gatilho de fila depois; perde a convenção "serviço novo em `apps/backend/<nome>`", que vale para serviço, e não para outra aplicação do mesmo serviço. 2) `board-stream` em `apps/backend/board-stream`: ganha o padrão do gerador; perde a ligação visível com o `board` e o nome serve só ao stream. 3) `board-reactions`: nomeia só as políticas, e o publicador do ADR 0032 também vai morar ali.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0008 diz que o handler de lote "fica numa aplicação separada do serviço (gatilhos de SQS e DynamoDB Streams)... sobre o mesmo `-core`", e o ADR 0037 diz que o publicador entra nela; a rule `services-java` põe os projetos do serviço na pasta dele (`core/`) e proíbe repetir segmento no pacote (`dev.playground.board.consumer` não repete).
+
+### 01.18b: Como o consumidor usa os adaptadores do DynamoDB
+
+- **Opções**: 1) extrair os adaptadores da tabela para a lib `board-persistence` em `packages/`, pelo gerador `lib-java`, com o pacote `dev.playground.board.persistence`, a tag `scope:board`, um `META-INF/beans.xml` para o Quarkus indexar os beans e o nome da tabela num record (`TableName`) que cada raiz de composição produz; o adaptador do S3 fica na API: ganha uma implementação só da tabela para as duas aplicações, com os testes de unidade junto; perde 29 classes e 10 testes movidos e a lib mais visível que o necessário (o `packages/` serve a vários serviços). 2) lib dentro da pasta do serviço (`apps/backend/board/persistence`): ganha a posse visível; perde o gerador, que só cria em `packages/`, e o `AGENTS.md` da raiz pede projeto novo por gerador. 3) o consumidor compilar as fontes da API por `srcDir`: sem mover nada; perde a fronteira entre projetos, e a cobertura do consumidor passaria a contar o código da API. 4) adaptadores próprios no consumidor: duplica o `DynamoCards` e o `CommandRecords`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a rule `file-organization` (item 3) e a `skill-evolutionary-architecture` mandam o código que dois projetos usam para uma lib em `packages/`; o `AGENTS.md` da raiz pede o gerador; a tag `scope:board` e o README da lib registram que só o `board` a usa (ADR 0030, tabela por serviço). O `TableName` evita um segundo mapeamento de configuração com o prefixo `board`, que faria o consumidor exigir o bucket dos anexos. Os construtores dos beans viraram públicos, porque agora são de outro módulo.
+
+### 01.18b: Onde mora o caso de uso da política
+
+- **Opções**: 1) no `board-core`: a regra `ParentFollowsChildren` no `domain/model` e o caso de uso `FollowDoneChildren` (com `execute`, devolvendo `Reaction`) no `application/service`, com o movimento extraído do `MoveCard` para o auxiliar `CardMoving`, que os dois usam: ganha o mesmo caminho de barreiras, limites, contagem do pai e gravação; perde uma refatoração do `MoveCard` (o comportamento e os testes dele não mudaram). 2) a política no consumidor: põe regra de negócio no entrypoint, contra a rule `services-java`. 3) o consumidor chamar o `MoveCard`: ele consulta o `access` com a pessoa do pedido, que a política não tem, e moveria para o fim de novo o pai que já está na conclusão.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a rule `services-java` pede um caso de uso por classe, com `execute`, e a regra no `domain/model`; o ADR 0037 pede o comando da política "pelas mesmas barreiras e limites". A regra confere, em cada tentativa, que o pai precisa ir (não está na conclusão, não está arquivado, tem pelo menos um filho e todos os filhos na conclusão), e só então move.
+
+### 01.18b: Quais fatos acionam a política e onde isso é decidido
+
+- **Opções**: 1) `card.moved.v1` com `fromColumnId` diferente de `toColumnId` e `card.archived.v1` com `with` nulo (o cartão escolhido), escolhidos no adaptador de entrada (`OutboxFacts`), que traduz o fato no comando: ganha uma leitura só para os fatos que podem mudar a contagem de um pai vivo; perde o descendente arquivado junto, cujo pai foi arquivado na mesma transação (a política não teria o que fazer). 2) todo fato de cartão: o caso de uso leria o filho e o pai a cada edição de título. 3) só `card.moved.v1`: perde o arquivamento do último filho pendente, que o registro do 01.18 pediu.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o registro do 01.18 (parte 2) pede tratar o `card.archived.v1`; o painel só reage ao filho que entra na conclusão (`followDoneChildren` em `reactions.ts`), e o movimento dentro da mesma coluna não muda a contagem. A regra continua no núcleo: o adaptador só escolhe o fato, como o recurso REST escolhe a rota.
+
+### 01.18b: Idempotência do comando da política
+
+- **Opções**: 1) o `eventId` do fato como `Idempotency-Key` e como `causationId`, o autor `system` e o hash `parent-follows-children#<pai>`: ganha a repetição sem efeito pelo estado (o pai já está na conclusão) e, na entrega dupla simultânea ou depois de uma pessoa tirar o pai da conclusão, pelo recibo `WS#<ws>#IDEMPOTENCY#system#<eventId>`; perde a chave própria por política (uma segunda política que reagir ao mesmo fato vai esbarrar no recibo). 2) a chave `<eventId>#<política>`: separaria as políticas, mas o `CommandRecords` grava a chave como causa, e a causa deixaria de ser o `eventId`, contra o passo e o ADR 0037. 3) registro próprio de eventos processados: outra gravação na transação, sem ganho com o recibo que já existe.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0032 pede consumo sem efeito duplicado na mesma transação do efeito, e o recibo do `CommandRecords` já faz isso; o passo pede o `eventId` como chave e causa. O risco da segunda política ficou nas consequências do ADR 0037.
+
+### 01.18b: Recusa de barreira ou limite e falha transitória
+
+- **Opções**: 1) a recusa (`card_blocked`, `column_wip_limit`, `column_locked`, `not_found`, `invalid_input`, `idempotency_key_reused`) vira `Reaction` recusada, com um log, e o registro conta como processado; `conflict` depois das 3 tentativas e a falha do DynamoDB sobem e devolvem o registro em `batchItemFailures`: ganha o comportamento do painel (o `moveToDone` deixa o cartão onde está quando a coluna está travada) sem prender o shard; perde a reação que só daria certo depois (o bloqueador concluído não leva o pai). 2) toda falha devolve o registro: a barreira prenderia o shard até esgotar as tentativas e mandaria o lote para a fila de falhas.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a rule `services-errors` pede devolver só o que falhou e não engolir a falha; tentar de novo não muda uma recusa de regra. O fato malformado também é registrado e descartado, porque entregá-lo de novo não o conserta.
+
+### 01.18b: Posição inicial do stream
+
+- **Opções**: 1) `LATEST`: ganha o primeiro deploy sem reprocessar as últimas 24 h; perde os fatos gravados antes do gatilho existir (o mapeamento persiste entre deploys, e a lacuna só volta com `remove`). 2) `TRIM_HORIZON`: ganha os fatos das últimas 24 h; perde a previsibilidade, porque moveria pais por fatos antigos, depois que pessoas já mexeram neles.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a política é uma conveniência do quadro, e não um invariante; o retrato do estado atual é o que vale (a regra relê o pai). No Floci, o stream da tabela antiga guardava os últimos 1.000 registros, de até três dias.
+
+### 01.18b: Lote, tentativas, divisão do lote e destino de falha
+
+- **Opções**: 1) lotes de 100, `maximumRetryAttempts: 5`, `bisectBatchOnFunctionError: true`, `ReportBatchItemFailures`, o handler parando no primeiro registro que falha, e a fila SQS de falhas `board-consumer-<stage>-failed-batches` (14 dias, SSE) declarada no `serverless.yml`; função de 60 s e até 20 s por registro: ganha o shard que não trava por um registro venenoso e o registro do lote que esgotou as tentativas; perde a fila de falhas no `remove`. 2) tentativas infinitas (o padrão): um registro venenoso prende o shard por 24 h. 3) a fila de falhas no Terraform: ela não guarda dado (só a posição do lote), e os fatos ficam na outbox por 7 dias.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0004 (regra 5) põe "gatilhos, DLQ e destino de falha da própria função" com o Serverless; na AWS, o stream volta a entregar a partir do menor `itemIdentifier` que falhou, então processar depois dele é trabalho perdido. Arquivar, restaurar e copiar gravam até 40 fatos numa transação, e o lote de 100 os recebe juntos; quase todos os registros (recibo, histórico, agregados) passam sem leitura.
+
+### 01.18b: IAM mínima do consumidor
+
+- **Opções**: 1) `DescribeStream`, `GetRecords`, `GetShardIterator` e `ListStreams` no ARN do stream; `GetItem`, `Query`, `PutItem` e `ConditionCheckItem` na tabela e nos índices; `sqs:SendMessage` na fila de falhas: ganha só o que o movimento lê e grava (a transação pede a permissão de cada ação: `Put` para cartão, colunas, pai, vizinhos, recibo, outbox e histórico, e `ConditionCheck` para os bloqueadores); perde nada. 2) as ações da role da API (com `UpdateItem` e `DeleteItem`): mais do que o movimento usa.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a rule `security` pede privilégio mínimo, com os ARNs do SSM. Achado de passagem: a role da API não tem `ConditionCheckItem`, que a barreira dos bloqueadores usa no movimento; o Floci não confere IAM, e na AWS o movimento com bloqueador falharia. Fica como pendência, fora deste passo.
+
+### 01.18b: Como o handler lê o evento do stream
+
+- **Opções**: 1) `RequestStreamHandler` com a árvore do Jackson (`ChangeRecord` com a imagem nova no formato do DynamoDB) e a resposta `{"batchItemFailures":[...]}` escrita à mão: ganha independência do mapeamento das classes de evento do `aws-lambda-java-events` pelo Jackson do Quarkus (os atributos `S`, `N` e `M` do modelo); perde o tipo pronto `DynamodbEvent`. 2) `RequestHandler<DynamodbEvent, StreamsEventResponse>`: ganha os tipos prontos; perde a garantia de que o Jackson do Quarkus preenche a imagem, sem medida no Floci.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o formato do evento do stream é estável e pequeno, e o teste do handler o fixa; no Floci, o consumidor implantado recebeu e tratou os lotes (log `Stream batch handled` e a política aplicada).
+
+### 01.18b: Como o gerador ganha o tipo
+
+- **Opções**: 1) `--type=dynamodb-stream` no `service-java`, com `--service=<serviço>` obrigatório (o `<serviço>-core` precisa existir e o nome começa por `<serviço>-`), `--streamParam` (padrão `<serviço>/table`), pasta padrão `apps/backend/<serviço>/<resto do nome>`, pacote por palavras (como o `lib-java`), timeout padrão de 60 s, templates por tipo em `files/<tipo>` e Gradle só da aplicação: ganha o modelo do consumidor com a estrutura de pacotes da rule desde o início; perde a simetria com o `service-go`, cujo `sqs` cria serviço novo. 2) `--type=stream`: ambíguo com o Kinesis. 3) um gerador separado: mais um gerador para manter, com as mesmas peças do `service-java`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0008 já previa "o tipo do gerador `service-java` que cria essa aplicação nasce com o primeiro consumidor"; o nome segue o do evento do Serverless (`stream` com `type: dynamodb`). A lista de tipos passou a ser por linguagem (`JAVA_SERVICE_TYPES`), e os testes do gerador cobrem o tipo novo (7 casos, mais o das invocações do Gradle), com `--dry-run` antes da geração.
+
+### 01.18b: A pasta `adapters/in/stream`
+
+- **Opções**: 1) `adapters/in/stream/` para o handler e a tradução do registro, ao lado do `adapters/in/rest/` da lista da rule `services-java`, e `config/` para a raiz de composição: ganha o mesmo nome de camada da arquitetura hexagonal para a outra entrada; perde nada. 2) as classes na raiz do pacote, como o template `http`: fora da estrutura da rule.
+- **Escolhida**: 1 (recomendada), registrada na lista de pacotes da rule `services-java`.
+- **Por quê**: a rule proíbe pasta fora da lista sem decisão; a skill `skill-architecture-patterns` trata o entrypoint por runtime como adaptador de entrada.
+
+### 01.18b: Driver de container do consumidor do stream
+
+- **Opções**: 1) só o driver de lote da Lambda agora, com o caso de uso no núcleo e a decisão registrada no `apps/backend/AGENTS.md` e no ADR 0008: o driver de container lê os shards pela API do DynamoDB Streams quando o serviço sair da Lambda; ganha o que o passo pede sem código sem uso; perde a prova dos dois drivers. 2) o worker de container já: um leitor de shards com checkpoint próprio (o que a Lambda faz pelo mapeamento), sem consumidor que precise dele.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o contrato do `apps/backend/AGENTS.md` fala em dois drivers para fila; no stream, o checkpoint é do serviço gerenciado, e o ADR 0008 adia o container até o gatilho dele. Quando o barramento existir, as políticas podem passar a consumir uma fila, que tem o driver de long-polling conhecido.
+
+### 01.18b: Estado da tabela `playground-local-board` no Floci
+
+- **Opções**: 1) medir a causa e recriar só a tabela pelo Terraform do `infra-local-data` (`apply -replace=module.board_table.aws_dynamodb_table.this`), depois de conferir que só havia itens `w-floci-*`: ganha a tabela rápida para os testes e o contrato SSM atualizado pelo próprio Terraform; perde os 53 itens de teste. 2) manter a tabela: os testes do consumidor e o `flociTest` do `board` seguiriam com cerca de 160 ms por gravação.
+- **Escolhida**: 1 (recomendada, autorizada pelo mantenedor para este caso).
+- **Por quê**: medida antes (boto3, sem a partida do CLI): leitura em 2 ms, `PutItem` e `DeleteItem` em cerca de 160 ms, transação de 1 ação em 154 ms, de 10 em 1.609 ms e de 100 em 16.757 ms; o stream tinha um shard, guardava os últimos 1.000 registros e já tinha passado de 20.700 números de sequência. Depois de recriar: transação de 1 ação em 4 ms, de 10 em 21 ms e de 100 em 229 ms, `PutItem` em 6 ms. A exclusão da tabela antiga levou 31 min 18 s no Floci (CPU em 100% depois do backup de sistema). Depois dos testes deste passo, com cerca de 4.270 registros no stream novo, o `PutItem` já estava em 34 ms: no Floci 2.6.0, o custo de cada gravação cresce com o número de registros já escritos no stream da tabela (cerca de 8 µs por registro, nas duas medidas), e a lentidão volta com o uso.
+
+### 01.18b: Teste de integração no Floci
+
+- **Opções**: 1) o `flociTest` do `board-consumer`: um JUnit com a tag `floci`, sem `@QuarkusTest`, que grava pelos comandos do núcleo e pelos adaptadores de verdade na tabela do Floci, lê os registros do stream pelo SDK e os entrega ao handler montado como na aplicação; e o mesmo teste com `-Pdeployed=true`, com o consumidor implantado (`pnpm nx deploy board-consumer`), em que quem move o pai é a Lambda, pelo mapeamento do stream: ganha o caminho de ponta a ponta no Floci e a repetição do mesmo registro sob controle do teste; perde o deploy como passo à parte. 2) só o deploy, conferido por log: a repetição do registro não ficaria sob controle. 3) só o teste em processo: perderia a entrega do Floci à Lambda.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o Floci 2.6.0 entrega o stream à Lambda (sonda do `infra-local` e ADR 0032), e o mapeamento implantado ficou com `LATEST`, lote de 100, 5 tentativas, divisão do lote, `ReportBatchItemFailures` e a fila de falhas. O teste mostra o pai movido depois do último filho, um único fato causado pelo `eventId` mesmo com o registro repetido duas vezes (inclusive depois de uma pessoa tirar o pai da conclusão) e o pai parado enquanto há filho pendente; a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`, fora do CI.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
