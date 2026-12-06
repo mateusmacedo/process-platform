@@ -468,6 +468,84 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: a transação mudou (o pai e os bloqueadores entram nela), e a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`.
 
+### 01.18: Como o cartão arquivado é guardado
+
+- **Opções**: 1) o mesmo item `CARD`, com `archivedAt` e `archivedWith` (a raiz do arquivamento), fora do índice da coluna: a raiz entra no arquivo do quadro, no mesmo `gsi1` (`WS#<ws>#BOARD#<boardId>#ARCHIVE`, `<arquivadoEm>#<id>`), e os descendentes ficam fora do índice: ganha o desenho que a tabela do README já tinha ("Cartão arquivado"), nenhuma mudança no Terraform, a lista das colunas sem filtro (o índice já não tem o arquivado) e o cartão que guarda a coluna e a posição de onde saiu; perde que o descendente arquivado só é achado pela raiz. 2) mover o item para uma partição de arquivo: perde a chave estável do cartão (comentários, anexos e histórico ficam na partição dele) e pede duas ações por cartão. 3) uma marca `archived` e o filtro na leitura da coluna: perde porque a página da coluna leria e descartaria arquivados, contra "selecione só o que usa" (rule `performance`).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o README do `board` (Dados) já tinha a linha "Cartão arquivado" no `gsi1`, e o painel guarda o arquivamento por raiz, com os cartões que saíram junto (`archive.ts`, `ArchivedCard` com a coluna de origem). O `cardCount` do quadro continua contando o arquivado (a exclusão do quadro já dizia "contando os arquivados").
+
+### 01.18: O índice dos filhos (`CHILD#`)
+
+- **Opções**: 1) o item `CHILD#<id>` na partição do pai, gravado na mesma transação que liga o filho (criação sob o pai, conversão do checklist, troca do pai e cópia) e apagado na que o solta (troca do pai e restauração com o pai arquivado), lido com `Query` forte: ganha a leitura exata logo depois da escrita, uma ação a mais nas transações que ligam (duas na troca do pai) e nenhuma mudança no Terraform; perde que os filhos criados antes deste passo não estão no índice (só no Floci, sem deploy fora dele). 2) um índice secundário pelo `parentId`: perde a consistência (o índice se atualiza depois da escrita, e um filho recém-criado ficaria fora do arquivamento, vivo sob um pai arquivado) e pede o Terraform (L2). 3) ler as colunas do quadro e filtrar pelo pai: perde porque custa a leitura do quadro inteiro a cada comando de árvore.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o README do `board` (Dados) fixa que nenhuma recusa lê índice e que todas leem itens pela chave, com leitura forte, e o arquivamento que deixasse um filho de fora quebraria a hierarquia do mesmo jeito; o desenho da tabela já tinha o `CHILD#`; a porta `Cards.reparent` passou a receber o pai de antes, que o adaptador precisava para apagar o item. O pior movimento continua em 49 ações (o movimento não liga filho).
+
+### 01.18: Como os descendentes são lidos
+
+- **Opções**: 1) nível por nível: o índice dos filhos de cada cartão do nível e a leitura forte de cada filho, até 4 em paralelo (`CardGraph.existing`), com a contagem de filhos de cada cartão dizendo antes quantos vêm e o cartão sem filhos contados sem índice a ler: ganha a recusa do teto antes de ler a árvore grande, nenhuma consulta para as folhas e o filho que o índice ainda lista sob outro pai descartado; perde uma consulta por cartão com filhos. 2) `BatchGetItem` por nível: perde porque a porta lê cartão por cartão e o lote pede tratar os itens não processados, sem ganho medido para árvores de até 20 cartões.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a contagem por coluna (`ChildCounts`) é exata no cartão das colunas (filhos nas colunas) e no arquivado (os que saíram com ele, porque o arquivamento não a muda); o limite de 4 leituras em paralelo é o mesmo do `CardGraph` e do `access`.
+
+### 01.18: Teto de cartões por transação
+
+- **Opções**: 1) teto fixo no domínio (`CardTree.Reach`): arquivar e restaurar levam até 20 cartões, e copiar, até 10, contando com o cartão escolhido, e o que passa responde `409 conflict` antes de ler a árvore inteira: ganha uma regra que a pessoa entende ("arquive antes uma parte dos descendentes"), testável no núcleo e com folga nas 100 ações; perde árvores maiores numa só operação. 2) contar as ações no adaptador e recusar quando passar de 100: ganha o máximo possível em cada caso; perde porque o limite visto pela pessoa mudaria com as colunas, os tipos e o pai de cada árvore, e o núcleo não saberia dizê-lo. 3) dividir a árvore em várias transações: perde a atomicidade (metade da árvore arquivada numa falha) e a ocupação garantida na hora.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: limite de 100 ações por `TransactWriteItems` (ADR 0037). Pior caso calculado: arquivar N cartões = N cartões + até N colunas + o pai + o recibo + 2 por fato (outbox e histórico) = 4N + 2, 82 com 20; restaurar = 4N + 5 (o fato e o índice do pai solto), 85 com 20; copiar = N cópias + N itens do índice + o quadro + até N colunas + o pai + até N tipos + o recibo + 2 fatos por cópia = 8N + 3, 83 com 10. Medido no Floci 2.6.0 (`FlociCardTreeTest`): 63 ações ao arquivar e 63 ao restaurar a árvore de 20 cartões em duas colunas, e 65 ao copiar a de 10 com o pai, todas aceitas; o 21º cartão recusa com `409 conflict`. O teto do painel não existia (`archive.ts`, `card-tree-copy.ts`), e os números ficam no `Reach`, que pode subir sem mudar o contrato enquanto o pior caso couber.
+
+### 01.18: Bloqueador arquivado na barreira `doneWaitsBlockers`
+
+- **Opções**: 1) o bloqueador arquivado não segura o cartão, e a relação continua guardada no cartão bloqueado (volta a valer se o bloqueador for restaurado): ganha a regra do painel na barreira (`done-guard.ts` só conta os cartões das colunas) sem gravar outros cartões no arquivamento; perde a poda do painel (`pruneBlockers` tira o bloqueador arquivado e não o devolve na restauração). 2) podar no arquivamento: perde porque pede um índice de quem cada cartão bloqueia e grava cada bloqueado na transação do arquivamento, com um fato por cartão, contra o teto de ações. 3) o arquivado continua segurando: perde a regra do painel e prende o cartão a um bloqueador que ninguém vê.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a barreira continua exata: o bloqueador arquivado entra no `ConditionCheck` do movimento, e restaurá-lo entre a leitura e a escrita cancela a transação, que lê de novo e recusa. O filho arquivado já saía da contagem do pai, como no painel (`childrenRefusal` só conta as colunas). A divergência da poda fica registrada no README do `board`.
+
+### 01.18: O que o cartão arquivado aceita
+
+- **Opções**: 1) nada muda o cartão arquivado: os comandos dele (edição, movimento, tipo, etiquetas, prazo, checklist, conversão, pai, bloqueadores e anexos) e arquivar de novo respondem `409 conflict`; ele não pode ser pai, bloqueador nem cartão de referência do movimento (`400`); a leitura, os anexos e os comentários continuam: ganha o arquivo como o painel o trata (o cartão sai das colunas e volta igual) num ponto só por caso de uso (`CardLookup.requireLive`) e nas regras do `Card`; perde a edição de um cartão arquivado. 2) aceitar as edições de texto: perde porque o arquivado sairia diferente do que foi arquivado, e o painel não o edita.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `parentCandidates` (`hierarchy.ts`) e os bloqueadores do painel (`dependencies.ts`) só aceitam cartões das colunas; o comentário é agregado próprio (ADR 0037) e não muda o cartão. A recusa é `409 conflict`, como o teto de bloqueadores, sem código novo, porque a tela não oferece a ação no arquivado.
+
+### 01.18: Restauração: onde o cartão volta, o pai e as etiquetas
+
+- **Opções**: 1) só a raiz é restaurada, com os que saíram com ela; cada um volta ao fim da coluna de onde saiu, ou da primeira, se ela sumiu; a coluna travada e a de limite rígido cheia recusam, como na criação; o pai nas colunas volta a contar a raiz; o pai arquivado (ou sumido) solta a raiz, com `card.parent-changed.v1`, e o item do índice sai dele; as etiquetas que o catálogo perdeu saem do cartão: ganha a regra de `restoreArchived` com as recusas do backend; perde o descendente restaurado sozinho. 2) restaurar qualquer cartão arquivado: perde a hierarquia que o painel mantém ("todos saem das colunas e voltam juntos").
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `archive.ts` (`restoreArchived`) e `archive.spec.ts` ("restaura na primeira coluna, solta o pai e as etiquetas que sumiram"); o filho que volta a outra coluna muda de coluna na contagem do pai restaurado junto. O descendente pede a restauração da raiz (`409 conflict`, com a mensagem). A coluna de limite flexível aceita sem `card.wip-limit-exceeded.v1`, como a criação hoje.
+
+### 01.18: Rotas e respostas de arquivar, restaurar e copiar
+
+- **Opções**: 1) `POST {ws}/cards/{id}/archive` e `/restore` respondem `200` com o cartão escolhido (o arquivamento em `archived: {at, rootId}`), e `POST {ws}/cards/{id}/copies` responde `201` com a cópia da raiz, todos com `Idempotency-Key` e `If-Match` opcional, no `CardsResource`, ao lado de `/moves`: ganha a tabela de rotas do ADR 0037 como está e a resposta que o painel já trata; perde nada. 2) uma classe por rota: perde porque o `CardsResource` já reúne as ações do cartão (`/moves`, `/type`) e o `ColumnsResource` tem a mesma quantidade de dependências.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0037 já tinha as rotas ("Mover, arquivar, restaurar e copiar o cartão"); a repetição da chave responde o recibo (o cartão gravado, `201` na cópia).
+
+### 01.18: Lista do arquivo do quadro
+
+- **Opções**: 1) `GET {ws}/boards/{boardId}/archive`, com a permissão de leitura, as raízes do mais recente ao mais antigo, de 20 em 20, com o `cursor` do `gsi1`: ganha a forma de achar o que restaurar, que a tela do arquivo precisa, sem consulta nova no Terraform; perde uma rota que o pedido não citava. 2) sem lista: perde porque a restauração só seria possível a quem já soubesse o id.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a rule `frontend-delivery` pede a operação completa do recurso, e o painel mostra o arquivo do quadro do mais recente ao mais antigo (`archiveCard` põe a entrada nova primeiro); o cursor reaproveita o `CardsCursor`, com a partição do arquivo.
+
+### 01.18: Fatos do arquivamento, da restauração e da cópia
+
+- **Opções**: 1) um fato por cartão: `card.archived.v1` e `card.restored.v1` com a coluna e o cartão que levou ou trouxe junto (`with`, nulo no próprio), e, em cada cópia, `card.created.v1` e `card.copied.v1` (o original e o código dele), mais `card.parent-changed.v1` na raiz solta do pai arquivado: ganha o histórico de cada cartão ("Arquivado.", "Restaurado em X.", "Duplicado de QD-1.") e o `card.created.v1` que o `run` vai consumir para a cópia que nasce numa coluna vinculada; perde dois fatos por cópia. 2) só `card.copied.v1` na cópia: perde o início do processo na cópia, que o painel faz (`startBoundProcesses` trata o cartão novo numa coluna vinculada). 3) um fato só na raiz: perde o histórico dos descendentes.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o catálogo do ADR 0037 já tinha `CardArchived`, `CardRestored` e `CardCopied`; a cópia sob o pai não grava `card.parent-changed.v1`, para caber no teto e porque o histórico do painel só registra "Duplicado de". O painel também inicia o processo do cartão restaurado numa coluna vinculada: o `card.restored.v1` fica interno, e o consumidor do `run` decide quando promovê-lo a evento.
+
+### 01.18: O que a cópia leva e onde ela fica
+
+- **Opções**: 1) a cópia leva título (a raiz com " (cópia)", cortando o fim do título longo para caber nos 200 caracteres), descrição, tipo e valores, as etiquetas que o catálogo ainda tem, prazo, checklist e responsável; não leva bloqueadores, relações, anexos, comentários nem arquivamento; fica logo abaixo do original, entre ele e o seguinte (lido do `gsi1`), ou no fim da coluna quando não há chave livre ou ele é o último, sem redistribuir vizinhos; os números saem do quadro na ordem da árvore: ganha a regra de `card-tree-copy.ts` sem copiar objetos do S3 nem gravar vizinhos; perde os anexos e comentários que o painel copiava. 2) copiar anexos e comentários: perde porque o anexo pede copiar o objeto do S3 fora da transação (ADR 0036) e o comentário é de quem o escreveu, num cartão que ele não comentou.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `card-tree-copy.ts` deixa processo, etapa, bloqueadores e relações só no original e põe cada cópia logo abaixo dele; a redistribuição de até 20 vizinhos do movimento não cabe no teto da cópia. A contagem de cartões do tipo soma as cópias com tipo (pendência do registro dos tipos de cartão), e a coluna travada e a de limite rígido cheia recusam, como na criação.
+
+### 01.18: Contadores no arquivamento e na cópia
+
+- **Opções**: 1) arquivar e restaurar mudam a ocupação das colunas e a contagem de filhos do pai da raiz; o quadro não muda (o `cardCount` conta os arquivados); copiar soma as cópias em `nextNumber` e `cardCount`, numa condição sobre o primeiro número, e conta a cópia da raiz no pai do original: ganha a exclusão do quadro que continua recusando o quadro com arquivados e números que não se repetem; perde nada. 2) tirar o arquivado do `cardCount`: perde a regra de exclusão do quadro, que conta os arquivados.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `Board.delete` já recusava o quadro "com cartões, contando os arquivados"; a contagem do pai é a do 01.18 (contagem por coluna no pai), e os filhos dos descendentes continuam contados neles porque saem e voltam juntos.
+
+### 01.18: Teste contra o Floci da árvore
+
+- **Opções**: 1) arquivo novo com a tag `floci` (`FlociCardTreeTest`): arquivar e restaurar a árvore de 20 cartões, copiar a de 10, o 21º recusado e a restauração que solta o pai arquivado, com o número de ações medido pelo `TransactionMeter` (que passou a guardar o tamanho da maior transação): ganha a prova de que o Floci aceita as transações no teto, das expressões do índice dos filhos e do arquivo no `gsi1`; perde mais um arquivo no `flociTest`. 2) só os testes com o DynamoDB simulado: perde a medida.
+- **Escolhida**: 1 (recomendada), com um perfil de teste de prazos longos para o DynamoDB (`FlociLongTransactionsProfile`, 30 s por tentativa e 60 s no total).
+- **Por quê**: a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`, e o teto precisava de medida. Na primeira rodada, as duas transações grandes estouraram o prazo de 2 s por tentativa do serviço e responderam `500`: a tabela `playground-local-board` do Floci passou a custar cerca de 155 ms por ação de transação (medido com o AWS CLI: 10 ações em cerca de 1,7 s e 100 em cerca de 15,8 s, descontada a partida do CLI), enquanto uma tabela nova com o mesmo desenho (duas GSIs e stream) grava 100 ações em menos de 150 ms; a disputa do `FlociConcurrencyTest` subiu do p50 de 160 a 430 ms (ADR 0037) para 2.642 ms na mesma rodada. É o estado da tabela local, persistida há dias, e não o tamanho da transação; o perfil novo fica só nesse teste, que confere o contrato da transação, e os prazos do serviço não mudaram.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
