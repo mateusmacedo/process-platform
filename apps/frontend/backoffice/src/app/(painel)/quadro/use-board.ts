@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useReloadOnFocus } from '@/shared/hooks/use-reload-on-focus';
 
 import type { BoardCommands } from './board-commands';
-import type { Board } from './model/board';
+import type { BoardReadingsScope } from './board-readings-context';
+import type { ArchiveEntry, Board } from './model/board';
 import { createBoard } from './model/board-state';
 import { serviceBoardCommands } from './service-board-commands';
 import type { BoardCommandStore, SaveStatus } from './store/board-store';
@@ -14,6 +15,8 @@ import {
   READY,
 } from './store/load-phase';
 import type { BoardStorage } from './use-board-storage';
+import type { PagedReading } from './use-read-pages';
+import { useServiceReadings } from './use-service-readings';
 import { useUnsavedWarning } from './use-unsaved-warning';
 
 /** O que a tela do quadro recebe de quem guarda o quadro. */
@@ -26,6 +29,10 @@ export interface BoardState {
   readonly commands: BoardCommands;
   /** Só no quadro do serviço `board`: lê a página seguinte dos cards da coluna, ou de novo a primeira, depois da falha. */
   readonly loadMore?: (laneId: string) => void;
+  /** Só no quadro do serviço `board`: o que a tela lê à parte e quantas vezes cada leitura ficou velha. */
+  readonly readings?: BoardReadingsScope;
+  /** Só no quadro do serviço `board`: o arquivo, lido aos poucos, que também está em `board.archive`. */
+  readonly archivePages?: PagedReading<ArchiveEntry>;
 }
 
 export interface UseBoardParams {
@@ -49,7 +56,8 @@ const noConflict = (): undefined => undefined;
 
 /**
  * O quadro que vive no serviço `board`: lê o quadro e a primeira página de cada coluna ao montar, relê ao voltar para a
- * aba, e cada pedido da tela vira uma intenção, enviada na ordem em que foi feita, sem desfazer.
+ * aba, e cada pedido da tela vira uma intenção, enviada na ordem em que foi feita, sem desfazer. O arquivo do quadro
+ * vem do serviço aos poucos e é relido depois de arquivar ou restaurar.
  */
 export function useBoard(params: UseBoardParams): BoardState {
   const { store, onRefused } = params;
@@ -60,6 +68,7 @@ export function useBoard(params: UseBoardParams): BoardState {
   );
   const [reading, setReading] = useState<Reading>({ store, phase: LOADING });
   const [archiveLaneHidden, setArchiveLaneHidden] = useState(false);
+  const { tracked, readings, archivePages } = useServiceReadings(store);
   const phase = reading.store === store ? reading.phase : LOADING;
   const loaded = phase.kind === 'ready';
   const loading = phase.kind === 'loading';
@@ -92,12 +101,17 @@ export function useBoard(params: UseBoardParams): BoardState {
   });
 
   const read = snapshot.board ?? UNREAD_BOARD;
+  const archive = archivePages.items;
   const board = useMemo<Board>(
-    () => ({ ...read, config: { ...read.config, archiveLaneHidden } }),
-    [read, archiveLaneHidden],
+    () => ({
+      ...read,
+      archive,
+      config: { ...read.config, archiveLaneHidden },
+    }),
+    [read, archive, archiveLaneHidden],
   );
   const commands = serviceBoardCommands({
-    store,
+    store: tracked,
     board,
     refuse: (text) => onRefused?.(text),
     setArchiveLaneHidden,
@@ -122,5 +136,7 @@ export function useBoard(params: UseBoardParams): BoardState {
     loadMore: (laneId) => {
       void store.loadMore(laneId);
     },
+    readings,
+    archivePages,
   };
 }

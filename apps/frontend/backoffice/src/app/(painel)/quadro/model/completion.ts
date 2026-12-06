@@ -1,4 +1,4 @@
-import type { BoardLane } from './board';
+import type { BoardLane, ChildCount } from './board';
 
 /** Quantos filhos do card estão na coluna de conclusão, de quantos ele tem. */
 export interface ChildProgress {
@@ -128,4 +128,14 @@ export function progressText(progress: ChildProgress): string {
     return `${progress.done} de ${progress.total} descendentes concluídos`;
   }
   return `${progress.done} de ${progress.total} ${progress.total === 1 ? 'filho concluído' : 'filhos concluídos'}`;
+}
+
+/** O progresso que o serviço contou para o card, só dos filhos diretos; `undefined` sem filhos ou sem a contagem. */
+export function countedProgress(
+  children: ChildCount | undefined,
+): ChildProgress | undefined {
+  if (children === undefined || children.total === 0) {
+    return undefined;
+  }
+  return { done: children.done, total: children.total };
 }

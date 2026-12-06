@@ -1,8 +1,9 @@
 import type { BoardCommands } from '../board-commands';
-import type { Board } from '../model/board';
+import type { ArchiveEntry, Board } from '../model/board';
 import type { ArchiveViewState } from '../use-archive-view';
 import type { BoardFocus } from '../use-board-focus';
 import type { ListDialogKind } from '../use-list-dialogs';
+import type { PagedReading } from '../use-read-pages';
 import { ArchiveDialog } from './archive-dialog';
 import { ArchivedCardDialog } from './archived-card-dialog';
 import { CardTypesDialog } from './card-types-dialog';
@@ -14,6 +15,8 @@ export interface BoardListDialogsProps {
   readonly board: Board;
   readonly commands: BoardCommands;
   readonly archiveView: ArchiveViewState;
+  /** Só no quadro do serviço `board`: o arquivo, lido aos poucos. */
+  readonly archivePages?: PagedReading<ArchiveEntry>;
   readonly focus: Pick<BoardFocus, 'focusMarked'>;
   readonly onClose: () => void;
 }
@@ -24,6 +27,7 @@ export function BoardListDialogs({
   board,
   commands,
   archiveView,
+  archivePages,
   focus,
   onClose,
 }: Readonly<BoardListDialogsProps>) {
@@ -42,6 +46,7 @@ export function BoardListDialogs({
           }
         }}
         onRestore={archiveView.restore}
+        pages={archivePages}
         onClose={onClose}
         onClosed={focusArchiveButton}
       />

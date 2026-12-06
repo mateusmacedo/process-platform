@@ -1,6 +1,7 @@
 import { CButton } from '@coreui/react';
 
 import { ActivityList } from '../details/activity-list';
+import { useCardActivity } from '../details/use-card-readings';
 import type {
   ArchivedCard,
   ArchiveEntry,
@@ -38,7 +39,7 @@ export function ArchivedCardContent({
   const { keyPrefix } = board.config;
   const laneTitle = board.lanes.find((lane) => lane.id === item.laneId)?.title;
   const archivedTogether = entry.cards.filter((other) => other !== item);
-  const activity = card.activity ?? [];
+  const { lines, pages } = useCardActivity(card);
 
   return (
     <div className="d-grid gap-3">
@@ -78,10 +79,10 @@ export function ArchivedCardContent({
           </ul>
         </section>
       ) : null}
-      {activity.length > 0 ? (
+      {lines.length > 0 || pages ? (
         <section aria-label="Histórico">
           <h4 className="h6">Histórico</h4>
-          <ActivityList activity={activity} />
+          <ActivityList lines={lines} pages={pages} />
         </section>
       ) : null}
     </div>

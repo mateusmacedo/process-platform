@@ -75,6 +75,7 @@ export function BoardOverlays({
         board={board}
         commands={commands}
         archiveView={archiveView}
+        archivePages={screen.archivePages}
         focus={focus}
         onClose={listDialogs.close}
       />

@@ -4,6 +4,7 @@ import { useOptionalSession } from '@/core/session/session-context';
 import type { PanelApi } from '@/shared/api/panel-api';
 
 import { boardStorageKey, validBoardName } from './model/workspace';
+import { RelationsProvider, useServiceRelatedBoards } from './relations-scope';
 import { ServiceKanbanBoard } from './service-kanban-board';
 import type { WorkspacePeopleApi } from './store/intent-acceptance';
 import { useCommandWorkspaceStore } from './store/use-workspace-store';
@@ -64,6 +65,7 @@ function WorkspaceBoards({
   author,
 }: Readonly<WorkspaceBoardsProps>) {
   const store = useCommandWorkspaceStore({ api, people, workspaceId });
+  const related = useServiceRelatedBoards({ api, workspaceId });
   const workspace = useServiceWorkspace({
     store,
     readRequestedId: readRequestedBoard,
@@ -75,19 +77,28 @@ function WorkspaceBoards({
       workspace={workspace}
       canCreate={canCreate}
       renderBoard={(active) => (
-        <ServiceKanbanBoard
-          key={active.id}
-          boardId={active.id}
-          store={store.board(active.id)}
-          storageKey={boardStorageKey(active.id)}
-          author={author}
-          settings={{
-            name: active.name,
-            validateName: (name) =>
-              validBoardName({ boards, name, boardId: active.id }),
-            onRename: (name) => commands.rename({ boardId: active.id, name }),
+        <RelationsProvider
+          scope={{
+            boardId: active.id,
+            boardName: active.name,
+            otherBoards: boards.filter((board) => board.id !== active.id),
+            related,
           }}
-        />
+        >
+          <ServiceKanbanBoard
+            key={active.id}
+            boardId={active.id}
+            store={store.board(active.id)}
+            storageKey={boardStorageKey(active.id)}
+            author={author}
+            settings={{
+              name: active.name,
+              validateName: (name) =>
+                validBoardName({ boards, name, boardId: active.id }),
+              onRename: (name) => commands.rename({ boardId: active.id, name }),
+            }}
+          />
+        </RelationsProvider>
       )}
     />
   );

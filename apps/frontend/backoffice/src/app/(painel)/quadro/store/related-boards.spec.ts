@@ -1,13 +1,13 @@
-import { failed } from '@/shared/api/api-result';
+import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 import { boardStorageKey } from '@/shared/board/storage-keys';
+
 import type { Board, CardRelation } from '../model/board';
-import { boardOfDocument } from '../model/board-document';
 import { cardOf, processBoard } from '../model/process-test-data';
 import { parseStoredBoard, serializeBoard } from '../model/storage';
-import { createFakeBoardsApi, storedDocument } from './boards-api-test-kit';
+import { createFakeBoardService } from './board-service-test-kit';
 import {
   createBrowserRelatedBoards,
-  createHttpRelatedBoards,
+  createServiceRelatedBoards,
   MISSING_RELATED,
   type MirrorRequest,
   UNREADABLE_RELATED,
@@ -117,132 +117,79 @@ describe('createBrowserRelatedBoards', () => {
   });
 });
 
-function seededApi() {
-  const api = createFakeBoardsApi();
-  api.documents.set(
-    BOARD_ID,
-    storedDocument({
+describe('createServiceRelatedBoards', () => {
+  function serviceRelated() {
+    const service = createFakeBoardService();
+    service.seed({
       id: BOARD_ID,
       name: 'Pessoas',
-      revision: 1,
-      board: peopleBoard(),
-    }),
-  );
-  return api;
-}
-
-function storedBoard(api: ReturnType<typeof createFakeBoardsApi>): Board {
-  const document = api.documents.get(BOARD_ID);
-  const board = document ? boardOfDocument(document) : null;
-  if (board === null) {
-    throw new Error('O quadro de destino sumiu da API simulada.');
+      codePrefix: 'PS',
+      columns: [
+        {
+          id: 'c-1',
+          name: 'Admissão',
+          cards: [
+            { id: 'a', title: 'Marina' },
+            { id: 'b', title: 'Rafael' },
+          ],
+        },
+        { id: 'c-2', name: 'Feito', cards: [{ id: 'c', title: 'Paula' }] },
+      ],
+    });
+    service.pageSize = 1;
+    const related = createServiceRelatedBoards({
+      api: service,
+      workspaceId: 'w-1',
+    });
+    return { service, related };
   }
-  return board;
-}
 
-describe('createHttpRelatedBoards', () => {
-  it('lista os cards e grava a outra ponta na revisão seguinte', async () => {
-    const api = seededApi();
-    const related = createHttpRelatedBoards(api);
+  it('lista os cards de todas as colunas e páginas do outro quadro', async () => {
+    const { related } = serviceRelated();
 
     const read = await related.cards(BOARD_ID);
+
+    expect(read).toEqual({
+      ok: true,
+      cards: [
+        { id: 'a', key: 'PS-1', title: 'Marina', laneTitle: 'Admissão' },
+        { id: 'b', key: 'PS-2', title: 'Rafael', laneTitle: 'Admissão' },
+        { id: 'c', key: 'PS-3', title: 'Paula', laneTitle: 'Feito' },
+      ],
+    });
+  });
+
+  it('devolve a falha do quadro ou de uma página com o texto do code', async () => {
+    const { service, related } = serviceRelated();
+    service.failNext('viewBoard', {
+      kind: 'not-found',
+      status: 404,
+      code: 'not_found',
+    });
+    const missing = await related.cards(BOARD_ID);
+    service.failNext('listCards', {
+      kind: 'server',
+      status: 502,
+      code: 'board_unavailable',
+    });
+    const unavailable = await related.cards(BOARD_ID);
+
+    expect(missing).toEqual({
+      ok: false,
+      message: BOARD_ERROR_MESSAGES.not_found,
+    });
+    expect(unavailable).toEqual({
+      ok: false,
+      message: BOARD_ERROR_MESSAGES.board_unavailable,
+    });
+  });
+
+  it('não grava a outra ponta, que o serviço grava junto', async () => {
+    const { service, related } = serviceRelated();
+
     const result = await related.mirror(request());
 
-    expect(read.ok && read.cards.map((card) => card.key)).toEqual(['QD-3']);
     expect(result).toEqual({ ok: true });
-    expect(api.documents.get(BOARD_ID)?.revision).toBe(2);
-    expect(cardOf({ board: storedBoard(api), cardId: 'a' }).relations).toEqual([
-      notebooks,
-    ]);
-  });
-
-  it('lê de novo e reaplica quando outra pessoa gravou o quadro no meio', async () => {
-    const api = seededApi();
-    let conflicts = 1;
-    const update: typeof api.update = (document) => {
-      if (conflicts > 0) {
-        conflicts -= 1;
-        return Promise.resolve(failed({ kind: 'conflict', status: 412 }));
-      }
-      return api.update(document);
-    };
-
-    const result = await createHttpRelatedBoards({ ...api, update }).mirror(
-      request(),
-    );
-
-    expect(result).toEqual({ ok: true });
-    expect(cardOf({ board: storedBoard(api), cardId: 'a' }).relations).toEqual([
-      notebooks,
-    ]);
-  });
-
-  it('desiste depois de três conflitos seguidos', async () => {
-    const api = seededApi();
-    const update: typeof api.update = () =>
-      Promise.resolve(failed({ kind: 'conflict', status: 412 }));
-
-    const result = await createHttpRelatedBoards({ ...api, update }).mirror(
-      request(),
-    );
-
-    expect(result.ok).toBe(false);
-  });
-
-  it('não grava quando a ponta já está lá', async () => {
-    const api = seededApi();
-    const related = createHttpRelatedBoards(api);
-    await related.mirror(request());
-
-    await related.mirror(request());
-
-    expect(api.documents.get(BOARD_ID)?.revision).toBe(2);
-  });
-
-  it('aceita tirar a ponta de um quadro que já não existe e recusa acrescentar nele', async () => {
-    const related = createHttpRelatedBoards(createFakeBoardsApi());
-
-    expect(await related.mirror(request({ mode: 'remove' }))).toEqual({
-      ok: true,
-    });
-    expect((await related.mirror(request())).ok).toBe(false);
-    expect((await related.cards(BOARD_ID)).ok).toBe(false);
-  });
-
-  it('repassa a falha de gravação e recusa o card que saiu do quadro', async () => {
-    const api = seededApi();
-    const related = createHttpRelatedBoards(api);
-
-    expect(await related.mirror(request({ cardId: 'sumiu' }))).toEqual({
-      ok: false,
-      message: MISSING_RELATED,
-    });
-    const update: typeof api.update = () =>
-      Promise.resolve(failed({ kind: 'server', status: 500 }));
-    const failing = await createHttpRelatedBoards({ ...api, update }).mirror(
-      request(),
-    );
-    expect(failing.ok).toBe(false);
-  });
-
-  it('recusa o quadro que esta versão do painel não lê', async () => {
-    const api = createFakeBoardsApi();
-    api.documents.set(BOARD_ID, {
-      id: BOARD_ID,
-      name: 'Pessoas',
-      revision: 1,
-      schemaVersion: 99,
-      board: {},
-    });
-    const related = createHttpRelatedBoards(api);
-
-    expect(await related.cards(BOARD_ID)).toEqual({
-      ok: false,
-      message: UNREADABLE_RELATED,
-    });
-    expect(await related.mirror(request())).toEqual({
-      ok: false,
-      message: UNREADABLE_RELATED,
-    });
+    expect(service.calls).toEqual([]);
   });
 });

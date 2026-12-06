@@ -1,6 +1,7 @@
 import type { Board } from './model/board';
 import { createBoard } from './model/board-state';
-import { configureParts, serviceBoardCommands } from './service-board-commands';
+import { serviceBoardCommands } from './service-board-commands';
+import { configureParts } from './service-board-configure';
 import type { BoardIntent, IntentOutcome } from './store/board-intents';
 import { SAVED } from './store/board-store';
 

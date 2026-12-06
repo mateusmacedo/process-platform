@@ -1,0 +1,39 @@
+import { createBoard } from './board-state';
+import { boardProgress, cardLookups } from './card-lookups';
+
+const board = createBoard({
+  lanes: [
+    {
+      id: 'todo',
+      title: 'A fazer',
+      cards: [
+        { id: 'p', title: 'Pai', children: { total: 3, done: 2 } },
+        { id: 'f', title: 'Filho', parentId: 'q' },
+        { id: 'q', title: 'Outro pai', children: { total: 0, done: 0 } },
+        { id: 'r', title: 'Pai do documento' },
+        { id: 'g', title: 'Neto', parentId: 'r' },
+      ],
+    },
+    { id: 'done', title: 'Concluído', cards: [] },
+  ],
+  config: { keyPrefix: 'QD', doneLaneId: 'done' },
+});
+
+describe('boardProgress', () => {
+  it('usa a contagem do serviço e, sem ela, a das colunas na tela', () => {
+    const progress = boardProgress(board);
+
+    expect(progress.get('p')).toEqual({ done: 2, total: 3 });
+    expect(progress.has('q')).toBe(false);
+    expect(progress.get('r')).toEqual({ done: 0, total: 1 });
+  });
+});
+
+describe('cardLookups', () => {
+  it('leva o progresso do quadro para as visões', () => {
+    const lookups = cardLookups({ board, shown: board.lanes });
+
+    expect(lookups.progress.get('p')).toEqual({ done: 2, total: 3 });
+    expect(lookups.titles.get('g')).toBe('Neto');
+  });
+});
