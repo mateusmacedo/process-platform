@@ -26,24 +26,27 @@ Criar um cartão grava cartão, quadro e coluna numa só `TransactWriteItems`, e
 
 Rotas de política (prefixo `/v1/workspaces/{workspaceId}`):
 
-| Intenção                                     | Rota                                                                   |
-| -------------------------------------------- | ---------------------------------------------------------------------- |
-| Escolher ou tirar a coluna de conclusão      | `PUT` e `DELETE {ws}/boards/{boardId}/done-column`                     |
-| Ligar ou desligar uma regra                  | `PUT` e `DELETE {ws}/boards/{boardId}/rules/{rule}`                    |
-| Pôr ou tirar o limite da coluna              | `PUT` e `DELETE {ws}/boards/{boardId}/columns/{columnId}/wip-limit`    |
-| Travar e destravar a coluna                  | `POST {ws}/boards/{boardId}/columns/{columnId}/lock` e `.../unlock`    |
-| Ocultar e mostrar a coluna                   | `POST {ws}/boards/{boardId}/columns/{columnId}/hide` e `.../show`      |
-| Mudar a coluna de lugar                      | `POST {ws}/boards/{boardId}/columns/{columnId}/moves`                  |
-| Mover, arquivar, restaurar e copiar o cartão | `POST {ws}/cards/{cardId}/moves`, `/archive`, `/restore` e `/copies`   |
-| Definir os campos do tipo de cartão          | `PUT {ws}/boards/{boardId}/card-types/{typeId}/fields`                 |
-| Pôr o cartão num tipo ou voltá-lo ao padrão  | `PUT` e `DELETE {ws}/cards/{cardId}/type`                              |
-| Pôr e tirar etiqueta do cartão               | `PUT` e `DELETE {ws}/cards/{cardId}/labels/{labelId}`                  |
-| Pôr e tirar o prazo do cartão                | `PUT` e `DELETE {ws}/cards/{cardId}/due`                               |
-| Cumprir e reabrir o prazo                    | `POST {ws}/cards/{cardId}/due/complete` e `.../reopen`                 |
-| Acrescentar e tirar item do checklist        | `POST {ws}/cards/{cardId}/checklist` e `DELETE .../checklist/{itemId}` |
-| Marcar e desmarcar item do checklist         | `POST {ws}/cards/{cardId}/checklist/{itemId}/check` e `.../uncheck`    |
-| Anexar arquivo e link ao cartão              | `POST {ws}/cards/{cardId}/attachments` e `.../attachments/links`       |
-| Tirar o anexo do cartão                      | `DELETE {ws}/cards/{cardId}/attachments/{attachmentId}`                |
+| Intenção                                      | Rota                                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| Escolher ou tirar a coluna de conclusão       | `PUT` e `DELETE {ws}/boards/{boardId}/done-column`                     |
+| Ligar ou desligar uma regra                   | `PUT` e `DELETE {ws}/boards/{boardId}/rules/{rule}`                    |
+| Pôr ou tirar o limite da coluna               | `PUT` e `DELETE {ws}/boards/{boardId}/columns/{columnId}/wip-limit`    |
+| Travar e destravar a coluna                   | `POST {ws}/boards/{boardId}/columns/{columnId}/lock` e `.../unlock`    |
+| Ocultar e mostrar a coluna                    | `POST {ws}/boards/{boardId}/columns/{columnId}/hide` e `.../show`      |
+| Mudar a coluna de lugar                       | `POST {ws}/boards/{boardId}/columns/{columnId}/moves`                  |
+| Mover, arquivar, restaurar e copiar o cartão  | `POST {ws}/cards/{cardId}/moves`, `/archive`, `/restore` e `/copies`   |
+| Definir os campos do tipo de cartão           | `PUT {ws}/boards/{boardId}/card-types/{typeId}/fields`                 |
+| Pôr o cartão num tipo ou voltá-lo ao padrão   | `PUT` e `DELETE {ws}/cards/{cardId}/type`                              |
+| Pôr e tirar etiqueta do cartão                | `PUT` e `DELETE {ws}/cards/{cardId}/labels/{labelId}`                  |
+| Pôr e tirar o prazo do cartão                 | `PUT` e `DELETE {ws}/cards/{cardId}/due`                               |
+| Cumprir e reabrir o prazo                     | `POST {ws}/cards/{cardId}/due/complete` e `.../reopen`                 |
+| Acrescentar e tirar item do checklist         | `POST {ws}/cards/{cardId}/checklist` e `DELETE .../checklist/{itemId}` |
+| Marcar e desmarcar item do checklist          | `POST {ws}/cards/{cardId}/checklist/{itemId}/check` e `.../uncheck`    |
+| Anexar arquivo e link ao cartão               | `POST {ws}/cards/{cardId}/attachments` e `.../attachments/links`       |
+| Tirar o anexo do cartão                       | `DELETE {ws}/cards/{cardId}/attachments/{attachmentId}`                |
+| Pôr e tirar o pai do cartão                   | `PUT` e `DELETE {ws}/cards/{cardId}/parent`                            |
+| Pôr e tirar bloqueador do cartão              | `PUT` e `DELETE {ws}/cards/{cardId}/blockers/{blockerId}`              |
+| Converter o item do checklist em cartão filho | `POST {ws}/cards/{cardId}/checklist/{itemId}/convert`                  |
 
 O painel deixa de gravar a configuração inteira: o diálogo de configuração do quadro manda um comando por parte mudada e mostra quais partes não foram salvas.
 
@@ -51,22 +54,24 @@ O painel deixa de gravar a configuração inteira: o diálogo de configuração 
 
 A regra continua sendo um agregado por transação. As exceções são estas, e só estas:
 
-| Comando                          | Agregados na mesma transação                                          |
-| -------------------------------- | --------------------------------------------------------------------- |
-| Criar cartão                     | cartão, quadro (número seguinte e contagem) e coluna (fim e ocupação) |
-| Mover cartão                     | cartão e colunas de origem e de destino (ocupação e limite)           |
-| Mover cartão sem posição livre   | também até 20 cartões vizinhos, reposicionados com revisão nova       |
-| Arquivar e restaurar cartão      | cartão e coluna (ocupação)                                            |
-| Trocar ou tirar o tipo do cartão | cartão e tipos de origem e de destino (contagem de cartões do tipo)   |
-| Copiar cartão com descendentes   | cartões novos, quadro e colunas                                       |
-| Ligar e desligar uma relação     | os dois cartões                                                       |
-| Excluir quadro sem cartões       | quadro e colunas                                                      |
+| Comando                                       | Agregados na mesma transação                                                                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Criar cartão                                  | cartão, quadro (número seguinte e contagem) e coluna (fim e ocupação); o cartão que nasce filho, também o pai (contagem dos filhos por coluna)  |
+| Mover cartão                                  | cartão e colunas de origem e de destino (ocupação e limite); o cartão com pai que muda de coluna, também o pai (contagem dos filhos por coluna) |
+| Mover cartão sem posição livre                | também até 20 cartões vizinhos, reposicionados com revisão nova                                                                                 |
+| Arquivar e restaurar cartão                   | cartão e coluna (ocupação)                                                                                                                      |
+| Trocar ou tirar o tipo do cartão              | cartão e tipos de origem e de destino (contagem de cartões do tipo)                                                                             |
+| Copiar cartão com descendentes                | cartões novos, quadro e colunas                                                                                                                 |
+| Converter o item do checklist em cartão filho | cartão novo, pai (checklist e contagem dos filhos), quadro e coluna, como na criação                                                            |
+| Pôr, trocar ou tirar o pai do cartão          | cartão e os pais de antes e de depois (contagem dos filhos por coluna)                                                                          |
+| Ligar e desligar uma relação                  | os dois cartões                                                                                                                                 |
+| Excluir quadro sem cartões                    | quadro e colunas                                                                                                                                |
 
-Condições: tudo na tabela do `board`; cada agregado gravado com a própria condição (revisão ou contador); no máximo 100 ações por transação (limite do DynamoDB). Em disputa, o caso de uso tenta até 3 vezes antes de responder `409 conflict`. Itens técnicos que entram na transação (idempotência, outbox, histórico, guarda do nome do quadro) não contam como agregado. Caso novo só entra nesta lista por atualização deste ADR.
+Condições: tudo na tabela do `board`; cada agregado gravado com a própria condição (revisão ou contador); no máximo 100 ações por transação (limite do DynamoDB). Em disputa, o caso de uso tenta até 3 vezes antes de responder `409 conflict`. Itens técnicos que entram na transação (idempotência, outbox, histórico, guarda do nome do quadro) não contam como agregado, nem os bloqueadores que a barreira da coluna de conclusão só confere, com um `ConditionCheck` da revisão lida, sem gravá-los. Quando outro agregado da transação também tem fatos (o pai na conversão do item do checklist), cada fato leva no envelope a revisão nova do próprio agregado. Caso novo só entra nesta lista por atualização deste ADR.
 
 ### Fatos e eventos
 
-- Cada comando produz **fatos de domínio internos**, no passado, como `record` de dados simples no núcleo, com `workspaceId`, o id do agregado, o autor (`actor`: a pessoa, ou `system` quando quem age é uma política) e o instante (`occurredAt`, ISO-8601, do `Clock`). Em geral, um fato por comando; mover para coluna acima do limite flexível produz também o fato do limite excedido.
+- Cada comando produz **fatos de domínio internos**, no passado, como `record` de dados simples no núcleo, com `workspaceId`, o id do agregado, o autor (`actor`: a pessoa, ou `system` quando quem age é uma política) e o instante (`occurredAt`, ISO-8601, do `Clock`). Em geral, um fato por comando; mover para coluna acima do limite flexível produz também o fato do limite excedido, e criar o cartão como filho, o fato do pai (`CardParentChanged`). A contagem dos filhos que muda no pai não é fato dele.
 - Todo fato vai para a outbox na mesma transação, com o envelope do ADR 0032 e `type` no formato `<agregado>.<fato>.v<n>` (ex.: `column.locked.v1`).
 - Só vira **evento de integração**, com esquema em `packages/contracts` ([ADR 0031](./0031-contratos-entre-linguagens.md)) e publicado no barramento, o fato que tem consumidor conhecido fora do `board`. De início, `card.created.v1` e `card.moved.v1`, que o `run` consome para iniciar a execução (ADR 0030). Os dois levam o autor, para o consumidor saber se o movimento foi de uma pessoa ou de uma política. Os outros fatos ficam na outbox até o TTL e servem às políticas do próprio `board`. Promover um fato a evento é um acréscimo.
 
@@ -84,8 +89,8 @@ Os fatos de processo que o histórico do painel também mostra (processo iniciad
 
 ### Regras do quadro
 
-- **Barreiras** são conferidas no comando de mover, ao entrar na coluna de conclusão, e recusam com `409 card_blocked`: o pai espera os filhos (pelos contadores de filhos do cartão) e o cartão espera os bloqueios.
-- **A herança do filho** é aplicada no comando que cria o filho.
+- **Barreiras** são conferidas no comando de mover, ao entrar na coluna de conclusão vindo de outra coluna, e recusam com `409 card_blocked`, nesta ordem: o pai espera os filhos, pela contagem dos filhos diretos por coluna que fica no próprio pai (os concluídos são os da coluna de conclusão do momento, que pode mudar), e o cartão espera os bloqueios, pelos bloqueadores lidos pela chave, com leitura forte, e conferidos de novo na transação do movimento. Nenhuma das duas lê índice.
+- **A herança do filho** é aplicada no comando que cria o filho, inclusive na conversão do item do checklist: com a regra ligada, ele nasce com o responsável e as etiquetas do pai que o catálogo do quadro ainda tem.
 - **Reações** são políticas assíncronas: leem o fato da outbox pelo DynamoDB Streams da tabela e emitem um comando, com `actor` igual a `system`, o mesmo `correlationId` e o `eventId` do fato como `causationId`. O consumidor é a aplicação Quarkus separada de gatilhos não HTTP do [ADR 0008](./0008-adapters-de-runtime.md); o publicador do ADR 0032 entra nela quando o barramento existir. A primeira política é "o pai acompanha os filhos": quando o último filho chega à coluna de conclusão, ela move o pai para lá. O comando emitido por uma política passa pelas mesmas barreiras e limites que o de uma pessoa.
 - "O cartão espera o processo" e "o fim do processo move o cartão" continuam aplicadas pelo motor do painel enquanto a execução roda no navegador. Elas passam ao `board` junto com a execução: a barreira no comando de mover e a reação como política que consome o fim da execução.
 
@@ -109,6 +114,6 @@ Alternativas que ficaram de fora:
 ## Consequências
 
 - **Ganhos**: a intenção fica no contrato e no código; cada mudança tem autor, instante e fato, na mesma transação, sem perda entre gravar e publicar; o `run` e as políticas reagem ao que aconteceu, e não a uma comparação de estados; o histórico está certo assim que o comando responde; o contrato público fica com dois eventos.
-- **Custos e riscos**: mais rotas e um caso de uso por intenção; o painel trata o sucesso parcial da configuração; a exceção da transação pede disciplina para a lista não crescer sem critério; os itens da coluna e do quadro são disputados (tentativas e `409`); o fato é gravado duas vezes (outbox, com TTL, e histórico permanente); o consumidor do stream do `board` passa a existir antes do barramento; reações em cadeia (o pai do pai) seguem a profundidade da hierarquia, e um limite explícito de profundidade fica para quando as reações configuráveis existirem.
+- **Custos e riscos**: mais rotas e um caso de uso por intenção; o painel trata o sucesso parcial da configuração; a exceção da transação pede disciplina para a lista não crescer sem critério; os itens da coluna e do quadro são disputados (tentativas e `409`), e o item do pai também, pelos filhos que mudam de coluna e pelas edições dele, o que troca a revisão do pai e faz o `PATCH` dele com a revisão anterior responder `412`; o fato é gravado duas vezes (outbox, com TTL, e histórico permanente); o consumidor do stream do `board` passa a existir antes do barramento; reações em cadeia (o pai do pai) seguem a profundidade da hierarquia, e um limite explícito de profundidade fica para quando as reações configuráveis existirem.
 - **Disputa medida** (Floci 2.6.0, `pnpm nx flociTest board`, dez rodadas por cenário, com a aplicação no runtime container): dois movimentos simultâneos pela última vaga de uma coluna de limite rígido cancelam a transação de um deles em toda rodada, com as duas colunas recusando a condição da revisão, e o perdedor recebe `409 column_wip_limit` na segunda tentativa; dois pedidos simultâneos com a mesma `Idempotency-Key` gravam uma vez, e o outro, cancelado também pela condição do recibo, responde com o resultado do primeiro; quatro movimentos simultâneos da mesma coluna para outra gastam 9 transações e deixam um dos quatro com `409 conflict` depois das 3 tentativas (30 de 40 movidos). Uma pausa crescente e sorteada entre as tentativas (backoff com jitter, de 50 a 400 ms) não reduziu as recusas no Floci (32 e 30 de 40), e a latência lá variou mais com a carga da máquina do que com a pausa (p50 das corridas de dois pedidos entre 160 e 430 ms); as tentativas seguem sem pausa. O gatilho abaixo não disparou: com pessoas operando o quadro, a recusa pede quatro movimentos na mesma coluna na mesma fração de segundo. Ele volta a ser avaliado com a latência e o tráfego medidos fora do Floci, ou quando políticas e automações moverem cartões em lote, e a pausa sorteada é a primeira alternativa a medir de novo. O Floci recusa a transação perdedora com `ConditionalCheckFailed` em cada item cuja condição falhou; o DynamoDB da AWS também cancela com `TransactionConflict` quando a outra transação ainda está em curso, e o serviço trata esse motivo como a revisão velha (o comando lê de novo e tenta outra vez), sem medida, porque o Floci não o produz.
 - **Gatilho de revisão**: disputa medida nos itens da coluna ou do quadro que torne as tentativas frequentes; um consumidor fora do `board` que precise de um fato interno (promover a evento); a necessidade de refazer o histórico a partir dos fatos; reações configuráveis por quem usa o quadro, que tomam o lugar das reações fixas.
