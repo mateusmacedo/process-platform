@@ -24,7 +24,7 @@ class ChecklistTest {
     return new Card(new CardId("card-1"), new BoardId("b-1"),
         new ColumnId("c-todo"), 1, Position.first(), "Comprar café", "",
         Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
-        checklist, Optional.empty(), Optional.empty(), new Revision(1));
+        checklist, Optional.empty(), Optional.empty(), 0, new Revision(1));
   }
 
   private static Checklist quoteDoneAndPay() {

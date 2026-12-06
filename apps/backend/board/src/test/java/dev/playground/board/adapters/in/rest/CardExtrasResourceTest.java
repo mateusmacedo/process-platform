@@ -87,7 +87,7 @@ class CardExtrasResourceTest {
     cards.put(LEGAL, new Card(COFFEE_ID, PURCHASES, new ColumnId("c-todo"), 7,
         Position.first(), "Comprar café", "", Optional.empty(),
         CardFieldValues.none(), List.of(), Optional.empty(), Checklist.none(),
-        Optional.empty(), Optional.empty(), new Revision(1)));
+        Optional.empty(), Optional.empty(), 0, new Revision(1)));
   }
 
   private void storeBoard(BoardLabels labels) {

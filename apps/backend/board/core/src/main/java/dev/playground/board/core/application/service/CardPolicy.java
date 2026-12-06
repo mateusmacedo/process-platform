@@ -64,7 +64,7 @@ final class CardPolicy {
                 intention.apply(read, board, by), context)));
   }
 
-  private static void requireExpected(Card read, CardTarget target) {
+  static void requireExpected(Card read, CardTarget target) {
     if (target.expected().isPresent()) {
       read.revision().requireMatches(target.expected().get(), "O cartão");
     }

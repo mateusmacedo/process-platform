@@ -40,7 +40,7 @@ class CardTest {
   private static Card withParent(Optional<CardId> parent) {
     return new Card(ID, BOARD, TODO, 12, Position.first(), "Comprar", "",
         Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
-        Checklist.none(), Optional.empty(), parent,
+        Checklist.none(), Optional.empty(), parent, 0,
         Revision.unsaved());
   }
 
@@ -251,6 +251,6 @@ class CardTest {
         () -> new Card(ID, BOARD, TODO, 12, Position.first(), "Comprar", "",
             Optional.empty(), new CardFieldValues(Map.of("invoice", "NF-1")),
             List.of(), Optional.empty(), Checklist.none(),
-            Optional.empty(), Optional.empty(), Revision.unsaved()));
+            Optional.empty(), Optional.empty(), 0, Revision.unsaved()));
   }
 }

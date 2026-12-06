@@ -52,7 +52,10 @@ class ErrorMapperTest {
             (Function<String, BoardError>) BoardError::idempotencyKeyReused,
             409, "idempotency_key_reused"),
         Arguments.of((Function<String, BoardError>) BoardError::cardTypeInUse,
-            409, "card_type_in_use"));
+            409, "card_type_in_use"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::attachmentTooLarge, 413,
+            "attachment_too_large"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")

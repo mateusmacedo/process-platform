@@ -291,7 +291,8 @@ class InMemoryCards implements Cards {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
-        card.assignee(), card.parent(), card.revision().next());
+        card.assignee(), card.parent(), card.attachments(),
+        card.revision().next());
   }
 
   private static Column revised(Column column) {

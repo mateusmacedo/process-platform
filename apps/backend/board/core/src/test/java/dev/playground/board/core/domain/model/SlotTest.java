@@ -29,7 +29,7 @@ class SlotTest {
     return new Card(new CardId(id), BOARD, column, 1, position, "Cartão " + id,
         "", Optional.empty(), CardFieldValues.none(), List.of(),
         Optional.empty(), Checklist.none(), Optional.empty(),
-        Optional.empty(), SAVED);
+        Optional.empty(), 0, SAVED);
   }
 
   /** As posições de baixo e de cima, sem chave livre entre elas. */

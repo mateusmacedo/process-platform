@@ -19,6 +19,8 @@ import dev.playground.board.core.domain.model.BoardFact.BoardRuleEnabled;
 import dev.playground.board.core.domain.model.BoardFact.CodePrefixChanged;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnChosen;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnCleared;
+import dev.playground.board.core.domain.model.CardFact.AttachmentAdded;
+import dev.playground.board.core.domain.model.CardFact.AttachmentRemoved;
 import dev.playground.board.core.domain.model.CardFact.CardChecklistChanged;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
@@ -132,6 +134,22 @@ class FactsTest {
         "card.due-cleared.v1", "card.due-completed.v1",
         "card.due-reopened.v1", "card.checklist-changed.v1",
         "comment.added.v1", "comment.removed.v1"), types);
+  }
+
+  @Test
+  void namesTheFactsOfAttachments() {
+    List<DomainFact> facts = List.of(
+        new AttachmentAdded(AT, "a-1", "orcamento.pdf"),
+        new AttachmentRemoved(AT, "a-1", "orcamento.pdf"));
+
+    List<String> types = new ArrayList<>();
+    for (DomainFact fact : facts) {
+      types.add(fact.type());
+      assertEquals(AT, fact.occurrence());
+    }
+
+    assertEquals(List.of("card.attachment-added.v1",
+        "card.attachment-removed.v1"), types);
   }
 
   @Test

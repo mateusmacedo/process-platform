@@ -6,6 +6,8 @@ import dev.playground.board.core.application.service.AddCardType;
 import dev.playground.board.core.application.service.AddChecklistItem;
 import dev.playground.board.core.application.service.AddColumn;
 import dev.playground.board.core.application.service.AddComment;
+import dev.playground.board.core.application.service.AttachFile;
+import dev.playground.board.core.application.service.AttachLink;
 import dev.playground.board.core.application.service.ChangeCardType;
 import dev.playground.board.core.application.service.CheckChecklistItem;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
@@ -18,6 +20,7 @@ import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.DefineCardTypeFields;
 import dev.playground.board.core.application.service.DeleteBoard;
 import dev.playground.board.core.application.service.DisableBoardRule;
+import dev.playground.board.core.application.service.DownloadAttachment;
 import dev.playground.board.core.application.service.EditBoard;
 import dev.playground.board.core.application.service.EditBoardLabel;
 import dev.playground.board.core.application.service.EditCard;
@@ -25,11 +28,13 @@ import dev.playground.board.core.application.service.EditCardType;
 import dev.playground.board.core.application.service.EditColumn;
 import dev.playground.board.core.application.service.EnableBoardRule;
 import dev.playground.board.core.application.service.HideColumn;
+import dev.playground.board.core.application.service.ListAttachments;
 import dev.playground.board.core.application.service.ListBoards;
 import dev.playground.board.core.application.service.ListCards;
 import dev.playground.board.core.application.service.ListComments;
 import dev.playground.board.core.application.service.LockColumn;
 import dev.playground.board.core.application.service.MoveCard;
+import dev.playground.board.core.application.service.RemoveAttachment;
 import dev.playground.board.core.application.service.RemoveBoardLabel;
 import dev.playground.board.core.application.service.RemoveCardLabel;
 import dev.playground.board.core.application.service.RemoveCardType;
@@ -46,6 +51,7 @@ import dev.playground.board.core.application.service.UncheckChecklistItem;
 import dev.playground.board.core.application.service.UnlockColumn;
 import dev.playground.board.core.application.service.ViewBoard;
 import dev.playground.board.core.application.service.ViewCard;
+import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
@@ -53,6 +59,8 @@ import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommentId;
 import dev.playground.board.core.domain.model.LabelId;
+import dev.playground.board.core.domain.port.out.AttachmentFiles;
+import dev.playground.board.core.domain.port.out.Attachments;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 import dev.playground.board.core.domain.port.out.CardTypes;
@@ -396,6 +404,43 @@ public class UseCases {
   RemoveComment removeComment(Grants grants, Cards cards, Comments comments,
       Clock clock) {
     return new RemoveComment(grants, cards, comments, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListAttachments listAttachments(Grants grants, Cards cards,
+      Attachments attachments) {
+    return new ListAttachments(grants, cards, attachments);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AttachFile attachFile(Grants grants, Cards cards, Attachments attachments,
+      AttachmentFiles files, Clock clock) {
+    return new AttachFile(grants, cards, attachments, files,
+        () -> new AttachmentId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AttachLink attachLink(Grants grants, Cards cards, Attachments attachments,
+      Clock clock) {
+    return new AttachLink(grants, cards, attachments,
+        () -> new AttachmentId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveAttachment removeAttachment(Grants grants, Cards cards,
+      Attachments attachments, AttachmentFiles files, Clock clock) {
+    return new RemoveAttachment(grants, cards, attachments, files, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DownloadAttachment downloadAttachment(Grants grants, Cards cards,
+      Attachments attachments, AttachmentFiles files) {
+    return new DownloadAttachment(grants, cards, attachments, files);
   }
 
   private static String newId() {
