@@ -2,6 +2,7 @@ import { ArchiveLane } from './archive-lane';
 import { BoardLanes } from './board-lanes';
 import { BoardList } from './board-list';
 import { cardRenderer } from './card-renderer';
+import { useBoardPeople } from './details/use-card-readings';
 import type { KanbanCardActions, RenderCard } from './kanban-card';
 import type { NewCard } from './kanban-lane';
 import { laneHeaderActions } from './lane-header-actions';
@@ -21,6 +22,7 @@ export interface BoardViewsProps {
 export function BoardViews({ screen }: Readonly<BoardViewsProps>) {
   const { board, shown, view, moves } = screen;
   const { panel } = screen.windows;
+  const people = useBoardPeople(board);
 
   if (view.mode === 'steps') {
     return (
@@ -33,7 +35,7 @@ export function BoardViews({ screen }: Readonly<BoardViewsProps>) {
     );
   }
 
-  const lookups = cardLookups({ board, shown });
+  const lookups = cardLookups({ board, shown, people });
 
   if (view.mode === 'list') {
     return <ListView screen={screen} lookups={lookups} />;

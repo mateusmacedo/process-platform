@@ -31,9 +31,28 @@ describe('boardProgress', () => {
 
 describe('cardLookups', () => {
   it('leva o progresso do quadro para as visões', () => {
-    const lookups = cardLookups({ board, shown: board.lanes });
+    const lookups = cardLookups({ board, shown: board.lanes, people: [] });
 
     expect(lookups.progress.get('p')).toEqual({ done: 2, total: 3 });
     expect(lookups.titles.get('g')).toBe('Neto');
+  });
+
+  it('dá o nome de cada pessoa recebida, e não o das pessoas guardadas no quadro', () => {
+    const withStoredPeople = {
+      ...board,
+      config: {
+        ...board.config,
+        people: [{ id: 'person-1', name: 'Nome guardado' }],
+      },
+    };
+
+    const lookups = cardLookups({
+      board: withStoredPeople,
+      shown: board.lanes,
+      people: [{ id: 'person-2', name: 'Bia Souza' }],
+    });
+
+    expect(lookups.people.get('person-2')).toBe('Bia Souza');
+    expect(lookups.people.has('person-1')).toBe(false);
   });
 });

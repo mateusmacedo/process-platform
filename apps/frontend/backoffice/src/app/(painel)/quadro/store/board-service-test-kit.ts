@@ -56,6 +56,8 @@ export interface CardSeed {
   readonly typeId?: string;
   readonly fields?: Readonly<Record<string, CardFieldValue>>;
   readonly labelIds?: readonly string[];
+  /** A pessoa responsável, pelo `personId` de um membro do espaço. */
+  readonly assigneeId?: string;
   readonly checklist?: readonly FakeChecklistItem[];
   readonly comments?: readonly CommentSeed[];
   readonly attachments?: readonly AttachmentSeed[];
@@ -147,6 +149,7 @@ function cardFrom(world: FakeWorld, seed: CardSeed, columnId: string) {
     typeId: seed.typeId ?? null,
     fields: { ...seed.fields },
     labelIds: [...(seed.labelIds ?? [])],
+    assigneeId: seed.assigneeId ?? null,
     checklist: (seed.checklist ?? []).map((item) => ({ ...item })),
     comments,
     attachments: (seed.attachments ?? []).map((attachment) =>
