@@ -330,6 +330,12 @@ importers:
         specifier: 'catalog:'
         version: 2.9.0
 
+  packages/contracts:
+    devDependencies:
+      ajv:
+        specifier: 'catalog:'
+        version: 8.20.0
+
   tools/serverless:
     dependencies:
       '@nx/devkit':
