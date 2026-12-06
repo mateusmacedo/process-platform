@@ -13,17 +13,21 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardFact;
-import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.BoardRules;
+import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CodePrefix;
+import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.Label;
+import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -35,6 +39,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
@@ -54,10 +59,13 @@ class DynamoBoardsTest {
       MockedDynamo.CONFIG, dynamo.records());
   private static final Authorship BY = MockedDynamo.by(WORKSPACE);
 
+  private static final TableSchema<BoardItem> BOARD_ITEMS = TableSchema
+      .fromBean(BoardItem.class);
+
   private static Board purchases() {
     return new Board(ID, WORKSPACE, "Compras", CodePrefix.standard(),
         new BoardRules(Set.of(BoardRule.DONE_WAITS_BLOCKERS)),
-        Optional.of(new ColumnId("c-done")), 13, 12, SAVED);
+        Optional.of(new ColumnId("c-done")), BoardLabels.none(), 13, 12, SAVED);
   }
 
   /**
@@ -159,7 +167,8 @@ class DynamoBoardsTest {
     assertTrue(update.contains("#doneColumnId = :doneColumnId"), update);
     assertFalse(update.contains("cardCount"), update);
     assertFalse(update.contains("nextNumber"), update);
-    assertFalse(update.contains("REMOVE"), update);
+    assertFalse(update.contains("REMOVE #doneColumnId"), update);
+    assertTrue(update.endsWith(" REMOVE #labels"), update);
     assertEquals("NAME#vendas#b-1", action(0).update()
         .expressionAttributeValues().get(":gsi2sk").s());
     assertEquals("#revision = :expected",
@@ -184,7 +193,7 @@ class DynamoBoardsTest {
     await(boards.save(read, read.clearDoneColumn(BY), CONTEXT));
 
     String update = action(0).update().updateExpression();
-    assertTrue(update.endsWith(" REMOVE #doneColumnId"), update);
+    assertTrue(update.endsWith(" REMOVE #doneColumnId, #labels"), update);
     assertFalse(update.contains(":doneColumnId"), update);
   }
 
@@ -370,5 +379,42 @@ class DynamoBoardsTest {
         boards.save(read, read.rename("Vendas", BY), CONTEXT));
 
     assertEquals(winner, saved);
+  }
+
+  @Test
+  void keepsTheCatalogOfLabelsAsJsonInTheBoard() {
+    dynamo.acceptsWrites();
+    Board read = purchases();
+
+    Board saved = await(boards.save(read,
+        read.addLabel(new LabelId("l-1"), "Urgente", Color.DANGER, BY),
+        CONTEXT));
+
+    String json = action(0).update().expressionAttributeValues()
+        .get(":labels").s();
+    assertEquals(saved.labels(), LabelsJson.read(json));
+    assertTrue(action(0).update().updateExpression()
+        .contains("#labels = :labels"));
+    assertEquals(saved.labels(),
+        BOARD_ITEMS.mapToItem(stored(saved)).toBoard().labels());
+  }
+
+  @Test
+  void readsTheBoardWithoutLabelsAsAnEmptyCatalog() {
+    dynamo.reads(stored(purchases()));
+
+    assertEquals(BoardLabels.none(),
+        await(boards.find(WORKSPACE, ID)).labels());
+    assertNull(stored(purchases()).get("labels"));
+  }
+
+  @Test
+  void refusesLabelsJsonThatCannotBeRead() {
+    assertThrows(IllegalStateException.class,
+        () -> LabelsJson.read("{not json"));
+    assertEquals(new BoardLabels(
+        List.of(new Label(new LabelId("l-1"), "Urgente", Color.DANGER))),
+        LabelsJson.read(
+            "[{\"id\":\"l-1\",\"name\":\"Urgente\",\"color\":\"danger\"}]"));
   }
 }

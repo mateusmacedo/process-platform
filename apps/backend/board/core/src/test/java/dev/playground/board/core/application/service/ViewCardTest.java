@@ -47,6 +47,7 @@ class ViewCardTest {
     Board board = purchases.boards.get(WORKSPACE, PurchasesBoard.ID);
     purchases.boards.put(new Board(board.id(), board.workspace(), board.name(),
         new CodePrefix("CMP"), board.rules(), board.doneColumn(),
+        board.labels(),
         board.nextNumber(), board.cardCount(), board.revision()));
 
     CardView view = await(

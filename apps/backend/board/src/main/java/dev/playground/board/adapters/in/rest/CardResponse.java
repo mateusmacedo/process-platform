@@ -3,6 +3,9 @@ package dev.playground.board.adapters.in.rest;
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.ChecklistItem;
+import dev.playground.board.core.domain.model.LabelId;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -10,18 +13,37 @@ import java.util.Map;
  * ({@code QD-12}); sem descrição, {@code description} é texto vazio. Sem tipo
  * do catálogo, {@code typeId} é {@code null}; {@code fields} traz os valores
  * dos campos do tipo, pelo nome, e o campo sem valor fica fora.
- * {@code revision} é a mesma do {@code ETag} que o cartão devolve ao ser lido,
- * criado ou alterado.
+ * {@code labelIds} são as etiquetas do catálogo do quadro, na ordem em que
+ * entraram no cartão; sem prazo, {@code dueDate} é {@code null} e
+ * {@code dueDone}, {@code false}. {@code revision} é a mesma do {@code ETag}
+ * que o cartão devolve ao ser lido, criado ou alterado.
  */
 public record CardResponse(String id, String boardId, String columnId,
     long number, String code, String title, String description,
-    String typeId, Map<String, Object> fields, long revision) {
+    String typeId, Map<String, Object> fields, List<String> labelIds,
+    String dueDate, boolean dueDone, List<ChecklistItemResponse> checklist,
+    long revision) {
+
+  /** Item do checklist, na ordem em que entrou. */
+  public record ChecklistItemResponse(String id, String text, boolean done) {
+
+    static ChecklistItemResponse of(ChecklistItem item) {
+      return new ChecklistItemResponse(item.id().value(), item.text(),
+          item.done());
+    }
+  }
 
   static CardResponse of(CardView view) {
     Card card = view.card();
     return new CardResponse(card.id().value(), card.board().value(),
         card.column().value(), card.number(), view.code(), card.title(),
         card.description(), card.type().map(CardTypeId::value).orElse(null),
-        card.fields().values(), card.revision().value());
+        card.fields().values(),
+        view.labels().stream().map(LabelId::value).toList(),
+        card.due().map(due -> due.date().toString()).orElse(null),
+        card.due().filter(due -> due.done()).isPresent(),
+        card.checklist().items().stream().map(ChecklistItemResponse::of)
+            .toList(),
+        card.revision().value());
   }
 }

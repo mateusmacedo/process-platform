@@ -1,0 +1,18 @@
+package dev.playground.board.adapters.in.rest;
+
+import dev.playground.board.core.domain.port.out.Comments;
+import java.util.List;
+
+/**
+ * Uma página dos comentários do cartão, do mais antigo ao mais recente; o
+ * {@code nextCursor} pede a seguinte e é {@code null} na última.
+ */
+public record CommentsResponse(List<CommentResponse> items,
+    String nextCursor) {
+
+  static CommentsResponse of(Comments.Results results) {
+    return new CommentsResponse(
+        results.comments().stream().map(CommentResponse::of).toList(),
+        results.nextCursor());
+  }
+}

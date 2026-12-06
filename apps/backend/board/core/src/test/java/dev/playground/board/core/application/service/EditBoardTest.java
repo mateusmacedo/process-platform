@@ -17,6 +17,7 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardFact.BoardRenamed;
 import dev.playground.board.core.domain.model.BoardFact.CodePrefixChanged;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CodePrefix;
@@ -108,6 +109,7 @@ class EditBoardTest {
   void refusesANameTakenByAnotherBoard() {
     purchases.boards.put(new Board(new BoardId("b-vendas"), WORKSPACE,
         "Vendas", CodePrefix.standard(), BoardRules.none(), Optional.empty(),
+        BoardLabels.none(),
         1, 0, SAVED));
 
     assertFails(Code.CONFLICT, editBoard.execute(

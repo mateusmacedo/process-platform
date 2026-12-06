@@ -1,0 +1,19 @@
+package dev.playground.board.adapters.in.rest;
+
+import dev.playground.board.core.domain.model.Color;
+import dev.playground.board.core.domain.model.Label;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+/** A etiqueta nova do catálogo: o nome e a cor (os nomes do painel). */
+public record BoardLabelRequest(
+    @NotBlank @Size(max = Label.NAME_MAX_LENGTH) String name,
+    @NotBlank @Schema(enumeration = {
+        "danger", "warning", "success", "info",
+        "primary", "secondary"}) String color) {
+
+  Color toColor() {
+    return Color.of(color);
+  }
+}

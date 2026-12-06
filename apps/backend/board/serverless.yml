@@ -168,6 +168,15 @@ functions:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/card-types/{typeId}/fields
           method: put
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/labels
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/labels/{labelId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/labels/{labelId}
+          method: delete
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/cards
           method: get
       - httpApi:
@@ -187,6 +196,45 @@ functions:
           method: put
       - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/type
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/labels/{labelId}
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/labels/{labelId}
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/due
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/due
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/due/complete
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/due/reopen
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/checklist
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}/check
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}/uncheck
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/comments
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/comments
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/comments/{commentId}
           method: delete
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o

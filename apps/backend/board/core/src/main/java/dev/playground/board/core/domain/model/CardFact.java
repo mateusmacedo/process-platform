@@ -82,6 +82,81 @@ public sealed interface CardFact extends DomainFact {
   }
 
   /**
+   * A etiqueta como estava no catálogo quando entrou no cartão ou saiu dele;
+   * o nome fica no fato porque o catálogo pode renomeá-la ou removê-la depois.
+   */
+  record LabelRef(String labelId, String name) {
+
+    static LabelRef of(Label label) {
+      return new LabelRef(label.id().value(), label.name());
+    }
+  }
+
+  record CardLabelsChanged(Occurrence occurrence, List<LabelRef> added,
+      List<LabelRef> removed) implements CardFact {
+
+    public CardLabelsChanged {
+      added = List.copyOf(added);
+      removed = List.copyOf(removed);
+    }
+
+    @Override
+    public String type() {
+      return "card.labels-changed.v1";
+    }
+  }
+
+  /** NOTE: {@code due} é a data nova, {@code AAAA-MM-DD}. */
+  record CardDueChanged(Occurrence occurrence, String due)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.due-changed.v1";
+    }
+  }
+
+  /** O cartão ficou sem prazo, e sem a marca de prazo cumprido. */
+  record CardDueCleared(Occurrence occurrence) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.due-cleared.v1";
+    }
+  }
+
+  record CardDueCompleted(Occurrence occurrence) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.due-completed.v1";
+    }
+  }
+
+  record CardDueReopened(Occurrence occurrence) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.due-reopened.v1";
+    }
+  }
+
+  /**
+   * O checklist ganhou, perdeu, marcou ou desmarcou um item; como o histórico
+   * do painel, o fato leva o progresso, {@code done} de {@code total}.
+   */
+  record CardChecklistChanged(Occurrence occurrence, int done, int total)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.checklist-changed.v1";
+    }
+  }
+
+  /**
    * Os campos que ganharam, perderam ou trocaram de valor; como a descrição,
    * o fato não leva os valores.
    */

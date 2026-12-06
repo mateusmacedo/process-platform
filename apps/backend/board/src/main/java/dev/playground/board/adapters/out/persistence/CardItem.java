@@ -2,14 +2,19 @@ package dev.playground.board.adapters.out.persistence;
 
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardDue;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
@@ -20,8 +25,10 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
 /**
  * NOTE: o cartão tem a partição dele e entra no índice {@code gsi1} pela
  * coluna, em ordem de posição. A descrição vazia, o tipo, os valores dos
- * campos, o responsável e o pai ausentes ficam fora do item; os valores vão em
- * texto JSON ({@link FieldsJson}).
+ * campos, as etiquetas, o prazo, o checklist, o responsável e o pai ausentes
+ * ficam fora do item, e {@code dueDone} só aparece com o prazo cumprido; os
+ * valores dos campos e o checklist vão em texto JSON ({@link FieldsJson} e
+ * {@link ChecklistJson}).
  */
 @DynamoDbBean
 public class CardItem {
@@ -39,6 +46,10 @@ public class CardItem {
   private String description;
   private String typeId;
   private String fields;
+  private List<String> labelIds;
+  private String due;
+  private Boolean dueDone;
+  private String checklist;
   private String assigneeId;
   private String parentId;
   private Long revision;
@@ -62,6 +73,16 @@ public class CardItem {
     item.fields = card.fields().isEmpty()
         ? null
         : FieldsJson.write(card.fields().values());
+    item.labelIds = card.labels().isEmpty()
+        ? null
+        : card.labels().stream().map(LabelId::value).toList();
+    item.due = card.due().map(due -> due.date().toString()).orElse(null);
+    item.dueDone = card.due().filter(CardDue::done).isPresent()
+        ? Boolean.TRUE
+        : null;
+    item.checklist = card.checklist().isEmpty()
+        ? null
+        : ChecklistJson.write(card.checklist());
     item.assigneeId = card.assignee().map(PersonId::value).orElse(null);
     item.parentId = card.parent().map(CardId::value).orElse(null);
     item.revision = stored.value();
@@ -75,9 +96,26 @@ public class CardItem {
         fields == null
             ? CardFieldValues.none()
             : new CardFieldValues(FieldsJson.read(fields)),
+        labelsOf(labelIds), dueOf(due, dueDone),
+        checklist == null ? Checklist.none() : ChecklistJson.read(checklist),
         Optional.ofNullable(assigneeId).map(PersonId::new),
         Optional.ofNullable(parentId).map(CardId::new),
         new Revision(revision));
+  }
+
+  private static List<LabelId> labelsOf(List<String> stored) {
+    if (stored == null) {
+      return List.of();
+    }
+    return stored.stream().map(LabelId::new).toList();
+  }
+
+  private static Optional<CardDue> dueOf(String date, Boolean done) {
+    if (date == null) {
+      return Optional.empty();
+    }
+    return Optional
+        .of(new CardDue(LocalDate.parse(date), Boolean.TRUE.equals(done)));
   }
 
   @DynamoDbPartitionKey
@@ -186,6 +224,38 @@ public class CardItem {
 
   public void setFields(String fields) {
     this.fields = fields;
+  }
+
+  public List<String> getLabelIds() {
+    return labelIds;
+  }
+
+  public void setLabelIds(List<String> labelIds) {
+    this.labelIds = labelIds;
+  }
+
+  public String getDue() {
+    return due;
+  }
+
+  public void setDue(String due) {
+    this.due = due;
+  }
+
+  public Boolean getDueDone() {
+    return dueDone;
+  }
+
+  public void setDueDone(Boolean dueDone) {
+    this.dueDone = dueDone;
+  }
+
+  public String getChecklist() {
+    return checklist;
+  }
+
+  public void setChecklist(String checklist) {
+    this.checklist = checklist;
   }
 
   public String getAssigneeId() {

@@ -25,6 +25,7 @@ import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import java.math.BigDecimal;
@@ -48,7 +49,8 @@ class EditCardTest {
         "Comprar café");
     purchases.cards.put(WORKSPACE, new Card(stored.id(), stored.board(),
         stored.column(), stored.number(), stored.position(), stored.title(),
-        "Do mês", stored.type(), stored.fields(), stored.assignee(),
+        "Do mês", stored.type(), stored.fields(), stored.labels(), stored.due(),
+        stored.checklist(), stored.assignee(),
         stored.parent(),
         stored.revision()));
   }
@@ -149,6 +151,7 @@ class EditCardTest {
     purchases.cards.put(WORKSPACE, new Card(stored.id(), stored.board(),
         stored.column(), stored.number(), stored.position(), stored.title(),
         stored.description(), Optional.of(ORDER), new CardFieldValues(values),
+        List.of(), Optional.empty(), Checklist.none(),
         stored.assignee(), stored.parent(), stored.revision()));
     purchases.cardTypes.put(WORKSPACE, orderType(1));
   }

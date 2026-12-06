@@ -16,6 +16,7 @@ import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
@@ -90,7 +91,8 @@ class BoardsResourceTest {
   private static Board stored(WorkspaceId workspace, String id, String name,
       long cardCount) {
     return new Board(new BoardId(id), workspace, name, CodePrefix.standard(),
-        BoardRules.none(), Optional.empty(), cardCount + 1, cardCount,
+        BoardRules.none(), Optional.empty(), BoardLabels.none(), cardCount + 1,
+        cardCount,
         new Revision(1));
   }
 

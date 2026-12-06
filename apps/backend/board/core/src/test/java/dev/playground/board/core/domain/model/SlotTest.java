@@ -27,7 +27,8 @@ class SlotTest {
 
   static Card card(String id, ColumnId column, Position position) {
     return new Card(new CardId(id), BOARD, column, 1, position, "Cartão " + id,
-        "", Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        "", Optional.empty(), CardFieldValues.none(), List.of(),
+        Optional.empty(), Checklist.none(), Optional.empty(),
         Optional.empty(), SAVED);
   }
 

@@ -1,17 +1,25 @@
 package dev.playground.board.config;
 
+import dev.playground.board.core.application.service.AddBoardLabel;
+import dev.playground.board.core.application.service.AddCardLabel;
 import dev.playground.board.core.application.service.AddCardType;
+import dev.playground.board.core.application.service.AddChecklistItem;
 import dev.playground.board.core.application.service.AddColumn;
+import dev.playground.board.core.application.service.AddComment;
 import dev.playground.board.core.application.service.ChangeCardType;
+import dev.playground.board.core.application.service.CheckChecklistItem;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
+import dev.playground.board.core.application.service.ClearCardDue;
 import dev.playground.board.core.application.service.ClearCardType;
 import dev.playground.board.core.application.service.ClearDoneColumn;
+import dev.playground.board.core.application.service.CompleteCardDue;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.DefineCardTypeFields;
 import dev.playground.board.core.application.service.DeleteBoard;
 import dev.playground.board.core.application.service.DisableBoardRule;
 import dev.playground.board.core.application.service.EditBoard;
+import dev.playground.board.core.application.service.EditBoardLabel;
 import dev.playground.board.core.application.service.EditCard;
 import dev.playground.board.core.application.service.EditCardType;
 import dev.playground.board.core.application.service.EditColumn;
@@ -19,26 +27,38 @@ import dev.playground.board.core.application.service.EnableBoardRule;
 import dev.playground.board.core.application.service.HideColumn;
 import dev.playground.board.core.application.service.ListBoards;
 import dev.playground.board.core.application.service.ListCards;
+import dev.playground.board.core.application.service.ListComments;
 import dev.playground.board.core.application.service.LockColumn;
 import dev.playground.board.core.application.service.MoveCard;
+import dev.playground.board.core.application.service.RemoveBoardLabel;
+import dev.playground.board.core.application.service.RemoveCardLabel;
 import dev.playground.board.core.application.service.RemoveCardType;
+import dev.playground.board.core.application.service.RemoveChecklistItem;
 import dev.playground.board.core.application.service.RemoveColumn;
+import dev.playground.board.core.application.service.RemoveComment;
 import dev.playground.board.core.application.service.RemoveWipLimit;
+import dev.playground.board.core.application.service.ReopenCardDue;
 import dev.playground.board.core.application.service.RepositionColumn;
+import dev.playground.board.core.application.service.SetCardDue;
 import dev.playground.board.core.application.service.SetWipLimit;
 import dev.playground.board.core.application.service.ShowColumn;
+import dev.playground.board.core.application.service.UncheckChecklistItem;
 import dev.playground.board.core.application.service.UnlockColumn;
 import dev.playground.board.core.application.service.ViewBoard;
 import dev.playground.board.core.application.service.ViewCard;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommentId;
+import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Comments;
 import dev.playground.board.core.domain.port.out.Grants;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -264,6 +284,118 @@ public class UseCases {
   ClearCardType clearCardType(Grants grants, Boards boards, Cards cards,
       Clock clock) {
     return new ClearCardType(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AddBoardLabel addBoardLabel(Grants grants, Boards boards, Clock clock) {
+    return new AddBoardLabel(grants, boards, () -> new LabelId(newId()),
+        clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  EditBoardLabel editBoardLabel(Grants grants, Boards boards, Clock clock) {
+    return new EditBoardLabel(grants, boards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveBoardLabel removeBoardLabel(Grants grants, Boards boards,
+      Clock clock) {
+    return new RemoveBoardLabel(grants, boards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AddCardLabel addCardLabel(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new AddCardLabel(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveCardLabel removeCardLabel(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new RemoveCardLabel(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SetCardDue setCardDue(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new SetCardDue(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ClearCardDue clearCardDue(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new ClearCardDue(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CompleteCardDue completeCardDue(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new CompleteCardDue(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReopenCardDue reopenCardDue(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new ReopenCardDue(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AddChecklistItem addChecklistItem(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new AddChecklistItem(grants, boards, cards,
+        () -> new ChecklistItemId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CheckChecklistItem checkChecklistItem(Grants grants, Boards boards,
+      Cards cards, Clock clock) {
+    return new CheckChecklistItem(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  UncheckChecklistItem uncheckChecklistItem(Grants grants, Boards boards,
+      Cards cards, Clock clock) {
+    return new UncheckChecklistItem(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveChecklistItem removeChecklistItem(Grants grants, Boards boards,
+      Cards cards, Clock clock) {
+    return new RemoveChecklistItem(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListComments listComments(Grants grants, Cards cards, Comments comments) {
+    return new ListComments(grants, cards, comments);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AddComment addComment(Grants grants, Cards cards, Comments comments,
+      Clock clock) {
+    return new AddComment(grants, cards, comments,
+        () -> new CommentId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveComment removeComment(Grants grants, Cards cards, Comments comments,
+      Clock clock) {
+    return new RemoveComment(grants, cards, comments, clock);
   }
 
   private static String newId() {

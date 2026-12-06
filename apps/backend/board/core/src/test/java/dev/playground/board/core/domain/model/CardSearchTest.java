@@ -16,6 +16,7 @@ class CardSearchTest {
   private static final Card COFFEE = new Card(new CardId("card-1"),
       new BoardId("b-1"), new ColumnId("c-todo"), 12, Position.first(),
       "Comprar Café do mês", "", Optional.empty(), CardFieldValues.none(),
+      List.of(), Optional.empty(), Checklist.none(),
       Optional.empty(),
       Optional.empty(), Revision.unsaved());
 

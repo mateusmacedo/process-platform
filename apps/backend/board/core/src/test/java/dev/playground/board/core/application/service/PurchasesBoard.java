@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardField;
@@ -15,6 +16,7 @@ import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.CommandRequest;
@@ -82,13 +84,14 @@ final class PurchasesBoard {
   static Card card(CardId id, ColumnId column, long number, Position position,
       String title) {
     return new Card(id, ID, column, number, position, title, "",
-        Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
+        Checklist.none(), Optional.empty(),
         Optional.empty(), SAVED);
   }
 
   static Board storedWithDoneColumn(ColumnId done) {
     return new Board(ID, WORKSPACE, "Compras", CodePrefix.standard(),
-        BoardRules.none(), Optional.of(done), 1, 0, SAVED);
+        BoardRules.none(), Optional.of(done), BoardLabels.none(), 1, 0, SAVED);
   }
 
   /** Troca o estado da coluna gravada, mantendo nome, lugar e revisão. */
@@ -109,18 +112,31 @@ final class PurchasesBoard {
         current.revision().next()));
   }
 
+  /** Outro pedido gravou o cartão: só a revisão dele avança. */
+  void touchCard(CardId id) {
+    Card current = cards.get(WORKSPACE, id);
+    cards.put(WORKSPACE, new Card(current.id(), current.board(),
+        current.column(), current.number(), current.position(),
+        current.title(), current.description(), current.type(),
+        current.fields(), current.labels(), current.due(),
+        current.checklist(), current.assignee(), current.parent(),
+        current.revision().next()));
+  }
+
   /** Outro pedido gravou o quadro: só a revisão dele avança. */
   void touchBoard() {
     Board current = boards.get(WORKSPACE, ID);
     boards.put(new Board(current.id(), current.workspace(), current.name(),
         current.codePrefix(), current.rules(), current.doneColumn(),
+        current.labels(),
         current.nextNumber(), current.cardCount(),
         current.revision().next()));
   }
 
   static Board stored(long cardCount) {
     return new Board(ID, WORKSPACE, "Compras", CodePrefix.standard(),
-        BoardRules.none(), Optional.empty(), cardCount + 1, cardCount, SAVED);
+        BoardRules.none(), Optional.empty(), BoardLabels.none(), cardCount + 1,
+        cardCount, SAVED);
   }
 
   /** Onde, por quem e quando acontecem os fatos dos testes. */

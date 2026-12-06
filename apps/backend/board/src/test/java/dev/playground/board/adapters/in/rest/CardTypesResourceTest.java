@@ -16,6 +16,7 @@ import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CardField;
 import dev.playground.board.core.domain.model.CardFieldKind;
@@ -85,7 +86,7 @@ class CardTypesResourceTest {
     receipts.clear();
     RestAssured.replaceFiltersWith(FreshKeys.FILTER);
     boards.put(new Board(PURCHASES, LEGAL, "Compras", CodePrefix.standard(),
-        BoardRules.none(), Optional.empty(), 1, 0, SAVED));
+        BoardRules.none(), Optional.empty(), BoardLabels.none(), 1, 0, SAVED));
     cardTypes.put(LEGAL, order(0));
   }
 

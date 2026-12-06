@@ -1,0 +1,36 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.ChecklistItemId;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/** Acrescenta o item, ainda não feito, no fim do checklist do cartão. */
+public final class AddChecklistItem {
+
+  public record Command(CardTarget target, String text) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+    }
+  }
+
+  private final CardPolicy policy;
+  private final Supplier<ChecklistItemId> ids;
+
+  public AddChecklistItem(Grants grants, Boards boards, Cards cards,
+      Supplier<ChecklistItemId> ids, Clock clock) {
+    this.policy = new CardPolicy(grants, boards, cards, clock);
+    this.ids = Objects.requireNonNull(ids, "ids");
+  }
+
+  public Uni<CardView> execute(Command command) {
+    ChecklistItemId item = ids.get();
+    return policy.apply(command.target(), (card, board,
+        by) -> card.addChecklistItem(item, command.text(), by));
+  }
+}

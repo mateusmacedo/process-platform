@@ -17,6 +17,7 @@ import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.BoardFact;
@@ -78,7 +79,8 @@ class CommandRecordsTest {
 
   private static BoardItem storedBoard() {
     return BoardItem.of(new Board(new BoardId("b-1"), WORKSPACE, "Compras",
-        CodePrefix.standard(), BoardRules.none(), Optional.empty(), 1, 0,
+        CodePrefix.standard(), BoardRules.none(), Optional.empty(),
+        BoardLabels.none(), 1, 0,
         new Revision(2)), new Revision(2));
   }
 

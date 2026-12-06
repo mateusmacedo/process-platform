@@ -3,6 +3,10 @@ package dev.playground.board.core.domain.model;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardFact.BoardCreated;
 import dev.playground.board.core.domain.model.BoardFact.BoardDeleted;
+import dev.playground.board.core.domain.model.BoardFact.BoardLabelAdded;
+import dev.playground.board.core.domain.model.BoardFact.BoardLabelRecolored;
+import dev.playground.board.core.domain.model.BoardFact.BoardLabelRemoved;
+import dev.playground.board.core.domain.model.BoardFact.BoardLabelRenamed;
 import dev.playground.board.core.domain.model.BoardFact.BoardRenamed;
 import dev.playground.board.core.domain.model.BoardFact.BoardRuleDisabled;
 import dev.playground.board.core.domain.model.BoardFact.BoardRuleEnabled;
@@ -13,8 +17,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Quadro de um workspace: nome, prefixo do código dos cartões, regras e a
- * coluna de conclusão.
+ * Quadro de um workspace: nome, prefixo do código dos cartões, regras, a
+ * coluna de conclusão e o catálogo de etiquetas.
  *
  * <p>
  * NOTE: {@code nextNumber} é o número que o próximo cartão recebe no código
@@ -24,7 +28,7 @@ import java.util.Optional;
  */
 public record Board(BoardId id, WorkspaceId workspace, String name,
     CodePrefix codePrefix, BoardRules rules, Optional<ColumnId> doneColumn,
-    long nextNumber, long cardCount, Revision revision) {
+    BoardLabels labels, long nextNumber, long cardCount, Revision revision) {
 
   public static final int NAME_MAX_LENGTH = 80;
   private static final long FIRST_NUMBER = 1;
@@ -39,6 +43,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     Objects.requireNonNull(codePrefix, "codePrefix");
     Objects.requireNonNull(rules, "rules");
     Objects.requireNonNull(doneColumn, "doneColumn");
+    Objects.requireNonNull(labels, "labels");
     Objects.requireNonNull(revision, "revision");
     name = Text.required(name, "O nome do quadro é obrigatório");
     if (name.length() > NAME_MAX_LENGTH) {
@@ -58,7 +63,8 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
   public static Change<Board> create(BoardId id, String name,
       CodePrefix codePrefix, Authorship by) {
     Board created = new Board(id, by.workspace(), name, codePrefix,
-        BoardRules.none(), Optional.empty(), FIRST_NUMBER, 0,
+        BoardRules.none(), Optional.empty(), BoardLabels.none(), FIRST_NUMBER,
+        0,
         Revision.unsaved());
     return Change.of(created, new BoardCreated(by.occurrence(id.value()),
         created.name(), codePrefix.value()));
@@ -66,7 +72,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
 
   public Change<Board> rename(String newName, Authorship by) {
     Board renamed = new Board(id, workspace, newName, codePrefix, rules,
-        doneColumn, nextNumber, cardCount, revision);
+        doneColumn, labels, nextNumber, cardCount, revision);
     if (renamed.name().equals(name)) {
       return Change.none(this);
     }
@@ -79,7 +85,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, newPrefix, rules,
-        doneColumn, nextNumber, cardCount, revision);
+        doneColumn, labels, nextNumber, cardCount, revision);
     return Change.of(changed,
         new CodePrefixChanged(by.occurrence(id.value()), newPrefix.value()));
   }
@@ -93,7 +99,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, codePrefix, rules,
-        Optional.of(column), nextNumber, cardCount, revision);
+        Optional.of(column), labels, nextNumber, cardCount, revision);
     return Change.of(changed,
         new DoneColumnChosen(by.occurrence(id.value()), column.value()));
   }
@@ -103,7 +109,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, codePrefix, rules,
-        Optional.empty(), nextNumber, cardCount, revision);
+        Optional.empty(), labels, nextNumber, cardCount, revision);
     return Change.of(changed,
         new DoneColumnCleared(by.occurrence(id.value())));
   }
@@ -113,7 +119,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, codePrefix,
-        rules.with(rule), doneColumn, nextNumber, cardCount, revision);
+        rules.with(rule), doneColumn, labels, nextNumber, cardCount, revision);
     return Change.of(changed,
         new BoardRuleEnabled(by.occurrence(id.value()), rule.name()));
   }
@@ -123,9 +129,52 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, codePrefix,
-        rules.without(rule), doneColumn, nextNumber, cardCount, revision);
+        rules.without(rule), doneColumn, labels, nextNumber, cardCount,
+        revision);
     return Change.of(changed,
         new BoardRuleDisabled(by.occurrence(id.value()), rule.name()));
+  }
+
+  public Change<Board> addLabel(LabelId labelId, String labelName,
+      Color color, Authorship by) {
+    Label label = new Label(labelId, labelName, color);
+    return Change.of(withLabels(labels.with(label)),
+        new BoardLabelAdded(by.occurrence(id.value()), labelId.value(),
+            label.name(), color.value()));
+  }
+
+  public Change<Board> renameLabel(LabelId labelId, String newName,
+      Authorship by) {
+    Label current = labels.require(labelId);
+    Label renamed = new Label(labelId, newName, current.color());
+    if (renamed.name().equals(current.name())) {
+      return Change.none(this);
+    }
+    return Change.of(withLabels(labels.replaced(renamed)),
+        new BoardLabelRenamed(by.occurrence(id.value()), labelId.value(),
+            renamed.name()));
+  }
+
+  public Change<Board> recolorLabel(LabelId labelId, Color color,
+      Authorship by) {
+    Label current = labels.require(labelId);
+    if (current.color() == color) {
+      return Change.none(this);
+    }
+    Label recolored = new Label(labelId, current.name(), color);
+    return Change.of(withLabels(labels.replaced(recolored)),
+        new BoardLabelRecolored(by.occurrence(id.value()), labelId.value(),
+            color.value()));
+  }
+
+  /**
+   * Tira a etiqueta do catálogo; os cartões que a tinham deixam de mostrá-la
+   * (ver {@link Card#labelsIn(BoardLabels)}).
+   */
+  public Change<Board> removeLabel(LabelId labelId, Authorship by) {
+    labels.require(labelId);
+    return Change.of(withLabels(labels.without(labelId)),
+        new BoardLabelRemoved(by.occurrence(id.value()), labelId.value()));
   }
 
   /** Exclui o quadro; recusa o que ainda tem cartões, inclusive arquivados. */
@@ -140,7 +189,8 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
 
   public NumberedCard numberNextCard() {
     Board counted = new Board(id, workspace, name, codePrefix, rules,
-        doneColumn, Math.addExact(nextNumber, 1), Math.addExact(cardCount, 1),
+        doneColumn, labels, Math.addExact(nextNumber, 1),
+        Math.addExact(cardCount, 1),
         revision);
     return new NumberedCard(counted, nextNumber);
   }
@@ -171,5 +221,10 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       throw BoardError.conflict("Esta é a coluna de conclusão do quadro:"
           + " escolha outra antes de removê-la.");
     }
+  }
+
+  private Board withLabels(BoardLabels changed) {
+    return new Board(id, workspace, name, codePrefix, rules, doneColumn,
+        changed, nextNumber, cardCount, revision);
   }
 }

@@ -10,22 +10,28 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
-import dev.playground.board.core.domain.model.CardFieldValues;
-import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardDue;
+import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
 import dev.playground.board.core.domain.model.CardSearch;
 import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.Checklist;
+import dev.playground.board.core.domain.model.ChecklistItem;
+import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
@@ -34,6 +40,7 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -42,10 +49,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 
 class DynamoCardsTest {
@@ -65,10 +72,14 @@ class DynamoCardsTest {
       MockedDynamo.CONFIG, dynamo.records());
   private static final Authorship BY = MockedDynamo.by(WORKSPACE);
 
+  private static final TableSchema<CardItem> CARD_ITEMS = TableSchema
+      .fromBean(CardItem.class);
+
   private static Card card(CardId id, String title, Position position,
       long number) {
     return new Card(id, BOARD, TODO, number, position, title, "",
-        Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
+        Checklist.none(), Optional.empty(),
         Optional.empty(), SAVED);
   }
 
@@ -108,7 +119,8 @@ class DynamoCardsTest {
 
   private static Cards.NewCard creation() {
     Board counted = new Board(BOARD, WORKSPACE, "Compras",
-        CodePrefix.standard(), BoardRules.none(), Optional.empty(), 8, 7,
+        CodePrefix.standard(), BoardRules.none(), Optional.empty(),
+        BoardLabels.none(), 8, 7,
         new Revision(5));
     Column column = new Column(TODO, BOARD, "A fazer", Position.first(),
         Optional.empty(), false, false, 1, Optional.of(Position.first()),
@@ -141,7 +153,7 @@ class DynamoCardsTest {
   void keepsTheOptionalFieldsOfTheCard() {
     Card full = new Card(COFFEE, BOARD, TODO, 7, Position.first(),
         "Comprar café", "Do mês", Optional.of(new CardTypeId("t-1")),
-        CardFieldValues.none(),
+        CardFieldValues.none(), List.of(), Optional.empty(), Checklist.none(),
         Optional.of(new PersonId("p-ana")), Optional.of(new CardId("card-0")),
         SAVED);
 
@@ -552,7 +564,8 @@ class DynamoCardsTest {
     Card plain = coffee();
     return new Card(plain.id(), plain.board(), plain.column(), plain.number(),
         plain.position(), plain.title(), plain.description(),
-        Optional.of(ORDER), values, plain.assignee(), plain.parent(),
+        Optional.of(ORDER), values, List.of(), Optional.empty(),
+        Checklist.none(), plain.assignee(), plain.parent(),
         plain.revision());
   }
 
@@ -667,5 +680,62 @@ class DynamoCardsTest {
         () -> await(cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT)));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void keepsTheLabelsTheDueAndTheChecklistOfTheCard() {
+    dynamo.acceptsWrites();
+    Card plain = coffee();
+    Card extras = new Card(plain.id(), plain.board(), plain.column(),
+        plain.number(), plain.position(), plain.title(), plain.description(),
+        plain.type(), plain.fields(),
+        List.of(new LabelId("l-1"), new LabelId("l-2")),
+        Optional.of(new CardDue(LocalDate.parse("2026-12-10"), true)),
+        new Checklist(List.of(
+            new ChecklistItem(new ChecklistItemId("i-1"), "Cotar", true),
+            new ChecklistItem(new ChecklistItemId("i-2"), "Pagar", false))),
+        plain.assignee(), plain.parent(), plain.revision());
+
+    Card saved = await(cards.save(WORKSPACE,
+        extras.addChecklistItem(new ChecklistItemId("i-3"), "Guardar", BY),
+        MockedDynamo.CONTEXT));
+
+    Map<String, AttributeValue> item = dynamo.transaction().transactItems()
+        .get(0).put().item();
+    assertEquals(List.of(AttributeValue.fromS("l-1"),
+        AttributeValue.fromS("l-2")), item.get("labelIds").l());
+    assertEquals("2026-12-10", item.get("due").s());
+    assertTrue(item.get("dueDone").bool());
+    assertEquals(saved.checklist(),
+        ChecklistJson.read(item.get("checklist").s()));
+    assertEquals(saved, CARD_ITEMS.mapToItem(item).toCard());
+  }
+
+  @Test
+  void leavesOutOfTheItemTheExtrasTheCardDoesNotHave() {
+    Map<String, AttributeValue> item = stored(coffee());
+
+    assertNull(item.get("labelIds"));
+    assertNull(item.get("due"));
+    assertNull(item.get("dueDone"));
+    assertNull(item.get("checklist"));
+  }
+
+  @Test
+  void keepsAPendingDueWithoutTheDoneMark() {
+    Card plain = coffee();
+    Card pending = plain
+        .scheduleDue(LocalDate.parse("2026-12-10"), BY).state();
+
+    Map<String, AttributeValue> item = stored(pending);
+
+    assertNull(item.get("dueDone"));
+    assertEquals(pending.due(), CARD_ITEMS.mapToItem(item).toCard().due());
+  }
+
+  @Test
+  void refusesChecklistJsonThatCannotBeRead() {
+    assertThrows(IllegalStateException.class,
+        () -> ChecklistJson.read("{not json"));
   }
 }

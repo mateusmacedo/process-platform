@@ -1,0 +1,63 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.CommandRequest;
+import dev.playground.board.core.domain.model.Comment;
+import dev.playground.board.core.domain.model.CommentId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Comments;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/** Acrescenta o comentário da pessoa que faz o pedido ao cartão. */
+public final class AddComment {
+
+  public record Command(WorkspaceId workspace, CardId card, String text,
+      CommandRequest request) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(card, "card");
+      Objects.requireNonNull(request, "request");
+    }
+  }
+
+  private final Grants grants;
+  private final Cards cards;
+  private final Comments comments;
+  private final Supplier<CommentId> ids;
+  private final Clock clock;
+
+  public AddComment(Grants grants, Cards cards, Comments comments,
+      Supplier<CommentId> ids, Clock clock) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.cards = Objects.requireNonNull(cards, "cards");
+    this.comments = Objects.requireNonNull(comments, "comments");
+    this.ids = Objects.requireNonNull(ids, "ids");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  public Uni<Comment> execute(Command command) {
+    return grants.in(command.workspace())
+        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .map(granted -> command.request().by(Actor.of(granted.person())))
+        .flatMap(context -> CardLookup
+            .require(cards, command.workspace(), command.card())
+            .flatMap(card -> add(command, context)));
+  }
+
+  private Uni<Comment> add(Command command, CommandContext context) {
+    Authorship by = new Authorship(command.workspace(), context.actor(),
+        clock.instant());
+    return comments.create(command.workspace(),
+        Comment.add(ids.get(), command.card(), command.text(), by), context);
+  }
+}

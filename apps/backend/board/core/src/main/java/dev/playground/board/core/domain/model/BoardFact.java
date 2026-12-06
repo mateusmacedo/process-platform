@@ -71,6 +71,47 @@ public sealed interface BoardFact extends DomainFact {
     }
   }
 
+  record BoardLabelAdded(Occurrence occurrence, String labelId, String name,
+      String color) implements BoardFact {
+
+    @Override
+    public String type() {
+      return "board.label-added.v1";
+    }
+  }
+
+  record BoardLabelRenamed(Occurrence occurrence, String labelId,
+      String name) implements BoardFact {
+
+    @Override
+    public String type() {
+      return "board.label-renamed.v1";
+    }
+  }
+
+  record BoardLabelRecolored(Occurrence occurrence, String labelId,
+      String color) implements BoardFact {
+
+    @Override
+    public String type() {
+      return "board.label-recolored.v1";
+    }
+  }
+
+  /**
+   * NOTE: os cartões continuam com o id da etiqueta, que a leitura deles não
+   * mostra mais e a próxima gravação das etiquetas do cartão tira.
+   */
+  record BoardLabelRemoved(Occurrence occurrence, String labelId)
+      implements
+        BoardFact {
+
+    @Override
+    public String type() {
+      return "board.label-removed.v1";
+    }
+  }
+
   record BoardDeleted(Occurrence occurrence) implements BoardFact {
 
     @Override
