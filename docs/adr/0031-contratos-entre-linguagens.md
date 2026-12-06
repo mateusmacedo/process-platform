@@ -15,9 +15,12 @@ O `access` já gera o OpenAPI das rotas no build e o versiona em `openapi/openap
 - **Mensagens**: comandos, eventos e atividades são descritos em **JSON Schema 2020-12**, um arquivo por mensagem e versão, com o nome `<nome>.v<n>.json`.
   - Compatível: acrescentar campo opcional na mesma versão.
   - Incompatível (tirar ou renomear campo, mudar tipo, tornar obrigatório): versão nova (`v<n+1>`), e as duas convivem enquanto houver produtor ou consumidor da antiga.
-- **Onde os esquemas moram**: no projeto Nx `contracts`, em `packages/contracts`, criado quando a primeira mensagem existir. Os testes do projeto validam cada esquema e os exemplos dele com o Ajv.
+- **Onde os esquemas moram**: no projeto Nx `contracts`, em `packages/contracts` (gerado pelo `@nx/js:library`, sem build), com cada esquema em `schemas/<nome>.v<n>.json` e `$id` `urn:playground:contracts:<nome>.v<n>`, e os exemplos em `examples/<nome>.v<n>/valid/` e `invalid/`. O target `validate` (no CI pelo `nx affected`) e os testes do projeto compilam cada esquema no Ajv 8 em modo estrito e exigem que os exemplos válidos passem e os inválidos falhem. Hoje ele tem os eventos de integração do `board`, `card.created.v1` e `card.moved.v1`.
+  - Cada esquema se basta: o envelope do ADR de outbox se repete em cada arquivo, sem `$ref` entre arquivos, e um teste confere que ele é o mesmo em todos.
+  - `format` é só anotação; o formato é conferido por `pattern`, que o Ajv e o validador do Java aplicam do mesmo jeito.
+  - O objeto não é fechado (`additionalProperties`), para o campo opcional novo ser compatível sem trocar a versão.
 - **Como chegam a cada linguagem**:
-  - Java: o projeto `contracts` é lido como recurso pelos serviços, e a validação na fronteira usa `com.networknt:json-schema-validator` da linha 2.x, que trabalha com o Jackson 2 do repositório;
+  - Java: o projeto `contracts` é lido como recurso pelos serviços, e a validação na fronteira usa `com.networknt:json-schema-validator` da linha 2.x, que trabalha com o Jackson 2 do repositório; nenhum serviço publica ainda, e a leitura e a validação entram no publicador do `board`, com o barramento;
   - Go: um target do projeto `contracts` copia os esquemas para dentro do módulo do worker, porque o `go:embed` não lê fora do módulo; a validação usa uma biblioteca de JSON Schema para Go, escolhida na entrega que criar o worker;
   - painel: não lê os esquemas de mensagem; fala com os serviços só por HTTP, pelo BFF.
 - O envelope comum das mensagens (identificadores, correlação, workspace) e a deduplicação ficam no ADR de outbox, eventos e idempotência.

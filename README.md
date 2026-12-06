@@ -92,6 +92,7 @@ Sem configuração, o painel guarda quadros e processos no navegador. Para ele f
 │   └── terraform/           Terraform do ambiente local: módulos e envs `platform` e `services`
 ├── packages/                libs compartilhadas
 │   ├── board-persistence/   adaptadores da tabela do board, da API e do consumidor do stream
+│   ├── contracts/           esquemas JSON Schema das mensagens entre serviços (eventos do board)
 │   └── rest-errors/         corpo de erro HTTP comum dos serviços Java
 ├── tools/
 │   └── serverless/          plugin Nx de Serverless Framework
