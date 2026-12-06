@@ -1230,6 +1230,96 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: rule `testing-conventions` (mock só na porta, preferindo um fake simples); inventário ("um kit novo simula as rotas do `board` na porta").
 
+### 01.26: Forma da porta da tela (`BoardCommands`) nesta parte
+
+- **Opções**: 1) manter o `BoardCommands` como está e mudá-lo na parte 3, junto com os chamadores, quando o `use-board.ts` passar a implementá-lo sobre o `BoardCommandStore`: ganha a tela, o adaptador do documento e os testes de hoje intactos; perde deixar para a parte 3 a lista das mudanças de forma. 2) mudar já os retornos síncronos (`addLane`, `addCard`, `duplicateCard`, `createLabel`, `createCardType`, `convertChecklistItem`, `duplicateCardTree`, `addBlocker` e os de processo) para `Promise`: perde porque obriga a mudar os cerca de 20 chamadores e os testes de tela agora, com o adaptador do documento ainda em uso, e a parte 3 os mudaria de novo. 3) criar uma segunda porta de tela: perde porque duplica o contrato que a parte 3 vai trocar.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o pedido desta parte proíbe trocar a tela e manda manter o adaptador do documento com os testes de hoje; a porta por comandos (`BoardCommandStore`) já cobre tudo, e a mudança de forma do `BoardCommands` é consequência da troca do adaptador (contagem de chamadores conferida com `grep` nos 13 métodos de retorno síncrono). O que muda fica listado no Registro, para a parte 3.
+
+### 01.26: Clientes das capacidades novas
+
+- **Opções**: 1) um arquivo por capacidade em `src/shared/api` (`card-details-api.ts`, `card-tree-api.ts`, `card-extras-api.ts`, `legacy-api.ts`, `board-catalog-api.ts`, com `card-extras-contract.ts`), cada um com a própria interface, e `CardApi` e `BoardApi` estendendo essas interfaces, com o `createX` espalhando os clientes: ganha arquivos abaixo de 300 linhas, o `PanelApi` sem campo novo e os testes que montam o `PanelApi` sem mudança; perde a leitura de uma interface espalhada em seis arquivos. 2) tudo em `card-api.ts` e `board-api.ts`: perde porque passariam de 600 linhas. 3) um campo novo no `PanelApi` por capacidade: perde porque obriga a mudar todos os testes que montam o `PanelApi`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "Cliente das rotas: onde e com que forma" (o lugar dos extras); rule `file-size-limits`; `AGENTS.md` do painel (`fetch` só em `src/shared/api`).
+
+### 01.26: Download do anexo
+
+- **Opções**: 1) método `download(path)` no `HttpClient`, com o mesmo tempo limite e a mesma tradução de erro, que lê o corpo como `Blob`, pede `application/octet-stream` (com JSON de menor peso para o corpo de erro) e tira o nome do `Content-Disposition`, primeiro do `filename*` em UTF-8 (RFC 8187) e depois do `filename`: ganha um só lugar com `fetch` e a sessão expirada também no download (o `withSessionExpiry` embrulha os dois); perde um método a mais na interface. 2) `fetch` direto no cliente dos anexos: perde a tradução de erro e o tempo limite. 3) abrir o endereço do arquivo numa aba: perde o nome do arquivo e mostra a falha como página.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a rota do arquivo só produz `application/octet-stream` (`@Produces` em `CardAttachmentsResource.java`; pedir só JSON daria `406`); o `ContentDisposition.java` do `board` escreve `filename` em ASCII e `filename*` em UTF-8; `AGENTS.md` do painel (falha como valor, `fetch` só em `src/shared/api`).
+
+### 01.26: Envio do arquivo anexado
+
+- **Opções**: 1) a intenção `add-attachment` recebe o nome e a `data:` URL que a tela já lê com o `FileReader`; o adaptador separa o tipo de mídia (sem parâmetros) e o base64, confere os 512.000 bytes pelo tamanho do base64, sem decodificar, e recusa antes do envio com o texto do `413 attachment_too_large`; o endereço que não é `data:` vira o link: ganha a tela de hoje sem mudança no envio e nenhuma chamada perdida com arquivo grande; perde aceitar só `data:` URL em base64 (a outra é recusada como `invalid_input`). 2) a intenção recebe os bytes (`Uint8Array`) e o painel codifica em base64: perde porque a tela teria de ler o arquivo de outro jeito e o painel ganharia um codificador. 3) mandar sem conferir e esperar o `413`: perde uma ida ao serviço com até cerca de 683 KB de corpo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `attachment-file-input.tsx` já usa `readAsDataURL`; README do `board` (teto de 512.000 bytes depois de decodificado, tipo de mídia `type/subtype`); ADR 0036; a constante `ATTACHMENT_MAX_BYTES` fica no cliente, com o porquê.
+
+### 01.26: Campos por tipo na porta
+
+- **Opções**: 1) a tela recebe e manda `CardFieldDefinition[]` (nome, rótulo, tipo, data, opções, valor inicial, obrigatório) e os valores como `string`, `number` ou `boolean`; o adaptador traduz o recorte de JSON Schema 2020-12 nos dois sentidos (`card-type-fields.ts`), e a recusa `422 invalid_card_fields` volta no desfecho com os `fields`, para o formulário marcar cada campo: ganha a porta na língua da tela e o JSON Schema só no adaptador; perde a tradução, que precisa acompanhar o recorte. 2) passar o esquema cru à tela: perde porque a tela teria de entender JSON Schema. 3) o `422` só como texto: perde a marcação por campo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0035 e README do `board` (o recorte: `type`, `title`, `format: date`, `enum`, `default`, `required`, `additionalProperties: false`); rule `reuse-before-build` (porta na língua do domínio); `problem.ts` já lê os `fields`.
+
+### 01.26: Leituras à parte do quadro
+
+- **Opções**: 1) porta `BoardReadings` dentro do `BoardCommandStore` (`readings`), com o arquivo do quadro, as relações, os comentários (paginados), os anexos, o download e o histórico (paginado) de um card, lidos quando a tela pede, e as pessoas do espaço: ganha a abertura do quadro sem essas leituras e um só objeto para a tela; perde a tela ter de pedir cada uma. 2) carregar tudo no cartão ao abrir o quadro: perde porque multiplica as leituras por cartão e o serviço não devolve esses itens na lista. 3) uma porta separada do `BoardCommandStore`: perde porque a tela precisaria de dois objetos com o mesmo escopo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o contrato do `board` tem rotas próprias para cada item (OpenAPI); rule `performance` (selecionar só o que usa, paginar); o card mostra só as contagens (`attachmentCount`, `relatedCardIds`, `children`).
+
+### 01.26: Nomes das pessoas
+
+- **Opções**: 1) os membros do `GET /access/workspaces/{id}`, pela porta `people` do `BoardServiceApi` (que o `AccessApi` do painel já satisfaz), lidos uma vez por quadro aberto e de novo depois de uma falha; o autor, quem anexou, quem agiu e o responsável aparecem pelo nome, `system` como "Regra do quadro" e quem saiu como "Pessoa fora do espaço": ganha o responsável por `personId` e um nome para cada id; perde uma leitura do `access` por quadro aberto. 2) o nome gravado no fato (`card.assigned.v1`): perde porque só esse fato guarda o nome. 3) mandar o `board` devolver os nomes: perde porque muda o contrato do serviço, que guarda só o id (ADR 0033).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `access` (`GET /workspaces/{id}` com os membros); README do `board` ("quem mostra o nome o procura nos membros do workspace"); o painel chama o `access` pela própria origem (`/access/*`).
+
+### 01.26: Frase do histórico
+
+- **Opções**: 1) `model/fact-text.ts`, uma frase por tipo de fato (`card.*.v1`) montada do `body`, com os nomes atuais de coluna, tipo e pessoa e a frase neutra para o fato desconhecido; o `activity-text.ts` fica como está até a retirada, porque a tela do documento ainda o usa: ganha as mesmas frases de hoje onde o fato traz o mesmo dado e nenhuma quebra na tela atual; perde dois arquivos de frase até a retirada. 2) traduzir o fato no `CardActivity` de hoje e reaproveitar o `activityText`: perde porque o fato não traz o título antigo, os nomes de coluna nem o dos campos, e o tipo teria de ganhar variantes. 3) mostrar o `type` cru: perde a leitura pela pessoa.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` ("a frase e os nomes de coluna e de tipo são do painel"); inventário do plano (`activity-text.ts`, "painel"); corpo de cada fato conferido nos `record` de `CardFact.java` e na gravação em `CommandRecords.body` (Jackson, sem a ocorrência).
+
+### 01.26: O que reler depois da resposta
+
+- **Opções**: 1) cada resposta aceita diz o que reler, a partir do quadro de antes: o pai na tela, depois de criar filho, mover, trocar o pai, converter item, copiar e arquivar (a contagem dos filhos muda a revisão dele); as colunas, depois de arquivar; o quadro inteiro, depois de restaurar e de copiar card com filhos (os cartões que voltam não vêm na resposta); o card, depois de anexar e de tirar anexo: ganha a tela e as revisões coerentes sem reler tudo; perde uma leitura a mais nesses comandos. 2) reler o quadro inteiro depois de todo comando: perde o custo e a posição de leitura das colunas. 3) não reler: perde porque a próxima edição do pai daria `412`, e a contagem de filhos e a de anexos ficariam velhas.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (a contagem de filhos "muda também a revisão do pai"; restaurar e copiar levam os descendentes; anexar muda a revisão do cartão); decisão "O que reler no 412" (manter as páginas lidas); o card que não está na tela não é relido (`withKnownCard`).
+
+### 01.26: If-Match nos comandos novos
+
+- **Opções**: 1) a revisão vai só no `PATCH` e no `DELETE` do tipo de cartão (revisão do tipo) e da etiqueta do quadro (revisão do quadro, que o serviço devolve no corpo e no `ETag` da etiqueta), além do `PATCH` do cartão com os campos; os comandos de política do cartão, os campos do tipo, os anexos e os campos de transição vão sem ela: ganha a proteção da edição concorrente onde o serviço a exige; perde nada. 2) em todos: perde porque recusaria com `412` mudanças que não se sobrepõem.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "If-Match em quais comandos"; README do `board` (`PATCH` e `DELETE` exigem o `If-Match`; nas rotas de comando de política ele é opcional; a etiqueta usa a revisão do quadro, conferido em `BoardLabelResponse.java`); a leitura do quadro passou a anotar a revisão de cada tipo.
+
+### 01.26: Efeito na hora das intenções novas
+
+- **Opções**: 1) mostrar na hora as edições que não dependem do serviço para existir (etiqueta do cartão, prazo e cumprido, responsável, item marcado, tipo e campos do cartão, nome e cor da etiqueta e do tipo); criar, remover, arquivar, restaurar, copiar, pai, bloqueio, relação, anexo, comentário e campos de transição esperam a resposta: ganha o mesmo critério da parte 1; perde a espera nessas ações. 2) mostrar tudo na hora: perde porque o id é do serviço e as recusas (ciclo, limite, membro) viriam depois de a tela mostrar o contrário.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "Fila de intenções e efeito na hora" (criar e remover esperam a resposta); README do `board` (as recusas de pai, bloqueio, relação e responsável).
+
+### 01.26: Arquivo do quadro na porta
+
+- **Opções**: 1) a leitura do arquivo devolve `ArchiveEntry` de um cartão só (o cartão escolhido no arquivamento, com a coluna de onde saiu e a data do `archived`), e restaurar é a intenção `restore-card` com o id dele; não há exclusão definitiva: ganha o modelo de tela de hoje (`ArchiveEntry`) sem os descendentes, que o serviço restaura junto; perde o `deleteArchived` da tela, que a parte 3 tira. 2) ler os descendentes de cada entrada: perde porque o serviço lista só os arquivados escolhidos e não tem rota dos descendentes.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (a página do arquivo "sem os descendentes que saíram com eles"; só o cartão que foi arquivado é restaurado); Registro da parte 1 ("não há exclusão definitiva de cartão no serviço").
+
+### 01.26: Campos de transição na porta
+
+- **Opções**: 1) intenções na língua da tela: `card-process` (a `ProcessRun` ou `null`), `card-step-of` (o `CardStepLink` ou `null`) e `legacy-bindings` (os inícios automáticos e os roteiros); o `legacyBindings` guarda `{ startBindings, processes }`, as mesmas chaves que o documento usava, e os dois vazios tiram o campo; a leitura usa os leitores de hoje (`processCardData`, `toStartBinding`, `toProcesses`): ganha o motor do navegador lendo e gravando o mesmo formato até a 03; perde nada. 2) objeto JSON cru na intenção: perde porque a tela montaria o formato. 3) outro formato para o `legacyBindings`: perde os leitores prontos.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0028 (campos opacos, lidos e gravados pelo motor do navegador até o `run`); inventário (`stored-process.ts` e `stored-bindings.ts`, "transição"); README do `board` (guardar o mesmo valor e tirar o ausente respondem `200` sem gravar).
+
+### 01.26: Contagens do serviço no cartão da tela
+
+- **Opções**: 1) o `BoardCard` ganha `children` (total e concluídos), `relatedCardIds`, `attachmentCount` e `fields`, e o `BoardCardType` ganha `fields` e `cardCount`, todos opcionais e só no cartão lido do serviço: ganha o progresso dos filhos, os selos e o formulário dos campos sem ler todos os cartões; perde o modelo com campos que o adaptador do documento não preenche. 2) a tela contar a partir dos cartões lidos: perde porque, com a leitura paginada, a tela não tem todos os cartões.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `board.ts` é "painel, muda" no inventário; decisão "Leitura paginada por coluna"; README do `board` (`children` com `total` e `done`, `relatedCardIds`, `attachmentCount`).
+
+### 01.26: Divisão do adaptador em módulos
+
+- **Opções**: 1) dividir pela responsabilidade: `board-reads.ts` (as leituras do quadro, saídas do adaptador), `intent-refusal.ts` (a recusa), `board-readings.ts` (as leituras à parte), `intent-acceptance.ts` (tipos e respostas aceitas), um arquivo de envio por capacidade (`layout-`, `card-`, `card-extra-` e `catalog-intent-requests.ts`) com o despachante em `intent-requests.ts`, e `service-cards.ts` e `service-catalog.ts` ao lado de `service-board.ts`: ganha arquivos perto de 300 linhas e sem ciclo de import; perde mais arquivos. 2) acrescentar tudo aos arquivos da parte 1: perde porque `command-board-store.ts` e `intent-requests.ts` passariam de 500 linhas.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `file-size-limits`; Biome com `noImportCycles` como erro (`AGENTS.md` da raiz); o Registro da parte 1 já apontava o `command-board-store.ts` acima da referência.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
