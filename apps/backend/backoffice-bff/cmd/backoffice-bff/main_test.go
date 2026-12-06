@@ -48,12 +48,28 @@ func TestBuildRouterSoRegistraAAPIDoPainelComOEndereco(t *testing.T) {
 			}
 			recorder := httptest.NewRecorder()
 
-			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/panel-api/boards", nil))
+			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/panel-api/process-definitions", nil))
 
 			if recorder.Code != test.want {
 				t.Fatalf("status esperado %d, recebido %d", test.want, recorder.Code)
 			}
 		})
+	}
+}
+
+func TestBuildRouterSempreRegistraAsRotasDoBoard(t *testing.T) {
+	values := localEnvironment()
+	values[envPanelAPI] = ""
+	router, err := buildRouter(context.Background(), environment(values), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	recorder := httptest.NewRecorder()
+
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/panel-api/v1/workspaces/ws-1/boards", nil))
+
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("sem sessão, status esperado 401, recebido %d", recorder.Code)
 	}
 }
 

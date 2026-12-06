@@ -13,13 +13,15 @@ import (
 //
 // NOTE: publicBaseURL é a origem do painel, por onde o navegador alcança o
 // BFF; secureCookies só fica desligado com o painel em http://localhost;
-// accessBaseURL é o endereço da API de autorização; panelAPIBaseURL, o da API
-// do painel, que é opcional: sem ele, as rotas /panel-api não existem.
+// accessBaseURL é o endereço da API de autorização; boardBaseURL, o do serviço
+// de quadros; panelAPIBaseURL, o da API do painel, que é opcional: sem ele, as
+// rotas das definições de processo não existem.
 type config struct {
 	publicBaseURL   string
 	secureCookies   bool
 	clientSecretARN string
 	accessBaseURL   string
+	boardBaseURL    string
 	panelAPIBaseURL string
 	oidc            oidc.Config
 }
@@ -38,6 +40,7 @@ const (
 	envRevokeURL   = "OIDC_REVOCATION_URL"
 	envBackchannel = "OIDC_BACKCHANNEL_BASE_URL"
 	envAccessBase  = "ACCESS_BASE_URL"
+	envBoardBase   = "BOARD_BASE_URL"
 	envPanelAPI    = "PANEL_API_BASE_URL"
 )
 
@@ -51,6 +54,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 	clientID := environment.required(envClientID)
 	secretARN := environment.required(envSecretARN)
 	accessBase := environment.requiredURL(envAccessBase)
+	boardBase := environment.requiredURL(envBoardBase)
 	secureCookies := environment.checkOrigin(envPublicBase, publicBase)
 	environment.checkOrigin(envIssuer, issuer)
 
@@ -59,6 +63,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		secureCookies:   secureCookies,
 		clientSecretARN: secretARN,
 		accessBaseURL:   accessBase,
+		boardBaseURL:    boardBase,
 		panelAPIBaseURL: environment.optionalURL(envPanelAPI),
 		oidc: oidc.Config{
 			Issuer:             issuer,

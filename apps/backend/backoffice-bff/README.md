@@ -4,15 +4,16 @@ BFF (backend for frontend) do painel, em Go, no runtime `provided.al2023`. Cuida
 
 ## Rotas
 
-| Rota                 | O que faz                                                                                                                                                                                                                                                                                             |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /auth/login`    | Inicia o login por código de autorização com PKCE e redireciona para o provedor. `?returnTo=/caminho` diz para onde voltar depois; só aceita caminho do próprio painel.                                                                                                                               |
-| `GET /auth/callback` | Recebe o retorno do provedor, troca o código pelos tokens, grava os cookies e volta para o painel. Se falhar, volta para `/entrar?erro=indisponivel`, `invalido` ou `negado`.                                                                                                                         |
-| `GET /auth/session`  | Devolve `{ "user": { "displayName", "email" }, "platformAdmin", "workspaces" }`, ou `401` com `unauthenticated`. Com o provedor de identidade ou o `access` fora do ar, `502` com `identity_unavailable` ou `authorization_unavailable`. Renova os tokens quando o ID token ou o access token venceu. |
-| `POST /auth/logout`  | Revoga o refresh token, apaga os cookies e devolve `{ "logoutUrl" }`, o endereço de sair do provedor. Requisição vinda de outro site é recusada.                                                                                                                                                      |
-| `GET /health`        | `204`, para o health check.                                                                                                                                                                                                                                                                           |
-| `/access/*`          | Tradução para o [`access`](../access/README.md), com o `Bearer` de quem está logado (seção abaixo).                                                                                                                                                                                                   |
-| `/panel-api/*`       | Tradução para a API do painel (quadros e definições de processo), com o `Bearer` de quem está logado. Só existe com `PANEL_API_BASE_URL` (seção abaixo).                                                                                                                                              |
+| Rota                                       | O que faz                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /auth/login`                          | Inicia o login por código de autorização com PKCE e redireciona para o provedor. `?returnTo=/caminho` diz para onde voltar depois; só aceita caminho do próprio painel.                                                                                                                               |
+| `GET /auth/callback`                       | Recebe o retorno do provedor, troca o código pelos tokens, grava os cookies e volta para o painel. Se falhar, volta para `/entrar?erro=indisponivel`, `invalido` ou `negado`.                                                                                                                         |
+| `GET /auth/session`                        | Devolve `{ "user": { "displayName", "email" }, "platformAdmin", "workspaces" }`, ou `401` com `unauthenticated`. Com o provedor de identidade ou o `access` fora do ar, `502` com `identity_unavailable` ou `authorization_unavailable`. Renova os tokens quando o ID token ou o access token venceu. |
+| `POST /auth/logout`                        | Revoga o refresh token, apaga os cookies e devolve `{ "logoutUrl" }`, o endereço de sair do provedor. Requisição vinda de outro site é recusada.                                                                                                                                                      |
+| `GET /health`                              | `204`, para o health check.                                                                                                                                                                                                                                                                           |
+| `/access/*`                                | Tradução para o [`access`](../access/README.md), com o `Bearer` de quem está logado (seção abaixo).                                                                                                                                                                                                   |
+| `/panel-api/v1/workspaces/{workspaceId}/*` | Tradução para o [`board`](../board/README.md) (quadros, colunas, cartões e anexos), com o `Bearer` de quem está logado (seção abaixo).                                                                                                                                                                |
+| `/panel-api/process-definitions*`          | Tradução para a API do painel (definições de processo), com o `Bearer` de quem está logado. Só existe com `PANEL_API_BASE_URL` (seção abaixo).                                                                                                                                                        |
 
 ### Tradução para o access
 
@@ -30,20 +31,30 @@ O painel administra espaços de trabalho, papéis e membros chamando o `access` 
 
 A resposta volta como veio, com o status e o `code` de erro do `access`, que é quem decide a permissão. Se o `access` recusa o token (`401`), o BFF renova a sessão uma única vez e repete a chamada; sem sessão, responde `401` com `unauthenticated` e apaga os cookies. Com o `access` fora do ar, `502` com `access_unavailable`, e o detalhe vai para o log (`access_relay_failed`). Corpo acima de 64 KiB é recusado com `413`. Escrita vinda de outro site é recusada pela mesma proteção de CSRF.
 
+### Tradução para o board
+
+O painel usa o quadro chamando o [`board`](../board/README.md) pelo BFF, em `/panel-api/<caminho do board>`: `/panel-api/v1/workspaces/{workspaceId}/...` vai para `/v1/workspaces/{workspaceId}/...`. Só passam as operações do contrato do `board`, o [`openapi.yaml`](../board/openapi/openapi.yaml), numa lista explícita de método e caminho (`boardRoutePatterns`, em `cmd/backoffice-bff/board_routes.go`); um teste lê o contrato e falha se as duas listas divergirem, então rota nova do `board` só chega ao painel depois de entrar na lista. A tabela das rotas, das permissões e dos códigos de erro é a do README do `board`.
+
+- **Sessão**: como na tradução para o `access`: o access token da sessão vai no `Bearer`, o navegador nunca o vê, o `401` do `board` renova a sessão uma vez e repete a chamada, e sem sessão a resposta é `401` com `unauthenticated`.
+- **Ida**: passam `Idempotency-Key` (toda escrita do `board` a exige), `If-Match` e `If-None-Match`, o `Content-Type` e o `Accept` do painel (sem eles, `application/json`) e o `X-Request-Id` com o `requestId` do BFF. Cookie, o `Authorization` do navegador, cabeçalhos de salto (`Connection`, `Keep-Alive`) e qualquer outro não passam.
+- **Volta**: voltam o status e o corpo como vieram, com `Content-Type`, `ETag` (a revisão, entre aspas) e, no download do anexo, `Content-Disposition`, `X-Content-Type-Options` e `Cache-Control`. O `board` não manda `Location`. Toda resposta do BFF leva o `X-Request-Id` dele; o corpo de erro do `board` traz o `requestId` do próprio `board`.
+- **Corpo binário**: o repasse não transforma o corpo em nenhum sentido. O download do anexo (`GET .../attachments/{attachmentId}/content`, `application/octet-stream`) chega com os mesmos bytes também com o BFF na Lambda: o `aws-lambda-go-api-proxy` devolve em base64 o corpo que não é UTF-8 válido, e o API Gateway o decodifica; o mesmo vale para o corpo em base64 que o API Gateway entrega no pedido.
+- **Tetos**: o pedido vai até 1 MiB, acima do maior pedido legítimo (o anexo no teto de 500 KB chega em base64 dentro do JSON, com cerca de 683 KB; os campos de transição vão até 256 KB); acima disso, `413` com `payload_too_large`. O anexo acima de 500 KB, até cerca de 768 KiB (o que cabe em 1 MiB de base64 no JSON), chega ao `board`, que responde `413` com `attachment_too_large`. A resposta vai até 5 MiB, abaixo do limite de 6 MB da Lambda; acima disso, `502`.
+- **Erros**: o erro do `board` volta como veio, com o status e o corpo `{"error":{...}}` (por exemplo, `409 column_wip_limit`, `412 precondition_failed`, `413 attachment_too_large`, `422 invalid_card_fields` com `fields`). Os erros do próprio BFF usam o mesmo formato: `404` com `not_found` para a rota ou o método fora da lista, `413` com `payload_too_large`, `401` com `unauthenticated` e, com o `board` fora do ar ou sem resposta no prazo, `502` com `board_unavailable` (o detalhe vai para o log, `board_relay_failed`).
+- **Prazo**: 10 s por chamada, o bastante para a partida a frio do `board` e do `access` juntos; o pior caminho (chamar, renovar o token e chamar de novo) fica abaixo dos 29 s da função.
+
 ### Tradução para a API do painel
 
-Os quadros e as definições de processo ficam na API do painel, cujo contrato é o [`openapi.yaml`](../../frontend/backoffice-mock/openapi.yaml) do `backoffice-mock`. O painel a chama pelo BFF, em `/panel-api/<caminho da API>`, e só passam as rotas do contrato; o `/health` e a administração do mock (`/mockoon-admin/*`) ficam de fora:
+As definições de processo ficam na API do painel, cujo contrato é o [`openapi.yaml`](../../frontend/backoffice-mock/openapi.yaml) do `backoffice-mock`. O painel a chama pelo BFF, em `/panel-api/<caminho da API>`, e só passam as rotas de definições de processo do contrato; as de quadros (`/boards`) não passam mais, porque o quadro é do `board`, e o `/health` e a administração do mock (`/mockoon-admin/*`) ficam de fora:
 
 | Rota do BFF                                       | Rota da API                             |
 | ------------------------------------------------- | --------------------------------------- |
-| `GET` e `POST /panel-api/boards`                  | `GET` e `POST /boards`                  |
-| `GET`, `PUT` e `DELETE /panel-api/boards/{id}`    | `GET`, `PUT` e `DELETE /boards/{id}`    |
 | `GET` e `POST /panel-api/process-definitions`     | `GET` e `POST /process-definitions`     |
 | `GET` e `PUT /panel-api/process-definitions/{id}` | `GET` e `PUT /process-definitions/{id}` |
 
-A sessão, a renovação do token e o `401` funcionam como na tradução para o `access`. A concorrência otimista atravessa o BFF: `If-Match` e `If-None-Match` vão para a API, e `ETag` e `Location` voltam ao painel, com o `Location` posto sob `/panel-api`; os demais cabeçalhos não passam. O `412` de revisão desatualizada volta como veio, com o corpo. Com a API fora do ar, `502` com `panel_api_unavailable`, e o detalhe vai para o log (`panel_api_relay_failed`). O corpo do pedido e a resposta vão até 5 MiB, abaixo do limite de 6 MB da Lambda: a gravação leva o quadro inteiro, com os anexos dentro, e a lista de quadros pode trazer cada documento inteiro; acima disso, `413` no pedido e `502` na resposta. Sem `PANEL_API_BASE_URL`, as rotas não existem (`404`).
+A sessão, a renovação do token e o `401` funcionam como na tradução para o `access`. A concorrência otimista atravessa o BFF: `If-Match` e `If-None-Match` vão para a API, e `ETag` e `Location` voltam ao painel, com o `Location` posto sob `/panel-api`; os cabeçalhos são os mesmos da tradução para o `board`. O `412` de revisão desatualizada volta como veio, com o corpo. Com a API fora do ar, `502` com `panel_api_unavailable`, e o detalhe vai para o log (`panel_api_relay_failed`). O corpo do pedido e a resposta vão até 5 MiB, abaixo do limite de 6 MB da Lambda: a gravação leva a definição inteira, e a lista pode trazer cada documento inteiro; acima disso, `413` no pedido e `502` na resposta. Sem `PANEL_API_BASE_URL`, as rotas não existem (`404`).
 
-As duas traduções usam o mesmo `internal/relay`. Nas duas, a resposta acima do teto é falha (`502`), e não um corpo cortado.
+As três traduções usam o mesmo `internal/relay`. Em todas, a resposta acima do teto é falha (`502`), e não um corpo cortado, e a rota fora da lista responde `404` com `not_found`.
 
 A proteção contra requisição forjada por outro site (CSRF) é a `http.CrossOriginProtection` da biblioteca padrão do Go, com a origem do painel declarada como confiável.
 
@@ -55,7 +66,7 @@ O painel alcança essas rotas pela **própria origem** (rewrite no ambiente loca
 
 - `internal/core/`: a sessão (`Sessions`), com a renovação do access token antes de repetir uma chamada recusada (`WithAccessToken`), e as portas `IdentityProvider` e `Authorizations`. Sem `net/http`, sem ambiente e sem tipo de provedor.
 - `internal/access/`: o adaptador do `access`, com o `net/http` da biblioteca padrão: a porta `Authorizations` chama `GET /me`, com o `Bearer` da pessoa e prazo de 10 s.
-- `internal/relay/`: leva uma chamada a um serviço de domínio com o `Bearer` da pessoa e os cabeçalhos da lista, e devolve a resposta como veio; serve as rotas de `/access/*` e de `/panel-api/*`.
+- `internal/relay/`: leva uma chamada a um serviço de domínio com o `Bearer` da pessoa e os cabeçalhos da lista, e devolve a resposta como veio; serve as rotas de `/access/*`, as do `board` e as das definições de processo, em `/panel-api/*`.
 - `internal/oidc/`: o adaptador do provedor, sobre duas bibliotecas: `golang.org/x/oauth2` (fluxo de código com PKCE, troca e renovação) e `github.com/coreos/go-oidc` (descoberta pelo `/.well-known/openid-configuration` e verificação do ID token). O código próprio é só o que elas não cobrem: revogar o refresh token, montar o endereço de sair e levar as chamadas do servidor por outra origem no Floci.
 - `cmd/backoffice-bff/`: configuração, cookies, rotas e a partida nos dois runtimes (Lambda e HTTP).
 
@@ -76,9 +87,10 @@ Lida do ambiente em um só ponto e validada na partida, com todos os problemas l
 | `OIDC_REVOCATION_URL`       | não         | Endereço de revogação, para o provedor que não publica `revocation_endpoint`.                                             |
 | `OIDC_BACKCHANNEL_BASE_URL` | não         | Origem pela qual o servidor alcança o provedor, quando é outra que a do navegador (a Lambda dentro do Floci).             |
 | `ACCESS_BASE_URL`           | sim         | Endereço da API de autorização (o `access`).                                                                              |
-| `PANEL_API_BASE_URL`        | não         | Endereço da API do painel. Sem ela, as rotas `/panel-api/*` não são registradas.                                          |
+| `BOARD_BASE_URL`            | sim         | Endereço do serviço de quadros (o `board`).                                                                               |
+| `PANEL_API_BASE_URL`        | não         | Endereço da API do painel. Sem ela, as rotas das definições de processo não são registradas.                              |
 
-No `serverless.yml`, os valores vêm do contrato da plataforma no SSM: `platform/cognito-user-pool/{issuer,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. O endereço do `access` vem do contrato que ele publica, `access/api/base-url` (no stage local, montado com `access/api/id` e o nome que o DNS do Floci resolve); por isso o `access` é implantado antes do BFF. A API do painel ainda não tem serviço nem contrato no SSM, e o mock dela escuta só no loopback do host, fora do alcance da Lambda na rede do Floci: no `serverless.yml`, `PANEL_API_BASE_URL` fica vazia. No modo HTTP (`serve`), o `scripts/local-env.sh` aponta para o mock em `http://127.0.0.1:4010` (`BACKOFFICE_MOCK_PORT` muda a porta; `PANEL_API_BASE_URL=` vazia desliga).
+No `serverless.yml`, os valores vêm do contrato da plataforma no SSM: `platform/cognito-user-pool/{issuer,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. Os endereços do `access` e do `board` vêm do contrato que cada um publica, `access/api/base-url` e `board/api/base-url` (no stage local, montados com `access/api/id` e `board/api/id` e o nome que o DNS do Floci resolve); por isso a ordem de implantação é `access`, `board` e, por último, o BFF. No API Gateway, o BFF declara `/auth/*` e `ANY /panel-api/v1/workspaces/{proxy+}`: a lista do que passa fica no BFF, que responde `404` ao resto; `/access/*` e as definições de processo seguem só no modo HTTP local. A API do painel ainda não tem serviço nem contrato no SSM, e o mock dela escuta só no loopback do host, fora do alcance da Lambda na rede do Floci: no `serverless.yml`, `PANEL_API_BASE_URL` fica vazia. No modo HTTP (`serve`), o `scripts/local-env.sh` aponta para o mock em `http://127.0.0.1:4010` (`BACKOFFICE_MOCK_PORT` muda a porta; `PANEL_API_BASE_URL=` vazia desliga).
 
 ## Comandos
 
@@ -87,11 +99,13 @@ pnpm nx test backoffice-bff
 pnpm nx lint backoffice-bff
 pnpm nx build backoffice-bff
 pnpm nx serve backoffice-bff     # modo HTTP contra o Floci, na porta 4020
-pnpm nx smoke backoffice-bff     # entra, lê a sessão com a autorização do access, renova e sai
+pnpm nx smoke backoffice-bff     # entra, lê a sessão, usa o board pelo repasse (HTTP e Lambda), renova e sai
 pnpm nx deploy backoffice-bff    # deploy no Floci
 ```
 
-O `serve` e o `smoke` precisam do Floci no ar, da plataforma aplicada (`pnpm nx run infra-local:local:provision`) e do `access` implantado (`pnpm nx deploy access`). Eles leem a configuração do SSM por `scripts/local-env.sh`.
+O `serve` e o `smoke` precisam do Floci no ar, da plataforma aplicada (`pnpm nx run infra-local:local:provision`) e do `access` e do `board` implantados (`pnpm nx deploy access`, depois `pnpm nx deploy board`); o `smoke` precisa também do BFF implantado (`pnpm nx deploy backoffice-bff`). Eles leem a configuração do SSM por `scripts/local-env.sh`.
+
+O `smoke` roda o BFF no modo HTTP e, com uma pessoa e um workspace descartáveis (a pessoa administra a plataforma, o que dá a ela as permissões do workspace no `/me` do `access`), confere pelo repasse: a lista de quadros, criar quadro (com o `ETag` e a mesma `Idempotency-Key` repetida), coluna e cartão, o `412` do `board` com revisão velha, um anexo de 500 KB de bytes aleatórios enviado e baixado com o SHA-256 e os quatro cabeçalhos do download conferidos, o `413 attachment_too_large` do `board`, o `404 not_found` do BFF para rota fora da lista e para a rota antiga `/panel-api/boards`, e a remoção do anexo. Com os mesmos cookies, repete a lista, o envio e o download na Lambda implantada, pelo API Gateway do Floci. Na saída, apaga o usuário no Cognito e, direto nas tabelas e no bucket, os itens do workspace.
 
 ## Usuário local
 

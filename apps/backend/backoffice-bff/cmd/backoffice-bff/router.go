@@ -14,10 +14,22 @@ func newRouter(auth authHandlers, protection *http.CrossOriginProtection, relays
 	mux.HandleFunc("GET /auth/callback", withoutCaching(auth.callback))
 	mux.HandleFunc("GET /auth/session", withoutCaching(auth.session))
 	mux.HandleFunc("POST /auth/logout", withoutCaching(auth.logout))
+	registered := map[string]bool{}
 	for _, routes := range relays {
 		routes.register(mux)
+		if !registered[routes.prefix] {
+			mux.HandleFunc(routes.prefix+"/", withoutCaching(routeNotFound))
+			registered[routes.prefix] = true
+		}
 	}
 	return assignRequestID(logRequest(recoverPanic(protection.Handler(mux))))
+}
+
+// WHY: a rota fora da lista de um repasse é decisão do BFF, e não do serviço;
+// o painel a recebe no mesmo corpo de erro dos outros erros do BFF, e não no
+// texto do ServeMux. Vale também para o método que a lista não tem.
+func routeNotFound(w http.ResponseWriter, r *http.Request) {
+	writeError(w, r, http.StatusNotFound, "not_found", "Rota não encontrada")
 }
 
 // statusRecorder guarda o status que o handler escreveu, para o resumo da

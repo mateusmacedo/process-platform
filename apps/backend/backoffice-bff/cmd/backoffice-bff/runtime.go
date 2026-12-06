@@ -136,10 +136,13 @@ const (
 // id gerado.
 //
 // WHY: o cabeçalho vem do cliente; o tamanho é limitado para ele não inflar
-// cada linha de log da requisição.
+// cada linha de log da requisição. O id volta no X-Request-Id de toda
+// resposta, para o painel ligar ao log do BFF também uma resposta sem erro.
 func assignRequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(withRequestID(r.Context(), requestIDFor(r))))
+		id := requestIDFor(r)
+		w.Header().Set(requestIDHeader, id)
+		next.ServeHTTP(w, r.WithContext(withRequestID(r.Context(), id)))
 	})
 }
 

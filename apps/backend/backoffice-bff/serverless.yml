@@ -10,20 +10,23 @@ plugins:
 # WHY: dentro da Lambda do Floci, `localhost` é o próprio container; o BFF
 # alcança o provedor pelo nome que o DNS do Floci resolve, e o navegador
 # continua indo por `localhost:4566`. Fora do stage local não há troca.
-# NOTE: o endereço do access vem do contrato que ele publica no SSM, então o
-# access é implantado antes do BFF; no stage local, o endereço é montado com o
-# id da API e o nome que o DNS do Floci resolve.
+# NOTE: os endereços do access e do board vêm do contrato que cada um publica
+# no SSM, então os dois são implantados antes do BFF; no stage local, o
+# endereço é montado com o id da API e o nome que o DNS do Floci resolve.
 # NOTE: a API do painel ainda não tem serviço nem contrato no SSM, e o mock
 # (apps/frontend/backoffice-mock) só escuta no loopback do host, fora do alcance da
-# Lambda na rede do Floci. Vazio, o BFF não registra as rotas /panel-api.
+# Lambda na rede do Floci. Vazio, o BFF não registra as rotas das definições
+# de processo.
 params:
   default:
     oidcBackchannelBaseUrl: ''
     accessBaseUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    boardBaseUrl: ${ssm:${self:custom.ssm}/board/api/base-url}
     panelApiBaseUrl: ''
   local:
     oidcBackchannelBaseUrl: http://localhost.floci.io:4566
     accessBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    boardBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/board/api/id}/$default
 
 # WHY: sem `logRetentionInDays` o grupo de logs da função nunca expira e o
 # custo de armazenamento só cresce; prod guarda mais para investigação.
@@ -65,6 +68,7 @@ provider:
     OIDC_REVOCATION_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}/oauth2/revoke
     OIDC_BACKCHANNEL_BASE_URL: ${param:oidcBackchannelBaseUrl}
     ACCESS_BASE_URL: ${param:accessBaseUrl}
+    BOARD_BASE_URL: ${param:boardBaseUrl}
     PANEL_API_BASE_URL: ${param:panelApiBaseUrl}
   iam:
     role:
@@ -76,6 +80,9 @@ provider:
 package:
   individually: true
 
+# NOTE: as rotas do board entram no API Gateway por um caminho só; a lista do
+# que passa fica no BFF, que responde 404 ao resto. /access/* e as definições
+# de processo seguem só no modo HTTP local.
 functions:
   handler:
     handler: bootstrap
@@ -94,3 +101,6 @@ functions:
       - httpApi:
           path: /auth/logout
           method: post
+      - httpApi:
+          path: /panel-api/v1/workspaces/{proxy+}
+          method: '*'

@@ -111,6 +111,19 @@ func TestAccessRoutesSoDeixamPassarAsRotasConhecidas(t *testing.T) {
 	}
 }
 
+func TestAccessRoutesRespondem404ForaDaListaNoCorpoDeErroDoBFF(t *testing.T) {
+	service := &stubRelay{}
+
+	response := relayThrough(service, &stubProvider{}, signedIn(httptest.NewRequest(http.MethodGet, "/access/me", nil)))
+
+	if response.StatusCode != http.StatusNotFound || errorCode(t, response) != "not_found" {
+		t.Fatalf("esperava 404 not_found, recebido %d", response.StatusCode)
+	}
+	if len(service.calls) != 0 {
+		t.Fatal("rota fora da lista não deveria chegar ao access")
+	}
+}
+
 func TestAccessRoutesRepassamOErroDoAccessComoVeio(t *testing.T) {
 	service := &stubRelay{reply: relay.Reply{Status: http.StatusForbidden, Header: jsonHeader(), Body: []byte(`{"error":{"code":"forbidden"}}`)}}
 
