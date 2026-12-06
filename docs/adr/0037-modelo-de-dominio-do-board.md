@@ -40,6 +40,7 @@ Rotas de política (prefixo `/v1/workspaces/{workspaceId}`):
 | Pôr e tirar etiqueta do cartão                | `PUT` e `DELETE {ws}/cards/{cardId}/labels/{labelId}`                  |
 | Pôr e tirar o prazo do cartão                 | `PUT` e `DELETE {ws}/cards/{cardId}/due`                               |
 | Cumprir e reabrir o prazo                     | `POST {ws}/cards/{cardId}/due/complete` e `.../reopen`                 |
+| Pôr e tirar o responsável do cartão           | `PUT` e `DELETE {ws}/cards/{cardId}/assignee`                          |
 | Acrescentar e tirar item do checklist         | `POST {ws}/cards/{cardId}/checklist` e `DELETE .../checklist/{itemId}` |
 | Marcar e desmarcar item do checklist          | `POST {ws}/cards/{cardId}/checklist/{itemId}/check` e `.../uncheck`    |
 | Anexar arquivo e link ao cartão               | `POST {ws}/cards/{cardId}/attachments` e `.../attachments/links`       |
