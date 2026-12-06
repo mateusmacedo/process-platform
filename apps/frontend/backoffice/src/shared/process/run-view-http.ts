@@ -29,8 +29,11 @@ export type RemoteRunView =
   /** O servidor não tem o processo ou a versão em que a execução começou. */
   | { readonly kind: 'no-version'; readonly view: RunView };
 
+/** O que a situação de uma execução lê da API: o quadro e a definição do processo. */
+export type RunViewApi = Pick<PanelApi, 'boards' | 'processDefinitions'>;
+
 export interface LoadRunViewParams {
-  readonly api: PanelApi;
+  readonly api: RunViewApi;
   readonly ref: RunViewRefParams;
   /** Instante da leitura (ISO 8601); é a hora da situação mostrada. */
   readonly at: string;
