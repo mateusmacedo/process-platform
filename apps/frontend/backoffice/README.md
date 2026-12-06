@@ -55,7 +55,7 @@ O painel não chama a API direto: o cliente usa a própria origem, em `/panel-ap
 pnpm nx run backoffice-mock:up
 ```
 
-Com o mock no ar, suba o BFF e o painel como na seção [Sessão](#sessão), pondo `NEXT_PUBLIC_PANEL_API=on` na linha do `pnpm nx dev backoffice`. No modo HTTP local, o BFF já aponta `PANEL_API_BASE_URL` para o mock; no stage `local` do Floci a variável fica vazia, porque a Lambda não alcança o mock, e as rotas `/panel-api/*` só existem no modo HTTP (`pnpm nx serve backoffice-bff`). O mock ignora o `Bearer`: validar o token fica para a API real.
+Com o mock no ar, suba o BFF e o painel como na seção [Sessão](#sessão), pondo `NEXT_PUBLIC_PANEL_API=on` na linha do `pnpm nx dev backoffice`. No modo HTTP local, o BFF já aponta `PANEL_API_BASE_URL` para o mock; no stage `local` do Floci a variável fica vazia, porque a Lambda não alcança o mock, e as rotas das definições de processo só existem no modo HTTP (`pnpm nx serve backoffice-bff`). As do quadro o BFF leva ao serviço `board` ([README do BFF](../../backend/backoffice-bff/README.md#tradução-para-o-board)), e não mais ao mock: o quadro com a API só volta a carregar quando o cliente do painel usar as rotas do `board`. O mock ignora o `Bearer`: validar o token fica para a API real.
 
 O código da API fica em `src/shared/api`: o cliente HTTP (tempo limite, Problem Details, `ETag` e `If-Match`), os tipos do contrato e o `usePanelApi()`, que é por onde as telas pedem a API e que devolve `null` quando a flag está desligada. Os dois modos, os cenários de falha do mock e o uso no e2e estão no [guia da API do backoffice](../../../docs/guides/backoffice-api.md); a decisão, no [ADR 0018](../../../docs/adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md).
 

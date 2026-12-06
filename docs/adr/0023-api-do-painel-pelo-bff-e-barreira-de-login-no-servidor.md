@@ -21,11 +21,14 @@ Fatos que pesam na decisão:
 
 **A API do painel passa pelo BFF.** O painel chama a própria origem, em `/panel-api/*`, e o BFF leva a chamada à API com o `Bearer` de quem está logado.
 
-- O prefixo é `/panel-api`. Só passam as nove rotas do contrato: `GET` e `POST /boards`, `GET`, `PUT` e `DELETE /boards/{id}`, `GET` e `POST /process-definitions`, `GET` e `PUT /process-definitions/{id}`. O `/health` e a administração do mock (`/mockoon-admin/*`) ficam de fora.
+- O prefixo é `/panel-api`, e só passam as rotas de uma lista explícita de método e caminho, por destino:
+  - as quatro de definições de processo do contrato do mock: `GET` e `POST /process-definitions`, `GET` e `PUT /process-definitions/{id}`. O `/health` e a administração do mock (`/mockoon-admin/*`) ficam de fora;
+  - as operações do contrato do serviço `board` ([ADR 0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md)), o `apps/backend/board/openapi/openapi.yaml`, em `/panel-api/v1/workspaces/{workspaceId}/...`, que vão para `/v1/workspaces/{workspaceId}/...` no endereço `BOARD_BASE_URL` (SSM `board/api/base-url`). Um teste do BFF lê o contrato e falha se a lista divergir dele. As rotas de quadros do mock (`/boards`) não passam mais.
+- Rota ou método fora da lista responde `404` com `not_found`, no corpo de erro do BFF.
 - A sessão e a renovação do token funcionam como na tradução para o `access`, com o mesmo `internal/relay`. Sem sessão, `401`.
-- A concorrência otimista atravessa o BFF: `If-Match` e `If-None-Match` vão para a API, e `ETag` e `Location` voltam ao painel (o `Location` posto sob `/panel-api`). Os demais cabeçalhos não passam. O `412` volta como veio.
-- O corpo do pedido e a resposta têm teto de 5 MiB: o pedido acima dele responde `413`, e a resposta acima dele vira `502`, em vez de um corpo cortado. O teto cobre o quadro inteiro com os anexos dentro (a lista de quadros também pode trazer cada documento inteiro) e fica abaixo dos 6 MB da Lambda.
-- `PANEL_API_BASE_URL` é opcional. Sem ela, as rotas `/panel-api/*` não são registradas (`404`). API fora do ar: `502` com `panel_api_unavailable`.
+- Os cabeçalhos passam por lista de permissão. Na ida, `If-Match`, `If-None-Match`, `Idempotency-Key` e o `Content-Type` e o `Accept` do painel (sem eles, `application/json`), e o `X-Request-Id` com o id do BFF; cookie, o `Authorization` do navegador e os cabeçalhos de salto não passam. Na volta, `Content-Type`, `ETag`, `Location` (posto sob `/panel-api`) e os do download de arquivo, `Content-Disposition`, `X-Content-Type-Options` e `Cache-Control`; o `Set-Cookie` do serviço não volta. O status e o corpo de erro do serviço voltam como vieram, e toda resposta do BFF leva o `X-Request-Id` dele.
+- O corpo passa sem transformação, inclusive o binário, também com o BFF na Lambda (o `aws-lambda-go-api-proxy` devolve em base64 o corpo que não é UTF-8 válido). O pedido acima do teto responde `413` com `payload_too_large`, e a resposta acima dele vira `502`, em vez de um corpo cortado. A resposta tem teto de 5 MiB nos dois destinos, abaixo dos 6 MB da Lambda. O pedido tem 5 MiB nas definições de processo, que são gravadas como documento inteiro, e 1 MiB no `board`, cujos comandos são granulares: o maior pedido legítimo é o anexo no teto de 500 KB, em base64 no JSON, com cerca de 683 KB ([ADR 0036](./0036-anexos-do-cartao-no-s3-pelo-bff.md)).
+- `BOARD_BASE_URL` é obrigatória; `PANEL_API_BASE_URL` é opcional, e sem ela as rotas das definições de processo não são registradas (`404`). Destino fora do ar ou sem resposta no prazo (10 s por chamada, o bastante para a partida a frio do serviço): `502` com `board_unavailable` ou `panel_api_unavailable`.
 - No painel, a flag `NEXT_PUBLIC_PANEL_API` substitui `NEXT_PUBLIC_API_URL`: `on` liga, vazia desliga e outro valor falha o build (`appConfig.panelApiEnabled`). A flag não leva endereço, porque o painel só conhece a própria origem; quem sabe o endereço da API é o BFF. No ambiente local, o rewrite `/panel-api/:path*` do `next.config.js` leva a chamada ao BFF, com `BFF_URL`. Sem a flag, o painel continua guardando tudo no `localStorage`, e os dois modos seguem valendo.
 - O 401 chega à tela como "Sua sessão expirou. Entre de novo para continuar.".
 
@@ -49,12 +52,13 @@ Alternativas descartadas:
   - nenhuma chamada do navegador a um serviço de domínio e nenhum token fora do cookie `HttpOnly`;
   - mesma origem, então sem CORS e com cookie de primeira parte;
   - quem chega sem cookie nem recebe a casca da tela;
-  - o contrato do ADR 0018 continua o único, e o painel não muda de formato, só de caminho.
+  - o contrato é sempre o do destino (o do ADR 0018 nas definições de processo, o OpenAPI do `board` no quadro): o BFF não muda formato, só o caminho.
 - **Custos e riscos**:
   - mais um salto (painel, BFF, API) em toda leitura e gravação;
-  - o teto de 5 MiB limita o documento: um quadro com oito anexos no limite de 500 KB já passa dele, e a gravação falha com `413`. O mock sozinho aceita 20 MB, então o limite só aparece pelo BFF;
+  - o teto de 5 MiB limita o documento da definição de processo, e a gravação acima dele falha com `413`. O mock sozinho aceita 20 MB, então o limite só aparece pelo BFF;
+  - a lista de rotas do `board` no BFF acompanha o contrato dele: uma rota nova do serviço só chega ao painel depois de entrar na lista, e o teste do contrato falha até lá;
   - o `proxy.ts` aceita qualquer cookie não vazio: um cookie vencido ou forjado entra na tela e cai no `SessionGate` e no `401` do BFF, e a casca estática por CDN não é barrada. A proteção do dado é do BFF e da API, não do `proxy.ts`;
-  - o `serverless.yml` do BFF só declara `/auth/*` no API Gateway, então `/access/*` e `/panel-api/*` só funcionam no modo HTTP local (`pnpm nx serve backoffice-bff`), pelo rewrite do Next;
+  - o `serverless.yml` do BFF declara no API Gateway só `/auth/*` e as rotas do `board` (`ANY /panel-api/v1/workspaces/{proxy+}`, com a lista conferida no BFF), então `/access/*` e as definições de processo só funcionam no modo HTTP local (`pnpm nx serve backoffice-bff`), pelo rewrite do Next, e nada roteia o API Gateway do BFF para a origem do painel;
   - no stage `local` do Floci, `panelApiBaseUrl` fica vazio: a Lambda não alcança o mock, que escuta em `127.0.0.1:4010` do host, e a API do painel ainda não tem serviço nem contrato no SSM;
-  - o mock ignora o `Bearer`: validar o JWT fica para a API real.
-- **Gatilho de revisão**: a chegada da API real do painel (que valida o token, publica o endereço no SSM e permite preencher `panelApiBaseUrl`); o deploy do BFF com `/access/*` e `/panel-api/*` declaradas no API Gateway e roteadas na borda; o quadro com anexos passar do teto de 5 MiB na prática (pede operações granulares, gatilho já previsto no ADR 0018); a necessidade de barrar o cookie vencido já no servidor.
+  - o mock ignora o `Bearer`; o `board` valida o JWT, como toda API de domínio.
+- **Gatilho de revisão**: a chegada dos outros serviços de processos (`process`, `run` e `task`), que ganham cada um a sua lista, com o endereço no SSM, no lugar das rotas do mock; o deploy do BFF com `/access/*` declarada no API Gateway e o roteamento na borda; a necessidade de barrar o cookie vencido já no servidor.
