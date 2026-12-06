@@ -31,11 +31,28 @@ type Reply struct {
 	Body   []byte
 }
 
-// WHY: só os cabeçalhos da concorrência otimista atravessam o BFF; cookie e o
-// resto do que o navegador manda não chegam ao serviço.
-var forwardedRequestHeaders = []string{"If-Match", "If-None-Match"}
+// WHY: lista de permissão, e não de bloqueio: só atravessam o BFF a
+// concorrência otimista e a chave de idempotência dos comandos. Cookie,
+// Authorization do navegador, cabeçalho de salto (Connection, Keep-Alive,
+// Transfer-Encoding) e o resto do que o navegador manda não chegam ao serviço.
+var forwardedRequestHeaders = []string{"If-Match", "If-None-Match", "Idempotency-Key"}
 
-var relayedReplyHeaders = []string{"Content-Type", "ETag"}
+// WHY: além do tipo e da revisão, voltam os cabeçalhos do download de um
+// arquivo (nome, bloqueio da adivinhação do tipo e cache), que o serviço
+// decide; Set-Cookie e os cabeçalhos de salto do serviço não voltam ao painel.
+var relayedReplyHeaders = []string{
+	"Content-Type",
+	"ETag",
+	"Content-Disposition",
+	"X-Content-Type-Options",
+	"Cache-Control",
+}
+
+const (
+	defaultMediaType  = "application/json"
+	acceptHeader      = "Accept"
+	contentTypeHeader = "Content-Type"
+)
 
 type Client struct {
 	baseURL       string
@@ -91,9 +108,9 @@ func (c *Client) relayRequest(ctx context.Context, accessToken string, call Call
 		return nil, fmt.Errorf("montar a chamada ao serviço: %w", err)
 	}
 	request.Header.Set("Authorization", "Bearer "+accessToken)
-	request.Header.Set("Accept", "application/json")
+	request.Header.Set(acceptHeader, headerOrDefault(call.Header, acceptHeader))
 	if body != nil {
-		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set(contentTypeHeader, headerOrDefault(call.Header, contentTypeHeader))
 	}
 	for _, name := range forwardedRequestHeaders {
 		if value := call.Header.Get(name); value != "" {
@@ -101,6 +118,16 @@ func (c *Client) relayRequest(ctx context.Context, accessToken string, call Call
 		}
 	}
 	return request, nil
+}
+
+// WHY: o tipo pedido e o tipo enviado são os do painel, para o download de um
+// arquivo (`application/octet-stream`) e para o serviço recusar o tipo que
+// não aceita; sem eles, vale JSON, o tipo das APIs de domínio.
+func headerOrDefault(header http.Header, name string) string {
+	if value := header.Get(name); value != "" {
+		return value
+	}
+	return defaultMediaType
 }
 
 func (c *Client) readBody(body io.Reader) ([]byte, error) {

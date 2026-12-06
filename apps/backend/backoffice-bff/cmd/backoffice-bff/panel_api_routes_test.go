@@ -24,11 +24,6 @@ func writingFromPanel(request *http.Request) *http.Request {
 
 func TestPanelAPIRoutesLevamAsRotasDoContratoSemOPrefixo(t *testing.T) {
 	cases := []struct{ method, path, want string }{
-		{http.MethodGet, "/panel-api/boards", "/boards"},
-		{http.MethodPost, "/panel-api/boards", "/boards"},
-		{http.MethodGet, "/panel-api/boards/board-1", "/boards/board-1"},
-		{http.MethodPut, "/panel-api/boards/board-1", "/boards/board-1"},
-		{http.MethodDelete, "/panel-api/boards/board-1", "/boards/board-1"},
 		{http.MethodGet, "/panel-api/process-definitions", "/process-definitions"},
 		{http.MethodPost, "/panel-api/process-definitions", "/process-definitions"},
 		{http.MethodGet, "/panel-api/process-definitions/process-1", "/process-definitions/process-1"},
@@ -56,9 +51,13 @@ func TestPanelAPIRoutesSoDeixamPassarAsRotasDoContrato(t *testing.T) {
 		{http.MethodGet, "/panel-api/mockoon-admin/environment"},
 		{http.MethodPost, "/panel-api/mockoon-admin/state/purge"},
 		{http.MethodGet, "/mockoon-admin/environment"},
-		{http.MethodPatch, "/panel-api/boards/board-1"},
+		{http.MethodGet, "/panel-api/boards"},
+		{http.MethodPost, "/panel-api/boards"},
+		{http.MethodGet, "/panel-api/boards/board-1"},
+		{http.MethodPut, "/panel-api/boards/board-1"},
+		{http.MethodDelete, "/panel-api/boards/board-1"},
 		{http.MethodDelete, "/panel-api/process-definitions/process-1"},
-		{http.MethodGet, "/panel-api/boards/board-1/outra"},
+		{http.MethodGet, "/panel-api/process-definitions/process-1/outra"},
 		{http.MethodGet, "/panel-api/../auth/session"},
 	}
 	for _, test := range cases {
@@ -74,13 +73,25 @@ func TestPanelAPIRoutesSoDeixamPassarAsRotasDoContrato(t *testing.T) {
 	}
 }
 
-func TestPanelAPIRoutesRespondem404ForaDaLista(t *testing.T) {
-	service := &stubRelay{}
+func TestPanelAPIRoutesRespondem404ForaDaListaNoCorpoDeErroDoBFF(t *testing.T) {
+	cases := []struct{ method, path string }{
+		{http.MethodGet, "/panel-api/mockoon-admin/environment"},
+		{http.MethodGet, "/panel-api/boards"},
+		{http.MethodDelete, "/panel-api/process-definitions/process-1"},
+	}
+	for _, test := range cases {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			service := &stubRelay{}
 
-	response := panelAPIThrough(service, &stubProvider{}, signedIn(httptest.NewRequest(http.MethodGet, "/panel-api/mockoon-admin/environment", nil)))
+			response := panelAPIThrough(service, &stubProvider{}, writingFromPanel(httptest.NewRequest(test.method, test.path, nil)))
 
-	if response.StatusCode != http.StatusNotFound {
-		t.Fatalf("esperava 404, recebido %d", response.StatusCode)
+			if response.StatusCode != http.StatusNotFound || errorCode(t, response) != "not_found" {
+				t.Fatalf("esperava 404 not_found, recebido %d", response.StatusCode)
+			}
+			if response.Header.Get("Cache-Control") != "no-store" {
+				t.Fatalf("o 404 do BFF não deveria ir para o cache: %v", response.Header)
+			}
+		})
 	}
 }
 
@@ -92,28 +103,28 @@ func TestPanelAPIRoutesLevamARevisaoNaIdaENaVolta(t *testing.T) {
 		seenAuthorization = r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("ETag", `"4"`)
-		w.Header().Set("Location", "/boards/board-1")
+		w.Header().Set("Location", "/process-definitions/process-1")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"id":"board-1","revision":4}`))
+		_, _ = w.Write([]byte(`{"id":"process-1","revision":4}`))
 	}))
 	t.Cleanup(api.Close)
 	client := relay.NewClient(api.URL, api.Client(), panelAPIMaxReplyBytes)
 	routes := func(sessions *core.Sessions, sessionCookies cookies, _ relayer) relayRoutes {
 		return panelAPIRelay(sessions, sessionCookies, client)
 	}
-	request := writingFromPanel(httptest.NewRequest(http.MethodPut, "/panel-api/boards/board-1", strings.NewReader(`{"revision":4}`)))
+	request := writingFromPanel(httptest.NewRequest(http.MethodPut, "/panel-api/process-definitions/process-1", strings.NewReader(`{"revision":4}`)))
 	request.Header.Set("If-Match", `"3"`)
 
 	response := serveThrough(routes, &stubRelay{}, &stubProvider{}, request)
 
 	body, _ := io.ReadAll(response.Body)
-	if response.StatusCode != http.StatusOK || string(body) != `{"id":"board-1","revision":4}` {
+	if response.StatusCode != http.StatusOK || string(body) != `{"id":"process-1","revision":4}` {
 		t.Fatalf("resposta inesperada: %d %s", response.StatusCode, body)
 	}
 	if seenIfMatch != `"3"` || seenAuthorization != "Bearer token-da-ana" || seenCookie != "" {
 		t.Fatalf("a API deveria receber If-Match e Bearer, sem cookie: %q %q %q", seenIfMatch, seenAuthorization, seenCookie)
 	}
-	if response.Header.Get("ETag") != `"4"` || response.Header.Get("Location") != "/panel-api/boards/board-1" ||
+	if response.Header.Get("ETag") != `"4"` || response.Header.Get("Location") != "/panel-api/process-definitions/process-1" ||
 		response.Header.Get("Content-Type") != "application/json" {
 		t.Fatalf("cabeçalhos inesperados: %v", response.Header)
 	}
@@ -127,7 +138,7 @@ func TestPanelAPIRoutesRepassamOConflitoDeRevisaoComOCorpo(t *testing.T) {
 		Body:   []byte(problem),
 	}}
 
-	response := panelAPIThrough(service, &stubProvider{}, writingFromPanel(httptest.NewRequest(http.MethodPut, "/panel-api/boards/board-1", strings.NewReader(`{}`))))
+	response := panelAPIThrough(service, &stubProvider{}, writingFromPanel(httptest.NewRequest(http.MethodPut, "/panel-api/process-definitions/process-1", strings.NewReader(`{}`))))
 
 	body, _ := io.ReadAll(response.Body)
 	if response.StatusCode != http.StatusPreconditionFailed || string(body) != problem {
@@ -138,22 +149,22 @@ func TestPanelAPIRoutesRepassamOConflitoDeRevisaoComOCorpo(t *testing.T) {
 	}
 }
 
-func TestPanelAPIRoutesAceitamQuadroMaiorQueOTetoDoAccess(t *testing.T) {
+func TestPanelAPIRoutesAceitamDefinicaoMaiorQueOTetoDoAccess(t *testing.T) {
 	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK}}
-	board := strings.Repeat("a", accessMaxRequestBytes+1)
+	definition := strings.Repeat("a", accessMaxRequestBytes+1)
 
-	response := panelAPIThrough(service, &stubProvider{}, writingFromPanel(httptest.NewRequest(http.MethodPost, "/panel-api/boards", strings.NewReader(board))))
+	response := panelAPIThrough(service, &stubProvider{}, writingFromPanel(httptest.NewRequest(http.MethodPost, "/panel-api/process-definitions", strings.NewReader(definition))))
 
-	if response.StatusCode != http.StatusOK || len(service.calls) != 1 || len(service.calls[0].Body) != len(board) {
-		t.Fatalf("esperava o quadro inteiro repassado, recebido %d", response.StatusCode)
+	if response.StatusCode != http.StatusOK || len(service.calls) != 1 || len(service.calls[0].Body) != len(definition) {
+		t.Fatalf("esperava a definição inteira repassada, recebido %d", response.StatusCode)
 	}
 }
 
 func TestPanelAPIRoutesRecusamCorpoAcimaDoTeto(t *testing.T) {
 	service := &stubRelay{}
-	board := strings.Repeat("a", panelAPIMaxRequestBytes+1)
+	definition := strings.Repeat("a", panelAPIMaxRequestBytes+1)
 
-	response := panelAPIThrough(service, &stubProvider{}, writingFromPanel(httptest.NewRequest(http.MethodPut, "/panel-api/boards/board-1", strings.NewReader(board))))
+	response := panelAPIThrough(service, &stubProvider{}, writingFromPanel(httptest.NewRequest(http.MethodPut, "/panel-api/process-definitions/process-1", strings.NewReader(definition))))
 
 	if response.StatusCode != http.StatusRequestEntityTooLarge || errorCode(t, response) != "payload_too_large" {
 		t.Fatalf("esperava 413, recebido %d", response.StatusCode)
@@ -170,7 +181,7 @@ func TestPanelAPIRoutesRenovamOTokenRecusadoERepetemUmaVez(t *testing.T) {
 	}
 	provider := &stubProvider{refreshed: core.Tokens{AccessToken: "token-novo", IDToken: "id-novo", ExpiresIn: 3600e9}}
 
-	response := panelAPIThrough(service, provider, signedIn(httptest.NewRequest(http.MethodGet, "/panel-api/boards", nil)))
+	response := panelAPIThrough(service, provider, signedIn(httptest.NewRequest(http.MethodGet, "/panel-api/process-definitions", nil)))
 
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("esperava 200 depois de renovar, recebido %d", response.StatusCode)
@@ -186,7 +197,7 @@ func TestPanelAPIRoutesRenovamOTokenRecusadoERepetemUmaVez(t *testing.T) {
 func TestPanelAPIRoutesSemSessaoRespondem401ELimpamOsCookies(t *testing.T) {
 	service := &stubRelay{}
 
-	response := panelAPIThrough(service, &stubProvider{}, httptest.NewRequest(http.MethodGet, "/panel-api/boards", nil))
+	response := panelAPIThrough(service, &stubProvider{}, httptest.NewRequest(http.MethodGet, "/panel-api/process-definitions", nil))
 
 	if response.StatusCode != http.StatusUnauthorized || errorCode(t, response) != "unauthenticated" {
 		t.Fatalf("esperava 401, recebido %d", response.StatusCode)

@@ -58,6 +58,12 @@ const accessTimeout = 10 * time.Second
 // dela e fica bem abaixo dos 29 s desta.
 const panelAPITimeout = 10 * time.Second
 
+// WHY: o board é outra função e consulta o access a cada comando; o prazo
+// cobre a partida a frio dos dois juntos (cerca de 5,5 s medidos no Floci). O
+// pior caminho desta função, chamar o board, renovar o token no provedor e
+// chamar de novo, fica abaixo dos 29 s dela.
+const boardTimeout = 10 * time.Second
+
 func buildRouter(
 	ctx context.Context,
 	getenv func(string) string,
@@ -90,8 +96,10 @@ func buildRouter(
 		cookies:       sessionCookies,
 		publicBaseURL: settings.publicBaseURL,
 	}
+	boardHTTP := forwardingRequestID(&http.Client{Timeout: boardTimeout})
 	relays := []relayRoutes{
 		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
+		boardRelay(sessions, sessionCookies, relay.NewClient(settings.boardBaseURL, boardHTTP, boardMaxReplyBytes)),
 	}
 	if settings.panelAPIBaseURL != "" {
 		panelAPIHTTP := forwardingRequestID(&http.Client{Timeout: panelAPITimeout})

@@ -4,6 +4,15 @@
   "projectType": "application",
   "tags": ["type:app", "stack:go", "platform:serverless", "scope:backoffice"],
   "targets": {
+    "test": {
+      "inputs": [
+        "{projectRoot}/**/*.go",
+        "{projectRoot}/go.mod",
+        "{projectRoot}/go.sum",
+        { "runtime": "go version" },
+        "{workspaceRoot}/apps/backend/board/openapi/openapi.yaml"
+      ]
+    },
     "serve": {
       "executor": "nx:run-commands",
       "continuous": true,

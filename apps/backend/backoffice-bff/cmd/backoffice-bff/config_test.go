@@ -16,6 +16,7 @@ func localEnvironment() map[string]string {
 		envClientID:   "client-1",
 		envSecretARN:  "arn:aws:secretsmanager:us-east-1:000000000000:secret:bff",
 		envAccessBase: "http://localhost:4566/_aws/execute-api/api-1/$default",
+		envBoardBase:  "http://localhost:4566/_aws/execute-api/api-2/$default",
 	}
 }
 
@@ -48,6 +49,9 @@ func TestLoadConfigMontaAConfiguracaoLocal(t *testing.T) {
 	}
 	if settings.accessBaseURL != "http://localhost:4566/_aws/execute-api/api-1/$default" {
 		t.Fatalf("endereço do access inesperado: %q", settings.accessBaseURL)
+	}
+	if settings.boardBaseURL != "http://localhost:4566/_aws/execute-api/api-2/$default" {
+		t.Fatalf("endereço do board inesperado: %q", settings.boardBaseURL)
 	}
 	if settings.panelAPIBaseURL != "" {
 		t.Fatalf("sem PANEL_API_BASE_URL, a API do painel fica desligada: %q", settings.panelAPIBaseURL)
@@ -87,7 +91,7 @@ func TestLoadConfigListaTodosOsProblemasDeUmaVez(t *testing.T) {
 	if err == nil {
 		t.Fatal("esperava erro")
 	}
-	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envLogoutURL} {
+	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envLogoutURL} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("o erro deveria citar %s: %v", name, err)
 		}
@@ -106,6 +110,7 @@ func TestLoadConfigRecusaEnderecoInseguro(t *testing.T) {
 		"painel sem host":                   {envPublicBase, "localhost:3000", "não é um endereço válido"},
 		"emissor ilegível":                  {envIssuer, "http://[::1", "não é um endereço válido"},
 		"access sem host":                   {envAccessBase, "access", "não é um endereço válido"},
+		"board sem host":                    {envBoardBase, "board", "não é um endereço válido"},
 		"API do painel sem host":            {envPanelAPI, "mock:4010", "não é um endereço válido"},
 	}
 	for label, test := range cases {

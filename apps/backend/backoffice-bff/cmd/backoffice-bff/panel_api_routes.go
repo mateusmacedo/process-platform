@@ -2,15 +2,11 @@ package main
 
 import "apps/backend/backoffice-bff/internal/core"
 
-// NOTE: as rotas do contrato da API do painel (apps/frontend/backoffice-mock/openapi.yaml),
-// em /panel-api/<caminho da API>. As rotas administrativas do mock e o /health
-// dele ficam de fora.
+// NOTE: as rotas das definições de processo do contrato da API do painel
+// (apps/frontend/backoffice-mock/openapi.yaml), em /panel-api/<caminho da API>.
+// As de quadros vão para o board; as administrativas do mock e o /health dele
+// ficam de fora.
 var panelAPIRoutePatterns = []string{
-	"GET /panel-api/boards",
-	"POST /panel-api/boards",
-	"GET /panel-api/boards/{id}",
-	"PUT /panel-api/boards/{id}",
-	"DELETE /panel-api/boards/{id}",
 	"GET /panel-api/process-definitions",
 	"POST /panel-api/process-definitions",
 	"GET /panel-api/process-definitions/{id}",
@@ -19,15 +15,14 @@ var panelAPIRoutePatterns = []string{
 
 const panelAPIPrefix = "/panel-api"
 
-// WHY: a gravação leva o documento inteiro, e cada anexo do quadro vai dentro
-// dele com até 500 KB (cerca de 667 KB em base64): dois anexos já passam de
-// 1 MiB. O teto é o mesmo da resposta, para o quadro que o painel lê poder ser
-// gravado de volta, e fica abaixo dos 6 MB que a Lambda recebe por invocação.
+// WHY: a gravação leva o documento inteiro da definição de processo. O teto é
+// o mesmo da resposta, para a definição que o painel lê poder ser gravada de
+// volta, e fica abaixo dos 6 MB que a Lambda recebe por invocação.
 const panelAPIMaxRequestBytes = 5 << 20
 
-// WHY: a lista de quadros pode trazer o documento inteiro de cada um. O teto
-// fica abaixo dos 6 MB que a Lambda devolve numa invocação síncrona; acima
-// disso a resposta falharia na Lambda de qualquer jeito.
+// WHY: a lista de definições pode trazer o documento inteiro de cada uma. O
+// teto fica abaixo dos 6 MB que a Lambda devolve numa invocação síncrona;
+// acima disso a resposta falharia na Lambda de qualquer jeito.
 const panelAPIMaxReplyBytes = 5 << 20
 
 func panelAPIRelay(sessions *core.Sessions, sessionCookies cookies, client relayer) relayRoutes {

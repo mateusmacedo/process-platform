@@ -174,6 +174,21 @@ func TestAssignRequestIDEscolheInvocacaoDepoisCabecalhoDepoisGerado(t *testing.T
 	}
 }
 
+func TestAssignRequestIDDevolveOIdNaResposta(t *testing.T) {
+	var inContext string
+	handler := assignRequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		inContext = requestIDFrom(r.Context())
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	recorder := httptest.NewRecorder()
+
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health", nil))
+
+	if id := recorder.Header().Get("X-Request-Id"); id == "" || id != inContext {
+		t.Fatalf("a resposta deveria levar o id da requisição (%q), levou %q", inContext, id)
+	}
+}
+
 // NOTE: o ALB fecha a conexão ociosa em 60 s; o servidor precisa fechar depois.
 const albIdleTimeout = 60 * time.Second
 

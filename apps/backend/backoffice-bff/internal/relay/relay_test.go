@@ -15,15 +15,18 @@ import (
 const testReplyLimit = 1 << 20
 
 type relayedRequest struct {
-	method        string
-	path          string
-	query         string
-	authorization string
-	contentType   string
-	ifMatch       string
-	ifNoneMatch   string
-	cookie        string
-	body          string
+	method         string
+	path           string
+	query          string
+	authorization  string
+	accept         string
+	contentType    string
+	ifMatch        string
+	ifNoneMatch    string
+	idempotencyKey string
+	cookie         string
+	keepAlive      string
+	body           string
 }
 
 func relayStub(t *testing.T, status int, body string, header http.Header) (*httptest.Server, *relayedRequest) {
@@ -32,15 +35,18 @@ func relayStub(t *testing.T, status int, body string, header http.Header) (*http
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		received, _ := io.ReadAll(r.Body)
 		*seen = relayedRequest{
-			method:        r.Method,
-			path:          r.URL.Path,
-			query:         r.URL.RawQuery,
-			authorization: r.Header.Get("Authorization"),
-			contentType:   r.Header.Get("Content-Type"),
-			ifMatch:       r.Header.Get("If-Match"),
-			ifNoneMatch:   r.Header.Get("If-None-Match"),
-			cookie:        r.Header.Get("Cookie"),
-			body:          string(received),
+			method:         r.Method,
+			path:           r.URL.Path,
+			query:          r.URL.RawQuery,
+			authorization:  r.Header.Get("Authorization"),
+			accept:         r.Header.Get("Accept"),
+			contentType:    r.Header.Get("Content-Type"),
+			ifMatch:        r.Header.Get("If-Match"),
+			ifNoneMatch:    r.Header.Get("If-None-Match"),
+			idempotencyKey: r.Header.Get("Idempotency-Key"),
+			cookie:         r.Header.Get("Cookie"),
+			keepAlive:      r.Header.Get("Keep-Alive"),
+			body:           string(received),
 		}
 		for name, values := range header {
 			w.Header()[name] = values
@@ -70,8 +76,8 @@ func TestRelayLevaAChamadaComOBearerEDevolveARespostaComoVeio(t *testing.T) {
 		t.Fatalf("resposta inesperada: %+v", reply)
 	}
 	want := relayedRequest{
-		method: http.MethodPost, path: "/workspaces", query: "a=1",
-		authorization: "Bearer token-da-ana", contentType: "application/json", body: `{"name":"Vendas"}`,
+		method: http.MethodPost, path: "/workspaces", query: "a=1", authorization: "Bearer token-da-ana",
+		accept: "application/json", contentType: "application/json", body: `{"name":"Vendas"}`,
 	}
 	if *seen != want {
 		t.Fatalf("chamada esperada %+v, feita %+v", want, *seen)
@@ -92,12 +98,15 @@ func TestRelaySemCorpoNaoDeclaraTipoDeConteudo(t *testing.T) {
 	}
 }
 
-func TestRelayRepassaSoOsCabecalhosDaConcorrenciaOtimista(t *testing.T) {
+func TestRelayRepassaSoOsCabecalhosDaRevisaoEDaIdempotencia(t *testing.T) {
 	server, seen := relayStub(t, http.StatusOK, `{}`, nil)
 	header := http.Header{}
 	header.Set("If-Match", `"3"`)
 	header.Set("If-None-Match", `"2"`)
+	header.Set("Idempotency-Key", "chave-1")
 	header.Set("Cookie", "__Host-bff_access=segredo")
+	header.Set("Authorization", "Bearer do-navegador")
+	header.Set("Keep-Alive", "timeout=5")
 
 	_, err := clientFor(server).Relay(
 		context.Background(), "token", Call{Method: http.MethodPut, Path: "/boards/board-1", Header: header, Body: []byte(`{}`)})
@@ -105,11 +114,67 @@ func TestRelayRepassaSoOsCabecalhosDaConcorrenciaOtimista(t *testing.T) {
 	if err != nil {
 		t.Fatalf("erro inesperado: %v", err)
 	}
-	if seen.ifMatch != `"3"` || seen.ifNoneMatch != `"2"` {
-		t.Fatalf("If-Match e If-None-Match deveriam chegar ao serviço: %+v", *seen)
+	if seen.ifMatch != `"3"` || seen.ifNoneMatch != `"2"` || seen.idempotencyKey != "chave-1" {
+		t.Fatalf("If-Match, If-None-Match e Idempotency-Key deveriam chegar ao serviço: %+v", *seen)
 	}
-	if seen.cookie != "" {
-		t.Fatalf("o cookie do painel não pode chegar ao serviço: %q", seen.cookie)
+	if seen.cookie != "" || seen.authorization != "Bearer token" || seen.keepAlive != "" {
+		t.Fatalf("cookie, Authorization do navegador e cabeçalho de salto não chegam ao serviço: %+v", *seen)
+	}
+}
+
+func TestRelayLevaOTipoPedidoEOTipoEnviadoPeloPainel(t *testing.T) {
+	cases := map[string]struct {
+		header          http.Header
+		wantAccept      string
+		wantContentType string
+	}{
+		"sem cabeçalho, vale JSON": {
+			http.Header{}, "application/json", "application/json",
+		},
+		"download de arquivo": {
+			http.Header{"Accept": {"application/octet-stream"}}, "application/octet-stream", "application/json",
+		},
+		"corpo de outro tipo": {
+			http.Header{"Content-Type": {"application/octet-stream"}}, "application/json", "application/octet-stream",
+		},
+	}
+	for label, test := range cases {
+		t.Run(label, func(t *testing.T) {
+			server, seen := relayStub(t, http.StatusOK, `{}`, nil)
+
+			_, err := clientFor(server).Relay(context.Background(), "token",
+				Call{Method: http.MethodPost, Path: "/files", Header: test.header, Body: []byte{0xff, 0x00}})
+
+			if err != nil {
+				t.Fatalf("erro inesperado: %v", err)
+			}
+			if seen.accept != test.wantAccept || seen.contentType != test.wantContentType {
+				t.Fatalf("esperava Accept %q e Content-Type %q, chegou %+v", test.wantAccept, test.wantContentType, *seen)
+			}
+		})
+	}
+}
+
+func TestRelayDevolveOsCabecalhosDoDownloadComoVieram(t *testing.T) {
+	header := http.Header{}
+	header.Set("Content-Disposition", `attachment; filename="nota.pdf"`)
+	header.Set("X-Content-Type-Options", "nosniff")
+	header.Set("Cache-Control", "no-store")
+	header.Set("Connection", "close")
+	header.Set("X-Interno", "1")
+	server, _ := relayStub(t, http.StatusOK, "", header)
+
+	reply, err := clientFor(server).Relay(context.Background(), "token", Call{Method: http.MethodGet, Path: "/files/1"})
+
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	if reply.Header.Get("Content-Disposition") != `attachment; filename="nota.pdf"` ||
+		reply.Header.Get("X-Content-Type-Options") != "nosniff" || reply.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("os cabeçalhos do download deveriam voltar: %v", reply.Header)
+	}
+	if reply.Header.Get("Connection") != "" || reply.Header.Get("X-Interno") != "" {
+		t.Fatalf("cabeçalho fora da lista não volta ao painel: %v", reply.Header)
 	}
 }
 
