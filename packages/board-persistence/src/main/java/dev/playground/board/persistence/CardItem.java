@@ -11,12 +11,15 @@ import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LabelId;
+import dev.playground.board.core.domain.model.LegacyField;
+import dev.playground.board.core.domain.model.LegacyFields;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +43,9 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * coluna; os três ficam fora quando vazios. O
  * cartão arquivado guarda {@code archivedAt} e {@code archivedWith} (o cartão
  * arquivado que o levou) e sai do índice da coluna: a raiz entra no arquivo
- * do quadro, no mesmo índice, e os descendentes ficam fora dele.
+ * do quadro, no mesmo índice, e os descendentes ficam fora dele. Os campos de
+ * transição {@code legacyProcess} e {@code legacyStepOf} vão no texto JSON em
+ * que chegaram e ficam fora do item quando ausentes.
  */
 @DynamoDbBean
 public class CardItem {
@@ -71,6 +76,8 @@ public class CardItem {
   private String archivedAt;
   private String archivedWith;
   private Long revision;
+  private String legacyProcess;
+  private String legacyStepOf;
 
   static CardItem of(WorkspaceId workspace, Card card, Revision stored) {
     CardItem item = new CardItem();
@@ -115,6 +122,8 @@ public class CardItem {
     item.archivedWith = card.archival()
         .map(archival -> archival.root().value()).orElse(null);
     item.revision = stored.value();
+    item.legacyProcess = card.legacy().value(LegacyField.PROCESS).orElse(null);
+    item.legacyStepOf = card.legacy().value(LegacyField.STEP_OF).orElse(null);
     return item;
   }
 
@@ -144,7 +153,19 @@ public class CardItem {
         Optional.ofNullable(parentId).map(CardId::new), cardIdsOf(blockedBy),
         cardIdsOf(relatedTo), childCountsOf(children),
         attachments == null ? 0 : attachments,
-        archivalOf(archivedAt, archivedWith), new Revision(revision));
+        archivalOf(archivedAt, archivedWith), new Revision(revision),
+        legacyOf(legacyProcess, legacyStepOf));
+  }
+
+  private static LegacyFields legacyOf(String process, String stepOf) {
+    Map<LegacyField, String> values = new EnumMap<>(LegacyField.class);
+    if (process != null) {
+      values.put(LegacyField.PROCESS, process);
+    }
+    if (stepOf != null) {
+      values.put(LegacyField.STEP_OF, stepOf);
+    }
+    return new LegacyFields(values);
   }
 
   private static Optional<Archival> archivalOf(String at, String with) {
@@ -408,5 +429,21 @@ public class CardItem {
 
   public void setRevision(Long revision) {
     this.revision = revision;
+  }
+
+  public String getLegacyProcess() {
+    return legacyProcess;
+  }
+
+  public void setLegacyProcess(String legacyProcess) {
+    this.legacyProcess = legacyProcess;
+  }
+
+  public String getLegacyStepOf() {
+    return legacyStepOf;
+  }
+
+  public void setLegacyStepOf(String legacyStepOf) {
+    this.legacyStepOf = legacyStepOf;
   }
 }
