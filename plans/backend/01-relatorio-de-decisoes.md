@@ -804,6 +804,120 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: medido: a suíte inteira passa sem os dois testes e falha com eles (duas rodadas), a classe sozinha passa (a lista em 0,065 s), e o `jstack` no meio da espera mostrou o servidor ocioso e o cliente em `IdentityInputStream.read`; são cerca de 25 itens de 344 bytes. Fica como risco no Registro.
 
+### 01.21: Ordem do histórico
+
+- **Opções**: 1) do mais recente ao mais antigo, com a consulta da faixa `ACTIVITY#` de trás para frente (`ScanIndexForward=false`): ganha a primeira página com o que acabou de acontecer, como a tela mostra (`activity-list.tsx` inverte a lista, "do mais recente para o mais antigo") e como o arquivo do quadro já lê; perde a ordem dos comentários, que vai do mais antigo. 2) do mais antigo ao mais recente, como a chave: ganha a mesma ordem dos comentários; perde porque o painel teria de ler todas as páginas para mostrar o mais recente.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `apps/frontend/backoffice/src/app/(painel)/quadro/details/activity-list.tsx` (`recentFirst`) e o `archived` do `DynamoCards`, que já usa `scanIndexForward(false)`; a chave `ACTIVITY#<instante>#<eventId>` do ADR 0037 serve às duas ordens sem índice novo.
+
+### 01.21: Tamanho da página e cursor
+
+- **Opções**: 1) 20 por página e o cursor como a chave de ordenação do último registro em base64url, numa classe própria (`ActivityCursor`) com a mesma forma do `CommentsCursor`: ganha o mesmo contrato de todas as listas do `board` (quadros, cartões, arquivo e comentários, de 20 em 20) e o cursor que não se lê como `400 invalid_input`; perde umas 50 linhas parecidas com as do cursor dos comentários. 2) um cursor genérico que os dois usassem: ganha menos código; perde porque mexe no cursor dos comentários e nos testes dele, fora do escopo. 3) 50 por página, o teto do histórico no painel (`ACTIVITY_LIMIT`): perde a uniformidade com as outras listas.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o repositório tem um cursor por lista (`BoardsCursor`, `CardsCursor`, `CommentsCursor`) e o `PAGE_SIZE` de 20 em todos os casos de uso de lista; o `ACTIVITY_LIMIT` de 50 do painel era o teto do que o navegador guardava, e o backend guarda tudo.
+
+### 01.21: Formato de cada registro
+
+- **Opções**: 1) `eventId`, `type`, `occurredAt`, `actor` (o ID interno ou `system`), `correlationId`, `causationId` e `body`, o corpo do fato como objeto JSON, como foi gravado: ganha a projeção do fato sem tradução, um esquema só para todos os tipos e nenhuma regra nova no backend; perde o tipo de cada corpo no OpenAPI, que fica como objeto livre. 2) um esquema por tipo de fato no OpenAPI: ganha a validação do corpo no cliente; perde porque congela cerca de 30 corpos internos, contra o ADR 0037 (só `card.created.v1` e `card.moved.v1` viram contrato). 3) `actor` com nome da pessoa: perde porque o `board` não guarda nome (só o `card.assigned.v1` leva o do momento), e quem mostra o nome o procura nos membros do workspace, como o `assigneeId`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0037, "Histórico" (projeção dos fatos) e "Fatos e eventos" (só os dois fatos com consumidor ganham esquema); o `body` é o texto que o `CommandRecords.body` grava, devolvido como objeto pelo `RawJson`; o mesmo critério do `assigneeId` do 01.20.
+
+### 01.21: O motivo de cada registro
+
+- **Opções**: 1) gravar no registro a causa do evento (`causationId`, a `Idempotency-Key` do pedido da pessoa ou o `eventId` do fato que acionou a política), ao lado da correlação, e devolvê-la (`null` nos registros gravados antes): ganha o par correlação e causa do envelope do ADR 0032 também no histórico, e o movimento do pai pela regra aponta o fato do filho que o causou; perde um atributo a mais em cada registro e a mudança do item que a projeção grava. 2) não gravar nada novo e tirar o motivo do autor `system` e dos registros do mesmo `correlationId` (o limite excedido junto do movimento): ganha nenhuma mudança na gravação; perde a ligação do registro com o fato que o causou. 3) um campo `reason` nos fatos: perde porque muda o corpo do `card.moved.v1`, que é contrato com o `run`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a proposta citada no passo (seção 6) não existe no repositório (registro do 01.3); "motivo e correlação" corresponde à causa e à correlação do envelope (ADR 0032), que a outbox já grava, e o `CommandRecords` passou a gravar o registro pelo `ActivityItem`, com a mesma causa do evento. Só há dados de teste no Floci, e o registro antigo sai com `causationId` nulo.
+
+### 01.21: Texto legível do histórico
+
+- **Opções**: 1) o texto fica no painel (`activity-text.ts`), que monta a frase pelo `type` e resolve os nomes de coluna e de tipo pelos ids do quadro, com um texto próprio para a coluna ou o tipo que não existe mais: ganha o contrato sem texto de tela (rule `services-bff`) e o histórico sem mudança nos fatos; perde o nome da coluna removida, que o fato não guarda. 2) o backend devolve a frase: perde porque a API de domínio passaria a ter texto de tela. 3) pôr o nome da coluna e do tipo nos fatos: perde porque muda o corpo do `card.moved.v1`, contrato do `run`, e regrava os fatos.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o inventário do plano marca `activity-text.ts` como "painel: frase de cada registro do histórico, agora lido da API"; a rule `services-bff` ("rota, campo ou formato novo nasce do domínio, e não de uma tela"). Os fatos de etiqueta, relação, pai, bloqueio e responsável já levam o nome do momento.
+
+### 01.21: Permissão, cartão arquivado e cartão inexistente
+
+- **Opções**: 1) `boards:read`, o cartão lido antes pela chave (`404` para o que não existe e para o de outro workspace) e o arquivado com histórico: ganha o mesmo comportamento da lista de comentários, que o arquivado também mantém; perde uma leitura do cartão por página. 2) ler a faixa sem conferir o cartão: ganha uma leitura a menos; perde o `404` (a página vazia não distingue o cartão que não existe).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board`, "Arquivo" ("a leitura, os anexos e os comentários continuam"), o `ListComments` (`CardLookup.require`, e não o `requireLive`) e o ADR 0033 (o de outro workspace responde como inexistente).
+
+### 01.21: Fatos do mesmo instante
+
+- **Opções**: 1) o `eventId` desempata, como a chave do ADR 0037 já faz, e a ordem entre os fatos de um mesmo comando não é a ordem em que ele os produziu (o `eventId` é aleatório): ganha nada a mudar na gravação; perde a ordem causal dentro do comando (o limite excedido pode vir antes do movimento). 2) `eventId` ordenado no tempo (UUID v7 ou ULID): ganha a ordem de gravação; perde porque troca o gerador dos ids dos eventos, com dependência nova ou código próprio, fora do escopo. 3) um contador no fim da chave: perde porque muda a chave que a projeção grava desde o 01.12c.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a chave `ACTIVITY#<instante>#<eventId>` do ADR 0037 e o texto do passo ("desempatados pelo `eventId`"); os fatos de um mesmo pedido têm o mesmo `correlationId` e o mesmo instante, e o painel pode agrupá-los. Registrado no README e no ADR 0037.
+
+### 01.21: Leitura do item e teste da ordem
+
+- **Opções**: 1) um bean `ActivityItem` que o `CommandRecords` usa para gravar e o `DynamoCardActivities` para ler, com a ordem e a paginação provadas no `flociTest` (`FlociActivityTest`: 23 registros em duas páginas, o movimento e o limite excedido no mesmo instante, desempatados pelo `eventId`) e a chave testada como texto no `DynamoCardActivitiesTest`: ganha uma definição só dos atributos e a ordem conferida no DynamoDB do Floci; perde a refatoração do `CommandRecords.activity`. 2) ler o mapa de atributos à mão: perde porque duplica os nomes dos atributos. 3) só o teste de unidade com o cliente simulado: perde porque a ordem é do DynamoDB, e o simulado só confere os parâmetros.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o padrão dos outros itens (`CommentItem`, `CardItem`) e a rule `services-java` (teste de integração contra o Floci com a tag `floci`).
+
+### 01.22: Onde ficam os campos de transição
+
+- **Opções**: 1) no item `CARD` (`legacyProcess` e `legacyStepOf`) e no item `BOARD` (`legacyBindings`), como componentes do `Card` e do `Board`: ganha os campos em toda leitura do cartão (vista, lista por coluna, arquivo e respostas dos comandos) e do quadro, sem leitura a mais, como a lista de execuções do painel precisa (achado 7: ler pelas rotas de listagem, sem rota nova); perde tamanho no item e na transação que grava 20 cartões. 2) itens próprios na partição do cartão e do quadro: ganha o item do cartão pequeno; perde porque a lista por coluna (o `gsi1`) não traz o item separado, e a lista de execuções faria uma leitura por cartão. 3) dentro do fato `card.moved.v1`: perde porque o campo não é do movimento e mudaria o contrato do `run`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o desenho da tabela do 01.3 (README do `board`, "Dados", já previa os três campos nesses itens), o ADR 0028 e o achado 7 do inventário; o `gsi1` projeta todos os atributos (`projection_type = "ALL"` no módulo `dynamodb-table`).
+
+### 01.22: Como os campos se gravam
+
+- **Opções**: 1) comandos de política por campo, `PUT` e `DELETE` em `{ws}/cards/{id}/legacy-process`, `.../legacy-step-of` e `{ws}/boards/{id}/legacy-bindings`, com o objeto JSON no corpo, `If-Match` opcional, `Idempotency-Key`, revisão nova e um caso de uso por intenção e agregado (`StoreCardLegacy`, `ClearCardLegacy`, `StoreBoardLegacy`, `ClearBoardLegacy`, com o campo como parâmetro): ganha o modelo do ADR 0037 (política com valor é `PUT` e `DELETE`) e a gravação do motor sem `412` por mudança alheia; perde 6 rotas. 2) campos no `PATCH` do cartão e do quadro: perde porque o ADR 0037 deixa o `PATCH` só para texto descritivo e exige `If-Match`, e o motor grava a cada passo da execução. 3) uma rota só com os dois campos do cartão: perde porque o motor grava a execução e a etapa em momentos e cartões diferentes.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0037, "Comandos"; `CardPolicy` e `BoardPolicy` já fazem a leitura, a conferência opcional da revisão e as 3 tentativas. A gravação muda a revisão de propósito: o cartão é gravado inteiro nos outros comandos, e uma gravação sem revisão nova perderia o campo para o comando que leu antes.
+
+### 01.22: Fatos dos campos de transição
+
+- **Opções**: 1) fatos próprios (`LegacyFact`: `card.legacy-stored.v1`, `card.legacy-cleared.v1`, `board.legacy-stored.v1`, `board.legacy-cleared.v1`), só com o nome do campo, só na outbox e sem histórico: ganha a regra "todo comando produz fato" (a `Change` sem fato não grava) e o histórico sem um registro por passo do motor; perde itens de outbox a cada gravação (com TTL de 7 dias). 2) fatos de cartão (`CardFact`): perde porque cada passo da execução viraria registro permanente do histórico, que já tem os registros do processo dentro do `legacyProcess` (achado 8). 3) o valor inteiro no fato: perde porque levaria até 256 KB a cada evento, que o serviço nem lê.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `Change` ("Sem fatos, nada mudou e nada é gravado"), o `CommandRecords` (só o `CardFact` vai ao histórico) e o achado 8 do inventário; o `board-consumer` só reage a `card.moved.v1` e `card.archived.v1` (`OutboxFacts`) e ignora os tipos novos. Catálogo atualizado no ADR 0037.
+
+### 01.22: Teto de cada campo
+
+- **Opções**: 1) 128 KB no `legacyProcess`, 4 KB no `legacyStepOf` e 256 KB no `legacyBindings`, em bytes do JSON compacto em UTF-8: ganha folga de cerca de 2 vezes sobre a execução com o log no limite e o item do cartão e a transação de 20 cartões abaixo dos limites do DynamoDB; perde a execução que passar de 128 KB, que o painel terá de podar. 2) um teto só de 64 KB: perde porque a execução com o log no limite já chega perto disso. 3) um teto só perto dos 400 KB: perde porque o item do cartão tem outros campos e a transação de 20 cartões passaria dos 4 MB.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: medido no `seed/boards.json` do mock: a maior execução tem 4,3 KB, cada entrada do log cerca de 210 bytes e o `RUN_LOG_LIMIT` é 300 (`shared/process/run.ts`), cerca de 63 KB só de log; os roteiros de um quadro somam até 16,6 KB nas amostras, com o roteiro maior de 8,2 KB (`seed/process-definitions.json`), e o `legacyBindings` repete o roteiro em cada vínculo; o `stepOf` tem 39 bytes. Limites conferidos no 01.3: 400 KB por item e 4 MB por transação; o ADR 0023 (5 MiB por corpo) não pesa. Com os tetos, 22 cartões de 140 KB somam cerca de 3,1 MB.
+
+### 01.22: Recusa acima do teto
+
+- **Opções**: 1) `413 legacy_field_too_large`, código novo no `BoardError`: ganha o status exato (o corpo do `PUT` é o próprio valor) e o mesmo critério do `attachment_too_large` do ADR 0036; perde um código a mais no contrato. 2) `400 invalid_input` com o campo em `fields`, como o título longo: ganha nenhum código novo; perde porque o corpo inteiro é o valor recusado, e o painel distingue melhor o excesso de tamanho da entrada malformada.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `ErrorMapper` já traduz o `attachment_too_large` em 413 (`CONTENT_TOO_LARGE`), e a convenção do `rest-errors` (ADR 0034) é o código estável do núcleo com o status no mapper do serviço; o valor que não é objeto continua `400 invalid_input`.
+
+### 01.22: Formato do valor e como ele volta
+
+- **Opções**: 1) só objeto JSON, guardado como o texto compacto do valor que chegou e devolvido como o mesmo valor JSON (o número passa como o painel o escreve, em ponto flutuante): ganha o esquema `JsonObject` no OpenAPI e o JSON sempre válido no item; perde os espaços do texto original. 2) qualquer valor JSON: perde porque os três campos são objetos no painel (`ProcessRun`, `CardStepLink`, os vínculos) e o contrato ficaria sem tipo. 3) o texto do corpo como chegou, sem passar pelo Jackson: perde porque um texto inválido gravado quebraria a resposta.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `board.ts` do painel (`process?: ProcessRun`, `stepOf?: CardStepLink`) e o `mp.openapi.schema` do `JsonNode` no `application.properties`; o painel é JavaScript, e os números dele já são de ponto flutuante, que ida e volta mantêm.
+
+### 01.22: Cópia, arquivo e restauração
+
+- **Opções**: 1) a cópia não leva os campos, o cartão arquivado recusa a gravação (`409 conflict`), e arquivar e restaurar os mantêm: ganha o comportamento do painel e a regra de que o arquivado não muda; perde a gravação do motor num cartão arquivado. 2) aceitar a gravação no arquivado: perde a regra "o cartão arquivado não muda" do README.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `card-tree-copy.ts` do painel ("sem processo, etapa, bloqueadores nem histórico"), o `CardPolicy` (`CardLookup.requireLive`) e o README do `board`, "Arquivo".
+
+### 01.22: Componente novo no Card e no Board
+
+- **Opções**: 1) componente `legacy` (`LegacyFields`) no fim do `Card` e do `Board`, com um construtor de conveniência sem ele, e os 22 pontos do `Card`, os 9 do `Board` e os fakes que reconstroem o agregado passando o campo adiante: ganha os cerca de 140 usos nos testes sem mudança e a retirada na 03 limitada ao componente e ao construtor; perde o risco de um código novo usar o construtor curto e perder o campo, coberto pelo teste que confere os campos depois de renomear, mover, arquivar e restaurar. 2) acrescentar o componente em todos os usos: perde porque muda cerca de 40 arquivos de teste por um campo que sai na 03.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: contados 87 usos de `new Card(` e 56 de `new Board(`; o `Card` já tinha construtores de conveniência (sem relações, sem bloqueadores). O teste `LegacyStateTest` cobre o risco.
+
+### 01.22: Gravação do legacyBindings no quadro
+
+- **Opções**: 1) o `legacyBindings` entra na atualização da configuração do quadro (`BoardConfigurationUpdate`) só quando muda, com `SET` ou `REMOVE`: ganha as outras configurações sem reenviar até 256 KB e o item nunca reescrito inteiro; perde uma comparação a mais. 2) sempre no `SET`, como as etiquetas: perde porque cada renomeação reenviaria o campo inteiro.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `BoardConfigurationUpdate` já monta a expressão à mão para não reescrever o item (`nextNumber` e `cardCount`), e a criação de cartão só soma no quadro (`ADD`), sem tocar no campo.
+
+### 01.22: Teste no teto e o servidor de eventos simulado
+
+- **Opções**: 1) o teto do `legacyStepOf` (4 KB) e as recusas acima do teto nos testes de recurso, e os valores no teto do `legacyProcess` e do `legacyBindings` no `flociTest`, que roda no runtime container: ganha a suíte do `board` passando e o teto conferido de ponta a ponta no Floci; perde o `legacyProcess` no teto no `test`. 2) o `legacyProcess` no teto no teste de recurso: perde porque a resposta acima de cerca de 8 KB fica sem tamanho no `MockHttpEventServer` do runtime Lambda, e o cliente espera 30 s (medido: `SocketTimeoutException`, o mesmo do 01.20).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a falha medida na primeira rodada e o registro do 01.20; o teto em bytes também está no `LegacyFieldsTest` do núcleo.
+
+### 01.22: IAM e serverless.yml
+
+- **Opções**: 1) as 7 rotas novas nos eventos da função e nenhuma ação nova na role: ganha a role do mesmo tamanho; perde nada. 2) uma rota coringa: perde a lista explícita de rotas do `serverless.yml`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: conferido à mão (o Floci não confere IAM): a leitura do histórico usa `Query` na tabela, e os campos de transição gravam pelo `TransactWriteItems` com `PutItem` (cartão) e `UpdateItem` (quadro), ações que a role já tem.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
