@@ -2,6 +2,7 @@ package dev.playground.board.adapters.in.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.playground.board.core.domain.model.CardActivity;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: um registro do histórico do cartão, como o fato foi gravado:
@@ -16,7 +17,7 @@ import dev.playground.board.core.domain.model.CardActivity;
  */
 public record ActivityEntryResponse(String eventId, String type,
     String occurredAt, String actor, String correlationId,
-    String causationId, JsonNode body) {
+    @Schema(nullable = true) String causationId, JsonNode body) {
 
   static ActivityEntryResponse of(CardActivity activity) {
     return new ActivityEntryResponse(activity.eventId(), activity.type(),

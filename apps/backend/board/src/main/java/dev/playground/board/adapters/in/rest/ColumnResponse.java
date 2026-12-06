@@ -2,13 +2,15 @@ package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.WipLimit;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: sem limite de cartões, {@code wip} é nulo. {@code cardCount} conta os
  * cartões não arquivados da coluna, e {@code revision} é a mesma do
  * {@code ETag} que a coluna devolve ao ser criada ou alterada.
  */
-public record ColumnResponse(String id, String name, WipResponse wip,
+public record ColumnResponse(String id, String name,
+    @Schema(nullable = true) WipResponse wip,
     boolean hidden, boolean locked, int cardCount, long revision) {
 
   public record WipResponse(int limit, boolean strict) {

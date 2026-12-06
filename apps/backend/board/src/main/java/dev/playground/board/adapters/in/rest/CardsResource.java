@@ -29,6 +29,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -81,7 +82,7 @@ public class CardsResource {
     this.clearCardType = clearCardType;
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O cartão, com a revisão no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
@@ -96,12 +97,16 @@ public class CardsResource {
         .map(CardsResource::withRevision);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão alterado, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida ou If-Match ausente",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "A chave de idempotência já foi usada em outro pedido",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",
@@ -133,7 +138,7 @@ public class CardsResource {
         receipt -> replies.replay(workspaceId, receipt));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão no lugar novo, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
@@ -171,7 +176,7 @@ public class CardsResource {
         receipt -> replies.replay(workspaceId, receipt));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão arquivado com os descendentes que estavam nas"
           + " colunas, com a revisão nova no ETag",
       content = @Content(
@@ -205,7 +210,7 @@ public class CardsResource {
         target -> archiveCard.execute(new ArchiveCard.Command(target)));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão restaurado com os descendentes que saíram com"
           + " ele, cada um no fim da coluna de onde saiu, com a revisão nova"
           + " no ETag",
@@ -241,7 +246,7 @@ public class CardsResource {
         target -> restoreCard.execute(new RestoreCard.Command(target)));
   }
 
-  @APIResponse(responseCode = "201",
+  @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
       description = "Cópia do cartão, com os descendentes copiados logo"
           + " abaixo dos originais, com a revisão no ETag",
       content = @Content(
@@ -276,7 +281,7 @@ public class CardsResource {
         target -> copyCard.execute(new CopyCard.Command(target)));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão no tipo, com os valores dos campos e a revisão"
           + " nova no ETag",
       content = @Content(
@@ -318,11 +323,15 @@ public class CardsResource {
         receipt -> replies.replay(workspaceId, receipt));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão no tipo padrão, sem os valores dos campos, com a"
           + " revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
+  @APIResponse(responseCode = "400",
+      description = "If-Match fora do formato ou Idempotency-Key ausente",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
       description = "Disputa com outro pedido ou chave de idempotência"
           + " reaproveitada",

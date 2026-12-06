@@ -2,13 +2,14 @@ package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.core.domain.port.out.Comments;
 import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * Uma página dos comentários do cartão, do mais antigo ao mais recente; o
  * {@code nextCursor} pede a seguinte e é {@code null} na última.
  */
 public record CommentsResponse(List<CommentResponse> items,
-    String nextCursor) {
+    @Schema(nullable = true) String nextCursor) {
 
   static CommentsResponse of(Comments.Results results) {
     return new CommentsResponse(

@@ -19,6 +19,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -76,7 +77,7 @@ public class BoardCardsResource {
         .map(CardsResponse::of);
   }
 
-  @APIResponse(responseCode = "201",
+  @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão criado no fim da coluna, com a revisão no ETag",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))

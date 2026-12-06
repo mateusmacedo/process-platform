@@ -34,6 +34,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import java.util.function.Function;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -100,7 +101,7 @@ public class ColumnsResource {
     this.commands = commands;
   }
 
-  @APIResponse(responseCode = "201",
+  @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
       description = "Coluna acrescentada no fim do quadro, com a revisão no"
           + " ETag",
       content = @Content(
@@ -120,7 +121,7 @@ public class ColumnsResource {
         ColumnsResource::replay);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Coluna renomeada, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ColumnResponse.class)))
@@ -161,7 +162,7 @@ public class ColumnsResource {
         receipt -> Uni.createFrom().voidItem());
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Coluna no lugar novo, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ColumnResponse.class)))
@@ -181,7 +182,7 @@ public class ColumnsResource {
             new RepositionColumn.Command(target, request.index())));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Limite de cartões definido, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ColumnResponse.class)))
@@ -201,7 +202,7 @@ public class ColumnsResource {
             .execute(new SetWipLimit.Command(target, request.toLimit())));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Limite de cartões tirado, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ColumnResponse.class)))
@@ -219,7 +220,7 @@ public class ColumnsResource {
         idempotencyKey, removeWipLimit::execute);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Coluna travada, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ColumnResponse.class)))
@@ -237,7 +238,7 @@ public class ColumnsResource {
         idempotencyKey, lockColumn::execute);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Coluna destravada, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ColumnResponse.class)))
@@ -255,7 +256,7 @@ public class ColumnsResource {
         idempotencyKey, unlockColumn::execute);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Coluna oculta, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ColumnResponse.class)))
@@ -273,7 +274,7 @@ public class ColumnsResource {
         idempotencyKey, hideColumn::execute);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Coluna visível de novo, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ColumnResponse.class)))

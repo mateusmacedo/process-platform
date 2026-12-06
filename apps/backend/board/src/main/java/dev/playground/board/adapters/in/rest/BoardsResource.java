@@ -34,6 +34,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -102,7 +103,7 @@ public class BoardsResource {
         .map(BoardsResponse::of);
   }
 
-  @APIResponse(responseCode = "201",
+  @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
       description = "Quadro criado, com a revisão no ETag",
       content = @Content(
           schema = @Schema(implementation = BoardResponse.class)))
@@ -125,10 +126,11 @@ public class BoardsResource {
         BoardsResource::replay);
   }
 
-  @APIResponse(responseCode = "200",
-      description = "O quadro, com a revisão no ETag",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
+      description = "O quadro, com as colunas e os tipos de cartão, e a"
+          + " revisão no ETag",
       content = @Content(
-          schema = @Schema(implementation = BoardResponse.class)))
+          schema = @Schema(implementation = BoardDetailsResponse.class)))
   @APIResponse(responseCode = "404", description = "Não encontrado",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
@@ -145,7 +147,7 @@ public class BoardsResource {
             .tag(Revisions.etag(view.board().revision())).build());
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Quadro alterado, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = BoardResponse.class)))
@@ -208,7 +210,7 @@ public class BoardsResource {
         receipt -> Uni.createFrom().voidItem());
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "A coluna de conclusão escolhida, com a revisão nova do"
           + " quadro no ETag",
       content = @Content(
@@ -244,12 +246,17 @@ public class BoardsResource {
         BoardsResource::replay);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O quadro sem coluna de conclusão, com a revisão nova no"
           + " ETag",
       content = @Content(
           schema = @Schema(implementation = BoardResponse.class)))
   @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Disputa com outro pedido ou chave de idempotência"
+          + " reaproveitada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",
@@ -272,11 +279,16 @@ public class BoardsResource {
         BoardsResource::replay);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "A regra ligada, com a revisão nova do quadro no ETag",
       content = @Content(
           schema = @Schema(implementation = BoardResponse.class)))
   @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Disputa com outro pedido ou chave de idempotência"
+          + " reaproveitada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",
@@ -301,11 +313,16 @@ public class BoardsResource {
         BoardsResource::replay);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "A regra desligada, com a revisão nova do quadro no ETag",
       content = @Content(
           schema = @Schema(implementation = BoardResponse.class)))
   @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Disputa com outro pedido ou chave de idempotência"
+          + " reaproveitada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",

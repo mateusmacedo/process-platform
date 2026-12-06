@@ -19,6 +19,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -73,7 +74,7 @@ public class CardRelationsResource {
         .map(CardRelationsResponse::of);
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O cartão passou a se relacionar com o da outra ponta,"
           + " que também o lista, com a revisão nova no ETag",
       content = @Content(
@@ -110,7 +111,7 @@ public class CardRelationsResource {
             new CardId(relatedCardId))));
   }
 
-  @APIResponse(responseCode = "200",
+  @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O cartão e o da outra ponta deixaram de se relacionar,"
           + " com a revisão nova no ETag",
       content = @Content(
