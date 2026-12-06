@@ -1,0 +1,123 @@
+import type { ApiResult } from './api-result';
+import { type CardData, type Page, toCard, toPage } from './board-contract';
+import {
+  boardPath,
+  type Command,
+  call,
+  cardPath,
+  commandHeaders,
+  type OnBoard,
+  type OnCard,
+  withQuery,
+} from './board-routes';
+import type { HttpClient } from './http-client';
+
+export interface CardsListing extends OnBoard {
+  readonly columnId: string;
+  readonly cursor?: string;
+  readonly query?: string;
+}
+
+export interface CardCreation extends OnBoard, Command {
+  readonly columnId: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly parentId?: string;
+}
+
+export interface CardEdit extends OnCard, Command {
+  readonly title?: string;
+  /** `null` tira a descrição. */
+  readonly description?: string | null;
+}
+
+export interface CardMove extends OnCard, Command {
+  readonly columnId: string;
+  /** Cartão da coluna de destino que fica logo depois; sem ele, o fim da coluna. */
+  readonly beforeCardId?: string;
+}
+
+/**
+ * As rotas dos cartões no serviço `board`, pelo BFF, na própria origem: a leitura é paginada por coluna, e cada ação é
+ * um comando com a chave da intenção.
+ */
+export interface CardApi {
+  readonly listCards: (
+    listing: CardsListing,
+  ) => Promise<ApiResult<Page<CardData>>>;
+  readonly createCard: (creation: CardCreation) => Promise<ApiResult<CardData>>;
+  readonly viewCard: (card: OnCard) => Promise<ApiResult<CardData>>;
+  readonly editCard: (edit: CardEdit) => Promise<ApiResult<CardData>>;
+  readonly moveCard: (move: CardMove) => Promise<ApiResult<CardData>>;
+}
+
+function cardsListPath(listing: CardsListing): string {
+  const query = new URLSearchParams({ columnId: listing.columnId });
+  if (listing.cursor) {
+    query.set('cursor', listing.cursor);
+  }
+  if (listing.query) {
+    query.set('query', listing.query);
+  }
+  return withQuery(`${boardPath(listing)}/cards`, query);
+}
+
+function readCardsPage(body: unknown): Page<CardData> | null {
+  return toPage(body, toCard);
+}
+
+/** O cliente dos cartões sobre o cliente da API do painel, que já aponta para `/panel-api`. */
+export function createCardApi(client: HttpClient): CardApi {
+  return {
+    listCards: (listing) =>
+      call({
+        client,
+        request: { method: 'GET', path: cardsListPath(listing) },
+        read: readCardsPage,
+      }),
+    createCard: (creation) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${boardPath(creation)}/cards`,
+          body: {
+            columnId: creation.columnId,
+            title: creation.title,
+            description: creation.description,
+            parentId: creation.parentId,
+          },
+          ...commandHeaders(creation),
+        },
+        read: toCard,
+      }),
+    viewCard: (card) =>
+      call({
+        client,
+        request: { method: 'GET', path: cardPath(card) },
+        read: toCard,
+      }),
+    editCard: (edit) =>
+      call({
+        client,
+        request: {
+          method: 'PATCH',
+          path: cardPath(edit),
+          body: { title: edit.title, description: edit.description },
+          ...commandHeaders(edit),
+        },
+        read: toCard,
+      }),
+    moveCard: (move) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${cardPath(move)}/moves`,
+          body: { columnId: move.columnId, beforeCardId: move.beforeCardId },
+          ...commandHeaders(move),
+        },
+        read: toCard,
+      }),
+  };
+}

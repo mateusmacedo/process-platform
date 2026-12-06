@@ -70,6 +70,8 @@ interface Server extends PanelApi {
 function server(documents: readonly BoardDocument[]): Server {
   return {
     boards: fakeBoardsListApi(documents),
+    board: {} as never,
+    cards: {} as never,
     processDefinitions: fakeDefinitionsApi(),
   };
 }

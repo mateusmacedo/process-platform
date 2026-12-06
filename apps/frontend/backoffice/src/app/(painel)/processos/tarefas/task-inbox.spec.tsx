@@ -215,6 +215,8 @@ describe('TaskInbox com a API do painel', () => {
   function server(documents: readonly BoardDocument[]): PanelApi {
     return {
       boards: fakeBoardsListApi(documents),
+      board: {} as never,
+      cards: {} as never,
       processDefinitions: fakeDefinitionsApi(),
     };
   }
@@ -244,7 +246,12 @@ describe('TaskInbox com a API do painel', () => {
     boards.failNextList('network');
     render(
       <PanelApiProvider
-        value={{ boards, processDefinitions: fakeDefinitionsApi() }}
+        value={{
+          boards,
+          board: {} as never,
+          cards: {} as never,
+          processDefinitions: fakeDefinitionsApi(),
+        }}
       >
         <TaskInbox />
       </PanelApiProvider>,

@@ -131,7 +131,12 @@ export async function renderRemoteWorkspace(
   window.history.replaceState(null, '', setup.url ?? '/processos');
   render(
     <PanelApiProvider
-      value={{ boards: fakeBoardsApi(), processDefinitions: api }}
+      value={{
+        boards: fakeBoardsApi(),
+        board: {} as never,
+        cards: {} as never,
+        processDefinitions: api,
+      }}
     >
       <ProcessWorkspace
         sample={sampleProcess}

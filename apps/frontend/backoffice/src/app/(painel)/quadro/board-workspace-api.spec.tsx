@@ -53,6 +53,8 @@ function serverWithMainBoard(): FakeBoardsApi {
 function renderWorkspace(api: FakeBoardsApi) {
   const panelApi: PanelApi = {
     boards: api,
+    board: {} as never,
+    cards: {} as never,
     processDefinitions: {} as PanelApi['processDefinitions'],
   };
   return render(

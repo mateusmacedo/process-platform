@@ -79,6 +79,8 @@ function boardWith(process: ProcessRun | undefined): BoardDocument {
 function server() {
   return {
     boards: fakeBoardsApi([boardWith(run)]),
+    board: {} as never,
+    cards: {} as never,
     processDefinitions: fakeDefinitionsApi([definition]),
   };
 }

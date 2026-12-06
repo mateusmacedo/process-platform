@@ -1,7 +1,7 @@
 import { type ApiResult, failed, kindOfStatus, succeeded } from './api-result';
 import { parseProblem } from './problem';
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface HttpRequest {
   readonly method: HttpMethod;
@@ -11,6 +11,8 @@ export interface HttpRequest {
   readonly body?: unknown;
   /** Revisão lida do documento, enviada em `If-Match`. */
   readonly ifMatch?: number;
+  /** Chave da intenção, enviada em `Idempotency-Key`; a mesma em cada nova tentativa da mesma ação. */
+  readonly idempotencyKey?: string;
 }
 
 export interface HttpResponse {
@@ -66,6 +68,9 @@ function toHeaders(request: HttpRequest): Record<string, string> {
   }
   if (request.ifMatch !== undefined) {
     headers['If-Match'] = etagOfRevision(request.ifMatch);
+  }
+  if (request.idempotencyKey !== undefined) {
+    headers['Idempotency-Key'] = request.idempotencyKey;
   }
   return headers;
 }

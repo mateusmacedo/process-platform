@@ -103,6 +103,37 @@ describe('createHttpClient', () => {
     );
   });
 
+  it('envia em Idempotency-Key a chave da intenção, com PATCH', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      apiResponse({ body: {} }),
+    );
+    const client = createHttpClient({ baseUrl: BASE_URL, fetch: fetchMock });
+
+    await client.request({
+      method: 'PATCH',
+      path: '/cards/card-1',
+      body: { title: 'Novo' },
+      idempotencyKey: 'key-1',
+    });
+
+    const sent = sentRequest(fetchMock.mock.calls[0]);
+    expect(sent.method).toBe('PATCH');
+    expect(sent.headers['idempotency-key']).toBe('key-1');
+  });
+
+  it('não envia Idempotency-Key numa chamada sem chave', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      apiResponse({ body: {} }),
+    );
+    const client = createHttpClient({ baseUrl: BASE_URL, fetch: fetchMock });
+
+    await client.request({ method: 'GET', path: '/boards/board-1' });
+
+    expect(sentRequest(fetchMock.mock.calls[0]).headers).not.toHaveProperty(
+      'idempotency-key',
+    );
+  });
+
   it('não envia If-Match numa chamada sem revisão', async () => {
     const fetchMock = vi.fn<typeof fetch>(async () =>
       apiResponse({ body: {} }),

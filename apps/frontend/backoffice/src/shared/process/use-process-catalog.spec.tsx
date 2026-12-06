@@ -494,7 +494,12 @@ describe('useProcessCatalog', () => {
       return renderHook(() => useProcessCatalog(), {
         wrapper: ({ children }) => (
           <PanelApiProvider
-            value={{ boards: {} as never, processDefinitions: api }}
+            value={{
+              boards: {} as never,
+              board: {} as never,
+              cards: {} as never,
+              processDefinitions: api,
+            }}
           >
             {children}
           </PanelApiProvider>

@@ -82,6 +82,38 @@ describe('parseProblem', () => {
     expect(problem?.type).toBe('about:blank');
   });
 
+  it('lê os campos recusados do erro dos serviços e deixa de fora os sem nome', () => {
+    const problem = parseProblem({
+      body: {
+        error: {
+          code: 'invalid_card_fields',
+          message: 'Campos inválidos.',
+          fields: [
+            { name: 'prazo', message: 'Data inválida.' },
+            { name: 'valor' },
+            { message: 'sem nome' },
+            'texto',
+          ],
+        },
+      },
+      status: 422,
+    });
+
+    expect(problem?.fields).toEqual([
+      { name: 'prazo', message: 'Data inválida.' },
+      { name: 'valor', message: '' },
+    ]);
+  });
+
+  it('não põe campos no erro dos serviços que não os lista', () => {
+    const problem = parseProblem({
+      body: { error: { code: 'conflict', message: 'Conflito.', fields: [] } },
+      status: 409,
+    });
+
+    expect(problem).not.toHaveProperty('fields');
+  });
+
   it.each([
     ['um erro de serviço sem mensagem', { error: { code: 'internal' } }],
     ['um erro de serviço que não é objeto', { error: 'falhou' }],

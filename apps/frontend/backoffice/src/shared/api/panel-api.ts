@@ -1,6 +1,8 @@
 import { appConfig } from '@/core/config/app-config';
 
+import { type BoardApi, createBoardApi } from './board-api';
 import { type BoardsApi, createBoardsApi } from './boards-api';
+import { type CardApi, createCardApi } from './card-api';
 import { createHttpClient, type HttpClient } from './http-client';
 import {
   createProcessDefinitionsApi,
@@ -10,17 +12,27 @@ import {
 /** Tudo o que o painel chama na API dele. */
 export interface PanelApi {
   readonly boards: BoardsApi;
+  /** O quadro e as colunas no serviço `board`. */
+  readonly board: BoardApi;
+  /** Os cartões no serviço `board`. */
+  readonly cards: CardApi;
   readonly processDefinitions: ProcessDefinitionsApi;
 }
 
 export interface PanelApiConfig {
   /** A API está ligada; com `false`, não há API e o painel guarda tudo no navegador. */
   readonly enabled: boolean;
-  /** Tempo limite de cada chamada, em milissegundos. */
+  /** Tempo limite de cada chamada, em milissegundos; sem ele, `PANEL_API_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
   /** O `fetch` a usar no lugar do global. */
   readonly fetch?: typeof fetch;
 }
+
+/**
+ * WHY: o BFF espera até 10 s pelo serviço e então responde `502`; o painel espera mais que ele, para mostrar o erro do
+ * BFF, com o `code`, em vez do próprio tempo esgotado.
+ */
+export const PANEL_API_TIMEOUT_MS = 15_000;
 
 /**
  * WHY: o painel alcança a API dele pelo BFF, na própria origem (`/panel-api/*`): o BFF troca o cookie de sessão pelo
@@ -51,7 +63,7 @@ function withSessionExpiry(client: HttpClient): HttpClient {
 
 /** A API do painel pelo BFF; `null` com ela desligada, quando o painel guarda tudo no navegador. */
 export function createPanelApi(config: PanelApiConfig): PanelApi | null {
-  const { enabled, timeoutMs, fetch } = config;
+  const { enabled, timeoutMs = PANEL_API_TIMEOUT_MS, fetch } = config;
   if (!enabled) {
     return null;
   }
@@ -60,6 +72,8 @@ export function createPanelApi(config: PanelApiConfig): PanelApi | null {
   );
   return {
     boards: createBoardsApi(client),
+    board: createBoardApi(client),
+    cards: createCardApi(client),
     processDefinitions: createProcessDefinitionsApi(client),
   };
 }
