@@ -1068,6 +1068,90 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: medido no Floci com o `access` sem container (o Floci tira o container parado depois de `FLOCI_SERVICES_LAMBDA_CONTAINER_IDLE_TIMEOUT_SECONDS`, padrão 300, na documentação do Floci; aqui, depois de 331 s): dois `GET .../boards` seguidos responderam `500` em 2.019 e 2.020 ms (`IllegalStateException` "o access não respondeu com as permissões da pessoa", log `request_failed`), porque o segundo pedido achou o primeiro container do `access` ainda partindo e o Floci abriu outro, também frio; o terceiro respondeu `200` em 42 ms. A partida a frio do `access` leva cerca de 2,7 s (o Quarkus parte em 1,5 a 1,6 s). O BFF segue o mesmo critério (`accessTimeout` em `apps/backend/backoffice-bff/cmd/backoffice-bff/main.go`: "o prazo cobre a partida a frio dele"). O teste novo `AccessClientDeadlineTest` fixa as duas condições (acima da partida a frio medida; duas consultas abaixo dos 29 s). Depois da correção, implantada, com o `access` de novo sem container (330 s), o primeiro `GET .../boards` respondeu `200` em 2.183 ms e os seguintes em 39 ms.
 
+### 01.25: Lista explícita de padrões ou prefixo com conferência
+
+- **Opções**: 1) lista explícita de método e caminho, um padrão do `http.ServeMux` por operação do contrato, com os mesmos nomes de parâmetro do OpenAPI: ganha o que o BFF já faz no `access` e nas definições de processo, a recusa por padrão (o que não está na lista não chega ao `board`), o `405`/`404` sem código próprio e o padrão da rota no log (`route`); perde 72 linhas a manter junto do contrato. 2) prefixo `/panel-api/v1/workspaces/{workspaceId}/` com conferência própria do método e do caminho contra uma tabela: ganha uma rota só no mux; perde porque reescreve à mão o casamento de caminho que o `ServeMux` do Go 1.22 já faz, e o log passa a mostrar só o prefixo. 3) prefixo sem conferência: perde porque faria do BFF um proxy aberto para qualquer rota do `board` (README do BFF: "o BFF não é um proxy aberto").
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `cmd/backoffice-bff/access_routes.go` e `panel_api_routes.go` já usam a lista explícita; o contrato do `board` tem 72 operações em 49 caminhos, todas sob `/v1/workspaces/{workspaceId}` (lidas de `apps/backend/board/openapi/openapi.yaml`), todas da entrega e usadas pela tela, sem rota só sistêmica.
+
+### 01.25: Como conferir a lista contra o contrato do board
+
+- **Opções**: 1) teste Go que lê o `openapi.yaml` do `board` com um leitor de linhas (sem biblioteca de YAML) e compara as duas listas nos dois sentidos, com o arquivo nos `inputs` do target `test` do BFF no `project.json`: ganha a divergência pega no `nx affected` e no CI, sem dependência nova, e o cache do Nx invalidado quando o contrato muda; perde o acoplamento do teste a um arquivo de outro projeto e a sobrescrita dos `inputs` inferidos pelo plugin. 2) tabela fixa das rotas no teste, conferida à mão uma vez: perde porque a rota nova do `board` só apareceria quebrando a tela. 3) `gopkg.in/yaml.v3` para ler o contrato: ganha um leitor completo; perde porque é dependência nova para ler duas indentações fixas (rule `reuse-before-build`).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o OpenAPI gerado pelo Quarkus tem os caminhos em duas colunas e os métodos em quatro (conferido no arquivo); o teste falha também se não ler nenhuma operação, para o formato não mudar em silêncio. `pnpm nx show project backoffice-bff --json` confirmou os `inputs` mesclados (os quatro inferidos e o contrato).
+
+### 01.25: BOARD_BASE_URL obrigatória ou opcional
+
+- **Opções**: 1) obrigatória, lida em `loadConfig` com as outras e validada na partida, como a `ACCESS_BASE_URL`: ganha a falha cedo, com a lista do que falta, e nenhuma tela do quadro sem destino; perde o BFF local sem o `board` implantado. 2) opcional, como a `PANEL_API_BASE_URL`, sem registrar as rotas quando vazia: perde porque o quadro sem destino responderia `404` em vez de impedir a partida, e o `board` é o dono do quadro desde esta entrega.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `AGENTS.md` de `apps/backend` ("leia o ambiente em um ponto do entrypoint, valide na partida e falhe cedo se faltar item obrigatório"); ADR 0030 (um destino por serviço, lido do SSM `board/api/base-url`). No Floci, o `serverless.yml` monta o endereço com `board/api/id`, como o do `access`, e o `scripts/local-env.sh` lê `board/api/base-url`.
+
+### 01.25: Cabeçalhos repassados e onde fica a lista
+
+- **Opções**: 1) uma lista de permissão só, no `internal/relay`, para os três destinos: na ida, `If-Match`, `If-None-Match` e `Idempotency-Key`, o `Content-Type` e o `Accept` do painel (sem eles, `application/json`) e o `X-Request-Id` (o transporte que já existe); na volta, `Content-Type`, `ETag`, `Location` (sob `/panel-api`), `Content-Disposition`, `X-Content-Type-Options` e `Cache-Control`: ganha uma regra só e um lugar só para conferir; perde nada, porque o `access` e o mock ignoram o que não usam. 2) lista por destino, passada ao `relay.NewClient`: ganha o mínimo exato por serviço; perde porque é mais configuração para a mesma regra ("o que uma API de domínio entende"). 3) manter o `Accept` e o `Content-Type` fixos em JSON: perde porque o download do anexo (`@Produces(APPLICATION_OCTET_STREAM)` em `CardAttachmentsResource.download`) responderia `406` ao `Accept: application/json`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: smoke do `board` (download sem `Accept: application/json`); Registro do 01.17 e do 01.24 (os quatro cabeçalhos do download); 01.23 (o `board` não manda `Location`, e o `ETag` sai em 56 respostas). O `Cache-Control` do serviço vale sobre o `no-store` do BFF só quando o serviço o manda (hoje, só o download, com `no-store`). Cookie, `Authorization` do navegador, cabeçalhos de salto e `Set-Cookie` do serviço ficam fora por construção (o pedido ao serviço é montado do zero).
+
+### 01.25: X-Request-Id na resposta
+
+- **Opções**: 1) em toda resposta do BFF, no middleware `assignRequestID`: ganha a correlação da resposta sem erro com o log do BFF, em um ponto só; perde nada (o id já sai no corpo de erro). 2) só nas respostas do repasse: perde porque espalha a mesma regra pelo `writeReply`. 3) não devolver: perde a correlação das respostas de sucesso, pedida no passo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `runtime.go` já escolhe o id (o da invocação da Lambda, o `X-Request-Id` do painel ou um gerado) e o manda ao serviço (`forward_request_id.go`). Na Lambda, o corpo de erro do `board` traz o id da invocação dele (`ErrorReplies.requestId` da lib `rest-errors`), e o `board` recebe o id do BFF no `X-Request-Id`; no container, os dois coincidem.
+
+### 01.25: Tetos de corpo no repasse do board
+
+- **Opções**: 1) pedido até 1 MiB e resposta até 5 MiB: ganha folga de cerca de 50% sobre o maior pedido legítimo (anexo de 500 KB em base64 no JSON, cerca de 683 KB; campo de transição de 256 KB), a memória da função protegida e, mesmo com o corpo em base64 no evento da Lambda, menos de 1,4 MB; a resposta cobre a página de cartões com os campos de transição, abaixo dos 6 MB da Lambda; perde que o arquivo acima de cerca de 768 KiB (que passa de 1 MiB em base64 no JSON) recebe o `413 payload_too_large` do BFF, e não o `413 attachment_too_large` do `board`, que responde ao que fica entre 500 KB e esse tamanho. 2) 5 MiB nos dois sentidos, como no ADR 0023: ganha o mesmo número das definições de processo; perde porque o teto foi dimensionado para o documento inteiro com anexos, que não existe mais no `board`, e deixa um pedido de 5 MiB ocupar a função. 3) 768 KiB: perde porque fica só cerca de 15% acima do anexo no teto.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0036 (teto de 500 KB, envio em base64 no JSON); Registro do 01.22 (campos de transição de 128 KB no cartão e 256 KB no quadro); o `access` já segue o critério do teto justo (`accessMaxRequestBytes`, 64 KiB). O painel confere o tamanho antes de enviar; os dois `413` dizem "grande demais". As definições de processo mantêm 5 MiB (documento inteiro), com o comentário reescrito.
+
+### 01.25: Prazo da chamada ao board
+
+- **Opções**: 1) 10 s, como o `access` e a API do painel: ganha a partida a frio do `board` e do `access` juntos (cerca de 5,5 s no 01.24; medido neste passo pela Lambda do BFF, com o BFF, o `board` e o `access` frios depois de 340 s sem uso: 5,2 s no primeiro pedido e 43 e 31 ms nos seguintes) e o pior caminho do BFF (chamar, renovar o token no provedor, até 5 s, e chamar de novo) em 25 s, abaixo dos 29 s da função; perde o comando cujo `board` espera duas consultas lentas ao `access` (até 5 s cada), que o BFF abandona com `502` (o comando tem `Idempotency-Key`, e repetir devolve o recibo). 2) 15 s: ganha esse caso raro; perde porque o pior caminho do BFF chega a 35 s, acima dos 29 s da função. 3) 5 s: perde porque fica abaixo da partida a frio dos dois juntos.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Registro do 01.24 (o `board` frio em cerca de 3,2 s; com o `access` frio, cerca de 5,5 s; prazo do `board` para o `access` de 5 s); `providerTimeout` de 5 s em `main.go`. O teste `TestBoardTimeoutCobreAPartidaAFrioEFicaAbaixoDoLimiteDaFuncao` fixa as duas condições.
+
+### 01.25: Erro do BFF para a rota fora da lista
+
+- **Opções**: 1) uma rota de reserva por prefixo de repasse (`/access/` e `/panel-api/`) que responde `404 not_found` no corpo comum `{"error":{...}}`, também para o método que a lista não tem: ganha o painel lendo todo erro do BFF no mesmo formato; perde o `405` com `Allow` do `ServeMux`. 2) deixar o `404 page not found` e o `405` em texto do `ServeMux`: perde porque o cliente do painel receberia um erro do BFF fora do formato comum. 3) reserva que distingue `404` de `405`: perde porque reescreve o casamento de rota do mux para um caso que é erro de programação do cliente.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o passo pede "o erro do próprio BFF no formato comum"; `AGENTS.md` de `apps/backend` (corpo de erro HTTP com `code` estável). Os padrões com método e caminho continuam mais específicos que a reserva, então nada da lista muda de dono (testes de tabela das 72 rotas e das recusadas).
+
+### 01.25: Corpo binário na Lambda: como conferir
+
+- **Opções**: 1) teste Go pelo `httpadapter.NewV2` com 500 KB de bytes fixos que não formam UTF-8 (download em base64 e envio com `IsBase64Encoded`), e a rota do `board` declarada no API Gateway do BFF para o smoke repetir envio e download na Lambda implantada, com o SHA-256: ganha a prova no CI e a prova no Floci, pelo API Gateway, pelo `aws-lambda-go-api-proxy` e pelo endereço `localhost.floci.io` do `board`; perde uma rota a mais no API Gateway. 2) só o teste Go: perde a conferência do API Gateway do Floci e do `BOARD_BASE_URL` implantado, que nenhum teste local alcança. 3) só o smoke: perde a prova no CI.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `core/responsev2.go` do `aws-lambda-go-api-proxy` v0.16.2 (`GetProxyResponse` põe em base64 o corpo que não passa em `utf8.Valid`) e `core/requestv2.go` (`EventToRequest` decodifica o corpo com `IsBase64Encoded`), lidos no cache de módulos; medido: o smoke conferiu na Lambda a lista, o envio de 500 KB e o download com os mesmos bytes e os quatro cabeçalhos.
+
+### 01.25: Rota do board no API Gateway do BFF
+
+- **Opções**: 1) `ANY /panel-api/v1/workspaces/{proxy+}`, com a lista conferida no BFF: ganha uma linha no `serverless.yml`, sem repetir as 72 rotas; perde que o API Gateway entrega à função também o que a lista recusa (o BFF responde `404`). 2) as 72 rotas explícitas, como o `serverless.yml` do `board`: perde porque duplica a lista do BFF num segundo lugar. 3) `/panel-api/{proxy+}` e `/access/{proxy+}`: perde porque leva à Lambda rotas que ela não atende (as definições de processo, sem destino na Lambda) e muda o `access`, fora do passo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: conferido no Floci 2.6.0: depois do deploy, `get-routes` mostrou `ANY /panel-api/v1/workspaces/{proxy+}`, e a função respondeu `401 unauthenticated` sem sessão, `404 not_found` fora da lista e no método `PUT` da lista de quadros. O ADR 0023 foi atualizado: `/access/*` e as definições de processo seguem só no modo HTTP, e nada roteia na borda.
+
+### 01.25: Código do erro com o board fora do ar
+
+- **Opções**: 1) `board_unavailable` ("Não foi possível falar com o serviço de quadros agora"), log `board_relay_failed`: ganha o destino no código e no log, como o `access_unavailable`; perde nada. 2) reaproveitar `panel_api_unavailable`: perde porque esconde qual serviço falhou, e o painel precisaria de um código por destino quando houver `process`, `run` e `task`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `unavailableReply` em `relay_routes.go` já é por destino; ADR 0030 (um destino por serviço).
+
+### 01.25: O que o smoke do BFF cobre e com que sessão
+
+- **Opções**: 1) a sessão real do smoke (login com PKCE pelo BFF, pessoa descartável no grupo `platform-admins`) e um workspace criado pelo próprio BFF (`POST /access/workspaces`): lista, quadro com `ETag` e chave repetida, coluna, cartão, `412` do `board`, anexo de 500 KB com SHA-256 e os quatro cabeçalhos, `413 attachment_too_large`, `404 not_found` do BFF (fora da lista e `/panel-api/boards`), remoção do anexo e, com os mesmos cookies, lista, envio e download na Lambda: ganha o caminho painel, BFF, `board` e `access` de ponta a ponta, nos dois runtimes, em 33 conferências novas; perde alguns segundos por execução (a execução inteira, com o `go build` e a Lambda recém-implantada fria, levou 43 s). 2) token direto do `cognito-code-login.sh`, sem o login do BFF: perde porque pularia o cookie, que é o que o repasse lê. 3) só a lista de quadros: perde a prova do binário e dos cabeçalhos.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o smoke já tinha a sessão e o pote de cookies; quem administra a plataforma recebe todos os workspaces, com as permissões, no `/me` (README do `access`), então o `board` autoriza sem membro. Ficam fora, cobertos pelo smoke do `board` e pelo `flociTest`: WIP, movimento, responsável e o consumidor.
+
+### 01.25: Limpeza dos dados do smoke do BFF
+
+- **Opções**: 1) as mesmas funções do smoke do `board` (itens do `board` com `pk` `WS#<ws>#`, versões do bucket com o prefixo do workspace e a partição do workspace no `access`), copiadas para o smoke do BFF: ganha o Floci sem o workspace a cada execução; perde cerca de 30 linhas repetidas entre os dois scripts. 2) um script de limpeza compartilhado entre os smokes: ganha uma cópia só; perde porque muda o smoke do `board`, fora do passo. 3) não limpar: perde porque cada execução somaria um workspace na lista de quem administra a plataforma, perto do limite do teste do `access` (Registro do 01.20).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "Limpeza dos dados do smoke" do 01.24. Conferido depois das execuções: nenhum item na tabela do `board`, nenhuma versão nem marcador no bucket, nenhum workspace `Smoke BFF` e nenhum usuário `bff-smoke` no Cognito. O perfil da pessoa no `access`, que o `GET /me` da sessão registra, já ficava antes deste passo (6 perfis `bff-smoke` no Floci): fica como achado, fora do passo.
+
+### 01.25: ADR e rule
+
+- **Opções**: 1) atualizar o ADR 0023 (rotas, cabeçalhos, tetos por destino, rota no API Gateway, gatilho de revisão) e manter a rule `services-bff`: ganha o ADR descrevendo a decisão em vigor, como pede a rule `process-enforcement`; perde nada, porque a regra do BFF (sessão, tradução e composição; sem decisão de permissão) não mudou. 2) ADR novo para o repasse do `board`: perde porque o repasse é o do ADR 0023, com outro destino, e o ADR 0030 já decidiu um destino por serviço. 3) acrescentar à rule a lista explícita: perde porque é detalhe do BFF, já no README dele.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `process-enforcement` ("ADR descreve a decisão em vigor e o estado atual"); ADR 0030 (destino por serviço); rule `services-bff` (o BFF não confere permissão nem WIP, o que segue igual).
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
