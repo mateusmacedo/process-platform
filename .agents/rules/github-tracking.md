@@ -10,14 +10,14 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 - **OBRIGATÓRIO**: a issue entra no Project do repositório com `Priority`, `Estimate` e `Status` preenchidos. O `Status` acompanha o trabalho: `In Progress` ao começar e `Done` quando o PR entra na `main`.
 - **OBRIGATÓRIO**: a chave da issue é `GH-<n>`. A branch é `tipo/GH-<n>-descricao-curta`; o título do PR é `tipo(scope): [GH-<n>] descrição`; o corpo do PR traz `Closes #<n>`, porque o GitHub não liga `GH-<n>` à issue.
 - **MOTIVO**: sem um registro fora da conversa, o estado do trabalho se perde entre sessões e só sobra o que o git mostra.
-- **OBRIGATÓRIO** (definição do mantenedor, 06/12/2026): a worktree de um trabalho concluído (o PR entrou na `main`, ou a issue foi fechada sem PR) é removida sempre, assim que isso se confirma. Antes, confira que ela não tem alteração local (`git -C <worktree> status --short` vazio) e que os commits da branch estão na `main` remota (`git cherry -v origin/main <branch>` só com `-`). A pasta vai para a lixeira com `trash` e o registro sai com `git worktree prune`; o `git worktree remove` não serve, porque apaga a pasta sem passar pela lixeira.
+- **OBRIGATÓRIO** (definição do mantenedor, 06/12/2026): a worktree de um trabalho concluído (o PR entrou na `main`, ou a issue foi fechada sem PR) é removida sempre, assim que isso se confirma. Antes, confira que ela não tem alteração local (`git -C <worktree> status --short` vazio) e que os commits da branch estão na `main` remota (`git cherry -v origin/main <branch>` só com `-`). A pasta vai para a lixeira com `trash` e o registro sai com `git worktree prune`; o `git worktree remove` não serve, porque apaga a pasta sem passar pela lixeira. A branch local do trabalho também é apagada, com `git branch -D <branch>` (o merge por rebase muda os SHAs, e o `-d` a recusaria), anotando o SHA que o comando mostra.
 - **MOTIVO**: a worktree concluída fica para trás com cópias das skills e dos agentes, e o `node tools/ai/check-instructions.mjs` (no `pnpm lint`) passa a falhar no checkout principal; em 06/12/2026, a da GH-17, já mesclada, gerou 35 problemas.
 
 ## Como aplicar
 
 1. **Início de sessão**: antes de propor trabalho, consulte as issues abertas e o `Status` no Project (`gh issue list -R mateusmacedo/process-platform`, `gh project item-list 6 --owner mateusmacedo`) e confira com o `git status` e os planos.
 2. **Trabalho novo**: abra a issue antes da branch.
-3. **Fim do trabalho**: relate na issue o que foi entregue e a validação que passou, quando o PR não disser, e remova a worktree do trabalho (regra acima).
+3. **Fim do trabalho**: relate na issue o que foi entregue e a validação que passou, quando o PR não disser, e remova a worktree e a branch local do trabalho (regra acima).
 
 ## Configuração
 
