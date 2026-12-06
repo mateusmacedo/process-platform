@@ -726,6 +726,84 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: o índice dos ADRs pede "Substituído por" só para a decisão que deixou de valer por inteiro, e já tem os casos "em parte" (ADR 0009 e ADR 0018); a retirada do quadro do navegador atualiza o status de novo.
 
+### 01.20: Como o board sabe se a pessoa participa do workspace
+
+- **Opções**: 1) rota nova no `access`, `GET /workspaces/{id}/members/{personId}`, com o caso de uso `ViewMember` (o workspace, os papéis e o vínculo de quem pede, o vínculo da pessoa e o perfil dela: leituras por chave, em número fixo): ganha a pergunta exata, o custo fixo e o `404` como "não participa"; perde uma rota a mais no `access`, com testes e contrato. 2) a lista de membros do `GET /workspaces/{id}`: ganha nenhuma mudança no `access`; perde porque lê todos os membros e um perfil por membro (`ViewWorkspace`, quatro em paralelo) a cada atribuição e traz ao `board` o nome e o e-mail de todos para conferir um. 3) a busca `GET /people`: perde porque exige `members:manage` ou a administração da plataforma e não diz nada sobre o workspace. 4) projeção por eventos: perde porque a P03 foi decidida pela opção A.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0024 permite a consulta com prazo, endereço pelo SSM e sem ciclo (o `access` não consulta o `board`), e a rule `services-bff` pede rota nova por necessidade do domínio, e não de tela; o recurso `members/{personId}` já tinha `PUT` e `DELETE`, e a regra de quem vê é a da leitura do workspace ("Qualquer membro vê os papéis e os membros", README do `access`); a porta `Memberships.find` já existia. O perfil vazio da pessoa que sumiu do cadastro passou para `WorkspaceMember.of`, usado pelos dois casos de uso.
+
+### 01.20: Porta do núcleo para a consulta
+
+- **Opções**: 1) porta `People` no `board-core`, com `member(workspace, person)` emitindo o `WorkspaceMember` (pessoa e nome do momento) ou `null`, e o adaptador `AccessPeople` no mesmo REST Client (`AccessClient`, `configKey` `access`, prazos de 1 s e 2 s): ganha o nome que o plano já previa entre as portas, a língua do domínio e o `null` como nas outras portas; perde uma porta a mais. 2) estender a `Grants` com a pergunta sobre outra pessoa: perde porque a `Grants` responde por quem fez o pedido (NOTE da porta) e juntaria duas perguntas. 3) devolver `Uni<Boolean>`: perde o nome do momento, que o fato leva.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o Escopo do plano lista "`People` e `Grants`" entre as portas; o ADR 0024 manda a consulta entrar no núcleo como porta, na língua de quem consulta; `Cards.find` também emite `null` para o ausente. O `Card.assignTo` só aceita o `WorkspaceMember`, e o ausente é recusado no caso de uso, como o pai que não existe no `SetCardParent`.
+
+### 01.20: Rota e corpo do comando
+
+- **Opções**: 1) `PUT` e `DELETE {ws}/cards/{cardId}/assignee`, com `personId` no corpo do `PUT`: ganha a forma das políticas de um valor só (`parent`, `due` e `type`: corpo no `PUT` e `DELETE` sem corpo); perde nada. 2) `PUT .../assignee/{personId}`: é a forma das listas (etiquetas, bloqueadores e relações), mas o responsável é um só, e o `DELETE` pediria um id que não acrescenta nada. 3) campo no `PATCH`: perde porque o ADR 0037 deixa o `PATCH` só para texto.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0037 diz que a política com valor é `PUT` no sub-recurso dela para definir e `DELETE` para tirar, e ganhou a linha da rota; o `CardParentRequest` leva o `parentId` no corpo; o painel tem um responsável por cartão (`assigneeId` em `board.ts`).
+
+### 01.20: Código e status da recusa de quem não participa
+
+- **Opções**: 1) `400 invalid_input`, com "A pessoa escolhida não participa deste espaço de trabalho": ganha a convenção do serviço para a referência inválida no pedido (o pai de outro quadro, a etiqueta fora do catálogo, o cartão de outro workspace na relação respondem `400`) e os códigos do `access` (`invalid_input`, `forbidden`, `not_found`, `conflict`); perde um código próprio para a tela. 2) `422` com código novo (`assignee_not_member`): perde porque o `422` do serviço é o dos valores que o esquema do tipo recusa (`invalid_card_fields`, `AGENTS.md` de `apps/backend`), e o código novo pediria tradução no `ErrorMapper` e no painel. 3) `409 conflict`: perde porque não é disputa nem estado do cartão. 4) `404`: perde porque o recurso da rota é o cartão, que existe.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: README do `board` (etiquetas, hierarquia e relações) e o corpo comum da lib `rest-errors`; o seletor da tela só oferece membros, então a recusa só aparece numa corrida com a remoção, e a tela mostra a mensagem que vem com o `code`.
+
+### 01.20: O cartão cujo responsável saiu do workspace
+
+- **Opções**: 1) o cartão mantém o id; pôr de novo a mesma pessoa é recusado (`400`), e o cartão fica como estava; tirar vale sem consultar o `access`; a leitura traz só o `assigneeId`, e a tela procura o nome nos membros do workspace (quem não está na lista aparece como fora do workspace): ganha a P03 = A sem consumidor nem projeção e nenhuma consulta a mais na leitura; perde a limpeza automática que o painel faz hoje (`setPeople`, em `people.ts`, tira o responsável de quem sai da lista do quadro, inclusive nos arquivados). 2) limpar os cartões quando a pessoa sai: perde porque exige o evento do `access` e um consumidor (a opção B da P03, recusada) ou uma varredura. 3) a leitura consulta o `access` e marca se o responsável participa: perde porque soma a lista de membros a toda leitura e a toda página de cartões, para o que a tela já resolve com a lista de membros que precisa ter para os nomes e o seletor.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: P03 = A (ADR 0033, que ganhou o item "Outra pessoa do workspace"); na regra de origem, `setAssignee` recusa quem não está na lista, e a lista vem agora dos membros do `access`; o "pronto quando" (membro, não membro e pessoa removida) está no `CardAssigneeCommandsTest` e no `CardAssigneeResourceTest`.
+
+### 01.20: Pôr o mesmo responsável e a ordem das conferências
+
+- **Opções**: 1) a conferência no `access` roda a cada `PUT`, também quando a pessoa já é a responsável, depois da permissão de quem pede, da leitura do cartão (`404`, e o arquivado `409`) e do `If-Match` (`412`); o mesmo responsável que participa responde `200` sem gravar: ganha nunca confirmar quem saiu e o `403` antes de qualquer consulta sobre outra pessoa; perde uma consulta no comando sem efeito. 2) pular a consulta quando nada muda: perde porque responderia `200` confirmando quem já saiu.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0033 confere a permissão antes de tocar no dado, e o README do `board` responde `200` sem gravar ao comando sem efeito; o fluxo é o do `CardPolicy.planned`.
+
+### 01.20: Uma consulta por pedido nas novas tentativas
+
+- **Opções**: 1) `Uni.createFrom().deferred(...).memoize().indefinitely()` no `AssignCard`: a porta só é chamada quando a primeira tentativa pede, depois da permissão, e as novas tentativas (até 3, `WriteAttempts`) reaproveitam a resposta: ganha uma consulta por pedido, como o `GET /me` memoizado do `AccessGrants`; perde que uma saída do workspace no meio das tentativas não é vista. 2) consultar a cada tentativa: perde até duas consultas a mais por disputa. 3) memoizar no adaptador, por requisição: perde porque a ordem "permissão antes" passaria a depender de o cliente só chamar o `access` na assinatura.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a primeira versão, sem o `deferred`, falhou no teste de recurso `refusesWithoutPermissionBeforeAskingTheAccess`: o cliente era chamado na montagem do `Uni`, antes da permissão; com o `deferred`, passou, e a falsificação `FixedPeople` passou a contar a chamada da porta, e não a assinatura.
+
+### 01.20: Fatos do responsável
+
+- **Opções**: 1) `card.assigned.v1` com `personId` e `name` (o nome do momento, vindo do `access`; texto vazio sem nome) e `card.unassigned.v1` com o `personId` de quem deixou de ser: ganha o texto do histórico do painel ("Responsável: Ana Souza." e "Responsável retirado.", em `activity-text.ts`) sem consulta ao ler o histórico, mesmo depois que a pessoa sai; perde guardar o nome, dado pessoal, no histórico permanente. 2) só os ids: perde o nome de quem saiu do workspace no histórico. 3) o nome também ao tirar: perde porque tirar não consulta o `access`, e o painel não mostra o nome ao tirar.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o catálogo do ADR 0037 já tinha `CardAssigned` e `CardUnassigned`; o painel grava o nome no registro (`activity-changes.ts`, `to: personName(...)`), e os fatos de etiqueta e de relação também levam o nome do momento (`LabelRef` e `RelationRef`).
+
+### 01.20: Herança do filho e cópia
+
+- **Opções**: 1) levam o responsável sem consultar o `access`, como já fazem (`Card.inheritFrom` e `Card.copyAs`): ganha a criação e a cópia sem consulta a mais e sem recusa nova; perde que o filho ou a cópia podem nascer com quem já saiu. 2) consultar e soltar quem saiu: perde uma consulta por criação sob o pai e por cópia, e muda a herança do painel, que copia o `assigneeId` do pai.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: regra de origem (`child-inherit.ts` e a cópia da árvore); a escolha de uma pessoa é a única intenção que a põe no cartão, e quem saiu já fica no pai pela decisão do cartão cujo responsável saiu.
+
+### 01.20: Falha do `access` na consulta do membro
+
+- **Opções**: 1) `500`, sem efeito, como na permissão: o adaptador transforma a falha que não é `404` em erro interno, com a causa no log: ganha o mesmo tratamento do `AccessGrants`; perde a atribuição enquanto o `access` estiver fora. 2) aceitar sem conferir: perde a regra. 3) `503`: perde porque a lib `rest-errors` só tem `internal` para a falha inesperada.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0033 manda falhar com erro controlado, sem efeito, quando o comando não consegue confirmar o que precisa; o ADR 0024 pede falha controlada com erro claro; o README do `board` já responde `500` quando o `access` não responde à permissão.
+
+### 01.20: Filtro de cartões por responsável
+
+- **Opções**: 1) sem filtro nesta entrega: ganha nenhum índice nem parâmetro novo; perde o filtro no servidor. 2) `assigneeId` na lista por coluna, filtrando as páginas como a busca: perde porque a regra de origem não filtra por pessoa (`views.ts` só ordena por responsável a lista já carregada, e `search.ts` busca no título, no código e nas etiquetas) e o filtro leria páginas a mais, como a busca (até 10). 3) índice por responsável: perde pelo custo de escrita sem uso.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a regra de origem não tem o gancho; o filtro entra depois como parâmetro novo da lista, sem quebrar o contrato.
+
+### 01.20: IAM, transação e teste contra o Floci
+
+- **Opções**: 1) sem ação nova nas roles e sem teste novo no Floci: o comando grava pelo `cards.save` (o cartão inteiro com a condição da revisão, recibo, outbox e histórico, como o prazo), e o `CardItem` já guardava o `assigneeId`: ganha as roles do mesmo tamanho; perde a prova no Floci da gravação do responsável. 2) teste novo no Floci: perde porque a transação é a mesma do prazo, coberta pelo `FlociCardExtrasTest`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: conferido à mão nos `serverless.yml` (o Floci não confere IAM): a role do `board` tem `GetItem` e `PutItem`, e a do `access`, `GetItem` e `Query`, que a rota nova usa; as 2 rotas do `board` e a do `access` entraram nos eventos das funções. O `flociTest` é pedido quando a transação muda.
+
+### 01.20: Testes de recurso do `access` e a lista do administrador
+
+- **Opções**: 1) a rota nova testada como administrador (`WorkspacesResourceTest`: o membro e o `404`) e as regras de quem vê no núcleo (`ViewMemberTest`: o membro sem `members:manage`, a pessoa que não participa, quem pede sem participar e o workspace que não existe), sem workspace a mais no `WorkspaceMembersTest`: ganha a suíte do `access` passando; perde dois testes de recurso (o `403` e o membro comum). 2) manter os dois testes de recurso: perde porque, com eles, a lista do `GET /workspaces` do administrador passa de cerca de 8 KB no armazenamento que os testes dividem, e o servidor de eventos simulado da Lambda (`MockHttpEventServer`, do `quarkus-amazon-lambda-http-event-server` 3.40.1.2, que copia os cabeçalhos da resposta da função) entrega a resposta sem tamanho e sem `chunked`: o cliente espera o fim da conexão, e o `listsEveryWorkspaceForThePlatformAdmin` estoura os 30 s sempre que a suíte roda inteira. 3) corrigir o harness: fora do escopo do passo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: medido: a suíte inteira passa sem os dois testes e falha com eles (duas rodadas), a classe sozinha passa (a lista em 0,065 s), e o `jstack` no meio da espera mostrou o servidor ocioso e o cliente em `IdentityInputStream.read`; são cerca de 25 itens de 344 bytes. Fica como risco no Registro.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
