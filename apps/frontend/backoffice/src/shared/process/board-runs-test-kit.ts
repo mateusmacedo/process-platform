@@ -1,11 +1,22 @@
-import { type ApiErrorKind, failed, succeeded } from '@/shared/api/api-result';
-import type { BoardDocument, BoardSummary } from '@/shared/api/contract';
+import { succeeded } from '@/shared/api/api-result';
+import type { CardData } from '@/shared/api/board-contract';
 import {
   BOARDS_STORAGE_KEY,
   boardStorageKey,
 } from '@/shared/board/storage-keys';
 
-import { type FakeBoardsApi, fakeBoardsApi } from './boards-api-fake';
+import {
+  type BoardsReadingApi,
+  createHttpBoardRunsSource,
+  type WorkspaceMembersApi,
+} from './board-runs-http';
+import type {
+  BoardRunsReading,
+  BoardRunsSource,
+  LoadedBoardRuns,
+} from './board-runs-source';
+import { FAKE_WORKSPACE_ID, type FakeBoardService } from './board-service-fake';
+import { type FakeServiceBoard, serviceCard } from './board-service-records';
 import { begin, end, planOf, step } from './engine-test-kit';
 import type { ProcessPlan } from './plan';
 import type { ProcessRun } from './run';
@@ -55,14 +66,97 @@ export function testBoard(params: TestBoardParams): Record<string, unknown> {
   };
 }
 
+export interface TestServiceBoardParams {
+  readonly id: string;
+  readonly name: string;
+  /** Cards da coluna, como o serviço `board` os devolve. */
+  readonly cards: readonly CardData[];
+  /** Roteiros guardados no campo de transição do quadro; sem valor, o de entrega. */
+  readonly processes?: readonly unknown[];
+}
+
+/** Quadro do serviço `board` com os cards numa coluna só e os roteiros no campo de transição, como o quadro grava. */
+export function testServiceBoard(
+  params: TestServiceBoardParams,
+): FakeServiceBoard {
+  const { id, name, cards, processes = [storedPlan(deliveryPlan)] } = params;
+  return {
+    id,
+    name,
+    legacyBindings: { startBindings: [], processes },
+    columns: [{ id: 'doing', cards }],
+  };
+}
+
+export interface RunningServiceBoardParams {
+  readonly id: string;
+  readonly name: string;
+  /** Quando a execução do card começou; sem valor, o início do motor de teste. */
+  readonly startedAt?: string;
+}
+
+/** Quadro do serviço com um card em andamento, o `QD-1 Atender`, da pessoa `p1`. */
+export function runningServiceBoard(
+  params: RunningServiceBoardParams,
+): FakeServiceBoard {
+  const { id, name, startedAt } = params;
+  const overrides = startedAt === undefined ? {} : { startedAt };
+  const card = serviceCard({
+    id: 'card-1',
+    number: 1,
+    title: 'Atender',
+    assigneeId: 'p1',
+    process: deliveryRun(overrides),
+  });
+  return testServiceBoard({ id, name, cards: [card] });
+}
+
+const NO_MEMBERS: WorkspaceMembersApi = {
+  workspace: async () => succeeded({ members: [] }),
+};
+
+export interface ServiceReadingParams {
+  readonly service: FakeBoardService;
+  /** Os membros do espaço; sem eles, um espaço sem membros. */
+  readonly people?: WorkspaceMembersApi;
+  /** Workspace ativo; sem ele, o do serviço simulado. */
+  readonly workspaceId?: string;
+}
+
+/** O que a leitura dos quadros usa, sobre o serviço simulado. */
+export function serviceReadingApi(
+  params: ServiceReadingParams,
+): BoardsReadingApi {
+  const { service, people = NO_MEMBERS } = params;
+  return { board: service.board, cards: service.cards, people };
+}
+
+/** As execuções lidas do serviço simulado, no workspace dele, salvo outro pedido. */
+export function serviceRunsSource(
+  params: ServiceReadingParams,
+): BoardRunsSource {
+  const { workspaceId = FAKE_WORKSPACE_ID } = params;
+  return createHttpBoardRunsSource({
+    api: serviceReadingApi(params),
+    workspaceId,
+  });
+}
+
+/** A leitura que achou as execuções; o teste falha se ela falhou. */
+export function loadedRuns(reading: BoardRunsReading): LoadedBoardRuns {
+  expect(reading).toMatchObject({ kind: 'loaded' });
+  return reading as LoadedBoardRuns;
+}
+
+/** O quadro de cada execução, na ordem da lista. */
+export function runBoardNames(reading: LoadedBoardRuns): readonly string[] {
+  return reading.runs.map((run) => run.boardName);
+}
+
 export interface TestBoardDocument {
   readonly id: string;
   readonly name: string;
   readonly board: unknown;
-}
-
-export function boardDocument(params: TestBoardDocument): BoardDocument {
-  return { ...params, revision: 1, schemaVersion: 3 };
 }
 
 /** Grava no navegador a lista de quadros e o conteúdo de cada um, como o quadro faz; sem `board`, só entra na lista. */
@@ -81,43 +175,4 @@ export function storeBoards(boards: readonly TestBoardDocument[]): void {
     BOARDS_STORAGE_KEY,
     JSON.stringify({ version: 1, boards: list }),
   );
-}
-
-/** API de quadros em memória que também responde a lista, para os testes de quem lê todos os quadros. */
-export interface FakeBoardsListApi extends FakeBoardsApi {
-  /** A próxima leitura da lista de quadros falha com o caso de erro. */
-  readonly failNextList: (kind: ApiErrorKind) => void;
-}
-
-export function fakeBoardsListApi(
-  initial: readonly BoardDocument[] = [],
-): FakeBoardsListApi {
-  const base = fakeBoardsApi(initial);
-  const listed = new Map<string, BoardSummary>();
-  const failures: ApiErrorKind[] = [];
-  const remember = (document: BoardDocument): void => {
-    const { id, name, revision } = document;
-    listed.set(id, { id, name, revision });
-  };
-
-  for (const document of initial) {
-    remember(document);
-  }
-
-  return {
-    ...base,
-    put: (document) => {
-      remember(document);
-      base.put(document);
-    },
-    failNextList: (kind) => {
-      failures.push(kind);
-    },
-    async list() {
-      const failure = failures.shift();
-      return failure === undefined
-        ? succeeded([...listed.values()])
-        : failed({ kind: failure });
-    },
-  };
 }

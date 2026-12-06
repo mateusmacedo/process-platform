@@ -1,6 +1,12 @@
+import type { ApiError, ApiResult } from '@/shared/api/api-result';
+import type { BoardApi } from '@/shared/api/board-api';
+import type { BoardDetails, CardData } from '@/shared/api/board-contract';
+import { boardErrorMessage } from '@/shared/api/board-errors';
+import type { CardApi } from '@/shared/api/card-api';
 import type { PanelApi } from '@/shared/api/panel-api';
 
-import { boardHref, readBoardCard } from './board-run';
+import { type BoardCardRun, boardHref, readBoardCard } from './board-run';
+import { serviceBoardContent } from './board-service-content';
 import type { ProcessVersion } from './catalog';
 import { readDefinition } from './definition-documents';
 import {
@@ -29,39 +35,77 @@ export type RemoteRunView =
   /** O servidor não tem o processo ou a versão em que a execução começou. */
   | { readonly kind: 'no-version'; readonly view: RunView };
 
-/** O que a situação de uma execução lê da API: o quadro e a definição do processo. */
-export type RunViewApi = Pick<PanelApi, 'boards' | 'processDefinitions'>;
+/** O que a situação de uma execução lê da API: o quadro e o card no serviço `board`, e a definição do processo. */
+export interface RunViewApi {
+  readonly board: Pick<BoardApi, 'viewBoard'>;
+  readonly cards: Pick<CardApi, 'viewCard'>;
+  readonly processDefinitions: PanelApi['processDefinitions'];
+}
 
 export interface LoadRunViewParams {
   readonly api: RunViewApi;
+  /** Workspace ativo, onde o quadro e o card moram. */
+  readonly workspaceId: string;
   readonly ref: RunViewRefParams;
   /** Instante da leitura (ISO 8601); é a hora da situação mostrada. */
   readonly at: string;
 }
 
+function failedView(error: ApiError): RemoteRunView {
+  return { kind: 'failed', message: boardErrorMessage(error) };
+}
+
+interface CardOnBoardParams {
+  readonly ref: RunViewRefParams;
+  readonly board: BoardDetails;
+  readonly card: ApiResult<CardData>;
+}
+
 /**
- * Monta a situação de uma execução com o que a API guarda: o quadro dá o card e a execução dele, e a definição do
- * processo dá o desenho da versão em que a execução começou.
+ * O card pedido, lido no quadro dele, com o que o diagrama usa; `null` quando o serviço não tem o card, ou o tem noutro
+ * quadro. O card arquivado também vale, porque o quadro ainda o abre para leitura.
+ */
+function cardOnBoard(params: CardOnBoardParams): BoardCardRun | null {
+  const { ref, board, card } = params;
+  if (!card.ok || card.value.boardId !== ref.boardId) {
+    return null;
+  }
+  const content = serviceBoardContent({
+    summary: board,
+    columns: [{ columnId: card.value.columnId, cards: [card.value] }],
+  });
+  return readBoardCard({
+    boardId: ref.boardId,
+    board: content,
+    cardId: ref.cardId,
+  });
+}
+
+/**
+ * Monta a situação de uma execução com o que a API guarda: o quadro dá o prefixo do código do card, o card dá a
+ * execução dele, e a definição do processo dá o desenho da versão em que a execução começou.
  */
 export async function loadRemoteRunView(
   params: LoadRunViewParams,
 ): Promise<RemoteRunView> {
-  const { api, ref, at } = params;
-  const board = await api.boards.get(ref.boardId);
+  const { api, workspaceId, ref, at } = params;
+  const [board, card] = await Promise.all([
+    api.board.viewBoard({ workspaceId, boardId: ref.boardId }),
+    api.cards.viewCard({ workspaceId, cardId: ref.cardId }),
+  ]);
   if (!board.ok) {
     return board.error.kind === 'not-found'
       ? { kind: 'no-board' }
-      : { kind: 'failed', message: board.error.message };
+      : failedView(board.error);
   }
-  const card = readBoardCard({
-    boardId: ref.boardId,
-    board: board.value.board,
-    cardId: ref.cardId,
-  });
-  if (card === null) {
+  if (!card.ok && card.error.kind !== 'not-found') {
+    return failedView(card.error);
+  }
+  const found = cardOnBoard({ ref, board: board.value, card });
+  if (found === null) {
     return { kind: 'no-card', boardHref: boardHref(ref.boardId) };
   }
-  const { run, cardLabel, backHref } = card;
+  const { run, cardLabel, backHref } = found;
   if (run === undefined) {
     return { kind: 'no-run', cardLabel, backHref };
   }
