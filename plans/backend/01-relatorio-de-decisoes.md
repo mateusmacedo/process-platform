@@ -1008,6 +1008,66 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: o `sonar.yml` já roda o `test` do `contracts` com cobertura (ele entra na lista `ts`), mas o lcov só era lido em `apps` e `tools`; `bash tools/lint-actions.sh` passou.
 
+### 01.24: O que reimplantar e em que ordem
+
+- **Opções**: 1) implantar os três, na ordem `access`, `board` e `board-consumer`: ganha a rota do membro no `access` antes de o `board` consultá-la e o consumidor com a mesma lib `board-persistence` da API; perde cerca de 17 s de deploy do consumidor. 2) só o `access` e o `board`, deixando o `board-consumer` como estava: perde porque a função dele era de antes das relações, dos campos de transição e do `actor` na outbox, e o movimento do pai grava o cartão inteiro, sem os atributos que o build antigo não conhece. 3) o `board` antes do `access`: perde porque o `board` chamaria um `access` sem `GET /workspaces/{id}/members/{personId}`, e pôr o responsável responderia erro.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `lambda get-function` antes do deploy: `access-local-handler` de 04/12 08:44 UTC (a rota do membro é do commit `01ad27e`, de 06/12), `board-local-handler` de 03/12 (a rota mínima da entrega 00) e `board-consumer-local-stream` de 06/12 04:35 UTC, antes dos commits `98334dc` (relações), `b63c1a3` (campos de transição no item) e `10e67dc` (`actor`); o movimento grava o cartão inteiro (`BoardTable.put`, README do `board`, "Movimento"). O `serverless.yml` do `board` monta o endereço do `access` com o id da API dele. Depois do deploy, o mapeamento do stream continuou o mesmo (`Enabled`, `LATEST`, o ARN do stream da tabela recriada).
+
+### 01.24: Como o smoke obtém o token
+
+- **Opções**: 1) pessoa descartável no Cognito do Floci, no grupo `platform-admins`, com o login de código com PKCE de `infra/terraform/scripts/cognito-code-login.sh`, como o smoke do `access`: ganha o token que o BFF obteria e o script que já existe; perde nada. 2) `AdminInitiateAuth` com usuário e senha: perde porque a rule `services-bff` proíbe chamada de login própria de um provedor, e o token sairia por outro caminho que o do painel. 3) usuário fixo de teste: perde porque seria credencial versionada (rule `security`).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `apps/backend/access/scripts/smoke-local.sh` e o smoke anterior do `board` já faziam assim; o grupo é preciso para criar o workspace no `access` (`POST /workspaces`, só para quem administra a plataforma, README do `access`).
+
+### 01.24: Workspace do smoke
+
+- **Opções**: 1) criar a cada execução um workspace pelo `POST /workspaces` do `access` e pôr a pessoa como membro com o papel `Administrador`: ganha o `board` lendo a permissão do `access` de verdade e um membro para o responsável; perde três chamadas ao `access`. 2) um id sem workspace no `access`, como o `smoke-workspace` do smoke anterior: perde porque toda escrita responderia `403`, já que o `GET /me` não traz o workspace. 3) um workspace fixo, reaproveitado: perde o isolamento entre execuções e deixa dado no Floci.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0033 (a permissão vem do `access` a cada comando, e a outra pessoa é conferida no membro); README do `access` (quem administra a plataforma recebe todos os workspaces no `/me`, mas só é membro depois do `PUT .../members/{personId}`, e o membro é o que o responsável exige).
+
+### 01.24: O que o smoke cobre além do pedido
+
+- **Opções**: 1) o pedido (quadro, colunas, cartões e movimento, com status e corpo) mais o que só o ambiente implantado prova: o responsável conferido no `access` (o membro entra, quem não participa recebe `400`), o anexo binário de ida e volta pelo API Gateway com os bytes e os cabeçalhos intactos, o pai levado à conclusão pelo `board-consumer` com o autor `system` no histórico, a mesma `Idempotency-Key` repetida e o `ETag`: ganha a ligação real entre as três funções e o API Gateway do Floci em 47 conferências, em 17 a 19 s; perde nada que a suíte já não cubra. 2) só o pedido: perde a prova do endereço do `access` pelo DNS do Floci, do base64 da resposta binária e do mapeamento do stream, que nenhum teste local alcança. 3) todas as rotas: perde porque repetiria o `@QuarkusTest` e o `flociTest` e deixaria o smoke em minutos e mais frágil.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o Registro deixou para este passo a resposta binária na Lambda (01.17), o pai acompanhando os filhos pela rota (01.18b) e o `board` implantado chamando o `access` de verdade (01.20). Ficam fora, cobertos pelo `flociTest` contra a mesma tabela e pela conferência na tela: limite de WIP, revisão velha, arquivo, cópia, relações, etiquetas, checklist, comentários e campos de transição.
+
+### 01.24: Tamanho do anexo no smoke
+
+- **Opções**: 1) 500 KB (512.000 bytes, o teto) de bytes aleatórios, conferidos pelo SHA-256: ganha o maior envio permitido (cerca de 683 KB em base64) e a maior resposta binária passando pelo API Gateway e pela Lambda, com todos os valores de byte; perde cerca de 0,6 s por execução. 2) 64 KB aleatórios: ganha meio segundo; perde a prova no teto. 3) um arquivo de texto: perde porque texto não exercita o base64 da resposta binária.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0036 (teto de 500 KB, download como `application/octet-stream`); medido no Floci: envio de 554 a 764 ms e download de 56 a 221 ms no teto; a primeira execução, com 64 KB, também passou.
+
+### 01.24: Como esperar o board-consumer
+
+- **Opções**: 1) ler o cartão pai pela rota a cada 1 s, até 30 s, e conferir no histórico dele o `card.moved.v1` com `actor` `system`: ganha o efeito visto como o painel o veria, sem depender do formato do log; perde até 30 s quando falha. 2) pausa fixa: perde porque seria lenta ou frágil (o primeiro lote depois do deploy soma o cold start da função). 3) procurar o log `Parent card followed its children` da função: perde porque amarra o smoke ao texto do log e ao CloudWatch do Floci.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: Registro do 01.18b (o pai na conclusão cerca de 1 s depois); medido: 2.118 ms com a função fria (o Quarkus partiu em 0,768 s) e de 1.065 a 2.108 ms com ela quente; o log mostra o Floci entregando um lote por segundo (`Stream batch handled` de segundo em segundo).
+
+### 01.24: Limpeza dos dados do smoke
+
+- **Opções**: 1) tirar o anexo pela rota (o `DELETE` apaga também o objeto) e apagar o resto direto: os itens da tabela do `board` com `pk` começando por `WS#<ws>#` (a varredura do `flociTest`), as versões e os marcadores de exclusão do bucket com o prefixo `<ws>/`, a partição do workspace e a pessoa na tabela do `access` (como o smoke dele) e a pessoa no Cognito: ganha o Floci limpo a cada execução; perde nada. 2) deixar os dados: perde porque cada execução somaria um workspace na lista de quem administra a plataforma, que já está perto do limite do `listsEveryWorkspaceForThePlatformAdmin` do `access` (Registro do 01.20). 3) rotas novas de exclusão de cartão e de workspace: perde porque seriam capacidades de domínio fora da entrega (o cartão é arquivado, e o quadro com cartões recusa a exclusão).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o `cardCount` conta os arquivados e sustenta o `board_has_cards` (README do `board`, "Contadores"), então nenhuma rota tira o quadro do smoke; o `access` não tem `DELETE` de workspace nem de pessoa. Conferido depois das execuções: nenhum item na tabela do `board`, nenhuma versão no bucket, nenhum workspace `Smoke board` nem pessoa no `access` e nenhum usuário `board-smoke` no Cognito. Os arquivos temporários ficam num `mktemp -d`, sem exclusão, como no smoke do BFF e no `cognito-code-login.sh`.
+
+### 01.24: Como medir o cold start e a resposta
+
+- **Opções**: 1) a primeira chamada depois do deploy (o `time_total` do `curl`) com o `started in` do log de cada função, e a resposta quente em 6 chamadas por rota com um script descartável, fora do smoke: ganha os números sem mudar o smoke; perde a medida automática a cada execução. 2) imprimir o tempo de cada chamada no smoke: perde porque o smoke viraria medição, e a saída mudaria a cada execução. 3) as métricas da Lambda no CloudWatch do Floci: perde porque o Floci 2.6.0 não as publica.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: conferido no Floci: `cloudwatch list-metrics --namespace AWS/Lambda` vazio e nenhuma linha `REPORT` nos logs das funções. Os números estão no Registro do plano (01.24).
+
+### 01.24: IAM conferida à mão
+
+- **Opções**: 1) nada muda: a role do `board` tem as ações que o código chama (`GetItem`, `Query` e, dentro da `TransactWriteItems`, `Put`, `Update`, `Delete` e `ConditionCheck`; `PutObject`, `GetObject` e `DeleteObject` no bucket), e a do `board-consumer`, as do movimento (`GetItem`, `Query`, `PutItem` e `ConditionCheckItem`): ganha o privilégio mínimo como está; perde nada. 2) acrescentar ações por precaução (`BatchGetItem`, `Scan`, `ListBucket`): perde o privilégio mínimo (rule `security`) sem uso no código.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: busca nas chamadas do SDK em `packages/board-persistence`, `apps/backend/board/src/main` e `apps/backend/board/consumer/src/main` (só `getItem`, `query`, `transactWriteItems`, `putObject`, `getObject` e `deleteObject`; as ações da transação montadas em `BoardTable`, `DynamoCards`, `DynamoCardTypes` e `DynamoBoards`); o movimento do consumidor só monta `Put` e `ConditionCheck`. O Floci não aplica IAM, então a conferência é esta leitura.
+
+### 01.24: Prazo do board para o access frio
+
+- **Opções**: 1) subir o prazo de resposta do REST Client do `access` de 2 s para 5 s, em todos os stages: ganha o primeiro pedido depois de uma pausa respondendo, com duas consultas por comando (o responsável) no pior caso em 12 s, bem abaixo dos 29 s da função e dos 10 s que o BFF espera hoje pela API do painel; perde 3 s a mais de espera antes do `500` quando o `access` está fora do ar. 2) 10 s, como o BFF espera pelo `access`: ganha a mesma folga; perde porque duas consultas no pior caso (22 s) mais a transação chegam perto dos 29 s e passam dos 10 s do BFF, que desistiria antes. 3) prazo por stage (5 s só no `local`): ganha os 2 s na AWS, onde o build é nativo; perde porque é mais um parâmetro para um stage que ainda não existe, e o Floci deixaria de exercitar o valor da AWS. 4) deixar 2 s e registrar: perde porque a conferência pela tela bateria em "Erro interno" depois de cada pausa de cerca de 5 min.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: medido no Floci com o `access` sem container (o Floci tira o container parado depois de `FLOCI_SERVICES_LAMBDA_CONTAINER_IDLE_TIMEOUT_SECONDS`, padrão 300, na documentação do Floci; aqui, depois de 331 s): dois `GET .../boards` seguidos responderam `500` em 2.019 e 2.020 ms (`IllegalStateException` "o access não respondeu com as permissões da pessoa", log `request_failed`), porque o segundo pedido achou o primeiro container do `access` ainda partindo e o Floci abriu outro, também frio; o terceiro respondeu `200` em 42 ms. A partida a frio do `access` leva cerca de 2,7 s (o Quarkus parte em 1,5 a 1,6 s). O BFF segue o mesmo critério (`accessTimeout` em `apps/backend/backoffice-bff/cmd/backoffice-bff/main.go`: "o prazo cobre a partida a frio dele"). O teste novo `AccessClientDeadlineTest` fixa as duas condições (acima da partida a frio medida; duas consultas abaixo dos 29 s). Depois da correção, implantada, com o `access` de novo sem container (330 s), o primeiro `GET .../boards` respondeu `200` em 2.183 ms e os seguintes em 39 ms.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
