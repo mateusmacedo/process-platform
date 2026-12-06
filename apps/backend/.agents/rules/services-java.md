@@ -38,6 +38,7 @@ access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
   adapters/in/rest/         recursos JAX-RS, corpos de requisição e resposta, tradução de erro
   adapters/out/persistence/ adaptadores das portas (DynamoDB) e os itens da tabela
   adapters/out/rest/        adaptadores que consultam outro serviço por HTTP (REST Client do Quarkus)
+  adapters/out/validation/  adaptadores de biblioteca de validação (o validador de JSON Schema)
   config/                   configuração e a raiz de composição (`UseCases`)
 ```
 
