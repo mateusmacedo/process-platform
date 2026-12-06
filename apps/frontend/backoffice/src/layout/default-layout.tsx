@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 
 import { lacksWorkspace } from '@/core/session/no-workspace';
+import type { Session } from '@/core/session/session';
 import { useSession } from '@/core/session/session-context';
 import { NO_ACCESS_PAGE } from '@/core/session/session-routes';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
@@ -12,6 +13,7 @@ import { ErrorState, LoadingState } from '@/shared/ui/states';
 import { AppFooter } from './app-footer';
 import { AppHeader } from './app-header';
 import { AppSidebar } from './app-sidebar';
+import { allowsRoute, navItems } from './nav';
 import { ShellProvider } from './shell-context';
 
 const LOADING_LABEL = 'Carregando suas permissões…';
@@ -20,18 +22,41 @@ export interface SessionGateProps {
   readonly children: ReactNode;
 }
 
+interface RouteSessionParams {
+  readonly session: Session;
+  readonly pathname: string;
+}
+
+/** Sem workspace, nenhuma rota serve; com a sessão pronta, só a que o item do menu libera no workspace ativo. */
+function lacksRouteAccess({ session, pathname }: RouteSessionParams): boolean {
+  if (lacksWorkspace(session)) {
+    return true;
+  }
+  if (session.status !== 'ready') {
+    return false;
+  }
+  return !allowsRoute({
+    pathname,
+    items: navItems,
+    permissions: session.permissions,
+    platformAdmin: session.platformAdmin === true,
+  });
+}
+
 /**
- * Leva para a página sem acesso quem não tem workspace, em qualquer rota do painel. Devolve `true` enquanto a pessoa
- * está numa rota que não pode ver.
+ * Leva para a página sem acesso quem não tem workspace, em qualquer rota do painel, e quem abre uma rota cujo item do
+ * menu pede uma permissão que o workspace ativo não dá. Devolve `true` enquanto a pessoa está numa rota que não pode
+ * ver.
  *
- * WHY: a navegação pelos links do painel não recarrega a página, então a checagem roda a cada troca de rota, e não só
- * quando a sessão é lida.
+ * WHY: a navegação pelos links do painel não recarrega a página, e a troca de workspace muda as permissões, então a
+ * checagem roda a cada troca de rota e de sessão, e não só quando a sessão é lida.
  */
 function useNoAccessRedirect(): boolean {
   const session = useSession();
   const pathname = usePathname();
   const router = useRouter();
-  const mustLeave = lacksWorkspace(session) && pathname !== NO_ACCESS_PAGE;
+  const mustLeave =
+    pathname !== NO_ACCESS_PAGE && lacksRouteAccess({ session, pathname });
 
   useEffect(() => {
     if (mustLeave) {

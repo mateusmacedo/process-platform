@@ -122,7 +122,7 @@ A trilha mostra um passo por prefixo da URL que tenha título. Se uma rota fixa 
 
 ## 4. A permissão
 
-A sessão traz `permissions: ReadonlySet<string>`, e o menu filtra por ela:
+A sessão traz `permissions: ReadonlySet<string>`, as do workspace ativo, e o menu filtra por ela (quem administra a plataforma vê tudo):
 
 - **Sem `permission`** no item: aparece para qualquer sessão.
 - **Com `permission`**: aparece só se a sessão tiver a string exata (`customers:read`).
@@ -132,10 +132,10 @@ Siga o formato `<recurso>:<ação>` (`customers:read`, `customers:write`) para a
 
 Atenção a dois pontos:
 
-- O menu só **esconde** o item. Quem digitar `/clientes` na barra de endereço chega à página. Se a tela precisa ser protegida na interface, confira `useSession().permissions` nela e mostre o `ErrorState` ou redirecione para `/sem-acesso`.
-- A proteção de verdade dos dados é do servidor que os entrega. Esconder um botão não é autorização.
+- A `permission` do item vale também para a **rota**: quem digitar `/clientes` na barra de endereço sem `customers:read` vai para `/sem-acesso`, e o mesmo vale para as rotas abaixo dela (`/clientes/123`), pelo item ativo (`allowsRoute` em `src/layout/nav.ts`, conferido pelo `SessionGate` a cada troca de rota e de workspace). A rota que precisa de uma permissão sem ter item no menu confere `useSession().permissions` na própria tela e mostra o `ErrorState`.
+- A proteção de verdade dos dados é do servidor que os entrega. Esconder um botão ou barrar a rota na interface não é autorização.
 
-Hoje a sessão é provisória e **não tem nenhuma permissão** (veja `src/core/session/session-context.tsx`). Para ver o item no menu enquanto desenvolve, passe uma sessão de teste em `value` ao `SessionProvider`, em `src/app/providers.tsx`, sem commitar essa alteração.
+A sessão vem sempre do `backoffice-bff` (rule `login-required`), com as permissões do workspace escolhido no cabeçalho. Nos testes, passe a sessão em `value` ao `SessionProvider`.
 
 ## 5. Estados, toast e modal
 
