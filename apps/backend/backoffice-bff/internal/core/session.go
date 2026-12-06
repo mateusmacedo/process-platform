@@ -49,8 +49,14 @@ type IdentityProvider interface {
 }
 
 // Authorization é o que a pessoa pode fazer, como a API de autorização
-// informa: se administra a plataforma e as permissões em cada workspace.
+// informa: o ID interno dela, se administra a plataforma e as permissões em
+// cada workspace.
+//
+// NOTE: PersonID é o ID da pessoa no access, o mesmo que os outros serviços
+// gravam como autor; o `sub` do provedor não serve de chave de dado de negócio
+// (rule services-bff).
 type Authorization struct {
+	PersonID      string
 	PlatformAdmin bool
 	Workspaces    []WorkspaceAccess
 }

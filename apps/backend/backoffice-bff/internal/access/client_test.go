@@ -65,12 +65,13 @@ const meBody = `{"id":"p-1","name":"Ana","email":"ana@example.com","platformAdmi
 
 var meOK = stubbedAnswer{http.StatusOK, meBody}
 
-func TestOfLeQuemAdministraEOsWorkspacesSoDoMe(t *testing.T) {
+func TestOfLeOIdQuemAdministraEOsWorkspacesSoDoMe(t *testing.T) {
 	server, log := accessStub(t, meOK)
 
 	authorization, err := NewClient(server.URL+"/", server.Client()).Of(context.Background(), "token-da-ana")
 
 	want := core.Authorization{
+		PersonID:      "p-1",
 		PlatformAdmin: true,
 		Workspaces: []core.WorkspaceAccess{
 			{ID: "w-1", Name: "Jurídico", Permissions: []string{"boards:read", "tasks:read"}},
