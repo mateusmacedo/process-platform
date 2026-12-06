@@ -10,7 +10,8 @@ package dev.playground.board.core.domain.model;
  * saem do serviço como evento de integração.
  */
 public sealed interface DomainFact
-    permits BoardFact, ColumnFact, CardFact, CardTypeFact, CommentFact {
+    permits BoardFact, ColumnFact, CardFact, CardTypeFact, CommentFact,
+    LegacyFact {
 
   Occurrence occurrence();
 

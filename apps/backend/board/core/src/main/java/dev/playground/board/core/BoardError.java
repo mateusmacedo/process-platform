@@ -29,7 +29,8 @@ public final class BoardError extends RuntimeException {
     INVALID_CARD_FIELDS("invalid_card_fields"),
     CARD_TYPE_IN_USE("card_type_in_use"),
     ATTACHMENT_TOO_LARGE("attachment_too_large"),
-    CARD_BLOCKED("card_blocked");
+    CARD_BLOCKED("card_blocked"),
+    LEGACY_FIELD_TOO_LARGE("legacy_field_too_large");
 
     private final String value;
 
@@ -134,6 +135,10 @@ public final class BoardError extends RuntimeException {
 
   public static BoardError cardBlocked(String message) {
     return new BoardError(Code.CARD_BLOCKED, message);
+  }
+
+  public static BoardError legacyFieldTooLarge(String message) {
+    return new BoardError(Code.LEGACY_FIELD_TOO_LARGE, message);
   }
 
   public Code code() {
