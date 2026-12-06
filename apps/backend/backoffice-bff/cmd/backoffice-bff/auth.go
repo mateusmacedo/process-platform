@@ -99,6 +99,7 @@ type sessionResponse struct {
 type sessionUser struct {
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email"`
+	PersonID    string `json:"personId"`
 }
 
 type sessionWorkspace struct {
@@ -136,6 +137,7 @@ func (h authHandlers) session(w http.ResponseWriter, r *http.Request) {
 		User: sessionUser{
 			DisplayName: displayName(current.Profile),
 			Email:       current.Profile.Email,
+			PersonID:    current.Authorization.PersonID,
 		},
 		PlatformAdmin: current.Authorization.PlatformAdmin,
 		Workspaces:    workspacesOf(current.Authorization),

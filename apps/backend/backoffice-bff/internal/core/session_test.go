@@ -337,6 +337,7 @@ func TestEndFalhaSemEnderecoDeSair(t *testing.T) {
 }
 
 var legalReader = Authorization{
+	PersonID:   "p-1",
 	Workspaces: []WorkspaceAccess{{ID: "w-1", Name: "Jurídico", Permissions: []string{"boards:read"}}},
 }
 

@@ -274,6 +274,7 @@ func sessionRequest() *http.Request {
 
 func TestSessionDevolveAAutorizacaoQueOAccessInforma(t *testing.T) {
 	authorizations := &stubAuthorizations{authorization: core.Authorization{
+		PersonID:      "p-1",
 		PlatformAdmin: true,
 		Workspaces: []core.WorkspaceAccess{
 			{ID: "w-1", Name: "Jurídico", Permissions: []string{"boards:read"}},
@@ -283,7 +284,7 @@ func TestSessionDevolveAAutorizacaoQueOAccessInforma(t *testing.T) {
 
 	newAuthorizedRouter(&stubProvider{profile: ana}, authorizations).ServeHTTP(recorder, sessionRequest())
 
-	want := `{"user":{"displayName":"Ana","email":"ana@example.com"},"platformAdmin":true,` +
+	want := `{"user":{"displayName":"Ana","email":"ana@example.com","personId":"p-1"},"platformAdmin":true,` +
 		`"workspaces":[{"id":"w-1","name":"Jurídico","permissions":["boards:read"]}]}`
 	if got := strings.TrimSpace(recorder.Body.String()); got != want {
 		t.Fatalf("corpo esperado %s, recebido %s", want, got)
