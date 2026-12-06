@@ -20,7 +20,7 @@ public class FlociProfile implements QuarkusTestProfile {
   private static final String ENDPOINT = "http://localhost:4566";
   private static final String FLOCI_CREDENTIAL = "test";
   private static final String FAKES = "InMemoryBoards,InMemoryColumns,"
-      + "InMemoryCardTypes,InMemoryCards,InMemoryReceipts";
+      + "InMemoryCardTypes,InMemoryCards,InMemoryReceipts,InMemoryComments";
 
   @Override
   public Map<String, String> getConfigOverrides() {

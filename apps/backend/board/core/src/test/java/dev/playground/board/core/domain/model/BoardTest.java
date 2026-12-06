@@ -219,12 +219,13 @@ class BoardTest {
 
     assertThrows(IllegalArgumentException.class,
         () -> new Board(ID, WORKSPACE, "Compras", prefix, rules,
-            Optional.empty(), 0, 0, Revision.unsaved()));
+            Optional.empty(), BoardLabels.none(), 0, 0, Revision.unsaved()));
     assertThrows(IllegalArgumentException.class,
         () -> new Board(ID, WORKSPACE, "Compras", prefix, rules,
-            Optional.empty(), 1, -1, Revision.unsaved()));
+            Optional.empty(), BoardLabels.none(), 1, -1, Revision.unsaved()));
     assertThrows(NullPointerException.class,
-        () -> new Board(ID, WORKSPACE, "Compras", prefix, rules, null, 1, 0,
+        () -> new Board(ID, WORKSPACE, "Compras", prefix, rules, null,
+            BoardLabels.none(), 1, 0,
             Revision.unsaved()));
   }
 }

@@ -1,0 +1,35 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Objects;
+
+/**
+ * Põe o prazo do cartão na data; trocar a data mantém a marca de prazo
+ * cumprido, como no painel.
+ */
+public final class SetCardDue {
+
+  public record Command(CardTarget target, LocalDate date) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(date, "date");
+    }
+  }
+
+  private final CardPolicy policy;
+
+  public SetCardDue(Grants grants, Boards boards, Cards cards, Clock clock) {
+    this.policy = new CardPolicy(grants, boards, cards, clock);
+  }
+
+  public Uni<CardView> execute(Command command) {
+    return policy.apply(command.target(),
+        (card, board, by) -> card.scheduleDue(command.date(), by));
+  }
+}

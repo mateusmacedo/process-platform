@@ -14,6 +14,7 @@ import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
@@ -92,7 +93,7 @@ class ColumnsResourceTest {
 
   private static Board board(Optional<ColumnId> done) {
     return new Board(PURCHASES, LEGAL, "Compras", CodePrefix.standard(),
-        BoardRules.none(), done, 1, 0, SAVED);
+        BoardRules.none(), done, BoardLabels.none(), 1, 0, SAVED);
   }
 
   private static Column column(String id, String name, Position position,

@@ -9,19 +9,30 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardFact.BoardCreated;
 import dev.playground.board.core.domain.model.BoardFact.BoardDeleted;
+import dev.playground.board.core.domain.model.BoardFact.BoardLabelAdded;
+import dev.playground.board.core.domain.model.BoardFact.BoardLabelRecolored;
+import dev.playground.board.core.domain.model.BoardFact.BoardLabelRemoved;
+import dev.playground.board.core.domain.model.BoardFact.BoardLabelRenamed;
 import dev.playground.board.core.domain.model.BoardFact.BoardRenamed;
 import dev.playground.board.core.domain.model.BoardFact.BoardRuleDisabled;
 import dev.playground.board.core.domain.model.BoardFact.BoardRuleEnabled;
 import dev.playground.board.core.domain.model.BoardFact.CodePrefixChanged;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnChosen;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnCleared;
+import dev.playground.board.core.domain.model.CardFact.CardChecklistChanged;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
+import dev.playground.board.core.domain.model.CardFact.CardDueChanged;
+import dev.playground.board.core.domain.model.CardFact.CardDueCleared;
+import dev.playground.board.core.domain.model.CardFact.CardDueCompleted;
+import dev.playground.board.core.domain.model.CardFact.CardDueReopened;
 import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
+import dev.playground.board.core.domain.model.CardFact.CardLabelsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
 import dev.playground.board.core.domain.model.CardFact.CardTypeChanged;
 import dev.playground.board.core.domain.model.CardFact.CardTypeCleared;
+import dev.playground.board.core.domain.model.CardFact.LabelRef;
 import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeAdded;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeFieldsDefined;
@@ -38,6 +49,8 @@ import dev.playground.board.core.domain.model.ColumnFact.ColumnShown;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnUnlocked;
 import dev.playground.board.core.domain.model.ColumnFact.WipLimitRemoved;
 import dev.playground.board.core.domain.model.ColumnFact.WipLimitSet;
+import dev.playground.board.core.domain.model.CommentFact.CommentAdded;
+import dev.playground.board.core.domain.model.CommentFact.CommentRemoved;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,6 +104,34 @@ class FactsTest {
         "card.type-cleared.v1", "card.fields-changed.v1", "card-type.added.v1",
         "card-type.renamed.v1", "card-type.recolored.v1",
         "card-type.fields-defined.v1", "card-type.removed.v1"), types);
+  }
+
+  @Test
+  void namesTheFactsOfLabelsDueChecklistAndComments() {
+    LabelRef urgent = new LabelRef("l-1", "Urgente");
+    List<DomainFact> facts = List.of(
+        new BoardLabelAdded(AT, "l-1", "Urgente", "danger"),
+        new BoardLabelRenamed(AT, "l-1", "Prioridade"),
+        new BoardLabelRecolored(AT, "l-1", "warning"),
+        new BoardLabelRemoved(AT, "l-1"),
+        new CardLabelsChanged(AT, List.of(urgent), List.of()),
+        new CardDueChanged(AT, "2026-12-10"), new CardDueCleared(AT),
+        new CardDueCompleted(AT), new CardDueReopened(AT),
+        new CardChecklistChanged(AT, 1, 3), new CommentAdded(AT, "card-1"),
+        new CommentRemoved(AT, "card-1"));
+
+    List<String> types = new ArrayList<>();
+    for (DomainFact fact : facts) {
+      types.add(fact.type());
+      assertEquals(AT, fact.occurrence());
+    }
+
+    assertEquals(List.of("board.label-added.v1", "board.label-renamed.v1",
+        "board.label-recolored.v1", "board.label-removed.v1",
+        "card.labels-changed.v1", "card.due-changed.v1",
+        "card.due-cleared.v1", "card.due-completed.v1",
+        "card.due-reopened.v1", "card.checklist-changed.v1",
+        "comment.added.v1", "comment.removed.v1"), types);
   }
 
   @Test

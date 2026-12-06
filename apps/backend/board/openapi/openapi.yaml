@@ -10,6 +10,54 @@ components:
           maxLength: 80
         codePrefix:
           type: string
+    BoardLabelChangesRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          pattern: .*\S.*
+          maxLength: 80
+        color:
+          type: string
+          enum:
+          - danger
+          - warning
+          - success
+          - info
+          - primary
+          - secondary
+    BoardLabelRequest:
+      type: object
+      required:
+      - name
+      - color
+      properties:
+        name:
+          type: string
+          pattern: \S
+          maxLength: 80
+        color:
+          type: string
+          enum:
+          - danger
+          - warning
+          - success
+          - info
+          - primary
+          - secondary
+          pattern: \S
+    BoardLabelResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+        revision:
+          type: integer
+          format: int64
     BoardRequest:
       type: object
       required:
@@ -36,6 +84,10 @@ components:
             type: string
         doneColumnId:
           type: string
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelResponse"
         cardCount:
           type: integer
           format: int64
@@ -61,13 +113,21 @@ components:
         description:
           type: string
           maxLength: 10000
-        descriptionSent:
-          type: boolean
         fields:
           description: "Os valores dos campos do tipo que mudam, pelo nome; null tira\
             \ o valor"
           type: object
           $ref: "#/components/schemas/JsonObject"
+    CardDueRequest:
+      type: object
+      required:
+      - date
+      properties:
+        date:
+          type: string
+          format: date
+          examples:
+          - 2026-12-10
     CardMoveRequest:
       type: object
       required:
@@ -118,6 +178,18 @@ components:
         fields:
           type: object
           additionalProperties: {}
+        labelIds:
+          type: array
+          items:
+            type: string
+        dueDate:
+          type: string
+        dueDone:
+          type: boolean
+        checklist:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItemResponse"
         revision:
           type: integer
           format: int64
@@ -200,6 +272,24 @@ components:
             $ref: "#/components/schemas/CardResponse"
         nextCursor:
           type: string
+    ChecklistItemRequest:
+      type: object
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          pattern: \S
+          maxLength: 200
+    ChecklistItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        done:
+          type: boolean
     ColumnChangesRequest:
       type: object
       properties:
@@ -244,6 +334,37 @@ components:
         revision:
           type: integer
           format: int64
+    CommentRequest:
+      type: object
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          pattern: \S
+          maxLength: 2000
+    CommentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        cardId:
+          type: string
+        authorId:
+          type: string
+        text:
+          type: string
+        createdAt:
+          type: string
+    CommentsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommentResponse"
+        nextCursor:
+          type: string
     Detail:
       type: object
       properties:
@@ -280,6 +401,15 @@ components:
     JsonObject:
       type: object
       additionalProperties: true
+    LabelResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
     WipLimitRequest:
       type: object
       required:
@@ -2091,6 +2221,247 @@ paths:
       - Boards Resource
       security:
       - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/labels:
+    post:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoardLabelRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, If-Match ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Quadro ou etiqueta não encontrados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "Etiqueta no fim do catálogo, com a revisão nova do quadro\
+            \ no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardLabelResponse"
+        "409":
+          description: "Nome de outra etiqueta, catálogo cheio, disputa com outro\
+            \ pedido ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Add
+      tags:
+      - Board Labels Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/labels/{labelId}:
+    delete:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: labelId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, If-Match ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Quadro ou etiqueta não encontrados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: "Etiqueta fora do catálogo, com a revisão nova do quadro no\
+            \ ETag"
+        "409":
+          description: Chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O quadro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Board Labels Resource
+      security:
+      - SecurityScheme: []
+    patch:
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: labelId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoardLabelChangesRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, If-Match ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Quadro ou etiqueta não encontrados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Etiqueta alterada, com a revisão nova do quadro no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardLabelResponse"
+        "409":
+          description: Nome de outra etiqueta ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O quadro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Edit
+      tags:
+      - Board Labels Resource
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}:
     put:
       parameters:
@@ -2369,6 +2740,1007 @@ paths:
       summary: Edit
       tags:
       - Cards Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/checklist:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChecklistItemRequest"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou item do checklist não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Checklist cheio, disputa com outro pedido ou chave de idempotê\
+            ncia reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Item no fim do checklist, com a revisão nova do cartão no\
+            \ ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Add
+      tags:
+      - Card Checklist Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}:
+    delete:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou item do checklist não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Checklist cheio, disputa com outro pedido ou chave de idempotê\
+            ncia reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Item fora do checklist, com a revisão nova do cartão no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Card Checklist Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}/check:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou item do checklist não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Checklist cheio, disputa com outro pedido ou chave de idempotê\
+            ncia reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Item feito, com a revisão nova do cartão no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Check
+      tags:
+      - Card Checklist Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}/uncheck:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou item do checklist não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Checklist cheio, disputa com outro pedido ou chave de idempotê\
+            ncia reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Item desmarcado, com a revisão nova do cartão no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Uncheck
+      tags:
+      - Card Checklist Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/comments:
+    get:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou comentário não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Página dos comentários, do mais antigo ao mais recente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentsResponse"
+        "400":
+          description: Cursor inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Card Comments Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou comentário não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Comentário criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Add
+      tags:
+      - Card Comments Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/comments/{commentId}:
+    delete:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão ou comentário não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Comentário removido
+        "400":
+          description: Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Card Comments Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/due:
+    put:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardDueRequest"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Prazo na data pedida, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Schedule
+      tags:
+      - Card Due Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Cartão sem prazo, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Clear
+      tags:
+      - Card Due Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/due/complete:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Prazo cumprido, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Complete
+      tags:
+      - Card Due Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/due/reopen:
+    post:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Prazo de novo em aberto, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Reopen
+      tags:
+      - Card Due Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/labels/{labelId}:
+    delete:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: labelId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: "Entrada inválida, etiqueta fora do catálogo do quadro ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Etiqueta fora do cartão, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Card Labels Resource
+      security:
+      - SecurityScheme: []
+    put:
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: labelId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "400":
+          description: "Entrada inválida, etiqueta fora do catálogo do quadro ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outro pedido ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Etiqueta no cartão, com a revisão nova no ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "401":
+          description: Not Authorized
+      summary: Add
+      tags:
+      - Card Labels Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/moves:

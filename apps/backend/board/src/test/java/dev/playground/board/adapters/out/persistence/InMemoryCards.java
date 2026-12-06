@@ -82,6 +82,7 @@ public class InMemoryCards implements Cards {
       }
       boards.put(new Board(current.id(), current.workspace(), current.name(),
           current.codePrefix(), current.rules(), current.doneColumn(),
+          current.labels(),
           creation.board().nextNumber(), current.cardCount() + 1,
           current.revision()));
       columns.put(workspace, revised(creation.column()));
@@ -252,7 +253,7 @@ public class InMemoryCards implements Cards {
   private static Card revised(Card card) {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
-        card.fields(),
+        card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.revision().next());
   }
 

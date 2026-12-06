@@ -11,7 +11,8 @@ import java.util.List;
  * criados.
  */
 public record BoardDetailsResponse(String id, String name, String codePrefix,
-    List<String> rules, String doneColumnId, long cardCount, long revision,
+    List<String> rules, String doneColumnId, List<LabelResponse> labels,
+    long cardCount, long revision,
     List<ColumnResponse> columns, List<CardTypeResponse> cardTypes) {
 
   static BoardDetailsResponse of(ViewBoard.View view) {
@@ -19,6 +20,7 @@ public record BoardDetailsResponse(String id, String name, String codePrefix,
     return new BoardDetailsResponse(board.id().value(), board.name(),
         board.codePrefix().value(), BoardRuleNames.of(board.rules()),
         board.doneColumn().map(ColumnId::value).orElse(null),
+        board.labels().ordered().stream().map(LabelResponse::of).toList(),
         board.cardCount(), board.revision().value(),
         view.columns().ordered().stream().map(ColumnResponse::of).toList(),
         view.cardTypes().ordered().stream().map(CardTypeResponse::of)

@@ -12,8 +12,9 @@ import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * As respostas dos comandos de cartão. NOTE: o código do cartão segue o
- * prefixo atual do quadro, como na leitura; por isso a repetição lê o quadro
- * para desenhar o cartão guardado no recibo.
+ * prefixo atual do quadro, e as etiquetas, o catálogo atual dele, como na
+ * leitura; por isso a repetição lê o quadro para desenhar o cartão guardado
+ * no recibo.
  */
 @ApplicationScoped
 public class CardReplies {
@@ -28,8 +29,7 @@ public class CardReplies {
       Receipt receipt) {
     Card card = receipt.result(Card.class);
     return boards.find(new WorkspaceId(workspaceId), card.board())
-        .map(board -> reply(receipt.outcome(),
-            new CardView(card, card.code(board.codePrefix()))));
+        .map(board -> reply(receipt.outcome(), CardView.of(card, board)));
   }
 
   static RestResponse<CardResponse> reply(Outcome outcome, CardView view) {

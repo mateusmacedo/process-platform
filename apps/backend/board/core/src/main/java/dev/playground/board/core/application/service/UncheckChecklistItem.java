@@ -1,0 +1,33 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.ChecklistItemId;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/** Desmarca o item do checklist. */
+public final class UncheckChecklistItem {
+
+  public record Command(CardTarget target, ChecklistItemId item) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(item, "item");
+    }
+  }
+
+  private final CardPolicy policy;
+
+  public UncheckChecklistItem(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    this.policy = new CardPolicy(grants, boards, cards, clock);
+  }
+
+  public Uni<CardView> execute(Command command) {
+    return policy.apply(command.target(),
+        (card, board, by) -> card.uncheckChecklistItem(command.item(), by));
+  }
+}

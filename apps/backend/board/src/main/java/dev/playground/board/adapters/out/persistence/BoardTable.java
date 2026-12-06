@@ -5,9 +5,13 @@ import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommentId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
@@ -34,7 +38,9 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * fica em {@code WS#<ws>#IDEMPOTENCY#<autor>#<chave>} / {@code RECEIPT}, cada
  * evento da outbox em {@code WS#<ws>#OUTBOX#<eventId>} / {@code EVENT}, fora da
  * partição do agregado, que a exclusão do quadro apaga inteira, e o histórico
- * do cartão na partição dele, em {@code ACTIVITY#<instante>#<eventId>}.
+ * e os comentários do cartão na partição dele, em
+ * {@code ACTIVITY#<instante>#<eventId>} e
+ * {@code COMMENT#<criadoEm>#<commentId>}.
  */
 final class BoardTable {
 
@@ -49,10 +55,20 @@ final class BoardTable {
   static final String RECEIPT = "RECEIPT";
   static final String EVENT = "EVENT";
   static final String ACTIVITY_PREFIX = "ACTIVITY#";
+  static final String COMMENT_PREFIX = "COMMENT#";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
   private static final String CONDITION_FAILED = "ConditionalCheckFailed";
   private static final String TRANSACTION_CONFLICT = "TransactionConflict";
+
+  /**
+   * WHY: as chaves do histórico e dos comentários ordenam como texto; com
+   * largura fixa, a ordem do texto é a do tempo (o {@code Instant.toString}
+   * encurta as frações).
+   */
+  private static final DateTimeFormatter SORTABLE = DateTimeFormatter
+      .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS'Z'")
+      .withZone(ZoneOffset.UTC);
 
   private BoardTable() {
   }
@@ -88,6 +104,14 @@ final class BoardTable {
    */
   static String cardInColumn(Position position, CardId id) {
     return position.value() + "#" + id.value();
+  }
+
+  static String sortable(Instant instant) {
+    return SORTABLE.format(instant);
+  }
+
+  static String comment(Instant createdAt, CommentId id) {
+    return COMMENT_PREFIX + sortable(createdAt) + "#" + id.value();
   }
 
   static String receipt(WorkspaceId workspace, Actor actor,

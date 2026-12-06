@@ -1,0 +1,25 @@
+package dev.playground.board.adapters.in.rest;
+
+import dev.playground.board.core.domain.model.Color;
+import dev.playground.board.core.domain.model.Label;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.util.Optional;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+/** O que muda na etiqueta; o campo ausente fica como está. */
+public record BoardLabelChangesRequest(
+    @Pattern(regexp = ".*\\S.*") @Size(
+        max = Label.NAME_MAX_LENGTH) String name,
+    @Schema(enumeration = {
+        "danger", "warning", "success", "info", "primary",
+        "secondary"}) String color) {
+
+  Optional<String> newName() {
+    return Optional.ofNullable(name);
+  }
+
+  Optional<Color> newColor() {
+    return Optional.ofNullable(color).map(Color::of);
+  }
+}

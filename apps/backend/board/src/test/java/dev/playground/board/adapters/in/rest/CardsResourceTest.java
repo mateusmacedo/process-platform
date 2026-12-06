@@ -17,6 +17,7 @@ import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardField;
@@ -27,6 +28,7 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Color;
+import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -99,7 +101,7 @@ class CardsResourceTest {
     cardTypes.clear();
     RestAssured.replaceFiltersWith(FreshKeys.FILTER);
     boards.put(new Board(PURCHASES, LEGAL, "Compras", CodePrefix.standard(),
-        BoardRules.none(), Optional.empty(), 8, 1, SAVED));
+        BoardRules.none(), Optional.empty(), BoardLabels.none(), 8, 1, SAVED));
     cardTypes.put(LEGAL, new CardType(ORDER, PURCHASES, "Pedido", Color.INFO,
         new CardFields(List.of(
             new CardField("invoice", "Nota fiscal", CardFieldKind.TEXT,
@@ -133,7 +135,8 @@ class CardsResourceTest {
   private static Card card(String id, ColumnId column, long number,
       Position position, String title) {
     return new Card(new CardId(id), PURCHASES, column, number, position,
-        title, "", Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        title, "", Optional.empty(), CardFieldValues.none(), List.of(),
+        Optional.empty(), Checklist.none(), Optional.empty(),
         Optional.empty(),
         SAVED);
   }

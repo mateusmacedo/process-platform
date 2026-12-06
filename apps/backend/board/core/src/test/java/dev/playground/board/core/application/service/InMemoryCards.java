@@ -45,6 +45,9 @@ class InMemoryCards implements Cards {
   private Runnable retypeInterference = () -> {
   };
   private int retypes;
+  private Runnable saveInterference = () -> {
+  };
+  private int saves;
 
   InMemoryCards(InMemoryBoards boards, InMemoryColumns columns,
       InMemoryCardTypes cardTypes, FactLog log) {
@@ -102,6 +105,7 @@ class InMemoryCards implements Cards {
       }
       boards.put(new Board(current.id(), current.workspace(), current.name(),
           current.codePrefix(), current.rules(), current.doneColumn(),
+          current.labels(),
           creation.board().nextNumber(), current.cardCount() + 1,
           current.revision()));
       columns.put(workspace, revised(creation.column()));
@@ -116,6 +120,8 @@ class InMemoryCards implements Cards {
   public Uni<Card> save(WorkspaceId workspace, Change<Card> change,
       CommandContext context) {
     return Uni.createFrom().item(() -> {
+      saves++;
+      saveInterference.run();
       Card card = change.state();
       Card current = of(workspace).get(card.id());
       if (current == null || !current.revision().equals(card.revision())) {
@@ -212,6 +218,15 @@ class InMemoryCards implements Cards {
     });
   }
 
+  /** Outro pedido que grava logo antes de cada gravação do cartão. */
+  void interfereWithSaves(Runnable change) {
+    saveInterference = change;
+  }
+
+  int saves() {
+    return saves;
+  }
+
   /** Outro pedido que grava logo antes de cada troca de tipo. */
   void interfereWithRetypes(Runnable change) {
     retypeInterference = change;
@@ -275,7 +290,7 @@ class InMemoryCards implements Cards {
   private static Card revised(Card card) {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
-        card.fields(),
+        card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.revision().next());
   }
 

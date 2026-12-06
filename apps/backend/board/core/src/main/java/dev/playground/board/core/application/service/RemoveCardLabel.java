@@ -1,0 +1,33 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.LabelId;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/** Tira a etiqueta do cartão. */
+public final class RemoveCardLabel {
+
+  public record Command(CardTarget target, LabelId label) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(label, "label");
+    }
+  }
+
+  private final CardPolicy policy;
+
+  public RemoveCardLabel(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    this.policy = new CardPolicy(grants, boards, cards, clock);
+  }
+
+  public Uni<CardView> execute(Command command) {
+    return policy.apply(command.target(), (card, board, by) -> card
+        .removeLabel(command.label(), board.labels(), by));
+  }
+}

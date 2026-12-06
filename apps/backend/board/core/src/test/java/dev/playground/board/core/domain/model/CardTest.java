@@ -39,7 +39,8 @@ class CardTest {
 
   private static Card withParent(Optional<CardId> parent) {
     return new Card(ID, BOARD, TODO, 12, Position.first(), "Comprar", "",
-        Optional.empty(), CardFieldValues.none(), Optional.empty(), parent,
+        Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
+        Checklist.none(), Optional.empty(), parent,
         Revision.unsaved());
   }
 
@@ -249,6 +250,7 @@ class CardTest {
     assertThrows(IllegalArgumentException.class,
         () -> new Card(ID, BOARD, TODO, 12, Position.first(), "Comprar", "",
             Optional.empty(), new CardFieldValues(Map.of("invoice", "NF-1")),
+            List.of(), Optional.empty(), Checklist.none(),
             Optional.empty(), Optional.empty(), Revision.unsaved()));
   }
 }

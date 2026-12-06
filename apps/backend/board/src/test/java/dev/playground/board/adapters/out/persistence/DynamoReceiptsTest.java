@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardFieldValues;
@@ -17,6 +18,7 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Color;
+import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -25,6 +27,7 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -53,7 +56,8 @@ class DynamoReceiptsTest {
   @Test
   void readsTheReceiptOfTheAuthorWithAStrongRead() {
     Board board = new Board(new BoardId("b-1"), WORKSPACE, "Compras",
-        CodePrefix.standard(), BoardRules.none(), Optional.empty(), 1, 0,
+        CodePrefix.standard(), BoardRules.none(), Optional.empty(),
+        BoardLabels.none(), 1, 0,
         STORED);
     dynamo.reads(receipt(Outcome.CREATED,
         row(BoardItem.class, BoardItem.of(board, STORED)), VALID));
@@ -85,7 +89,8 @@ class DynamoReceiptsTest {
   void bringsBackTheCardOfACardCommand() {
     Card card = new Card(new CardId("k-1"), new BoardId("b-1"),
         new ColumnId("c-1"), 7, Position.first(), "Comprar papel", "",
-        Optional.empty(), CardFieldValues.none(), Optional.empty(),
+        Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
+        Checklist.none(), Optional.empty(),
         Optional.empty(), STORED);
     dynamo.reads(receipt(Outcome.CHANGED,
         row(CardItem.class, CardItem.of(WORKSPACE, card, STORED)), VALID));

@@ -29,6 +29,7 @@ public class CardChangesRequest {
   @Size(max = Card.DESCRIPTION_MAX_LENGTH)
   private String description;
 
+  @Schema(hidden = true)
   private boolean descriptionSent;
 
   @Schema(type = SchemaType.OBJECT,

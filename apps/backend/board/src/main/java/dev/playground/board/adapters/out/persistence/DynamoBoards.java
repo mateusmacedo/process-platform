@@ -221,7 +221,7 @@ public class DynamoBoards implements Boards {
 
   private static Board revised(Board board, Revision stored) {
     return new Board(board.id(), board.workspace(), board.name(),
-        board.codePrefix(), board.rules(), board.doneColumn(),
+        board.codePrefix(), board.rules(), board.doneColumn(), board.labels(),
         board.nextNumber(), board.cardCount(), stored);
   }
 }

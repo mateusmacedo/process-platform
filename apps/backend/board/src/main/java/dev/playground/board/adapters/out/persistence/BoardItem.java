@@ -2,6 +2,7 @@ package dev.playground.board.adapters.out.persistence;
 
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CodePrefix;
@@ -21,7 +22,9 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
 /**
  * NOTE: {@code nextNumber} e {@code cardCount} só mudam na gravação que cria
  * ou remove cartões. Por isso a configuração do quadro grava o item sem eles,
- * e a atualização que ignora atributos nulos os deixa como estão.
+ * e a atualização que ignora atributos nulos os deixa como estão. O catálogo
+ * de etiquetas vai em texto JSON ({@link LabelsJson}) e fica fora do item
+ * quando está vazio.
  */
 @DynamoDbBean
 public class BoardItem {
@@ -36,6 +39,7 @@ public class BoardItem {
   private String codePrefix;
   private List<String> rules;
   private String doneColumnId;
+  private String labels;
   private Long nextNumber;
   private Long cardCount;
   private Long revision;
@@ -59,6 +63,9 @@ public class BoardItem {
     item.codePrefix = board.codePrefix().value();
     item.rules = ruleNames(board.rules());
     item.doneColumnId = board.doneColumn().map(ColumnId::value).orElse(null);
+    item.labels = board.labels().ordered().isEmpty()
+        ? null
+        : LabelsJson.write(board.labels());
     item.revision = stored.value();
     return item;
   }
@@ -74,7 +81,9 @@ public class BoardItem {
     }
     return new Board(new BoardId(boardId), new WorkspaceId(workspaceId), name,
         new CodePrefix(codePrefix), new BoardRules(enabled),
-        Optional.ofNullable(doneColumnId).map(ColumnId::new), nextNumber,
+        Optional.ofNullable(doneColumnId).map(ColumnId::new),
+        labels == null ? BoardLabels.none() : LabelsJson.read(labels),
+        nextNumber,
         cardCount, new Revision(revision));
   }
 
@@ -176,6 +185,14 @@ public class BoardItem {
 
   public void setCardCount(Long cardCount) {
     this.cardCount = cardCount;
+  }
+
+  public String getLabels() {
+    return labels;
+  }
+
+  public void setLabels(String labels) {
+    this.labels = labels;
   }
 
   public Long getRevision() {

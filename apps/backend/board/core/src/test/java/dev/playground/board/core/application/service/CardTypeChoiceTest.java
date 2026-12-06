@@ -29,6 +29,7 @@ import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
@@ -72,6 +73,7 @@ class CardTypeChoiceTest {
     purchases.cards.put(WORKSPACE, new Card(stored.id(), stored.board(),
         stored.column(), stored.number(), stored.position(), stored.title(),
         stored.description(), Optional.of(ORDER), new CardFieldValues(values),
+        List.of(), Optional.empty(), Checklist.none(),
         stored.assignee(), stored.parent(), stored.revision()));
     purchases.cardTypes.count(WORKSPACE, ORDER, 1);
   }
@@ -80,7 +82,8 @@ class CardTypeChoiceTest {
     Card stored = purchases.cards.get(WORKSPACE, COFFEE);
     purchases.cards.put(WORKSPACE, new Card(stored.id(), stored.board(),
         stored.column(), stored.number(), stored.position(), stored.title(),
-        stored.description(), stored.type(), stored.fields(),
+        stored.description(), stored.type(), stored.fields(), stored.labels(),
+        stored.due(), stored.checklist(),
         stored.assignee(), stored.parent(), stored.revision().next()));
   }
 

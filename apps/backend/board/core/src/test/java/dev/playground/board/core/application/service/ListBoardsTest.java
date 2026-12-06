@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.BoardRules;
@@ -27,7 +28,8 @@ class ListBoardsTest {
     for (int number = 1; number <= count; number++) {
       String name = String.format("Equipe %02d", number);
       purchases.boards.put(new Board(new BoardId("b-" + number), WORKSPACE,
-          name, CodePrefix.standard(), BoardRules.none(), Optional.empty(), 1,
+          name, CodePrefix.standard(), BoardRules.none(), Optional.empty(),
+          BoardLabels.none(), 1,
           0, Revision.unsaved()));
     }
   }

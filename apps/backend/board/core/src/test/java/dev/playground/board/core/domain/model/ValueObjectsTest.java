@@ -28,7 +28,7 @@ class ValueObjectsTest {
   void idsRejectMissingOrBlankValues() {
     List<Function<String, Object>> ids = List.of(WorkspaceId::new,
         BoardId::new, ColumnId::new, CardId::new, CardTypeId::new,
-        PersonId::new);
+        PersonId::new, LabelId::new, ChecklistItemId::new, CommentId::new);
     for (Function<String, Object> id : ids) {
       assertThrows(NullPointerException.class, () -> id.apply(null));
       assertThrows(IllegalArgumentException.class, () -> id.apply(" "));

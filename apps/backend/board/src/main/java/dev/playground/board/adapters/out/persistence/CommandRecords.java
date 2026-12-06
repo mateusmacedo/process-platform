@@ -17,8 +17,6 @@ import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,14 +51,6 @@ public class CommandRecords {
   private static final String DISPUTED = "Outro pedido mudava os mesmos dados"
       + " ao mesmo tempo. Recarregue e tente de novo.";
   private static final ObjectMapper JSON = new ObjectMapper();
-
-  /**
-   * WHY: a chave do histórico ordena como texto; com largura fixa, a ordem do
-   * texto é a do tempo (o {@code Instant.toString} encurta as frações).
-   */
-  private static final DateTimeFormatter SORTABLE = DateTimeFormatter
-      .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS'Z'")
-      .withZone(ZoneOffset.UTC);
 
   /**
    * O que o comando gravou: os fatos, a revisão nova do agregado e, para o
@@ -210,7 +200,7 @@ public class CommandRecords {
     String partition = BoardTable.card(written.workspace(),
         new CardId(occurrence.aggregateId()));
     String sort = BoardTable.ACTIVITY_PREFIX
-        + SORTABLE.format(Instant.parse(occurrence.occurredAt())) + "#"
+        + BoardTable.sortable(Instant.parse(occurrence.occurredAt())) + "#"
         + eventId;
     Map<String, AttributeValue> item = new HashMap<>(
         BoardTable.keyOf(partition, sort));

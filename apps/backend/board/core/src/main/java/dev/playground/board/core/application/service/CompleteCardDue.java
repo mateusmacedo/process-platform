@@ -1,0 +1,24 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/** Marca o prazo do cartão como cumprido; o cartão sem prazo recusa. */
+public final class CompleteCardDue {
+
+  private final CardPolicy policy;
+
+  public CompleteCardDue(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    this.policy = new CardPolicy(grants, boards, cards, clock);
+  }
+
+  public Uni<CardView> execute(CardTarget target) {
+    Objects.requireNonNull(target, "target");
+    return policy.apply(target, (card, board, by) -> card.completeDue(by));
+  }
+}
