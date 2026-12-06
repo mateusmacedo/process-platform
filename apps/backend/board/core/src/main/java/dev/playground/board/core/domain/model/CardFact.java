@@ -244,6 +244,42 @@ public sealed interface CardFact extends DomainFact {
   }
 
   /**
+   * O cartão da outra ponta de uma relação como estava quando o fato
+   * aconteceu: o código e o título dele e o quadro em que está, com o nome,
+   * porque o histórico os mostra e eles podem mudar depois.
+   */
+  record RelationRef(String cardId, String code, String title, String boardId,
+      String boardName) {
+
+    static RelationRef of(Card card, Board board) {
+      return new RelationRef(card.id().value(), card.code(board.codePrefix()),
+          card.title(), board.id().value(), board.name());
+    }
+  }
+
+  /** O cartão passou a se relacionar com {@code related}, de outro quadro. */
+  record RelationAdded(Occurrence occurrence, RelationRef related)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.relation-added.v1";
+    }
+  }
+
+  /** O cartão deixou de se relacionar com {@code related}. */
+  record RelationRemoved(Occurrence occurrence, RelationRef related)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.relation-removed.v1";
+    }
+  }
+
+  /**
    * O item saiu do checklist do cartão e virou o cartão filho {@code child},
    * com o texto do item como título.
    */

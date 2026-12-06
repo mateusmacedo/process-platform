@@ -13,6 +13,7 @@ import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.RelationChange;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
@@ -67,6 +68,10 @@ import java.util.Optional;
  * {@code precondition_failed} quando algum deles mudou desde a leitura.
  * {@code archived} emite os cartões arquivados do quadro (só as raízes), do
  * mais recente ao mais antigo, como {@code list}, pelo índice do arquivo.
+ * {@code relate} grava junto, ou não grava nada, as duas pontas da relação,
+ * cada uma inteira, com os fatos dela e a condição da revisão lida, e emite
+ * o cartão do pedido com a revisão nova; falha com
+ * {@code precondition_failed} quando alguma das pontas mudou desde a leitura.
  */
 public interface Cards {
 
@@ -102,6 +107,9 @@ public interface Cards {
       CommandContext context);
 
   Uni<Results> archived(WorkspaceId workspace, ArchiveListing listing);
+
+  Uni<Card> relate(WorkspaceId workspace, RelationChange change,
+      CommandContext context);
 
   Uni<Results> list(WorkspaceId workspace, Listing listing);
 

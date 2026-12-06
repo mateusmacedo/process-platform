@@ -251,4 +251,21 @@ class FactsTest {
         "card.blocker-removed.v1", "card.checklist-item-converted.v1"),
         types);
   }
+
+  @Test
+  void namesTheFactsOfTheRelations() {
+    CardFact.RelationRef hiring = new CardFact.RelationRef("card-2", "PES-3",
+        "Admissão", "b-pessoas", "Pessoas");
+    List<DomainFact> facts = List.of(new CardFact.RelationAdded(AT, hiring),
+        new CardFact.RelationRemoved(AT, hiring));
+
+    List<String> types = new ArrayList<>();
+    for (DomainFact fact : facts) {
+      types.add(fact.type());
+      assertEquals(AT, fact.occurrence());
+    }
+
+    assertEquals(List.of("card.relation-added.v1", "card.relation-removed.v1"),
+        types);
+  }
 }

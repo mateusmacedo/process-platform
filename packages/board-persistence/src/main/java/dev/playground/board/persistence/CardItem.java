@@ -35,8 +35,9 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * valores dos campos e o checklist vão em texto JSON ({@link FieldsJson} e
  * {@link ChecklistJson}). {@code attachments} conta os anexos, que ficam em
  * itens próprios ({@link AttachmentItem}), e fica fora do item quando é zero.
- * {@code blockedBy} lista os ids dos bloqueadores, e {@code children} conta
- * os filhos diretos por id de coluna; os dois ficam fora quando vazios. O
+ * {@code blockedBy} lista os ids dos bloqueadores, {@code relatedTo}, os dos
+ * cartões relacionados, e {@code children} conta os filhos diretos por id de
+ * coluna; os três ficam fora quando vazios. O
  * cartão arquivado guarda {@code archivedAt} e {@code archivedWith} (o cartão
  * arquivado que o levou) e sai do índice da coluna: a raiz entra no arquivo
  * do quadro, no mesmo índice, e os descendentes ficam fora dele.
@@ -64,6 +65,7 @@ public class CardItem {
   private String assigneeId;
   private String parentId;
   private List<String> blockedBy;
+  private List<String> relatedTo;
   private Map<String, Integer> children;
   private Integer attachments;
   private String archivedAt;
@@ -103,6 +105,9 @@ public class CardItem {
     item.blockedBy = card.blockers().isEmpty()
         ? null
         : card.blockers().stream().map(CardId::value).toList();
+    item.relatedTo = card.relations().isEmpty()
+        ? null
+        : card.relations().stream().map(CardId::value).toList();
     item.children = childrenOf(card.children());
     item.attachments = card.attachments() == 0 ? null : card.attachments();
     item.archivedAt = card.archival().map(archival -> archival.at().toString())
@@ -136,8 +141,9 @@ public class CardItem {
         labelsOf(labelIds), dueOf(due, dueDone),
         checklist == null ? Checklist.none() : ChecklistJson.read(checklist),
         Optional.ofNullable(assigneeId).map(PersonId::new),
-        Optional.ofNullable(parentId).map(CardId::new), blockersOf(blockedBy),
-        childCountsOf(children), attachments == null ? 0 : attachments,
+        Optional.ofNullable(parentId).map(CardId::new), cardIdsOf(blockedBy),
+        cardIdsOf(relatedTo), childCountsOf(children),
+        attachments == null ? 0 : attachments,
         archivalOf(archivedAt, archivedWith), new Revision(revision));
   }
 
@@ -170,7 +176,7 @@ public class CardItem {
     return new ChildCounts(counts);
   }
 
-  private static List<CardId> blockersOf(List<String> stored) {
+  private static List<CardId> cardIdsOf(List<String> stored) {
     if (stored == null) {
       return List.of();
     }
@@ -354,6 +360,14 @@ public class CardItem {
 
   public void setBlockedBy(List<String> blockedBy) {
     this.blockedBy = blockedBy;
+  }
+
+  public List<String> getRelatedTo() {
+    return relatedTo;
+  }
+
+  public void setRelatedTo(List<String> relatedTo) {
+    this.relatedTo = relatedTo;
   }
 
   public Map<String, Integer> getChildren() {

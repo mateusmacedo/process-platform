@@ -20,7 +20,9 @@ import java.util.Map;
  * {@code dueDone}, {@code false}. {@code attachmentCount} conta os anexos,
  * listados em {@code .../attachments}. Sem pai, {@code parentId} é
  * {@code null}; {@code blockedBy} são os cartões que bloqueiam este, na ordem
- * em que entraram; e {@code children} conta os filhos diretos e os que estão
+ * em que entraram; {@code relatedCardIds} são os cartões de outros quadros
+ * relacionados a este, na ordem em que entraram, com o resumo de cada um em
+ * {@code .../relations}; e {@code children} conta os filhos diretos e os que estão
  * na coluna de conclusão do quadro. Nas colunas, {@code archived} é
  * {@code null}; arquivado, traz quando e com qual cartão ele saiu.
  * {@code revision} é a mesma do {@code ETag} que o cartão devolve ao ser
@@ -31,7 +33,8 @@ public record CardResponse(String id, String boardId, String columnId,
     String typeId, Map<String, Object> fields, List<String> labelIds,
     String dueDate, boolean dueDone, List<ChecklistItemResponse> checklist,
     int attachmentCount, String parentId, List<String> blockedBy,
-    ChildrenResponse children, ArchivedResponse archived, long revision) {
+    List<String> relatedCardIds, ChildrenResponse children,
+    ArchivedResponse archived, long revision) {
 
   /**
    * Os filhos diretos do cartão: todos e os que estão na coluna de conclusão
@@ -74,6 +77,7 @@ public record CardResponse(String id, String boardId, String columnId,
             .toList(),
         card.attachments(), card.parent().map(CardId::value).orElse(null),
         card.blockers().stream().map(CardId::value).toList(),
+        card.relations().stream().map(CardId::value).toList(),
         new ChildrenResponse(card.children().total(), view.doneChildren()),
         card.archival().map(ArchivedResponse::of).orElse(null),
         card.revision().value());

@@ -19,10 +19,10 @@ import java.util.Set;
  */
 final class CardGraph {
 
-  // WHY: os bloqueadores de um nível são lidos juntos, com o mesmo limite das
-  // leituras em paralelo do access, para um cartão com muitos bloqueadores
-  // não abrir uma leitura por bloqueador de uma vez.
-  private static final int CONCURRENCY = 4;
+  // WHY: os bloqueadores de um nível e as pontas das relações são lidos
+  // juntos, com o mesmo limite das leituras em paralelo do access, para um
+  // cartão com muitos deles não abrir uma leitura por cartão de uma vez.
+  static final int CONCURRENCY = 4;
 
   private CardGraph() {
   }

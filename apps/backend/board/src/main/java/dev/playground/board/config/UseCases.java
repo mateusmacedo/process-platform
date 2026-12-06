@@ -2,6 +2,7 @@ package dev.playground.board.config;
 
 import dev.playground.board.core.application.service.AddBoardLabel;
 import dev.playground.board.core.application.service.AddCardBlocker;
+import dev.playground.board.core.application.service.AddCardRelation;
 import dev.playground.board.core.application.service.AddCardLabel;
 import dev.playground.board.core.application.service.AddCardType;
 import dev.playground.board.core.application.service.AddChecklistItem;
@@ -36,6 +37,7 @@ import dev.playground.board.core.application.service.HideColumn;
 import dev.playground.board.core.application.service.ListArchivedCards;
 import dev.playground.board.core.application.service.ListAttachments;
 import dev.playground.board.core.application.service.ListBoards;
+import dev.playground.board.core.application.service.ListCardRelations;
 import dev.playground.board.core.application.service.ListCards;
 import dev.playground.board.core.application.service.ListComments;
 import dev.playground.board.core.application.service.LockColumn;
@@ -43,6 +45,7 @@ import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.RemoveAttachment;
 import dev.playground.board.core.application.service.RemoveBoardLabel;
 import dev.playground.board.core.application.service.RemoveCardBlocker;
+import dev.playground.board.core.application.service.RemoveCardRelation;
 import dev.playground.board.core.application.service.RemoveCardLabel;
 import dev.playground.board.core.application.service.RemoveCardType;
 import dev.playground.board.core.application.service.RemoveChecklistItem;
@@ -465,6 +468,27 @@ public class UseCases {
   RemoveCardBlocker removeCardBlocker(Grants grants, Boards boards,
       Cards cards, Clock clock) {
     return new RemoveCardBlocker(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListCardRelations listCardRelations(Grants grants, Boards boards,
+      Cards cards) {
+    return new ListCardRelations(grants, boards, cards);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AddCardRelation addCardRelation(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new AddCardRelation(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveCardRelation removeCardRelation(Grants grants, Boards boards,
+      Cards cards, Clock clock) {
+    return new RemoveCardRelation(grants, boards, cards, clock);
   }
 
   @Produces

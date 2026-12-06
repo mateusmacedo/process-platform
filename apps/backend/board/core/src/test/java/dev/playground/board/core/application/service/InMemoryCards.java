@@ -12,6 +12,7 @@ import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
+import dev.playground.board.core.domain.model.RelationChange;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
@@ -264,6 +265,25 @@ class InMemoryCards implements Cards {
     });
   }
 
+  @Override
+  public Uni<Card> relate(WorkspaceId workspace, RelationChange change,
+      CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      saves++;
+      saveInterference.run();
+      Card card = change.card().state();
+      Card other = change.other().state();
+      if (!sameRevision(workspace, card) || !sameRevision(workspace, other)) {
+        throw BoardError.preconditionFailed("Uma das pontas mudou");
+      }
+      put(workspace, revised(other));
+      Card saved = revised(card);
+      put(workspace, saved);
+      log.record(change.facts(), context);
+      return saved;
+    });
+  }
+
   /** O índice dos filhos ainda lista {@code child} sob {@code parent}. */
   void indexUnder(CardId parent, CardId child) {
     staleChildren.computeIfAbsent(parent, key -> new ArrayList<>()).add(child);
@@ -471,7 +491,8 @@ class InMemoryCards implements Cards {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
-        card.assignee(), card.parent(), card.blockers(), card.children(),
+        card.assignee(), card.parent(), card.blockers(), card.relations(),
+        card.children(),
         card.attachments(), card.archival(), card.revision().next());
   }
 

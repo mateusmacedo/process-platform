@@ -39,7 +39,8 @@ class ParentFollowsChildrenTest {
     return new Card(card.id(), card.board(), card.column(), card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
-        card.assignee(), card.parent(), card.blockers(), card.children(),
+        card.assignee(), card.parent(), card.blockers(), card.relations(),
+        card.children(),
         card.attachments(), Optional.of(new Archival(NOW, card.id())),
         card.revision());
   }
