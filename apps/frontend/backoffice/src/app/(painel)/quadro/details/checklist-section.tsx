@@ -34,12 +34,13 @@ export function ChecklistSection({
   const items = card.checklist ?? [];
   const { done, total } = checklistProgress(card);
 
-  function convert(item: ChecklistItem) {
-    // WHY: o item convertido sai da lista com o botão que estava em foco; o título da seção recebe o foco depois que
-    // a lista é redesenhada, para ele não se perder.
-    const childId = flushSync(() =>
+  // WHY: o item convertido sai da lista com o botão que estava em foco; o título da seção recebe o foco depois que a
+  // lista é redesenhada, para ele não se perder.
+  async function convert(item: ChecklistItem) {
+    const pending = flushSync(() =>
       commands.convertChecklistItem({ cardId: card.id, itemId: item.id }),
     );
+    const childId = await pending;
     if (childId === undefined) {
       return;
     }

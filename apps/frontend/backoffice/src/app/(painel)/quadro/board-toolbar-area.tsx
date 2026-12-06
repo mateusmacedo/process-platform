@@ -8,18 +8,15 @@ export interface BoardToolbarAreaProps {
   readonly screen: BoardScreen;
   /** O quadro tem a janela "Configurar quadro". */
   readonly hasSettings: boolean;
-  /** O quadro tem conteúdo de exemplo para restaurar. */
-  readonly canReset: boolean;
 }
 
-/** Barra do quadro ligada ao estado da tela: busca, filtro, histórico, visão, colunas ocultas e ações gerais. */
+/** Barra do quadro ligada ao estado da tela: busca, filtro, visão, colunas ocultas e ações gerais. */
 export function BoardToolbarArea({
   screen,
   hasSettings,
-  canReset,
 }: Readonly<BoardToolbarAreaProps>) {
-  const { board, commands, filter, focus, history } = screen;
-  const { listDialogs, dialogs } = screen.windows;
+  const { board, commands, filter, focus } = screen;
+  const { listDialogs } = screen.windows;
   const cards = allCards(screen.shown);
   const matchCount = filter.filtering
     ? cards.filter(filter.matches).length
@@ -50,12 +47,6 @@ export function BoardToolbarArea({
         onManage: () => listDialogs.show('card-types'),
       }}
       hierarchy={{ value: filter.hierarchy, onChange: filter.setHierarchy }}
-      history={{
-        canUndo: screen.canUndo,
-        canRedo: screen.canRedo,
-        onUndo: history.undo,
-        onRedo: history.redo,
-      }}
       view={{ view: screen.view, onChange: screen.setView }}
       hiddenLanes={hiddenLanesProps({ board, commands, focus })}
       archivedCount={board.archive.length}
@@ -63,7 +54,6 @@ export function BoardToolbarArea({
       onOpenSettings={
         hasSettings ? () => listDialogs.show('settings') : undefined
       }
-      onReset={canReset ? dialogs.requestReset : undefined}
     />
   );
 }

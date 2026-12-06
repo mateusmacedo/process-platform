@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -52,6 +53,7 @@ describe('KanbanBoard: cancelar o processo de um card', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Manter o processo' }),
     );
+    await act(() => Promise.resolve());
 
     await waitFor(() =>
       expect(document.activeElement).toBe(button('Cancelar processo')),
@@ -66,6 +68,7 @@ describe('KanbanBoard: cancelar o processo de um card', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Cancelar processo' }),
     );
+    await act(() => Promise.resolve());
 
     expect(within(section).getByText('Cancelado')).toBeTruthy();
     expect(activeStepNames()).toEqual([]);
@@ -86,6 +89,7 @@ describe('KanbanBoard: cancelar o processo de um card', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Cancelar processo' }),
     );
+    await act(() => Promise.resolve());
 
     expect(
       within(cardItem('Card c1')).getByText('Processo Processo: cancelado'),
@@ -134,6 +138,7 @@ describe('KanbanBoard: processo sem o roteiro no quadro', () => {
     ).toBeNull();
 
     fireEvent.click(button('Remover processo'));
+    await act(() => Promise.resolve());
 
     expect(
       within(section).getByText('Este card não segue nenhum processo.'),

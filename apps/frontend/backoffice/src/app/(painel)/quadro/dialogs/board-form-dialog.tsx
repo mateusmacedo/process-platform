@@ -3,7 +3,6 @@ import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import type {
   BoardCardType,
   BoardLane,
-  BoardPerson,
   BoardRules,
   BoardStartBinding,
 } from '../model/board';
@@ -15,8 +14,6 @@ import {
 import { BoardIdentityFields } from './board-identity-fields';
 import { BoardRulesField } from './board-rules-field';
 import { DoneLaneField } from './done-lane-field';
-import { LimitLanesField } from './limit-lanes-field';
-import { PeopleEditor } from './people-editor';
 import { StartBindingsField } from './start-bindings-field';
 
 export interface BoardFormValues {
@@ -24,12 +21,8 @@ export interface BoardFormValues {
   readonly keyPrefix: string;
   /** Só na configuração de um quadro existente. */
   readonly doneLaneId?: string;
-  /** Só na configuração de um quadro existente. */
-  readonly people?: readonly BoardPerson[];
   /** Só na configuração de um quadro existente: o conjunto inteiro das regras. */
   readonly rules?: BoardRules;
-  /** Só na configuração de um quadro existente: as colunas que usam limite de cards. */
-  readonly limitLaneIds?: readonly string[];
   /** Só na configuração de um quadro existente: o conjunto inteiro dos inícios automáticos. */
   readonly startBindings?: readonly BoardStartBinding[];
 }
@@ -45,7 +38,7 @@ export interface BoardFormDialogProps {
   readonly validateName: (name: string) => string | null;
   /** Texto de apoio do campo do prefixo. */
   readonly prefixHelp?: string;
-  /** Colunas do quadro; com elas, a janela também configura a coluna de conclusão, as regras e as pessoas. */
+  /** Colunas do quadro; com elas, a janela também configura a coluna de conclusão, as regras e os inícios automáticos. */
   readonly lanes?: readonly BoardLane[];
   /** Tipos de card do quadro, para o início automático de processo. */
   readonly cardTypes?: readonly BoardCardType[];
@@ -77,9 +70,7 @@ export function BoardFormDialog({
   const [prefix, setPrefix] = useState(initial.keyPrefix);
   const [prefixEdited, setPrefixEdited] = useState(!suggestPrefix);
   const [doneLaneId, setDoneLaneId] = useState(initial.doneLaneId ?? '');
-  const [people, setPeople] = useState(initial.people ?? []);
   const [rules, setRules] = useState(initial.rules ?? {});
-  const [limitLaneIds, setLimitLaneIds] = useState(initial.limitLaneIds ?? []);
   const [startBindings, setStartBindings] = useState(
     initial.startBindings ?? [],
   );
@@ -112,9 +103,7 @@ export function BoardFormDialog({
         name: validName,
         keyPrefix,
         doneLaneId: doneLaneId || undefined,
-        people,
         rules,
-        limitLaneIds,
         startBindings,
       });
     } else {
@@ -155,12 +144,6 @@ export function BoardFormDialog({
               hasDoneLane={lanes.some((lane) => lane.id === doneLaneId)}
               onChange={setRules}
             />
-            <LimitLanesField
-              lanes={lanes}
-              doneLaneId={doneLaneId}
-              laneIds={limitLaneIds}
-              onChange={setLimitLaneIds}
-            />
             <StartBindingsField
               lanes={lanes}
               doneLaneId={doneLaneId}
@@ -168,7 +151,6 @@ export function BoardFormDialog({
               bindings={startBindings}
               onChange={setStartBindings}
             />
-            <PeopleEditor people={people} onChange={setPeople} />
           </>
         ) : null}
         {/* NOTE: sem botão de envio, o Enter nos campos não enviaria o formulário. */}

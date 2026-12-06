@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -9,6 +10,8 @@ import {
 import { fakeDataTransfer, fireDrag } from './drag-test-utils';
 import { KanbanBoard } from './kanban-board';
 import type { BoardLane } from './model/board';
+import { createBoard } from './model/board-state';
+import { renderStoredBoard } from './stored-board-test-kit';
 
 const lanes: readonly BoardLane[] = [
   {
@@ -70,14 +73,16 @@ function layOutLanes() {
 }
 
 describe('KanbanBoard: colunas', () => {
-  it('renomeia a coluna pelo menu e devolve o foco ao título', () => {
+  it('renomeia a coluna pelo menu e devolve o foco ao título', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     openLaneMenu('Em andamento', 'Renomear');
 
     const input = screen.getByRole('textbox', { name: 'Nome da coluna' });
     expect(document.activeElement).toBe(input);
     fireEvent.change(input, { target: { value: '  Fazendo  ' } });
+    await act(() => Promise.resolve());
     fireEvent.keyDown(input, { key: 'Enter' });
+    await act(() => Promise.resolve());
 
     expect(laneNames()).toEqual(['A fazer', 'Fazendo', 'Concluído']);
     expect(document.activeElement).toBe(
@@ -85,36 +90,45 @@ describe('KanbanBoard: colunas', () => {
     );
   });
 
-  it('cancela com Esc, salva ao sair do campo e ignora nome vazio', () => {
+  it('cancela com Esc, salva ao sair do campo e ignora nome vazio', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
 
     openLaneMenu('A fazer', 'Renomear');
     let input = screen.getByRole('textbox', { name: 'Nome da coluna' });
     fireEvent.change(input, { target: { value: 'Descartado' } });
+    await act(() => Promise.resolve());
     fireEvent.keyDown(input, { key: 'Escape' });
+    await act(() => Promise.resolve());
     fireEvent.blur(input);
     expect(laneNames()[0]).toBe('A fazer');
 
     openLaneMenu('A fazer', 'Renomear');
     input = screen.getByRole('textbox', { name: 'Nome da coluna' });
     fireEvent.change(input, { target: { value: 'Backlog' } });
+    await act(() => Promise.resolve());
     fireEvent.keyDown(input, { key: 'a' });
+    await act(() => Promise.resolve());
     fireEvent.blur(input);
     expect(laneNames()[0]).toBe('Backlog');
 
     openLaneMenu('Backlog', 'Renomear');
     input = screen.getByRole('textbox', { name: 'Nome da coluna' });
     fireEvent.change(input, { target: { value: '   ' } });
+    await act(() => Promise.resolve());
     fireEvent.keyDown(input, { key: 'Enter' });
+    await act(() => Promise.resolve());
     expect(laneNames()[0]).toBe('Backlog');
   });
 
-  it('cria a coluna no fim do quadro e anuncia', () => {
+  it('cria a coluna no fim do quadro e anuncia', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar coluna' }));
+    await act(() => Promise.resolve());
     const input = screen.getByRole('textbox', { name: 'Nome da nova coluna' });
     fireEvent.change(input, { target: { value: 'Revisão' } });
+    await act(() => Promise.resolve());
     fireEvent.submit(input);
+    await act(() => Promise.resolve());
 
     expect(laneNames()).toEqual([
       'A fazer',
@@ -128,56 +142,68 @@ describe('KanbanBoard: colunas', () => {
     );
   });
 
-  it('cria cards no pé da coluna, um atrás do outro', () => {
+  it('cria cards no pé da coluna, um atrás do outro', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     fireEvent.click(
       within(lane('Concluído')).getByRole('button', {
         name: 'Adicionar card',
       }),
     );
+    await act(() => Promise.resolve());
     const input = screen.getByRole('textbox', {
       name: 'Título do novo card em Concluído',
     });
     fireEvent.change(input, { target: { value: 'Novo 1' } });
+    await act(() => Promise.resolve());
     fireEvent.submit(input);
+    await act(() => Promise.resolve());
     fireEvent.change(input, { target: { value: 'Novo 2' } });
+    await act(() => Promise.resolve());
     fireEvent.submit(input);
+    await act(() => Promise.resolve());
 
     expect(cardTitles('Concluído')).toEqual(['Novo 1', 'Novo 2']);
     expect(announcement()).toBe('Card Novo 2 criado em Concluído.');
     expect(document.activeElement).toBe(input);
   });
 
-  it('move a coluna pelo teclado e desfaz com Esc', () => {
+  it('move a coluna pelo teclado e desfaz com Esc', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     const handle = screen.getByRole('button', {
       name: 'Mover a coluna Concluído',
     });
 
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
     expect(handle.getAttribute('aria-pressed')).toBe('true');
     expect(announcement()).toBe('Coluna Concluído pega: posição 3 de 3.');
 
     fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+    await act(() => Promise.resolve());
     fireEvent.keyDown(handle, { key: 'ArrowUp' });
+    await act(() => Promise.resolve());
     expect(laneNames()).toEqual(['A fazer', 'Concluído', 'Em andamento']);
     expect(document.activeElement).toBe(handle);
     expect(announcement()).toBe('Coluna Concluído: posição 2 de 3.');
 
     fireEvent.keyDown(handle, { key: 'Escape' });
+    await act(() => Promise.resolve());
     expect(laneNames()).toEqual(['A fazer', 'Em andamento', 'Concluído']);
     expect(announcement()).toBe(
       'Movimento cancelado. Coluna Concluído voltou para a posição 3 de 3.',
     );
 
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
     fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+    await act(() => Promise.resolve());
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
     expect(announcement()).toBe('Coluna Concluído solta: posição 2 de 3.');
     expect(handle.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('arrasta a coluna pela alça e mostra a linha só onde o drop muda o quadro', () => {
+  it('arrasta a coluna pela alça e mostra a linha só onde o drop muda o quadro', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     layOutLanes();
     const handle = screen.getByRole('button', {
@@ -230,7 +256,7 @@ describe('KanbanBoard: colunas', () => {
     );
   });
 
-  it('ignora drop no mesmo lugar e arraste que não é de coluna', () => {
+  it('ignora drop no mesmo lugar e arraste que não é de coluna', async () => {
     render(<KanbanBoard initialLanes={lanes} />);
     layOutLanes();
     const board = lane('A fazer').parentElement as HTMLElement;
@@ -273,12 +299,15 @@ describe('KanbanBoard: colunas', () => {
       name: 'Máximo de cards',
     });
     fireEvent.change(field, { target: { value: '0' } });
+    await act(() => Promise.resolve());
     expect(
       (screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     fireEvent.change(field, { target: { value: '1' } });
+    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await act(() => Promise.resolve());
 
     expect(lane('A fazer').classList.contains('kanban-lane--over-limit')).toBe(
       true,
@@ -300,7 +329,9 @@ describe('KanbanBoard: colunas', () => {
     });
     expect((again as HTMLInputElement).value).toBe('1');
     fireEvent.change(again, { target: { value: '' } });
+    await act(() => Promise.resolve());
     fireEvent.submit(again);
+    await act(() => Promise.resolve());
     expect(lane('A fazer').classList.contains('kanban-lane--over-limit')).toBe(
       false,
     );
@@ -319,8 +350,11 @@ describe('KanbanBoard: colunas', () => {
         target: { value: '1' },
       },
     );
+    await act(() => Promise.resolve());
     fireEvent.click(strict);
+    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await act(() => Promise.resolve());
 
     expect(lane('Em andamento').querySelector('.badge')?.textContent).toBe(
       '1 de 1 card, coluna cheia',
@@ -336,18 +370,23 @@ describe('KanbanBoard: colunas', () => {
 
     let handle = screen.getByRole('button', { name: 'Mover Item A' });
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    await act(() => Promise.resolve());
     handle = screen.getByRole('button', { name: 'Mover Item A' });
     fireEvent.click(handle);
+    await act(() => Promise.resolve());
     expect(cardTitles('Em andamento')).toEqual(['Item C']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Item B' }));
+    await act(() => Promise.resolve());
     const details = await screen.findByRole('dialog', {
       name: 'Detalhes do card',
     });
     fireEvent.change(within(details).getByLabelText('Coluna'), {
       target: { value: 'doing' },
     });
+    await act(() => Promise.resolve());
     expect(
       screen.getByText(
         'A coluna Em andamento está com 1 de 1 cards: o card continua onde está.',
@@ -362,17 +401,37 @@ describe('KanbanBoard: colunas', () => {
     expect((again as HTMLInputElement).checked).toBe(true);
   });
 
-  it('só oferece o limite na coluna que usa o recurso', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
+  it('oferece o limite em toda coluna, menos na de conclusão', async () => {
+    await renderStoredBoard(
+      createBoard({
+        lanes: [
+          {
+            id: 'todo',
+            title: 'A fazer',
+            cards: [{ id: 'a', title: 'Item A' }],
+          },
+          { id: 'done', title: 'Concluído', cards: [] },
+        ],
+        config: { keyPrefix: 'QD', doneLaneId: 'done' },
+      }),
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Ações da coluna Concluído' }),
     );
-
+    await act(() => Promise.resolve());
     expect(
       within(lane('Concluído')).queryByRole('button', {
         name: 'Limite de cards',
       }),
     ).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ações da coluna A fazer' }),
+    );
+    await act(() => Promise.resolve());
+    expect(
+      within(lane('A fazer')).getByRole('button', { name: 'Limite de cards' }),
+    ).toBeTruthy();
   });
 
   it('cancela o limite sem mudar a coluna', async () => {
@@ -382,7 +441,9 @@ describe('KanbanBoard: colunas', () => {
       await screen.findByRole('spinbutton', { name: 'Máximo de cards' }),
       { target: { value: '3' } },
     );
+    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await act(() => Promise.resolve());
 
     expect(lane('Em andamento').querySelector('.badge')?.textContent).toBe(
       '1 card',
@@ -402,6 +463,7 @@ describe('KanbanBoard: colunas', () => {
       await screen.findByText('A coluna está vazia e sai do quadro.'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    await act(() => Promise.resolve());
     expect(laneNames()).toEqual(['A fazer', 'Em andamento']);
     expect(announcement()).toBe('Coluna Concluído excluída.');
     await waitFor(() =>
@@ -430,6 +492,7 @@ describe('KanbanBoard: colunas', () => {
       ).value,
     ).toBe('doing');
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    await act(() => Promise.resolve());
 
     expect(laneNames()).toEqual(['Em andamento']);
     expect(cardTitles('Em andamento')).toEqual(['Item C', 'Item A', 'Item B']);
@@ -440,6 +503,7 @@ describe('KanbanBoard: colunas', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Ações da coluna Em andamento' }),
     );
+    await act(() => Promise.resolve());
     expect(
       (
         within(lane('Em andamento')).getByRole('button', {
@@ -461,7 +525,9 @@ describe('KanbanBoard: colunas', () => {
       screen.getByRole('combobox', { name: 'Mover os cards para' }),
       { target: { value: 'done' } },
     );
+    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    await act(() => Promise.resolve());
 
     expect(cardTitles('Concluído')).toEqual(['Item C']);
     await waitFor(() =>

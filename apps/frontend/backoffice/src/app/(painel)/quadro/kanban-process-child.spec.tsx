@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import { step } from '@/shared/process/engine-test-kit';
 import { planAround, reviewFields } from '@/shared/process/engine-test-plans';
@@ -131,6 +131,7 @@ describe('KanbanBoard: etapa entregue a um card filho, no card filho', () => {
     fireEvent.click(
       within(section).getByRole('button', { name: 'Concluir etapa' }),
     );
+    await act(() => Promise.resolve());
 
     expect(within(section).getByRole('alert').textContent).toBe(
       'Preencha os campos obrigatórios: Parecer, De acordo.',
@@ -144,12 +145,15 @@ describe('KanbanBoard: etapa entregue a um card filho, no card filho', () => {
     fireEvent.change(within(section).getByLabelText(/Parecer/), {
       target: { value: 'Favorável' },
     });
+    await act(() => Promise.resolve());
     fireEvent.click(
       within(section).getByRole('checkbox', { name: /De acordo/ }),
     );
+    await act(() => Promise.resolve());
     fireEvent.click(
       within(section).getByRole('button', { name: 'Concluir etapa' }),
     );
+    await act(() => Promise.resolve());
 
     expect(within(lane('Concluído')).getByText('Card c2')).toBeTruthy();
     expect(
@@ -164,6 +168,7 @@ describe('KanbanBoard: etapa entregue a um card filho, no card filho', () => {
         name: 'Fechar os detalhes',
       }),
     );
+    await act(() => Promise.resolve());
     await openProcessOf('Card c1');
     expect(activeStepNames()).toEqual(['done']);
   });

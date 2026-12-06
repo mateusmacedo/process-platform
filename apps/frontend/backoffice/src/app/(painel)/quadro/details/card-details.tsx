@@ -31,7 +31,6 @@ import { TitleField } from './title-field';
 /** Ações do card que passam pelo quadro (confirmação, foco, anúncio). */
 export interface CardDetailsActions {
   readonly onOpenCard: (cardId: string) => void;
-  readonly onRequestRemove: (cardId: string) => void;
   readonly onArchive: (cardId: string) => void;
   readonly onDuplicate: (cardId: string) => void;
   /** Sem a área de transferência no navegador, o botão de copiar o link não aparece. */
@@ -44,7 +43,7 @@ export interface CardDetailsProps {
   readonly location: CardLocation;
   readonly board: Board;
   readonly commands: BoardCommands;
-  /** Nome de quem comenta. */
+  /** Nome de quem age no processo do card. */
   readonly author: string;
   readonly actions: CardDetailsActions;
 }
@@ -156,14 +155,13 @@ export function CardDetails({
         />
       ) : null}
       <AttachmentsSection card={card} commands={commands} />
-      <CommentsSection card={card} author={author} commands={commands} />
+      <CommentsSection card={card} commands={commands} />
       <ActivityList activity={card.activity ?? []} />
       <CardActionButtons
         cardId={cardId}
         onDuplicate={actions.onDuplicate}
         onDuplicateTree={duplicateTree}
         onArchive={actions.onArchive}
-        onRequestRemove={actions.onRequestRemove}
       />
     </div>
   );

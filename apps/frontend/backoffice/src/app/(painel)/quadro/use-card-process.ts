@@ -30,9 +30,9 @@ export interface DelegateRequest {
 /** O que a pessoa faz no processo do card, já com quem age, o anúncio e o foco tratados. */
 export interface CardProcessActions {
   /** Inicia o processo no card. Devolve o motivo da recusa, ou `undefined` quando iniciou. */
-  readonly start: (process: BoardProcess) => string | undefined;
+  readonly start: (process: BoardProcess) => Promise<string | undefined>;
   /** Age numa etapa ou cancela o processo. Devolve o motivo da recusa, ou `undefined` quando o processo aceitou. */
-  readonly advance: (request: AdvanceRequest) => string | undefined;
+  readonly advance: (request: AdvanceRequest) => Promise<string | undefined>;
   /** Tira do card o processo que já acabou; recebe o nome dele, para o anúncio. */
   readonly remove: (processName: string) => void;
   /** Cria o card filho que vai executar a etapa. */
@@ -109,36 +109,51 @@ export function useCardProcess(params: UseCardProcessParams): CardProcess {
     announce?.(announcement);
   }
 
+  // WHY: o quadro do navegador muda a tela antes de a resposta chegar; marcar a ação antes deixa o foco ir para o
+  // título no mesmo desenho em que o botão acionado sai da tela.
+  async function attempt(
+    send: () => Promise<string | undefined>,
+    announcement: string,
+  ): Promise<string | undefined> {
+    acted.current = true;
+    const refusal = await send();
+    if (refusal === undefined) {
+      accepted(announcement);
+    } else {
+      acted.current = false;
+    }
+    return refusal;
+  }
+
   return {
     sectionRef,
     headingRef,
     focusHeading,
     actions: {
-      start(process) {
-        const refusal = commands.startProcess({ cardId, process, by });
-        if (refusal === undefined) {
-          accepted(`Processo ${process.name} iniciado no card ${card.title}.`);
-        }
-        return refusal;
-      },
-      advance(request) {
-        const { action, announcement } = request;
-        const refusal = commands.advanceProcess({ cardId, action, by });
-        if (refusal === undefined) {
-          accepted(announcement);
-        }
-        return refusal;
-      },
+      start: (process) =>
+        attempt(
+          () => commands.startProcess({ cardId, process, by }),
+          `Processo ${process.name} iniciado no card ${card.title}.`,
+        ),
+      advance: ({ action, announcement }) =>
+        attempt(
+          () => commands.advanceProcess({ cardId, action, by }),
+          announcement,
+        ),
       remove(processName) {
         commands.removeProcess(cardId);
         accepted(`Processo ${processName} removido do card.`);
       },
       delegate(request) {
         const { tokenId, stepLabel } = request;
-        const childId = commands.delegateStep({ cardId, tokenId, by });
-        if (childId !== undefined) {
+        acted.current = true;
+        void commands.delegateStep({ cardId, tokenId, by }).then((childId) => {
+          if (childId === undefined) {
+            acted.current = false;
+            return;
+          }
           accepted(`Card filho criado para a etapa ${stepName(stepLabel)}.`);
-        }
+        });
       },
     },
   };

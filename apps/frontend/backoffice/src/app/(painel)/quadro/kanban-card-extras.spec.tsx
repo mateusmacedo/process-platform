@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { KanbanBoard } from './kanban-board';
 import { MAX_ATTACHMENT_BYTES } from './model/attachments';
 import type { BoardLane } from './model/board';
+import { createBoard } from './model/board-state';
+import { renderStoredBoard } from './stored-board-test-kit';
 
 const lanes: readonly BoardLane[] = [
   {
@@ -43,7 +45,6 @@ function panel() {
 /** O que o teste muda na janela "Configurar quadro". */
 interface BoardSetup {
   readonly doneLane?: string;
-  readonly people?: readonly string[];
 }
 
 async function configure(change: BoardSetup) {
@@ -55,13 +56,6 @@ async function configure(change: BoardSetup) {
     fireEvent.change(within(dialog).getByLabelText('Coluna de conclusão'), {
       target: { value: change.doneLane },
     });
-  }
-  for (const name of change.people ?? []) {
-    const input = within(dialog).getByRole('textbox', {
-      name: 'Nome da nova pessoa',
-    });
-    fireEvent.change(input, { target: { value: name } });
-    fireEvent.keyDown(input, { key: 'Enter' });
   }
   fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
 }
@@ -93,16 +87,31 @@ describe('KanbanBoard: coluna de conclusão e responsável', () => {
     ).toBeTruthy();
   });
 
-  it('cadastra pessoas e define o responsável do card', async () => {
+  it('avisa que ninguém pode ser responsável no quadro sem pessoas', () => {
     render(<KanbanBoard initialLanes={lanes} settings={settings} />);
     openCard('Filho A');
+
     expect(
       within(panel()).getByText(
-        'Cadastre as pessoas do quadro em "Configurar quadro".',
+        'Nenhuma pessoa pode ser responsável neste quadro.',
       ),
     ).toBeTruthy();
+  });
 
-    await configure({ people: ['Ana Souza', 'Bruno', 'ana souza'] });
+  it('define o responsável do card entre as pessoas do quadro', async () => {
+    await renderStoredBoard(
+      createBoard({
+        lanes,
+        config: {
+          keyPrefix: 'QD',
+          people: [
+            { id: 'person-1', name: 'Ana Souza' },
+            { id: 'person-2', name: 'Bruno' },
+          ],
+        },
+      }),
+    );
+    openCard('Filho A');
     const assignee = within(panel()).getByLabelText('Responsável');
     expect(
       within(assignee)
@@ -110,36 +119,13 @@ describe('KanbanBoard: coluna de conclusão e responsável', () => {
         .map((option) => option.textContent),
     ).toEqual(['Ninguém', 'Ana Souza', 'Bruno']);
 
-    fireEvent.change(within(panel()).getByLabelText('Responsável'), {
-      target: { value: 'person-1' },
-    });
+    fireEvent.change(assignee, { target: { value: 'person-1' } });
+
     expect(
       within(cardItem('Filho A')).getByText('Responsável: Ana Souza'),
     ).toBeTruthy();
     expect(within(cardItem('Filho A')).getByText('AS')).toBeTruthy();
     expect(within(panel()).getByText('Responsável: Ana Souza.')).toBeTruthy();
-  });
-
-  it('tira o responsável quando a pessoa sai do quadro', async () => {
-    render(<KanbanBoard initialLanes={lanes} settings={settings} />);
-    await configure({ people: ['Ana Souza'] });
-    openCard('Filho A');
-    fireEvent.change(within(panel()).getByLabelText('Responsável'), {
-      target: { value: 'person-1' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Configurar quadro' }));
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Configurar quadro',
-    });
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Tirar Ana Souza do quadro' }),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
-
-    expect(
-      within(cardItem('Filho A')).queryByText('Responsável: Ana Souza'),
-    ).toBeNull();
   });
 });
 

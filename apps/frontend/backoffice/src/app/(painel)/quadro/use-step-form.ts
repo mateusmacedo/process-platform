@@ -52,8 +52,8 @@ export function useStepForm(params: UseStepFormParams): StepForm {
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [refusal, setRefusal] = useState<string>();
 
-  function send(request: AdvanceRequest) {
-    const message = actions.advance(request);
+  async function send(request: AdvanceRequest) {
+    const message = await actions.advance(request);
     setRefusal(message);
     if (message === undefined) {
       // NOTE: a exceção que não interrompe deixa a etapa na tela; a observação dela já foi para a trilha.

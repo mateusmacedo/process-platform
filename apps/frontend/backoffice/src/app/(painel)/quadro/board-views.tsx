@@ -130,16 +130,17 @@ function LanesView({ screen, renderCard }: Readonly<LanesViewProps>) {
   const { announce } = screen.feedback;
   const { archiveView, dialogs } = screen.windows;
 
-  function addCard(card: NewCard) {
-    if (!commands.addCard(card)) {
-      return;
-    }
+  async function addCard(card: NewCard) {
     const lane = board.lanes.find((candidate) => candidate.id === card.laneId);
-    announce(`Card ${card.title.trim()} criado em ${lane?.title}.`);
+    const createdId = await commands.addCard(card);
+    if (createdId !== undefined) {
+      announce(`Card ${card.title.trim()} criado em ${lane?.title}.`);
+    }
   }
 
-  function addLane(title: string) {
-    if (commands.addLane(title)) {
+  async function addLane(title: string) {
+    const createdId = await commands.addLane(title);
+    if (createdId !== undefined) {
       announce(`Coluna ${title.trim()} criada.`);
     }
   }
@@ -185,8 +186,13 @@ function LanesView({ screen, renderCard }: Readonly<LanesViewProps>) {
       instructionsId={screen.instructionsId}
       headerActions={headerActions}
       renderCard={renderCard}
-      onAddCard={addCard}
-      onAddLane={addLane}
+      onAddCard={(card) => {
+        void addCard(card);
+      }}
+      onAddLane={(title) => {
+        void addLane(title);
+      }}
+      onLoadMore={screen.loadMore}
       archiveLane={archiveLane}
     />
   );

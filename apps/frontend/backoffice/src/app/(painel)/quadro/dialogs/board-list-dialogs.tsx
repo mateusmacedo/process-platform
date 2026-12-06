@@ -42,7 +42,6 @@ export function BoardListDialogs({
           }
         }}
         onRestore={archiveView.restore}
-        onDelete={archiveView.remove}
         onClose={onClose}
         onClosed={focusArchiveButton}
       />
@@ -55,10 +54,6 @@ export function BoardListDialogs({
           if (archiveView.restore(entryId)) {
             archiveView.close();
           }
-        }}
-        onDelete={(entryId) => {
-          archiveView.remove(entryId);
-          archiveView.close();
         }}
         onClose={archiveView.close}
         onClosed={focusArchiveButton}

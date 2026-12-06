@@ -105,7 +105,9 @@ function ProcessPicker({
           type="button"
           color="primary"
           size="sm"
-          onClick={() => setRefusal(actions.start(chosen))}
+          onClick={() => {
+            void actions.start(chosen).then(setRefusal);
+          }}
         >
           Iniciar processo
         </CButton>

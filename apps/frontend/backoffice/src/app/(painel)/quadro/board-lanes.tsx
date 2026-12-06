@@ -4,7 +4,6 @@ import type { RenderCard } from './kanban-card';
 import { KanbanLane, type NewCard } from './kanban-lane';
 import type { LaneHeaderActions } from './kanban-lane-header';
 import type { BoardLane } from './model/board';
-import { usesLimit } from './model/lanes';
 import type { BoardDrags } from './use-board-drags';
 
 export interface BoardLanesProps {
@@ -12,7 +11,7 @@ export interface BoardLanesProps {
   readonly lanes: readonly BoardLane[];
   /** Quantas colunas o quadro tem, contando as ocultas; a última não pode ser excluída. */
   readonly totalLanes: number;
-  /** Coluna de conclusão do quadro, que nunca usa limite. */
+  /** Coluna de conclusão do quadro, a única que não oferece limite de cards. */
   readonly doneLaneId: string | undefined;
   readonly collapsed: ReadonlySet<string>;
   readonly drags: BoardDrags;
@@ -23,6 +22,8 @@ export interface BoardLanesProps {
   readonly renderCard: RenderCard;
   readonly onAddCard: (card: NewCard) => void;
   readonly onAddLane: (title: string) => void;
+  /** Só no quadro do serviço: lê a página seguinte dos cards da coluna, ou de novo a primeira, depois da falha. */
+  readonly onLoadMore?: (laneId: string) => void;
   /** A coluna de arquivados, que vem depois das colunas do quadro. */
   readonly archiveLane: ReactNode;
 }
@@ -40,6 +41,7 @@ export function BoardLanes({
   renderCard,
   onAddCard,
   onAddLane,
+  onLoadMore,
   archiveLane,
 }: Readonly<BoardLanesProps>) {
   const lastIndex = lanes.length - 1;
@@ -71,7 +73,7 @@ export function BoardLanes({
             }}
             canRemove={totalLanes > 1}
             canHide={lanes.length > 1}
-            canLimit={usesLimit({ lane, doneLaneId })}
+            canLimit={lane.id !== doneLaneId}
             instructionsId={instructionsId}
             headerActions={headerActions}
             onDragOver={(event, target) => {
@@ -83,6 +85,7 @@ export function BoardLanes({
             onDragLeave={drags.card.onDragLeave}
             onDrop={drags.card.onDrop}
             onAddCard={onAddCard}
+            onLoadMore={onLoadMore}
           >
             {lane.cards.map((card, index) =>
               renderCard({

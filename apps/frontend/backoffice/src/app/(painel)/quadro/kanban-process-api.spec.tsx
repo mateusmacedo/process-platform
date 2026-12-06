@@ -1,28 +1,34 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
+import type { Session } from '@/core/session/session';
+import { SessionProvider } from '@/core/session/session-context';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import { fakeDefinitionsApi } from '@/shared/process/definitions-api-fake';
 import { linearPlan } from '@/shared/process/engine-test-plans';
+import type { ProcessRun } from '@/shared/process/run';
 
 import { BoardWorkspace } from './board-workspace';
-import type { Board } from './model/board';
-import { sampleLabels, sampleLanes } from './model/sample-board';
+import { sampleLanes } from './model/sample-board';
 import { activeStep, boardRunning, processSection } from './process-test-kit';
 import {
-  createFakeBoardsApi,
-  type FakeBoardsApi,
-  storedDocument,
-} from './store/boards-api-test-kit';
+  createFakeBoardService,
+  type FakeBoardService,
+} from './store/board-service-test-kit';
 import { openCard } from './stored-board-test-kit';
 import { RUN_NOT_SAVED } from './use-run-diagram';
 
-/** Espera padrão entre a mudança do quadro e o envio. */
-const WRITE_DELAY = 400;
-const WAITING_TEXT = 'Gravando o quadro antes de abrir…';
 const NOT_SAVED_NOTICE =
   /As últimas mudanças ainda não foram gravadas no servidor/;
-const CONFLICT_NOTICE = /Este quadro foi alterado em outro lugar/;
+const WORKSPACE = { id: 'w-1', name: 'Operações', permissions: [] };
+const SESSION: Session = {
+  status: 'ready',
+  user: { displayName: 'Ana' },
+  permissions: new Set(),
+  workspaces: [WORKSPACE],
+  activeWorkspace: WORKSPACE,
+  reload: () => undefined,
+};
 
 /** O que o navegador faria com cada clique num link, na ordem: `true` quando seguiria o endereço. */
 let followed: boolean[] = [];
@@ -36,67 +42,85 @@ function recordLinkClick(event: MouseEvent): void {
   event.preventDefault();
 }
 
-interface ServerRevision {
-  readonly api: FakeBoardsApi;
-  readonly revision: number;
-}
-
-/** Põe no servidor o quadro principal, com o card `c1` (Card c1) no começo do processo em linha. */
-function putRunningBoard(params: ServerRevision): void {
-  const { api, revision } = params;
-  api.documents.set(
-    'board-1',
-    storedDocument({
-      id: 'board-1',
-      name: 'Principal',
-      revision,
-      board: boardRunning(linearPlan),
-    }),
-  );
-}
-
-/** Avança o relógio simulado e deixa o React aplicar o que as chamadas à API mudaram. */
-async function advance(ms: number): Promise<void> {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
+/** Põe no serviço o quadro principal, com o card `c1` (Card c1) no começo do processo em linha. */
+async function seedRunningBoard(service: FakeBoardService): Promise<void> {
+  const board = boardRunning(linearPlan);
+  service.seed({
+    id: 'b-1',
+    name: 'Principal',
+    columns: board.lanes.map((lane) => ({
+      id: lane.id,
+      name: lane.title,
+      cards: lane.cards.map((card) => ({ id: card.id, title: card.title })),
+    })),
+  });
+  await service.cards.storeCardLegacy({
+    workspaceId: WORKSPACE.id,
+    cardId: 'c1',
+    field: 'process',
+    value: board.lanes[0]?.cards[0]?.process ?? null,
+    idempotencyKey: 'seed-process',
+  });
+  await service.board.storeLegacyBindings({
+    workspaceId: WORKSPACE.id,
+    boardId: 'b-1',
+    value: { startBindings: [], processes: board.processes ?? [] },
+    idempotencyKey: 'seed-bindings',
   });
 }
 
-/** Abre o quadro que vem do servidor e, nele, o card `c1`, com a seção "Processo" já lida. */
-async function openRunningCard(): Promise<FakeBoardsApi> {
-  const api = createFakeBoardsApi();
-  putRunningBoard({ api, revision: 1 });
+/** Deixa o React aplicar o que as respostas do serviço simulado mudaram. */
+async function settle(): Promise<void> {
+  for (let round = 0; round < 5; round += 1) {
+    await act(() => Promise.resolve());
+  }
+}
+
+/** Abre o quadro que vem do serviço e, nele, o card `c1`, com a seção "Processo" já lida. */
+async function openRunningCard(): Promise<FakeBoardService> {
+  const service = createFakeBoardService();
+  await seedRunningBoard(service);
   const panelApi: PanelApi = {
-    boards: api,
-    board: {} as never,
-    cards: {} as never,
+    boards: {} as never,
+    board: service.board,
+    cards: service.cards,
     processDefinitions: fakeDefinitionsApi(),
   };
   render(
-    <PanelApiProvider value={panelApi}>
-      <BoardWorkspace sampleLanes={sampleLanes} sampleLabels={sampleLabels} />
-    </PanelApiProvider>,
+    <SessionProvider value={SESSION}>
+      <PanelApiProvider value={panelApi}>
+        <BoardWorkspace sampleLanes={sampleLanes} people={service.people} />
+      </PanelApiProvider>
+    </SessionProvider>,
   );
-  await advance(0);
+  await settle();
   openCard('Card c1');
-  await advance(0);
-  return api;
+  await settle();
+  return service;
 }
 
-function completeStepA(): void {
+async function completeStepA(): Promise<void> {
   fireEvent.click(
     within(activeStep('a')).getByRole('button', { name: 'Concluir etapa' }),
   );
+  await settle();
 }
 
 function diagramLink(): HTMLElement {
   return within(processSection()).getByRole('link', { name: 'Ver diagrama' });
 }
 
-/** Etapas que o servidor tem como resolvidas na execução do card `c1`. */
-function serverStepsDone(api: FakeBoardsApi): readonly string[] {
-  const board = api.documents.get('board-1')?.board as Board | undefined;
-  const run = board?.lanes[0]?.cards[0]?.process;
+/** Etapas que o serviço tem como resolvidas na execução do card `c1`. */
+async function serviceStepsDone(
+  service: FakeBoardService,
+): Promise<readonly string[]> {
+  const result = await service.cards.viewCard({
+    workspaceId: WORKSPACE.id,
+    cardId: 'c1',
+  });
+  const run = (
+    result.ok ? result.value.legacyProcess : null
+  ) as ProcessRun | null;
   const steps = run?.log.filter((event) => event.kind === 'step') ?? [];
   return steps.map((event) => event.label);
 }
@@ -107,116 +131,83 @@ function leavePage(): boolean {
   return leaving.defaultPrevented;
 }
 
-describe('KanbanBoard com a API ligada: diagrama do processo', () => {
+describe('ServiceKanbanBoard: processo no card e diagrama', () => {
   beforeEach(() => {
     followed = [];
     localStorage.clear();
     window.history.replaceState(null, '', '/quadro');
     document.addEventListener('click', recordLinkClick);
-    vi.useFakeTimers();
   });
 
   afterEach(() => {
     document.removeEventListener('click', recordLinkClick);
-    vi.useRealTimers();
     localStorage.clear();
   });
 
-  it('aponta o diagrama para o quadro e o card que o servidor conhece', async () => {
+  it('aponta o diagrama para o quadro e o card que o serviço conhece', async () => {
     await openRunningCard();
 
     const address = new URL((diagramLink() as HTMLAnchorElement).href);
 
-    expect(address.searchParams.get('ref')).toBe('board-1:c1');
+    expect(address.searchParams.get('ref')).toBe('b-1:c1');
   });
 
-  it('espera a etapa concluída chegar ao servidor antes de abrir o diagrama', async () => {
-    const api = await openRunningCard();
-    completeStepA();
-    const release = api.holdNext();
+  it('grava a etapa concluída no campo de transição do card antes de abrir o diagrama', async () => {
+    const service = await openRunningCard();
 
+    await completeStepA();
     fireEvent.click(diagramLink());
-    await advance(0);
+    await settle();
 
-    expect(followed).toEqual([false]);
-    expect(api.calls.at(-1)).toBe('PUT /boards/board-1');
-    expect(serverStepsDone(api)).toEqual([]);
-    expect(within(processSection()).getByText(WAITING_TEXT)).toBeTruthy();
-
-    release();
-    await advance(0);
-
-    expect(serverStepsDone(api)).toEqual(['a']);
+    expect(service.calls.map((call) => call.method)).toContain(
+      'storeCardLegacy',
+    );
+    await expect(serviceStepsDone(service)).resolves.toEqual(['a']);
     expect(followed).toEqual([false, true]);
-    expect(within(processSection()).queryByText(WAITING_TEXT)).toBeNull();
   });
 
-  it('abre o diagrama sem chamar o servidor quando não há nada por gravar', async () => {
-    const api = await openRunningCard();
-    const callsBefore = api.calls.length;
+  it('abre o diagrama sem chamar o serviço quando não há nada por enviar', async () => {
+    const service = await openRunningCard();
+    const callsBefore = service.calls.length;
 
     fireEvent.click(diagramLink());
-    await advance(0);
+    await settle();
 
     expect(followed).toEqual([false, true]);
-    expect(api.calls).toHaveLength(callsBefore);
+    expect(service.calls).toHaveLength(callsBefore);
   });
 
-  it('não abre o diagrama quando a gravação falha, e o link aponta o aviso do quadro', async () => {
-    const api = await openRunningCard();
-    api.failNext('network');
-    completeStepA();
+  it('não abre o diagrama quando o envio falha, e o link aponta o aviso do quadro', async () => {
+    const service = await openRunningCard();
+    service.failNext('storeCardLegacy', { kind: 'network' });
+    await completeStepA();
 
     fireEvent.click(diagramLink());
-    await advance(0);
+    await settle();
 
     expect(followed).toEqual([false]);
     expect(within(processSection()).getByRole('alert').textContent).toBe(
       RUN_NOT_SAVED,
     );
     expect(screen.getByText(NOT_SAVED_NOTICE)).toBeTruthy();
+    expect(leavePage()).toBe(true);
   });
 
-  it('depois da nova tentativa de gravação dar certo, abre o diagrama', async () => {
-    const api = await openRunningCard();
-    api.failNext('network');
-    completeStepA();
+  it('depois da nova tentativa dar certo, abre o diagrama e deixa sair da página', async () => {
+    const service = await openRunningCard();
+    service.failNext('storeCardLegacy', { kind: 'network' });
+    await completeStepA();
     fireEvent.click(diagramLink());
-    await advance(0);
+    await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    await advance(0);
+    await settle();
 
     fireEvent.click(diagramLink());
-    await advance(0);
+    await settle();
 
-    expect(serverStepsDone(api)).toEqual(['a']);
+    await expect(serviceStepsDone(service)).resolves.toEqual(['a']);
     expect(followed).toEqual([false, false, true]);
     expect(within(processSection()).queryByRole('alert')).toBeNull();
-  });
-
-  it('não abre o diagrama quando o quadro foi alterado em outro lugar', async () => {
-    const api = await openRunningCard();
-    putRunningBoard({ api, revision: 2 });
-    completeStepA();
-
-    fireEvent.click(diagramLink());
-    await advance(0);
-
-    expect(followed).toEqual([false]);
-    expect(within(processSection()).getByRole('alert').textContent).toBe(
-      RUN_NOT_SAVED,
-    );
-    expect(screen.getByText(CONFLICT_NOTICE)).toBeTruthy();
-  });
-
-  it('avisa ao sair da página enquanto a etapa concluída não chegou ao servidor', async () => {
-    await openRunningCard();
-    expect(leavePage()).toBe(false);
-
-    completeStepA();
-    expect(leavePage()).toBe(true);
-
-    await advance(WRITE_DELAY);
     expect(leavePage()).toBe(false);
   });
 });

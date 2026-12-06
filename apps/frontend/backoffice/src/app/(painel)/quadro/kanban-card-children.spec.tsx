@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import type { Board } from './model/board';
 import { processBoard } from './model/process-test-data';
@@ -50,6 +50,7 @@ describe('KanbanBoard: item de checklist que vira card filho', () => {
     addChecklistItem('Detalhar');
 
     convert('Detalhar');
+    await act(() => Promise.resolve());
 
     const panel = within(detailsPanel());
     expect(panel.queryByLabelText('Detalhar')).toBeNull();
@@ -71,6 +72,7 @@ describe('KanbanBoard: item de checklist que vira card filho', () => {
     openCard('Avulso');
     addChecklistItem('Detalhar');
     convert('Detalhar');
+    await act(() => Promise.resolve());
 
     openCard('Detalhar');
 
@@ -81,20 +83,6 @@ describe('KanbanBoard: item de checklist que vira card filho', () => {
     ).toBeTruthy();
   });
 
-  it('desfaz a conversão num passo só', async () => {
-    await renderStoredBoard(board());
-    openCard('Avulso');
-    addChecklistItem('Detalhar');
-    convert('Detalhar');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
-
-    expect(
-      screen.queryByRole('heading', { level: 3, name: 'Detalhar' }),
-    ).toBeNull();
-    expect(within(detailsPanel()).getByLabelText('Detalhar')).toBeTruthy();
-  });
-
   it('avisa o motivo quando a coluna do card está bloqueada e mantém o item', async () => {
     await renderStoredBoard(board());
     openCard('Avulso');
@@ -102,14 +90,17 @@ describe('KanbanBoard: item de checklist que vira card filho', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Ações da coluna A fazer' }),
     );
+    await act(() => Promise.resolve());
     fireEvent.click(
       within(screen.getByRole('region', { name: 'A fazer' })).getByRole(
         'button',
         { name: 'Bloquear coluna' },
       ),
     );
+    await act(() => Promise.resolve());
 
     convert('Detalhar');
+    await act(() => Promise.resolve());
 
     expect(
       screen.getByText(
@@ -136,6 +127,7 @@ describe('KanbanBoard: duplicar com filhos', () => {
         name: 'Duplicar com filhos',
       }),
     );
+    await act(() => Promise.resolve());
 
     expect(titleField().value).toBe('Fase (cópia)');
     expect(announcement()).toBe('Card Fase duplicado com os filhos.');
@@ -173,18 +165,21 @@ describe('KanbanBoard: duplicar com filhos', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Ações da coluna A fazer' }),
     );
+    await act(() => Promise.resolve());
     fireEvent.click(
       within(screen.getByRole('region', { name: 'A fazer' })).getByRole(
         'button',
         { name: 'Bloquear coluna' },
       ),
     );
+    await act(() => Promise.resolve());
 
     fireEvent.click(
       within(detailsPanel()).getByRole('button', {
         name: 'Duplicar com filhos',
       }),
     );
+    await act(() => Promise.resolve());
 
     expect(titleField().value).toBe('Fase');
     expect(

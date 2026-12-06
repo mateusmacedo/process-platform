@@ -1,10 +1,9 @@
-import { cilInbox, cilReload, cilSettings } from '@coreui/icons';
+import { cilInbox, cilSettings } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
 
 import { HiddenLanes, type HiddenLanesProps } from './hidden-lanes';
 import { HierarchySelect, type HierarchySelectProps } from './hierarchy-select';
-import { HistoryButtons, type HistoryButtonsProps } from './history-buttons';
 import { LabelFilter, type LabelFilterProps } from './label-filter';
 import { SearchBox, type SearchBoxProps } from './search-box';
 import { TypeFilter, type TypeFilterProps } from './type-filter';
@@ -16,31 +15,26 @@ export interface BoardToolbarProps {
   readonly filter: LabelFilterProps;
   readonly typeFilter: TypeFilterProps;
   readonly hierarchy: HierarchySelectProps;
-  readonly history: HistoryButtonsProps;
   readonly view: ViewSwitchProps;
   readonly hiddenLanes: HiddenLanesProps;
   readonly archivedCount: number;
   readonly onOpenArchive: () => void;
   /** Sem ela, o quadro não tem configuração na tela. */
   readonly onOpenSettings?: () => void;
-  /** Sem ela, o quadro não tem conteúdo de exemplo para restaurar. */
-  readonly onReset?: () => void;
 }
 
-/** Barra do quadro: busca, filtros e visão à esquerda, histórico e ações gerais à direita, e as instruções de uso. */
+/** Barra do quadro: busca, filtros e visão à esquerda, ações gerais à direita, e as instruções de uso. */
 export function BoardToolbar({
   instructionsId,
   search,
   filter,
   typeFilter,
   hierarchy,
-  history,
   view,
   hiddenLanes,
   archivedCount,
   onOpenArchive,
   onOpenSettings,
-  onReset,
 }: Readonly<BoardToolbarProps>) {
   return (
     <div className="mb-2">
@@ -51,7 +45,6 @@ export function BoardToolbar({
         <HierarchySelect {...hierarchy} />
         <ViewSwitch {...view} />
         <div className="d-flex flex-wrap gap-2 ms-auto">
-          <HistoryButtons {...history} />
           <HiddenLanes {...hiddenLanes} />
           <CButton
             type="button"
@@ -77,26 +70,13 @@ export function BoardToolbar({
               Configurar quadro
             </CButton>
           ) : null}
-          {onReset ? (
-            <CButton
-              type="button"
-              color="secondary"
-              variant="outline"
-              size="sm"
-              data-board-reset=""
-              onClick={onReset}
-            >
-              <CIcon icon={cilReload} aria-hidden="true" className="me-1" />
-              Restaurar exemplo
-            </CButton>
-          ) : null}
         </div>
       </div>
       <p id={instructionsId} className="small text-body-secondary mb-0">
         Arraste os cards entre as colunas e as colunas pela alça do cabeçalho.
         Pelo teclado, use as alças: Espaço ou Enter para pegar e soltar, as
         setas para mover e Esc para cancelar. Clique no card para ver os
-        detalhes. Atalhos: / busca, Ctrl+Z desfaz e Ctrl+Shift+Z refaz.
+        detalhes. Atalho: / busca.
       </p>
     </div>
   );

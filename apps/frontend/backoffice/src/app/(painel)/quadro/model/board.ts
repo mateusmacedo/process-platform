@@ -377,6 +377,11 @@ export function findCard(params: FindCardParams): CardLocation | undefined {
   return undefined;
 }
 
+/** Quantos cards a coluna tem: o total do serviço, quando a leitura é paginada, ou os cards na tela. */
+export function laneCardCount(lane: BoardLane): number {
+  return lane.cardCount ?? lane.cards.length;
+}
+
 /** Todos os cards do quadro, coluna por coluna, na ordem da tela. */
 export function allCards(lanes: readonly BoardLane[]): readonly BoardCard[] {
   return lanes.flatMap((lane) => lane.cards);

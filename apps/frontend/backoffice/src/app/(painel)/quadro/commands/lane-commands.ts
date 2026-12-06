@@ -30,17 +30,16 @@ export function laneCommands(context: CommandContext): LaneCommands {
     setLanes: (change) =>
       commit({
         update: (current) => ({ ...current, lanes: change.lanes }),
-        key: change.key,
       }),
     addLane: (title) => {
       if (!title.trim()) {
-        return undefined;
+        return Promise.resolve(undefined);
       }
       const id = nextLaneId(board.lanes);
       commitLanes({
         update: (lanes) => addLane({ lanes, lane: { id, title } }),
       });
-      return id;
+      return Promise.resolve(id);
     },
     renameLane: (change) =>
       commitLanes({ update: (lanes) => renameLane({ lanes, ...change }) }),

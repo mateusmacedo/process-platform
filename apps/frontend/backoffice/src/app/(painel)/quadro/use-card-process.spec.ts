@@ -21,10 +21,10 @@ function fakeCommands(
   overrides: Partial<ProcessCommands> = {},
 ): ProcessCommands {
   return {
-    startProcess: vi.fn(() => undefined),
-    advanceProcess: vi.fn(() => undefined),
+    startProcess: vi.fn(() => Promise.resolve(undefined)),
+    advanceProcess: vi.fn(() => Promise.resolve(undefined)),
     removeProcess: vi.fn(),
-    delegateStep: vi.fn(() => 'child-1'),
+    delegateStep: vi.fn(() => Promise.resolve<string | undefined>('child-1')),
     ...overrides,
   };
 }
@@ -56,13 +56,13 @@ function withRun(run: ProcessRun): BoardCard {
 }
 
 describe('useCardProcess', () => {
-  it('inicia o processo com quem age e anuncia o início', () => {
+  it('inicia o processo com quem age e anuncia o início', async () => {
     const announce = vi.fn<Announce>();
     const { result, commands } = renderCardProcess({ announce });
 
     let refusal: string | undefined;
-    act(() => {
-      refusal = result.current.actions.start(process);
+    await act(async () => {
+      refusal = await result.current.actions.start(process);
     });
 
     expect(refusal).toBeUndefined();
@@ -76,28 +76,30 @@ describe('useCardProcess', () => {
     );
   });
 
-  it('devolve o motivo e não anuncia quando o quadro recusa iniciar o processo', () => {
+  it('devolve o motivo e não anuncia quando o quadro recusa iniciar o processo', async () => {
     const announce = vi.fn<Announce>();
-    const commands = fakeCommands({ startProcess: () => 'Já em andamento.' });
+    const commands = fakeCommands({
+      startProcess: () => Promise.resolve('Já em andamento.'),
+    });
     const { result } = renderCardProcess({ commands, announce });
 
     let refusal: string | undefined;
-    act(() => {
-      refusal = result.current.actions.start(process);
+    await act(async () => {
+      refusal = await result.current.actions.start(process);
     });
 
     expect(refusal).toBe('Já em andamento.');
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('anuncia a ação que o processo aceitou, com o texto pedido', () => {
+  it('anuncia a ação que o processo aceitou, com o texto pedido', async () => {
     const announce = vi.fn<Announce>();
     const { result, commands } = renderCardProcess({
       card: withRun(running),
       announce,
     });
 
-    act(() => {
+    await act(async () => {
       result.current.actions.advance({
         action: { kind: 'cancel' },
         announcement: 'Processo Processo cancelado.',
@@ -112,9 +114,11 @@ describe('useCardProcess', () => {
     expect(announce).toHaveBeenCalledWith('Processo Processo cancelado.');
   });
 
-  it('devolve o motivo e não anuncia quando o processo recusa a ação', () => {
+  it('devolve o motivo e não anuncia quando o processo recusa a ação', async () => {
     const announce = vi.fn<Announce>();
-    const commands = fakeCommands({ advanceProcess: () => 'Falta o motivo.' });
+    const commands = fakeCommands({
+      advanceProcess: () => Promise.resolve('Falta o motivo.'),
+    });
     const { result } = renderCardProcess({
       card: withRun(running),
       commands,
@@ -122,8 +126,8 @@ describe('useCardProcess', () => {
     });
 
     let refusal: string | undefined;
-    act(() => {
-      refusal = result.current.actions.advance({
+    await act(async () => {
+      refusal = await result.current.actions.advance({
         action: { kind: 'cancel' },
         announcement: 'Processo Processo cancelado.',
       });
@@ -133,14 +137,14 @@ describe('useCardProcess', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('anuncia o card filho criado e chama de "sem nome" a etapa sem nome', () => {
+  it('anuncia o card filho criado e chama de "sem nome" a etapa sem nome', async () => {
     const announce = vi.fn<Announce>();
     const { result, commands } = renderCardProcess({
       card: withRun(running),
       announce,
     });
 
-    act(() => {
+    await act(async () => {
       result.current.actions.delegate({ tokenId: 'token-1', stepLabel: '  ' });
     });
 
@@ -154,16 +158,18 @@ describe('useCardProcess', () => {
     );
   });
 
-  it('não anuncia o card filho quando o quadro recusa criá-lo', () => {
+  it('não anuncia o card filho quando o quadro recusa criá-lo', async () => {
     const announce = vi.fn<Announce>();
-    const commands = fakeCommands({ delegateStep: () => undefined });
+    const commands = fakeCommands({
+      delegateStep: () => Promise.resolve(undefined),
+    });
     const { result } = renderCardProcess({
       card: withRun(running),
       commands,
       announce,
     });
 
-    act(() => {
+    await act(async () => {
       result.current.actions.delegate({ tokenId: 'token-1', stepLabel: 'a' });
     });
 

@@ -11,7 +11,7 @@ import { processCommands } from './process-commands';
 const process = boardProcess();
 
 describe('processCommands', () => {
-  it('refaz a mudança sobre o quadro do momento e não aplica o que ele já não aceita', () => {
+  it('refaz a mudança sobre o quadro do momento e não aplica o que ele já não aceita', async () => {
     const shown = processBoard({ todo: [{ id: 'a', title: 'A' }] });
     const changes: BoardChange[] = [];
     const context: CommandContext = {
@@ -22,8 +22,9 @@ describe('processCommands', () => {
       },
       commitLanes: vi.fn(),
       refuse: vi.fn(),
+      author: 'Ana',
     };
-    const refusal = processCommands(context).startProcess({
+    const refusal = await processCommands(context).startProcess({
       cardId: 'a',
       process,
     });
@@ -37,7 +38,7 @@ describe('processCommands', () => {
     expect(changes[0]?.update(shown).processes).toEqual([process]);
   });
 
-  it('registra na trilha da execução quem entregou a etapa ao card filho', () => {
+  it('registra na trilha da execução quem entregou a etapa ao card filho', async () => {
     const shown = processBoard({
       todo: [runningCard({ id: 'a' })],
       processes: [process],
@@ -51,11 +52,12 @@ describe('processCommands', () => {
       },
       commitLanes: vi.fn(),
       refuse: vi.fn(),
+      author: 'Ana',
     };
     const tokenId = cardOf({ board: shown, cardId: 'a' }).process?.tokens[0]
       ?.id as string;
 
-    const childId = processCommands(context).delegateStep({
+    const childId = await processCommands(context).delegateStep({
       cardId: 'a',
       tokenId,
       by: 'Ana',

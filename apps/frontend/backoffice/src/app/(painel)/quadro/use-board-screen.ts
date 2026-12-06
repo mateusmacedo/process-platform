@@ -7,8 +7,8 @@ import { cardKey } from './model/card-key';
 import { cardTypesOf } from './model/card-types';
 import { todayIso } from './model/due';
 import { visibleLanes } from './model/lane-state';
-import { type UseBoardParams, useBoard } from './use-board';
-import { type BoardFeedback, useBoardFeedback } from './use-board-feedback';
+import type { BoardState } from './use-board';
+import type { BoardFeedback } from './use-board-feedback';
 import { type BoardFilter, useBoardFilter } from './use-board-filter';
 import { type BoardFocus, useBoardFocus } from './use-board-focus';
 import { type BoardMoves, useBoardMoves } from './use-board-moves';
@@ -18,7 +18,6 @@ import { type BoardView, useBoardView } from './use-board-view';
 import { type BoardWindows, useBoardWindows } from './use-board-windows';
 import { useCardUrl } from './use-card-url';
 import { type CollapsedLanes, useCollapsedLanes } from './use-collapsed-lanes';
-import { type HistoryActions, useHistoryActions } from './use-history-actions';
 import { type ListSortState, useListSort } from './use-list-sort';
 
 /** Tudo o que a tela do quadro tem: o quadro, os comandos e o estado de cada parte da tela. */
@@ -27,10 +26,10 @@ export interface BoardScreen {
   /** As colunas que estão na tela, sem as ocultas. */
   readonly shown: readonly BoardLane[];
   readonly commands: BoardCommands;
-  readonly canUndo: boolean;
-  readonly canRedo: boolean;
   /** A leitura e a gravação do quadro, com as saídas de cada falha. */
   readonly storage: BoardStorage;
+  /** Só no quadro do serviço `board`: lê a página seguinte dos cards da coluna, ou de novo a primeira, depois da falha. */
+  readonly loadMore?: (laneId: string) => void;
   readonly feedback: BoardFeedback;
   readonly focus: BoardFocus;
   readonly filter: BoardFilter;
@@ -41,7 +40,6 @@ export interface BoardScreen {
   readonly blockedByLock: LockWarning;
   readonly moves: BoardMoves;
   readonly windows: BoardWindows;
-  readonly history: HistoryActions;
   readonly searchRef: RefObject<HTMLInputElement | null>;
   /** Id do texto com as instruções de uso, que as alças de mover citam. */
   readonly instructionsId: string;
@@ -51,18 +49,21 @@ export interface BoardScreen {
   readonly today: string | undefined;
 }
 
-export interface UseBoardScreenParams extends UseBoardParams {
+export interface UseBoardScreenParams {
+  /** O quadro, os comandos e a gravação, de quem guarda o quadro. */
+  readonly state: BoardState;
+  /** Os avisos da tela, os mesmos que recebem a recusa dos comandos. */
+  readonly feedback: BoardFeedback;
+  /** Chave do quadro no navegador, onde ficam as preferências de tela. */
+  readonly storageKey?: string;
   /** Id do quadro desta tela, quando ela é um de vários quadros: o endereço que pede outro não é dela. */
   readonly boardId?: string;
 }
 
 /** Monta o estado da tela do quadro, ligando cada parte às que ela precisa. */
 export function useBoardScreen(params: UseBoardScreenParams): BoardScreen {
-  const feedback = useBoardFeedback();
-  const { board, canUndo, canRedo, loaded, storage, commands } = useBoard({
-    ...params,
-    onRefused: feedback.warn,
-  });
+  const { state, feedback } = params;
+  const { board, loaded, storage, commands } = state;
   const { lanes } = board;
   const { keyPrefix } = board.config;
   const shown = visibleLanes(lanes);
@@ -97,18 +98,7 @@ export function useBoardScreen(params: UseBoardScreenParams): BoardScreen {
     focus,
     blockedByLock,
   });
-  const history = useHistoryActions({
-    canUndo,
-    canRedo,
-    commands,
-    releaseKeyboard: moves.keyboard.release,
-    announce: feedback.announce,
-    focus,
-  });
-
   useBoardShortcuts({
-    onUndo: history.undo,
-    onRedo: history.redo,
     onFocusSearch: () => searchRef.current?.focus(),
   });
 
@@ -130,9 +120,8 @@ export function useBoardScreen(params: UseBoardScreenParams): BoardScreen {
     board,
     shown,
     commands,
-    canUndo,
-    canRedo,
     storage,
+    loadMore: state.loadMore,
     feedback,
     focus,
     filter,
@@ -143,7 +132,6 @@ export function useBoardScreen(params: UseBoardScreenParams): BoardScreen {
     blockedByLock,
     moves,
     windows,
-    history,
     searchRef,
     instructionsId,
     isClient,

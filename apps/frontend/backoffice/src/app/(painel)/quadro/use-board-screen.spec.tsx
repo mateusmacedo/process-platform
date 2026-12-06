@@ -2,14 +2,18 @@ import { render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 
 import type { BoardLane } from './model/board';
+import { useBoardFeedback } from './use-board-feedback';
 import { useBoardScreen } from './use-board-screen';
+import { useDocumentBoard } from './use-document-board';
 
 const lanes: readonly BoardLane[] = [
   { id: 'todo', title: 'A fazer', cards: [{ id: 'a', title: 'Card A' }] },
 ];
 
 function Probe() {
-  const { today } = useBoardScreen({ initialLanes: lanes });
+  const feedback = useBoardFeedback();
+  const state = useDocumentBoard({ initialLanes: lanes, author: 'Ana' });
+  const { today } = useBoardScreen({ state, feedback });
   return <output>{today ?? 'sem relógio'}</output>;
 }
 

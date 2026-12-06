@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import type { Announce } from './board-notices';
 import { BoardViews } from './board-views';
 import type { BoardLane } from './model/board';
+import { useBoardFeedback } from './use-board-feedback';
 import { useBoardScreen } from './use-board-screen';
+import { useDocumentBoard } from './use-document-board';
 
 const lanes: readonly BoardLane[] = [
   { id: 'todo', title: 'A fazer', cards: [{ id: 'a', title: 'Card A' }] },
@@ -15,15 +17,17 @@ interface RefusingBoardProps {
 
 /** As visões sobre um quadro que recusa toda criação de card e de coluna. */
 function RefusingBoard({ announce }: Readonly<RefusingBoardProps>) {
-  const boardScreen = useBoardScreen({ initialLanes: lanes });
+  const feedback = useBoardFeedback();
+  const state = useDocumentBoard({ initialLanes: lanes, author: 'Ana' });
+  const boardScreen = useBoardScreen({ state, feedback });
   return (
     <BoardViews
       screen={{
         ...boardScreen,
         commands: {
           ...boardScreen.commands,
-          addCard: () => undefined,
-          addLane: () => undefined,
+          addCard: () => Promise.resolve(undefined),
+          addLane: () => Promise.resolve(undefined),
         },
         feedback: { ...boardScreen.feedback, announce },
       }}
@@ -47,7 +51,7 @@ function add(params: AddParams) {
 }
 
 describe('BoardViews', () => {
-  it('não anuncia o card que o quadro recusou criar', () => {
+  it('não anuncia o card que o quadro recusou criar', async () => {
     const announce = vi.fn();
     render(<RefusingBoard announce={announce} />);
 
@@ -56,11 +60,12 @@ describe('BoardViews', () => {
       field: 'Título do novo card em A fazer',
       text: 'Card novo',
     });
+    await act(async () => {});
 
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('não anuncia a coluna que o quadro recusou criar', () => {
+  it('não anuncia a coluna que o quadro recusou criar', async () => {
     const announce = vi.fn();
     render(<RefusingBoard announce={announce} />);
 
@@ -69,6 +74,7 @@ describe('BoardViews', () => {
       field: 'Nome da nova coluna',
       text: 'Coluna nova',
     });
+    await act(async () => {});
 
     expect(announce).not.toHaveBeenCalled();
   });

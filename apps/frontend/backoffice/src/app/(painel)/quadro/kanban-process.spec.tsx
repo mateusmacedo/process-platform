@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import { linearPlan } from '@/shared/process/engine-test-plans';
 
@@ -115,6 +115,7 @@ describe('KanbanBoard: iniciar o processo de um card', () => {
       within(section).getByRole('combobox', { name: 'Processo' }),
       { target: { value: 'p2' } },
     );
+    await act(() => Promise.resolve());
     button('Iniciar processo').focus();
 
     await startChosen();
@@ -192,12 +193,14 @@ describe('KanbanBoard: andar com o processo de um card', () => {
     fireEvent.change(within(step).getByLabelText('Observação'), {
       target: { value: 'Conferido com o cliente' },
     });
+    await act(() => Promise.resolve());
     const complete = within(step).getByRole('button', {
       name: 'Concluir etapa',
     });
     complete.focus();
 
     fireEvent.click(complete);
+    await act(() => Promise.resolve());
 
     expect(activeStepNames()).toEqual(['b']);
     expect(announcement()).toBe('Etapa a concluída.');
@@ -236,11 +239,14 @@ describe('KanbanBoard: andar com o processo de um card', () => {
   it('tira do card o processo encerrado e deixa escolher outro', async () => {
     const section = await renderRunning(linearPlan);
     completeStep('a');
+    await act(() => Promise.resolve());
     completeStep('b');
+    await act(() => Promise.resolve());
     const remove = button('Remover processo');
     remove.focus();
 
     fireEvent.click(remove);
+    await act(() => Promise.resolve());
 
     expect(
       within(section).getByText('Este card não segue nenhum processo.'),

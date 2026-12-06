@@ -33,4 +33,6 @@ export interface CommandContext {
   readonly commitLanes: (change: LanesOnlyChange) => void;
   /** Avisa a tela de que o quadro recusou o pedido, com o motivo em uma frase. */
   readonly refuse: (text: string) => void;
+  /** Nome de quem escreve os comentários no quadro guardado no navegador. */
+  readonly author: string;
 }

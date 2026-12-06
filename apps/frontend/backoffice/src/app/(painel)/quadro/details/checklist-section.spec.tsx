@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { BoardCard } from '../model/board';
 import { ChecklistSection } from './checklist-section';
@@ -23,7 +23,7 @@ function setup(params: SetupParams = {}) {
     addChecklistItem: vi.fn(),
     toggleChecklistItem: vi.fn(),
     removeChecklistItem: vi.fn(),
-    convertChecklistItem: vi.fn(() => params.childId),
+    convertChecklistItem: vi.fn(() => Promise.resolve(params.childId)),
   };
   const onAnnounce = vi.fn();
   render(
@@ -47,7 +47,7 @@ function convertButton(item: string): HTMLElement {
 }
 
 describe('ChecklistSection', () => {
-  it('mostra o progresso e, em cada item, as ações de converter e de remover', () => {
+  it('mostra o progresso e, em cada item, as ações de converter e de remover', async () => {
     setup();
 
     expect(within(section()).getByText('1 de 2')).toBeTruthy();
@@ -62,10 +62,11 @@ describe('ChecklistSection', () => {
     ).toBeTruthy();
   });
 
-  it('converte o item em card filho, avisa o leitor de tela e leva o foco ao título da seção', () => {
+  it('converte o item em card filho, avisa o leitor de tela e leva o foco ao título da seção', async () => {
     const { commands, onAnnounce } = setup({ childId: 'card-9' });
 
     fireEvent.click(convertButton('Publicar'));
+    await act(() => Promise.resolve());
 
     expect(commands.convertChecklistItem).toHaveBeenCalledWith({
       cardId: 'card',
@@ -79,34 +80,38 @@ describe('ChecklistSection', () => {
     );
   });
 
-  it('não anuncia nem tira o foco do botão quando o quadro recusa a conversão', () => {
+  it('não anuncia nem tira o foco do botão quando o quadro recusa a conversão', async () => {
     const { onAnnounce } = setup();
     const button = convertButton('Publicar');
     button.focus();
 
     fireEvent.click(button);
+    await act(() => Promise.resolve());
 
     expect(onAnnounce).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(button);
   });
 
-  it('converte em silêncio quando não recebe o anúncio', () => {
+  it('converte em silêncio quando não recebe o anúncio', async () => {
     const { commands } = setup({ childId: 'card-9', silent: true });
 
     fireEvent.click(convertButton('Revisar o texto'));
+    await act(() => Promise.resolve());
 
     expect(commands.convertChecklistItem).toHaveBeenCalledTimes(1);
   });
 
-  it('marca e remove o item pelos comandos do quadro', () => {
+  it('marca e remove o item pelos comandos do quadro', async () => {
     const { commands } = setup();
 
     fireEvent.click(within(section()).getByLabelText('Publicar'));
+    await act(() => Promise.resolve());
     fireEvent.click(
       within(section()).getByRole('button', {
         name: 'Remover o item Publicar',
       }),
     );
+    await act(() => Promise.resolve());
 
     expect(commands.toggleChecklistItem).toHaveBeenCalledWith({
       cardId: 'card',
@@ -118,12 +123,12 @@ describe('ChecklistSection', () => {
     });
   });
 
-  it('mantém a mesma caixa e o foco nela depois de marcar o item', () => {
+  it('mantém a mesma caixa e o foco nela depois de marcar o item', async () => {
     const commands = {
       addChecklistItem: vi.fn(),
       toggleChecklistItem: vi.fn(),
       removeChecklistItem: vi.fn(),
-      convertChecklistItem: vi.fn(),
+      convertChecklistItem: vi.fn(() => Promise.resolve(undefined)),
     };
     const { rerender } = render(
       <ChecklistSection card={card} commands={commands} />,
@@ -132,6 +137,7 @@ describe('ChecklistSection', () => {
     box.focus();
 
     fireEvent.click(box);
+    await act(() => Promise.resolve());
     const doneCard: BoardCard = {
       ...card,
       checklist: card.checklist?.map((item) => ({ ...item, done: true })),

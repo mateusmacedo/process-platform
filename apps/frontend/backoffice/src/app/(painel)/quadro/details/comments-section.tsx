@@ -11,15 +11,12 @@ const moment = new Intl.DateTimeFormat('pt-BR', {
 
 export interface CommentsSectionProps {
   readonly card: BoardCard;
-  /** Nome de quem comenta. */
-  readonly author: string;
   readonly commands: Pick<BoardCommands, 'addComment' | 'removeComment'>;
 }
 
 /** Comentários do card, do mais antigo para o mais recente, e o campo para comentar. */
 export function CommentsSection({
   card,
-  author,
   commands,
 }: Readonly<CommentsSectionProps>) {
   const headingId = useId();
@@ -30,7 +27,7 @@ export function CommentsSection({
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (draft.trim()) {
-      commands.addComment({ cardId: card.id, author, text: draft });
+      commands.addComment({ cardId: card.id, text: draft });
       setDraft('');
     }
   }

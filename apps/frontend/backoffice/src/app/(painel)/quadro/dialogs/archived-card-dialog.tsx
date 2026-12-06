@@ -13,7 +13,7 @@ import { cardKey } from '../model/card-key';
 import { ArchivedCardContent } from './archived-card-content';
 import { OnClosed } from './on-closed';
 
-/** Card arquivado aberto só para leitura; restaurar e excluir valem para o arquivamento inteiro. */
+/** Card arquivado aberto só para leitura; restaurar vale para o arquivamento inteiro. */
 export interface ArchivedView {
   readonly entryId: string;
   readonly cardId: string;
@@ -26,7 +26,6 @@ export interface ArchivedCardDialogProps {
   /** Abre outro card do mesmo arquivamento. */
   readonly onOpenCard: (view: ArchivedView) => void;
   readonly onRestore: (entryId: string) => void;
-  readonly onDelete: (entryId: string) => void;
   readonly onClose: () => void;
   /** A janela terminou de fechar. */
   readonly onClosed: () => void;
@@ -42,7 +41,6 @@ export function ArchivedCardDialog({
   board,
   onOpenCard,
   onRestore,
-  onDelete,
   onClose,
   onClosed,
 }: Readonly<ArchivedCardDialogProps>) {
@@ -91,24 +89,13 @@ export function ArchivedCardDialog({
       </CModalBody>
       <CModalFooter>
         {entry ? (
-          <>
-            <CButton
-              type="button"
-              color="danger"
-              variant="ghost"
-              className="me-auto"
-              onClick={() => onDelete(entry.id)}
-            >
-              Excluir de vez
-            </CButton>
-            <CButton
-              type="button"
-              color="primary"
-              onClick={() => onRestore(entry.id)}
-            >
-              {restoreLabel}
-            </CButton>
-          </>
+          <CButton
+            type="button"
+            color="primary"
+            onClick={() => onRestore(entry.id)}
+          >
+            {restoreLabel}
+          </CButton>
         ) : null}
         <CButton type="button" color="secondary" onClick={onClose}>
           Fechar

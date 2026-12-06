@@ -1,362 +1,486 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { Activity, type ReactElement } from 'react';
 
-import { API_ERROR_MESSAGES } from '@/shared/api/api-result';
+import type { Session } from '@/core/session/session';
+import { SessionProvider } from '@/core/session/session-context';
+import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 
 import { BoardWorkspace } from './board-workspace';
-import type { Board } from './model/board';
-import { createBoard } from './model/board-state';
-import { sampleLabels, sampleLanes } from './model/sample-board';
-import { BOARD_STORAGE_KEY } from './model/storage';
+import { sampleLanes } from './model/sample-board';
 import {
-  ACTIVE_BOARD_STORAGE_KEY,
-  BOARDS_STORAGE_KEY,
-} from './model/workspace';
-import { StorageHint } from './storage-hint';
-import {
-  createFakeBoardsApi,
-  type FakeBoardsApi,
-  storedDocument,
-} from './store/boards-api-test-kit';
-import { UNREADABLE_BOARD } from './store/http-board-store';
+  type BoardSeed,
+  createFakeBoardService,
+  type FakeBoardService,
+} from './store/board-service-test-kit';
 
-/** Espera padrão entre a mudança do quadro e o envio. */
-const WRITE_DELAY = 400;
-
-function titled(title: string): Board {
-  return createBoard({ lanes: [{ id: 'lane-1', title, cards: [] }] });
+interface SessionParams {
+  readonly permissions?: readonly string[];
+  /** Sem ele, a sessão não tem workspace ativo. */
+  readonly workspaceId?: string | null;
 }
 
-interface ServerBoard {
-  readonly id: string;
-  readonly name: string;
-  readonly title: string;
-  readonly revision?: number;
+function sessionWith(params: SessionParams = {}): Session {
+  const permissions = params.permissions ?? ['boards:read', 'boards:create'];
+  const workspaceId =
+    params.workspaceId === undefined ? 'w-1' : params.workspaceId;
+  const workspace = workspaceId
+    ? { id: workspaceId, name: 'Operações', permissions }
+    : undefined;
+  return {
+    status: 'ready',
+    user: { displayName: 'Ana' },
+    permissions: new Set(permissions),
+    workspaces: workspace ? [workspace] : [],
+    activeWorkspace: workspace,
+    reload: () => undefined,
+  };
 }
 
-function putOnServer(api: FakeBoardsApi, board: ServerBoard): void {
-  const { id, name, title, revision = 1 } = board;
-  api.documents.set(
-    id,
-    storedDocument({ id, name, revision, board: titled(title) }),
-  );
+interface TreeParams {
+  readonly service: FakeBoardService;
+  readonly session?: Session;
+  /** Sem ela, as pessoas do `access` do painel. */
+  readonly withPeople?: boolean;
+  /** A pessoa está na tela do quadro; fora dela, a tela continua viva em segundo plano. */
+  readonly visible?: boolean;
 }
 
-/** Servidor simulado com o quadro principal, de coluna "No servidor". */
-function serverWithMainBoard(): FakeBoardsApi {
-  const api = createFakeBoardsApi();
-  putOnServer(api, { id: 'board-1', name: 'Principal', title: 'No servidor' });
-  return api;
-}
-
-function renderWorkspace(api: FakeBoardsApi) {
+function workspaceTree(params: TreeParams): ReactElement {
+  const { service, session = sessionWith(), withPeople = true } = params;
   const panelApi: PanelApi = {
-    boards: api,
-    board: {} as never,
-    cards: {} as never,
+    boards: {} as never,
+    board: service.board,
+    cards: service.cards,
     processDefinitions: {} as PanelApi['processDefinitions'],
   };
-  return render(
-    <PanelApiProvider value={panelApi}>
-      <StorageHint />
-      <BoardWorkspace sampleLanes={sampleLanes} sampleLabels={sampleLabels} />
-    </PanelApiProvider>,
+  return (
+    <SessionProvider value={session}>
+      <PanelApiProvider value={panelApi}>
+        <Activity mode={params.visible === false ? 'hidden' : 'visible'}>
+          <BoardWorkspace
+            sampleLanes={sampleLanes}
+            people={withPeople ? service.people : undefined}
+          />
+        </Activity>
+      </PanelApiProvider>
+    </SessionProvider>
   );
 }
 
-/** Avança o relógio simulado e deixa o React aplicar o que as chamadas à API mudaram. */
-async function advance(ms: number): Promise<void> {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
+function renderWorkspace(
+  service: FakeBoardService,
+  session: Session = sessionWith(),
+) {
+  return render(workspaceTree({ service, session }));
 }
 
-async function openWorkspace(api: FakeBoardsApi) {
-  const view = renderWorkspace(api);
-  await advance(0);
-  return view;
+/** Deixa o React aplicar o que as respostas do serviço simulado mudaram. */
+async function settle(): Promise<void> {
+  for (let round = 0; round < 5; round += 1) {
+    await act(() => Promise.resolve());
+  }
 }
 
-function addLane(title: string) {
-  fireEvent.click(screen.getByRole('button', { name: 'Adicionar coluna' }));
-  const input = screen.getByRole('textbox', { name: 'Nome da nova coluna' });
-  fireEvent.change(input, { target: { value: title } });
-  fireEvent.submit(input);
+const SALES: BoardSeed = {
+  id: 'b-1',
+  name: 'Vendas',
+  columns: [
+    {
+      id: 'c-1',
+      name: 'A fazer',
+      cards: [
+        { id: 'x', title: 'Contrato' },
+        { id: 'y', title: 'Proposta' },
+      ],
+    },
+    {
+      id: 'c-2',
+      name: 'Em andamento',
+      wip: { limit: 1, strict: true },
+      cards: [{ id: 'z', title: 'Reunião' }],
+    },
+  ],
+};
+
+function serviceWith(...boards: readonly BoardSeed[]): FakeBoardService {
+  const service = createFakeBoardService();
+  for (const board of boards) {
+    service.seed(board);
+  }
+  return service;
 }
 
-function serverLaneTitles(api: FakeBoardsApi): readonly string[] {
-  const board = api.documents.get('board-1')?.board as Board | undefined;
-  return board?.lanes.map((lane) => lane.title) ?? [];
+function lane(name: string): HTMLElement {
+  return screen.getByRole('region', { name });
 }
 
-function comeBackToTab() {
-  act(() => {
-    window.dispatchEvent(new Event('blur'));
-    window.dispatchEvent(new Event('focus'));
-  });
+function cardTitles(laneName: string): string[] {
+  return within(lane(laneName))
+    .queryAllByRole('heading', { level: 3 })
+    .map((heading) => heading.textContent ?? '');
+}
+
+function openCard(title: string): HTMLElement {
+  fireEvent.click(screen.getByRole('button', { name: title }));
+  return screen.getByRole('dialog', { name: 'Detalhes do card' });
 }
 
 describe('BoardWorkspace com a API ligada', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    window.history.replaceState(null, '', '/quadro');
-    vi.useFakeTimers();
-  });
+  afterEach(() => localStorage.clear());
 
-  afterEach(() => {
-    vi.useRealTimers();
-    localStorage.clear();
-  });
-
-  it('mostra a espera e depois os quadros e o quadro aberto que vêm do servidor', async () => {
-    const api = serverWithMainBoard();
-    putOnServer(api, { id: 'board-2', name: 'Vendas', title: 'Propostas' });
-
-    renderWorkspace(api);
+  it('mostra a espera e depois os quadros e os cards que vêm do serviço', async () => {
+    renderWorkspace(serviceWith(SALES));
     expect(screen.getByText('Carregando os quadros…')).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Quadro' })).toBeNull();
-    await advance(0);
 
-    expect(screen.getByRole('option', { name: 'Principal' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Vendas' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'No servidor' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'A fazer' })).toBeNull();
-    expect(screen.getByText('Em teste: pode mudar.')).toBeTruthy();
-  });
-
-  it('guarda no navegador só o quadro aberto por último, não a lista nem o conteúdo', async () => {
-    const api = serverWithMainBoard();
-
-    await openWorkspace(api);
-    addLane('Revisão');
-    await advance(WRITE_DELAY);
-
-    expect(localStorage.getItem(ACTIVE_BOARD_STORAGE_KEY)).toBe('board-1');
-    expect(localStorage.getItem(BOARDS_STORAGE_KEY)).toBeNull();
-    expect(localStorage.getItem(BOARD_STORAGE_KEY)).toBeNull();
-  });
-
-  it('abre o quadro pedido no endereço, com a espera dele', async () => {
-    const api = serverWithMainBoard();
-    putOnServer(api, { id: 'board-2', name: 'Vendas', title: 'Propostas' });
-    window.history.replaceState(null, '', '/quadro?quadro=board-2');
-
-    renderWorkspace(api);
-    const releaseBoard = api.holdNext();
-    await advance(0);
-    expect(screen.getByText('Carregando o quadro…')).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Quadro' })).toBeTruthy();
-    releaseBoard();
-    await advance(0);
-
-    expect(screen.getByRole('region', { name: 'Propostas' })).toBeTruthy();
-  });
-
-  it('mostra o erro da leitura da lista e lê de novo com "Tentar de novo"', async () => {
-    const api = serverWithMainBoard();
-    api.failNext('network');
-
-    await openWorkspace(api);
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain(
-      'Não foi possível carregar os quadros.',
-    );
-    expect(alert.textContent).toContain(API_ERROR_MESSAGES.network);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    await advance(0);
-
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('region', { name: 'No servidor' })).toBeTruthy();
-  });
-
-  it('mostra o erro da leitura do quadro e lê de novo com "Tentar de novo"', async () => {
-    const api = serverWithMainBoard();
-    const document = api.documents.get('board-1');
-    api.documents.set('board-1', { ...document, board: 'estragado' } as never);
-
-    await openWorkspace(api);
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('Não foi possível carregar o quadro.');
-    expect(alert.textContent).toContain(UNREADABLE_BOARD);
-    expect(screen.getByRole('combobox', { name: 'Quadro' })).toBeTruthy();
-
-    putOnServer(api, { id: 'board-1', name: 'Principal', title: 'Consertado' });
-    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    await advance(0);
-
-    expect(screen.getByRole('region', { name: 'Consertado' })).toBeTruthy();
-  });
-
-  it('mostra a mudança na hora e a grava no servidor depois da espera', async () => {
-    const api = serverWithMainBoard();
-    await openWorkspace(api);
-
-    addLane('Revisão');
-    expect(screen.getByRole('region', { name: 'Revisão' })).toBeTruthy();
-    expect(serverLaneTitles(api)).toEqual(['No servidor']);
-    await advance(WRITE_DELAY);
-
-    expect(serverLaneTitles(api)).toEqual(['No servidor', 'Revisão']);
-    expect(api.documents.get('board-1')?.revision).toBe(2);
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('avisa a falha da gravação, mantém a mudança na tela e grava com "Tentar de novo"', async () => {
-    const api = serverWithMainBoard();
-    await openWorkspace(api);
-    api.failNext('server');
-
-    addLane('Revisão');
-    await advance(WRITE_DELAY);
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain(
-      'As últimas mudanças ainda não foram gravadas no servidor',
-    );
-    expect(alert.textContent).toContain(API_ERROR_MESSAGES.server);
-    expect(screen.getByRole('region', { name: 'Revisão' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    await advance(0);
-
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(serverLaneTitles(api)).toEqual(['No servidor', 'Revisão']);
-  });
-
-  it('no conflito, "Recarregar do servidor" troca a tela pela versão de lá', async () => {
-    const api = serverWithMainBoard();
-    await openWorkspace(api);
-    putOnServer(api, {
-      id: 'board-1',
-      name: 'Principal',
-      title: 'De outra pessoa',
-      revision: 2,
-    });
-
-    addLane('Minha');
-    await advance(WRITE_DELAY);
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Este quadro foi alterado em outro lugar depois que você o abriu',
-    );
-    expect(screen.getByRole('region', { name: 'Minha' })).toBeTruthy();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Recarregar do servidor' }),
-    );
-    await advance(0);
-
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(
-      screen.getByRole('region', { name: 'De outra pessoa' }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Minha' })).toBeNull();
-    expect(screen.getByRole('button', { name: /^Desfazer/ })).toHaveProperty(
-      'disabled',
-      true,
-    );
-  });
-
-  it('no conflito, "Manter a minha versão" grava a tela por cima do servidor', async () => {
-    const api = serverWithMainBoard();
-    await openWorkspace(api);
-    putOnServer(api, {
-      id: 'board-1',
-      name: 'Principal',
-      title: 'De outra pessoa',
-      revision: 2,
-    });
-    addLane('Minha');
-    await advance(WRITE_DELAY);
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Manter a minha versão' }),
-    );
-    await advance(0);
-
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(serverLaneTitles(api)).toEqual(['No servidor', 'Minha']);
-    expect(api.documents.get('board-1')?.revision).toBe(3);
-  });
-
-  it('relê o quadro e a lista quando a pessoa volta para a aba', async () => {
-    const api = serverWithMainBoard();
-    await openWorkspace(api);
-    putOnServer(api, {
-      id: 'board-1',
-      name: 'Principal',
-      title: 'De outra pessoa',
-      revision: 2,
-    });
-    putOnServer(api, { id: 'board-5', name: 'Novo de lá', title: 'Outra' });
-
-    comeBackToTab();
-    await advance(0);
+    await settle();
 
     expect(
-      screen.getByRole('region', { name: 'De outra pessoa' }),
+      screen.getByRole('option', { name: 'Vendas', selected: true }),
     ).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Novo de lá' })).toBeTruthy();
+    expect(cardTitles('A fazer')).toEqual(['Contrato', 'Proposta']);
+    expect(lane('Em andamento').querySelector('.badge')?.textContent).toBe(
+      '1 de 1 card, coluna cheia',
+    );
   });
 
-  it('não relê na volta para a aba enquanto há mudança por gravar', async () => {
-    const api = serverWithMainBoard();
-    await openWorkspace(api);
-    addLane('Minha');
-    api.calls.length = 0;
+  it('pede para escolher um espaço quando a sessão não tem workspace ativo', () => {
+    renderWorkspace(serviceWith(SALES), sessionWith({ workspaceId: null }));
 
-    comeBackToTab();
-    await advance(0);
-
-    expect(api.calls).toEqual([]);
-    expect(screen.getByRole('region', { name: 'Minha' })).toBeTruthy();
+    expect(
+      screen.getByText('Escolha um espaço de trabalho para ver os quadros.'),
+    ).toBeTruthy();
   });
 
-  it('avisa quando o servidor não exclui o quadro, que volta para a lista', async () => {
-    const api = serverWithMainBoard();
-    putOnServer(api, { id: 'board-2', name: 'Vendas', title: 'Propostas' });
-    await openWorkspace(api);
-    api.failNext('server');
+  it('mostra o erro da leitura da lista com o texto do code e lê de novo', async () => {
+    const service = serviceWith(SALES);
+    service.failNext('listBoards', {
+      kind: 'server',
+      status: 502,
+      code: 'board_unavailable',
+    });
+    renderWorkspace(service);
+    await settle();
+
+    expect(
+      screen.getByText('Não foi possível carregar os quadros.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(BOARD_ERROR_MESSAGES.board_unavailable),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await settle();
+
+    expect(cardTitles('A fazer')).toEqual(['Contrato', 'Proposta']);
+  });
+
+  it('mostra o erro da leitura do quadro e lê de novo; na volta para a aba, relê o quadro', async () => {
+    const service = serviceWith(SALES);
+    service.failNext('viewBoard', {
+      kind: 'server',
+      status: 502,
+      code: 'board_unavailable',
+    });
+    renderWorkspace(service);
+    await settle();
+    expect(
+      screen.getByText('Não foi possível carregar o quadro.'),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await settle();
+    expect(cardTitles('A fazer')).toEqual(['Contrato', 'Proposta']);
+
+    service.editElsewhere('x', 'Contrato revisto');
+    await act(async () => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    await settle();
+
+    expect(cardTitles('A fazer')).toEqual(['Contrato revisto', 'Proposta']);
+  });
+
+  it('no espaço sem quadros, oferece criar e abre o quadro criado', async () => {
+    renderWorkspace(serviceWith());
+    await settle();
+    expect(screen.getByText('Nenhum quadro neste espaço.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar quadro' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Novo quadro' });
+    fireEvent.change(within(dialog).getByLabelText('Nome do quadro'), {
+      target: { value: 'Compras' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Criar' }));
+    await settle();
+
+    expect(
+      screen.getByRole('option', { name: 'Compras', selected: true }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Nenhum quadro neste espaço.')).toBeNull();
+  });
+
+  it('no espaço sem quadros, não oferece criar a quem não tem boards:create', async () => {
+    renderWorkspace(
+      serviceWith(),
+      sessionWith({ permissions: ['boards:read'] }),
+    );
+    await settle();
+
+    expect(screen.getByText('Nenhum quadro neste espaço.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Criar quadro' })).toBeNull();
+  });
+
+  it('lê os cards da coluna aos poucos, com "Carregar mais"', async () => {
+    const service = serviceWith(SALES);
+    service.pageSize = 1;
+    renderWorkspace(service);
+    await settle();
+    expect(cardTitles('A fazer')).toEqual(['Contrato']);
+    expect(lane('A fazer').querySelector('.badge')?.textContent).toBe(
+      '2 cards',
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Carregar mais cards de A fazer' }),
+    );
+    await settle();
+
+    expect(cardTitles('A fazer')).toEqual(['Contrato', 'Proposta']);
+    expect(
+      screen.queryByRole('button', { name: 'Carregar mais cards de A fazer' }),
+    ).toBeNull();
+  });
+
+  it('mostra a falha da leitura da coluna e lê de novo pela coluna', async () => {
+    const service = serviceWith(SALES);
+    service.failNext('listCards', {
+      kind: 'server',
+      status: 502,
+      code: 'board_unavailable',
+    });
+    renderWorkspace(service);
+    await settle();
+
+    const failedLane = screen
+      .getAllByRole('alert')
+      .find((alert) =>
+        alert.textContent?.includes(BOARD_ERROR_MESSAGES.board_unavailable),
+      );
+    expect(failedLane).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Tentar de novo os cards de/ }),
+    );
+    await settle();
+
+    expect(cardTitles('A fazer')).toEqual(['Contrato', 'Proposta']);
+    expect(cardTitles('Em andamento')).toEqual(['Reunião']);
+  });
+
+  it('avisa a recusa do limite rígido com a ocupação lida de novo, e o card continua onde estava', async () => {
+    const service = serviceWith({
+      ...SALES,
+      columns: [
+        SALES.columns?.[0] ?? { id: 'c-1', name: 'A fazer' },
+        {
+          id: 'c-2',
+          name: 'Em andamento',
+          wip: { limit: 2, strict: true },
+          cards: [{ id: 'z', title: 'Reunião' }],
+        },
+      ],
+    });
+    renderWorkspace(service);
+    await settle();
+    await service.cards.createCard({
+      workspaceId: 'w-1',
+      boardId: 'b-1',
+      columnId: 'c-2',
+      title: 'De outra pessoa',
+      idempotencyKey: 'outra-pessoa',
+    });
+    const panel = openCard('Contrato');
+
+    fireEvent.change(within(panel).getByLabelText('Coluna'), {
+      target: { value: 'c-2' },
+    });
+    await settle();
+
+    expect(
+      screen.getByText(
+        'Em andamento está com 2 de 2 cartões. Seu cartão continua em A fazer.',
+      ),
+    ).toBeTruthy();
+    expect(cardTitles('A fazer')).toEqual(['Contrato', 'Proposta']);
+  });
+
+  it('cria o card pelo serviço e o mostra na coluna', async () => {
+    const service = serviceWith(SALES);
+    renderWorkspace(service);
+    await settle();
+
+    fireEvent.click(
+      within(lane('A fazer')).getByRole('button', { name: 'Adicionar card' }),
+    );
+    const input = screen.getByRole('textbox', {
+      name: 'Título do novo card em A fazer',
+    });
+    fireEvent.change(input, { target: { value: 'Orçamento' } });
+    fireEvent.submit(input);
+    await settle();
+
+    expect(cardTitles('A fazer')).toEqual([
+      'Contrato',
+      'Proposta',
+      'Orçamento',
+    ]);
+    expect(service.calls.map((call) => call.method)).toContain('createCard');
+  });
+
+  it('na edição com a revisão velha, mostra o card relido e avisa', async () => {
+    const service = serviceWith(SALES);
+    renderWorkspace(service);
+    await settle();
+    const panel = openCard('Contrato');
+    service.editElsewhere('x', 'Contrato revisto');
+
+    fireEvent.change(within(panel).getByLabelText('Título'), {
+      target: { value: 'Contrato novo' },
+    });
+    await settle();
+
+    expect(
+      screen.getByText(BOARD_ERROR_MESSAGES.precondition_failed),
+    ).toBeTruthy();
+    expect(cardTitles('A fazer')).toEqual(['Contrato revisto', 'Proposta']);
+  });
+
+  it('avisa a falha passageira do comando e reenvia com "Tentar de novo"', async () => {
+    const service = serviceWith(SALES);
+    renderWorkspace(service);
+    await settle();
+    service.failNext('createCard', {
+      kind: 'server',
+      status: 502,
+      code: 'board_unavailable',
+    });
+
+    fireEvent.click(
+      within(lane('A fazer')).getByRole('button', { name: 'Adicionar card' }),
+    );
+    const input = screen.getByRole('textbox', {
+      name: 'Título do novo card em A fazer',
+    });
+    fireEvent.change(input, { target: { value: 'Orçamento' } });
+    fireEvent.submit(input);
+    await settle();
+    expect(
+      screen.getByText(/As últimas mudanças ainda não foram gravadas/),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await settle();
+
+    expect(cardTitles('A fazer')).toEqual([
+      'Contrato',
+      'Proposta',
+      'Orçamento',
+    ]);
+    expect(
+      screen.queryByText(/As últimas mudanças ainda não foram gravadas/),
+    ).toBeNull();
+  });
+
+  it('ao voltar por um link que pede outro quadro, abre o quadro pedido', async () => {
+    const service = serviceWith(SALES, { id: 'b-2', name: 'Compras' });
+    window.history.replaceState(null, '', '/quadro');
+    const { rerender } = render(workspaceTree({ service }));
+    await settle();
+
+    act(() => rerender(workspaceTree({ service, visible: false })));
+    window.history.replaceState(null, '', '/quadro?quadro=b-2');
+    act(() => rerender(workspaceTree({ service })));
+    await settle();
+
+    expect(
+      screen.getByRole('option', { name: 'Compras', selected: true }),
+    ).toBeTruthy();
+  });
+
+  it('volta o quadro à lista, com o aviso, quando o serviço não o exclui', async () => {
+    const service = serviceWith(SALES, { id: 'b-2', name: 'Zeladoria' });
+    renderWorkspace(service);
+    await settle();
+    service.failNext('removeBoard', {
+      kind: 'server',
+      status: 403,
+      code: 'forbidden',
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Excluir quadro' }));
-    await advance(500);
-    const dialog = screen.getByRole('dialog', {
-      name: 'Excluir o quadro Principal',
+    const dialog = await screen.findByRole('dialog', {
+      name: /^Excluir o quadro/,
     });
+    const removed = dialog.querySelector('.modal-title')?.textContent ?? '';
+    const name = removed.replace('Excluir o quadro ', '');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
-    await advance(500);
-
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain(
-      `Não foi possível excluir o quadro Principal. ${API_ERROR_MESSAGES.server}`,
-    );
-    expect(screen.getByRole('option', { name: 'Principal' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Propostas' })).toBeTruthy();
-
-    fireEvent.click(within(alert).getByRole('button', { name: 'Close' }));
-    await advance(500);
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('cria o quadro padrão, com o exemplo, quando o servidor não tem nenhum', async () => {
-    const api = createFakeBoardsApi();
-
-    await openWorkspace(api);
-    await advance(WRITE_DELAY);
+    await settle();
 
     expect(
-      screen.getByRole('option', { name: 'Quadro principal' }),
+      screen.getByText(
+        `Não foi possível excluir o quadro ${name}. ${BOARD_ERROR_MESSAGES.forbidden}`,
+      ),
     ).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Em andamento' })).toBeTruthy();
-    expect(api.documents.get('board-1')).toMatchObject({
-      name: 'Quadro principal',
-      revision: 1,
+    expect(screen.getByRole('option', { name })).toBeTruthy();
+  });
+
+  it('renomeia o quadro pela janela "Configurar quadro"', async () => {
+    const service = serviceWith(SALES);
+    renderWorkspace(service);
+    await settle();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Configurar quadro' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Configurar quadro',
     });
-    expect(serverLaneTitles(api)).toEqual([
-      'A fazer',
-      'Em andamento',
-      'Aguardando',
-      'Concluído',
-    ]);
+    fireEvent.change(within(dialog).getByLabelText('Nome do quadro'), {
+      target: { value: 'Vendas 2026' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await settle();
+
+    expect(
+      screen.getByRole('option', { name: 'Vendas 2026', selected: true }),
+    ).toBeTruthy();
+    expect(service.calls.map((call) => call.method)).toContain('changeBoard');
+  });
+
+  it('abre o quadro sem receber as pessoas, com as do access do painel', async () => {
+    render(workspaceTree({ service: serviceWith(SALES), withPeople: false }));
+    await settle();
+
+    expect(cardTitles('A fazer')).toEqual(['Contrato', 'Proposta']);
+  });
+
+  it('ao voltar por um link que pede um quadro que não existe, fica no quadro aberto', async () => {
+    const service = serviceWith(SALES);
+    window.history.replaceState(null, '', '/quadro');
+    const { rerender } = render(workspaceTree({ service }));
+    await settle();
+
+    act(() => rerender(workspaceTree({ service, visible: false })));
+    window.history.replaceState(null, '', '/quadro?quadro=sumiu');
+    act(() => rerender(workspaceTree({ service })));
+    await settle();
+
+    expect(
+      screen.getByRole('option', { name: 'Vendas', selected: true }),
+    ).toBeTruthy();
+    expect(new URL(window.location.href).searchParams.get('quadro')).toBe(
+      'b-1',
+    );
   });
 });

@@ -20,19 +20,20 @@ function contextFor(params: { readonly changes: BoardChange[] }) {
     },
     commitLanes: vi.fn(),
     refuse: vi.fn(),
+    author: 'Ana',
   };
   return { shown, context };
 }
 
 describe('linkCommands', () => {
-  it('refaz a conversão e a cópia sobre o quadro do momento e não aplica o que ele já não aceita', () => {
+  it('refaz a conversão e a cópia sobre o quadro do momento e não aplica o que ele já não aceita', async () => {
     const changes: BoardChange[] = [];
     const { shown, context } = contextFor({ changes });
     const commands = linkCommands(context);
-    expect(
+    await expect(
       commands.convertChecklistItem({ cardId: 'a', itemId: 'item-1' }),
-    ).toBe('card-1');
-    expect(commands.duplicateCardTree('a')).toBe('card-1');
+    ).resolves.toBe('card-1');
+    await expect(commands.duplicateCardTree('a')).resolves.toBe('card-1');
 
     const current = processBoard();
     expect(changes[0]?.update(current)).toBe(current);

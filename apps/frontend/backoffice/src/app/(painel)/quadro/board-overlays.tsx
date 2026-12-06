@@ -14,7 +14,7 @@ export interface BoardOverlaysProps {
   readonly screen: BoardScreen;
   /** Com ela, o quadro tem a janela "Configurar quadro". */
   readonly settings: BoardSettings | undefined;
-  /** Nome de quem comenta nos cards. */
+  /** Nome de quem age nos cards: comenta no quadro do navegador e age nos processos. */
   readonly author: string;
 }
 
@@ -57,7 +57,6 @@ export function BoardOverlays({
         commands={panelCommands}
         actions={{
           onOpenCard: panel.open,
-          onRequestRemove: dialogs.requestCardRemoval,
           onArchive: panel.archive,
           onDuplicate: panel.duplicate,
           onCopyLink: screen.isClient && canCopyLinks() ? copyLink : undefined,

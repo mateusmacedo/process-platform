@@ -27,7 +27,7 @@ describe('ProcessStepActions com valor inicial', () => {
     if (active === undefined) {
       throw new Error('O roteiro de teste não parou em nenhuma etapa.');
     }
-    const advance = vi.fn(() => undefined);
+    const advance = vi.fn(() => Promise.resolve(undefined));
     render(
       <ProcessStepActions
         active={active}

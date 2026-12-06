@@ -20,7 +20,7 @@ export function AssigneeField({
   const id = useId();
   const help =
     people.length === 0
-      ? 'Cadastre as pessoas do quadro em "Configurar quadro".'
+      ? 'Nenhuma pessoa pode ser responsável neste quadro.'
       : undefined;
 
   return (

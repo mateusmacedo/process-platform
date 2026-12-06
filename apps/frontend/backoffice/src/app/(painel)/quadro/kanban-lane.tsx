@@ -8,7 +8,8 @@ import {
   KanbanLaneHeader,
   type LaneHeaderActions,
 } from './kanban-lane-header';
-import type { BoardLane } from './model/board';
+import { LanePageState } from './lane-page-state';
+import { type BoardLane, laneCardCount } from './model/board';
 import { isFull, isOverLimit } from './model/lanes';
 
 /** Estado visual da coluna durante o arraste e o movimento pelo teclado. */
@@ -39,7 +40,7 @@ export interface KanbanLaneProps {
   readonly moveState: LaneMoveState;
   readonly canRemove: boolean;
   readonly canHide: boolean;
-  /** A coluna usa limite de cards. */
+  /** A coluna oferece limite de cards: toda coluna, menos a de conclusão. */
   readonly canLimit: boolean;
   readonly instructionsId: string;
   readonly headerActions: LaneHeaderActions;
@@ -47,6 +48,8 @@ export interface KanbanLaneProps {
   readonly onDragLeave: (event: DragEvent<HTMLElement>, laneId: string) => void;
   readonly onDrop: (event: DragEvent<HTMLElement>, lane: BoardLane) => void;
   readonly onAddCard: (card: NewCard) => void;
+  /** Só no quadro do serviço: lê a página seguinte dos cards da coluna, ou de novo a primeira, depois da falha. */
+  readonly onLoadMore?: (laneId: string) => void;
   /** Os cards da coluna, já na ordem da tela. */
   readonly children: ReactNode;
 }
@@ -99,6 +102,7 @@ export function KanbanLane({
   onDragLeave,
   onDrop,
   onAddCard,
+  onLoadMore,
   children,
 }: Readonly<KanbanLaneProps>) {
   const titleId = useId();
@@ -145,6 +149,7 @@ export function KanbanLane({
           instructionsId={instructionsId}
           headerActions={headerActions}
           onAddCard={onAddCard}
+          onLoadMore={onLoadMore}
         >
           {children}
         </LaneContent>
@@ -173,9 +178,11 @@ function LaneContent({
   instructionsId,
   headerActions,
   onAddCard,
+  onLoadMore,
   children,
 }: Readonly<LaneContentProps>) {
   const count = lane.cards.length;
+  const emptyLane = count === 0 && lane.page?.kind !== 'loading';
   return (
     <>
       <KanbanLaneHeader
@@ -191,13 +198,19 @@ function LaneContent({
       <div
         className={`card-body kanban-lane__body p-2${moveState.cardDropAtEnd ? ' kanban-lane__body--drop-end' : ''}`}
       >
-        {count > 0 ? (
-          <ul className="list-unstyled mb-0">{children}</ul>
-        ) : (
+        {count > 0 ? <ul className="list-unstyled mb-0">{children}</ul> : null}
+        {emptyLane && lane.page?.kind !== 'failed' ? (
           <p className="small text-body-secondary text-center mb-0 py-3">
             Nenhum card nesta coluna.
           </p>
-        )}
+        ) : null}
+        {lane.page && onLoadMore ? (
+          <LanePageState
+            page={lane.page}
+            laneTitle={lane.title}
+            onLoadMore={() => onLoadMore(lane.id)}
+          />
+        ) : null}
       </div>
       <div className="card-footer border-0 bg-transparent p-2 pt-0">
         {lane.locked ? (
@@ -207,7 +220,7 @@ function LaneContent({
         ) : null}
         {!lane.locked && isFull(lane) ? (
           <p className="small text-body-secondary text-center mb-0">
-            {`Coluna cheia: ${lane.cards.length} de ${lane.wipLimit} cards. Tire um card daqui para trazer ou criar outro.`}
+            {`Coluna cheia: ${laneCardCount(lane)} de ${lane.wipLimit} cards. Tire um card daqui para trazer ou criar outro.`}
           </p>
         ) : null}
         {lane.locked || isFull(lane) ? null : (

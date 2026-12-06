@@ -11,7 +11,7 @@ import type { BoardProcess } from '../model/board';
 import { published } from '../process-test-kit';
 import { ProcessStart } from './process-start';
 
-type Start = (process: BoardProcess) => string | undefined;
+type Start = (process: BoardProcess) => Promise<string | undefined>;
 
 /** Catálogo com os processos "Atendimento" e "Compra", este com duas versões publicadas. */
 function catalogStore(): ScriptedCatalogStore {
@@ -29,7 +29,9 @@ interface RenderStartParams {
 }
 
 function renderStart(params: RenderStartParams) {
-  const start = vi.fn<Start>(params.start ?? (() => undefined));
+  const start = vi.fn<Start>(
+    params.start ?? (() => Promise.resolve(undefined)),
+  );
   render(
     <ProcessStart
       actions={{ start }}
@@ -75,6 +77,7 @@ describe('ProcessStart', () => {
     await openPicker();
 
     fireEvent.click(opener());
+    await act(() => Promise.resolve());
 
     expect(opener().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('combobox', { name: 'Processo' })).toBeNull();
@@ -86,6 +89,7 @@ describe('ProcessStart', () => {
     renderStart({ store });
 
     fireEvent.click(opener());
+    await act(() => Promise.resolve());
     await settled();
 
     expect(screen.getByRole('status').textContent).toBe(
@@ -109,6 +113,7 @@ describe('ProcessStart', () => {
     expect(screen.queryByRole('combobox', { name: 'Processo' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await act(() => Promise.resolve());
     await settled();
 
     expect(store.loads).toBe(2);
@@ -127,6 +132,7 @@ describe('ProcessStart', () => {
     retry.focus();
 
     fireEvent.click(retry);
+    await act(() => Promise.resolve());
 
     expect(document.activeElement).toBe(opener());
     await settled();
@@ -137,6 +143,7 @@ describe('ProcessStart', () => {
     await openPicker();
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar processo' }));
+    await act(() => Promise.resolve());
 
     expect(start).toHaveBeenCalledWith({
       definitionId: 'p1',
@@ -157,7 +164,9 @@ describe('ProcessStart', () => {
     ).toEqual(['Atendimento (versão 1)', 'Compra (versão 2)']);
 
     fireEvent.change(select, { target: { value: 'p2' } });
+    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar processo' }));
+    await act(() => Promise.resolve());
 
     expect(start).toHaveBeenCalledWith(
       expect.objectContaining({ definitionId: 'p2', version: 2 }),
@@ -167,11 +176,13 @@ describe('ProcessStart', () => {
   it('mostra junto do botão o motivo quando o quadro recusa iniciar o processo', async () => {
     renderStart({
       store: catalogStore(),
-      start: () => 'Este card já segue um processo em andamento.',
+      start: () =>
+        Promise.resolve('Este card já segue um processo em andamento.'),
     });
     await openPicker();
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar processo' }));
+    await act(() => Promise.resolve());
 
     expect(screen.getByRole('alert').textContent).toBe(
       'Este card já segue um processo em andamento.',

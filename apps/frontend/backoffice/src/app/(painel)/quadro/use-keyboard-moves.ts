@@ -15,9 +15,6 @@ import {
   useKeyboardMove,
 } from './use-keyboard-move';
 
-/** Passos do teclado entram no mesmo passo do desfazer até o item ser solto. */
-const KEYBOARD_MOVE = 'keyboard';
-
 /** Passo do card pelo teclado; o passo que mexe numa coluna bloqueada, ou entra numa coluna cheia, não acontece. */
 function stepCardById(move: MoveStep<StepDirection>): readonly BoardLane[] {
   const next = stepCard({
@@ -77,25 +74,20 @@ function lanesReceiving(params: LanesReceivingParams): readonly string[] {
 }
 
 /** Alça clicada: o movimento a que ela pertence (de card ou de coluna) e o item dela. */
-interface HandleClick {
-  readonly move: KeyboardMove;
-  readonly id: string;
-}
-
 export interface UseKeyboardMovesParams {
   /** Todas as colunas do quadro, inclusive as ocultas. */
   readonly lanes: readonly BoardLane[];
   /** As colunas que estão na tela. */
   readonly shown: readonly BoardLane[];
   readonly collapsedLanes: CollapsedLanes;
-  readonly commands: Pick<BoardCommands, 'setLanes' | 'seal'>;
+  readonly commands: Pick<BoardCommands, 'setLanes'>;
   readonly announce: Announce;
 }
 
 export interface KeyboardMoves {
   readonly card: KeyboardMove;
   readonly lane: KeyboardMove;
-  /** Solta o card e a coluna pegos, quando o arraste ou o desfazer assume. */
+  /** Solta o card e a coluna pegos, quando o arraste assume. */
   readonly release: () => void;
   readonly onCardHandleClick: (cardId: string) => void;
   readonly onLaneHandleClick: (laneId: string) => void;
@@ -110,7 +102,6 @@ export function useKeyboardMoves(
   function saveStep(next: readonly BoardLane[]): boolean {
     return commands.setLanes({
       lanes: mergeVisible({ all: lanes, visible: next }),
-      key: KEYBOARD_MOVE,
     });
   }
 
@@ -142,14 +133,6 @@ export function useKeyboardMoves(
     announcementFor: laneMoveAnnouncement,
   });
 
-  function clickHandle(click: HandleClick) {
-    // NOTE: pegar um item abre um passo novo no desfazer; os passos das setas entram nele até soltar.
-    if (click.move.grabbedId !== click.id) {
-      commands.seal();
-    }
-    click.move.onHandleClick(click.id);
-  }
-
   return {
     card,
     lane,
@@ -157,7 +140,7 @@ export function useKeyboardMoves(
       card.release();
       lane.release();
     },
-    onCardHandleClick: (cardId) => clickHandle({ move: card, id: cardId }),
-    onLaneHandleClick: (laneId) => clickHandle({ move: lane, id: laneId }),
+    onCardHandleClick: card.onHandleClick,
+    onLaneHandleClick: lane.onHandleClick,
   };
 }
