@@ -243,6 +243,12 @@ functions:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/due/reopen
           method: post
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/assignee
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/assignee
+          method: delete
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/checklist
           method: post
       - httpApi:

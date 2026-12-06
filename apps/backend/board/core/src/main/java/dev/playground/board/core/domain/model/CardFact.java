@@ -143,6 +143,33 @@ public sealed interface CardFact extends DomainFact {
   }
 
   /**
+   * A pessoa, pelo ID interno, passou a ser a responsável pelo cartão; o nome
+   * dela no momento fica no fato, como o histórico do painel o mostra, porque
+   * ela pode mudar de nome ou sair do workspace depois. Sem nome no
+   * {@code access}, {@code name} é texto vazio.
+   */
+  record CardAssigned(Occurrence occurrence, String personId, String name)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.assigned.v1";
+    }
+  }
+
+  /** O cartão ficou sem responsável; {@code personId} é quem deixou de ser. */
+  record CardUnassigned(Occurrence occurrence, String personId)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.unassigned.v1";
+    }
+  }
+
+  /**
    * O checklist ganhou, perdeu, marcou ou desmarcou um item; como o histórico
    * do painel, o fato leva o progresso, {@code done} de {@code total}.
    */

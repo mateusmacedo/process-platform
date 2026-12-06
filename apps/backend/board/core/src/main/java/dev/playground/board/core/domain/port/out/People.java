@@ -1,0 +1,18 @@
+package dev.playground.board.core.domain.port.out;
+
+import dev.playground.board.core.domain.model.PersonId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.model.WorkspaceMember;
+import io.smallrye.mutiny.Uni;
+
+/**
+ * NOTE: responde se a pessoa participa do workspace agora, consultando o
+ * {@code access} com a identidade de quem fez o pedido, sem guardar nada entre
+ * pedidos (ADR 0033): a pessoa removida do workspace deixa de ser membro na
+ * hora. {@code member} emite {@code null} quando a pessoa não participa do
+ * workspace; a falha do {@code access} chega como falha do {@code Uni}.
+ */
+public interface People {
+
+  Uni<WorkspaceMember> member(WorkspaceId workspace, PersonId person);
+}

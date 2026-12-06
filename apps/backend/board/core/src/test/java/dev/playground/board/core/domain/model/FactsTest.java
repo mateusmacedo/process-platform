@@ -268,4 +268,19 @@ class FactsTest {
     assertEquals(List.of("card.relation-added.v1", "card.relation-removed.v1"),
         types);
   }
+
+  @Test
+  void namesTheFactsOfTheAssignee() {
+    List<DomainFact> facts = List.of(
+        new CardFact.CardAssigned(AT, "p-bruno", "Bruno Lima"),
+        new CardFact.CardUnassigned(AT, "p-bruno"));
+
+    List<String> types = new ArrayList<>();
+    for (DomainFact fact : facts) {
+      types.add(fact.type());
+      assertEquals(AT, fact.occurrence());
+    }
+
+    assertEquals(List.of("card.assigned.v1", "card.unassigned.v1"), types);
+  }
 }
