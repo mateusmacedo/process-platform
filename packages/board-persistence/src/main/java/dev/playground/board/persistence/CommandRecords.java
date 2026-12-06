@@ -3,6 +3,7 @@ package dev.playground.board.persistence;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.CardActivity;
 import dev.playground.board.core.domain.model.CardFact;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CommandContext;
@@ -21,9 +22,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -34,8 +37,9 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * NOTE: o ponto único que completa a transação de um comando (ADR 0032 e ADR
  * 0037). Depois dos itens do agregado vêm o recibo da chave de idempotência,
  * com a condição de ainda não existir, um evento de outbox por fato e, para o
- * fato de cartão, um item de histórico com o mesmo {@code eventId}. Quando a
- * condição do recibo é a que falha, outro pedido com a mesma chave gravou
+ * fato de cartão, um item de histórico com o mesmo {@code eventId}, a mesma
+ * correlação e a mesma causa. Quando a condição do recibo é a que falha,
+ * outro pedido com a mesma chave gravou
  * antes: o mesmo pedido recebe o recibo dele, e um pedido diferente,
  * {@code idempotency_key_reused}.
  */
@@ -50,6 +54,8 @@ public class CommandRecords {
   private static final String DISPUTED = "Outro pedido mudava os mesmos dados"
       + " ao mesmo tempo. Recarregue e tente de novo.";
   private static final ObjectMapper JSON = new ObjectMapper();
+  private static final TableSchema<ActivityItem> ACTIVITY_SCHEMA = TableSchema
+      .fromBean(ActivityItem.class);
 
   /**
    * O que o comando gravou: os fatos, a revisão nova do agregado e, para o
@@ -209,20 +215,13 @@ public class CommandRecords {
   private static Map<String, AttributeValue> activity(Written written,
       DomainFact fact, String eventId) {
     Occurrence occurrence = fact.occurrence();
-    String partition = BoardTable.card(written.workspace(),
-        new CardId(occurrence.aggregateId()));
-    String sort = BoardTable.ACTIVITY_PREFIX
-        + BoardTable.sortable(Instant.parse(occurrence.occurredAt())) + "#"
-        + eventId;
-    Map<String, AttributeValue> item = new HashMap<>(
-        BoardTable.keyOf(partition, sort));
-    item.put("eventId", text(eventId));
-    item.put("type", text(fact.type()));
-    item.put("actor", text(occurrence.actor()));
-    item.put("occurredAt", text(occurrence.occurredAt()));
-    item.put("correlationId", text(written.context().correlationId()));
-    item.put("body", text(body(fact)));
-    return item;
+    CommandContext context = written.context();
+    CardActivity entry = new CardActivity(eventId, fact.type(),
+        occurrence.actor(), Instant.parse(occurrence.occurredAt()),
+        context.correlationId(),
+        Optional.of(context.idempotencyKey().value()), body(fact));
+    return ACTIVITY_SCHEMA.itemToMap(ActivityItem.of(written.workspace(),
+        new CardId(occurrence.aggregateId()), entry), true);
   }
 
   /** Os campos do fato sem a ocorrência, que o envelope já leva. */

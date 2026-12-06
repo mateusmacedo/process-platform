@@ -596,6 +596,6 @@ public class DynamoCards implements Cards {
         card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.blockers(), card.relations(),
         card.children(),
-        card.attachments(), card.archival(), stored);
+        card.attachments(), card.archival(), stored, card.legacy());
   }
 }

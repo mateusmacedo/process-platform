@@ -25,6 +25,7 @@ import dev.playground.board.core.domain.model.CardFact;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.IdempotencyKey;
+import dev.playground.board.core.domain.model.LegacyFact;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.Instant;
@@ -164,8 +165,24 @@ class CommandRecordsTest {
     assertEquals("card.retitled.v1", history.get("type").s());
     assertEquals("p-ana", history.get("actor").s());
     assertEquals("req-1", history.get("correlationId").s());
+    assertEquals("key-1", history.get("causationId").s());
+    assertEquals(MockedDynamo.NOW.toString(), history.get("occurredAt").s());
     assertEquals("{\"title\":\"Comprar papel\"}", history.get("body").s());
     assertFalse(history.containsKey("expiresAt"));
+  }
+
+  @Test
+  void writesTheFactOfALegacyFieldOnlyToTheOutbox() {
+    dynamo.acceptsWrites();
+
+    await(records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE, new LegacyFact.CardLegacyStored(
+            BY.occurrence("k-1"), "legacyProcess")),
+        canceled -> canceled));
+
+    assertEquals(3, dynamo.transaction().transactItems().size());
+    assertEquals("card.legacy-stored.v1", item(2).get("type").s());
+    assertEquals("{\"field\":\"legacyProcess\"}", item(2).get("body").s());
   }
 
   @Test

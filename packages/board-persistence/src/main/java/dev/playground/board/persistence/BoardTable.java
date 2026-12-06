@@ -131,6 +131,14 @@ final class BoardTable {
     return SORTABLE.format(instant);
   }
 
+  /**
+   * NOTE: o instante vem antes do {@code eventId}, para a faixa do histórico
+   * ordenar pelo tempo e, no mesmo instante, pelo {@code eventId}.
+   */
+  static String activity(Instant occurredAt, String eventId) {
+    return ACTIVITY_PREFIX + sortable(occurredAt) + "#" + eventId;
+  }
+
   static String comment(Instant createdAt, CommentId id) {
     return COMMENT_PREFIX + sortable(createdAt) + "#" + id.value();
   }
