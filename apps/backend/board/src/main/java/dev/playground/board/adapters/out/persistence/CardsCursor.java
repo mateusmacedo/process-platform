@@ -11,13 +11,13 @@ import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
- * O cursor da lista de cartões de uma coluna: a posição do último lido no
- * índice, opaca para quem chama.
+ * O cursor da lista de cartões de uma coluna, ou do arquivo do quadro: a
+ * chave do último lido no índice, opaca para quem chama.
  *
  * WHY: a consulta retoma por quatro atributos, mas três deles saem do pedido
- * (workspace, quadro e coluna) e da ordenação no índice
- * ({@code <posição>#<id>}), que é o único texto do cursor; um cursor que não
- * se lê é entrada inválida, e não 500.
+ * (workspace, quadro e coluna, ou o arquivo) e da ordenação no índice
+ * ({@code <posição>#<id>} ou {@code <arquivadoEm>#<id>}), que é o único texto
+ * do cursor; um cursor que não se lê é entrada inválida, e não 500.
  */
 final class CardsCursor {
 
@@ -40,6 +40,16 @@ final class CardsCursor {
 
   static Map<String, AttributeValue> decode(WorkspaceId workspace,
       BoardId board, ColumnId column, String cursor) {
+    return decode(workspace, BoardTable.cardsOf(workspace, board, column),
+        cursor);
+  }
+
+  /**
+   * O cursor de outra entrada do mesmo índice, como o arquivo do quadro:
+   * {@code partition} é o {@code gsi1pk} dela, e o texto termina no id.
+   */
+  static Map<String, AttributeValue> decode(WorkspaceId workspace,
+      String partition, String cursor) {
     if (cursor == null || cursor.isBlank()) {
       return null;
     }
@@ -50,9 +60,8 @@ final class CardsCursor {
     if (!wellFormed) {
       throw invalid();
     }
-    return Map.of(GSI1PK,
-        AttributeValue.fromS(BoardTable.cardsOf(workspace, board, column)),
-        GSI1SK, AttributeValue.fromS(inColumn), PK,
+    return Map.of(GSI1PK, AttributeValue.fromS(partition), GSI1SK,
+        AttributeValue.fromS(inColumn), PK,
         AttributeValue.fromS(BoardTable.card(workspace, new CardId(id))), SK,
         AttributeValue.fromS(BoardTable.CARD));
   }

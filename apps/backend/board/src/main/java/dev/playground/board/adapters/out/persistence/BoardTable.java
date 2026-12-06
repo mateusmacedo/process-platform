@@ -59,6 +59,7 @@ final class BoardTable {
   static final String ACTIVITY_PREFIX = "ACTIVITY#";
   static final String COMMENT_PREFIX = "COMMENT#";
   static final String ATTACHMENT_PREFIX = "ATTACHMENT#";
+  static final String CHILD_PREFIX = "CHILD#";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
   private static final String CONDITION_FAILED = "ConditionalCheckFailed";
@@ -107,6 +108,23 @@ final class BoardTable {
    */
   static String cardInColumn(Position position, CardId id) {
     return position.value() + "#" + id.value();
+  }
+
+  /** O arquivo do quadro no índice {@code gsi1}, ao lado das colunas. */
+  static String archiveOf(WorkspaceId workspace, BoardId board) {
+    return board(workspace, board) + "#ARCHIVE";
+  }
+
+  /**
+   * WHY: o instante em largura fixa ordena o arquivo como texto; o id no fim
+   * desempata e deixa a chave única no índice.
+   */
+  static String archivedAt(Instant at, CardId id) {
+    return sortable(at) + "#" + id.value();
+  }
+
+  static String child(CardId id) {
+    return CHILD_PREFIX + id.value();
   }
 
   static String sortable(Instant instant) {

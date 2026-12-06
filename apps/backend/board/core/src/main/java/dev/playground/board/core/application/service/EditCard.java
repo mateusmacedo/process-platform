@@ -72,7 +72,7 @@ public final class EditCard {
         .invoke(granted -> granted.require(BoardPermission.UPDATE))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> CardLookup
-            .require(cards, command.workspace(), command.card())
+            .requireLive(cards, command.workspace(), command.card())
             .flatMap(read -> edit(read, command, context)))
         .flatMap(card -> BoardLookup
             .require(boards, command.workspace(), card.board())

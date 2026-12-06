@@ -71,7 +71,7 @@ public final class ConvertChecklistItem {
     CardTarget target = command.target();
     Authorship by = new Authorship(target.workspace(), context.actor(),
         clock.instant());
-    return CardLookup.require(cards, target.workspace(), target.card())
+    return CardLookup.requireLive(cards, target.workspace(), target.card())
         .invoke(parent -> CardPolicy.requireExpected(parent, target))
         .flatMap(parent -> BoardLookup
             .require(boards, target.workspace(), parent.board())

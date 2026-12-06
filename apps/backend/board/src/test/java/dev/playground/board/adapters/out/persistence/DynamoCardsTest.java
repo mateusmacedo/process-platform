@@ -206,8 +206,9 @@ class DynamoCardsTest {
 
     Update board = dynamo.transaction().transactItems().get(1).update();
     assertEquals("WS#w-1#BOARD#b-1", board.key().get("pk").s());
-    assertEquals("SET #nextNumber = :next ADD #cardCount :one",
+    assertEquals("SET #nextNumber = :next ADD #cardCount :count",
         board.updateExpression());
+    assertEquals("1", board.expressionAttributeValues().get(":count").n());
     assertEquals("#nextNumber = :number", board.conditionExpression());
     assertEquals("7", board.expressionAttributeValues().get(":number").n());
     assertEquals("8", board.expressionAttributeValues().get(":next").n());
@@ -787,22 +788,25 @@ class DynamoCardsTest {
     await(cards.create(child, MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(9, actions.size());
+    assertEquals(10, actions.size());
     Map<String, AttributeValue> stored = actions.get(3).put().item();
     assertEquals("WS#w-1#CARD#card-9", stored.get("pk").s());
     assertEquals("3", stored.get("revision").n());
     assertEquals("1", stored.get("children").m().get("c-todo").n());
     assertEquals("2",
         actions.get(3).put().expressionAttributeValues().get(":revision").n());
-    Map<String, AttributeValue> created = actions.get(5).put().item();
-    Map<String, AttributeValue> fromParent = actions.get(7).put().item();
+    Map<String, AttributeValue> link = actions.get(4).put().item();
+    assertEquals("WS#w-1#CARD#card-9", link.get("pk").s());
+    assertEquals("CHILD#card-1", link.get("sk").s());
+    Map<String, AttributeValue> created = actions.get(6).put().item();
+    Map<String, AttributeValue> fromParent = actions.get(8).put().item();
     assertEquals("card.created.v1", created.get("type").s());
     assertEquals("1", created.get("aggregateVersion").n());
     assertEquals("card.checklist-item-converted.v1",
         fromParent.get("type").s());
     assertEquals("3", fromParent.get("aggregateVersion").n());
     assertEquals("WS#w-1#CARD#card-9",
-        actions.get(8).put().item().get("pk").s());
+        actions.get(9).put().item().get("pk").s());
   }
 
   @Test
@@ -849,19 +853,27 @@ class DynamoCardsTest {
     Change<Card> nested = coffee().nestUnder(next, Optional.empty(), BY);
 
     Card saved = await(cards.reparent(WORKSPACE, nested,
-        List.of(previous, next), MockedDynamo.CONTEXT));
+        Optional.of(previous.id()), List.of(previous, next),
+        MockedDynamo.CONTEXT));
 
     assertEquals(SAVED.next(), saved.revision());
     assertEquals(Optional.of(next.id()), saved.parent());
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(6, actions.size());
+    assertEquals(8, actions.size());
     assertEquals("card-9", actions.get(0).put().item().get("parentId").s());
     assertEquals("WS#w-1#CARD#card-8",
         actions.get(1).put().item().get("pk").s());
     assertEquals("WS#w-1#CARD#card-9",
         actions.get(2).put().item().get("pk").s());
+    assertEquals("WS#w-1#CARD#card-8", actions.get(3).delete().key()
+        .get("pk").s());
+    assertEquals("CHILD#card-1", actions.get(3).delete().key().get("sk").s());
+    Map<String, AttributeValue> link = actions.get(4).put().item();
+    assertEquals("WS#w-1#CARD#card-9", link.get("pk").s());
+    assertEquals("CHILD#card-1", link.get("sk").s());
+    assertEquals("card-1", link.get("childId").s());
     assertEquals("card.parent-changed.v1",
-        actions.get(4).put().item().get("type").s());
+        actions.get(6).put().item().get("type").s());
   }
 
   @Test
@@ -873,7 +885,8 @@ class DynamoCardsTest {
     Change<Card> nested = coffee().nestUnder(next, Optional.empty(), BY);
 
     BoardError error = assertThrows(BoardError.class, () -> await(cards
-        .reparent(WORKSPACE, nested, List.of(next), MockedDynamo.CONTEXT)));
+        .reparent(WORKSPACE, nested, Optional.empty(), List.of(next),
+            MockedDynamo.CONTEXT)));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -888,7 +901,8 @@ class DynamoCardsTest {
 
     TransactionCanceledException kept = assertThrows(
         TransactionCanceledException.class, () -> await(cards
-            .reparent(WORKSPACE, nested, List.of(next), MockedDynamo.CONTEXT)));
+            .reparent(WORKSPACE, nested, Optional.empty(), List.of(next),
+                MockedDynamo.CONTEXT)));
 
     assertSame(busy, kept);
   }
@@ -897,7 +911,7 @@ class DynamoCardsTest {
   void answersTheCardOfTheSameRequestThatReparentedFirst() {
     Card winner = coffee();
     dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
-        MockedDynamo.NONE, MockedDynamo.CONDITION_FAILED));
+        MockedDynamo.NONE, MockedDynamo.NONE, MockedDynamo.CONDITION_FAILED));
     dynamo.reads(ReceiptItem.of(WORKSPACE, MockedDynamo.CONTEXT,
         Outcome.CHANGED,
         row(CardItem.class, CardItem.of(WORKSPACE, winner, SAVED)),
@@ -905,8 +919,8 @@ class DynamoCardsTest {
     Card next = parentOf("card-9", ChildCounts.none().entered(TODO));
     Change<Card> nested = coffee().nestUnder(next, Optional.empty(), BY);
 
-    Card saved = await(cards.reparent(WORKSPACE, nested, List.of(next),
-        MockedDynamo.CONTEXT));
+    Card saved = await(cards.reparent(WORKSPACE, nested, Optional.empty(),
+        List.of(next), MockedDynamo.CONTEXT));
 
     assertEquals(winner, saved);
   }

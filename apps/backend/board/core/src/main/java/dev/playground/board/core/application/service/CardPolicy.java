@@ -95,7 +95,7 @@ final class CardPolicy {
       NestingPlan plan) {
     Authorship by = new Authorship(target.workspace(), context.actor(),
         clock.instant());
-    return CardLookup.require(cards, target.workspace(), target.card())
+    return CardLookup.requireLive(cards, target.workspace(), target.card())
         .invoke(read -> requireExpected(read, target))
         .flatMap(read -> BoardLookup
             .require(boards, target.workspace(), read.board())
@@ -118,8 +118,8 @@ final class CardPolicy {
     }
     Uni<Card> write = nesting.parents().isEmpty()
         ? cards.save(target.workspace(), change, context)
-        : cards.reparent(target.workspace(), change, nesting.parents(),
-            context);
+        : cards.reparent(target.workspace(), change, read.parent(),
+            nesting.parents(), context);
     return WriteAttempts.stale(write).map(saved -> CardView.of(saved, board));
   }
 }

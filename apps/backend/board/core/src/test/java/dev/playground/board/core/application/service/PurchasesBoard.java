@@ -140,7 +140,7 @@ final class PurchasesBoard {
         current.fields(), current.labels(), current.due(),
         current.checklist(), current.assignee(), current.parent(),
         current.blockers(), current.children(),
-        current.attachments(),
+        current.attachments(), current.archival(),
         current.revision().next()));
   }
 

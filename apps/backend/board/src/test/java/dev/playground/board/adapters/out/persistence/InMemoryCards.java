@@ -5,6 +5,8 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMove;
+import dev.playground.board.core.domain.model.CardTreeCopy;
+import dev.playground.board.core.domain.model.CardTreeShift;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
@@ -210,7 +212,8 @@ public class InMemoryCards implements Cards {
 
   @Override
   public Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
-      List<Card> parents, CommandContext context) {
+      Optional<CardId> previous, List<Card> parents,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
       Card card = change.state();
       boolean changed = !sameRevision(workspace, card);
@@ -231,6 +234,131 @@ public class InMemoryCards implements Cards {
     });
   }
 
+  @Override
+  public Uni<List<CardId>> children(WorkspaceId workspace, CardId parent) {
+    return Uni.createFrom().item(() -> {
+      List<CardId> found = new ArrayList<>();
+      for (Card card : inWorkspace(workspace)) {
+        if (card.parent().filter(parent::equals).isPresent()) {
+          found.add(card.id());
+        }
+      }
+      return found;
+    });
+  }
+
+  @Override
+  public Uni<Card> shift(WorkspaceId workspace, CardTreeShift shift,
+      CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      boolean changed = columnsChanged(workspace, shift.columns())
+          || shift.parent().map(parent -> !sameRevision(workspace, parent))
+              .orElse(false);
+      for (Change<Card> card : shift.cards()) {
+        changed |= !sameRevision(workspace, card.state());
+      }
+      if (changed) {
+        throw BoardError.preconditionFailed("A árvore mudou desde a leitura");
+      }
+      shift.parent().ifPresent(parent -> put(workspace, revised(parent)));
+      saveColumns(workspace, shift.columns());
+      List<DomainFact> facts = new ArrayList<>();
+      for (Change<Card> card : shift.cards()) {
+        put(workspace, revised(card.state()));
+        facts.addAll(card.facts());
+      }
+      Card saved = get(workspace, shift.root().state().id());
+      receipts.record(workspace, context, Outcome.CHANGED, saved, facts);
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Card> copy(WorkspaceId workspace, CardTreeCopy copy,
+      CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      Board current = boards.get(workspace, copy.board().id());
+      boolean changed = current == null
+          || current.nextNumber() != copy.firstNumber()
+          || columnsChanged(workspace, copy.columns())
+          || copy.parent().map(parent -> !sameRevision(workspace, parent))
+              .orElse(false);
+      if (changed) {
+        throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
+      }
+      boards.put(new Board(current.id(), current.workspace(), current.name(),
+          current.codePrefix(), current.rules(), current.doneColumn(),
+          current.labels(), copy.board().nextNumber(),
+          current.cardCount() + copy.copies().size(), current.revision()));
+      saveColumns(workspace, copy.columns());
+      copy.parent().ifPresent(parent -> put(workspace, revised(parent)));
+      copy.typeUses().forEach((type, uses) -> cardTypes.count(workspace,
+          copy.board().id(), type, uses));
+      List<DomainFact> facts = new ArrayList<>();
+      for (Change<Card> card : copy.copies()) {
+        put(workspace, revised(card.state()));
+        facts.addAll(card.facts());
+      }
+      Card saved = get(workspace, copy.root().state().id());
+      receipts.record(workspace, context, Outcome.CREATED, saved, facts);
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Results> archived(WorkspaceId workspace,
+      ArchiveListing listing) {
+    return Uni.createFrom().item(() -> {
+      List<Card> roots = new ArrayList<>();
+      for (Card card : inWorkspace(workspace)) {
+        boolean root = card.archival()
+            .filter(archival -> archival.isRoot(card.id())).isPresent();
+        if (root && card.board().equals(listing.board())) {
+          roots.add(card);
+        }
+      }
+      roots.sort(Comparator
+          .comparing((Card card) -> card.archival().orElseThrow().at())
+          .reversed().thenComparing(card -> card.id().value()));
+      int start = listing.cursor() == null
+          ? 0
+          : positionAfter(roots, listing.cursor());
+      int end = Math.min(start + listing.limit(), roots.size());
+      String next = end < roots.size()
+          ? roots.get(end - 1).id().value()
+          : null;
+      return new Results(roots.subList(start, end), next);
+    });
+  }
+
+  private List<Card> inWorkspace(WorkspaceId workspace) {
+    String prefix = workspace.value() + "/";
+    List<Card> found = new ArrayList<>();
+    for (Map.Entry<String, Card> entry : stored.entrySet()) {
+      if (entry.getKey().startsWith(prefix)) {
+        found.add(entry.getValue());
+      }
+    }
+    return found;
+  }
+
+  private boolean columnsChanged(WorkspaceId workspace,
+      List<Column> written) {
+    for (Column column : written) {
+      Column current = columns.get(workspace, column);
+      if (current == null || !current.revision().equals(column.revision())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private void saveColumns(WorkspaceId workspace, List<Column> written) {
+    for (Column column : written) {
+      columns.put(workspace, revised(column));
+    }
+  }
+
   private boolean sameRevision(WorkspaceId workspace, Card card) {
     Card current = stored.get(key(workspace, card.id()));
     return current != null && current.revision().equals(card.revision());
@@ -243,7 +371,7 @@ public class InMemoryCards implements Cards {
       Card card = entry.getValue();
       if (entry.getKey().startsWith(prefix)
           && card.board().equals(anchor.board())
-          && card.isIn(anchor.column())) {
+          && card.isIn(anchor.column()) && !card.isArchived()) {
         ordered.add(card);
       }
     }
@@ -263,7 +391,7 @@ public class InMemoryCards implements Cards {
       Card card = entry.getValue();
       boolean inColumn = entry.getKey().startsWith(prefix)
           && card.board().equals(listing.board())
-          && card.isIn(listing.column());
+          && card.isIn(listing.column()) && !card.isArchived();
       if (inColumn && listing.search().matches(card)) {
         ordered.add(card);
       }
@@ -293,8 +421,7 @@ public class InMemoryCards implements Cards {
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.blockers(), card.children(),
-        card.attachments(),
-        card.revision().next());
+        card.attachments(), card.archival(), card.revision().next());
   }
 
   private static Column revised(Column column) {

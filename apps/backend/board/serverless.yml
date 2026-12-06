@@ -197,6 +197,9 @@ functions:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/cards
           method: post
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/archive
+          method: get
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}
           method: get
       - httpApi:
@@ -204,6 +207,15 @@ functions:
           method: patch
       - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/moves
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/archive
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/restore
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/copies
           method: post
       - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/type

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -135,5 +136,20 @@ class DoneEntryTest {
         () -> entry.require(List.of(boxes)));
 
     assertTrue(refused.getMessage().contains("filho"));
+  }
+
+  @Test
+  void letsTheCardInWhenTheBlockerOutsideTheDoneColumnIsArchived() {
+    Card boxes = card("card-2", "Caixas", TODO);
+    Card archived = boxes.archiveWith(boxes,
+        new Authorship(new WorkspaceId("w-1"), Actor.of(new PersonId("p-ana")),
+            Instant.parse("2026-12-05T12:00:00Z")))
+        .state();
+    Card blocked = card("card-1", "Mudança", TODO, List.of(boxes.id()),
+        ChildCounts.none());
+
+    assertDoesNotThrow(() -> new DoneEntry(
+        board(BoardRule.DONE_WAITS_BLOCKERS), DONE_COLUMN, blocked)
+        .require(List.of(archived)));
   }
 }

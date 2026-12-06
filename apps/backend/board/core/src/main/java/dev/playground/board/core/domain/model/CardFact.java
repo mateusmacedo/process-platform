@@ -255,4 +255,46 @@ public sealed interface CardFact extends DomainFact {
       return "card.checklist-item-converted.v1";
     }
   }
+
+  /**
+   * O cartão saiu das colunas, guardando a de onde saiu; {@code with} é o
+   * cartão arquivado que o levou junto, nulo quando foi o próprio cartão.
+   */
+  record CardArchived(Occurrence occurrence, String columnId, CardRef with)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.archived.v1";
+    }
+  }
+
+  /**
+   * O cartão voltou ao fim da coluna {@code columnId}; {@code with} é o cartão
+   * restaurado que o trouxe junto, nulo quando foi o próprio cartão.
+   */
+  record CardRestored(Occurrence occurrence, String columnId, CardRef with)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.restored.v1";
+    }
+  }
+
+  /**
+   * O cartão nasceu como cópia de {@code from}, cujo código era
+   * {@code fromCode} no momento da cópia.
+   */
+  record CardCopied(Occurrence occurrence, CardRef from, String fromCode)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.copied.v1";
+    }
+  }
 }

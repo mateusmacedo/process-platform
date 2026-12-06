@@ -79,7 +79,7 @@ final class AttachmentWrites {
   }
 
   private Uni<Card> readCard(CardTarget target) {
-    return CardLookup.require(cards, target.workspace(), target.card())
+    return CardLookup.requireLive(cards, target.workspace(), target.card())
         .invoke(read -> CardPolicy.requireExpected(read, target));
   }
 

@@ -1,6 +1,7 @@
 package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.core.application.service.CardView;
+import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
@@ -20,21 +21,35 @@ import java.util.Map;
  * listados em {@code .../attachments}. Sem pai, {@code parentId} é
  * {@code null}; {@code blockedBy} são os cartões que bloqueiam este, na ordem
  * em que entraram; e {@code children} conta os filhos diretos e os que estão
- * na coluna de conclusão do quadro. {@code revision} é a mesma do
- * {@code ETag} que o cartão devolve ao ser lido, criado ou alterado.
+ * na coluna de conclusão do quadro. Nas colunas, {@code archived} é
+ * {@code null}; arquivado, traz quando e com qual cartão ele saiu.
+ * {@code revision} é a mesma do {@code ETag} que o cartão devolve ao ser
+ * lido, criado ou alterado.
  */
 public record CardResponse(String id, String boardId, String columnId,
     long number, String code, String title, String description,
     String typeId, Map<String, Object> fields, List<String> labelIds,
     String dueDate, boolean dueDone, List<ChecklistItemResponse> checklist,
     int attachmentCount, String parentId, List<String> blockedBy,
-    ChildrenResponse children, long revision) {
+    ChildrenResponse children, ArchivedResponse archived, long revision) {
 
   /**
    * Os filhos diretos do cartão: todos e os que estão na coluna de conclusão
    * do quadro (nenhum, sem ela).
    */
   public record ChildrenResponse(int total, int done) {
+  }
+
+  /**
+   * O arquivamento do cartão: o instante, em ISO-8601, e o cartão que foi
+   * arquivado e o levou junto, que é ele mesmo quando foi ele.
+   */
+  public record ArchivedResponse(String at, String rootId) {
+
+    static ArchivedResponse of(Archival archival) {
+      return new ArchivedResponse(archival.at().toString(),
+          archival.root().value());
+    }
   }
 
   /** Item do checklist, na ordem em que entrou. */
@@ -60,6 +75,7 @@ public record CardResponse(String id, String boardId, String columnId,
         card.attachments(), card.parent().map(CardId::value).orElse(null),
         card.blockers().stream().map(CardId::value).toList(),
         new ChildrenResponse(card.children().total(), view.doneChildren()),
+        card.archival().map(ArchivedResponse::of).orElse(null),
         card.revision().value());
   }
 }

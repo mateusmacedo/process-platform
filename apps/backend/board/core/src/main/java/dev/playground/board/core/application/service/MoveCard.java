@@ -102,7 +102,7 @@ public final class MoveCard {
   private Uni<CardView> attempt(Command command, CommandContext context) {
     Authorship by = new Authorship(command.workspace(), context.actor(),
         clock.instant());
-    return CardLookup.require(cards, command.workspace(), command.card())
+    return CardLookup.requireLive(cards, command.workspace(), command.card())
         .invoke(card -> requireExpected(card, command.expected()))
         .flatMap(card -> read(command.workspace(), card))
         .flatMap(reading -> admitted(reading, command)
@@ -223,7 +223,7 @@ public final class MoveCard {
 
   private static Card requireNeighbor(Card next, Card moving, Column target) {
     boolean inTarget = next != null && next.board().equals(moving.board())
-        && next.isIn(target.id());
+        && next.isIn(target.id()) && !next.isArchived();
     if (!inTarget) {
       throw BoardError.invalidInput(
           "O cartão de referência precisa estar na coluna de destino");
