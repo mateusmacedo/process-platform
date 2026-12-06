@@ -378,6 +378,96 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: o passo pede o teste de integração que grava e lê no S3 do Floci; a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`, e o perfil `FlociProfile` passou a apontar o S3 para o Floci, com o bucket do contrato.
 
+### 01.18: Como o pai conhece os filhos concluídos
+
+- **Opções**: 1) contagem dos filhos no item do pai, mudada na mesma transação que cria o filho, muda o filho de coluna ou troca o pai dele: ganha a barreira `parentWaitsChildren` lida no próprio cartão que se move (já lido com leitura forte e gravado com a condição da revisão, então exata), zero leitura a mais na tela (a contagem vem no item do cartão, na página do `gsi1`) e uma leitura forte a mais (o pai) só quando um filho muda de coluna; perde mais um item na transação (o pai) e põe o pai na lista do ADR 0037. 2) leitura dos filhos no momento do movimento, pelo item `CHILD#` da partição do pai (consulta forte) e um `GetItem` por filho para saber a coluna: ganha nenhum item a mais no movimento do filho; perde N leituras por movimento do pai, e a tela precisaria de uma consulta por cartão da página (N+1, contra o achado 5 do inventário). 3) leitura dos filhos por um índice novo pelo pai: perde uma mudança no Terraform (L2) e a consistência, porque o índice se atualiza depois da escrita, como o `gsi1`, e a barreira deixaria entrar o pai com um filho que acabou de sair.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o README do `board` (Dados) fixa que "nenhuma recusa (WIP, revisão, regras) lê índice; todas leem itens pela chave, com leitura forte", o que tira a opção 3; o ADR 0037 já dizia "pelos contadores de filhos do cartão" na barreira. Custo medido no pior movimento: cartão, duas colunas, até 20 vizinhos, o pai, até 20 bloqueadores conferidos, o recibo e dois fatos com histórico somam 49 ações, abaixo das 100 do DynamoDB. A lista de transações do ADR 0037 ganhou o pai em "Criar cartão" e "Mover cartão" e as linhas da conversão do checklist e da troca do pai.
+
+### 01.18: A contagem dos filhos por coluna, e não "concluídos"
+
+- **Opções**: 1) mapa dos filhos diretos por coluna no pai, com os concluídos tirados da coluna de conclusão do momento da leitura: ganha a contagem certa quando o quadro escolhe, troca ou tira a coluna de conclusão, sem regravar nenhum cartão; perde um mapa no item em vez de dois números. 2) `children` e `childrenDone`, como no desenho da tabela: perde porque escolher outra coluna de conclusão (`ChooseDoneColumn`) deixaria `childrenDone` errado em todos os pais do quadro. 3) só o total, com os concluídos lidos na hora: volta a ler os filhos.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a coluna de conclusão é política mudável do quadro (ADR 0037, `PUT` e `DELETE .../done-column`), e o painel calcula o progresso pela coluna de conclusão atual (`completion.ts`, `childProgress`). O README do `board` (Dados) foi atualizado: `children` é o mapa por id de coluna.
+
+### 01.18: Como o item do pai é gravado com a contagem
+
+- **Opções**: 1) o pai gravado inteiro, com a condição da revisão lida e a revisão seguinte, como a coluna com a ocupação: ganha o mesmo mecanismo das outras escritas do cartão (`DynamoCards` grava o item inteiro) e a barreira exata; perde a disputa com as edições do pai e com irmãos que mudam de coluna ao mesmo tempo (nova tentativa) e o `412` no `PATCH` do pai depois do movimento de um filho. 2) `ADD` na contagem sem trocar a revisão, como `cardCount` e `usage`: perde porque toda gravação do cartão escreve o item inteiro e apagaria uma soma feita no meio (mesmo motivo da decisão "A contagem de anexos e a revisão do cartão", do 01.17), e trocar as gravações do cartão por `UPDATE` mexeria em todas elas. 3) contagem num item à parte na partição do pai, com `ADD`: ganha nenhuma disputa; perde uma leitura a mais por página da lista e por cartão lido e uma condição por coluna na barreira.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a decisão "Contador com `ADD` condicional e o gatilho do ADR 0037", do 01.14, manteve a coluna gravada inteira com a revisão e registrou a disputa medida; o pai segue o mesmo caminho, e o risco novo (pai disputado e `412` no `PATCH`) foi para as consequências do ADR 0037, como o da coluna.
+
+### 01.18: `parentCandidates` no backend
+
+- **Opções**: 1) nenhuma rota: o painel lista os candidatos que já carregou ou que acha pela busca, e o `PUT .../parent` recusa o pai que fecharia o ciclo (`409 conflict`) ou é de outro quadro (`400`): ganha nenhuma rota feita para uma tela e nenhum índice novo; perde que a lista do painel pode oferecer um descendente ainda não carregado, que o backend recusa. 2) `GET {ws}/cards/{id}/parent-candidates`: perde porque excluir os descendentes pede percorrer os filhos (o item `CHILD#` ou um índice novo) e varrer as colunas do quadro, e a rule `services-bff` diz que rota nasce de necessidade do domínio, e não de uma tela.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a busca de cartões já existe por coluna (`ListCards`), o ciclo é recusado na escrita, e a rota pode entrar depois sem mudar o contrato, se a tela do 01.26 mostrar que precisa dela.
+
+### 01.18: Contagem de filhos para a tela
+
+- **Opções**: 1) filhos diretos, com o total e os da coluna de conclusão (`children: {total, done}`) em toda resposta de cartão: ganha o achado 5 do inventário com dado que o cartão já tem; perde o progresso dos netos em diante, que o painel mostra hoje (`aggregateProgress`, com `nested`). 2) também os descendentes: perde porque a contagem teria de subir a cadeia de pais a cada movimento, gravando cada ancestral na mesma transação.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a barreira e a política `parentFollowsChildren` olham só os filhos diretos (`done-guard.ts`, `reactions.ts`); o progresso agregado pode voltar como leitura quando houver o índice dos filhos. A tela do 01.26 passa a mostrar o progresso dos filhos diretos.
+
+### 01.18: Rotas do pai e dos bloqueadores
+
+- **Opções**: 1) `PUT {ws}/cards/{id}/parent` com `{parentId}` e `DELETE .../parent`; `PUT` e `DELETE {ws}/cards/{id}/blockers/{blockerId}`: ganha a regra do ADR 0037 (política com valor é `PUT` e `DELETE` no sub-recurso) e o mesmo formato das etiquetas do cartão; perde nada. 2) `parentId` e `blockedBy` no `PATCH`: perde porque o `PATCH` é só texto descritivo (ADR 0037). 3) `POST` de ações (`nest`, `unnest`, `block`): perde porque são políticas com valor.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: as etiquetas do cartão (`PUT` e `DELETE .../labels/{labelId}`, 01.16) são a referência viva; o `If-Match` é opcional, como nos outros comandos. A tabela de rotas do ADR 0037 ganhou as três rotas novas.
+
+### 01.18: Rota e resposta da conversão do item do checklist
+
+- **Opções**: 1) `POST {ws}/cards/{id}/checklist/{itemId}/convert`, que responde `201` com o cartão filho, e o `If-Match` opcional confere a revisão do pai: ganha a ação sem valor como `POST` num verbo (ADR 0037, como `/check`) e a resposta igual à da criação, que o painel já trata; perde que o painel relê o pai para ver o checklist sem o item. 2) responder o pai: perde o filho, que é o recurso novo. 3) `POST {ws}/boards/{b}/cards` com `fromChecklistItem`: perde a intenção no contrato.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o painel converte pelo detalhe do cartão (`convertChecklistItem`), e o filho nasce como na criação (fim da coluna do pai, número seguinte, coluna travada e limite rígido recusam). A repetição da chave responde `201` com o filho guardado no recibo.
+
+### 01.18: Fatos da hierarquia, dos bloqueios e da conversão
+
+- **Opções**: 1) `card.parent-changed.v1` com o pai de antes e o de depois (`CardRef`: id e título, nulos quando não há), `card.blocker-added.v1` e `card.blocker-removed.v1` com o bloqueador (`CardRef`), `card.checklist-item-converted.v1` no pai (item, texto e filho) e, no filho criado sob um pai, `card.created.v1` e `card.parent-changed.v1`: ganha o texto do histórico do painel ("Passou a ser bloqueado por X", o pai de e para, "Item virou cartão"), com o título do momento, e o `card.created.v1` sem campo novo; perde dois fatos na criação de um filho. 2) `parentId` dentro do `card.created.v1`: perde porque o `card.created.v1` é o evento de integração que o `run` vai consumir (ADR 0037), e o campo seria só do histórico. 3) fatos só com ids: perde o título que o histórico mostra, que pode mudar depois, como o nome da etiqueta no `CardLabelsChanged`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o catálogo do ADR 0037 já tinha `CardParentChanged`, `BlockerAdded`, `BlockerRemoved` e `ChecklistItemConverted`; o ADR passou a dizer que criar o cartão como filho produz também o fato do pai. O bloqueador que não existe mais sai do fato só com o id.
+
+### 01.18: Recusa de ciclo e como as cadeias são lidas
+
+- **Opções**: 1) `409 conflict`, com a cadeia de pais (subindo do pai novo) e a de bloqueadores (em largura, um nível por vez, até 4 leituras em paralelo) lidas antes da escrita, parando no cartão que não existe mais ou já visto: ganha a mensagem do painel ("O cartão X já depende de Y: a dependência fecharia um ciclo"), leitura que termina mesmo com um ciclo gravado antes e nenhum item a mais na transação; perde que dois pedidos simultâneos e cruzados (A sob B e B sob A no mesmo instante) podem gravar um ciclo. 2) também um `ConditionCheck` da revisão de cada ancestral lido: ganha a exatidão; perde nova tentativa a cada edição de qualquer ancestral e um item por nível. 3) `400`: perde porque a recusa depende do estado, e não da forma do pedido.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ciclo cruzado pede duas pessoas ligando os mesmos dois cartões em sentidos opostos na mesma fração de segundo; a leitura das cadeias para em ciclo, como `ancestorsOf` do painel, então um ciclo gravado não trava nenhum comando, e o pai e o bloqueador continuam sendo do mesmo quadro (`400 invalid_input` para outro quadro e para o próprio cartão, como a etiqueta fora do catálogo). O limite de 4 leituras em paralelo é o do `access` (`ListMyWorkspaces`).
+
+### 01.18: Barreira dos bloqueios e a escrita do movimento
+
+- **Opções**: 1) bloqueadores lidos com leitura forte antes do movimento e conferidos na transação com um `ConditionCheck` da revisão lida, sem gravá-los: ganha a barreira exata (o bloqueador que sai da coluna de conclusão entre a leitura e a escrita cancela a transação, e a nova tentativa recusa com `card_blocked`) e nenhuma gravação nos bloqueadores; perde até 20 ações a mais na transação e nova tentativa quando um bloqueador é editado no mesmo instante. 2) só a leitura: perde a exatidão que a barreira dos filhos tem.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a barreira dos filhos já é exata pela revisão do próprio cartão; a dos bloqueios fica igual. O bloqueador que o movimento já grava (o pai, um vizinho) não entra duas vezes (`CardMove.guardedBy`), porque o DynamoDB recusa duas ações no mesmo item. O `FlociHierarchyTest` mostrou a transação com o `ConditionCheck` aceita pelo Floci 2.6.0.
+
+### 01.18: Teto de bloqueadores por cartão
+
+- **Opções**: 1) 20 bloqueadores (`409 conflict` no seguinte): ganha a transação do movimento abaixo de 50 das 100 ações mesmo no pior caso; perde um limite que o painel não tem. 2) 50, como os anexos: perde porque o movimento com 20 vizinhos, o pai e 50 bloqueadores chega a 79 ações. 3) sem teto: perde o limite de 100 ações por transação.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: cada bloqueador vira uma ação da transação do movimento para a coluna de conclusão (decisão da barreira dos bloqueios); o painel não tem teto (`dependencies.ts`), e o número fica no `Card.BLOCKERS_MAX`, que pode subir sem mudar o contrato enquanto a soma das ações couber nas 100.
+
+### 01.18: Herança do filho
+
+- **Opções**: 1) regra no quadro (`Board.inherited`), aplicada ao criar o filho e ao converter o item: o filho nasce com o responsável e as etiquetas do pai que o catálogo ainda tem, sem fato à parte: ganha a regra do painel (`inheritedFromParent`) e a regra no `domain/model`; perde o registro de onde vieram as etiquetas no histórico. 2) fatos de etiqueta e responsável na criação: perde porque o painel só registra a criação.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o ADR 0037 põe a herança "no comando que cria o filho"; a etiqueta que saiu do catálogo não é herdada, como a leitura do cartão não a mostra (`labelsIn`).
+
+### 01.18: O índice dos filhos (`CHILD#`)
+
+- **Opções**: 1) não gravar agora: o item `CHILD#` entra com a capacidade que percorre os descendentes (arquivar, restaurar e copiar com os descendentes): ganha nenhum item sem leitor; perde que a parte seguinte terá de acrescentá-lo nas transações de criação, conversão e troca do pai. 2) gravar já: perde porque nada o lê nesta parte, e a troca do pai precisaria saber o pai de antes no adaptador.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a contagem por coluna atende a barreira e a tela; o desenho do `CHILD#` continua na tabela do README do `board`, que diz que ele ainda não é gravado.
+
+### 01.18: Revisão no envelope com dois agregados com fatos
+
+- **Opções**: 1) `CommandRecords.Written` com a revisão nova de cada outro agregado que tem fatos, pelo id: ganha o `aggregateVersion` certo no fato do pai na conversão do item; perde um mapa a mais no registro. 2) a revisão do cartão novo em todos os fatos: perde a ordem por agregado que o ADR 0032 confere pelo `aggregateVersion`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: é o único comando com fatos de dois agregados; o ADR 0037 passou a dizer que cada fato leva a revisão do próprio agregado.
+
+### 01.18: Teste contra o Floci
+
+- **Opções**: 1) arquivo novo com a tag `floci` (`FlociHierarchyTest`): barreiras com regras ligadas, filho movido que muda a contagem do pai, bloqueador conferido pelo `ConditionCheck`, conversão e troca de pai: ganha a prova das expressões que o cliente simulado não confere (mapa `children`, lista `blockedBy`, `ConditionCheck` com outras ações no mesmo `TransactWriteItems`); perde mais um arquivo no `flociTest`. 2) só os testes com o DynamoDB simulado: perde essa prova.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: a transação mudou (o pai e os bloqueadores entram nela), e a rule `services-java` põe o teste com o Floci num arquivo próprio com a tag `floci`.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
