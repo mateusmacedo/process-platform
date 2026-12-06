@@ -2,14 +2,8 @@ import type { BoardDetails, CardData } from '@/shared/api/board-contract';
 
 import type { Board } from '../model/board';
 import { previewIntent } from './intent-preview';
-import {
-  boardFromService,
-  cardFromService,
-  withCardPlaced,
-  withColumnAt,
-  withLanePage,
-  withLayout,
-} from './service-board';
+import { boardFromService, withColumnAt, withLayout } from './service-board';
+import { cardFromService, withCardPlaced, withLanePage } from './service-cards';
 
 const DETAILS: BoardDetails = {
   id: 'b-1',
@@ -74,6 +68,7 @@ function card(id: string, columnId = 'a'): CardData {
     blockedBy: [],
     relatedCardIds: [],
     children: { total: 0, done: 0 },
+    archived: null,
     legacyProcess: null,
     legacyStepOf: null,
     revision: 1,

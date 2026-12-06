@@ -1,5 +1,9 @@
 import type { ApiResult } from './api-result';
 import {
+  type BoardCatalogApi,
+  createBoardCatalogApi,
+} from './board-catalog-api';
+import {
   type BoardDetails,
   type BoardRuleName,
   type BoardSummary,
@@ -24,6 +28,7 @@ import {
   workspacePath,
 } from './board-routes';
 import type { HttpClient } from './http-client';
+import { type BoardLegacyApi, createBoardLegacyApi } from './legacy-api';
 
 export interface BoardsListing extends InWorkspace {
   readonly cursor?: string;
@@ -82,9 +87,9 @@ export interface WipLimitChoice extends OnColumn, Command {
 
 /**
  * As rotas do quadro e das colunas no serviço `board`, pelo BFF, na própria origem (`/panel-api/v1/workspaces/{ws}`):
- * cada ação é um comando com a chave da intenção.
+ * cada ação é um comando com a chave da intenção. Os catálogos e o campo de transição têm interface própria.
  */
-export interface BoardApi {
+export interface BoardApi extends BoardCatalogApi, BoardLegacyApi {
   readonly listBoards: (
     listing: BoardsListing,
   ) => Promise<ApiResult<Page<BoardSummary>>>;
@@ -136,6 +141,8 @@ function readBoardsPage(body: unknown): Page<BoardSummary> | null {
 /** O cliente do quadro e das colunas sobre o cliente da API do painel, que já aponta para `/panel-api`. */
 export function createBoardApi(client: HttpClient): BoardApi {
   return {
+    ...createBoardCatalogApi(client),
+    ...createBoardLegacyApi(client),
     listBoards: (listing) =>
       call({
         client,

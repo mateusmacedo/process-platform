@@ -1,4 +1,8 @@
-import { etagOfRevision } from './http-client';
+import {
+  createHttpClient,
+  etagOfRevision,
+  type HttpClient,
+} from './http-client';
 
 export interface ApiResponseParams {
   readonly status?: number;
@@ -53,4 +57,36 @@ export function sentRequest(call: Parameters<typeof fetch>): SentRequest {
     headers: Object.fromEntries(new Headers(init?.headers).entries()),
     body: typeof text === 'string' ? JSON.parse(text) : undefined,
   };
+}
+
+/** O `fetch` simulado, para conferir as chamadas que o cliente fez. */
+export type FetchMock = ReturnType<typeof vi.fn<typeof fetch>>;
+
+/** O cliente HTTP da API do painel sobre um `fetch` simulado que responde sempre com `answer()`. */
+export interface AnsweringClient {
+  readonly client: HttpClient;
+  readonly fetchMock: FetchMock;
+  /** A última chamada que o cliente fez, já no formato em que o teste confere. */
+  readonly lastSent: () => SentRequest;
+}
+
+export function clientAnswering(answer: () => Response): AnsweringClient {
+  const fetchMock = vi.fn<typeof fetch>(async () => answer());
+  const client = createHttpClient({ baseUrl: '/panel-api', fetch: fetchMock });
+  return {
+    client,
+    fetchMock,
+    lastSent: () =>
+      sentRequest(fetchMock.mock.calls.at(-1) as Parameters<typeof fetch>),
+  };
+}
+
+/** O texto de um arquivo baixado; o `Blob` do jsdom não tem `text()`. */
+export function blobText(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
 }

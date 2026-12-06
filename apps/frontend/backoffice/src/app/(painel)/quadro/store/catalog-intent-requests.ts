@@ -1,0 +1,167 @@
+import { type ApiResult, succeeded } from '@/shared/api/api-result';
+import type { CardTypeData } from '@/shared/api/board-contract';
+import type { RevisedLabelData } from '@/shared/api/card-extras-contract';
+
+import type { CatalogIntent } from './board-intents';
+import { schemaOfFields } from './card-type-fields';
+import {
+  acceptRemoval,
+  acceptSummary,
+  type BoardScope,
+  type IntentRequest,
+  type Outcome,
+} from './intent-acceptance';
+import { boardRevisionKey, cardTypeRevisionKey } from './revision-book';
+import {
+  legacyBindingsValue,
+  withCardType,
+  withLabel,
+  withoutCardType,
+  withoutLabel,
+} from './service-catalog';
+
+export type CatalogIntentKind = CatalogIntent['kind'];
+
+interface Acceptance<T> {
+  readonly scope: BoardScope;
+  readonly sent: Promise<ApiResult<T>>;
+  /** A intenção criou o item que voltou. */
+  readonly created?: boolean;
+}
+
+async function acceptCardType(params: Acceptance<CardTypeData>): Outcome {
+  const { scope, sent, created = false } = params;
+  const result = await sent;
+  if (!result.ok) {
+    return result;
+  }
+  const type = result.value;
+  scope.revisions.note(cardTypeRevisionKey(type.id), type.revision);
+  return succeeded({
+    apply: (board) => withCardType(board, type),
+    createdId: created ? type.id : undefined,
+  });
+}
+
+async function acceptLabel(params: Acceptance<RevisedLabelData>): Outcome {
+  const { scope, sent, created = false } = params;
+  const result = await sent;
+  if (!result.ok) {
+    return result;
+  }
+  const label = result.value;
+  scope.revisions.note(boardRevisionKey(scope.boardId), label.revision);
+  return succeeded({
+    apply: (board) => withLabel(board, label),
+    createdId: created ? label.id : undefined,
+  });
+}
+
+interface LabelRemovalAcceptance extends Acceptance<number | null> {
+  readonly labelId: string;
+}
+
+async function acceptLabelRemoval(params: LabelRemovalAcceptance): Outcome {
+  const { scope, sent, labelId } = params;
+  const result = await sent;
+  if (!result.ok) {
+    return result;
+  }
+  if (result.value !== null) {
+    scope.revisions.note(boardRevisionKey(scope.boardId), result.value);
+  }
+  return succeeded({ apply: (board) => withoutLabel(board, labelId) });
+}
+
+/**
+ * Envia a intenção sobre os catálogos do quadro ou os vínculos de processo dele. Mudar e remover um tipo levam a
+ * revisão do tipo; mudar e remover uma etiqueta, a do quadro, que o catálogo de etiquetas muda.
+ */
+export function sendCatalogIntent(
+  params: IntentRequest<CatalogIntent>,
+): Outcome {
+  const { scope, intent, idempotencyKey } = params;
+  const { api, workspaceId, boardId, revisions } = scope;
+  const onBoard = { workspaceId, boardId, idempotencyKey };
+  switch (intent.kind) {
+    case 'add-card-type':
+      return acceptCardType({
+        scope,
+        sent: api.board.addCardType({
+          ...onBoard,
+          name: intent.name,
+          color: intent.color,
+          fields: intent.fields ? schemaOfFields(intent.fields) : undefined,
+        }),
+        created: true,
+      });
+    case 'edit-card-type':
+      return acceptCardType({
+        scope,
+        sent: api.board.changeCardType({
+          ...onBoard,
+          typeId: intent.typeId,
+          name: intent.name,
+          color: intent.color,
+          revision: revisions.of(cardTypeRevisionKey(intent.typeId)),
+        }),
+      });
+    case 'card-type-fields':
+      return acceptCardType({
+        scope,
+        sent: api.board.defineCardTypeFields({
+          ...onBoard,
+          typeId: intent.typeId,
+          fields: schemaOfFields(intent.fields),
+        }),
+      });
+    case 'remove-card-type':
+      return acceptRemoval(
+        api.board.removeCardType({
+          ...onBoard,
+          typeId: intent.typeId,
+          revision: revisions.of(cardTypeRevisionKey(intent.typeId)),
+        }),
+        (board) => withoutCardType(board, intent.typeId),
+      );
+    case 'add-label':
+      return acceptLabel({
+        scope,
+        sent: api.board.addLabel({
+          ...onBoard,
+          name: intent.name,
+          color: intent.color,
+        }),
+        created: true,
+      });
+    case 'edit-label':
+      return acceptLabel({
+        scope,
+        sent: api.board.changeLabel({
+          ...onBoard,
+          labelId: intent.labelId,
+          name: intent.name,
+          color: intent.color,
+          revision: revisions.of(boardRevisionKey(boardId)),
+        }),
+      });
+    case 'remove-label':
+      return acceptLabelRemoval({
+        scope,
+        sent: api.board.removeLabel({
+          ...onBoard,
+          labelId: intent.labelId,
+          revision: revisions.of(boardRevisionKey(boardId)),
+        }),
+        labelId: intent.labelId,
+      });
+    case 'legacy-bindings':
+      return acceptSummary(
+        scope,
+        api.board.storeLegacyBindings({
+          ...onBoard,
+          value: legacyBindingsValue(intent),
+        }),
+      );
+  }
+}

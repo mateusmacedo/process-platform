@@ -26,6 +26,12 @@ export type BoardRuleName =
   | 'doneWaitsBlockers'
   | 'childInherits';
 
+/** Valor de um campo do tipo do cartão: texto (inclusive data `AAAA-MM-DD` e opção da lista), número ou sim e não. */
+export type CardFieldValue = string | number | boolean;
+
+/** Valores dos campos pelo nome; na escrita, `null` tira o valor do campo. */
+export type CardFieldChanges = Readonly<Record<string, CardFieldValue | null>>;
+
 export interface LabelData {
   readonly id: string;
   readonly name: string;
@@ -81,6 +87,12 @@ export interface ChecklistItemData {
   readonly done: boolean;
 }
 
+/** O arquivamento do cartão: quando, e qual cartão foi arquivado e o levou junto (ele mesmo, se foi o escolhido). */
+export interface ArchivedData {
+  readonly at: string;
+  readonly rootId: string;
+}
+
 /** Filhos do cartão e quantos estão na coluna de conclusão. */
 export interface ChildrenCount {
   readonly total: number;
@@ -107,6 +119,8 @@ export interface CardData {
   readonly blockedBy: readonly string[];
   readonly relatedCardIds: readonly string[];
   readonly children: ChildrenCount;
+  /** `null` nas colunas; preenchido no cartão arquivado. */
+  readonly archived: ArchivedData | null;
   readonly legacyProcess: UnknownRecord | null;
   readonly legacyStepOf: UnknownRecord | null;
   readonly revision: number;
@@ -160,7 +174,7 @@ function texts(value: unknown): string[] {
   return listOf(value, (item) => (isFilledText(item) ? item : null)) ?? [];
 }
 
-function toLabel(value: unknown): LabelData | null {
+export function toLabel(value: unknown): LabelData | null {
   if (!isRecord(value) || !isFilledText(value.id) || !isColor(value.color)) {
     return null;
   }
@@ -171,7 +185,7 @@ function toLabel(value: unknown): LabelData | null {
   };
 }
 
-function toCardType(value: unknown): CardTypeData | null {
+export function toCardType(value: unknown): CardTypeData | null {
   const label = toLabel(value);
   if (label === null || !isRecord(value)) {
     return null;
@@ -268,6 +282,13 @@ function childrenOf(value: unknown): ChildrenCount {
   return { total: countOr(value.total, 0), done: countOr(value.done, 0) };
 }
 
+function archivedOf(value: unknown): ArchivedData | null {
+  if (!isRecord(value) || !isFilledText(value.at)) {
+    return null;
+  }
+  return { at: value.at, rootId: optionalText(value.rootId) ?? '' };
+}
+
 export function toCard(value: unknown): CardData | null {
   if (
     !isRecord(value) ||
@@ -296,6 +317,7 @@ export function toCard(value: unknown): CardData | null {
     blockedBy: texts(value.blockedBy),
     relatedCardIds: texts(value.relatedCardIds),
     children: childrenOf(value.children),
+    archived: archivedOf(value.archived),
     legacyProcess: recordOrNull(value.legacyProcess),
     legacyStepOf: recordOrNull(value.legacyStepOf),
     revision: countOr(value.revision, 0),

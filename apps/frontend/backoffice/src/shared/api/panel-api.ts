@@ -1,5 +1,6 @@
 import { appConfig } from '@/core/config/app-config';
 
+import type { ApiResult } from './api-result';
 import { type BoardApi, createBoardApi } from './board-api';
 import { type BoardsApi, createBoardsApi } from './boards-api';
 import { type CardApi, createCardApi } from './card-api';
@@ -46,18 +47,21 @@ const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
  * O 401 do BFF é a sessão que acabou; as telas mostram a mensagem do erro, então ela já sai com o texto de sessão
  * expirada, o mesmo da administração de acesso.
  */
+function withExpiryMessage<T>(result: ApiResult<T>): ApiResult<T> {
+  if (result.ok || result.error.status !== UNAUTHORIZED) {
+    return result;
+  }
+  return {
+    ok: false,
+    error: { ...result.error, message: SESSION_EXPIRED },
+  };
+}
+
 function withSessionExpiry(client: HttpClient): HttpClient {
   return {
-    async request(request) {
-      const result = await client.request(request);
-      if (result.ok || result.error.status !== UNAUTHORIZED) {
-        return result;
-      }
-      return {
-        ok: false,
-        error: { ...result.error, message: SESSION_EXPIRED },
-      };
-    },
+    request: async (request) =>
+      withExpiryMessage(await client.request(request)),
+    download: async (path) => withExpiryMessage(await client.download(path)),
   };
 }
 

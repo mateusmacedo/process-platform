@@ -119,6 +119,52 @@ describe('createPanelApi', () => {
     }
   });
 
+  it('com a sessão expirada no BFF (401), o download também diz que é preciso entrar de novo', async () => {
+    const api = createPanelApi({
+      enabled: true,
+      fetch: async () =>
+        apiResponse({
+          status: 401,
+          body: { error: { code: 'unauthenticated', message: 'x' } },
+        }),
+    });
+
+    const result = await api?.cards.downloadAttachment({
+      workspaceId: 'w-1',
+      cardId: 'k-1',
+      attachmentId: 'a-1',
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: expect.objectContaining({
+        status: 401,
+        message: 'Sua sessão expirou. Entre de novo para continuar.',
+      }),
+    });
+  });
+
+  it('baixa o anexo pelo BFF, sob o workspace, e entrega o arquivo', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response('abc', {
+          headers: { 'Content-Disposition': 'attachment; filename="a.txt"' },
+        }),
+    );
+    const api = createPanelApi({ enabled: true, fetch: fetchMock });
+
+    const result = await api?.cards.downloadAttachment({
+      workspaceId: 'w-1',
+      cardId: 'k-1',
+      attachmentId: 'a-1',
+    });
+
+    expect(sentRequest(fetchMock.mock.calls[0]).url).toBe(
+      '/panel-api/v1/workspaces/w-1/cards/k-1/attachments/a-1/content',
+    );
+    expect(result).toMatchObject({ ok: true, value: { fileName: 'a.txt' } });
+  });
+
   it('mantém o texto de tela dos outros erros', async () => {
     const api = createPanelApi({
       enabled: true,

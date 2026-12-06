@@ -1,5 +1,11 @@
 import type { ApiResult } from './api-result';
-import { type CardData, type Page, toCard, toPage } from './board-contract';
+import {
+  type CardData,
+  type CardFieldChanges,
+  type Page,
+  toCard,
+  toPage,
+} from './board-contract';
 import {
   boardPath,
   type Command,
@@ -10,7 +16,11 @@ import {
   type OnCard,
   withQuery,
 } from './board-routes';
+import { type CardDetailsApi, createCardDetailsApi } from './card-details-api';
+import { type CardExtrasApi, createCardExtrasApi } from './card-extras-api';
+import { type CardTreeApi, createCardTreeApi } from './card-tree-api';
 import type { HttpClient } from './http-client';
+import { type CardLegacyApi, createCardLegacyApi } from './legacy-api';
 
 export interface CardsListing extends OnBoard {
   readonly columnId: string;
@@ -29,6 +39,8 @@ export interface CardEdit extends OnCard, Command {
   readonly title?: string;
   /** `null` tira a descrição. */
   readonly description?: string | null;
+  /** Valores dos campos do tipo do cartão; `null` tira o valor do campo. */
+  readonly fields?: CardFieldChanges;
 }
 
 export interface CardMove extends OnCard, Command {
@@ -39,9 +51,14 @@ export interface CardMove extends OnCard, Command {
 
 /**
  * As rotas dos cartões no serviço `board`, pelo BFF, na própria origem: a leitura é paginada por coluna, e cada ação é
- * um comando com a chave da intenção.
+ * um comando com a chave da intenção. O conteúdo, a posição, os extras e os campos de transição do cartão estão nas
+ * interfaces de cada capacidade.
  */
-export interface CardApi {
+export interface CardApi
+  extends CardDetailsApi,
+    CardTreeApi,
+    CardExtrasApi,
+    CardLegacyApi {
   readonly listCards: (
     listing: CardsListing,
   ) => Promise<ApiResult<Page<CardData>>>;
@@ -69,6 +86,10 @@ function readCardsPage(body: unknown): Page<CardData> | null {
 /** O cliente dos cartões sobre o cliente da API do painel, que já aponta para `/panel-api`. */
 export function createCardApi(client: HttpClient): CardApi {
   return {
+    ...createCardDetailsApi(client),
+    ...createCardTreeApi(client),
+    ...createCardExtrasApi(client),
+    ...createCardLegacyApi(client),
     listCards: (listing) =>
       call({
         client,
@@ -103,7 +124,11 @@ export function createCardApi(client: HttpClient): CardApi {
         request: {
           method: 'PATCH',
           path: cardPath(edit),
-          body: { title: edit.title, description: edit.description },
+          body: {
+            title: edit.title,
+            description: edit.description,
+            fields: edit.fields,
+          },
           ...commandHeaders(edit),
         },
         read: toCard,
