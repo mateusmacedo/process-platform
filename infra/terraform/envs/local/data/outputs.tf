@@ -12,3 +12,8 @@ output "board_table_name" {
   description = "Nome da tabela do serviço board."
   value       = module.board_table.name
 }
+
+output "board_attachments_bucket_name" {
+  description = "Nome do bucket dos anexos do serviço board."
+  value       = module.board_attachments.name
+}

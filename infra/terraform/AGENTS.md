@@ -1,6 +1,6 @@
 # infra/terraform: instruções para agentes
 
-Terraform do ambiente local (Floci): 10 módulos e 3 envs, `infra-local-platform` (L1), `infra-local-data` (L2) e `infra-local-services` (L4). Comandos, estágios e o que o Floci suporta: [`README.md`](./README.md). A decisão e os gatilhos de evolução: [ADR 0011](../../docs/adr/0011-estrutura-profissional-do-terraform.md).
+Terraform do ambiente local (Floci): 11 módulos e 3 envs, `infra-local-platform` (L1), `infra-local-data` (L2) e `infra-local-services` (L4). Comandos, estágios e o que o Floci suporta: [`README.md`](./README.md). A decisão e os gatilhos de evolução: [ADR 0011](../../docs/adr/0011-estrutura-profissional-do-terraform.md).
 
 - **Dono único**: cada recurso é do Terraform ou do Serverless, pela regra do [ADR 0004](../../docs/adr/0004-serverless-e-terraform.md). Não declare aqui o que um `serverless.yml` já cria.
 - **Contrato só pelo SSM** canônico (`/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`, módulo `ssm-contract`). O `services` lê a plataforma pelo SSM; nunca `terraform_remote_state` nem o state do outro env.

@@ -43,6 +43,16 @@ module "board_table" {
   ]
 }
 
+# NOTE: conteúdo dos anexos dos cartões do board (ADR 0036). O serviço grava e
+# lê os arquivos; o painel nunca fala com o bucket. O Floci é descartável, e o
+# destroy local leva os objetos junto.
+module "board_attachments" {
+  source = "../../../modules/s3-bucket"
+
+  name          = "${local.name}-board-attachments"
+  force_destroy = true
+}
+
 # NOTE: o contrato da camada de dados (L2); os serviços leem só daqui (ADR 0004).
 module "contract" {
   source = "../../../modules/ssm-contract"
@@ -52,10 +62,12 @@ module "contract" {
   layer  = "L2"
 
   parameters = {
-    "access/table/name"      = module.access_table.name
-    "access/table/arn"       = module.access_table.arn
-    "board/table/name"       = module.board_table.name
-    "board/table/arn"        = module.board_table.arn
-    "board/table/stream-arn" = module.board_table.stream_arn
+    "access/table/name"             = module.access_table.name
+    "access/table/arn"              = module.access_table.arn
+    "board/table/name"              = module.board_table.name
+    "board/table/arn"               = module.board_table.arn
+    "board/table/stream-arn"        = module.board_table.stream_arn
+    "board/attachments-bucket/name" = module.board_attachments.name
+    "board/attachments-bucket/arn"  = module.board_attachments.arn
   }
 }

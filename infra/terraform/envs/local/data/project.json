@@ -11,6 +11,7 @@
       "{projectRoot}/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/dynamodb-table/*.tf",
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/s3-bucket/*.tf",
       {
         "runtime": "terraform version -json"
       }
@@ -22,6 +23,9 @@
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/tests/*.tftest.hcl",
+      "{workspaceRoot}/infra/terraform/modules/s3-bucket/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/s3-bucket/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/s3-bucket/tests/*.tftest.hcl",
       {
         "runtime": "terraform version -json"
       }
@@ -45,7 +49,7 @@
       "inputs": ["terraform"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "terraform fmt -check -recursive . ../../../modules/dynamodb-table ../../../modules/ssm-contract"
+        "command": "terraform fmt -check -recursive . ../../../modules/dynamodb-table ../../../modules/ssm-contract ../../../modules/s3-bucket"
       }
     },
     "validate": {
@@ -86,7 +90,7 @@
       "inputs": ["terraformModuleTests"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "for m in dynamodb-table ssm-contract; do export TF_DATA_DIR=../../../../tmp/terraform/infra-local-data-$m; terraform -chdir=../../../modules/$m init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/$m test || exit 1; done"
+        "command": "for m in dynamodb-table ssm-contract s3-bucket; do export TF_DATA_DIR=../../../../tmp/terraform/infra-local-data-$m; terraform -chdir=../../../modules/$m init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/$m test || exit 1; done"
       }
     },
     "plan": {
