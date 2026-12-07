@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/ai/hooks/github-tracking-guard.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/ai/hooks/bash-guard.mjs\""
           }
         ]
       }
