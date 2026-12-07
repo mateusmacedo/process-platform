@@ -1608,6 +1608,72 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: rule `process-enforcement` ("ADR descreve a decisão em vigor e o estado atual"); ADR 0028 (a parte do quadro dos ADRs 0018 e 0023 sai com a capacidade de quadros); ADR 0038.
 
+### 01.29: Como o e2e simula o serviço `board`
+
+- **Opções**: 1) um fake em memória, novo em cada teste, no processo do Playwright, que responde às rotas do `board` por `page.route` com um handler por operação do contrato e guarda o estado no formato do serviço: ganha estado por teste (sem `workers: 1` por causa do quadro), sem container nem porta nova, e os specs semeiam e leem direto; perde cerca de 2,7 mil linhas de apoio de teste. 2) importar o fake da porta que o painel já tem (`quadro/store/fake-*.ts`): perde porque a regra de fronteiras do Nx não deixa o e2e importar o app por caminho relativo, e o fake da porta fala os tipos do painel, e não HTTP. 3) respostas fixas por rota, montadas em cada spec: perde porque os fluxos de mais de um comando (criar coluna, renomear, mover) precisariam de dezenas de respostas encadeadas por teste.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0028 ("o e2e passa a simular no navegador (`page.route`) a rota do BFF que a tela usa"); `apps/frontend/backoffice-e2e/AGENTS.md` (o apoio não importa código do painel); `@nx/enforce-module-boundaries` no `eslint.config.mjs` da raiz; registro do 01.25 (o que o BFF repassa: só as operações do contrato, `If-Match`, `ETag`, `Idempotency-Key`, status e corpo sem mudança, `404 not_found` fora da lista).
+
+### 01.29: Como conferir o fake contra o OpenAPI do `board`
+
+- **Opções**: 1) Ajv 2020 (do catálogo) com o `openapi.yaml` inteiro registrado como schema e as referências locais apontadas para ele, conferindo o corpo do pedido, os parâmetros obrigatórios (cabeçalho e consulta), o status e o corpo de cada resposta; cada desvio entra numa lista, e a fixture falha o teste no fim: ganha a conferência dos dois sentidos (a tela que manda campo fora do contrato e o fake que responde fora dele); perde nada. 2) só as respostas: perde o pedido fora do contrato (por exemplo, a falta de `Idempotency-Key`). 3) o `@seriousme/openapi-schema-validator`: perde porque ele valida o documento OpenAPI, e não as instâncias.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: plano, 01.29 ("o que o catálogo já tem (Ajv, `@seriousme/openapi-schema-validator`) antes de qualquer dependência nova"); `apps/frontend/backoffice-mock/src/contract.mjs`, que já registra o contrato inteiro no Ajv 2020 com o vocabulário da raiz do OpenAPI; conferido num script com os 498 schemas de pedido e resposta do contrato do `board` compilando no modo estrito.
+
+### 01.29: Dependências e grafo do e2e
+
+- **Opções**: 1) `ajv` e `yaml` com `catalog:` nas `devDependencies` do `backoffice-e2e` (pelo `pnpm install`) e `board` nas `implicitDependencies`: ganha o e2e afetado quando o contrato do `board` muda, e o contrato no hash da tarefa; perde o e2e rodando no CI também quando só o Java do `board` muda. 2) só as dependências: perde porque a mudança do contrato não afetaria o e2e no `nx affected` do CI. 3) pôr o contrato só nos `inputs` do `e2e`: perde o mesmo, porque `affected` olha o dono do arquivo, e não os inputs.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `AGENTS.md` da raiz (dependência nova entra no catálogo; `ajv` 8.20.0 e `yaml` 2.9.0 já estão nele); `.github/workflows/ci.yml` (o e2e roda só com projeto de e2e afetado); o BFF fez o mesmo pelo contrato nos inputs do `test` (01.25), mas o BFF já depende do `board` pelo grafo.
+
+### 01.29: Onde mora a fixture do `board`
+
+- **Opções**: 1) automática no `session-test.ts`, em todo teste, com o quadro principal da base e as pessoas do workspace; o `mock-test.ts` continua só para as definições de processo: ganha todo spec abrindo `/quadro` sem semear nada e os specs de quadro sem depender do mock; perde nada (o fake é em memória). 2) só no `mock-test.ts`: perde porque os specs de quadro sem processo continuariam presos ao reset do mock. 3) fixture opcional: perde porque o spec que abre o quadro sem pedi-la cairia no rewrite do Next sem BFF.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `login-required` (o e2e simula o BFF no navegador pela fixture de `src/support`); `session-test.ts` já era a simulação do BFF (`/auth/session` e o repasse); o painel lê as pessoas por `GET /access/workspaces/{id}` (registro do 01.26, parte 4), que a mesma fixture responde.
+
+### 01.29: Falha e lentidão no `board` simulado
+
+- **Opções**: 1) o fake lê o mesmo `x-mock-scenario` que o `mockScenario` já põe nas chamadas a `/panel-api/*`: `slow` atrasa o sucesso em 1,5 s, `error` responde 500 e `unavailable` responde 502 `board_unavailable` (o que o BFF devolve quando o `board` não responde), no corpo de erro do `board`: ganha os specs de falha sem apoio novo; perde nada. 2) um apoio próprio do `board` (`board.failNext`): perde porque duplica o `mockScenario` e muda os specs de falha sem ganho.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `support/mock-scenario.ts` (o cabeçalho entra só em `/panel-api/*` e segue pelo `fallback`); registro do 01.25 (`502 board_unavailable` do BFF); `api-result.ts` do painel (500 e 502 são `server`, falha passageira do `command-board-store.ts`).
+
+### 01.29: O conflito do documento no e2e
+
+- **Opções**: 1) os dois testes de "Recarregar do servidor" e "Manter a minha versão" saem com o aviso do documento (saiu no 01.28), e entra o cenário do `412`: com o card aberto, o registro muda direto no `board` simulado (a mudança de outra pessoa), a edição da descrição sai com a revisão antiga, e a tela mostra "Este item mudou em outro lugar..." e o título do servidor, sem gravar a descrição: ganha o comportamento atual coberto; perde nada. 2) apagar os testes de conflito sem substituto: perde a cobertura do `412`, que o plano pede.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisões "O que reler no 412" (01.26) e "Aviso de gravação sem o conflito do documento" (01.28); plano, 01.29 ("`412` de revisão velha ganha ou ajusta cenário"); `board-errors.ts` (mensagem do `precondition_failed`).
+
+### 01.29: Specs que mudaram de forma com o serviço
+
+- **Opções**: 1) ajustar cada spec ao que a tela faz com o serviço: a gravação com falha usa o arraste (que a tela mostra na hora), porque o card criado só aparece com a resposta; o quadro novo ganha a primeira coluna pela tela, porque o `board` cria o quadro vazio; o progresso do pai conta os filhos diretos (`1/2 filhos`), como o serviço conta; a barreira "Conclusão espera as dependências" mostra a recusa do serviço (`409 card_blocked`); o "Ver diagrama" com a gravação pendente ou com falha conclui a etapa sem esperar a próxima, porque a transição do processo só aparece depois da resposta; o limite rígido passa a ser ligado só pelo menu da coluna e confere o `409 column_wip_limit`: ganha o e2e conferindo o que a tela faz hoje; perde nada. 2) mudar o painel para se comportar como antes: perde porque contraria as decisões do 01.26 ao 01.28 e o modelo do `board` (CopyCard, contagem dos filhos, quadro sem colunas).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `testing-conventions` (teste errado de fato se ajusta, com o motivo); `intent-preview.ts` (sem prévia para `add-card` nem para a transição do processo); `CardView` do `board` (`doneChildren` dos filhos diretos); `CodePrefix.DEFAULT` e `CreateBoard` (quadro sem colunas); `board-errors.ts` (`card_blocked`).
+
+### 01.29: O que sai do e2e e o que entra
+
+- **Opções**: 1) saem o teste de desfazer de `board-cards.spec.ts` e o passo de desfazer da conversão do checklist (P54), "pessoas" e "colunas com limite" do diálogo de configuração (saíram no 01.26), `support/board-documents.ts`, a semeadura de `/boards` do `mock-server.ts` e do `mock-samples.ts` e a base `baseline/boards.json`; o `board-unsaved.spec.ts` fica, porque o aviso de saída continua na tela (`use-unsaved-warning.ts`); entram `board-access.spec.ts` (sessão sem `platformAdmin` e sem `boards:read`, `/sem-acesso` e o menu sem o "Quadro"), o campo do tipo (`PUT .../card-types/{typeId}/fields`) e o valor dele no card, o "Excluir" do próprio comentário (pela `user.personId` da sessão) e as iniciais do responsável escolhido entre os membros: ganha a cobertura do que a tela faz hoje; perde nada que a tela ainda faça. 2) manter os testes retirados com `fixme`: perde porque testariam o que não existe.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: P54 e inventário (o teste de desfazer sai); registros do 01.26 (parte 3), 01.27 e 01.28 ("O que o 01.29 precisa saber"); `use-unsaved-warning.ts` e `board-save-notice.tsx` no painel.
+
+### 01.29: O que sai do mock
+
+- **Opções**: 1) `/boards` sai do contrato (caminhos, 27 schemas e 3 exemplos só dele), dos dados (`seed/boards.json`), da amostra (`samples/board-document.json`), do gerador do Mockoon (coleção `boards`, o `DELETE` com 204, que só o quadro usava) e dos testes; o `smoke.sh` passa a conferir em `/process-definitions` o que conferia de genérico (ETag, `If-Match`, 412, 428, CORS, cenários, troca da coleção e purge), com ids que não existem no seed; o limite de 20 MB do corpo fica, com o motivo novo: ganha o mock só com o que tem tela usando; perde nada. 2) deixar o gerador do `DELETE` genérico, com teste num contrato montado: perde porque seria ramo sem uso real.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: P20 e ADR 0028 ("as rotas `/boards` saem do mock... O mock nunca responde por uma rota que já tem serviço real"); `apps/frontend/backoffice-mock/AGENTS.md` (o ambiente do Mockoon é gerado); o padrão do Mockoon é 100 MB (Context7), acima do `mem_limit` de 256m do container.
+
+### 01.29: O que sai do painel, e o que fica
+
+- **Opções**: 1) saem `quadro/demo/` (12 arquivos, 2.637 linhas), `board-document*.ts`, `storage.ts`, `process-consistency.ts`, `checklist-convert.ts`, `sample-board.ts`, `contract-project-file.ts` do quadro e `relation-mirror.ts` inteiro (o `relatedCardsOf` também só tinha uso em teste), com os specs (13 arquivos, 1.626 linhas), o `toArchiveEntry` de `stored-items.ts`, os `describe` de `mirrorRelation` e `relatedCardsOf` e o `BoardDocument` e o `NewBoardDocument` de `shared/api/contract.ts`; ficam `stored-items.ts` (`toConfig` e `toLanes`), `board-settings.ts`, `history.ts` e `board-change.ts`, que montam as fixtures de specs de módulos que continuam (`card-types`, `lane-guard`, `milestones`, `start-bindings`, `wip-limit`, `delegated-step`): ganha nenhum uso quebrado; perde quatro arquivos de produção usados só por specs. 2) tirar também os quatro e reescrever as fixtures dos specs vizinhos: perde porque mexe em specs de módulos fora do passo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: pedido do passo ("o que ainda tiver uso real fora do mock e do e2e fica, com o motivo registrado"); decisão "O que sai além da lista do inventário" (01.28); `rg` sem referência aos arquivos retirados.
+
+### 01.29: A situação que o "Ver diagrama" gravava no navegador
+
+- **Opções**: 1) sai a gravação da situação da execução no `localStorage` (`backoffice:processos:execucoes:v1`), que nenhuma página lia (`RunViewStore.load` sem chamador), com `createBrowserRunViewStore`, `RUN_VIEW_REFUSED` e as props `run`, `keyPrefix` e `store` que só a alimentavam; fica a espera da gravação do quadro (`flush`) antes de abrir o diagrama, que lê do servidor: ganha o hook só com o que a página usa; perde nada. 2) manter a gravação: perde porque grava no navegador um estado que ninguém lê, contra o ADR 0018 (só as preferências de tela ficam no navegador).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: achado do 01.28 ("ainda grava no navegador a situação que nenhuma página lê"); `rg` da chave e do `load` no repositório; ADR 0028 (o quadro não guarda nada no `localStorage`); o e2e do "Ver diagrama" passou com a espera mantida.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
