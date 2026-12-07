@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { dragToArea } from './flow-drag';
-import { boardOf } from './support/board-documents';
 import { closeCard, openBoard, openCard } from './support/board-screen';
+import { boardOf } from './support/board-service/baseline';
 import { savedProcessStatus } from './support/board-setup';
 import { activeStep, startProcess } from './support/card-process-screen';
 import { test } from './support/mock-test';
@@ -11,6 +11,7 @@ import {
 } from './support/process-documents';
 import {
   completePurchaseRequest,
+  fillPurchaseRequest,
   PURCHASE_REQUEST,
 } from './support/purchase-flow';
 import { menuLink, openByMenu, sideMenu } from './support/side-menu';
@@ -58,8 +59,10 @@ test.describe('processos: diagrama da execução do card', () => {
       cardTitle: CARD,
       processName: PURCHASE_PROCESS,
     });
-    await completePurchaseRequest(section);
+    const request = activeStep(section, 'Preencher o pedido');
+    await fillPurchaseRequest(request);
     await mockScenario.start('slow');
+    await request.getByRole('button', { name: 'Concluir etapa' }).click();
 
     const link = section.getByRole('link', { name: 'Ver diagrama' });
     await link.click();
@@ -101,7 +104,14 @@ test.describe('processos: diagrama da execução do card', () => {
       processName: PURCHASE_PROCESS,
     });
     await mockScenario.start('unavailable');
-    await completePurchaseRequest(section);
+    const request = activeStep(section, 'Preencher o pedido');
+    await fillPurchaseRequest(request);
+    await request.getByRole('button', { name: 'Concluir etapa' }).click();
+    await expect(
+      page.getByRole('alert').filter({
+        hasText: 'As últimas mudanças ainda não foram gravadas no servidor',
+      }),
+    ).toBeVisible();
 
     await section.getByRole('link', { name: 'Ver diagrama' }).click();
 
@@ -111,17 +121,12 @@ test.describe('processos: diagrama da execução do card', () => {
           'O diagrama não abriu porque o quadro ainda não foi gravado no servidor. O aviso acima do quadro diz o motivo.',
       }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('alert').filter({
-        hasText: 'As últimas mudanças ainda não foram gravadas no servidor',
-      }),
-    ).toBeVisible();
     await expect(page).toHaveURL(/\/quadro/);
   });
 
   test('a lista de execuções aberta pelo menu leva ao diagrama e ao card de cada linha', async ({
     page,
-    mock,
+    board,
   }) => {
     await openBoard(page);
     await startProcess({
@@ -130,7 +135,7 @@ test.describe('processos: diagrama da execução do card', () => {
       processName: PURCHASE_PROCESS,
     });
     await expect
-      .poll(() => savedProcessStatus({ mock, cardId: CARD_ID }))
+      .poll(() => savedProcessStatus({ board, cardId: CARD_ID }))
       .toBe('running');
 
     await openByMenu({ page, group: 'Processos', item: 'Execuções' });
@@ -183,7 +188,7 @@ test.describe('processos: diagrama da execução do card', () => {
 
   test('a caixa de tarefas lista a etapa que espera uma pessoa, filtra e leva ao card', async ({
     page,
-    mock,
+    board,
   }) => {
     await openBoard(page);
     await startProcess({
@@ -192,7 +197,7 @@ test.describe('processos: diagrama da execução do card', () => {
       processName: PURCHASE_PROCESS,
     });
     await expect
-      .poll(() => savedProcessStatus({ mock, cardId: CARD_ID }))
+      .poll(() => savedProcessStatus({ board, cardId: CARD_ID }))
       .toBe('running');
 
     await openByMenu({ page, group: 'Processos', item: 'Tarefas' });
@@ -229,15 +234,13 @@ test.describe('processos: diagrama da execução do card', () => {
 
   test('da lista de execuções, o link do card abre o quadro dele, mesmo com outro quadro e outro card abertos antes', async ({
     page,
-    mock,
+    board,
   }) => {
-    await mock.seedBoard(
+    board.seedBoard(
       boardOf({
         id: 'board-2',
         name: 'Pessoas',
-        lanes: [
-          { id: 'todo', title: 'A fazer', cards: ['Admissão da Marina'] },
-        ],
+        lanes: [{ id: 'todo', name: 'A fazer', cards: ['Admissão da Marina'] }],
       }),
     );
     await openBoard(page);
@@ -247,7 +250,7 @@ test.describe('processos: diagrama da execução do card', () => {
       processName: PURCHASE_PROCESS,
     });
     await expect
-      .poll(() => savedProcessStatus({ mock, cardId: CARD_ID }))
+      .poll(() => savedProcessStatus({ board, cardId: CARD_ID }))
       .toBe('running');
     await closeCard(page);
     await page

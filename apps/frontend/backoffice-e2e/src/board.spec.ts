@@ -1,6 +1,5 @@
 import { expect } from '@playwright/test';
 
-import { savedCardTitles } from './support/board-documents';
 import {
   addCard,
   card,
@@ -9,7 +8,7 @@ import {
   openBoard,
   openCard,
 } from './support/board-screen';
-import { test } from './support/mock-test';
+import { test } from './support/session-test';
 import { menuLink } from './support/side-menu';
 
 test.describe('quadro kanban', () => {
@@ -117,7 +116,7 @@ test.describe('quadro kanban', () => {
 
   test('mantém o quadro depois de recarregar a página', async ({
     page,
-    mock,
+    board,
   }) => {
     await openBoard(page);
     await addCard({
@@ -131,7 +130,7 @@ test.describe('quadro kanban', () => {
     ]);
     // WHY: o painel grava no servidor um instante depois da mudança; recarregar antes disso traria o quadro antigo.
     await expect
-      .poll(() => savedCardTitles({ mock, laneTitle: 'Em andamento' }))
+      .poll(() => board.cardTitles({ columnName: 'Em andamento' }))
       .toEqual(['Item 4', 'Card gravado']);
 
     await page.reload();

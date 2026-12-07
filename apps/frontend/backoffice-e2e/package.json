@@ -2,10 +2,15 @@
   "name": "backoffice-e2e",
   "version": "0.0.1",
   "private": true,
+  "devDependencies": {
+    "ajv": "catalog:",
+    "yaml": "catalog:"
+  },
   "nx": {
     "implicitDependencies": [
       "backoffice",
-      "backoffice-mock"
+      "backoffice-mock",
+      "board"
     ]
   }
 }

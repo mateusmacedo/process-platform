@@ -316,7 +316,14 @@ importers:
         specifier: 3.3.2
         version: 3.3.2(react@19.3.1)
 
-  apps/frontend/backoffice-e2e: {}
+  apps/frontend/backoffice-e2e:
+    devDependencies:
+      ajv:
+        specifier: 'catalog:'
+        version: 8.20.0
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.0
 
   apps/frontend/backoffice-mock:
     devDependencies:

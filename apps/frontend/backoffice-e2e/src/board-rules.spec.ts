@@ -1,10 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MAIN_BOARD_ID } from './support/board-documents';
 import { cardTitles, openBoard, openCard } from './support/board-screen';
+import { baselineBoard } from './support/board-service/baseline';
 import { withCardFields, withDoneLane } from './support/board-setup';
 import { startProcess } from './support/card-process-screen';
-import { initialBoard } from './support/mock-samples';
 import { test } from './support/mock-test';
 import { EXAMPLE_PROCESS } from './support/process-documents';
 
@@ -27,7 +26,7 @@ async function openSettings(page: Page) {
 test.describe('quadro kanban: regras do quadro', () => {
   test('trava as regras que dependem da coluna de conclusão e grava as ligadas', async ({
     page,
-    mock,
+    board,
   }) => {
     await openBoard(page);
     const dialog = await openSettings(page);
@@ -60,11 +59,9 @@ test.describe('quadro kanban: regras do quadro', () => {
     await expect(dialog).toBeHidden();
 
     await expect
-      .poll(async () => {
-        const stored = await mock.readBoard(MAIN_BOARD_ID);
-        return stored?.board.config.rules;
-      })
-      .toMatchObject({ doneWaitsProcess: true, doneWaitsBlockers: true });
+      .poll(() => [...(board.boards[0]?.rules ?? [])].sort())
+      .toEqual(['doneWaitsBlockers', 'doneWaitsProcess']);
+    expect(board.boards[0]?.doneColumnId).toBe('done');
     await page.reload();
     await expect(cardTitles(page, 'A fazer').first()).toBeVisible();
     const reopened = await openSettings(page);
@@ -78,11 +75,11 @@ test.describe('quadro kanban: regras do quadro', () => {
 
   test('com "Conclusão espera o processo", recusa levar o card com processo em andamento à conclusão', async ({
     page,
-    mock,
+    board,
   }) => {
-    await mock.seedBoard(
+    board.seedBoard(
       withDoneLane({
-        seed: initialBoard(),
+        seed: baselineBoard(),
         laneId: 'done',
         rules: ['doneWaitsProcess'],
       }),
@@ -106,16 +103,16 @@ test.describe('quadro kanban: regras do quadro', () => {
     await expect(cardTitles(page, DONE_LANE)).toHaveCount(0);
   });
 
-  test('com "Conclusão espera as dependências", recusa levar o card bloqueado à conclusão', async ({
+  test('com "Conclusão espera as dependências", o serviço recusa levar o card bloqueado à conclusão', async ({
     page,
-    mock,
+    board,
   }) => {
     const blocked = withCardFields({
-      seed: initialBoard(),
+      seed: baselineBoard(),
       cardId: 'item-4',
       fields: { blockedBy: ['item-3'] },
     });
-    await mock.seedBoard(
+    board.seedBoard(
       withDoneLane({
         seed: blocked,
         laneId: 'done',
@@ -129,9 +126,11 @@ test.describe('quadro kanban: regras do quadro', () => {
 
     await expect(
       page.getByRole('alert').filter({
-        hasText: `O card Item 4 está bloqueado por Item 3: conclua o que o bloqueia antes de levar o card para ${DONE_LANE}.`,
+        hasText:
+          'O cartão não pode ir para a coluna de conclusão enquanto tiver bloqueios ou filhos pendentes.',
       }),
     ).toBeVisible();
     await expect(cardTitles(page, 'Em andamento')).toHaveText(['Item 4']);
+    expect(board.cardTitles({ columnName: DONE_LANE })).toEqual([]);
   });
 });

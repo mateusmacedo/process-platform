@@ -2,17 +2,14 @@ import type { APIRequestContext, APIResponse } from '@playwright/test';
 
 import type { MockAddress } from './mock-address';
 import type {
-  BoardDocument,
-  BoardSeed,
   ProcessDefinitionDocument,
   ProcessDefinitionSeed,
 } from './mock-documents';
-import { baselineBoards, baselineDefinitions } from './mock-samples';
+import { baselineDefinitions } from './mock-samples';
 
 const HEALTH_PATH = '/health';
 const HEALTH_TIMEOUT_MS = 5_000;
 const PURGE_PATH = '/mockoon-admin/data-buckets/purge';
-const BOARDS_PATH = '/boards';
 const DEFINITIONS_PATH = '/process-definitions';
 const NOT_FOUND = 404;
 const FIRST_REVISION = 1;
@@ -23,12 +20,8 @@ export interface MockServerParams {
 }
 
 export interface MockServer {
-  /** Volta o mock à base do e2e: o `board-1` e o `process-1` de `support/baseline`. */
+  /** Volta o mock à base do e2e: o `process-1` de `support/baseline`. */
   readonly reset: () => Promise<void>;
-  /** `null` quando o mock não tem o quadro. */
-  readonly readBoard: (id: string) => Promise<BoardDocument | null>;
-  /** Cria o quadro ou regrava o que existe, e devolve o documento na revisão que ficou gravada. */
-  readonly seedBoard: (seed: BoardSeed) => Promise<BoardDocument>;
   /** Todas as definições gravadas, inclusive as arquivadas, na ordem em que foram criadas. */
   readonly listDefinitions: () => Promise<readonly ProcessDefinitionDocument[]>;
   /** `null` quando o mock não tem a definição. */
@@ -107,8 +100,8 @@ interface SeedParams {
   readonly seed: { readonly id: string };
 }
 
-// WHY: a semeadura usa só as operações do contrato, com a mesma concorrência por revisão que o painel usa; assim um
-// quadro semeado no meio do teste aparece para o painel como a gravação de outra pessoa.
+// WHY: a semeadura usa só as operações do contrato, com a mesma concorrência por revisão que o painel usa; assim uma
+// definição semeada no meio do teste aparece para o painel como a gravação de outra pessoa.
 async function seedDocument<T extends Stored>({
   request,
   collectionUrl,
@@ -205,11 +198,6 @@ async function resetData({
   }
   await replaceCollection({
     request,
-    collectionUrl: `${address.apiUrl}${BOARDS_PATH}`,
-    documents: baselineBoards(),
-  });
-  await replaceCollection({
-    request,
     collectionUrl: `${address.apiUrl}${DEFINITIONS_PATH}`,
     documents: baselineDefinitions(),
   });
@@ -219,21 +207,9 @@ export function createMockServer({
   request,
   address,
 }: MockServerParams): MockServer {
-  const boardsUrl = `${address.apiUrl}${BOARDS_PATH}`;
   const definitionsUrl = `${address.apiUrl}${DEFINITIONS_PATH}`;
   return {
     reset: () => resetData({ request, address }),
-    readBoard: (id) =>
-      readDocument<BoardDocument>({
-        request,
-        url: documentUrl({ collectionUrl: boardsUrl, id }),
-      }),
-    seedBoard: (seed) =>
-      seedDocument<BoardDocument>({
-        request,
-        collectionUrl: boardsUrl,
-        seed,
-      }),
     listDefinitions: () =>
       listDocuments<ProcessDefinitionDocument>({
         request,

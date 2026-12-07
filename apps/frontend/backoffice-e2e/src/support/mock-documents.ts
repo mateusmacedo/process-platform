@@ -13,33 +13,6 @@ export interface JsonObject {
   readonly [field: string]: Json | undefined;
 }
 
-export interface BoardCard extends JsonObject {
-  readonly id: string;
-  readonly title: string;
-}
-
-export interface BoardLane extends JsonObject {
-  readonly id: string;
-  readonly title: string;
-  readonly cards: readonly BoardCard[];
-}
-
-export interface Board extends JsonObject {
-  readonly lanes: readonly BoardLane[];
-  readonly archive: readonly JsonObject[];
-  readonly labels: readonly JsonObject[];
-  readonly nextNumber: number;
-  readonly config: JsonObject;
-}
-
-export interface BoardDocument {
-  readonly id: string;
-  readonly name: string;
-  readonly revision: number;
-  readonly schemaVersion: number;
-  readonly board: Board;
-}
-
 export interface ProcessVersion extends JsonObject {
   readonly version: number;
   readonly publishedAt: string;
@@ -66,5 +39,4 @@ export interface ProcessDefinitionDocument {
 /** Documento a semear: a revisão quem decide é a semeadura, pela que o mock tem gravada. */
 export type Seed<T> = Omit<T, 'revision'>;
 
-export type BoardSeed = Seed<BoardDocument>;
 export type ProcessDefinitionSeed = Seed<ProcessDefinitionDocument>;

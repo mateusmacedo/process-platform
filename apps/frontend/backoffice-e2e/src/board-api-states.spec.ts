@@ -1,8 +1,13 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { savedCardTitles, withCard } from './support/board-documents';
-import { addCard, cardTitles, openBoard } from './support/board-screen';
-import { initialBoard } from './support/mock-samples';
+import {
+  card,
+  cardTitles,
+  lane,
+  openBoard,
+  openCard,
+} from './support/board-screen';
+import type { BoardWorld } from './support/board-service/world';
 import { test } from './support/mock-test';
 
 const INITIAL_TODO = ['Item 1', 'Item 2', 'Item 3'];
@@ -15,9 +20,17 @@ function notice(page: Page, text: string): Locator {
   return page.getByRole('alert').filter({ hasText: text });
 }
 
-/** O aviso de que o quadro mudou em outro lugar, com as duas saídas. */
-function conflictNotice(page: Page): Locator {
-  return notice(page, 'Este quadro foi alterado em outro lugar');
+/**
+ * A edição de outra pessoa, feita direto no serviço com a tela aberta: o card passa a uma revisão que a página não
+ * leu, e a próxima edição dela leva a revisão antiga em `If-Match`.
+ */
+function retitleElsewhere(board: BoardWorld, title: string): void {
+  const changed = board.cardByTitle('Item 4');
+  if (changed === undefined) {
+    throw new Error('A base do e2e não tem o Item 4.');
+  }
+  changed.title = title;
+  changed.revision += 1;
 }
 
 test.describe('quadro kanban: leitura pela API', () => {
@@ -57,87 +70,48 @@ test.describe('quadro kanban: leitura pela API', () => {
 test.describe('quadro kanban: gravação pela API', () => {
   test('avisa a falha da gravação, mantém a mudança na tela e grava com Tentar de novo', async ({
     page,
-    mock,
+    board,
     mockScenario,
   }) => {
     await openBoard(page);
     await mockScenario.start('unavailable');
-    await addCard({ page, laneName: 'Em andamento', title: 'Card pendente' });
+    await card(page, 'Item 1').dragTo(lane(page, 'Concluído'));
 
     const failure = notice(
       page,
       'As últimas mudanças ainda não foram gravadas no servidor',
     );
     await expect(failure).toBeVisible();
-    await expect(cardTitles(page, 'Em andamento')).toHaveText([
-      'Item 4',
-      'Card pendente',
-    ]);
-    expect(await savedCardTitles({ mock, laneTitle: 'Em andamento' })).toEqual([
-      'Item 4',
-    ]);
+    await expect(cardTitles(page, 'Concluído')).toHaveText(['Item 1']);
+    expect(board.cardTitles({ columnName: 'Concluído' })).toEqual([]);
 
     await mockScenario.stop();
     await failure.getByRole('button', { name: 'Tentar de novo' }).click();
 
     await expect(failure).toHaveCount(0);
     await expect
-      .poll(() => savedCardTitles({ mock, laneTitle: 'Em andamento' }))
-      .toEqual(['Item 4', 'Card pendente']);
+      .poll(() => board.cardTitles({ columnName: 'Concluído' }))
+      .toEqual(['Item 1']);
   });
 });
 
-test.describe('quadro kanban: conflito com outra gravação', () => {
-  // NOTE: semear com a tela aberta é a gravação de outra pessoa: o servidor passa a uma revisão que a página não leu, e
-  // a próxima gravação dela é recusada.
-  test.beforeEach(async ({ page, mock }) => {
+test.describe('quadro kanban: edição sobre uma revisão velha', () => {
+  test('recusa a edição com 412, mostra a versão do servidor e pede a mudança de novo', async ({
+    page,
+    board,
+  }) => {
     await openBoard(page);
-    await mock.seedBoard(
-      withCard({
-        seed: initialBoard(),
-        laneId: 'done',
-        title: 'Card de outra pessoa',
-      }),
-    );
-    await addCard({ page, laneName: 'Em andamento', title: 'Meu card' });
-    await expect(conflictNotice(page)).toBeVisible();
-  });
+    const details = await openCard(page, 'Item 4');
+    retitleElsewhere(board, 'Item 4 de outra pessoa');
 
-  test('Recarregar do servidor traz a versão de lá e descarta a desta página', async ({
-    page,
-    mock,
-  }) => {
-    await conflictNotice(page)
-      .getByRole('button', { name: 'Recarregar do servidor' })
-      .click();
+    await details.getByLabel('Descrição').fill('Minha descrição');
 
-    await expect(conflictNotice(page)).toHaveCount(0);
-    await expect(cardTitles(page, 'Concluído')).toHaveText([
-      'Card de outra pessoa',
-    ]);
-    await expect(cardTitles(page, 'Em andamento')).toHaveText(['Item 4']);
-    expect(await savedCardTitles({ mock, laneTitle: 'Em andamento' })).toEqual([
-      'Item 4',
-    ]);
-  });
-
-  test('Manter a minha versão grava o quadro desta página por cima', async ({
-    page,
-    mock,
-  }) => {
-    await conflictNotice(page)
-      .getByRole('button', { name: 'Manter a minha versão' })
-      .click();
-
-    await expect(conflictNotice(page)).toHaveCount(0);
-    await expect(cardTitles(page, 'Em andamento')).toHaveText([
-      'Item 4',
-      'Meu card',
-    ]);
-    await expect(cardTitles(page, 'Concluído')).toHaveCount(0);
-    await expect
-      .poll(() => savedCardTitles({ mock, laneTitle: 'Em andamento' }))
-      .toEqual(['Item 4', 'Meu card']);
-    expect(await savedCardTitles({ mock, laneTitle: 'Concluído' })).toEqual([]);
+    await expect(
+      page.getByText(
+        'Este item mudou em outro lugar depois que você o abriu. A tela já mostra a versão atual; faça a mudança de novo.',
+      ),
+    ).toBeVisible();
+    await expect(card(page, 'Item 4 de outra pessoa')).toBeVisible();
+    expect(board.cardByTitle('Item 4 de outra pessoa')?.description).toBe('');
   });
 });

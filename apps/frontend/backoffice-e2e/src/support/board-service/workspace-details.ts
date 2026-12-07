@@ -1,0 +1,41 @@
+import type { Page } from '@playwright/test';
+
+import type { BoardWorld } from './world';
+
+export interface WorkspaceDetailsParams {
+  readonly page: Page;
+  readonly world: BoardWorld;
+  readonly workspaceName: string;
+}
+
+/**
+ * WHY: o quadro lê as pessoas do workspace ativo pelo `access` (`GET /access/workspaces/{id}`, pelo BFF) para o
+ * responsável, as iniciais no card e o autor do comentário. Só esse caminho é respondido aqui; o spec que simula o
+ * `access` registra as próprias rotas depois, e elas valem sobre esta.
+ */
+export async function installWorkspaceDetails({
+  page,
+  world,
+  workspaceName,
+}: WorkspaceDetailsParams): Promise<void> {
+  const path = `/access/workspaces/${world.workspaceId}`;
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        json: {
+          id: world.workspaceId,
+          name: workspaceName,
+          permissions: [],
+          roles: [],
+          members: world.members,
+        },
+      });
+    },
+  );
+}
