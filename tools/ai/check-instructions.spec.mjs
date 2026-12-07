@@ -946,6 +946,39 @@ describe('checkInstructions', () => {
       expect(counts.scopes).toBe(1);
     });
 
+    it('ignora o que o git ignora, como uma worktree interna', () => {
+      const root = baseRoot();
+      addAgent(root, 'architecture.md', frontmatter('architecture'));
+      write(root, '.gitignore', '.claude/worktrees\n');
+      const worktree = '.claude/worktrees/gh-1';
+      write(root, `${worktree}/AGENTS.md`, '# Cópia sem CLAUDE.md\n');
+      addAgent(root, 'architecture.md', frontmatter('architecture'), worktree);
+      spawnSync('git', ['init', '-q'], { cwd: root });
+
+      const { errors, counts } = checkInstructions({
+        root,
+        claudeHome: EMPTY_HOME,
+      });
+
+      expect(errors).toEqual([]);
+      expect(counts.scopes).toBe(1);
+      expect(counts.agents).toBe(1);
+    });
+
+    it('fora de um repositório git, lê a pasta que o .gitignore cita', () => {
+      const root = baseRoot();
+      write(root, '.gitignore', '.claude/worktrees\n');
+      write(
+        root,
+        '.claude/worktrees/gh-1/AGENTS.md',
+        '# Cópia sem CLAUDE.md\n',
+      );
+
+      expect(errorsOf(root)).toEqual([
+        '.claude/worktrees/gh-1/AGENTS.md: falta o CLAUDE.md irmão com `@AGENTS.md`',
+      ]);
+    });
+
     it('não segue symlink de diretório', () => {
       const root = baseRoot();
       addWebScope(root);

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Fitness function das instruções de IA por escopo (ADR 0012). Só Node, sem
 // dependência: roda no `pnpm lint` e no CI.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -85,21 +86,46 @@ function fail(ctx, file, message) {
   ctx.errors.push(`${path.relative(ctx.root, file) || '.'}: ${message}`);
 }
 
+// WHY: o que o git ignora não é instrução do repositório. As worktrees
+// internas (`.claude/worktrees/`) são cópias do checkout, e lê-las repetiria
+// cada rule, skill e agente. Fora de um repositório git, nada é ignorado.
+function gitIgnoredDirs(root) {
+  const result = spawnSync(
+    'git',
+    [
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '--directory',
+      '-z',
+    ],
+    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (result.status !== 0) return new Set();
+  return new Set(
+    result.stdout
+      .split('\0')
+      .filter((entry) => entry.endsWith('/'))
+      .map((entry) => path.join(root, entry.slice(0, -1))),
+  );
+}
+
 function walk(root) {
   const found = { agentsMd: [], agentsDirs: [], claudeDirs: [] };
-  collectScopeEntries(root, found);
+  collectScopeEntries(root, found, gitIgnoredDirs(root));
   return found;
 }
 
-function collectScopeEntries(dir, found) {
+function collectScopeEntries(dir, found, ignored) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isSymbolicLink()) continue;
     if (entry.isDirectory()) {
-      if (SKIPPED_DIRS.has(entry.name)) continue;
+      if (SKIPPED_DIRS.has(entry.name) || ignored.has(full)) continue;
       if (entry.name === '.agents') found.agentsDirs.push(full);
       if (entry.name === '.claude') found.claudeDirs.push(full);
-      collectScopeEntries(full, found);
+      collectScopeEntries(full, found, ignored);
     } else if (entry.name === 'AGENTS.md') {
       found.agentsMd.push(full);
     }
