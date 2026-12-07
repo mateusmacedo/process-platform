@@ -104,41 +104,10 @@ purge() {
   call POST /mockoon-admin/data-buckets/purge -H "Authorization: Bearer ${TOKEN}"
 }
 
-board() {
-  local id="$1" name="$2" revision="$3"
-  printf '{"id":"%s","name":"%s","revision":%s,"schemaVersion":3,"board":{"lanes":[{"id":"todo","title":"A fazer","cards":[]}],"archive":[],"labels":[],"nextNumber":1,"config":{"keyPrefix":"QD"}}}' \
-    "$id" "$name" "$revision"
-}
-
 definition() {
   local id="$1" name="$2" revision="$3"
   printf '{"id":"%s","revision":%s,"schemaVersion":1,"definition":{"id":"%s","name":"%s","createdAt":"2026-11-26T12:00:00.000Z","updatedAt":"2026-11-26T12:00:00.000Z","draftText":null,"versions":[]}}' \
     "$id" "$revision" "$id" "$name"
-}
-
-# NOTE: cinco anexos de 500 KB como `data:` URL, o maior quadro que o painel
-# costuma gravar; passa de 3 MB.
-large_board() {
-  node -e '
-    const url = `data:application/octet-stream;base64,${"A".repeat(680000)}`;
-    const attachments = [1, 2, 3, 4, 5].map((n) => ({
-      id: `attachment-${n}`,
-      name: `arquivo-${n}.bin`,
-      url,
-      at: "2026-11-26T12:00:00.000Z",
-      size: 510000,
-    }));
-    const card = { id: "item-1", title: "Item 1", number: 1, attachments };
-    const board = {
-      lanes: [{ id: "todo", title: "A fazer", cards: [card] }],
-      archive: [],
-      labels: [],
-      nextNumber: 2,
-      config: { keyPrefix: "QD" },
-    };
-    const document = { id: "board-2", name: "Suporte", revision: 3, schemaVersion: 3, board };
-    process.stdout.write(JSON.stringify(document));
-  '
 }
 
 echo "Fumaça do mock em ${BASE}"
@@ -155,99 +124,67 @@ call POST /mockoon-admin/data-buckets/purge
 expect 'purge sem token é recusado' 401
 purge
 expect 'purge com o token volta aos dados iniciais' 200
-call GET /boards
-expect 'GET /boards' 200 ETag ''
-expect_body 'a lista traz o quadro inicial' '"id":"board-1","name":"Quadro principal","revision":1'
 call GET /process-definitions
-expect 'GET /process-definitions' 200
-expect_body 'a lista traz o processo inicial' '"id":"process-1","revision":1'
+expect 'GET /process-definitions' 200 ETag ''
+expect_body 'a lista traz o processo inicial' '"id":"process-1"'
 
-echo '--- quadros: leitura, criação e gravação com revisão'
-call GET /boards/board-1
-expect 'GET /boards/board-1' 200 ETag '"1"'
-call GET /boards/board-9
-expect_problem 'GET de quadro que não existe' 404
-call POST /boards "${JSON[@]}" -d "$(board board-2 Suporte 1)"
-expect 'POST /boards cria com revision 1' 201 ETag '"1"'
-call POST /boards "${JSON[@]}" -d "$(board board-2 Suporte 1)"
-expect_problem 'POST com id que já existe' 422
-call POST /boards "${JSON[@]}" -d "$(board board-3 Vendas 2)"
-expect_problem 'POST com revision diferente de 1' 422
-call POST /boards "${JSON[@]}" -d '{"name":"Sem id"}'
-expect_problem 'POST sem os campos obrigatórios' 422
-call POST /boards "${JSON[@]}" -d 'isto não é JSON'
-expect_problem 'POST com corpo que não é JSON' 400
-call PUT /boards/board-2 "${JSON[@]}" -d "$(board board-2 Atendimento 2)"
-expect_problem 'PUT sem If-Match' 428
-call PUT /boards/board-9 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(board board-9 Outro 2)"
-expect_problem 'PUT em quadro que não existe' 404
-call PUT /boards/board-2 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(board board-2 Atendimento 2)"
-expect 'PUT com a revisão lida grava a revisão 2' 200 ETag '"2"'
-call GET /boards/board-2
-expect 'GET devolve a revisão gravada' 200 ETag '"2"'
-expect_body 'GET devolve o documento gravado' '"name":"Atendimento","revision":2'
-call PUT /boards/board-2 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(board board-2 Atrasado 2)"
-expect_problem 'PUT com revisão desatualizada' 412
-call PUT /boards/board-2 "${JSON[@]}" -H 'If-Match: "2"' -d '{"name":'
-expect_problem 'PUT com corpo que não é JSON' 400
-call PUT /boards/board-2 "${JSON[@]}" -H 'If-Match: "2"' -d "$(board board-2 Atendimento 7)"
-expect_problem 'PUT com revision que não é a lida mais 1' 422
-call PUT /boards/board-2 "${JSON[@]}" -H 'If-Match: "2"' -d "$(board board-7 Atendimento 3)"
-expect_problem 'PUT com id diferente do endereço' 422
-call PUT /boards/board-2 "${JSON[@]}" -H 'If-Match: "2"' -H 'Expect:' --data-binary @- < <(large_board)
-expect 'PUT com corpo de mais de 3 MB' 200 ETag '"3"'
-if ((${#BODY} > 3000000)); then
-  report ok "o corpo grande volta inteiro (${#BODY} caracteres)"
-else
-  report falha 'o corpo grande volta inteiro' "vieram ${#BODY} caracteres"
-fi
-
-echo '--- quadros: remoção e operações fora do contrato'
-call DELETE /boards/board-2
-expect 'DELETE /boards/board-2' 204
-call GET /boards/board-2
-expect_problem 'GET depois da remoção' 404
-call DELETE /boards/board-2
-expect_problem 'DELETE de quadro que não existe' 404
-call PATCH /boards/board-1 "${JSON[@]}" -d '{"name":"Outro"}'
-expect_problem 'PATCH é recusado' 405
-call DELETE /boards
-expect_problem 'DELETE da coleção é recusado' 405
-
-echo '--- definições de processo'
+echo '--- definições de processo: leitura, criação e gravação com revisão'
 call GET /process-definitions/process-1
 expect 'GET /process-definitions/process-1' 200 ETag '"1"'
 call GET /process-definitions/process-9
 expect_problem 'GET de definição que não existe' 404
-call POST /process-definitions "${JSON[@]}" -d "$(definition process-2 Atendimento 1)"
+call POST /process-definitions "${JSON[@]}" -d "$(definition process-6 Atendimento 1)"
 expect 'POST /process-definitions cria com revision 1' 201 ETag '"1"'
-call PUT /process-definitions/process-2 "${JSON[@]}" -d "$(definition process-2 Triagem 2)"
+call POST /process-definitions "${JSON[@]}" -d "$(definition process-6 Atendimento 1)"
+expect_problem 'POST com id que já existe' 422
+call POST /process-definitions "${JSON[@]}" -d "$(definition process-7 Vendas 2)"
+expect_problem 'POST com revision diferente de 1' 422
+call POST /process-definitions "${JSON[@]}" -d '{"name":"Sem id"}'
+expect_problem 'POST sem os campos obrigatórios' 422
+call POST /process-definitions "${JSON[@]}" -d 'isto não é JSON'
+expect_problem 'POST com corpo que não é JSON' 400
+call PUT /process-definitions/process-6 "${JSON[@]}" -d "$(definition process-6 Triagem 2)"
 expect_problem 'PUT sem If-Match' 428
-call PUT /process-definitions/process-2 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(definition process-2 Triagem 2)"
-expect 'PUT com a revisão lida grava a revisão 2' 200 ETag '"2"'
-call PUT /process-definitions/process-2 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(definition process-2 Atrasado 2)"
-expect_problem 'PUT com revisão desatualizada' 412
 call PUT /process-definitions/process-9 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(definition process-9 Outro 2)"
 expect_problem 'PUT em definição que não existe' 404
-call DELETE /process-definitions/process-2
+call PUT /process-definitions/process-6 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(definition process-6 Triagem 2)"
+expect 'PUT com a revisão lida grava a revisão 2' 200 ETag '"2"'
+call GET /process-definitions/process-6
+expect 'GET devolve a revisão gravada' 200 ETag '"2"'
+expect_body 'GET devolve o documento gravado' '"revision":2'
+call PUT /process-definitions/process-6 "${JSON[@]}" -H "$IF_MATCH_FIRST_REVISION" -d "$(definition process-6 Atrasado 2)"
+expect_problem 'PUT com revisão desatualizada' 412
+call PUT /process-definitions/process-6 "${JSON[@]}" -H 'If-Match: "2"' -d '{"name":'
+expect_problem 'PUT com corpo que não é JSON' 400
+call PUT /process-definitions/process-6 "${JSON[@]}" -H 'If-Match: "2"' -d "$(definition process-6 Triagem 7)"
+expect_problem 'PUT com revision que não é a lida mais 1' 422
+call PUT /process-definitions/process-6 "${JSON[@]}" -H 'If-Match: "2"' -d "$(definition process-7 Triagem 3)"
+expect_problem 'PUT com id diferente do endereço' 422
+
+echo '--- definições de processo: operações fora do contrato'
+call DELETE /process-definitions/process-6
 expect_problem 'DELETE de definição é recusado (o catálogo só arquiva)' 405
+call PATCH /process-definitions/process-1 "${JSON[@]}" -d '{"name":"Outro"}'
+expect_problem 'PATCH é recusado' 405
+call DELETE /process-definitions
+expect_problem 'DELETE da coleção é recusado' 405
 
 echo '--- CORS'
-call OPTIONS /boards/board-1 -H 'Origin: http://localhost:3000' \
+call OPTIONS /process-definitions/process-1 -H 'Origin: http://localhost:3000' \
   -H 'Access-Control-Request-Method: PUT' \
   -H 'Access-Control-Request-Headers: content-type,if-match,x-mock-scenario'
 expect 'preflight libera If-Match e X-Mock-Scenario' 200 \
   Access-Control-Allow-Headers 'Content-Type, If-Match, X-Mock-Scenario'
 expect 'preflight libera a origem' 200 Access-Control-Allow-Origin '*'
-call GET /boards/board-1 -H 'Origin: http://localhost:3000'
+call GET /process-definitions/process-1 -H 'Origin: http://localhost:3000'
 expect 'a resposta expõe o ETag ao navegador' 200 Access-Control-Expose-Headers ETag
 
 echo '--- cenários do X-Mock-Scenario'
-call GET /boards -H 'X-Mock-Scenario: error'
+call GET /process-definitions -H 'X-Mock-Scenario: error'
 expect_problem 'error' 500
 call GET /process-definitions/process-1 -H 'X-Mock-Scenario: unavailable'
 expect_problem 'unavailable' 503
-call GET /boards/board-1 -H 'X-Mock-Scenario: slow'
+call GET /process-definitions/process-1 -H 'X-Mock-Scenario: slow'
 if awk -v taken="$SECONDS_TAKEN" 'BEGIN { exit !(taken >= 1.4) }'; then
   expect "slow responde depois de ${SECONDS_TAKEN} s" 200 ETag '"1"'
 else
@@ -255,19 +192,18 @@ else
 fi
 
 echo '--- semeadura (só do mock) e volta ao estado inicial'
-call PUT /boards "${JSON[@]}" -d "[$(board board-5 Semeado 1)]"
-expect 'PUT /boards troca a coleção inteira' 200
-call GET /boards
-expect_body 'a lista traz só o que foi semeado' '[{"id":"board-5"'
-call PUT /boards "${JSON[@]}" -d '{"id":"board-5"}'
-expect_problem 'PUT /boards com corpo que não é lista de documentos' 422
+call PUT /process-definitions "${JSON[@]}" -d "[$(definition process-10 Semeado 1)]"
+expect 'PUT /process-definitions troca a coleção inteira' 200
+call GET /process-definitions
+expect_body 'a lista traz só o que foi semeado' '[{"id":"process-10"'
+call PUT /process-definitions "${JSON[@]}" -d '{"id":"process-10"}'
+expect_problem 'PUT /process-definitions com corpo que não é lista de documentos' 422
 purge
 expect 'purge' 200
-call GET /boards
-expect_body 'o quadro inicial voltou' '"id":"board-1","name":"Quadro principal","revision":1'
-expect_no_body 'o quadro semeado saiu' '"id":"board-5"'
 call GET /process-definitions
-expect_no_body 'a definição criada saiu' '"id":"process-2"'
+expect_body 'o processo inicial voltou' '"id":"process-1"'
+expect_no_body 'o processo semeado saiu' '"id":"process-10"'
+expect_no_body 'a definição criada saiu' '"id":"process-6"'
 
 if ((FAILURES > 0)); then
   echo "ERRO: ${FAILURES} caso(s) falharam." >&2

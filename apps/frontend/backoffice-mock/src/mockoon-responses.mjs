@@ -3,7 +3,6 @@ import {
   methodIs,
   scenarioIs,
   stableUuid,
-  URL_ID,
   urlHasId,
 } from './mockoon-rules.mjs';
 
@@ -32,18 +31,6 @@ function stored({ collection, key, label, rules, headers }) {
   };
 }
 
-// WHY: a remoção do CRUD do Mockoon responde 200 com `{}`; o contrato pede
-// 204, então o template tira o documento do data bucket.
-function removal(collection) {
-  const bucket = collection.path;
-  return {
-    ...baseResponse({ collection, key: 'delete', label: 'Remove o documento' }),
-    statusCode: 204,
-    body: `{{#each (dataRaw '${bucket}')}}{{#if (eq id ${URL_ID})}}{{setData 'del' '${bucket}' @index}}{{/if}}{{/each}}`,
-    rules: [methodIs('delete'), urlHasId(true)],
-  };
-}
-
 // WHY: o Mockoon monta os cabeçalhos antes de gravar; na gravação a revisão
 // nova está no corpo, e na leitura está no data bucket.
 function successes(collection) {
@@ -51,7 +38,6 @@ function successes(collection) {
   const storedTag = [
     { key: 'ETag', value: `"{{${storedRevision(collection)}}}"` },
   ];
-  const list = collection.deletable ? withSlow(removal(collection)) : [];
   const replace = stored({
     collection,
     key: 'replace',
@@ -80,13 +66,12 @@ function successes(collection) {
     rules: [],
     headers: [],
   });
-  list.push(
+  return [
     ...withSlow(replace),
     ...withSlow(create),
     ...withSlow(read),
     ...withSlow({ ...whole, default: true }),
-  );
-  return list;
+  ];
 }
 
 // NOTE: a primeira resposta cuja regra casa é a servida; por isso as recusas

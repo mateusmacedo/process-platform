@@ -75,19 +75,21 @@ describe('buildEnvironment', () => {
 
     expect(Object.keys(schemas)).toEqual([
       'JsonContainer',
-      'BoardDocument',
-      'BoardDocumentList',
       'ProcessDefinitionDocument',
       'ProcessDefinitionDocumentList',
     ]);
-    expect(schemas.BoardDocumentList.items).toEqual(schemas.BoardDocument);
+    expect(schemas.ProcessDefinitionDocumentList.items).toEqual(
+      schemas.ProcessDefinitionDocument,
+    );
   });
 
   it('recusa dado inicial com abertura de template', () => {
-    const tainted = { ...seeds, boards: [{ id: 'board-1', name: '{{now}}' }] };
-
+    const tainted = {
+      ...seeds,
+      'process-definitions': [{ id: 'process-1', name: '{{now}}' }],
+    };
     expect(() => buildEnvironment({ contract, seeds: tainted })).toThrow(
-      'Os dados de "boards" contêm "{{"',
+      'Os dados de "process-definitions" contêm "{{"',
     );
   });
 
@@ -103,7 +105,9 @@ describe('buildEnvironment', () => {
 
     expect(ids.every((id) => UUID.test(id))).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(stableUuid('route:boards')).toBe(routeOf('boards').uuid);
+    expect(stableUuid('route:process-definitions')).toBe(
+      routeOf('process-definitions').uuid,
+    );
     expect(environment.rootChildren.map((child) => child.uuid)).toEqual(
       environment.routes.map((route) => route.uuid),
     );
@@ -123,7 +127,7 @@ describe('buildEnvironment', () => {
   });
 
   it('checa a gravação na ordem do contrato: 428, 404, 412 e só então o corpo', () => {
-    const statuses = routeOf('boards')
+    const statuses = routeOf('process-definitions')
       .responses.map((response) => response.statusCode)
       .filter((status) => [400, 404, 412, 422, 428].includes(status));
 
@@ -131,11 +135,10 @@ describe('buildEnvironment', () => {
   });
 
   it('atrasa só as respostas de sucesso no cenário slow', () => {
-    const slow = routeOf('boards').responses.filter(
+    const slow = routeOf('process-definitions').responses.filter(
       (response) => response.latency > 0,
     );
-
-    expect(slow).toHaveLength(5);
+    expect(slow).toHaveLength(4);
     for (const response of slow) {
       expect(response.latency).toBe(SLOW_LATENCY_MS);
       expect(response.statusCode).toBeLessThan(300);
@@ -145,21 +148,6 @@ describe('buildEnvironment', () => {
         value: 'slow',
       });
     }
-  });
-
-  it('remove o documento com 204 só onde o contrato tem DELETE', () => {
-    const removes = (endpoint, source) =>
-      routeOf(endpoint, source).responses.some(
-        (response) => response.statusCode === 204,
-      );
-    const withoutDelete = structuredClone(contract);
-    delete withoutDelete.paths['/boards/{id}'].delete;
-
-    expect(removes('boards')).toBe(true);
-    expect(removes('process-definitions')).toBe(false);
-    expect(
-      removes('boards', buildEnvironment({ contract: withoutDelete, seeds })),
-    ).toBe(false);
   });
 
   it('serve a checagem de saúde fora das coleções', () => {

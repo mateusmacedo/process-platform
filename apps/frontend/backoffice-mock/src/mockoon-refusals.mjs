@@ -118,9 +118,6 @@ function outOfContract(collection) {
     title: 'Operação fora do contrato',
     detail: 'A API não tem esta operação neste endereço.',
   };
-  const removal = collection.deletable
-    ? [methodIs('delete'), urlHasId(false)]
-    : [methodIs('delete')];
   return [
     problemResponse({
       collection,
@@ -132,7 +129,7 @@ function outOfContract(collection) {
       collection,
       key: 'delete-refused',
       problem,
-      rules: removal,
+      rules: [methodIs('delete')],
     }),
   ];
 }

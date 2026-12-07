@@ -56,15 +56,6 @@ describe('dados iniciais', () => {
     },
   );
 
-  it('trazem o quadro padrão do painel, que também serve de item da lista', () => {
-    const [board] = seeds.boards;
-
-    expect(board).toMatchObject({ id: 'board-1', name: 'Compras' });
-    expect(
-      validate({ pointer: schemaPointer('BoardSummary'), value: board }),
-    ).toEqual([]);
-  });
-
   it.each(seeds['process-definitions'])(
     'o processo $id tem o id repetido no envelope e o rascunho igual à última versão publicada',
     (document) => {
@@ -75,25 +66,6 @@ describe('dados iniciais', () => {
       expect(document.definition.draftText).toBe(versions.at(-1).documentText);
     },
   );
-
-  it('todo card que executa um processo segue uma versão publicada nos dados iniciais', () => {
-    const published = new Set();
-    for (const document of seeds['process-definitions']) {
-      for (const version of document.definition.versions) {
-        published.add(`${document.id}@${version.version}`);
-      }
-    }
-
-    const followed = [];
-    for (const document of seeds.boards) {
-      for (const process of document.board.processes ?? []) {
-        followed.push(`${process.definitionId}@${process.version}`);
-      }
-    }
-
-    expect(followed.length).toBeGreaterThan(0);
-    expect(followed.filter((key) => !published.has(key))).toEqual([]);
-  });
 });
 
 describe('amostras gravadas pelo painel', () => {

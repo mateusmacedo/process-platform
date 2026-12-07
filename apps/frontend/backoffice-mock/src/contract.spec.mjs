@@ -86,17 +86,12 @@ describe('contrato OpenAPI', () => {
     expect(validator.version).toBe('3.1');
   });
 
-  it('prevê as operações dos quadros e das definições, sem remover definição', () => {
+  it('prevê as operações das definições, sem remover definição', () => {
     const listed = operations.map(
       (operation) => `${operation.method} ${operation.path}`,
     );
 
     expect(listed).toEqual([
-      'get /boards',
-      'post /boards',
-      'get /boards/{id}',
-      'put /boards/{id}',
-      'delete /boards/{id}',
       'get /process-definitions',
       'post /process-definitions',
       'get /process-definitions/{id}',
@@ -140,7 +135,7 @@ describe('contrato OpenAPI', () => {
         (operation.method === 'get' && operation.path.endsWith('{id}')),
     );
 
-    expect(withTag).toHaveLength(6);
+    expect(withTag).toHaveLength(3);
     for (const operation of withTag) {
       const success = responsesOf(operation).find((item) =>
         SUCCESS.test(item.status),
@@ -157,7 +152,7 @@ describe('contrato OpenAPI', () => {
       (operation) => operation.method === 'put',
     );
 
-    expect(replacements).toHaveLength(2);
+    expect(replacements).toHaveLength(1);
     for (const operation of replacements) {
       const { parameters } = contract.paths[operation.path].put;
       const ifMatch = parameters
@@ -202,14 +197,16 @@ describe('exemplos do contrato', () => {
 
 describe('resolveRef', () => {
   it('segue a referência local, com `/` escapado no caminho', () => {
-    const target = resolveRef({ contract, ref: '#/paths/~1boards/get' });
-
-    expect(target.operationId).toBe('listBoards');
+    const target = resolveRef({
+      contract,
+      ref: '#/paths/~1process-definitions/get',
+    });
+    expect(target.operationId).toBe('listProcessDefinitions');
   });
 
   it('recusa a referência para fora do contrato', () => {
     expect(() =>
-      resolveRef({ contract, ref: 'outro.yaml#/components/schemas/Board' }),
+      resolveRef({ contract, ref: 'outro.yaml#/components/schemas/Problem' }),
     ).toThrow('Referência fora do contrato');
   });
 
@@ -265,15 +262,14 @@ describe('closedContract', () => {
   });
 
   it('mantém aberto o schema que declara `additionalProperties`', () => {
-    expect(closed.BoardDocument.additionalProperties).toBe(false);
-    expect(closed.CardActivity.additionalProperties).toBe(true);
-    expect(closed.BoardSummary.additionalProperties).toBe(true);
+    expect(closed.ProcessDefinitionDocument.additionalProperties).toBe(false);
+    expect(closed.Problem.additionalProperties).toBe(true);
   });
 
   it('não altera o contrato original', () => {
-    expect(contract.components.schemas.BoardDocument).not.toHaveProperty(
-      'additionalProperties',
-    );
+    expect(
+      contract.components.schemas.ProcessDefinitionDocument,
+    ).not.toHaveProperty('additionalProperties');
   });
 });
 
@@ -297,10 +293,19 @@ describe('createValidator', () => {
   });
 
   it('não confere o formato, que o painel lê de forma mais ampla', () => {
-    const comment = { id: 'c1', at: '26/11/2026', author: 'Ana', text: 'Oi' };
-
+    const definition = {
+      id: 'process-1',
+      name: 'Compras',
+      createdAt: '26/11/2026',
+      updatedAt: '26/11/2026',
+      draftText: null,
+      versions: [],
+    };
     expect(
-      validate({ pointer: schemaPointer('CardComment'), value: comment }),
+      validate({
+        pointer: schemaPointer('ProcessDefinition'),
+        value: definition,
+      }),
     ).toEqual([]);
   });
 

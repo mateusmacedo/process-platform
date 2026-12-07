@@ -37,7 +37,9 @@ describe('readSeeds', () => {
   it('lê os dados iniciais de cada coleção pelo endereço dela', () => {
     const seeds = readSeeds();
 
-    expect(Object.keys(seeds)).toEqual(['boards', 'process-definitions']);
-    expect(seedPath(COLLECTIONS[0])).toMatch(/seed\/boards\.json$/);
+    expect(Object.keys(seeds)).toEqual(['process-definitions']);
+    expect(seedPath(COLLECTIONS[0])).toMatch(
+      /seed\/process-definitions\.json$/,
+    );
   });
 });
