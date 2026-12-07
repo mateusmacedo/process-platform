@@ -41,14 +41,17 @@ export function main(argv, deps = defaultDeps()) {
     );
     return 0;
   }
-  deps.github.gh([
-    'api',
-    '--method',
-    'POST',
-    `repos/${REPO}/issues/${number}/labels`,
-    '-f',
-    `labels[]=${label}`,
-  ]);
+  deps.github.gh(
+    [
+      'api',
+      '--method',
+      'POST',
+      `repos/${REPO}/issues/${number}/labels`,
+      '--input',
+      '-',
+    ],
+    { input: JSON.stringify({ labels: [label] }) },
+  );
   deps.log(
     `PR #${number}: label de tipo ${label}, pela branch ${pr.headRefName}.`,
   );

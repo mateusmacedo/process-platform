@@ -51,25 +51,12 @@ export function commentBody(problems) {
 }
 
 function writeComment(github, number, commentId, body) {
-  if (commentId) {
-    github.gh([
-      'api',
-      '--method',
-      'PATCH',
-      `repos/${REPO}/issues/comments/${commentId}`,
-      '-f',
-      `body=${body}`,
-    ]);
-    return;
-  }
-  github.gh([
-    'api',
-    '--method',
-    'POST',
-    `repos/${REPO}/issues/${number}/comments`,
-    '-f',
-    `body=${body}`,
-  ]);
+  const [method, endpoint] = commentId
+    ? ['PATCH', `repos/${REPO}/issues/comments/${commentId}`]
+    : ['POST', `repos/${REPO}/issues/${number}/comments`];
+  github.gh(['api', '--method', method, endpoint, '--input', '-'], {
+    input: JSON.stringify({ body }),
+  });
 }
 
 export function main(argv, deps = defaultDeps()) {

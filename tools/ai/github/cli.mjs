@@ -1,4 +1,5 @@
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -6,14 +7,21 @@ import { parseArgs } from 'node:util';
 import { createGitHub, ROOT, runCommand } from './gh.mjs';
 
 const COMMITLINT = path.join(ROOT, 'node_modules', '.bin', 'commitlint');
-const COMMITLINT_PROBLEM = /^✖\s+(.+)$/;
-const COMMITLINT_TOTAL = /^found \d+ problems/;
+const COMMITLINT_MARK = '✖';
+const COMMITLINT_TOTAL = 'found ';
 
 export function isMain(moduleUrl) {
   return (
     Boolean(process.argv[1]) &&
     moduleUrl === pathToFileURL(path.resolve(process.argv[1])).href
   );
+}
+
+function commitlintProblem(line) {
+  const text = line.trim();
+  if (!text.startsWith(COMMITLINT_MARK)) return null;
+  const problem = text.slice(COMMITLINT_MARK.length).trim();
+  return problem.startsWith(COMMITLINT_TOTAL) ? null : problem;
 }
 
 /**
@@ -28,9 +36,32 @@ export function lintHeader(header, run = runCommand) {
   if (status === 0) return [];
   const problems = `${stdout}\n${stderr}`
     .split('\n')
-    .map((line) => COMMITLINT_PROBLEM.exec(line.trim())?.[1])
-    .filter((problem) => problem && !COMMITLINT_TOTAL.test(problem));
+    .map(commitlintProblem)
+    .filter(Boolean);
   return problems.length > 0 ? problems : [(stderr || stdout).trim()];
+}
+
+/**
+ * Lê o arquivo de corpo pedido na linha de comando só se ele estiver no
+ * repositório ou no diretório temporário da máquina, já com os links
+ * resolvidos; caminho com `..` é recusado antes de qualquer leitura.
+ */
+export function readInputFile(file) {
+  if (typeof file !== 'string' || file.split(/[\\/]/).includes('..')) {
+    throw new Error(`caminho recusado: ${file}`);
+  }
+  const resolved = realpathSync(file);
+  const repository = realpathSync(ROOT);
+  const temporary = realpathSync(tmpdir());
+  if (
+    !resolved.startsWith(`${repository}${path.sep}`) &&
+    !resolved.startsWith(`${temporary}${path.sep}`)
+  ) {
+    throw new Error(
+      `o arquivo precisa estar no repositório ou em ${temporary}: ${file}`,
+    );
+  }
+  return readFileSync(resolved, 'utf8');
 }
 
 export function defaultDeps() {
@@ -38,7 +69,7 @@ export function defaultDeps() {
     github: createGitHub(),
     run: runCommand,
     lintHeader,
-    readFile: (file) => readFileSync(file, 'utf8'),
+    readFile: (file) => readInputFile(file),
     log: (text) => console.log(text),
     error: (text) => console.error(text),
     summary: (text) => {

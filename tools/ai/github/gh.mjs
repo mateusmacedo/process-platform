@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,19 +11,99 @@ export const ROOT = path.resolve(
 
 const [OWNER, NAME] = REPO.split('/');
 
+const SUBCOMMANDS = new Map([
+  ['api', null],
+  ['issue', new Set(['view'])],
+  ['pr', new Set(['create', 'view'])],
+  ['project', new Set(['view', 'field-list', 'item-add', 'item-edit'])],
+  ['repo', new Set(['view'])],
+]);
+
+const FLAGS = new Set([
+  '-R',
+  '--assignee',
+  '--base',
+  '--body-file',
+  '--draft',
+  '--field-id',
+  '--format',
+  '--head',
+  '--id',
+  '--input',
+  '--jq',
+  '--json',
+  '--label',
+  '--method',
+  '--milestone',
+  '--number',
+  '--owner',
+  '--paginate',
+  '--project-id',
+  '--single-select-option-id',
+  '--title',
+  '--url',
+]);
+
+const STDIN = '-';
+const CONTROL_CHARACTER = /\p{Cc}/u;
+
+function isSafeValue(value) {
+  return (
+    value === STDIN ||
+    (value.length > 0 &&
+      !value.startsWith('-') &&
+      !CONTROL_CHARACTER.test(value))
+  );
+}
+
+function assertSafeToken(token) {
+  if (token.startsWith('-') && token !== STDIN) {
+    if (!FLAGS.has(token)) throw new Error(`flag fora da lista: ${token}`);
+    return;
+  }
+  if (!isSafeValue(token)) throw new Error(`argumento recusado: ${token}`);
+}
+
+/**
+ * Confere os argumentos antes de chamar o `gh`: subcomando e flag só da lista
+ * de permissão, e valor sem `-` no começo nem caractere de controle (texto
+ * livre, como corpo de issue ou de comentário, vai pelo stdin).
+ */
+export function assertSafeArgs(args) {
+  const [command, subcommand] = args;
+  if (!SUBCOMMANDS.has(command)) {
+    throw new Error(`subcomando do gh fora da lista: ${command}`);
+  }
+  const allowed = SUBCOMMANDS.get(command);
+  if (allowed && !allowed.has(subcommand)) {
+    throw new Error(`subcomando do gh fora da lista: ${command} ${subcommand}`);
+  }
+  for (const token of args.slice(1)) assertSafeToken(String(token));
+}
+
+/**
+ * Roda o programa sem shell, com os argumentos em lista.
+ */
 export function runCommand(bin, args, { input, cwd } = {}) {
-  const result = spawnSync(bin, args, {
-    input,
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (result.error) throw new Error(`${bin}: ${result.error.message}`);
-  return {
-    status: result.status,
-    stdout: result.stdout ?? '',
-    stderr: result.stderr ?? '',
-  };
+  try {
+    const stdout = execFileSync(bin, args, {
+      input,
+      cwd,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    return { status: 0, stdout, stderr: '' };
+  } catch (error) {
+    if (typeof error.status !== 'number') {
+      throw new Error(`${bin}: ${error.message}`);
+    }
+    return {
+      status: error.status,
+      stdout: error.stdout ?? '',
+      stderr: error.stderr ?? '',
+    };
+  }
 }
 
 function failure(args, { stdout, stderr }) {
@@ -139,6 +219,7 @@ function issueOperations(graphql) {
  */
 export function createGitHub(run = runCommand) {
   const gh = (args, options) => {
+    assertSafeArgs(args);
     const result = run('gh', args, options);
     if (result.status !== 0) throw failure(args, result);
     return result.stdout.trim();

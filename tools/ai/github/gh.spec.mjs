@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createGitHub, runCommand } from './gh.mjs';
+import { assertSafeArgs, createGitHub, runCommand } from './gh.mjs';
 
 const FIELDS = {
   fields: [
@@ -38,6 +38,12 @@ describe('runCommand', () => {
       { input: 'eco' },
     );
     expect(result).toEqual({ status: 3, stdout: 'eco', stderr: '' });
+  });
+
+  it('devolve a saída de quem termina bem', () => {
+    expect(
+      runCommand(process.execPath, ['-e', 'process.stdout.write("ok")']),
+    ).toEqual({ status: 0, stdout: 'ok', stderr: '' });
   });
 
   it('lança quando o binário não existe', () => {
@@ -134,5 +140,57 @@ describe('createGitHub', () => {
     expect(() => github.setProjectFields('ITEM', { Status: 'Done' })).toThrow(
       'não tem a opção Done',
     );
+  });
+});
+
+describe('assertSafeArgs', () => {
+  it.each([
+    [
+      [
+        'issue',
+        'view',
+        '21',
+        '-R',
+        'mateusmacedo/process-platform',
+        '--json',
+        'state',
+      ],
+    ],
+    [['api', 'graphql', '--input', '-']],
+    [
+      [
+        'pr',
+        'create',
+        '--title',
+        'chore(ci): [GH-1] add x',
+        '--body-file',
+        '-',
+      ],
+    ],
+    [['project', 'item-edit', '--number', '5']],
+  ])('aceita %j', (args) => {
+    expect(() => assertSafeArgs(args)).not.toThrow();
+  });
+
+  it.each([
+    [['auth', 'token'], 'subcomando do gh fora da lista: auth'],
+    [['pr', 'merge', '22'], 'subcomando do gh fora da lista: pr merge'],
+    [['issue', 'view', '21', '--web'], 'flag fora da lista: --web'],
+    [['api', 'repos/o/r', '-f', 'x=1'], 'flag fora da lista: -f'],
+    [['pr', 'create', '--title', '--exec'], 'flag fora da lista: --exec'],
+    [['pr', 'create', '--title', 'linha\nquebrada'], 'argumento recusado'],
+    [['issue', 'view', ''], 'argumento recusado'],
+  ])('recusa %j', (args, message) => {
+    expect(() => assertSafeArgs(args)).toThrow(message);
+  });
+
+  it('não chama o gh quando o argumento é recusado', () => {
+    let called = false;
+    const github = createGitHub(() => {
+      called = true;
+      return { status: 0, stdout: '', stderr: '' };
+    });
+    expect(() => github.gh(['pr', 'merge', '22'])).toThrow('fora da lista');
+    expect(called).toBe(false);
   });
 });

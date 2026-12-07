@@ -23,8 +23,8 @@ const OPTIONS = {
   help: { type: 'boolean', default: false },
 };
 
-export const USAGE = `Uso: node tools/ai/github/pr-create.mjs --issue <n> \\
-  --title "tipo(scope): [GH-<n>] descrição" --body-file <arquivo.md> \\
+export const USAGE = String.raw`Uso: node tools/ai/github/pr-create.mjs --issue <n> \
+  --title "tipo(scope): [GH-<n>] descrição" --body-file <arquivo.md> \
   [--base <branch>] [--head <branch>] [--draft] [--dry-run]
 
 Abre o PR em ${REPO} pela branch atual (ou --head) com o que a rule
@@ -135,7 +135,7 @@ function prepare(values, deps) {
     ),
   ];
   const labels = [...typeLabelsOf(issue.labels), ...areaLabelsOf(issue.labels)];
-  return { number, head, issue, labels, problems };
+  return { number, head, issue, labels, problems, body };
 }
 
 function createArgs(values, plan, base) {
@@ -153,7 +153,7 @@ function createArgs(values, plan, base) {
     '--title',
     values.title.trim(),
     '--body-file',
-    values['body-file'],
+    '-',
     ...plan.labels.flatMap((label) => ['--label', label]),
     '--milestone',
     plan.issue.milestone,
@@ -207,7 +207,7 @@ export function main(argv, deps = defaultDeps()) {
 
   let url;
   try {
-    url = deps.github.gh(createArgs(values, plan, base));
+    url = deps.github.gh(createArgs(values, plan, base), { input: plan.body });
   } catch (error) {
     deps.error(`O PR não foi criado: ${error.message}`);
     return 1;

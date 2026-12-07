@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,6 +10,7 @@ import {
   isPositiveInteger,
   lintHeader,
   parseCli,
+  readInputFile,
 } from './cli.mjs';
 
 afterEach(() => {
@@ -95,6 +96,27 @@ describe('defaultDeps', () => {
     expect(error).toHaveBeenCalledWith('b');
     expect(deps.readFile(new URL(import.meta.url).pathname)).toContain(
       'defaultDeps',
+    );
+  });
+});
+
+describe('readInputFile', () => {
+  it('lê arquivo do diretório temporário e do repositório', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'github-corpo-')), 'corpo.md');
+    writeFileSync(file, '## Contexto\n');
+    expect(readInputFile(file)).toBe('## Contexto\n');
+    expect(readInputFile(new URL(import.meta.url).pathname)).toContain(
+      'readInputFile',
+    );
+  });
+
+  it('recusa caminho com .. e arquivo fora do repositório e do temporário', () => {
+    expect(() => readInputFile('../segredo.md')).toThrow('caminho recusado');
+    expect(() => readInputFile(undefined)).toThrow('caminho recusado');
+    const link = join(mkdtempSync(join(tmpdir(), 'github-link-')), 'fora');
+    symlinkSync(process.execPath, link);
+    expect(() => readInputFile(link)).toThrow(
+      'o arquivo precisa estar no repositório',
     );
   });
 });

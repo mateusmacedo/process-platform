@@ -23,14 +23,17 @@ describe('pr-type-label', () => {
       headRefName: 'fix/GH-9-card-move',
     });
     expect(main(['--pr', '30'], deps)).toBe(0);
-    expect(gh).toHaveBeenLastCalledWith([
-      'api',
-      '--method',
-      'POST',
-      'repos/mateusmacedo/process-platform/issues/30/labels',
-      '-f',
-      'labels[]=Bug',
-    ]);
+    expect(gh).toHaveBeenLastCalledWith(
+      [
+        'api',
+        '--method',
+        'POST',
+        'repos/mateusmacedo/process-platform/issues/30/labels',
+        '--input',
+        '-',
+      ],
+      { input: '{"labels":["Bug"]}' },
+    );
     expect(output.log[0]).toContain('label de tipo Bug');
   });
 
