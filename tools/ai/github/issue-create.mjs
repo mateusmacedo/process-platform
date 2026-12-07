@@ -3,6 +3,7 @@ import { defaultDeps, isMain, isPositiveInteger, parseCli } from './cli.mjs';
 import {
   AREA_PREFIX,
   formatProblems,
+  issueRefs,
   issueTypeFor,
   missingSections,
   PRIORITIES,
@@ -27,10 +28,10 @@ const OPTIONS = {
   help: { type: 'boolean', default: false },
 };
 
-export const USAGE = `Uso: node tools/ai/github/issue-create.mjs \\
-  --title "<título>" --body-file <arquivo.md> --type <label de tipo> \\
-  --area <area:...> [--area <area:...>] --milestone "<NN Nome>" \\
-  --priority <${PRIORITIES.join('|')}> --estimate <número> \\
+export const USAGE = String.raw`Uso: node tools/ai/github/issue-create.mjs \
+  --title "<título>" --body-file <arquivo.md> --type <label de tipo> \
+  --area <area:...> [--area <area:...>] --milestone "<NN Nome>" \
+  --priority <${PRIORITIES.join('|')}> --estimate <número> \
   [--status "<${STATUSES.join('|')}>"] [--parent <n>] [--blocked-by <n> ...] [--dry-run]
 
 Cria a issue em ${REPO} com tudo o que a rule github-tracking exige, numa
@@ -175,11 +176,10 @@ export function resolveCreation(ids, values) {
 }
 
 function describePlan(values) {
+  const blockers = values['blocked-by'] ?? [];
   const relations = [
     values.parent ? `mãe: #${values.parent}` : null,
-    values['blocked-by']?.length
-      ? `bloqueada por: ${values['blocked-by'].map((n) => `#${n}`).join(', ')}`
-      : null,
+    blockers.length > 0 ? `bloqueada por: ${issueRefs(blockers)}` : null,
   ].filter(Boolean);
   return [
     `- tipo: ${values.type} (issue type ${issueTypeFor(values.type)}); áreas: ${values.area.join(', ')}`,

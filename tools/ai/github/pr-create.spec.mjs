@@ -123,7 +123,7 @@ describe('main', () => {
       '--title',
       'chore(workspace): [GH-21] add the creation scripts',
       '--body-file',
-      'corpo.md',
+      '-',
       '--label',
       'Tooling',
       '--label',
@@ -136,6 +136,10 @@ describe('main', () => {
     expect(deps.lintHeader).toHaveBeenCalledWith(
       'chore(workspace): add the creation scripts',
     );
+    const createOptions = github.gh.mock.calls.find(
+      (call) => call[0][0] === 'pr',
+    )[1];
+    expect(createOptions).toEqual({ input: 'Closes #21\n' });
     expect(github.setProjectFields).toHaveBeenCalledWith('ITEM', {
       Status: 'In Progress',
     });

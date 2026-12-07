@@ -33,15 +33,15 @@ export const BRANCH_TYPES = [
   'chore',
 ];
 
-const BRANCH_TYPE_LABELS = {
-  feat: 'Feature',
-  fix: 'Bug',
-  refactor: 'Refactor',
-  perf: 'Improvement',
-  docs: 'Docs',
-  test: 'Tests',
-  chore: 'Chore',
-};
+const BRANCH_TYPE_LABELS = new Map([
+  ['feat', 'Feature'],
+  ['fix', 'Bug'],
+  ['refactor', 'Refactor'],
+  ['perf', 'Improvement'],
+  ['docs', 'Docs'],
+  ['test', 'Tests'],
+  ['chore', 'Chore'],
+]);
 
 const PR_TITLE =
   /^(?<prefix>[a-z]+(?:\([^)]+\))?!?): \[GH-(?<issue>\d+)\] (?<subject>.+)$/;
@@ -60,9 +60,14 @@ export function areaLabelsOf(labels) {
   return labels.filter((label) => label.startsWith(AREA_PREFIX));
 }
 
-export function typeLabelForBranch(branch) {
-  const prefix = /^([a-z]+)[/]/.exec(branch ?? '')?.[1];
-  return BRANCH_TYPE_LABELS[prefix] ?? null;
+export function typeLabelForBranch(branch = '') {
+  const slash = branch.indexOf('/');
+  if (slash <= 0) return null;
+  return BRANCH_TYPE_LABELS.get(branch.slice(0, slash)) ?? null;
+}
+
+export function issueRefs(numbers) {
+  return numbers.map((number) => `#${number}`).join(', ');
 }
 
 export function missingSections(body) {
@@ -156,7 +161,7 @@ function closesProblems(title, body) {
   if (closed.length === 0) return ['o corpo não tem `Closes #<n>`'];
   if (issue !== undefined && !closed.includes(issue)) {
     return [
-      `o corpo fecha ${closed.map((n) => `#${n}`).join(', ')}, mas o título é da GH-${issue}`,
+      `o corpo fecha ${issueRefs(closed)}, mas o título é da GH-${issue}`,
     ];
   }
   return [];

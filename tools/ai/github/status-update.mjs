@@ -20,13 +20,17 @@ const OPTIONS = {
   help: { type: 'boolean', default: false },
 };
 
-export const USAGE = `Uso: node tools/ai/github/status-update.mjs \\
-  --status <${STATUS_UPDATE_STATUSES.join('|')}> --start <AAAA-MM-DD> \\
+const SECTION_LIST = STATUS_UPDATE_SECTIONS.map((section) =>
+  JSON.stringify(section),
+).join(', ');
+
+export const USAGE = String.raw`Uso: node tools/ai/github/status-update.mjs \
+  --status <${STATUS_UPDATE_STATUSES.join('|')}> --start <AAAA-MM-DD> \
   --target <AAAA-MM-DD> --body-file <arquivo.md> [--dry-run]
 
 Publica um status update no Project ${PROJECT.number}, a cada entrega fechada e a
 cada mudança de cronograma (rule github-tracking). O corpo, em Markdown, traz as
-seções ${STATUS_UPDATE_SECTIONS.map((section) => `"${section}"`).join(', ')} (título ou linha em
+seções ${SECTION_LIST} (título ou linha em
 negrito), com os números das issues e dos PRs. Recusa, sem publicar, quando
 falta corpo, seção, status ou data.
 --dry-run confere tudo e mostra o que seria publicado.`;
@@ -37,11 +41,31 @@ function isDate(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
+const BOLD = '**';
+const MAX_HEADING_LEVEL = 4;
+
+function headingText(text) {
+  const level = text.length - text.replace(/^#+/, '').length;
+  if (level === 0 || level > MAX_HEADING_LEVEL || text[level] !== ' ') {
+    return null;
+  }
+  return text.slice(level).trim();
+}
+
+function sectionTitle(line) {
+  const text = line.trim().replace(/:$/, '').trimEnd();
+  if (
+    text.length > 2 * BOLD.length &&
+    text.startsWith(BOLD) &&
+    text.endsWith(BOLD)
+  ) {
+    return text.slice(BOLD.length, -BOLD.length);
+  }
+  return headingText(text);
+}
+
 function hasSection(body, section) {
-  return new RegExp(
-    `^(?:#{1,4} +${section}|\\*\\*${section}\\*\\*) *:? *$`,
-    'm',
-  ).test(body);
+  return body.split('\n').some((line) => sectionTitle(line) === section);
 }
 
 function dateProblems({ start, target }) {

@@ -86,12 +86,25 @@ function fail(ctx, file, message) {
   ctx.errors.push(`${path.relative(ctx.root, file) || '.'}: ${message}`);
 }
 
+// WHY: o git é chamado pelo caminho absoluto, procurado só em pastas do
+// sistema, para o PATH herdado não decidir qual programa roda.
+const GIT_CANDIDATES = [
+  '/usr/bin/git',
+  '/usr/local/bin/git',
+  '/opt/homebrew/bin/git',
+  '/bin/git',
+];
+
+const systemGit = () =>
+  GIT_CANDIDATES.find((candidate) => fs.existsSync(candidate));
+
 // WHY: o que o git ignora não é instrução do repositório. As worktrees
 // internas (`.claude/worktrees/`) são cópias do checkout, e lê-las repetiria
 // cada rule, skill e agente. Fora de um repositório git, nada é ignorado.
-function gitIgnoredDirs(root) {
+function gitIgnoredDirs(root, git = systemGit()) {
+  if (!git) return new Set();
   const result = spawnSync(
-    'git',
+    git,
     [
       'ls-files',
       '--others',

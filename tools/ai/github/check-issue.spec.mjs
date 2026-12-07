@@ -29,8 +29,8 @@ function fakeDeps(issue, commentIds = '') {
 
 function writes(gh) {
   return gh.mock.calls
-    .map((call) => call[0])
-    .filter((args) => args.includes('--method'));
+    .filter(([args]) => args.includes('--method'))
+    .map(([args, options]) => ({ args, body: JSON.parse(options.input).body }));
 }
 
 describe('commentBody', () => {
@@ -56,14 +56,16 @@ describe('check-issue', () => {
     });
     expect(main(['--issue', '21'], deps)).toBe(0);
     const [post] = writes(gh);
-    expect(post.slice(0, 4)).toEqual([
+    expect(post.args).toEqual([
       'api',
       '--method',
       'POST',
       'repos/mateusmacedo/process-platform/issues/21/comments',
+      '--input',
+      '-',
     ]);
-    expect(post[5]).toContain('falta a milestone da entrega');
-    expect(post[5]).toContain('falta o issue type');
+    expect(post.body).toContain('falta a milestone da entrega');
+    expect(post.body).toContain('falta o issue type');
     expect(output.summary[0]).toContain('Issue #21: falta ajustar');
   });
 
@@ -71,13 +73,13 @@ describe('check-issue', () => {
     const { deps, gh } = fakeDeps(COMPLETE, '991\n');
     expect(main(['--issue', '21'], deps)).toBe(0);
     const [patch] = writes(gh);
-    expect(patch.slice(0, 4)).toEqual([
+    expect(patch.args.slice(0, 4)).toEqual([
       'api',
       '--method',
       'PATCH',
       'repos/mateusmacedo/process-platform/issues/comments/991',
     ]);
-    expect(patch[5]).toContain('tudo certo');
+    expect(patch.body).toContain('tudo certo');
   });
 
   it('exige o número da issue', () => {

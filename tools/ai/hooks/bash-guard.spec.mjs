@@ -10,32 +10,63 @@ import {
   decide,
   main,
   REASONS,
+  tokenize,
 } from './bash-guard.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./bash-guard.mjs', import.meta.url));
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 
+describe('tokenize', () => {
+  it('resolve aspas, escapes entre aspas duplas e continuação de linha', () => {
+    expect(tokenize('echo "a \\"b\\"" \'c d\'e \\\nf')).toEqual([
+      'echo',
+      'a "b"',
+      'c de',
+      'f',
+    ]);
+  });
+
+  it('trata ;, &, |, parênteses, crase e $( como separadores', () => {
+    const separators = tokenize('a;b&&c||d|e(f)`g`$(h)').filter(
+      (token) => typeof token !== 'string',
+    );
+    expect(separators).toHaveLength(12);
+  });
+});
+
 describe('commandsIn', () => {
   it('separa os comandos encadeados e tira os prefixos que não são o programa', () => {
     expect(
       commandsIn('cd x && GH_TOKEN=y timeout 60 node a.mjs; (ls) | wc -l'),
-    ).toEqual(['cd x', 'node a.mjs', 'ls)', 'wc -l']);
+    ).toEqual([['cd', 'x'], ['node', 'a.mjs'], ['ls'], ['wc', '-l']]);
   });
 
   it('lê o comando que um shell, o heavy-run ou o eval executam entre aspas', () => {
-    expect(commandsIn("bash -lc 'pnpm nx test a'")).toContain('pnpm nx test a');
-    expect(commandsIn('zsh -c "make x"')).toContain('make x');
+    expect(commandsIn("bash -lc 'pnpm nx test a'")).toContainEqual([
+      'pnpm',
+      'nx',
+      'test',
+      'a',
+    ]);
+    expect(commandsIn('zsh -c "make x"')).toContainEqual(['make', 'x']);
     expect(
       commandsIn("flock /tmp/trava ~/.claude/bin/heavy-run './gradlew test'"),
-    ).toContain('./gradlew test');
-    expect(commandsIn("eval 'git status'")).toContain('git status');
+    ).toContainEqual(['./gradlew', 'test']);
+    expect(commandsIn("eval 'git status'")).toContainEqual(['git', 'status']);
   });
 
   it('não lê como comando o texto entre aspas de outro programa', () => {
-    expect(commandsIn('grep -rn "gradlew test" docs')).not.toContain(
-      'gradlew test',
-    );
+    expect(commandsIn('grep -rn "gradlew test" docs')).toEqual([
+      ['grep', '-rn', 'gradlew test', 'docs'],
+    ]);
+  });
+
+  it('ignora shell sem comando e para na profundidade máxima', () => {
+    expect(commandsIn('bash -c')).toEqual([['bash', '-c']]);
+    expect(commandsIn('bash script.sh')).toEqual([['bash', 'script.sh']]);
+    const deep = 'eval \'eval "eval x"\'';
+    expect(commandsIn(deep, 3)).toEqual([['eval', 'eval "eval x"']]);
   });
 });
 
