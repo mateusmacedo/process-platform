@@ -17,11 +17,6 @@ export const SAMPLES_DIR = join(PROJECT_ROOT, 'samples');
 // painel grava em `samples/`.
 export const COLLECTIONS = [
   {
-    path: 'boards',
-    schema: 'BoardDocument',
-    sample: 'board-document.json',
-  },
-  {
     path: 'process-definitions',
     schema: 'ProcessDefinitionDocument',
     sample: 'process-definition-document.json',

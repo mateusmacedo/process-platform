@@ -101,22 +101,17 @@ function envelopes(contract) {
   return schemas;
 }
 
-function isDeletable({ contract, collection }) {
-  return contract.paths[`/${collection.path}/{id}`]?.delete !== undefined;
-}
-
 export function buildEnvironment({ contract, seeds }) {
   const routes = [healthRoute()];
   const data = [];
   for (const collection of COLLECTIONS) {
-    const deletable = isDeletable({ contract, collection });
     routes.push(
       route({
         key: collection.path,
         type: 'crud',
         method: '',
         endpoint: collection.path,
-        responses: collectionResponses({ ...collection, deletable }),
+        responses: collectionResponses(collection),
       }),
     );
     data.push(

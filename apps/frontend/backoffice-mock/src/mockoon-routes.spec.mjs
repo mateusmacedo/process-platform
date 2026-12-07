@@ -11,9 +11,10 @@ function serves(method, path) {
 
 describe('servesOperation', () => {
   it('atende a operação que a rota CRUD aceita e ninguém recusa', () => {
-    expect(serves('get', '/boards')).toBe(true);
-    expect(serves('put', '/boards/{id}')).toBe(true);
-    expect(serves('delete', '/boards/{id}')).toBe(true);
+    expect(serves('get', '/process-definitions')).toBe(true);
+    expect(serves('post', '/process-definitions')).toBe(true);
+    expect(serves('get', '/process-definitions/{id}')).toBe(true);
+    expect(serves('put', '/process-definitions/{id}')).toBe(true);
   });
 
   it('não atende o endereço sem rota', () => {
@@ -21,12 +22,12 @@ describe('servesOperation', () => {
   });
 
   it('não atende o método que a rota CRUD não tem no item', () => {
-    expect(serves('post', '/boards/{id}')).toBe(false);
+    expect(serves('post', '/process-definitions/{id}')).toBe(false);
   });
 
   it('não atende o que uma resposta 405 recusa', () => {
-    expect(serves('patch', '/boards/{id}')).toBe(false);
-    expect(serves('delete', '/boards')).toBe(false);
+    expect(serves('patch', '/process-definitions/{id}')).toBe(false);
+    expect(serves('delete', '/process-definitions')).toBe(false);
     expect(serves('delete', '/process-definitions/{id}')).toBe(false);
   });
 
@@ -41,7 +42,7 @@ describe('servesOperation', () => {
       routes: [
         {
           type: 'crud',
-          endpoint: 'boards',
+          endpoint: 'process-definitions',
           responses: [
             {
               statusCode: 405,
@@ -55,7 +56,7 @@ describe('servesOperation', () => {
     expect(
       servesOperation({
         environment: conditional,
-        operation: { method: 'get', path: '/boards' },
+        operation: { method: 'get', path: '/process-definitions' },
       }),
     ).toBe(true);
   });

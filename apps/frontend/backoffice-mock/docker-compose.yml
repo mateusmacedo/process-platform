@@ -7,7 +7,8 @@ services:
     # NOTE: o entrypoint da imagem já é `mockoon-cli start`.
     command:
       - --data=/data/environment.json
-      # WHY: o quadro leva anexos de até 500 KB cada como `data:` URL.
+      # WHY: o padrão do Mockoon é 100 MB, mais do que o `mem_limit` do
+      # container; 20 MB sobra para uma definição de processo e recusa o resto.
       - --max-request-body-size=20MB
       # WHY: cada transação guardada mantém os dois corpos em memória.
       - --max-transaction-logs=10

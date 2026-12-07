@@ -136,7 +136,7 @@ function describeError(error) {
 const CONTRACT_ID = 'contract';
 
 // NOTE: `pointer` é um ponteiro JSON para um schema dentro do contrato, como
-// `/components/schemas/BoardDocument`.
+// `/components/schemas/ProcessDefinitionDocument`.
 export function createValidator(contract) {
   const ajv = new Ajv2020({
     strict: true,
