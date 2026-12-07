@@ -1554,6 +1554,60 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: decisão "Nomes das pessoas" do 01.26 (os membros pelo `access`, uma vez por quadro aberto); `createBoardReadings` em `store/board-readings.ts` (guarda as pessoas lidas); pedido do passo ("sem nova chamada por card").
 
+### 01.28: O que o painel faz com a API desligada
+
+- **Opções**: 1) a flag continua até a modelagem de processos, e o quadro deixa de ter onde guardar sem ela: `/quadro` mostra no lugar dos quadros "Os quadros precisam da API do painel, que está desligada neste ambiente.", e a lista de execuções, as tarefas e o diagrama da execução mostram a mesma frase, sem "Tentar de novo", que não mudaria nada; o editor de processos segue no navegador: ganha o passo alinhado à retirada por capacidade, sem sessão fixa nem modo sem login, e o editor de processos intacto até sair; perde o quadro de quem roda o painel sem o BFF. 2) tornar a API obrigatória no painel (`app-config.ts` falha o build sem `on`, `.env.example` com `on`): ganha um modo só; perde o editor de processos no navegador antes da hora, porque o catálogo ainda tem os dois modos. 3) manter o quadro do navegador só para leitura: perde porque mantém o adaptador que o passo tira, e o quadro do navegador não teria como mudar.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0028 ("a flag deixa de valer para o quadro"; a flag, o mock e a regra dos dois modos saem com a modelagem e publicação de processos); plano, P20 ("A flag `NEXT_PUBLIC_PANEL_API` deixa de valer para o quadro aqui e sai na 02"); rule `login-required` (nenhum atalho sem login; a frase não abre o quadro sem sessão); `use-boards-reading.ts` já tinha a falha com frase para o caso sem workspace.
+
+### 01.28: Como os specs de tela do documento passam à porta
+
+- **Opções**: 1) um kit que traduz o `Board` da tela, que os specs já montam, na semente do serviço simulado e renderiza o quadro do serviço (`renderBoard`), com os ajudantes de tela de antes; os specs trocam a montagem e esperam as respostas: ganha os dados de teste de hoje e o mesmo comportamento conferido, com a tradução testada uma vez; perde um arquivo de tradução só de teste. 2) reescrever cada spec com sementes do serviço à mão: perde porque repete a semente em 30 arquivos e muda o que cada teste monta. 3) apagar os specs do documento e escrever novos: perde cobertura do que a tela continua fazendo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: pedido do passo (os specs passam ao kit da porta sem perder o comportamento); rule `testing-conventions` (fake na porta, não apagar teste do que existe); o `kanban-process-api.spec.tsx` já traduzia um `Board` à mão para semear o serviço.
+
+### 01.28: O que sai além da lista do inventário, e o que fica
+
+- **Opções**: 1) conferir pelo grafo de imports a partir das rotas (um script de alcance sobre `src`) e com `rg`, mandar para a lixeira o que só o modo do navegador alcançava (`commands/` inteiro, `model/card-tree-copy.ts`, `store/status-channel.ts` e `execucao/use-run-view.ts`) e manter o que ainda tem uso: `browser-storage.ts` (as preferências de tela) e, até o `/boards` sair do mock, o que monta as amostras e a demonstração dele (`model/board-document.ts`, `board-document-sample.ts`, `demo/`, `model/storage.ts`, `stored-items.ts`, `process-consistency.ts`, `board-settings.ts`, `checklist-convert.ts`, `sample-board.ts`, `history.ts`, `board-change.ts`, o `mirrorRelation` de `relation-mirror.ts` e o `BoardDocument` de `shared/api/contract.ts`): ganha nenhum arquivo morto e nenhum uso real quebrado; perde nada. 2) só a lista do inventário: perde porque deixaria `commands/` e modelos sem nenhum uso. 3) tirar também o que serve ao mock: perde porque o `samples/board-document.json` e o `seed/boards.json` do mock e o apoio do e2e dependem deles, e o mock é do passo seguinte.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: inventário ("o arquivo sai" para os destinos backend; "Cada `*.spec.ts` segue o arquivo que testa"; `board-document.ts` e `demo/` saem com o `/boards` do mock); pedido do passo ("confira cada um antes de mandar para a lixeira"); `apps/frontend/backoffice-mock/src/project-files.mjs` (a amostra `board-document.json`) e o apoio do e2e (`support/board-documents.ts`); `use-collapsed-lanes.ts` e `use-board-view.ts` (as preferências pelo `browser-storage.ts`).
+
+### 01.28: Testes da lista de quadros do navegador
+
+- **Opções**: 1) os testes de `board-workspace.spec.tsx` que conferiam o que a tela continua fazendo (abrir o primeiro quadro e pô-lo no endereço, criar com o prefixo sugerido e numerar por ele, trocar de quadro sem misturar os cards e tirar o card do endereço, recusar nome repetido) passam a `board-workspace-switch.spec.tsx`, sobre o serviço simulado; os de outra aba (eventos do `localStorage`) saem com o adaptador: ganha o comportamento da tela coberto sem o navegador; perde nada. 2) apagar o spec inteiro, porque `board-workspace-api.spec.tsx` cobre a lista do serviço: perde o endereço, a troca de quadro e a recusa do nome repetido, que nenhum spec do serviço conferia.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: pedido do passo (o que a tela continua fazendo continua testado); rule `testing-conventions` (não apagar teste do que existe); `board-workspace-api.spec.tsx` e `use-service-workspace.spec.tsx` conferidos teste a teste.
+
+### 01.28: Nome do responsável nas "Etapas pendentes"
+
+- **Opções**: 1) `pendingSteps` recebe as pessoas que a `BoardViews` já lê por `useBoardPeople` (os membros do espaço, lidos uma vez pela porta), e `personName` procura nelas: ganha o mesmo caminho das iniciais do card, sem leitura nova; perde nada. 2) pôr os membros em `board.config.people` ao carregar: perde porque mistura no quadro um dado que o serviço não guarda. 3) cada linha procura o nome: perde uma leitura por linha.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "Nome do responsável no card da coluna" do 01.27; commit `715a492` (`cardLookups` com as pessoas); `useBoardPeople` em `details/use-card-readings.ts`.
+
+### 01.28: Aviso de gravação sem o conflito do documento
+
+- **Opções**: 1) o aviso fica só com a falha e "Tentar de novo"; saem `keepMine`, `takeTheirs`, a variante `conflict` do estado de gravação e o aviso de armazenamento cheio do navegador: ganha o aviso igual ao que o serviço produz; perde nada, porque o serviço relê o card no `412` em vez de pedir a escolha. 2) manter as saídas sem uso: perde porque o `use-board.ts` só as preenchia com `noConflict`.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "O que reler no 412" do 01.26; `use-board.ts` (`noConflict`); Registro da parte 3 do 01.26 ("o `SaveActions` perde `keepMine` e `takeTheirs`").
+
+### 01.28: Relação com outro quadro sem a gravação da outra ponta pela tela
+
+- **Opções**: 1) sai o `mirror` da porta `RelatedBoards`, e a seção de relações manda só o comando; o serviço grava as duas pontas numa transação: ganha a porta com o que o serviço faz; perde nada. 2) manter o `mirror` que não faz nada: perde porque a tela esperaria uma gravação que não existe.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0038 (as duas pontas numa transação); `createServiceRelatedBoards` (o `mirror` já devolvia sem gravar).
+
+### 01.28: Chaves que ficam no navegador
+
+- **Opções**: 1) saem as chaves do conteúdo do quadro (`backoffice:quadro:v1`, `backoffice:quadros:v1` e `backoffice:quadro:<id>:v1` com o quadro) e `shared/board/storage-keys.ts`; ficam as preferências de tela (visão e colunas recolhidas) numa chave por quadro, `backoffice:quadro:<id>:v1`, sem a exceção do quadro principal; o quadro aberto fica no endereço, como o serviço já fazia: ganha o que o ADR 0018 deixa no navegador (preferências de tela) sem o conteúdo; perde a preferência gravada do antigo quadro principal do navegador, que não existe no serviço. 2) tirar também as preferências: perde a preferência de tela, que o ADR deixa no navegador. 3) manter `storage-keys.ts` para as preferências: perde porque a pasta `shared/board` existia só para a lista de execuções ler o quadro do navegador.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: ADR 0018 ("Continuam só no navegador: qual quadro e qual processo estão abertos, as preferências de tela"); inventário (`shared/board/storage-keys.ts` sai); `use-board-view.ts` e `use-collapsed-lanes.ts` derivam as chaves da chave do quadro.
+
+### 01.28: Status dos ADRs 0018 e 0020
+
+- **Opções**: 1) o status diz o que foi substituído e por qual ADR: no 0018, o documento inteiro e os dois modos do quadro (ADRs 0028, 0030 e 0037), com o mock de `/boards` ainda servindo só o e2e; no 0020, a gravação e a leitura (ADR 0038), com a decisão reescrita no estado atual (a relação nos dois cards e a porta `RelatedBoards` só lendo os cards do outro quadro); e os trechos dos ADRs 0017 e 0023 que citavam o quadro no navegador: ganha os ADRs com o estado atual, como a rule `process-enforcement` pede; perde nada. 2) marcar os dois como substituídos por inteiro: perde porque o contrato das definições de processo (0018) e o vínculo entre cards de quadros diferentes (0020) seguem valendo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `process-enforcement` ("ADR descreve a decisão em vigor e o estado atual"); ADR 0028 (a parte do quadro dos ADRs 0018 e 0023 sai com a capacidade de quadros); ADR 0038.
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
