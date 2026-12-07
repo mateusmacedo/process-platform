@@ -8,11 +8,12 @@ import type {
   RelationData,
 } from '@/shared/api/card-extras-contract';
 
-import type {
-  ArchiveEntry,
-  Board,
-  BoardPerson,
-  CardComment,
+import {
+  type ArchiveEntry,
+  type Board,
+  type BoardPerson,
+  type CardComment,
+  findCard,
 } from '../model/board';
 import { type FactNames, factText } from '../model/fact-text';
 import type {
@@ -57,6 +58,38 @@ function archiveEntryOf(card: CardData): ArchiveEntry {
     archivedAt: card.archived?.at ?? '',
     cards: [{ card: cardFromService(card), laneId: card.columnId }],
   };
+}
+
+interface FieldTitlesParams {
+  readonly board: Board | null;
+  readonly cardId: string;
+}
+
+/** O rótulo de cada campo pelo nome, no tipo do card; sem o card na tela, como o arquivado, em qualquer tipo do quadro. */
+function fieldTitles(
+  params: FieldTitlesParams,
+): (name: string) => string | undefined {
+  const { board, cardId } = params;
+  const types = board?.config.cardTypes ?? [];
+  const typeId = board
+    ? findCard({ lanes: board.lanes, cardId })?.card.typeId
+    : undefined;
+  const ownType = types.find((type) => type.id === typeId);
+  const searched = ownType ? [ownType] : types;
+  return (name) => {
+    for (const type of searched) {
+      const field = type.fields?.find((item) => item.name === name);
+      if (field) {
+        return field.title;
+      }
+    }
+    return undefined;
+  };
+}
+
+interface ActivityNames {
+  readonly nameOf: (personId: string) => string;
+  readonly cardId: string;
 }
 
 function relationOf(relation: RelationData): CardRelationView {
@@ -107,20 +140,21 @@ export function createBoardReadings(
     return (personId) => names.get(personId) ?? UNKNOWN_PERSON;
   }
 
-  function factNames(nameOf: (personId: string) => string): FactNames {
+  function factNames(names: ActivityNames): FactNames {
     const current = board();
     return {
       lane: (columnId) =>
         current?.lanes.find((lane) => lane.id === columnId)?.title,
       cardType: (typeId) =>
         current?.config.cardTypes?.find((type) => type.id === typeId)?.name,
-      person: nameOf,
+      person: names.nameOf,
+      field: fieldTitles({ board: current, cardId: names.cardId }),
     };
   }
 
   function lineOf(
     entry: ActivityEntryData,
-    nameOf: (personId: string) => string,
+    names: ActivityNames,
   ): ActivityLine {
     const byRule = entry.actor === RULE_ACTOR;
     return {
@@ -129,9 +163,9 @@ export function createBoardReadings(
       text: factText({
         type: entry.type,
         body: entry.body,
-        names: factNames(nameOf),
+        names: factNames(names),
       }),
-      actor: byRule ? RULE_ACTOR_NAME : nameOf(entry.actor),
+      actor: byRule ? RULE_ACTOR_NAME : names.nameOf(entry.actor),
       byRule,
     };
   }
@@ -214,7 +248,7 @@ export function createBoardReadings(
       });
       const nameOf = await personNames();
       return readingOf(result, (page) =>
-        pageOf(page, (entry) => lineOf(entry, nameOf)),
+        pageOf(page, (entry) => lineOf(entry, { nameOf, cardId })),
       );
     },
     people: readPeople,

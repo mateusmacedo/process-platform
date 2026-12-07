@@ -11,6 +11,7 @@ const NAMES: FactNames = {
   lane: (columnId) => LANES[columnId],
   cardType: (typeId) => (typeId === 't-order' ? 'Pedido' : undefined),
   person: (personId) => (personId === 'p-2' ? 'Bia' : undefined),
+  field: (name) => (name === 'nota_fiscal' ? 'Nota fiscal' : undefined),
 };
 
 function textOf(type: string, body: UnknownRecord = {}): string {
@@ -92,6 +93,12 @@ describe('factText', () => {
       'card.fields-changed.v1',
       { fields: ['valor', 'nota'] },
       'Campos alterados: valor, nota.',
+    ],
+    [
+      'campos alterados com o rótulo do tipo, quando a tela o conhece',
+      'card.fields-changed.v1',
+      { fields: ['nota_fiscal', 'valor'] },
+      'Campos alterados: Nota fiscal, valor.',
     ],
     [
       'campos alterados sem nomes',
