@@ -40,8 +40,6 @@ function ProcessState({
 }: Readonly<ProcessStateProps>) {
   const { now } = useProcessBoard();
   const run = card.process;
-  const keyPrefix = board.config.keyPrefix;
-
   if (!run) {
     return (
       <div className="d-grid gap-2">
@@ -67,7 +65,6 @@ function ProcessState({
         data={data}
         lanes={board.lanes}
         doneLaneId={board.config.doneLaneId}
-        keyPrefix={keyPrefix}
         actions={actions}
         onOpenCard={onOpenCard}
         onRequestCancel={onRequestCancel}
@@ -80,7 +77,6 @@ function ProcessState({
     <ProcessEnded
       card={card}
       run={run}
-      keyPrefix={keyPrefix}
       actions={actions}
       // NOTE: em andamento e sem resumo, o quadro perdeu o roteiro da execução, e ela não tem como andar.
       stuck={run.status === 'running' ? PLAN_MISSING : undefined}

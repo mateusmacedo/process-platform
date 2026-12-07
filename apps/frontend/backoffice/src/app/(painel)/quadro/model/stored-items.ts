@@ -1,6 +1,5 @@
 import { isWebLink } from './attachments';
 import type {
-  ArchiveEntry,
   BoardCard,
   BoardCardType,
   BoardConfig,
@@ -233,31 +232,6 @@ function uniqueTypes(
     }
   }
   return unique;
-}
-
-export function toArchiveEntry(value: unknown): ArchiveEntry | null {
-  if (
-    !isRecord(value) ||
-    typeof value.id !== 'string' ||
-    typeof value.archivedAt !== 'string' ||
-    !Array.isArray(value.cards)
-  ) {
-    return null;
-  }
-  const cards = value.cards.map((item: unknown) => {
-    const card = isRecord(item) ? toCard(item.card) : null;
-    return card && isRecord(item) && typeof item.laneId === 'string'
-      ? { card, laneId: item.laneId }
-      : null;
-  });
-  if (cards.length === 0 || cards.includes(null)) {
-    return null;
-  }
-  return {
-    id: value.id,
-    archivedAt: value.archivedAt,
-    cards: cards as ArchiveEntry['cards'],
-  };
 }
 
 /** Configuração gravada; o que vier fora do formato volta ao padrão, sem invalidar o quadro. */

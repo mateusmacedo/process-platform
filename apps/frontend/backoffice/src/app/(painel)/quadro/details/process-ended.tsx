@@ -17,8 +17,6 @@ export interface ProcessEndedProps {
   /** Card dono do processo. */
   readonly card: BoardCard;
   readonly run: ProcessRun;
-  /** Prefixo do código dos cards do quadro. */
-  readonly keyPrefix: string;
   readonly actions: CardProcessActions;
   /** Por que a execução não tem como andar, quando ela não acabou mas ficou sem o roteiro. */
   readonly stuck?: string;
@@ -34,7 +32,6 @@ export interface ProcessEndedProps {
 export function ProcessEnded({
   card,
   run,
-  keyPrefix,
   actions,
   stuck,
   catalogStore,
@@ -58,7 +55,7 @@ export function ProcessEnded({
           </p>
         ) : null}
       </div>
-      <ProcessDiagramLink card={card} run={run} keyPrefix={keyPrefix} />
+      <ProcessDiagramLink card={card} />
       <RunDataList steps={data.steps} />
       <ProcessTrail log={run.log} open />
       <div>

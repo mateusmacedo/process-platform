@@ -2,7 +2,6 @@ import { relationChanges } from './activity-links';
 import { activityText } from './activity-text';
 import type { CardRelation } from './board';
 import { cardOf, processBoard } from './process-test-data';
-import { mirrorRelation, relatedCardsOf } from './relation-mirror';
 import {
   addRelation,
   hasRelation,
@@ -154,66 +153,5 @@ describe('histórico das relações', () => {
     expect(activityText({ at: AT, kind: 'relation-removed', relation })).toBe(
       'Deixou de se relacionar com CMP-1 Notebooks (Compras).',
     );
-  });
-});
-
-describe('mirrorRelation', () => {
-  it('grava a outra ponta com o registro no histórico do card de destino', () => {
-    const outcome = mirrorRelation({
-      board: board(),
-      cardId: 'a',
-      relation: notebooks,
-      mode: 'add',
-      at: AT,
-    });
-
-    if (outcome.kind !== 'changed') {
-      throw new Error('A outra ponta não foi gravada.');
-    }
-    const card = cardOf({ board: outcome.board, cardId: 'a' });
-    expect(card.relations).toEqual([notebooks]);
-    expect(card.activity?.at(-1)).toEqual({
-      at: AT,
-      kind: 'relation-added',
-      relation: 'CMP-1 Notebooks (Compras)',
-    });
-  });
-
-  it('não muda nada quando a ponta já está gravada ou já saiu', () => {
-    expect(
-      mirrorRelation({
-        board: board(),
-        cardId: 'a',
-        relation: notebooks,
-        mode: 'remove',
-        at: AT,
-      }),
-    ).toEqual({ kind: 'unchanged' });
-  });
-
-  it('avisa quando o card de destino não está nas colunas', () => {
-    expect(
-      mirrorRelation({
-        board: board(),
-        cardId: 'sumiu',
-        relation: notebooks,
-        mode: 'add',
-        at: AT,
-      }),
-    ).toEqual({ kind: 'missing' });
-  });
-});
-
-describe('relatedCardsOf', () => {
-  it('lista os cards das colunas com o código e a coluna', () => {
-    expect(relatedCardsOf(board())).toEqual([
-      {
-        id: 'a',
-        key: 'QD-3',
-        title: 'Admissão da Marina',
-        laneTitle: 'A fazer',
-      },
-      { id: 'b', key: 'QD-4', title: 'Outro card', laneTitle: 'Em andamento' },
-    ]);
   });
 });
