@@ -5,7 +5,7 @@ import {
   wipLimitMessage,
 } from '@/shared/api/board-errors';
 
-import { type Board, findCard } from '../model/board';
+import { type Board, type BoardLane, findCard } from '../model/board';
 import type { BoardIntent, IntentOutcome } from './board-intents';
 import type { BoardReads } from './board-reads';
 
@@ -16,10 +16,25 @@ export interface RefusalParams {
   readonly error: ApiError;
   /** O quadro confirmado antes da recusa. */
   readonly board: Board | null;
-  readonly reads: Pick<BoardReads, 'readLayout' | 'readKnownCard'>;
+  readonly reads: Pick<
+    BoardReads,
+    'readLayout' | 'readKnownCard' | 'rereadColumns'
+  >;
 }
 
 type MoveIntent = Extract<BoardIntent, { readonly kind: 'move-card' }>;
+
+/** As colunas do movimento recusado: a de destino, que outra pessoa encheu, e a de origem, de onde o card dela pode ter saído. */
+function movedColumns(
+  intent: MoveIntent,
+  origin: BoardLane | undefined,
+): string[] {
+  const columns = [intent.columnId];
+  if (origin && origin.id !== intent.columnId) {
+    columns.push(origin.id);
+  }
+  return columns;
+}
 
 async function wipRefusal(
   params: RefusalParams & { readonly intent: MoveIntent },
@@ -29,6 +44,7 @@ async function wipRefusal(
   const origin = findCard({ lanes, cardId: intent.cardId })?.lane;
   const known = lanes.find((lane) => lane.id === intent.columnId);
   const details = await reads.readLayout();
+  await reads.rereadColumns(movedColumns(intent, origin));
   const column = details?.columns.find((item) => item.id === intent.columnId);
   const limit = column?.wip?.limit ?? known?.wipLimit;
   const columnName = column?.name ?? known?.title;
@@ -50,7 +66,8 @@ function cardOf(intent: BoardIntent): string | undefined {
 }
 
 /**
- * A recusa do serviço em uma frase para a tela. No limite da coluna, relê as colunas para dizer a ocupação; no `412`,
+ * A recusa do serviço em uma frase para a tela. No limite da coluna, relê as colunas para dizer a ocupação e os cards
+ * das duas colunas do movimento, para a tela mostrar o card que encheu a de destino; no `412`,
  * relê o card ou as colunas e os catálogos, para a próxima tentativa sair com a revisão nova; nos campos do tipo, leva
  * os campos recusados.
  */

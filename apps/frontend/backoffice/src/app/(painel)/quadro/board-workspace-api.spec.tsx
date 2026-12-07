@@ -275,7 +275,7 @@ describe('BoardWorkspace com a API ligada', () => {
     expect(cardTitles('Em andamento')).toEqual(['Reunião']);
   });
 
-  it('avisa a recusa do limite rígido com a ocupação lida de novo, e o card continua onde estava', async () => {
+  it('avisa a recusa do limite rígido com a ocupação lida de novo, mostra o card que encheu a coluna, e o card continua onde estava', async () => {
     const service = serviceWith({
       ...SALES,
       columns: [
@@ -310,6 +310,7 @@ describe('BoardWorkspace com a API ligada', () => {
       ),
     ).toBeTruthy();
     expect(cardTitles('A fazer')).toEqual(['Contrato', 'Proposta']);
+    expect(cardTitles('Em andamento')).toEqual(['Reunião', 'De outra pessoa']);
   });
 
   it('cria o card pelo serviço e o mostra na coluna', async () => {

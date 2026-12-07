@@ -11,7 +11,12 @@ import {
   columnRevisionKey,
 } from './revision-book';
 import { boardFromService, LANE_LOADING, withLayout } from './service-board';
-import { withKnownCard, withLanePage } from './service-cards';
+import {
+  type LanePageParams,
+  withKnownCard,
+  withLanePage,
+  withRereadLane,
+} from './service-cards';
 
 /** O quadro confirmado pelo serviço, que as leituras trocam ou mudam e a tela recebe. */
 export interface BoardHolder {
@@ -26,7 +31,7 @@ export interface BoardReadsParams {
   readonly holder: BoardHolder;
 }
 
-/** As leituras do quadro aberto: inteiro, só as colunas e os catálogos, um card, e mais uma página de uma coluna. */
+/** As leituras do quadro aberto: inteiro, só as colunas e os catálogos, um card, mais uma página de uma coluna e a primeira página de novo. */
 export interface BoardReads {
   /** Lê o quadro e a primeira página de cada coluna; devolve a falha da leitura do quadro. */
   readonly readBoard: () => Promise<ApiError | null>;
@@ -35,6 +40,17 @@ export interface BoardReads {
   /** Relê o card, se ele está na tela. */
   readonly readKnownCard: (cardId: string) => Promise<void>;
   readonly loadMore: (columnId: string) => Promise<void>;
+  /** Relê a primeira página das colunas, no lugar dos cards que elas mostravam. */
+  readonly rereadColumns: (columnIds: readonly string[]) => Promise<void>;
+}
+
+/** Como a página lida entra na coluna: somada aos cards dela, ou no lugar deles. */
+type LanePlacement = (board: Board, params: LanePageParams) => Board;
+
+interface PageRead {
+  readonly columnId: string;
+  readonly cursor?: string;
+  readonly place?: LanePlacement;
 }
 
 /** Colunas lidas ao mesmo tempo na abertura do quadro. */
@@ -69,7 +85,8 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
     }
   }
 
-  async function readPage(columnId: string, cursor?: string): Promise<void> {
+  async function readPage(read: PageRead): Promise<void> {
+    const { columnId, cursor, place = withLanePage } = read;
     const result = await api.cards.listCards({
       workspaceId,
       boardId,
@@ -93,7 +110,7 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
     }
     cursors.set(columnId, nextCursor);
     holder.update((board) =>
-      withLanePage(board, {
+      place(board, {
         columnId,
         cards: items,
         page: { kind: 'ready', hasMore: nextCursor !== null },
@@ -108,7 +125,7 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
         unread.push(lane.id);
       }
     }
-    await inBatches(unread, (columnId) => readPage(columnId));
+    await inBatches(unread, (columnId) => readPage({ columnId }));
   }
 
   function showLoading(columnId: string) {
@@ -157,7 +174,7 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
       if (lane.page?.kind === 'failed') {
         cursors.delete(columnId);
         showLoading(columnId);
-        await readPage(columnId);
+        await readPage({ columnId });
         return;
       }
       const cursor = cursors.get(columnId);
@@ -165,7 +182,12 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
         return;
       }
       showLoading(columnId);
-      await readPage(columnId, cursor);
+      await readPage({ columnId, cursor });
+    },
+    async rereadColumns(columnIds) {
+      await inBatches(columnIds, (columnId) =>
+        readPage({ columnId, place: withRereadLane }),
+      );
     },
   };
 }
