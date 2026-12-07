@@ -82,6 +82,7 @@ function setup(overrides: Partial<RefusalParams> = {}) {
   const reads = {
     readLayout: vi.fn<() => Promise<BoardDetails | null>>(async () => DETAILS),
     readKnownCard: vi.fn(async () => undefined),
+    rereadColumns: vi.fn(async () => undefined),
   };
   const params: RefusalParams = {
     intent: MOVE,
@@ -106,6 +107,14 @@ describe('refusalOf: limite da coluna', () => {
         'Em andamento está com 2 de 2 cartões. Seu cartão continua em A fazer.',
       fields: undefined,
     });
+  });
+
+  it('relê os cards da coluna de destino e da de origem, para a tela mostrar quem encheu a coluna', async () => {
+    const { reads, params } = setup();
+
+    await refusalOf(params);
+
+    expect(reads.rereadColumns).toHaveBeenCalledWith(['doing', 'todo']);
   });
 
   it('sem conseguir reler as colunas, usa a ocupação e o limite da tela', async () => {
@@ -163,6 +172,18 @@ describe('refusalOf: limite da coluna', () => {
 
     expect(refusal.message).toBe(BOARD_ERROR_MESSAGES.column_wip_limit);
     expect(reads.readLayout).not.toHaveBeenCalled();
+  });
+
+  it('na criação, diz que o quadro não mudou, sem falar de um card que continua onde estava', async () => {
+    const { params } = setup({
+      intent: { kind: 'add-card', columnId: 'doing', title: 'Novo' },
+    });
+
+    const refusal = await refusalOf(params);
+
+    expect(refusal.message).toBe(
+      'A coluna de destino está no limite de cartões: nada mudou no quadro.',
+    );
   });
 });
 

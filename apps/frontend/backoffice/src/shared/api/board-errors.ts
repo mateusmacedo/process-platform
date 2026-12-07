@@ -36,7 +36,7 @@ export const BOARD_ERROR_MESSAGES: Readonly<Record<BoardErrorCode, string>> = {
   precondition_failed:
     'Este item mudou em outro lugar depois que você o abriu. A tela já mostra a versão atual; faça a mudança de novo.',
   column_wip_limit:
-    'A coluna de destino está no limite de cartões. Seu cartão continua onde estava.',
+    'A coluna de destino está no limite de cartões: nada mudou no quadro.',
   column_locked:
     'A coluna está travada: nenhum cartão entra nem sai dela, e ela não muda de lugar.',
   column_has_cards:

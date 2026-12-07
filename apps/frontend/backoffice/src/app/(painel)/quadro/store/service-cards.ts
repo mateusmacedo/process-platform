@@ -206,3 +206,18 @@ export function withLanePage(board: Board, params: LanePageParams): Board {
     return { ...lane, cards: [...lane.cards, ...added], page };
   });
 }
+
+/** O quadro com a primeira página da coluna lida de novo no lugar dos cards que ela mostrava. */
+export function withRereadLane(board: Board, params: LanePageParams): Board {
+  const { columnId, cards, page } = params;
+  return mapLanes(board, (lane) => {
+    if (lane.id !== columnId) {
+      return lane;
+    }
+    const read: BoardCard[] = [];
+    for (const card of cards) {
+      read.push(cardFromService(card));
+    }
+    return { ...lane, cards: read, page };
+  });
+}

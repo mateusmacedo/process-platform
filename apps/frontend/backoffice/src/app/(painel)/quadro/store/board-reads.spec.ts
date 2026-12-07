@@ -244,3 +244,25 @@ describe('createBoardReads: loadMore', () => {
     expect(laneOf(board(), 'todo')?.page?.kind).toBe('ready');
   });
 });
+
+describe('createBoardReads: rereadColumns', () => {
+  it('troca os cards das colunas pelos da primeira página lida de novo', async () => {
+    const { service, reads, board } = setup();
+    await reads.readBoard();
+    await service.cards.moveCard({
+      workspaceId: WORKSPACE_ID,
+      cardId: 'k-a',
+      columnId: 'doing',
+      idempotencyKey: 'por-fora',
+    });
+
+    await reads.rereadColumns(['doing', 'todo']);
+
+    expect(idsIn(board(), 'todo')).toEqual(['k-b', 'k-c']);
+    expect(idsIn(board(), 'doing')).toEqual(['k-d', 'k-a']);
+    expect(laneOf(board(), 'todo')?.page).toEqual({
+      kind: 'ready',
+      hasMore: false,
+    });
+  });
+});
