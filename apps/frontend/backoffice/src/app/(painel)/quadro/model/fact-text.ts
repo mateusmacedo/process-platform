@@ -11,6 +11,8 @@ export interface FactNames {
   readonly lane: (columnId: string) => string | undefined;
   readonly cardType: (typeId: string) => string | undefined;
   readonly person: (personId: string) => string | undefined;
+  /** O rótulo do campo do tipo do card, pelo nome que o fato guarda. */
+  readonly field: (name: string) => string | undefined;
 }
 
 export interface FactTextParams {
@@ -110,12 +112,16 @@ function checklistText(body: UnknownRecord): string {
   return `Checklist com ${count(body, 'done')} de ${total} itens feitos.`;
 }
 
-function fieldsText(body: UnknownRecord): string {
+function fieldsText(body: UnknownRecord, names: FactNames): string {
   const fields = namesOf(body.fields);
+  const titles: string[] = [];
+  for (const name of fields) {
+    titles.push(names.field(name) ?? name);
+  }
   const what = plural(fields.length, 'Campo alterado', 'Campos alterados');
   return fields.length === 0
     ? 'Campos alterados.'
-    : `${what}: ${fields.join(', ')}.`;
+    : `${what}: ${titles.join(', ')}.`;
 }
 
 interface LaneParams {

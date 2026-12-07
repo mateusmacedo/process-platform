@@ -194,6 +194,24 @@ describe('detalhes do card com a API ligada', () => {
     );
   });
 
+  it('mostra no histórico o rótulo dos campos alterados, e não o nome interno', async () => {
+    const service = serviceWith(TYPED);
+    service.seedActivity('x', [
+      {
+        type: 'card.fields-changed.v1',
+        body: { fields: ['nota', 'urgente'] },
+      },
+    ]);
+    renderServiceWorkspace(service);
+    await settle();
+
+    const history = section(await openServiceCard('Notebooks'), /Histórico/);
+
+    expect(
+      within(history).getByText('Campos alterados: Nota fiscal, Urgente.'),
+    ).toBeTruthy();
+  });
+
   it('mostra os campos do tipo e marca o campo que o serviço recusou', async () => {
     const service = serviceWith(TYPED);
     renderServiceWorkspace(service);
