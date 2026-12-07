@@ -1,0 +1,31 @@
+name: Trabalho transversal
+description: Manutenção, ferramentas, CI, documentação, refatoração, testes ou investigação, fora de uma entrega específica.
+type: Task
+assignees: ['mateusmacedo']
+projects: ['mateusmacedo/6']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Depois de abrir, aplique a label de tipo (`Chore`, `Tooling`, `CI`, `Docs`, `Refactor`, `Tests`, `Improvement` ou `Spike`), as labels de área (`area:<área>`), a milestone da entrega em andamento e, no Project, `Priority` e `Estimate`.
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: O que motiva o trabalho e o que existe hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Escopo
+      description: O que entra e o que fica de fora.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Condições verificáveis para dar a issue por concluída.
+    validations:
+      required: true
