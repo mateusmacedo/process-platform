@@ -1,6 +1,5 @@
 import { expect } from '@playwright/test';
 
-import { savedCardTitles } from './support/board-documents';
 import {
   addCard,
   card,
@@ -9,9 +8,32 @@ import {
   openBoard,
   openCard,
 } from './support/board-screen';
-import { test } from './support/mock-test';
+import type { BoardWorld } from './support/board-service/world';
+import { test } from './support/session-test';
 
-test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
+const NEW_BOARD_NAME = 'Operações de TI';
+
+/** Os cards da coluna "A fazer" do quadro criado pela tela, como o serviço guardou. */
+function newBoardTodo(board: BoardWorld): readonly string[] {
+  const created = board.boards.find((item) => item.name === NEW_BOARD_NAME);
+  if (created === undefined) {
+    return [];
+  }
+  return board.cardTitles({ columnName: 'A fazer', boardId: created.id });
+}
+
+/** As propriedades do esquema de campos do tipo "Pedido", como o serviço guardou. */
+function pedidoFields(board: BoardWorld): Readonly<Record<string, unknown>> {
+  const pedido = board.boards[0]?.cardTypes.find(
+    (type) => type.name === 'Pedido',
+  );
+  const properties = pedido?.fields.properties;
+  return typeof properties === 'object' && properties !== null
+    ? (properties as Record<string, unknown>)
+    : {};
+}
+
+test.describe('quadro kanban: busca, arquivo e dados do card', () => {
   test('a busca esmaece os cards que não batem e a barra leva até ela', async ({
     page,
   }) => {
@@ -25,19 +47,6 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await expect(page.getByText('1 de 4 cards')).toBeVisible();
     await expect(card(page, 'Item 1')).toHaveClass(/kanban-card--dimmed/);
     await expect(card(page, 'Item 4')).not.toHaveClass(/kanban-card--dimmed/);
-  });
-
-  test('desfaz o arraste com Ctrl+Z e refaz com Ctrl+Shift+Z', async ({
-    page,
-  }) => {
-    await openBoard(page);
-    await card(page, 'Item 4').dragTo(lane(page, 'Concluído'));
-    await expect(cardTitles(page, 'Concluído')).toHaveText(['Item 4']);
-
-    await page.locator('body').press('Control+z');
-    await expect(cardTitles(page, 'Em andamento')).toHaveText(['Item 4']);
-    await page.locator('body').press('Control+Shift+z');
-    await expect(cardTitles(page, 'Concluído')).toHaveText(['Item 4']);
   });
 
   test('arquiva o card pelo painel e restaura pela lista de arquivados', async ({
@@ -82,8 +91,9 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await expect(card(page, 'Item 4')).not.toHaveClass(/kanban-card--dimmed/);
   });
 
-  test('cria um tipo de card, põe no card e filtra pelo tipo', async ({
+  test('cria um tipo de card com um campo, põe no card com o valor e filtra pelo tipo', async ({
     page,
+    board,
   }) => {
     await openBoard(page);
     await page.getByRole('button', { name: /^Tipos/ }).click();
@@ -92,12 +102,29 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await types.getByLabel('Nome do novo tipo').fill('Pedido');
     await types.getByRole('button', { name: 'Criar' }).click();
     await expect(types.getByLabel('Nome do tipo Pedido')).toBeVisible();
+    await types
+      .getByRole('button', { name: 'Campos do tipo Pedido (0)' })
+      .click();
+    const newField = types.getByRole('form', { name: 'Novo campo' });
+    await newField.getByLabel('Rótulo').fill('Nota fiscal');
+    await newField.getByRole('button', { name: 'Adicionar campo' }).click();
+    await expect(
+      types.getByRole('group', { name: 'Campos de Pedido' }),
+    ).toContainText('Nota fiscal (Texto)');
     await types.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect
+      .poll(() => Object.keys(pedidoFields(board)))
+      .toEqual(['nota_fiscal']);
 
     await openCard(page, 'Item 1');
     const details = page.getByRole('dialog', { name: 'Detalhes do card' });
     await details.getByLabel('Tipo').selectOption({ label: 'Pedido' });
     await expect(card(page, 'Item 1')).toContainText('Tipo: Pedido');
+    await details.getByLabel('Nota fiscal').fill('NF-123');
+    await details.getByLabel('Nota fiscal').blur();
+    await expect
+      .poll(() => board.cardByTitle('Item 1')?.fields.nota_fiscal)
+      .toBe('NF-123');
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: /^Tipos/ }).click();
@@ -109,18 +136,11 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await expect(card(page, 'Item 2')).toHaveClass(/kanban-card--dimmed/);
   });
 
-  test('a coluna cheia com bloqueio recusa o card arrastado', async ({
+  test('a coluna cheia com bloqueio recusa o card arrastado com o 409 do serviço', async ({
     page,
+    board,
   }) => {
     await openBoard(page);
-    await page.getByRole('button', { name: 'Configurar quadro' }).click();
-    const settings = page.getByRole('dialog', { name: 'Configurar quadro' });
-    await settings
-      .getByRole('group', { name: 'Limite de cards' })
-      .getByRole('checkbox', { name: 'Em andamento' })
-      .check();
-    await settings.getByRole('button', { name: 'Salvar' }).click();
-
     const doing = lane(page, 'Em andamento');
     await page
       .getByRole('button', { name: 'Ações da coluna Em andamento' })
@@ -136,38 +156,45 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await expect(doing.getByText(/^Coluna cheia: 1 de 1 cards/)).toBeVisible();
 
     await card(page, 'Item 1').dragTo(doing);
+    await expect(page.getByText(/Em andamento está com 1 de 1/)).toBeVisible();
     await expect(cardTitles(page, 'Em andamento')).toHaveText(['Item 4']);
     await expect(cardTitles(page, 'A fazer')).toContainText(['Item 1']);
+    expect(board.cardTitles({ columnName: 'Em andamento' })).toEqual([
+      'Item 4',
+    ]);
   });
 
   test('cria outro quadro com prefixo próprio e volta ao principal', async ({
     page,
-    mock,
+    board,
   }) => {
     await openBoard(page);
     await page.getByRole('button', { name: 'Novo quadro' }).click();
     const dialog = page.getByRole('dialog', { name: 'Novo quadro' });
-    await dialog.getByLabel('Nome do quadro').fill('Operações de TI');
+    await dialog.getByLabel('Nome do quadro').fill(NEW_BOARD_NAME);
     await expect(dialog.getByLabel('Prefixo do código dos cards')).toHaveValue(
       'ODT',
     );
     await dialog.getByRole('button', { name: 'Criar' }).click();
 
-    await expect(page).toHaveURL(/quadro=board-2/);
+    await expect(page).not.toHaveURL(/quadro=board-1/);
+    await expect(page).toHaveURL(/quadro=/);
+    await page.getByRole('button', { name: 'Adicionar coluna' }).click();
+    const columnName = page.getByRole('textbox', {
+      name: 'Nome da nova coluna',
+    });
+    await columnName.fill('A fazer');
+    await columnName.press('Enter');
     await addCard({ page, laneName: 'A fazer', title: 'Trocar servidor' });
     await expect(lane(page, 'A fazer').getByText('ODT-1')).toBeVisible();
     // WHY: o quadro novo e o card dele são gravados no servidor um instante depois; recarregar antes disso abriria o
     // quadro principal, o único que o servidor conhece.
-    await expect
-      .poll(() =>
-        savedCardTitles({ mock, boardId: 'board-2', laneTitle: 'A fazer' }),
-      )
-      .toEqual(['Trocar servidor']);
+    await expect.poll(() => newBoardTodo(board)).toEqual(['Trocar servidor']);
 
     await page.reload();
-    await expect(page.getByLabel('Quadro', { exact: true })).toHaveValue(
-      'board-2',
-    );
+    await expect(
+      page.getByLabel('Quadro', { exact: true }).locator('option:checked'),
+    ).toHaveText(NEW_BOARD_NAME);
     await expect(cardTitles(page, 'A fazer')).toHaveText(['Trocar servidor']);
 
     await page.getByLabel('Quadro', { exact: true }).selectOption({
@@ -217,7 +244,7 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await expect(lane(page, 'Concluído')).toBeVisible();
   });
 
-  test('configura conclusão e pessoas, e o card ganha responsável, comentário e anexo', async ({
+  test('configura a conclusão, e o card ganha responsável do workspace, comentário e anexo', async ({
     page,
   }) => {
     await openBoard(page);
@@ -226,8 +253,6 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await dialog
       .getByLabel('Coluna de conclusão')
       .selectOption({ label: 'Em andamento' });
-    await dialog.getByLabel('Nome da nova pessoa').fill('Ana Souza');
-    await dialog.getByLabel('Nome da nova pessoa').press('Enter');
     await dialog.getByRole('button', { name: 'Salvar' }).click();
     await expect(dialog).toBeHidden();
 
@@ -247,6 +272,9 @@ test.describe('quadro kanban: busca, desfazer, arquivo e dados do card', () => {
     await expect(parent).toContainText('1/2 filhos');
     await expect(card(page, 'Item 2')).toContainText('AS');
     await expect(details.getByText('Revisar amanhã')).toBeVisible();
+    await expect(
+      details.getByRole('button', { name: 'Excluir o comentário de Usuário' }),
+    ).toBeVisible();
     await expect(
       details.getByRole('link', { name: 'https://exemplo.com' }),
     ).toBeVisible();

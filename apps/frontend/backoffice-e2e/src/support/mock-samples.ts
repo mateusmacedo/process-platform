@@ -4,8 +4,6 @@ import { join } from 'node:path';
 import { workspaceRoot } from '@nx/devkit';
 
 import type {
-  BoardDocument,
-  BoardSeed,
   ProcessDefinitionDocument,
   ProcessDefinitionSeed,
 } from './mock-documents';
@@ -22,9 +20,7 @@ const BASELINE_ROOT = join(
   'support',
   'baseline',
 );
-const BASELINE_BOARDS = 'boards.json';
 const BASELINE_DEFINITIONS = 'process-definitions.json';
-const SAMPLE_BOARD = 'samples/board-document.json';
 const SAMPLE_DEFINITION = 'samples/process-definition-document.json';
 
 interface Identified {
@@ -71,11 +67,6 @@ function firstOf<T extends Identified>(path: string): T {
   return seedOf<T>(readBaseline(path)[0], path);
 }
 
-/** Os quadros com que todo teste começa, já com a revisão: só o `board-1`. */
-export function baselineBoards(): readonly BoardDocument[] {
-  return readBaseline(BASELINE_BOARDS) as readonly BoardDocument[];
-}
-
 /** Os processos com que todo teste começa, já com a revisão: só o `process-1`. */
 export function baselineDefinitions(): readonly ProcessDefinitionDocument[] {
   return readBaseline(
@@ -83,19 +74,9 @@ export function baselineDefinitions(): readonly ProcessDefinitionDocument[] {
   ) as readonly ProcessDefinitionDocument[];
 }
 
-/** O quadro `board-1` da base do e2e: três colunas, quatro cards e três etiquetas. */
-export function initialBoard(): BoardSeed {
-  return firstOf<BoardSeed>(BASELINE_BOARDS);
-}
-
 /** O processo `process-1` da base do e2e: Início, Primeira etapa e Fim, publicado na versão 1. */
 export function initialDefinition(): ProcessDefinitionSeed {
   return firstOf<ProcessDefinitionSeed>(BASELINE_DEFINITIONS);
-}
-
-/** O quadro da amostra do contrato (`board-sample`): pessoas, regras ligadas e um card com processo em andamento. */
-export function sampleBoard(): BoardSeed {
-  return seedOf<BoardSeed>(readMockFile(SAMPLE_BOARD), SAMPLE_BOARD);
 }
 
 /** O processo da amostra do contrato ("Pedido de compra", com o id `process-1`), publicado e com roteiro. */

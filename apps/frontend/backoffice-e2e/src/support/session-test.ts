@@ -1,11 +1,24 @@
 import { test as base, type Page } from '@playwright/test';
 
+import {
+  baselineBoard,
+  E2E_PERSON,
+  OTHER_PERSON,
+} from './board-service/baseline';
+import { installBoardService } from './board-service/fake-board-service';
+import { installWorkspaceDetails } from './board-service/workspace-details';
+import { BoardWorld } from './board-service/world';
 import { MOCK_ADDRESS } from './mock-address';
 import { relayPanelApi } from './panel-api-relay';
 
+export interface BffSessionUser {
+  readonly displayName: string;
+  readonly personId?: string;
+}
+
 /** O corpo de `GET /auth/session` do BFF, no formato que o painel lê. */
 export interface BffSessionBody {
-  readonly user: { readonly displayName: string };
+  readonly user: BffSessionUser;
   readonly platformAdmin: boolean;
   readonly workspaces: readonly {
     readonly id: string;
@@ -14,11 +27,25 @@ export interface BffSessionBody {
   }[];
 }
 
-/** A pessoa logada por padrão no e2e: administra a plataforma, então vê o menu inteiro. */
+/** O workspace ativo do e2e, onde moram os quadros do `board` simulado. */
+export const E2E_WORKSPACE = { id: 'ws-e2e', name: 'Espaço do e2e' };
+
+/** As permissões do quadro no catálogo do `access`. */
+export const BOARD_PERMISSIONS: readonly string[] = [
+  'boards:read',
+  'boards:create',
+  'boards:update',
+  'boards:delete',
+];
+
+/**
+ * A pessoa logada por padrão no e2e: administra a plataforma, então vê o menu inteiro, e tem as permissões do quadro
+ * no workspace ativo.
+ */
 export const SIGNED_IN_ADMIN: BffSessionBody = {
-  user: { displayName: 'Usuário' },
+  user: { displayName: E2E_PERSON.name, personId: E2E_PERSON.personId },
   platformAdmin: true,
-  workspaces: [{ id: 'ws-e2e', name: 'Espaço do e2e', permissions: [] }],
+  workspaces: [{ ...E2E_WORKSPACE, permissions: BOARD_PERMISSIONS }],
 };
 
 const SESSION_ROUTE = '**/auth/session';
@@ -36,8 +63,13 @@ export interface SessionFixtures {
    * sessão).
    */
   readonly signIn: (body: BffSessionBody | null) => Promise<void>;
-  /** O repasse de `/panel-api/*` ao mock, no papel do BFF; liga sozinho em todo teste. */
+  /** O repasse de `/panel-api/process-definitions` ao mock, no papel do BFF; liga sozinho em todo teste. */
   readonly panelApiRelay: undefined;
+  /**
+   * O `board` simulado no navegador, já com o quadro principal da base: semeie e leia por ele. Liga sozinho em todo
+   * teste, e o teste falha se a tela pedir ou o fake responder algo fora do OpenAPI do `board`.
+   */
+  readonly board: BoardWorld;
 }
 
 interface SessionAnswer {
@@ -86,8 +118,8 @@ async function stopRoutes(page: Page): Promise<void> {
 
 /**
  * WHY: o painel não abre sem login, e o CI não tem Floci; o BFF é simulado no navegador, com a pessoa de
- * `SIGNED_IN_ADMIN` já logada (e o cookie de sessão gravado) antes de a página carregar e a API do painel repassada
- * ao mock.
+ * `SIGNED_IN_ADMIN` já logada (e o cookie de sessão gravado) antes de a página carregar, o `board` simulado em memória
+ * e as definições de processo repassadas ao mock.
  */
 export const test = base.extend<SessionFixtures>({
   signIn: [
@@ -102,6 +134,28 @@ export const test = base.extend<SessionFixtures>({
       await relayPanelApi({ page, apiUrl: MOCK_ADDRESS.apiUrl });
       await use(undefined);
       await stopRoutes(page);
+    },
+    { auto: true },
+  ],
+  board: [
+    async ({ page }, use) => {
+      const world = new BoardWorld(E2E_WORKSPACE.id, [
+        E2E_PERSON,
+        OTHER_PERSON,
+      ]);
+      world.seedBoard(baselineBoard());
+      await installWorkspaceDetails({
+        page,
+        world,
+        workspaceName: E2E_WORKSPACE.name,
+      });
+      const service = await installBoardService({ page, world });
+      await use(world);
+      if (service.violations.length > 0) {
+        throw new Error(
+          `Fora do contrato do board:\n${service.violations.join('\n')}`,
+        );
+      }
     },
     { auto: true },
   ],

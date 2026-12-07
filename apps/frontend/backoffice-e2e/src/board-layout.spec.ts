@@ -1,9 +1,8 @@
 import { expect } from '@playwright/test';
-
-import { boardOf } from './support/board-documents';
 import { cardTitles, lane, openBoard } from './support/board-screen';
+import { boardOf } from './support/board-service/baseline';
 import { boxOf } from './support/box';
-import { test } from './support/mock-test';
+import { test } from './support/session-test';
 
 const FULL_LANE_CARDS = 30;
 
@@ -12,17 +11,17 @@ test.describe('quadro kanban em monitor grande', () => {
 
   test('ocupa a largura e a altura da janela, e a coluna cheia rola por dentro', async ({
     page,
-    mock,
+    board,
   }) => {
     const titles = Array.from(
       { length: FULL_LANE_CARDS },
       (_, index) => `Card ${index + 1}`,
     );
-    await mock.seedBoard(
+    board.seedBoard(
       boardOf({
         lanes: [
-          { id: 'todo', title: 'A fazer', cards: titles },
-          { id: 'done', title: 'Concluído', cards: [] },
+          { id: 'todo', name: 'A fazer', cards: titles },
+          { id: 'done', name: 'Concluído', cards: [] },
         ],
       }),
     );

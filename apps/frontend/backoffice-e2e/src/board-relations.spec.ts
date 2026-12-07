@@ -1,5 +1,4 @@
 import { expect } from '@playwright/test';
-import { boardOf } from './support/board-documents';
 import {
   announcement,
   card,
@@ -7,23 +6,22 @@ import {
   openBoard,
   openCard,
 } from './support/board-screen';
+import { boardOf } from './support/board-service/baseline';
 import { savedCard } from './support/board-setup';
-import { test } from './support/mock-test';
+import { test } from './support/session-test';
 
 const SECTION = 'Relações com outros quadros';
 
 test.describe('quadro kanban: relações com cards de outros quadros', () => {
   test('relaciona o card com o de outro quadro, grava as duas pontas e abre o relacionado pelo link', async ({
     page,
-    mock,
+    board,
   }) => {
-    await mock.seedBoard(
+    board.seedBoard(
       boardOf({
         id: 'board-2',
         name: 'Pessoas',
-        lanes: [
-          { id: 'todo', title: 'A fazer', cards: ['Admissão da Marina'] },
-        ],
+        lanes: [{ id: 'todo', name: 'A fazer', cards: ['Admissão da Marina'] }],
       }),
     );
     await openBoard(page);
@@ -52,31 +50,10 @@ test.describe('quadro kanban: relações com cards de outros quadros', () => {
       '1 relação com outro quadro',
     );
     await expect
-      .poll(
-        async () => (await savedCard({ mock, cardId: 'item-4' }))?.relations,
-      )
-      .toEqual([
-        {
-          boardId: 'board-2',
-          boardName: 'Pessoas',
-          cardId: 'card-1',
-          key: 'QD-1',
-          title: 'Admissão da Marina',
-        },
-      ]);
-    const other = await savedCard({
-      mock,
-      cardId: 'card-1',
-      boardId: 'board-2',
-    });
-    expect(other?.relations).toEqual([
-      {
-        boardId: 'board-1',
-        boardName: 'Quadro principal',
-        cardId: 'item-4',
-        key: 'QD-4',
-        title: 'Item 4',
-      },
+      .poll(() => savedCard({ board, cardId: 'item-4' })?.relatedCardIds)
+      .toEqual(['card-1']);
+    expect(savedCard({ board, cardId: 'card-1' })?.relatedCardIds).toEqual([
+      'item-4',
     ]);
 
     await link.click();
@@ -94,9 +71,8 @@ test.describe('quadro kanban: relações com cards de outros quadros', () => {
       'Nenhuma relação com cards de outros quadros.',
     );
     await expect
-      .poll(
-        async () => (await savedCard({ mock, cardId: 'item-4' }))?.relations,
-      )
-      .toBeUndefined();
+      .poll(() => savedCard({ board, cardId: 'item-4' })?.relatedCardIds)
+      .toEqual([]);
+    expect(savedCard({ board, cardId: 'card-1' })?.relatedCardIds).toEqual([]);
   });
 });

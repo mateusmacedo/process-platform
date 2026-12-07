@@ -1,7 +1,12 @@
 import { type Dialog, expect, type Page } from '@playwright/test';
 
-import { savedCardTitles } from './support/board-documents';
-import { addCard, cardTitles, openBoard } from './support/board-screen';
+import {
+  addCard,
+  card,
+  cardTitles,
+  lane,
+  openBoard,
+} from './support/board-screen';
 import { test } from './support/mock-test';
 
 /** Recarrega a página e devolve os tipos dos diálogos que o navegador abriu nesse meio-tempo. */
@@ -25,7 +30,7 @@ test.describe('quadro kanban: aviso ao sair com mudança não gravada', () => {
   }) => {
     await openBoard(page);
     await mockScenario.start('unavailable');
-    await addCard({ page, laneName: 'Em andamento', title: 'Card pendente' });
+    await card(page, 'Item 1').dragTo(lane(page, 'Concluído'));
     await expect(
       page.getByRole('alert').filter({
         hasText: 'As últimas mudanças ainda não foram gravadas no servidor',
@@ -36,11 +41,11 @@ test.describe('quadro kanban: aviso ao sair com mudança não gravada', () => {
     expect(await reloadWatchingDialogs(page)).toEqual(['beforeunload']);
   });
 
-  test('com tudo gravado, recarrega sem aviso', async ({ page, mock }) => {
+  test('com tudo gravado, recarrega sem aviso', async ({ page, board }) => {
     await openBoard(page);
     await addCard({ page, laneName: 'Em andamento', title: 'Card gravado' });
     await expect
-      .poll(() => savedCardTitles({ mock, laneTitle: 'Em andamento' }))
+      .poll(() => board.cardTitles({ columnName: 'Em andamento' }))
       .toEqual(['Item 4', 'Card gravado']);
 
     expect(await reloadWatchingDialogs(page)).toEqual([]);

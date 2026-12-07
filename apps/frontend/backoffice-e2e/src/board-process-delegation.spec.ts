@@ -7,6 +7,7 @@ import {
   openBoard,
   openCard,
 } from './support/board-screen';
+import { baselineBoard } from './support/board-service/baseline';
 import { withDoneLane } from './support/board-setup';
 import {
   activeStep,
@@ -14,7 +15,6 @@ import {
   startProcess,
   trailSummary,
 } from './support/card-process-screen';
-import { initialBoard } from './support/mock-samples';
 import { test } from './support/mock-test';
 import {
   EXAMPLE_PROCESS,
@@ -52,10 +52,8 @@ async function delegateAndFinish({ page, section, stepName }: DelegateParams) {
 }
 
 test.describe('quadro kanban: card filho de etapa do processo', () => {
-  test.beforeEach(async ({ mock }) => {
-    await mock.seedBoard(
-      withDoneLane({ seed: initialBoard(), laneId: 'done' }),
-    );
+  test.beforeEach(({ board }) => {
+    board.seedBoard(withDoneLane({ seed: baselineBoard(), laneId: 'done' }));
   });
 
   test('o filho levado à coluna de conclusão conclui a etapa do pai', async ({
