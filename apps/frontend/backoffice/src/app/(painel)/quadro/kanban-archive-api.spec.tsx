@@ -102,4 +102,25 @@ describe('arquivo do quadro com a API ligada', () => {
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Ver Proposta, arquivado', 'Ver Contrato, arquivado']);
   });
+
+  it('mostra o histórico do card arquivado com um título só', async () => {
+    const service = serviceWith(SALES);
+    service.seedActivity('x', [{ type: 'card.description-changed.v1' }]);
+    renderServiceWorkspace(service);
+    await settle();
+    await archive('Contrato');
+
+    fireEvent.click(
+      within(archiveLane()).getByRole('button', {
+        name: 'Ver Contrato, arquivado',
+      }),
+    );
+    await settle();
+
+    const dialog = screen.getByRole('dialog', { name: /Card arquivado/ });
+    expect(within(dialog).getByText('Descrição alterada.')).toBeTruthy();
+    expect(
+      within(dialog).getAllByRole('heading', { name: 'Histórico' }),
+    ).toHaveLength(1);
+  });
 });

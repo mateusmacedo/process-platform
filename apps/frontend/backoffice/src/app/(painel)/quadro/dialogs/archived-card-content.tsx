@@ -80,10 +80,7 @@ export function ArchivedCardContent({
         </section>
       ) : null}
       {lines.length > 0 || pages ? (
-        <section aria-label="Histórico">
-          <h4 className="h6">Histórico</h4>
-          <ActivityList lines={lines} pages={pages} />
-        </section>
+        <ActivityList lines={lines} pages={pages} />
       ) : null}
     </div>
   );
