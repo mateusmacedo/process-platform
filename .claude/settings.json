@@ -16,5 +16,18 @@
         "www.google-analytics.com"
       ]
     }
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/ai/hooks/github-tracking-guard.mjs\""
+          }
+        ]
+      }
+    ]
   }
 }
