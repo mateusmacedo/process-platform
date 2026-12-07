@@ -1,9 +1,5 @@
 import { succeeded } from '@/shared/api/api-result';
 import type { CardData } from '@/shared/api/board-contract';
-import {
-  BOARDS_STORAGE_KEY,
-  boardStorageKey,
-} from '@/shared/board/storage-keys';
 
 import {
   type BoardsReadingApi,
@@ -151,28 +147,4 @@ export function loadedRuns(reading: BoardRunsReading): LoadedBoardRuns {
 /** O quadro de cada execução, na ordem da lista. */
 export function runBoardNames(reading: LoadedBoardRuns): readonly string[] {
   return reading.runs.map((run) => run.boardName);
-}
-
-export interface TestBoardDocument {
-  readonly id: string;
-  readonly name: string;
-  readonly board: unknown;
-}
-
-/** Grava no navegador a lista de quadros e o conteúdo de cada um, como o quadro faz; sem `board`, só entra na lista. */
-export function storeBoards(boards: readonly TestBoardDocument[]): void {
-  const list: Pick<TestBoardDocument, 'id' | 'name'>[] = [];
-  for (const { id, name, board } of boards) {
-    list.push({ id, name });
-    if (board !== undefined) {
-      window.localStorage.setItem(
-        boardStorageKey(id),
-        JSON.stringify({ version: 3, board }),
-      );
-    }
-  }
-  window.localStorage.setItem(
-    BOARDS_STORAGE_KEY,
-    JSON.stringify({ version: 1, boards: list }),
-  );
 }

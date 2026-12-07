@@ -1,7 +1,5 @@
 import { screen } from '@testing-library/react';
 
-import { BOARD_STORAGE_KEY } from '@/shared/board/storage-keys';
-
 import { serviceServer } from '../service-test-kit';
 import {
   alertText,
@@ -31,15 +29,6 @@ describe('RunList com a API do painel', () => {
     expect(service.targetsOf('listBoards')).toEqual(['ws-1']);
     expect(service.targetsOf('viewBoard')).toEqual(['board-1', 'board-2']);
     expect(screen.queryByText(LOADING)).toBeNull();
-  });
-
-  it('lê da API, e não do que o navegador guarda', async () => {
-    window.localStorage.setItem(BOARD_STORAGE_KEY, '{');
-
-    renderList({ api: serviceServer({ boards: [sales] }).api });
-
-    expect(await cardsInOrder()).toEqual([SALES_CARD]);
-    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('leva ao card no quadro dele e ao diagrama da execução', async () => {

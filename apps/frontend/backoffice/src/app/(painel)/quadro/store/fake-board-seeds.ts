@@ -1,0 +1,216 @@
+import type {
+  ArchivedData,
+  BoardColor,
+  BoardRuleName,
+  CardFieldValue,
+  LabelData,
+  WipData,
+} from '@/shared/api/board-contract';
+import type { ActivityEntryData } from '@/shared/api/card-extras-contract';
+import type { UnknownRecord } from '@/shared/process/stored-values';
+
+import {
+  CURRENT_PERSON_ID,
+  type FakeAttachment,
+  type FakeBoard,
+  type FakeCard,
+  type FakeCardType,
+  type FakeChecklistItem,
+  type FakeColumn,
+  type FakeComment,
+} from './fake-board-records';
+import type { FakeWorld } from './fake-board-world';
+import { blankCard } from './fake-card-core';
+
+export interface CommentSeed {
+  readonly id: string;
+  readonly authorId: string;
+  readonly text: string;
+}
+
+export interface AttachmentSeed {
+  readonly id: string;
+  readonly name: string;
+  /** Sem ele, o anexo é um arquivo de 3 bytes. */
+  readonly url?: string;
+}
+
+export interface CardSeed {
+  readonly id: string;
+  readonly title: string;
+  /** Sem ele, o card leva o próximo número da sequência do serviço simulado. */
+  readonly number?: number;
+  readonly description?: string;
+  readonly parentId?: string;
+  readonly typeId?: string;
+  readonly fields?: Readonly<Record<string, CardFieldValue>>;
+  readonly labelIds?: readonly string[];
+  readonly dueDate?: string;
+  readonly dueDone?: boolean;
+  /** A pessoa responsável, pelo `personId` de um membro do espaço. */
+  readonly assigneeId?: string;
+  readonly checklist?: readonly FakeChecklistItem[];
+  readonly blockedBy?: readonly string[];
+  readonly relatedCardIds?: readonly string[];
+  /** Com ele, o card está no arquivo, e continua na coluna para voltar. */
+  readonly archived?: ArchivedData;
+  readonly legacyProcess?: UnknownRecord;
+  readonly legacyStepOf?: UnknownRecord;
+  readonly comments?: readonly CommentSeed[];
+  readonly attachments?: readonly AttachmentSeed[];
+}
+
+export interface ColumnSeed {
+  readonly id: string;
+  readonly name: string;
+  readonly wip?: WipData;
+  readonly hidden?: boolean;
+  readonly locked?: boolean;
+  readonly cards?: readonly CardSeed[];
+}
+
+export interface CardTypeSeed {
+  readonly id: string;
+  readonly name: string;
+  readonly color?: BoardColor;
+  /** O recorte de JSON Schema dos campos; sem ele, o tipo não tem campos. */
+  readonly fields?: UnknownRecord;
+}
+
+export interface BoardSeed {
+  readonly id: string;
+  readonly name: string;
+  readonly codePrefix?: string;
+  readonly rules?: readonly BoardRuleName[];
+  readonly doneColumnId?: string;
+  readonly columns?: readonly ColumnSeed[];
+  readonly labels?: readonly LabelData[];
+  readonly cardTypes?: readonly CardTypeSeed[];
+  /** O campo de transição com os inícios automáticos e os roteiros de processo. */
+  readonly legacyBindings?: UnknownRecord;
+}
+
+/** Um registro do histórico, na ordem em que o teste o semeia: o mais recente primeiro. */
+export interface ActivitySeed {
+  readonly type: string;
+  readonly body?: UnknownRecord;
+  /** Sem ele, quem age é a pessoa do serviço simulado. */
+  readonly actor?: string;
+}
+
+const FILE_CONTENT = 'YWJj';
+
+function attachmentFrom(seed: AttachmentSeed, addedAt: string): FakeAttachment {
+  const isLink = seed.url !== undefined;
+  return {
+    id: seed.id,
+    name: seed.name,
+    kind: isLink ? 'link' : 'file',
+    mediaType: isLink ? '' : 'text/plain',
+    url: seed.url ?? null,
+    content: isLink ? '' : FILE_CONTENT,
+    addedBy: CURRENT_PERSON_ID,
+    addedAt,
+  };
+}
+
+/** O que o card semeado guarda além do texto e da coluna, com o padrão do serviço no que o teste não pediu. */
+function cardExtrasFrom(seed: CardSeed): Partial<FakeCard> {
+  const extras: Partial<FakeCard> = {
+    description: seed.description ?? '',
+    parentId: seed.parentId ?? null,
+    typeId: seed.typeId ?? null,
+    fields: { ...seed.fields },
+    labelIds: [...(seed.labelIds ?? [])],
+    dueDate: seed.dueDate ?? null,
+    dueDone: seed.dueDone ?? false,
+    assigneeId: seed.assigneeId ?? null,
+    checklist: (seed.checklist ?? []).map((item) => ({ ...item })),
+    blockedBy: [...(seed.blockedBy ?? [])],
+    relatedCardIds: [...(seed.relatedCardIds ?? [])],
+    archived: seed.archived ?? null,
+    legacyProcess: seed.legacyProcess ?? null,
+    legacyStepOf: seed.legacyStepOf ?? null,
+  };
+  if (seed.number !== undefined) {
+    extras.number = seed.number;
+  }
+  return extras;
+}
+
+function cardFrom(
+  world: FakeWorld,
+  seed: CardSeed,
+  columnId: string,
+): FakeCard {
+  const createdAt = world.now();
+  const comments: FakeComment[] = (seed.comments ?? []).map((comment) => ({
+    ...comment,
+    createdAt,
+  }));
+  const card: FakeCard = blankCard(world, {
+    ...cardExtrasFrom(seed),
+    id: seed.id,
+    columnId,
+    title: seed.title,
+    comments,
+    attachments: (seed.attachments ?? []).map((attachment) =>
+      attachmentFrom(attachment, createdAt),
+    ),
+  });
+  return card;
+}
+
+function columnFrom(world: FakeWorld, seed: ColumnSeed): FakeColumn {
+  return {
+    id: seed.id,
+    name: seed.name,
+    wip: seed.wip ?? null,
+    hidden: seed.hidden ?? false,
+    locked: seed.locked ?? false,
+    revision: 1,
+    cards: (seed.cards ?? []).map((card) => cardFrom(world, card, seed.id)),
+  };
+}
+
+function cardTypeFrom(seed: CardTypeSeed): FakeCardType {
+  return {
+    id: seed.id,
+    name: seed.name,
+    color: seed.color ?? 'primary',
+    fields: seed.fields ?? {},
+    revision: 1,
+  };
+}
+
+/** O quadro semeado, com o padrão do serviço no que o teste não pediu. */
+export function boardFrom(world: FakeWorld, seed: BoardSeed): FakeBoard {
+  return {
+    id: seed.id,
+    name: seed.name,
+    codePrefix: seed.codePrefix ?? 'QD',
+    rules: [...(seed.rules ?? [])],
+    doneColumnId: seed.doneColumnId ?? null,
+    labels: [...(seed.labels ?? [])],
+    cardTypes: (seed.cardTypes ?? []).map(cardTypeFrom),
+    legacyBindings: seed.legacyBindings ?? null,
+    revision: 1,
+    columns: (seed.columns ?? []).map((column) => columnFrom(world, column)),
+  };
+}
+
+export function activityFrom(
+  world: FakeWorld,
+  seed: ActivitySeed,
+): ActivityEntryData {
+  const number = world.sequence();
+  return {
+    eventId: `e-${number}`,
+    type: seed.type,
+    occurredAt: world.now(),
+    actor: seed.actor ?? CURRENT_PERSON_ID,
+    correlationId: `corr-${number}`,
+    causationId: null,
+    body: seed.body ?? {},
+  };
+}

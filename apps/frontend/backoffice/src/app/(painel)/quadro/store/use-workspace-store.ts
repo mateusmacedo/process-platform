@@ -1,18 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import { createAccessApi } from '@/shared/api/access-api';
 import type { PanelApi } from '@/shared/api/panel-api';
 
-import { createBrowserWorkspaceStore } from './browser-workspace-store';
 import { createCommandWorkspaceStore } from './command-workspace-store';
 import type { WorkspacePeopleApi } from './intent-acceptance';
-import type { WorkspaceCommandStore, WorkspaceStore } from './workspace-store';
-
-/** Os quadros guardados no navegador, com a API do painel desligada; o mesmo armazenamento vale enquanto a tela existir. */
-export function useWorkspaceStore(): WorkspaceStore {
-  const [store] = useState<WorkspaceStore>(createBrowserWorkspaceStore);
-  return store;
-}
+import type { WorkspaceCommandStore } from './workspace-store';
 
 export interface UseCommandWorkspaceStoreParams {
   readonly api: Pick<PanelApi, 'board' | 'cards'>;

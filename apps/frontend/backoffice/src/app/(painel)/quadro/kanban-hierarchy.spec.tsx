@@ -1,19 +1,23 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 
-import type { Board } from './model/board';
-import { processBoard } from './model/process-test-data';
 import {
   cardItem,
   detailsPanel,
   openCard,
-  renderStoredBoard,
+  renderBoard,
   showView,
-  TEST_BOARD_KEY,
   tableCardTitles,
-} from './stored-board-test-kit';
+} from './board-screen-test-kit';
+import type { Board } from './model/board';
+import { processBoard } from './model/process-test-data';
+import { boardStorageKey } from './model/workspace';
+import { settle } from './service-screen-test-kit';
+import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import { boardViewKey } from './use-board-view';
 
-// Projeto > Fase > (Tarefa, Ajuste) e Projeto > Entrega, que já está concluída; Avulso não tem pai nem filho.
+const VIEW_KEY = boardViewKey(boardStorageKey(SCREEN_BOARD_ID));
+
+/** Projeto > Fase > (Tarefa, Ajuste) e Projeto > Entrega, que já está concluída; Avulso não tem pai nem filho. */
 function board(): Board {
   return processBoard({
     todo: [
@@ -52,51 +56,48 @@ function childrenToggle(title: string): HTMLElement {
 }
 
 function storedView(): unknown {
-  const raw = localStorage.getItem(boardViewKey(TEST_BOARD_KEY));
+  const raw = localStorage.getItem(VIEW_KEY);
   return raw ? JSON.parse(raw) : null;
 }
 
-describe('KanbanBoard: progresso de todas as descendentes', () => {
+describe('ServiceKanbanBoard: progresso dos filhos contado pelo serviço', () => {
   afterEach(() => localStorage.clear());
 
-  it('conta no pai os filhos, os netos e assim por diante, no card e no painel', async () => {
-    await renderStoredBoard(board());
+  it('conta no pai os filhos diretos que estão na coluna de conclusão, no card e no painel', async () => {
+    await renderBoard(board());
 
     expect(
-      within(cardItem('Projeto')).getByText('1 de 4 descendentes concluídos'),
+      within(cardItem('Projeto')).getByText('1 de 2 filhos concluídos'),
     ).toBeTruthy();
-    expect(
-      within(cardItem('Projeto')).getByText('1/4 descendentes'),
-    ).toBeTruthy();
+    expect(within(cardItem('Projeto')).getByText('1/2 filhos')).toBeTruthy();
     expect(
       within(cardItem('Fase')).getByText('0 de 2 filhos concluídos'),
     ).toBeTruthy();
 
     openCard('Projeto');
+    await settle();
     expect(
-      within(detailsPanel()).getByText('(1 de 4 descendentes concluídos)'),
+      within(detailsPanel()).getByText('(1 de 2 filhos concluídos)'),
     ).toBeTruthy();
   });
 
-  it('mostra o progresso agregado na coluna "Filhos" da lista', async () => {
-    await renderStoredBoard(board());
+  it('mostra o progresso na coluna "Filhos" da lista', async () => {
+    await renderBoard(board());
 
     showView('Lista');
 
     const row = within(screen.getByRole('table')).getByRole('row', {
       name: /Projeto/,
     });
-    expect(
-      within(row).getByText('1 de 4 descendentes concluídos'),
-    ).toBeTruthy();
+    expect(within(row).getByText('1 de 2 filhos concluídos')).toBeTruthy();
   });
 });
 
-describe('KanbanBoard: filtro de hierarquia', () => {
+describe('ServiceKanbanBoard: filtro de hierarquia', () => {
   afterEach(() => localStorage.clear());
 
   it('destaca só os cards pai, só os filhos ou só os de topo, e conta no indicador de filtro', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
     expect(hierarchy().value).toBe('all');
     expect(screen.queryByText(/de 6 cards/)).toBeNull();
 
@@ -122,7 +123,7 @@ describe('KanbanBoard: filtro de hierarquia', () => {
   });
 
   it('soma-se à busca', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
 
     chooseHierarchy('top');
     fireEvent.change(screen.getByRole('searchbox'), {
@@ -135,7 +136,7 @@ describe('KanbanBoard: filtro de hierarquia', () => {
   });
 
   it('deixa na lista só as linhas que passam no filtro', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
     showView('Lista');
 
     chooseHierarchy('parents');
@@ -144,11 +145,11 @@ describe('KanbanBoard: filtro de hierarquia', () => {
   });
 });
 
-describe('KanbanBoard: lista em árvore', () => {
+describe('ServiceKanbanBoard: lista em árvore', () => {
   afterEach(() => localStorage.clear());
 
   it('põe cada card abaixo do pai, com o nível, e só liga a árvore na lista', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
     expect(treeSwitch().disabled).toBe(true);
 
     showView('Lista');
@@ -182,7 +183,7 @@ describe('KanbanBoard: lista em árvore', () => {
   });
 
   it('recolhe e expande os filhos de uma linha, expondo o estado', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
     showView('Lista');
     fireEvent.click(treeSwitch());
 
@@ -201,7 +202,7 @@ describe('KanbanBoard: lista em árvore', () => {
   });
 
   it('mantém a ordenação escolhida dentro de cada nível', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
     showView('Lista');
     fireEvent.click(treeSwitch());
 
@@ -227,7 +228,7 @@ describe('KanbanBoard: lista em árvore', () => {
   });
 
   it('põe no topo o card cujo pai o filtro tirou da lista', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
     showView('Lista');
     fireEvent.click(treeSwitch());
 
@@ -243,7 +244,7 @@ describe('KanbanBoard: lista em árvore', () => {
   });
 
   it('grava a árvore e as linhas recolhidas como preferência e as retoma ao reabrir', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
     showView('Lista');
     fireEvent.click(treeSwitch());
     fireEvent.click(childrenToggle('Projeto'));
@@ -254,7 +255,7 @@ describe('KanbanBoard: lista em árvore', () => {
     });
 
     cleanup();
-    await renderStoredBoard(board());
+    await renderBoard(board());
 
     expect(treeSwitch().checked).toBe(true);
     expect(tableCardTitles()).toEqual(['Projeto', 'Avulso']);
@@ -264,8 +265,8 @@ describe('KanbanBoard: lista em árvore', () => {
   });
 
   it('abre o quadro em colunas quando a preferência gravada não é um JSON', async () => {
-    localStorage.setItem(boardViewKey(TEST_BOARD_KEY), '{quebrado');
-    await renderStoredBoard(board());
+    localStorage.setItem(VIEW_KEY, '{quebrado');
+    await renderBoard(board());
 
     expect(screen.getByRole('region', { name: 'A fazer' })).toBeTruthy();
     expect(treeSwitch().checked).toBe(false);
@@ -273,10 +274,10 @@ describe('KanbanBoard: lista em árvore', () => {
 
   it('abre a lista plana quando a preferência gravada não dá para ler', async () => {
     localStorage.setItem(
-      boardViewKey(TEST_BOARD_KEY),
+      VIEW_KEY,
       JSON.stringify({ mode: 'outra', tree: 'sim', collapsedRows: 'projeto' }),
     );
-    await renderStoredBoard(board());
+    await renderBoard(board());
 
     expect(screen.getByRole('region', { name: 'A fazer' })).toBeTruthy();
     showView('Lista');

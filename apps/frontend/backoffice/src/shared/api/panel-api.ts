@@ -2,7 +2,6 @@ import { appConfig } from '@/core/config/app-config';
 
 import type { ApiResult } from './api-result';
 import { type BoardApi, createBoardApi } from './board-api';
-import { type BoardsApi, createBoardsApi } from './boards-api';
 import { type CardApi, createCardApi } from './card-api';
 import { createHttpClient, type HttpClient } from './http-client';
 import {
@@ -12,7 +11,6 @@ import {
 
 /** Tudo o que o painel chama na API dele. */
 export interface PanelApi {
-  readonly boards: BoardsApi;
   /** O quadro e as colunas no serviço `board`. */
   readonly board: BoardApi;
   /** Os cartões no serviço `board`. */
@@ -21,7 +19,7 @@ export interface PanelApi {
 }
 
 export interface PanelApiConfig {
-  /** A API está ligada; com `false`, não há API e o painel guarda tudo no navegador. */
+  /** A API está ligada; com `false`, o quadro não abre, e as definições de processo ficam no navegador. */
   readonly enabled: boolean;
   /** Tempo limite de cada chamada, em milissegundos; sem ele, `PANEL_API_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
@@ -34,6 +32,10 @@ export interface PanelApiConfig {
  * BFF, com o `code`, em vez do próprio tempo esgotado.
  */
 export const PANEL_API_TIMEOUT_MS = 15_000;
+
+/** O que as telas que leem quadros mostram com a API desligada: o quadro só existe no serviço `board`. */
+export const PANEL_API_OFF_MESSAGE =
+  'Os quadros precisam da API do painel, que está desligada neste ambiente.';
 
 /**
  * WHY: o painel alcança a API dele pelo BFF, na própria origem (`/panel-api/*`): o BFF troca o cookie de sessão pelo
@@ -65,7 +67,7 @@ function withSessionExpiry(client: HttpClient): HttpClient {
   };
 }
 
-/** A API do painel pelo BFF; `null` com ela desligada, quando o painel guarda tudo no navegador. */
+/** A API do painel pelo BFF; `null` com ela desligada. */
 export function createPanelApi(config: PanelApiConfig): PanelApi | null {
   const { enabled, timeoutMs = PANEL_API_TIMEOUT_MS, fetch } = config;
   if (!enabled) {
@@ -75,7 +77,6 @@ export function createPanelApi(config: PanelApiConfig): PanelApi | null {
     createHttpClient({ baseUrl: PANEL_API_ROUTE, timeoutMs, fetch }),
   );
   return {
-    boards: createBoardsApi(client),
     board: createBoardApi(client),
     cards: createCardApi(client),
     processDefinitions: createProcessDefinitionsApi(client),

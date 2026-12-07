@@ -40,17 +40,21 @@ function withoutId(ids: readonly string[], id: string): string[] {
   return ids.filter((other) => other !== id);
 }
 
+/** A marca que o serviço põe no título da cópia da raiz; as cópias dos descendentes ficam com o título original. */
+const COPY_MARK = ' (cópia)';
+
 /** A cópia de cada card da árvore, logo abaixo do original; o filho copiado aponta para a cópia do pai. */
 function copyTree(world: FakeWorld, found: FoundCard): FakeCard {
   const { board, card } = found;
   const copies = new Map<string, FakeCard>();
   for (const original of treeOf(board, card)) {
     const parentCopy = copies.get(original.parentId ?? '');
+    const isRoot = original.id === card.id;
     copies.set(
       original.id,
       blankCard(world, {
         columnId: original.columnId,
-        title: original.title,
+        title: isRoot ? `${original.title}${COPY_MARK}` : original.title,
         description: original.description,
         typeId: original.typeId,
         fields: { ...original.fields },

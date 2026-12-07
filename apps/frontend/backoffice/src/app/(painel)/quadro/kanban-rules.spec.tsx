@@ -1,33 +1,23 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
-import { KanbanBoard } from './kanban-board';
-import type { Board, BoardRules } from './model/board';
+import type { BoardRuleName } from '@/shared/api/board-contract';
+
+import {
+  announcement,
+  detailsPanel,
+  openCard,
+  renderBoard,
+} from './board-screen-test-kit';
+import type { Board } from './model/board';
 import {
   boardProcess,
   type ProcessBoardParams,
   processBoard,
   runningCard,
 } from './model/process-test-data';
-import { parseStoredBoard, serializeBoard } from './model/storage';
-import { settled } from './process-test-kit';
-import {
-  announcement,
-  detailsPanel,
-  openCard,
-  TEST_BOARD_KEY,
-} from './stored-board-test-kit';
-
-const settings = {
-  name: 'Quadro',
-  validateName: (name: string) => name.trim() || null,
-  onRename: vi.fn(),
-};
+import { settle, WORKSPACE_ID } from './service-screen-test-kit';
+import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
+import type { FakeBoardService } from './store/board-service-test-kit';
 
 /** As regras, na ordem em que a janela as mostra; só a última não depende da coluna de conclusão. */
 const RULE_LABELS = [
@@ -48,19 +38,6 @@ function plainBoard(params: ProcessBoardParams = {}): Board {
     todo: [{ id: 't1', title: 'Tarefa', number: 1 }],
     ...params,
   });
-}
-
-/** Monta o quadro gravado com a janela "Configurar quadro" disponível e espera a leitura dele. */
-async function renderConfigurable(board: Board): Promise<void> {
-  localStorage.setItem(TEST_BOARD_KEY, serializeBoard(board));
-  render(
-    <KanbanBoard
-      initialLanes={[]}
-      storageKey={TEST_BOARD_KEY}
-      settings={settings}
-    />,
-  );
-  await screen.findAllByText(board.lanes[0].cards[0].title);
 }
 
 async function openSettings(): Promise<HTMLElement> {
@@ -98,19 +75,27 @@ async function save(dialog: HTMLElement): Promise<void> {
       screen.queryByRole('dialog', { name: 'Configurar quadro' }),
     ).toBeNull(),
   );
+  await settle();
 }
 
-function storedRules(): BoardRules | undefined {
-  return parseStoredBoard(localStorage.getItem(TEST_BOARD_KEY))?.config.rules;
+/** As regras que o serviço guardou para o quadro, em ordem alfabética. */
+async function savedRules(
+  service: FakeBoardService,
+): Promise<readonly BoardRuleName[]> {
+  const details = await service.board.viewBoard({
+    workspaceId: WORKSPACE_ID,
+    boardId: SCREEN_BOARD_ID,
+  });
+  return details.ok ? [...details.value.rules].sort() : [];
 }
 
-describe('KanbanBoard: regras do quadro', () => {
+describe('ServiceKanbanBoard: regras do quadro', () => {
   afterEach(() => {
     localStorage.clear();
   });
 
   it('mostra as seis regras desligadas, cada uma com a explicação dela', async () => {
-    await renderConfigurable(plainBoard());
+    await renderBoard(plainBoard());
     const dialog = await openSettings();
 
     const boxes = within(rulesGroup(dialog)).getAllByRole<HTMLInputElement>(
@@ -142,7 +127,7 @@ describe('KanbanBoard: regras do quadro', () => {
   });
 
   it('sem coluna de conclusão, trava as regras que dependem dela e diz o motivo', async () => {
-    await renderConfigurable(plainBoard({ withoutDoneLane: true }));
+    await renderBoard(plainBoard({ withoutDoneLane: true }));
     const dialog = await openSettings();
 
     for (const label of RULE_LABELS.slice(0, 5)) {
@@ -155,7 +140,7 @@ describe('KanbanBoard: regras do quadro', () => {
   });
 
   it('libera as regras quando a coluna de conclusão é escolhida na janela', async () => {
-    await renderConfigurable(plainBoard({ withoutDoneLane: true }));
+    await renderBoard(plainBoard({ withoutDoneLane: true }));
     const dialog = await openSettings();
 
     chooseDoneLane(dialog, 'done');
@@ -167,7 +152,7 @@ describe('KanbanBoard: regras do quadro', () => {
   });
 
   it('grava as regras marcadas, anuncia e as mostra marcadas ao reabrir a janela', async () => {
-    await renderConfigurable(plainBoard());
+    const service = await renderBoard(plainBoard());
     const dialog = await openSettings();
     fireEvent.click(rule(dialog, 'Conclusão espera o processo'));
     fireEvent.click(rule(dialog, 'Card filho herda do pai'));
@@ -175,10 +160,10 @@ describe('KanbanBoard: regras do quadro', () => {
     await save(dialog);
 
     expect(announcement()).toBe('Configuração do quadro salva.');
-    expect(storedRules()).toEqual({
-      doneWaitsProcess: true,
-      childInherits: true,
-    });
+    expect(await savedRules(service)).toEqual([
+      'childInherits',
+      'doneWaitsProcess',
+    ]);
     const reopened = await openSettings();
     expect(rule(reopened, 'Conclusão espera o processo').checked).toBe(true);
     expect(rule(reopened, 'Card filho herda do pai').checked).toBe(true);
@@ -186,17 +171,19 @@ describe('KanbanBoard: regras do quadro', () => {
   });
 
   it('desliga a regra que a pessoa desmarca', async () => {
-    await renderConfigurable(plainBoard({ rules: { childInherits: true } }));
+    const service = await renderBoard(
+      plainBoard({ rules: { childInherits: true } }),
+    );
     const dialog = await openSettings();
 
     fireEvent.click(rule(dialog, 'Card filho herda do pai'));
     await save(dialog);
 
-    expect(storedRules()).toBeUndefined();
+    expect(await savedRules(service)).toEqual([]);
   });
 
   it('não grava as regras marcadas quando a pessoa cancela a janela', async () => {
-    await renderConfigurable(plainBoard());
+    const service = await renderBoard(plainBoard());
     const dialog = await openSettings();
     fireEvent.click(rule(dialog, 'Card filho herda do pai'));
 
@@ -207,13 +194,15 @@ describe('KanbanBoard: regras do quadro', () => {
       ).toBeNull(),
     );
 
-    expect(storedRules()).toBeUndefined();
+    expect(await savedRules(service)).toEqual([]);
     const reopened = await openSettings();
     expect(rule(reopened, 'Card filho herda do pai').checked).toBe(false);
   });
 
   it('mantém ligada a regra travada quando o quadro fica sem coluna de conclusão', async () => {
-    await renderConfigurable(plainBoard({ rules: { doneWaitsProcess: true } }));
+    const service = await renderBoard(
+      plainBoard({ rules: { doneWaitsProcess: true } }),
+    );
     const dialog = await openSettings();
 
     chooseDoneLane(dialog, '');
@@ -222,11 +211,11 @@ describe('KanbanBoard: regras do quadro', () => {
     expect(waits.checked).toBe(true);
     await save(dialog);
 
-    expect(storedRules()).toEqual({ doneWaitsProcess: true });
+    expect(await savedRules(service)).toEqual(['doneWaitsProcess']);
   });
 
   it('mantém o foco na caixa da regra depois de marcá-la', async () => {
-    await renderConfigurable(plainBoard());
+    await renderBoard(plainBoard());
     const dialog = await openSettings();
     const inherits = rule(dialog, 'Card filho herda do pai');
     inherits.focus();
@@ -238,7 +227,7 @@ describe('KanbanBoard: regras do quadro', () => {
   });
 
   it('a regra gravada passa a valer: o card com processo em andamento não entra na coluna de conclusão', async () => {
-    await renderConfigurable(
+    await renderBoard(
       processBoard({
         todo: [runningCard({ id: 'c1' })],
         processes: [boardProcess()],
@@ -248,11 +237,12 @@ describe('KanbanBoard: regras do quadro', () => {
     fireEvent.click(rule(dialog, 'Conclusão espera o processo'));
     await save(dialog);
     openCard('Card c1');
-    await settled();
+    await settle();
 
     fireEvent.change(within(detailsPanel()).getByLabelText('Coluna'), {
       target: { value: 'done' },
     });
+    await settle();
 
     expect(
       screen.getByText(

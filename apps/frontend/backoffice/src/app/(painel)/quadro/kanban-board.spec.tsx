@@ -1,14 +1,17 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+
+import { announcement, cardItem, renderBoard } from './board-screen-test-kit';
 import { fireDrag } from './drag-test-utils';
-import { KanbanBoard } from './kanban-board';
+import { cardTitles, lane, laneCount } from './lane-screen-test-kit';
 import type { BoardLane } from './model/board';
+import { createBoard } from './model/board-state';
+import { settle } from './service-screen-test-kit';
 
 const lanes: readonly BoardLane[] = [
   {
@@ -23,48 +26,35 @@ const lanes: readonly BoardLane[] = [
   { id: 'done', title: 'Concluído', cards: [] },
 ];
 
-function lane(name: string) {
-  return screen.getByRole('region', { name });
-}
-
-/** Títulos dos cards de uma coluna, na ordem da tela. */
-function cardTitles(laneName: string): string[] {
-  return within(lane(laneName))
-    .queryAllByRole('heading', { level: 3 })
-    .map((heading) => heading.textContent ?? '');
-}
-
-function cardItem(title: string): HTMLElement {
-  const heading = screen.getByRole('heading', { level: 3, name: title });
-  return heading.closest('li') as HTMLElement;
-}
-
-/** Contador ao lado do título da coluna, com a palavra que só o leitor de tela lê. */
-function laneCount(laneName: string): string | null {
-  const heading = within(lane(laneName)).getByRole('heading', { level: 2 });
-  return heading.nextElementSibling?.textContent ?? null;
-}
+/** As 3 colunas do quadro e a coluna automática dos arquivados. */
+const LANE_AND_ARCHIVE_COUNT = 4;
 
 function laneBody(laneName: string): HTMLElement {
   return within(lane(laneName)).getByRole('list').parentElement as HTMLElement;
 }
 
-function handle(title: string) {
+function handle(title: string): HTMLElement {
   return screen.getByRole('button', { name: `Mover ${title}` });
 }
 
-describe('KanbanBoard', () => {
-  beforeEach(() => {
-    render(<KanbanBoard initialLanes={lanes} />);
+/** O card ou a coluna mostra a marca visual dada; a marca do arraste não tem papel nem rótulo para o leitor de tela. */
+function hasMark(element: HTMLElement, mark: string): boolean {
+  return element.className.includes(mark);
+}
+
+describe('ServiceKanbanBoard: cards nas colunas', () => {
+  beforeEach(async () => {
+    await renderBoard(createBoard({ lanes }));
   });
 
+  afterEach(() => localStorage.clear());
+
   it('mostra cada coluna com título, contador e os cards na ordem', () => {
-    // NOTE: as 3 colunas do quadro e a coluna automática dos arquivados.
-    expect(screen.getAllByRole('region')).toHaveLength(4);
+    expect(screen.getAllByRole('region')).toHaveLength(LANE_AND_ARCHIVE_COUNT);
     expect(screen.getByRole('region', { name: 'Arquivados' })).toBeTruthy();
     expect(cardTitles('A fazer')).toEqual(['Item A', 'Item B']);
-    expect(laneCount('A fazer')).toBe('2 cards');
-    expect(laneCount('Em andamento')).toBe('1 card');
+    expect(laneCount('A fazer', '2 cards')).toBeTruthy();
+    expect(laneCount('Em andamento', '1 card')).toBeTruthy();
     expect(screen.getByText('Descrição do A')).toBeTruthy();
   });
 
@@ -72,41 +62,44 @@ describe('KanbanBoard', () => {
     const empty = within(lane('Concluído'));
 
     expect(empty.getByText('Nenhum card nesta coluna.')).toBeTruthy();
-    expect(laneCount('Concluído')).toBe('0 cards');
+    expect(laneCount('Concluído', '0 cards')).toBeTruthy();
     expect(empty.queryByRole('list')).toBeNull();
   });
 
-  it('leva o card para o fim de outra coluna ao arrastar e soltar', () => {
+  it('leva o card para o fim de outra coluna ao arrastar e soltar', async () => {
     fireDrag({ kind: 'dragStart', element: cardItem('Item A') });
     const target = within(lane('Em andamento')).getByRole('list');
     fireDrag({ kind: 'dragOver', element: target });
     fireDrag({ kind: 'drop', element: target });
+    await settle();
 
     expect(cardTitles('A fazer')).toEqual(['Item B']);
     expect(cardTitles('Em andamento')).toEqual(['Item C', 'Item A']);
-    expect(
-      screen.getByText('Item A solto: coluna Em andamento, posição 2 de 2.'),
-    ).toBeTruthy();
+    expect(announcement()).toBe(
+      'Item A solto: coluna Em andamento, posição 2 de 2.',
+    );
   });
 
-  it('aceita o drop na coluna vazia', () => {
+  it('aceita o drop na coluna vazia', async () => {
     fireDrag({ kind: 'dragStart', element: cardItem('Item C') });
     fireDrag({
       kind: 'drop',
       element: screen.getByText('Nenhum card nesta coluna.'),
     });
+    await settle();
 
     expect(cardTitles('Concluído')).toEqual(['Item C']);
-    expect(laneCount('Em andamento')).toBe('0 cards');
+    expect(laneCount('Em andamento', '0 cards')).toBeTruthy();
   });
 
-  it('reordena na mesma coluna pela metade do card sob o ponteiro', () => {
+  it('reordena na mesma coluna pela metade do card sob o ponteiro', async () => {
     fireDrag({ kind: 'dragStart', element: cardItem('Item B') });
     fireDrag({ kind: 'dragOver', element: cardItem('Item A'), clientY: -1 });
 
-    expect(cardItem('Item A').className).toContain('kanban-card--drop-before');
+    expect(hasMark(cardItem('Item A'), 'kanban-card--drop-before')).toBe(true);
 
     fireDrag({ kind: 'drop', element: cardItem('Item A'), clientY: -1 });
+    await settle();
 
     expect(cardTitles('A fazer')).toEqual(['Item B', 'Item A']);
   });
@@ -114,18 +107,19 @@ describe('KanbanBoard', () => {
   it('desenha a linha de inserção só onde o drop muda o quadro', () => {
     fireDrag({ kind: 'dragStart', element: cardItem('Item A') });
 
-    expect(cardItem('Item A').className).toContain('kanban-card--dragging');
+    expect(hasMark(cardItem('Item A'), 'kanban-card--dragging')).toBe(true);
 
     fireDrag({ kind: 'dragOver', element: cardItem('Item A'), clientY: 1 });
     fireDrag({ kind: 'dragOver', element: cardItem('Item A'), clientY: 1 });
 
-    expect(document.querySelector('.kanban-card--drop-before')).toBeNull();
-    expect(laneBody('A fazer').className).not.toContain('--drop-end');
+    expect(hasMark(cardItem('Item A'), 'kanban-card--drop-before')).toBe(false);
+    expect(hasMark(cardItem('Item B'), 'kanban-card--drop-before')).toBe(false);
+    expect(hasMark(laneBody('A fazer'), '--drop-end')).toBe(false);
 
     fireDrag({ kind: 'dragOver', element: cardItem('Item B'), clientY: 1 });
 
-    expect(laneBody('A fazer').className).toContain(
-      'kanban-lane__body--drop-end',
+    expect(hasMark(laneBody('A fazer'), 'kanban-lane__body--drop-end')).toBe(
+      true,
     );
   });
 
@@ -138,7 +132,7 @@ describe('KanbanBoard', () => {
       relatedTarget: cardItem('Item B'),
     });
 
-    expect(laneBody('A fazer').className).toContain('--drop-end');
+    expect(hasMark(laneBody('A fazer'), '--drop-end')).toBe(true);
 
     fireDrag({
       kind: 'dragLeave',
@@ -146,7 +140,7 @@ describe('KanbanBoard', () => {
       relatedTarget: document.body,
     });
 
-    expect(laneBody('A fazer').className).toContain('--drop-end');
+    expect(hasMark(laneBody('A fazer'), '--drop-end')).toBe(true);
 
     fireDrag({
       kind: 'dragLeave',
@@ -154,79 +148,81 @@ describe('KanbanBoard', () => {
       relatedTarget: document.body,
     });
 
-    expect(laneBody('A fazer').className).not.toContain('--drop-end');
+    expect(hasMark(laneBody('A fazer'), '--drop-end')).toBe(false);
 
     fireDrag({ kind: 'dragEnd', element: cardItem('Item A') });
 
-    expect(cardItem('Item A').className).not.toContain('--dragging');
+    expect(hasMark(cardItem('Item A'), '--dragging')).toBe(false);
   });
 
-  it('não muda o quadro quando o card é solto no mesmo lugar', () => {
+  it('não muda o quadro quando o card é solto no mesmo lugar', async () => {
     fireDrag({ kind: 'dragStart', element: cardItem('Item A') });
     fireDrag({ kind: 'drop', element: cardItem('Item A'), clientY: -1 });
+    await settle();
 
     expect(cardTitles('A fazer')).toEqual(['Item A', 'Item B']);
-    expect(cardItem('Item A').className).not.toContain('--dragging');
+    expect(hasMark(cardItem('Item A'), '--dragging')).toBe(false);
   });
 
-  it('recusa arraste que não começou num card, como o de um arquivo', () => {
+  it('recusa arraste que não começou num card, como o de um arquivo', async () => {
     const target = within(lane('Em andamento')).getByRole('list');
 
     expect(fireDrag({ kind: 'dragOver', element: target })).toBe(true);
     expect(fireDrag({ kind: 'drop', element: target })).toBe(true);
+    await settle();
     expect(cardTitles('Em andamento')).toEqual(['Item C']);
   });
 
-  it('pega, move com as setas e solta o card pelo teclado', () => {
+  it('pega, move com as setas e solta o card pelo teclado', async () => {
     act(() => handle('Item A').focus());
     fireEvent.click(handle('Item A'));
 
     expect(handle('Item A').getAttribute('aria-pressed')).toBe('true');
-    expect(
-      screen.getByText('Item A pego: coluna A fazer, posição 1 de 2.'),
-    ).toBeTruthy();
+    expect(announcement()).toBe('Item A pego: coluna A fazer, posição 1 de 2.');
 
     fireEvent.keyDown(handle('Item A'), { key: 'ArrowDown' });
+    await settle();
 
     expect(cardTitles('A fazer')).toEqual(['Item B', 'Item A']);
-    expect(
-      screen.getByText('Item A: coluna A fazer, posição 2 de 2.'),
-    ).toBeTruthy();
+    expect(announcement()).toBe('Item A: coluna A fazer, posição 2 de 2.');
 
     fireEvent.keyDown(handle('Item A'), { key: 'ArrowRight' });
+    await settle();
 
     expect(cardTitles('Em andamento')).toEqual(['Item C', 'Item A']);
     expect(document.activeElement).toBe(handle('Item A'));
 
     fireEvent.click(handle('Item A'));
+    await settle();
 
     expect(handle('Item A').getAttribute('aria-pressed')).toBe('false');
-    expect(
-      screen.getByText('Item A solto: coluna Em andamento, posição 2 de 2.'),
-    ).toBeTruthy();
+    expect(announcement()).toBe(
+      'Item A solto: coluna Em andamento, posição 2 de 2.',
+    );
   });
 
-  it('desfaz o movimento com Esc e devolve o foco à alça', () => {
+  it('desfaz o movimento com Esc e devolve o foco à alça', async () => {
     act(() => handle('Item A').focus());
     fireEvent.click(handle('Item A'));
     fireEvent.keyDown(handle('Item A'), { key: 'ArrowRight' });
+    await settle();
     fireEvent.keyDown(handle('Item A'), { key: 'Escape' });
+    await settle();
 
     expect(cardTitles('A fazer')).toEqual(['Item A', 'Item B']);
     expect(cardTitles('Em andamento')).toEqual(['Item C']);
     expect(document.activeElement).toBe(handle('Item A'));
     expect(handle('Item A').getAttribute('aria-pressed')).toBe('false');
-    expect(
-      screen.getByText(
-        'Movimento cancelado. Item A voltou para coluna A fazer, posição 1 de 2.',
-      ),
-    ).toBeTruthy();
+    expect(announcement()).toBe(
+      'Movimento cancelado. Item A voltou para coluna A fazer, posição 1 de 2.',
+    );
   });
 
-  it('ignora teclado e foco sem card pego e passos além da ponta da coluna', () => {
+  it('ignora teclado e foco sem card pego e passos além da ponta da coluna', async () => {
     fireEvent.keyDown(handle('Item A'), { key: 'ArrowDown' });
     fireEvent.keyDown(handle('Item A'), { key: 'Escape' });
     fireEvent.blur(handle('Item A'));
+    await settle();
 
     expect(cardTitles('A fazer')).toEqual(['Item A', 'Item B']);
 
@@ -234,11 +230,10 @@ describe('KanbanBoard', () => {
     fireEvent.keyDown(handle('Item A'), { key: 'ArrowUp' });
     fireEvent.keyDown(handle('Item A'), { key: 'ArrowLeft' });
     fireEvent.keyDown(handle('Item A'), { key: 'a' });
+    await settle();
 
     expect(cardTitles('A fazer')).toEqual(['Item A', 'Item B']);
-    expect(
-      screen.getByText('Item A pego: coluna A fazer, posição 1 de 2.'),
-    ).toBeTruthy();
+    expect(announcement()).toBe('Item A pego: coluna A fazer, posição 1 de 2.');
   });
 
   it('troca o card pego quando outra alça é acionada', () => {

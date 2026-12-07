@@ -20,7 +20,7 @@ import {
   type RestoredBoardParams,
   type WorkspaceState,
   withRestoredBoard,
-} from './use-workspace';
+} from './workspace-state';
 
 export interface UseServiceWorkspaceParams {
   /** Os quadros do workspace ativo, no serviço `board`. */

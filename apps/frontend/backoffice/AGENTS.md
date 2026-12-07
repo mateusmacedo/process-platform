@@ -20,7 +20,8 @@ Painel administrativo em Next.js 16 (App Router) com CoreUI React 5 ([ADR 0003](
 
 ## API do painel
 
-- `NEXT_PUBLIC_PANEL_API=on` (`appConfig.panelApiEnabled`) liga a API; vazia, desliga, e outro valor falha o build. Ela não leva endereço: o cliente chama a própria origem, em `/panel-api/*`, e o `backoffice-bff` repassa à API com o token de quem está logado (no ambiente local, pelo rewrite do `next.config.js`, com `BFF_URL`; [ADR 0023](../../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). Sem ela, o painel guarda tudo no `localStorage`, e **os dois modos precisam continuar funcionando**: toda porta de dados tem o adaptador do navegador e o da API.
+- `NEXT_PUBLIC_PANEL_API=on` (`appConfig.panelApiEnabled`) liga a API; vazia, desliga, e outro valor falha o build. Ela não leva endereço: o cliente chama a própria origem, em `/panel-api/*`, e o `backoffice-bff` repassa à API com o token de quem está logado (no ambiente local, pelo rewrite do `next.config.js`, com `BFF_URL`; [ADR 0023](../../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)).
+- **O quadro só existe com a API**: ele lê e grava pelo serviço `board`, no workspace ativo, e não guarda nada do quadro no `localStorage`, só as preferências de tela ([ADR 0028](../../../docs/adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)). Com a flag desligada, `/quadro` e as telas que leem quadros (a lista de execuções, as tarefas e o editor de processos, ao ler os quadros) mostram "Os quadros precisam da API do painel, que está desligada neste ambiente.". As definições de processo ainda têm os dois modos, que **precisam continuar funcionando** até saírem: a porta delas tem o adaptador do navegador e o da API.
 - As telas pedem a API por `usePanelApi()` (`src/shared/api/panel-api-context.tsx`), que devolve `null` com a flag desligada; em teste, troque por `<PanelApiProvider>`. Não chame `fetch` fora de `src/shared/api`.
 - Falha de rede, de servidor, sessão vencida (401, com a mensagem "Sua sessão expirou. Entre de novo para continuar.") e conflito de revisão (412) chegam como **valor** (`ApiResult`), com a mensagem pronta para a tela.
 - O contrato é o `openapi.yaml` de [`apps/frontend/backoffice-mock`](../backoffice-mock/AGENTS.md), e mudança de formato começa por ele. Localmente quem responde é o mock, por trás do BFF ([guia](../../../docs/guides/backoffice-api.md), [ADR 0018](../../../docs/adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
@@ -33,7 +34,6 @@ src/
   layout/                    shell, nav.ts e routes.ts
   shared/ui, shared/hooks    componentes e hooks reutilizáveis
   shared/api                 cliente HTTP da API do painel, tipos do contrato e `usePanelApi`
-  shared/board               chaves do `localStorage` do quadro, lidas pelo quadro e pela lista de execuções
   shared/process             roteiro, execução, motor e catálogo de processos, sem React Flow
   core/                      configuração pública e sessão
   proxy.ts                   barreira de login no servidor (o `proxy` do Next 16)
@@ -42,7 +42,7 @@ src/
 - Página nova mexe em três lugares: `src/app/(painel)/<rota>`, `src/layout/nav.ts` e `src/layout/routes.ts` ([guia](../../../docs/guides/backoffice-nova-pagina.md)).
 - O menu é hierárquico: a rota filha de outra entra em `nav.ts` como filho do grupo do pai, e não como link solto. Se o pai ainda é um link, ele vira o grupo, e a rota dele passa a ser o primeiro filho.
 - A dependência aponta para dentro: `app` depende de `layout` e `shared`, que não dependem de `app`.
-- `quadro` e `processos` não se importam, em nenhum sentido, e o React Flow (`@xyflow/react`) só entra em `src/app/(painel)/processos`. O que os dois dividem mora em `src/shared/process` e `src/shared/board`. O diagrama da execução de um card mora em `/processos/execucao` por causa disso (ADRs [0016](../../../docs/adr/0016-react-flow-no-editor-de-processos.md) e [0017](../../../docs/adr/0017-diagrama-da-execucao-em-processos-execucao.md)).
+- `quadro` e `processos` não se importam, em nenhum sentido, e o React Flow (`@xyflow/react`) só entra em `src/app/(painel)/processos`. O que os dois dividem mora em `src/shared/process`. O diagrama da execução de um card mora em `/processos/execucao` por causa disso (ADRs [0016](../../../docs/adr/0016-react-flow-no-editor-de-processos.md) e [0017](../../../docs/adr/0017-diagrama-da-execucao-em-processos-execucao.md)).
 - As expressões (condição de um ramo, valor inicial de um campo, entradas e saídas de um subprocesso) passam pela porta `ExpressionEngine` (`src/shared/process/expression.ts`). A biblioteca do CEL (`@bufbuild/cel`) só entra em `src/shared/process/cel-expressions.ts`, e as regras do dialeto estão no [ADR 0019](../../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md).
 
 ## Autorização, sessão e erros

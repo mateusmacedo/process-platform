@@ -1,9 +1,20 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 
+import {
+  announcement,
+  cardItem,
+  renderBoard,
+  showView,
+} from './board-screen-test-kit';
 import { fireDrag } from './drag-test-utils';
-import { KanbanBoard } from './kanban-board';
-import type { BoardLane } from './model/board';
+import type { Board, BoardLane } from './model/board';
+import { createBoard } from './model/board-state';
+import { boardStorageKey } from './model/workspace';
+import { settle } from './service-screen-test-kit';
+import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import { boardViewKey } from './use-board-view';
+
+const VIEW_KEY = boardViewKey(boardStorageKey(SCREEN_BOARD_ID));
 
 const lanes: readonly BoardLane[] = [
   {
@@ -23,10 +34,15 @@ const lanes: readonly BoardLane[] = [
   { id: 'done', title: 'Concluído', cards: [] },
 ];
 
+function viewsBoard(): Board {
+  return createBoard({ lanes });
+}
+
 function button(name: string): HTMLButtonElement {
   return screen.getByRole('button', { name }) as HTMLButtonElement;
 }
 
+/** Código, título e coluna de cada linha da tabela, na ordem da tela. */
 function bodyRows(): string[][] {
   const table = screen.getByRole('table');
   return within(table)
@@ -40,19 +56,24 @@ function bodyRows(): string[][] {
     );
 }
 
-function cardItem(title: string): HTMLElement {
-  return screen
-    .getByRole('heading', { level: 3, name: title })
-    .closest('li') as HTMLElement;
+function swimlanesSwitch(): HTMLInputElement {
+  return screen.getByRole('checkbox', {
+    name: 'Linhas por card pai',
+  }) as HTMLInputElement;
 }
 
-describe('KanbanBoard: visão em lista', () => {
+/** A célula destaca a faixa sob o card arrastado; o destaque não tem papel nem rótulo para o leitor de tela. */
+function isDropTarget(element: HTMLElement): boolean {
+  return element.className.includes('kanban-lane--drop-target');
+}
+
+describe('ServiceKanbanBoard: visão em lista', () => {
   afterEach(() => localStorage.clear());
 
-  it('mostra um card por linha, ordena pelo cabeçalho e abre o card', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
+  it('mostra um card por linha, ordena pelo cabeçalho e abre o card', async () => {
+    await renderBoard(viewsBoard());
 
-    fireEvent.click(button('Lista'));
+    showView('Lista');
 
     expect(screen.queryByRole('region', { name: 'A fazer' })).toBeNull();
     expect(bodyRows()).toEqual([
@@ -62,9 +83,7 @@ describe('KanbanBoard: visão em lista', () => {
       ['QD-4', 'Filho B', 'Em andamento'],
     ]);
     expect(button('Lista').getAttribute('aria-pressed')).toBe('true');
-    expect(
-      screen.getByRole('checkbox', { name: 'Linhas por card pai' }),
-    ).toHaveProperty('disabled', true);
+    expect(swimlanesSwitch()).toHaveProperty('disabled', true);
 
     fireEvent.click(button('Título'));
     expect(bodyRows().map((row) => row[1])).toEqual([
@@ -86,16 +105,15 @@ describe('KanbanBoard: visão em lista', () => {
         name: 'Filho B',
       }),
     );
+    await settle();
     expect(
       screen.getByRole('dialog', { name: 'Detalhes do card' }),
     ).toBeTruthy();
   });
 
   it('mostra só os cards da busca e grava a visão escolhida', async () => {
-    const { unmount } = render(
-      <KanbanBoard initialLanes={lanes} storageKey="quadro:visao-teste" />,
-    );
-    fireEvent.click(button('Lista'));
+    await renderBoard(viewsBoard());
+    showView('Lista');
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'filho' },
     });
@@ -104,31 +122,23 @@ describe('KanbanBoard: visão em lista', () => {
       target: { value: 'nada disso' },
     });
     expect(screen.getByText('Nenhum card para mostrar.')).toBeTruthy();
-    expect(localStorage.getItem(boardViewKey('quadro:visao-teste'))).toContain(
-      'list',
-    );
+    expect(localStorage.getItem(VIEW_KEY)).toContain('list');
 
-    unmount();
-    render(
-      <KanbanBoard initialLanes={lanes} storageKey="quadro:visao-teste" />,
-    );
+    cleanup();
+    await renderBoard(viewsBoard());
     expect(screen.getByRole('table')).toBeTruthy();
-    fireEvent.click(button('Quadro'));
+    showView('Quadro');
     expect(screen.getByRole('region', { name: 'A fazer' })).toBeTruthy();
-    // NOTE: o quadro lê o que está gravado logo depois de montar, e a leitura é assíncrona: o teste espera por ela.
-    await act(async () => undefined);
   });
 });
 
-describe('KanbanBoard: linhas por card pai', () => {
+describe('ServiceKanbanBoard: linhas por card pai', () => {
   afterEach(() => localStorage.clear());
 
-  it('agrupa os filhos na linha do pai e os sem pai no fim', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
+  it('agrupa os filhos na linha do pai e os sem pai no fim', async () => {
+    await renderBoard(viewsBoard());
 
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Linhas por card pai' }),
-    );
+    fireEvent.click(swimlanesSwitch());
 
     const parentRow = screen.getByRole('region', { name: 'QD-1 Pai' });
     expect(
@@ -146,11 +156,9 @@ describe('KanbanBoard: linhas por card pai', () => {
     expect(screen.queryByRole('region', { name: 'Arquivados' })).toBeNull();
   });
 
-  it('leva o card solto na célula para o fim daquela coluna', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Linhas por card pai' }),
-    );
+  it('leva o card solto na célula para o fim daquela coluna', async () => {
+    await renderBoard(viewsBoard());
+    fireEvent.click(swimlanesSwitch());
     const parentRow = screen.getByRole('region', { name: 'QD-1 Pai' });
     const target = within(parentRow).getByRole('group', {
       name: 'Concluído em Pai',
@@ -158,22 +166,24 @@ describe('KanbanBoard: linhas por card pai', () => {
 
     fireDrag({ kind: 'dragStart', element: cardItem('Filho A') });
     expect(fireDrag({ kind: 'dragOver', element: target })).toBe(false);
-    expect(target.className).toContain('kanban-lane--drop-target');
+    expect(isDropTarget(target)).toBe(true);
     fireDrag({ kind: 'dragLeave', element: target, relatedTarget: null });
-    expect(target.className).not.toContain('kanban-lane--drop-target');
+    expect(isDropTarget(target)).toBe(false);
     fireDrag({ kind: 'dragOver', element: target });
     fireDrag({ kind: 'drop', element: target });
+    await settle();
 
-    expect(within(target).getByText('Filho A')).toBeTruthy();
-    expect(document.querySelector('[aria-live="assertive"]')?.textContent).toBe(
-      'Card Filho A movido para Concluído.',
-    );
-    expect(fireDrag({ kind: 'dragOver', element: target })).toBe(true);
-    fireDrag({ kind: 'drop', element: target });
+    const cell = within(
+      screen.getByRole('region', { name: 'QD-1 Pai' }),
+    ).getByRole('group', { name: 'Concluído em Pai' });
+    expect(within(cell).getByText('Filho A')).toBeTruthy();
+    expect(announcement()).toBe('Card Filho A movido para Concluído.');
+    expect(fireDrag({ kind: 'dragOver', element: cell })).toBe(true);
+    fireDrag({ kind: 'drop', element: cell });
   });
 
-  it('não solta na célula de coluna bloqueada nem na mesma coluna', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
+  it('não solta na célula de coluna bloqueada nem na mesma coluna', async () => {
+    await renderBoard(viewsBoard());
     fireEvent.click(button('Ações da coluna Concluído'));
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Concluído' })).getByRole(
@@ -181,9 +191,8 @@ describe('KanbanBoard: linhas por card pai', () => {
         { name: 'Bloquear coluna' },
       ),
     );
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Linhas por card pai' }),
-    );
+    await settle();
+    fireEvent.click(swimlanesSwitch());
     const parentRow = screen.getByRole('region', { name: 'QD-1 Pai' });
 
     fireDrag({ kind: 'dragStart', element: cardItem('Filho A') });
@@ -200,6 +209,7 @@ describe('KanbanBoard: linhas por card pai', () => {
     });
     fireDrag({ kind: 'dragOver', element: same });
     fireDrag({ kind: 'drop', element: same });
+    await settle();
     expect(within(same).getByText('Filho A')).toBeTruthy();
   });
 });

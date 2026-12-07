@@ -1,64 +1,66 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { boardStorageKey } from '@/shared/board/storage-keys';
-import { KanbanBoard } from './kanban-board';
-import type { BoardLane } from './model/board';
-import { createBoard } from './model/board-state';
-import { serializeBoard } from './model/storage';
-import { RelationsProvider, useRelatedBoards } from './relations-scope';
+import { fireEvent, within } from '@testing-library/react';
 
-const lanes: readonly BoardLane[] = [
-  {
-    id: 'todo',
-    title: 'A fazer',
-    cards: [
+import {
+  cardItem,
+  detailsPanel,
+  openCard,
+  renderBoard,
+} from './board-screen-test-kit';
+import type { Board } from './model/board';
+import { createBoard } from './model/board-state';
+import { settle } from './service-screen-test-kit';
+import type { BoardSeed } from './store/board-service-test-kit';
+
+const PEOPLE: BoardSeed = {
+  id: 'board-2',
+  name: 'Pessoas',
+  codePrefix: 'PES',
+  columns: [
+    {
+      id: 'c-9',
+      name: 'A fazer',
+      cards: [
+        {
+          id: 'card-3',
+          title: 'Admissão da Marina',
+          number: 3,
+          relatedCardIds: ['a'],
+        },
+        { id: 'card-4', title: 'Admissão do Rafael', number: 4 },
+      ],
+    },
+  ],
+};
+
+/** O quadro de compras, com Notebooks já relacionado à Admissão da Marina, do quadro de pessoas. */
+function purchasesBoard(): Board {
+  return createBoard({
+    lanes: [
       {
-        id: 'a',
-        title: 'Notebooks',
-        relations: [
-          {
-            boardId: 'board-2',
-            boardName: 'Pessoas',
-            cardId: 'card-3',
-            key: 'PES-3',
-            title: 'Admissão da Marina',
-          },
+        id: 'todo',
+        title: 'A fazer',
+        cards: [
+          { id: 'a', title: 'Notebooks', relatedCardIds: ['card-3'] },
+          { id: 'b', title: 'Cadeiras' },
         ],
       },
-      { id: 'b', title: 'Cadeiras' },
     ],
-  },
-];
-
-function cardItem(title: string): HTMLElement {
-  return screen
-    .getByRole('heading', { level: 3, name: title })
-    .closest('li') as HTMLElement;
+  });
 }
 
-function BoardWithRelations() {
-  const related = useRelatedBoards();
-  return (
-    <RelationsProvider
-      scope={{
-        boardId: 'board-1',
-        boardName: 'Compras',
-        otherBoards: [{ id: 'board-2', name: 'Pessoas' }],
-        related,
-      }}
-    >
-      <KanbanBoard initialLanes={lanes} />
-    </RelationsProvider>
-  );
+async function openAndSettle(title: string): Promise<void> {
+  openCard(title);
+  await settle();
 }
 
-describe('KanbanBoard: relações com outros quadros', () => {
+describe('ServiceKanbanBoard: relações com outros quadros', () => {
   afterEach(() => {
     localStorage.clear();
     window.history.replaceState(null, '', '/');
   });
 
-  it('mostra no card quantas relações ele tem e, aberto, a lista com o link', () => {
-    render(<BoardWithRelations />);
+  it('mostra no card quantas relações ele tem e, aberto, a lista com o link', async () => {
+    await renderBoard(purchasesBoard(), { otherBoards: [PEOPLE] });
 
     expect(
       within(cardItem('Notebooks')).getByText('1 relação com outro quadro', {
@@ -66,36 +68,21 @@ describe('KanbanBoard: relações com outros quadros', () => {
       }),
     ).toBeTruthy();
 
-    fireEvent.click(
-      within(cardItem('Notebooks')).getByRole('button', { name: 'Notebooks' }),
-    );
-    const panel = screen.getByRole('dialog', { name: 'Detalhes do card' });
-    const link = within(panel).getByRole('link', { name: /PES-3/ });
+    await openAndSettle('Notebooks');
+    const link = within(detailsPanel()).getByRole('link', { name: /PES-3/ });
     expect(link.getAttribute('href')).toBe('/quadro?quadro=board-2&card=PES-3');
   });
 
-  it('lê os cards do outro quadro gravado no navegador para escolher a relação', async () => {
-    const people = createBoard({
-      lanes: [
-        {
-          id: 'todo',
-          title: 'A fazer',
-          cards: [{ id: 'card-3', title: 'Admissão do Rafael' }],
-        },
-      ],
-    });
-    localStorage.setItem(boardStorageKey('board-2'), serializeBoard(people));
-    render(<BoardWithRelations />);
+  it('lê os cards do outro quadro no serviço para escolher a relação', async () => {
+    await renderBoard(purchasesBoard(), { otherBoards: [PEOPLE] });
 
-    fireEvent.click(
-      within(cardItem('Cadeiras')).getByRole('button', { name: 'Cadeiras' }),
-    );
-    const panel = screen.getByRole('dialog', { name: 'Detalhes do card' });
-    fireEvent.change(within(panel).getByLabelText('Outro quadro'), {
+    await openAndSettle('Cadeiras');
+    fireEvent.change(within(detailsPanel()).getByLabelText('Outro quadro'), {
       target: { value: 'board-2' },
     });
+    await settle();
 
-    const cardSelect = await within(panel).findByLabelText('Card');
+    const cardSelect = within(detailsPanel()).getByLabelText('Card');
     expect(
       within(cardSelect).getByRole('option', { name: /Admissão do Rafael/ }),
     ).toBeTruthy();

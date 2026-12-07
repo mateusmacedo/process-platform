@@ -52,7 +52,7 @@ describe('árvore, arquivo e cópia do serviço simulado', () => {
     expect(failureOf(notRoot)).toMatchObject({ status: 409 });
   });
 
-  it('copia o card com os descendentes, logo abaixo dos originais, e a cópia do filho aponta para a cópia do pai', async () => {
+  it('copia o card com os descendentes, logo abaixo dos originais, marca só o título da raiz, e a cópia do filho aponta para a cópia do pai', async () => {
     const { service, key, onCard } = setupFake(FAMILY);
 
     const copy = await service.cards.copyCard({ ...onCard('k-a'), ...key() });
@@ -65,7 +65,7 @@ describe('árvore, arquivo e cópia do serviço simulado', () => {
     const copyId = copy.ok ? copy.value.id : '';
     expect(titles).toEqual([
       'Pai',
-      'Pai',
+      'Pai (cópia)',
       'Filho',
       'Filho',
       'Neto',
@@ -101,7 +101,7 @@ describe('árvore, arquivo e cópia do serviço simulado', () => {
     expect(copy).toMatchObject({
       ok: true,
       value: {
-        title: 'Filho',
+        title: 'Filho (cópia)',
         parentId: 'k-a',
         typeId: 't-order',
         fields: { valor: 3 },

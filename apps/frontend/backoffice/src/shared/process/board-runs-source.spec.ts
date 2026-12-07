@@ -1,17 +1,9 @@
 import {
-  BOARD_STORAGE_KEY,
-  BOARDS_STORAGE_KEY,
-  boardStorageKey,
-} from '@/shared/board/storage-keys';
-
-import {
   type BoardEntry,
-  type BoardRunsReading,
   collectRuns,
-  createBrowserBoardRunsSource,
   type LoadedBoardRuns,
 } from './board-runs-source';
-import { deliveryRun, storeBoards, testBoard } from './board-runs-test-kit';
+import { deliveryRun, testBoard } from './board-runs-test-kit';
 
 /** Meia hora depois do início das execuções de teste: dentro do prazo de "Separar". */
 const IN_TIME = '2026-11-26T10:30:00.000Z';
@@ -33,13 +25,6 @@ function runningCard(params: CardParams) {
 
 function labels(reading: LoadedBoardRuns): readonly string[] {
   return reading.runs.map((run) => `${run.boardName}: ${run.cardLabel}`);
-}
-
-function loaded(reading: BoardRunsReading): LoadedBoardRuns {
-  if (reading.kind !== 'loaded') {
-    throw new Error(`Leitura inesperada: ${reading.kind}.`);
-  }
-  return reading;
 }
 
 describe('collectRuns', () => {
@@ -113,164 +98,6 @@ describe('collectRuns', () => {
     };
 
     expect(collectRuns({ entries: [empty], at: IN_TIME })).toEqual({
-      kind: 'loaded',
-      runs: [],
-      unreadBoards: [],
-    });
-  });
-});
-
-describe('createBrowserBoardRunsSource', () => {
-  const board = testBoard({
-    cards: [runningCard({ id: 'card-1', number: 1 })],
-  });
-
-  async function load(at = IN_TIME): Promise<LoadedBoardRuns> {
-    return loaded(await createBrowserBoardRunsSource().load(at));
-  }
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    window.localStorage.clear();
-  });
-
-  it('lê as execuções de cada quadro da lista gravada no navegador', async () => {
-    storeBoards([
-      { id: 'board-1', name: 'Vendas', board },
-      { id: 'board-2', name: 'Suporte', board },
-    ]);
-
-    const reading = await load();
-
-    expect(labels(reading)).toEqual([
-      'Vendas: QD-1 Atender',
-      'Suporte: QD-1 Atender',
-    ]);
-    expect(reading.runs.map((run) => run.ref)).toEqual([
-      { boardId: 'board-1', cardId: 'card-1' },
-      { boardId: 'board-2', cardId: 'card-1' },
-    ]);
-  });
-
-  it('lê cada quadro na chave em que o quadro o grava', async () => {
-    storeBoards([
-      { id: 'board-1', name: 'Vendas', board },
-      { id: 'board-2', name: 'Suporte', board },
-    ]);
-
-    expect(window.localStorage.getItem(BOARD_STORAGE_KEY)).not.toBeNull();
-    expect(
-      window.localStorage.getItem(boardStorageKey('board-2')),
-    ).not.toBeNull();
-    expect((await load()).runs).toHaveLength(2);
-  });
-
-  it('diz o que está atrasado no instante da leitura', async () => {
-    storeBoards([{ id: 'board-1', name: 'Vendas', board }]);
-
-    expect((await load(LATE)).runs[0]?.overdue).toBe(true);
-    expect((await load(IN_TIME)).runs[0]?.overdue).toBe(false);
-  });
-
-  it('sem lista gravada, lê o quadro principal na chave de sempre', async () => {
-    window.localStorage.setItem(
-      BOARD_STORAGE_KEY,
-      JSON.stringify({ version: 3, board }),
-    );
-
-    expect(labels(await load())).toEqual(['Quadro principal: QD-1 Atender']);
-  });
-
-  it.each([
-    ['estragada', '{'],
-    ['que não é um objeto', '7'],
-    ['sem quadros', JSON.stringify({ version: 1, boards: [] })],
-    ['sem a lista dentro', JSON.stringify({ version: 1 })],
-    [
-      'com id repetido',
-      JSON.stringify({
-        version: 1,
-        boards: [
-          { id: 'board-2', name: 'Suporte' },
-          { id: 'board-2', name: 'Outro' },
-        ],
-      }),
-    ],
-  ])('com a lista %s, vale o quadro principal', async (_case, list) => {
-    storeBoards([{ id: 'board-1', name: 'Vendas', board }]);
-    window.localStorage.setItem(BOARDS_STORAGE_KEY, list);
-
-    expect(labels(await load())).toEqual(['Quadro principal: QD-1 Atender']);
-  });
-
-  it('pula o quadro da lista que veio sem id ou sem nome', async () => {
-    storeBoards([{ id: 'board-2', name: 'Suporte', board }]);
-    window.localStorage.setItem(
-      BOARDS_STORAGE_KEY,
-      JSON.stringify({
-        version: 1,
-        boards: [
-          'quadro',
-          { id: 'board-3' },
-          { id: '', name: 'Sem id' },
-          { id: 'board-2', name: ' Suporte ' },
-        ],
-      }),
-    );
-
-    expect(labels(await load())).toEqual(['Suporte: QD-1 Atender']);
-  });
-
-  it('não conta como falha o quadro da lista que ainda não tem conteúdo gravado', async () => {
-    storeBoards([
-      { id: 'board-2', name: 'Suporte', board: undefined },
-      { id: 'board-3', name: 'Financeiro', board: undefined },
-    ]);
-    window.localStorage.setItem(boardStorageKey('board-3'), '');
-
-    expect(await load()).toEqual({
-      kind: 'loaded',
-      runs: [],
-      unreadBoards: [],
-    });
-  });
-
-  it('diz o nome do quadro cujo conteúdo gravado está estragado e segue com os outros', async () => {
-    storeBoards([
-      { id: 'board-1', name: 'Vendas', board },
-      { id: 'board-2', name: 'Suporte', board },
-      { id: 'board-3', name: 'Financeiro', board },
-    ]);
-    window.localStorage.setItem(boardStorageKey('board-2'), '{');
-    window.localStorage.setItem(boardStorageKey('board-3'), '"texto"');
-
-    const reading = await load();
-
-    expect(labels(reading)).toEqual(['Vendas: QD-1 Atender']);
-    expect(reading.unreadBoards).toEqual(['Suporte', 'Financeiro']);
-  });
-
-  it('lê como quadro sem execução o conteúdo no formato antigo, só com as colunas', async () => {
-    storeBoards([{ id: 'board-1', name: 'Vendas', board: undefined }]);
-    window.localStorage.setItem(
-      BOARD_STORAGE_KEY,
-      JSON.stringify({ version: 1, lanes: [] }),
-    );
-
-    expect(await load()).toEqual({
-      kind: 'loaded',
-      runs: [],
-      unreadBoards: [],
-    });
-  });
-
-  it('com o armazenamento bloqueado pelo navegador, não acha execução nenhuma', async () => {
-    storeBoards([{ id: 'board-1', name: 'Vendas', board }]);
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('bloqueado');
-    });
-
-    expect(await load()).toEqual({
       kind: 'loaded',
       runs: [],
       unreadBoards: [],

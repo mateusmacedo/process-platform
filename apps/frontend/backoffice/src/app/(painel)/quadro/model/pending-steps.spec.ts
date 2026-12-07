@@ -10,7 +10,7 @@ import { linearPlan, parallelPlan } from '@/shared/process/engine-test-plans';
 import type { ProcessPlan } from '@/shared/process/plan';
 import type { ProcessRun } from '@/shared/process/run';
 
-import type { Board, BoardCard, BoardProcess } from './board';
+import type { Board, BoardCard, BoardPerson, BoardProcess } from './board';
 import { pendingSteps } from './pending-steps';
 import { processBoard } from './process-test-data';
 
@@ -87,7 +87,7 @@ function stepsBoard(): Board {
     },
     { id: 'child', title: 'Filho', assigneeId: 'bia', parentId: 'lin' },
   ];
-  const board = processBoard({
+  return processBoard({
     todo: cards,
     doing: [{ id: 'soon', title: 'Logo', process: soon.run }],
     processes: [
@@ -97,21 +97,17 @@ function stepsBoard(): Board {
       parallelRun.process,
     ],
   });
-  return {
-    ...board,
-    config: {
-      ...board.config,
-      people: [
-        { id: 'ana', name: 'Ana' },
-        { id: 'bia', name: 'Bia' },
-      ],
-    },
-  };
 }
+
+/** Os membros do espaço: a Ana e a Bia podem ser responsáveis. */
+const PEOPLE: readonly BoardPerson[] = [
+  { id: 'ana', name: 'Ana' },
+  { id: 'bia', name: 'Bia' },
+];
 
 describe('pendingSteps', () => {
   it('lista as etapas à espera de ação, da que vence primeiro para as sem prazo', () => {
-    const steps = pendingSteps({ board: stepsBoard() });
+    const steps = pendingSteps({ board: stepsBoard(), people: PEOPLE });
     expect(steps.map((item) => `${item.card.id}:${item.label}`)).toEqual([
       'soon:Analisar',
       'later:Analisar',
@@ -121,7 +117,10 @@ describe('pendingSteps', () => {
   });
 
   it('traz a coluna, o tipo, o papel, o prazo e o responsável de cada etapa', () => {
-    const [first, second] = pendingSteps({ board: stepsBoard() });
+    const [first, second] = pendingSteps({
+      board: stepsBoard(),
+      people: PEOPLE,
+    });
     expect(first).toMatchObject({
       lane: { id: 'doing' },
       kind: 'task',
@@ -135,9 +134,10 @@ describe('pendingSteps', () => {
   });
 
   it('dá o responsável do card filho quando a etapa foi entregue a ele', () => {
-    const delegated = pendingSteps({ board: stepsBoard() }).find(
-      (item) => item.card.id === 'lin',
-    );
+    const delegated = pendingSteps({
+      board: stepsBoard(),
+      people: PEOPLE,
+    }).find((item) => item.card.id === 'lin');
     expect(delegated?.delegate?.id).toBe('child');
     expect(delegated?.assignee).toBe('Bia');
   });
@@ -145,6 +145,7 @@ describe('pendingSteps', () => {
   it('marca como atrasada a etapa cujo prazo passou do instante da consulta', () => {
     const steps = pendingSteps({
       board: stepsBoard(),
+      people: PEOPLE,
       now: '2026-11-26T12:00:00.000Z',
     });
     expect(steps.map((item) => item.overdue)).toEqual([
@@ -171,7 +172,7 @@ describe('pendingSteps', () => {
       ],
       processes: [linear.process],
     });
-    const steps = pendingSteps({ board });
+    const steps = pendingSteps({ board, people: PEOPLE });
     expect(steps.map((item) => item.card.id)).toEqual(['old', 'old2', 'new']);
   });
 
@@ -183,7 +184,7 @@ describe('pendingSteps', () => {
       ],
       processes: [linear.process, later.process],
     });
-    const steps = pendingSteps({ board });
+    const steps = pendingSteps({ board, people: PEOPLE });
     expect(steps.map((item) => item.card.id)).toEqual(['due', 'free']);
   });
 });

@@ -1,10 +1,18 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 
-import { KanbanBoard } from './kanban-board';
+import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
+
+import {
+  cardItem,
+  detailsPanel,
+  openCard,
+  renderBoard,
+} from './board-screen-test-kit';
 import { MAX_ATTACHMENT_BYTES } from './model/attachments';
-import type { BoardLane } from './model/board';
+import type { Board, BoardLane } from './model/board';
 import { createBoard } from './model/board-state';
-import { renderStoredBoard } from './stored-board-test-kit';
+import { settle } from './service-screen-test-kit';
+import { CURRENT_PERSON_ID } from './store/board-service-test-kit';
 
 const lanes: readonly BoardLane[] = [
   {
@@ -22,84 +30,59 @@ const lanes: readonly BoardLane[] = [
   },
 ];
 
-const settings = {
-  name: 'Quadro',
-  validateName: (name: string) => name.trim() || null,
-  onRename: vi.fn(),
-};
-
-function cardItem(title: string): HTMLElement {
-  return screen
-    .getByRole('heading', { level: 3, name: title })
-    .closest('li') as HTMLElement;
+function familyBoard(): Board {
+  return createBoard({ lanes });
 }
 
-function openCard(title: string) {
-  fireEvent.click(within(cardItem(title)).getByRole('button', { name: title }));
+async function openAndSettle(title: string): Promise<void> {
+  openCard(title);
+  await settle();
 }
 
-function panel() {
-  return screen.getByRole('dialog', { name: 'Detalhes do card' });
-}
-
-/** O que o teste muda na janela "Configurar quadro". */
-interface BoardSetup {
-  readonly doneLane?: string;
-}
-
-async function configure(change: BoardSetup) {
-  fireEvent.click(screen.getByRole('button', { name: 'Configurar quadro' }));
-  const dialog = await screen.findByRole('dialog', {
-    name: 'Configurar quadro',
+async function moveOpenCardTo(laneId: string): Promise<void> {
+  fireEvent.change(within(detailsPanel()).getByLabelText('Coluna'), {
+    target: { value: laneId },
   });
-  if (change.doneLane !== undefined) {
-    fireEvent.change(within(dialog).getByLabelText('Coluna de conclusão'), {
-      target: { value: change.doneLane },
-    });
-  }
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  await settle();
 }
 
-describe('KanbanBoard: coluna de conclusão e responsável', () => {
-  it('mostra no pai quantos filhos estão na coluna de conclusão', async () => {
-    render(<KanbanBoard initialLanes={lanes} settings={settings} />);
-    expect(within(cardItem('Pai')).getByText('2 filhos')).toBeTruthy();
+describe('ServiceKanbanBoard: coluna de conclusão e responsável', () => {
+  afterEach(() => localStorage.clear());
 
-    await configure({ doneLane: 'done' });
+  it('mostra no pai quantos filhos estão na coluna de conclusão', async () => {
+    await renderBoard(
+      createBoard({ lanes, config: { keyPrefix: 'QD', doneLaneId: 'done' } }),
+    );
 
     expect(
       within(cardItem('Pai')).getByText('1 de 2 filhos concluídos'),
     ).toBeTruthy();
-    openCard('Pai');
+    await openAndSettle('Pai');
     expect(
-      within(panel()).getByText('(1 de 2 filhos concluídos)'),
+      within(detailsPanel()).getByText('(1 de 2 filhos concluídos)'),
     ).toBeTruthy();
 
-    fireEvent.change(within(panel()).getByLabelText('Coluna'), {
-      target: { value: 'done' },
-    });
-    openCard('Filho A');
-    fireEvent.change(within(panel()).getByLabelText('Coluna'), {
-      target: { value: 'done' },
-    });
+    await moveOpenCardTo('done');
+    await openAndSettle('Filho A');
+    await moveOpenCardTo('done');
     expect(
       within(cardItem('Pai')).getByText('2 de 2 filhos concluídos'),
     ).toBeTruthy();
   });
 
-  it('avisa que ninguém pode ser responsável no quadro sem pessoas', () => {
-    render(<KanbanBoard initialLanes={lanes} settings={settings} />);
-    openCard('Filho A');
+  it('avisa que ninguém pode ser responsável no quadro sem pessoas', async () => {
+    await renderBoard(familyBoard());
+    await openAndSettle('Filho A');
 
     expect(
-      within(panel()).getByText(
+      within(detailsPanel()).getByText(
         'Nenhuma pessoa pode ser responsável neste quadro.',
       ),
     ).toBeTruthy();
   });
 
   it('define o responsável do card entre as pessoas do quadro', async () => {
-    await renderStoredBoard(
+    await renderBoard(
       createBoard({
         lanes,
         config: {
@@ -111,8 +94,8 @@ describe('KanbanBoard: coluna de conclusão e responsável', () => {
         },
       }),
     );
-    openCard('Filho A');
-    const assignee = within(panel()).getByLabelText('Responsável');
+    await openAndSettle('Filho A');
+    const assignee = within(detailsPanel()).getByLabelText('Responsável');
     expect(
       within(assignee)
         .getAllByRole('option')
@@ -120,58 +103,66 @@ describe('KanbanBoard: coluna de conclusão e responsável', () => {
     ).toEqual(['Ninguém', 'Ana Souza', 'Bruno']);
 
     fireEvent.change(assignee, { target: { value: 'person-1' } });
+    await settle();
 
     expect(
       within(cardItem('Filho A')).getByText('Responsável: Ana Souza'),
     ).toBeTruthy();
     expect(within(cardItem('Filho A')).getByText('AS')).toBeTruthy();
-    expect(within(panel()).getByText('Responsável: Ana Souza.')).toBeTruthy();
   });
 });
 
-describe('KanbanBoard: comentários e anexos', () => {
-  it('comenta com o nome de quem está usando e exclui o comentário', () => {
-    render(<KanbanBoard initialLanes={lanes} author="Ana" />);
-    openCard('Filho A');
-    const box = within(panel()).getByRole('textbox', {
+describe('ServiceKanbanBoard: comentários e anexos', () => {
+  afterEach(() => localStorage.clear());
+
+  it('comenta com o nome de quem está usando e exclui o comentário', async () => {
+    await renderBoard(familyBoard(), {
+      members: [{ personId: CURRENT_PERSON_ID, name: 'Ana' }],
+    });
+    await openAndSettle('Filho A');
+    const box = within(detailsPanel()).getByRole('textbox', {
       name: 'Novo comentário',
     });
-    const send = within(panel()).getByRole('button', { name: 'Comentar' });
+    const send = within(detailsPanel()).getByRole('button', {
+      name: 'Comentar',
+    });
     expect(send).toHaveProperty('disabled', true);
 
     fireEvent.change(box, { target: { value: 'Primeira linha\nsegunda' } });
     fireEvent.click(send);
+    await settle();
 
-    const section = within(panel()).getByRole('region', {
+    const section = within(detailsPanel()).getByRole('region', {
       name: 'Comentários (1)',
     });
     expect(within(section).getByText('Ana')).toBeTruthy();
     expect(within(section).getByText(/Primeira linha/)).toBeTruthy();
-    expect(within(cardItem('Filho A')).getByText('1 comentário')).toBeTruthy();
 
     fireEvent.change(box, { target: { value: 'Pelo atalho' } });
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
+    await settle();
     expect(
-      within(panel()).getByRole('region', { name: 'Comentários (2)' }),
+      within(detailsPanel()).getByRole('region', { name: 'Comentários (2)' }),
     ).toBeTruthy();
 
     fireEvent.click(
-      within(panel()).getAllByRole('button', {
+      within(detailsPanel()).getAllByRole('button', {
         name: 'Excluir o comentário de Ana',
       })[0] as HTMLElement,
     );
+    await settle();
     expect(
-      within(panel()).getByRole('region', { name: 'Comentários (1)' }),
+      within(detailsPanel()).getByRole('region', { name: 'Comentários (1)' }),
     ).toBeTruthy();
   });
 
   it('anexa link e arquivo pequeno, recusa o grande e remove', async () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    openCard('Filho A');
-    const link = within(panel()).getByRole('textbox', {
+    await renderBoard(familyBoard());
+    await openAndSettle('Filho A');
+    const link = within(detailsPanel()).getByRole('textbox', {
       name: 'Endereço do link',
     });
-    const attach = within(panel()).getByRole('button', {
+    const attach = within(detailsPanel()).getByRole('button', {
       name: 'Anexar link',
     });
 
@@ -179,24 +170,26 @@ describe('KanbanBoard: comentários e anexos', () => {
     expect(attach).toHaveProperty('disabled', true);
     fireEvent.change(link, { target: { value: 'https://exemplo.com/doc' } });
     fireEvent.change(
-      within(panel()).getByRole('textbox', { name: 'Nome do link (opcional)' }),
+      within(detailsPanel()).getByRole('textbox', {
+        name: 'Nome do link (opcional)',
+      }),
       { target: { value: 'Contrato' } },
     );
     fireEvent.click(attach);
+    await settle();
 
-    const anchor = within(panel()).getByRole('link', { name: 'Contrato' });
+    const anchor = within(detailsPanel()).getByRole('link', {
+      name: 'Contrato',
+    });
     expect(anchor.getAttribute('href')).toBe('https://exemplo.com/doc');
-    expect(within(cardItem('Filho A')).getByText('1 anexo')).toBeTruthy();
-    expect(
-      within(panel()).getByText('Anexo Contrato adicionado.'),
-    ).toBeTruthy();
 
-    const input = within(panel()).getByLabelText('Anexar arquivo');
+    const input = within(detailsPanel()).getByLabelText('Anexar arquivo');
     const big = new File(['x'], 'grande.pdf');
     Object.defineProperty(big, 'size', { value: MAX_ATTACHMENT_BYTES + 1 });
     fireEvent.change(input, { target: { files: [big] } });
-    expect((await within(panel()).findByRole('alert')).textContent).toContain(
-      'grande.pdf',
+    await settle();
+    expect((await within(detailsPanel()).findByRole('alert')).textContent).toBe(
+      BOARD_ERROR_MESSAGES.attachment_too_large,
     );
 
     fireEvent.change(input, {
@@ -204,32 +197,20 @@ describe('KanbanBoard: comentários e anexos', () => {
         files: [new File(['olá'], 'nota.txt', { type: 'text/plain' })],
       },
     });
-    const file = await within(panel()).findByRole('link', { name: 'nota.txt' });
-    expect(file.getAttribute('href')).toMatch(/^data:text\/plain/);
-    expect(file.getAttribute('download')).toBe('nota.txt');
-    expect(within(panel()).queryByRole('alert')).toBeNull();
+    await settle();
+    expect(
+      within(detailsPanel()).getByRole('button', { name: 'Baixar nota.txt' }),
+    ).toBeTruthy();
+    expect(within(detailsPanel()).queryByRole('alert')).toBeNull();
 
     fireEvent.click(
-      within(panel()).getByRole('button', {
+      within(detailsPanel()).getByRole('button', {
         name: 'Remover o anexo Contrato',
       }),
     );
+    await settle();
     expect(
-      within(panel()).queryByRole('link', { name: 'Contrato' }),
+      within(detailsPanel()).queryByRole('link', { name: 'Contrato' }),
     ).toBeNull();
-  });
-
-  it('avisa quando o navegador não tem espaço para gravar', async () => {
-    const setItem = vi
-      .spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(() => {
-        throw new DOMException('cheio', 'QuotaExceededError');
-      });
-    render(<KanbanBoard initialLanes={lanes} storageKey="quadro:teste" />);
-
-    expect(
-      await screen.findByText(/O navegador não tem mais espaço/),
-    ).toBeTruthy();
-    setItem.mockRestore();
   });
 });

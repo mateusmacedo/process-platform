@@ -2,9 +2,14 @@ import { type ActiveStep, activeSteps } from '@/shared/process/engine-active';
 import { isOverdue } from '@/shared/process/engine-due';
 import type { StepKind } from '@/shared/process/plan';
 
-import { type Board, type BoardCard, type BoardLane, findCard } from './board';
+import {
+  type Board,
+  type BoardCard,
+  type BoardLane,
+  type BoardPerson,
+  findCard,
+} from './board';
 import { planFor } from './board-processes';
-import { personName } from './people';
 
 /** Etapa de processo do quadro à espera de uma ação, como a visão "Etapas" mostra. */
 export interface PendingStep {
@@ -31,12 +36,28 @@ export interface PendingStep {
 
 export interface PendingStepsParams {
   readonly board: Board;
+  /** As pessoas que podem ser responsáveis, que dão o nome do responsável: os membros do espaço. */
+  readonly people: readonly BoardPerson[];
   /** Instante da consulta (ISO 8601), para dizer o que está atrasado. */
   readonly now?: string;
 }
 
+interface AssigneeNameParams {
+  readonly people: readonly BoardPerson[];
+  readonly personId: string | undefined;
+}
+
+function assigneeName(params: AssigneeNameParams): string | undefined {
+  const { people, personId } = params;
+  if (personId === undefined) {
+    return undefined;
+  }
+  return people.find((person) => person.id === personId)?.name;
+}
+
 interface StepOfCardParams {
   readonly board: Board;
+  readonly people: readonly BoardPerson[];
   readonly card: BoardCard;
   readonly lane: BoardLane;
   readonly active: ActiveStep;
@@ -44,7 +65,7 @@ interface StepOfCardParams {
 }
 
 function pendingStepOf(params: StepOfCardParams): PendingStep {
-  const { board, card, lane, active, now } = params;
+  const { board, people, card, lane, active, now } = params;
   const { step, token, dueAt } = active;
   const delegateId = token.delegateId;
   const delegate =
@@ -60,7 +81,7 @@ function pendingStepOf(params: StepOfCardParams): PendingStep {
     kind: step.kind,
     role: step.role,
     delegate,
-    assignee: personName({ board, personId: responsible.assigneeId }),
+    assignee: assigneeName({ people, personId: responsible.assigneeId }),
     since: token.since,
     dueAt,
     overdue: now !== undefined && isOverdue({ at: now, dueAt }),
@@ -89,7 +110,7 @@ function compareDue(a: PendingStep, b: PendingStep): number {
 export function pendingSteps(
   params: PendingStepsParams,
 ): readonly PendingStep[] {
-  const { board, now } = params;
+  const { board, people, now } = params;
   const steps: PendingStep[] = [];
   for (const lane of board.lanes) {
     for (const card of lane.cards) {
@@ -100,7 +121,7 @@ export function pendingSteps(
       }
       for (const active of activeSteps({ plan, run })) {
         if (active.state === 'pending') {
-          steps.push(pendingStepOf({ board, card, lane, active, now }));
+          steps.push(pendingStepOf({ board, people, card, lane, active, now }));
         }
       }
     }

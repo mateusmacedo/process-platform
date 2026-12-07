@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 
 import { EmptyState } from '@/shared/ui/states';
 
-import type { Board } from './model/board';
+import type { Board, BoardPerson } from './model/board';
 import { type PendingStep, pendingSteps } from './model/pending-steps';
 import { ALL_ROLES, roleOptions, stepMatchesRole } from './pending-steps-roles';
 import { PendingStepsTable } from './pending-steps-table';
@@ -34,6 +34,8 @@ function summaryText(params: SummaryParams): string {
 
 export interface PendingStepsViewProps {
   readonly board: Board;
+  /** Os membros do espaço, que dão o nome do responsável de cada etapa. */
+  readonly people: readonly BoardPerson[];
   /** A busca e os filtros da barra do quadro, que valem pelo card dono da etapa. */
   readonly filter: Pick<BoardFilter, 'filtering' | 'matches'>;
   /** A página já montou no navegador; antes disso não há relógio, e nenhuma etapa conta como atrasada. */
@@ -47,6 +49,7 @@ export interface PendingStepsViewProps {
  */
 export function PendingStepsView({
   board,
+  people,
   filter,
   isClient,
   onOpen,
@@ -54,7 +57,7 @@ export function PendingStepsView({
   const roleId = useId();
   const [role, setRole] = useState(ALL_ROLES);
   const now = isClient ? new Date().toISOString() : undefined;
-  const all = pendingSteps({ board, now });
+  const all = pendingSteps({ board, people, now });
 
   if (all.length === 0) {
     return (

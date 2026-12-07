@@ -1,7 +1,8 @@
-import { act, fireEvent, within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 
 import { linearPlan } from '@/shared/process/engine-test-plans';
 
+import { announcement } from './board-screen-test-kit';
 import {
   activeStepNames,
   freezeClock,
@@ -9,13 +10,13 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
-import { announcement } from './stored-board-test-kit';
+import { settle } from './service-screen-test-kit';
 
 function button(name: string): HTMLElement {
   return within(processSection()).getByRole('button', { name });
 }
 
-describe('KanbanBoard: pausar e retomar o processo de um card', () => {
+describe('ServiceKanbanBoard: pausar e retomar o processo de um card', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
@@ -23,7 +24,7 @@ describe('KanbanBoard: pausar e retomar o processo de um card', () => {
     const section = await renderRunning(linearPlan);
 
     fireEvent.click(button('Pausar processo'));
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(within(section).getByText(/^Processo pausado desde/)).toBeTruthy();
     expect(activeStepNames()).toEqual([]);
@@ -38,10 +39,10 @@ describe('KanbanBoard: pausar e retomar o processo de um card', () => {
   it('retoma: as etapas voltam a aceitar ação', async () => {
     const section = await renderRunning(linearPlan);
     fireEvent.click(button('Pausar processo'));
-    await act(() => Promise.resolve());
+    await settle();
 
     fireEvent.click(button('Retomar processo'));
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(activeStepNames()).toEqual(['a']);
     expect(within(section).queryByText(/Processo pausado desde/)).toBeNull();

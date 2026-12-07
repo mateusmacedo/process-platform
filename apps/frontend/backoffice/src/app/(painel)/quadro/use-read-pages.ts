@@ -26,7 +26,7 @@ export interface PagedReading<T> {
 export type PageReader<T> = (cursor?: string) => Promise<Reading<ReadPage<T>>>;
 
 export interface UseReadPagesParams<T> {
-  /** Sempre a mesma função para a mesma leitura; `null` não lê nada (o quadro guardado no navegador). */
+  /** Sempre a mesma função para a mesma leitura; `null` não lê nada (fora do quadro do serviço). */
   readonly read: PageReader<T> | null;
   /** De quem é a leitura, como o card aberto: trocar volta ao carregamento. */
   readonly subject: string;

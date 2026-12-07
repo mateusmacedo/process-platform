@@ -1,13 +1,6 @@
-import { BOARD_STORAGE_KEY } from './storage';
 import {
-  addBoard,
   boardStorageKey,
-  DEFAULT_BOARD_ID,
   neighborBoard,
-  parseStoredBoards,
-  removeBoard,
-  renameBoard,
-  serializeBoards,
   validBoardName,
   type WorkspaceBoard,
 } from './workspace';
@@ -18,10 +11,14 @@ const boards: readonly WorkspaceBoard[] = [
   { id: 'board-3', name: 'Jurídico' },
 ];
 
+function without(boardId: string): readonly WorkspaceBoard[] {
+  return boards.filter((board) => board.id !== boardId);
+}
+
 describe('lista de quadros', () => {
-  it('mantém a chave de sempre no quadro principal', () => {
-    expect(boardStorageKey(DEFAULT_BOARD_ID)).toBe(BOARD_STORAGE_KEY);
-    expect(boardStorageKey('board-2')).toBe('backoffice:quadro:board-2:v1');
+  it('guarda as preferências de tela de cada quadro numa chave própria', () => {
+    expect(boardStorageKey('board-1')).toBe('backoffice:quadro:board-1:v1');
+    expect(boardStorageKey('b-9')).toBe('backoffice:quadro:b-9:v1');
   });
 
   it('valida o nome sem repetir o de outro quadro', () => {
@@ -33,70 +30,20 @@ describe('lista de quadros', () => {
     ).toBe('Operações');
   });
 
-  it('cria, renomeia e exclui quadros', () => {
-    const added = addBoard({ boards, board: { id: 'board-4', name: ' RH ' } });
-    expect(added.at(-1)).toEqual({ id: 'board-4', name: 'RH' });
-    expect(
-      addBoard({ boards, board: { id: 'board-4', name: 'Jurídico' } }),
-    ).toBe(boards);
-    expect(addBoard({ boards, board: { id: 'board-1', name: 'Outro' } })).toBe(
-      boards,
-    );
-
-    expect(
-      renameBoard({ boards, boardId: 'board-2', name: 'Ops' })[1]?.name,
-    ).toBe('Ops');
-    expect(renameBoard({ boards, boardId: 'board-2', name: 'Operações' })).toBe(
-      boards,
-    );
-    expect(renameBoard({ boards, boardId: 'board-9', name: 'X' })).toBe(boards);
-
-    expect(removeBoard({ boards, boardId: 'board-2' })).toHaveLength(2);
-    expect(removeBoard({ boards, boardId: 'board-9' })).toBe(boards);
-    const single = boards.slice(0, 1);
-    expect(removeBoard({ boards: single, boardId: 'board-1' })).toBe(single);
-  });
-
   it('abre o vizinho da esquerda quando o quadro aberto some', () => {
-    const after = removeBoard({ boards, boardId: 'board-2' });
+    const after = without('board-2');
     expect(neighborBoard({ before: boards, after, boardId: 'board-2' })).toBe(
       'board-1',
     );
     expect(neighborBoard({ before: boards, after, boardId: 'board-3' })).toBe(
       'board-3',
     );
-    const withoutFirst = removeBoard({ boards, boardId: 'board-1' });
     expect(
       neighborBoard({
         before: boards,
-        after: withoutFirst,
+        after: without('board-1'),
         boardId: 'board-1',
       }),
     ).toBe('board-2');
-  });
-
-  it('grava e lê a lista, recusando a estragada', () => {
-    expect(parseStoredBoards(serializeBoards(boards))).toEqual(boards);
-    expect(parseStoredBoards(null)).toBeNull();
-    expect(parseStoredBoards('{quebrado')).toBeNull();
-    expect(parseStoredBoards('{"boards": []}')).toBeNull();
-    expect(parseStoredBoards('{"outro": 1}')).toBeNull();
-    expect(
-      parseStoredBoards(
-        JSON.stringify({
-          boards: [
-            { id: 'a', name: 'A' },
-            { id: 'a', name: 'B' },
-          ],
-        }),
-      ),
-    ).toBeNull();
-    expect(
-      parseStoredBoards(
-        JSON.stringify({
-          boards: [{ id: 'a', name: ' A ' }, { id: 'b', name: '' }, 3],
-        }),
-      ),
-    ).toEqual([{ id: 'a', name: 'A' }]);
   });
 });

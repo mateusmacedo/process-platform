@@ -9,7 +9,7 @@ export interface AttachmentItem {
   readonly id: string;
   readonly name: string;
   readonly kind: 'file' | 'link';
-  /** O endereço do link, ou o arquivo guardado no navegador como `data:` URL; o arquivo do serviço não tem. */
+  /** O endereço do link; o arquivo não tem, porque é baixado à parte. */
   readonly url?: string;
   /** Tamanho do arquivo, em bytes; o link não tem. */
   readonly size?: number;

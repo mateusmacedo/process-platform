@@ -11,20 +11,16 @@ describe('createPanelApi', () => {
     expect(createPanelApi({ enabled: false })).toBeNull();
   });
 
-  it('ligada, entrega os quadros e as definições de processo pelo BFF, na própria origem', async () => {
+  it('ligada, entrega as definições de processo pelo BFF, na própria origem', async () => {
     const fetchMock = vi.fn<typeof fetch>(async () =>
       apiResponse({ body: [] }),
     );
     const api = createPanelApi({ enabled: true, fetch: fetchMock });
 
-    await api?.boards.list();
     await api?.processDefinitions.list();
 
     const urls = fetchMock.mock.calls.map((call) => sentRequest(call).url);
-    expect(urls).toEqual([
-      '/panel-api/boards',
-      '/panel-api/process-definitions',
-    ]);
+    expect(urls).toEqual(['/panel-api/process-definitions']);
   });
 
   it('ligada, entrega o quadro e os cartões do serviço board pelo BFF, sob o workspace', async () => {
@@ -86,7 +82,7 @@ describe('createPanelApi', () => {
         }),
     });
 
-    const pending = api?.boards.list();
+    const pending = api?.processDefinitions.list();
     await vi.advanceTimersByTimeAsync(500);
 
     expect(await pending).toMatchObject({
@@ -105,7 +101,7 @@ describe('createPanelApi', () => {
         }),
     });
 
-    const boards = await api?.boards.list();
+    const boards = await api?.board.listBoards({ workspaceId: 'w-1' });
     const definitions = await api?.processDefinitions.list();
 
     for (const result of [boards, definitions]) {
@@ -171,7 +167,7 @@ describe('createPanelApi', () => {
       fetch: async () => apiResponse({ status: 502 }),
     });
 
-    const result = await api?.boards.list();
+    const result = await api?.board.listBoards({ workspaceId: 'w-1' });
 
     expect(result).toMatchObject({
       ok: false,
@@ -209,8 +205,10 @@ describe('CONFIGURED_PANEL_API', () => {
     vi.resetModules();
 
     const loaded = await import('./panel-api');
-    await loaded.CONFIGURED_PANEL_API?.boards.list();
+    await loaded.CONFIGURED_PANEL_API?.processDefinitions.list();
 
-    expect(sentRequest(fetchMock.mock.calls[0]).url).toBe('/panel-api/boards');
+    expect(sentRequest(fetchMock.mock.calls[0]).url).toBe(
+      '/panel-api/process-definitions',
+    );
   });
 });

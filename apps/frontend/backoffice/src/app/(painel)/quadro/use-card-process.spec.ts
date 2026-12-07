@@ -191,6 +191,61 @@ describe('useCardProcess', () => {
     expect(announce).toHaveBeenCalledWith('Processo Processo concluído.');
   });
 
+  it('anuncia o fim depois da ação que encerrou o processo, quando a tela muda antes da resposta', async () => {
+    const announce = vi.fn<Announce>();
+    const answer = Promise.withResolvers<string | undefined>();
+    const commands = fakeCommands({ advanceProcess: () => answer.promise });
+    const { result, rerender, initialProps } = renderCardProcess({
+      card: withRun(running),
+      commands,
+      announce,
+    });
+
+    const sent = result.current.actions.advance({
+      action: { kind: 'cancel' },
+      announcement: 'Etapa b concluída.',
+    });
+    rerender({
+      ...initialProps,
+      card: withRun({ ...running, status: 'completed' }),
+    });
+    await act(async () => {
+      answer.resolve(undefined);
+      await sent;
+    });
+
+    expect(announce.mock.calls).toEqual([
+      ['Etapa b concluída.'],
+      ['Processo Processo concluído.'],
+    ]);
+  });
+
+  it('não anuncia o fim que a recusa da ação desfez', async () => {
+    const announce = vi.fn<Announce>();
+    const answer = Promise.withResolvers<string | undefined>();
+    const commands = fakeCommands({ advanceProcess: () => answer.promise });
+    const { result, rerender, initialProps } = renderCardProcess({
+      card: withRun(running),
+      commands,
+      announce,
+    });
+
+    const sent = result.current.actions.advance({
+      action: { kind: 'cancel' },
+      announcement: 'Etapa b concluída.',
+    });
+    rerender({
+      ...initialProps,
+      card: withRun({ ...running, status: 'completed' }),
+    });
+    await act(async () => {
+      answer.resolve('A coluna está travada.');
+      await sent;
+    });
+
+    expect(announce).not.toHaveBeenCalled();
+  });
+
   it('não anuncia o fim do processo que já chegou concluído nem o do cancelado', () => {
     const announce = vi.fn<Announce>();
     const { rerender, initialProps } = renderCardProcess({

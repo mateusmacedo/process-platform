@@ -13,7 +13,10 @@ export enum AppStage {
 export interface AppConfig {
   readonly appName: string;
   readonly appStage: AppStage;
-  /** A API do painel está ligada, pelo BFF; com `false`, o painel guarda tudo no navegador. */
+  /**
+   * A API do painel está ligada, pelo BFF; com `false`, o quadro não abre e as definições de processo ficam no
+   * navegador.
+   */
   readonly panelApiEnabled: boolean;
   /** Crédito do rodapé: quem mantém o painel e o endereço dele. */
   readonly credit: { readonly name: string; readonly url: string };

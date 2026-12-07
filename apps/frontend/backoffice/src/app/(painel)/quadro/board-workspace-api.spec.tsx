@@ -8,7 +8,6 @@ import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 
 import { BoardWorkspace } from './board-workspace';
-import { sampleLanes } from './model/sample-board';
 import {
   type BoardSeed,
   createFakeBoardService,
@@ -50,7 +49,6 @@ interface TreeParams {
 function workspaceTree(params: TreeParams): ReactElement {
   const { service, session = sessionWith(), withPeople = true } = params;
   const panelApi: PanelApi = {
-    boards: {} as never,
     board: service.board,
     cards: service.cards,
     processDefinitions: {} as PanelApi['processDefinitions'],
@@ -59,10 +57,7 @@ function workspaceTree(params: TreeParams): ReactElement {
     <SessionProvider value={session}>
       <PanelApiProvider value={panelApi}>
         <Activity mode={params.visible === false ? 'hidden' : 'visible'}>
-          <BoardWorkspace
-            sampleLanes={sampleLanes}
-            people={withPeople ? service.people : undefined}
-          />
+          <BoardWorkspace people={withPeople ? service.people : undefined} />
         </Activity>
       </PanelApiProvider>
     </SessionProvider>

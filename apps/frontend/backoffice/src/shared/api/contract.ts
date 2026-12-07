@@ -1,6 +1,7 @@
 // NOTE: o conteúdo (`board` e `definition`) passa por aqui sem ser lido: quem o entende é a tela dona dele, com o
 // leitor do formato que ela já grava no navegador.
 
+/** O quadro como documento inteiro, do mock da API do painel: só as amostras e a demonstração do mock o usam. */
 export interface BoardDocument {
   readonly id: string;
   readonly name: string;
@@ -9,13 +10,6 @@ export interface BoardDocument {
   /** Versão do formato de `board`. */
   readonly schemaVersion: number;
   readonly board: unknown;
-}
-
-/** O que a lista de quadros informa de cada um. */
-export interface BoardSummary {
-  readonly id: string;
-  readonly name: string;
-  readonly revision: number;
 }
 
 export interface ProcessDefinitionDocument {

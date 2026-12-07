@@ -1,4 +1,4 @@
-import { act, fireEvent, within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 
 import { begin, end, planOf, step } from '@/shared/process/engine-test-kit';
 import {
@@ -8,6 +8,7 @@ import {
   planAround,
 } from '@/shared/process/engine-test-plans';
 
+import { cardItem, renderBoard } from './board-screen-test-kit';
 import { boardProcess, processBoard } from './model/process-test-data';
 import {
   activeStep,
@@ -18,9 +19,8 @@ import {
   published,
   releaseClock,
   renderRunning,
-  seedCatalog,
 } from './process-test-kit';
-import { cardItem, renderStoredBoard } from './stored-board-test-kit';
+import { settle } from './service-screen-test-kit';
 
 function click(container: HTMLElement, name: string): void {
   fireEvent.click(within(container).getByRole('button', { name }));
@@ -30,7 +30,7 @@ function trail(): HTMLElement {
   return within(processSection()).getByRole('group');
 }
 
-describe('KanbanBoard: o que a etapa ativa mostra', () => {
+describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
@@ -95,7 +95,7 @@ describe('KanbanBoard: o que a etapa ativa mostra', () => {
   it('diz que não há etapa à espera quando a ficha da execução não está em etapa do roteiro', async () => {
     const run = begin(linearPlan);
     const lost = run.tokens.map((token) => ({ ...token, stepRef: 'fora' }));
-    await renderStoredBoard(
+    await renderBoard(
       processBoard({
         todo: [
           { id: 'c1', title: 'Card c1', process: { ...run, tokens: lost } },
@@ -116,7 +116,7 @@ describe('KanbanBoard: o que a etapa ativa mostra', () => {
     expect(activeStepNames()).toEqual(['a', 'b']);
 
     click(activeStep('a'), 'Concluir etapa');
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(activeStepNames()).toEqual(['b', 'join']);
     const join = activeStep('join');
@@ -143,10 +143,9 @@ describe('KanbanBoard: o que a etapa ativa mostra', () => {
   });
 
   it('avisa quando o processo já tem uma versão mais nova que a do card', async () => {
-    seedCatalog([
-      published({ id: 'process-1', name: 'Processo', versions: 3 }),
-    ]);
-    const section = await renderRunning(linearPlan);
+    const section = await renderRunning(linearPlan, {
+      catalog: [published({ id: 'process-1', name: 'Processo', versions: 3 })],
+    });
 
     expect(
       within(section).getByText(
@@ -156,8 +155,9 @@ describe('KanbanBoard: o que a etapa ativa mostra', () => {
   });
 
   it('não avisa de versão quando o card já está na última', async () => {
-    seedCatalog([published({ id: 'process-1', name: 'Processo' })]);
-    const section = await renderRunning(linearPlan);
+    const section = await renderRunning(linearPlan, {
+      catalog: [published({ id: 'process-1', name: 'Processo' })],
+    });
 
     expect(within(section).queryByText(/já foi publicada/)).toBeNull();
   });
@@ -188,7 +188,7 @@ describe('KanbanBoard: o que a etapa ativa mostra', () => {
     ).toBeTruthy();
 
     click(activeStep('a'), 'Concluir etapa');
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(
       within(trail()).getByText('Trilha da execução (2 registros)'),

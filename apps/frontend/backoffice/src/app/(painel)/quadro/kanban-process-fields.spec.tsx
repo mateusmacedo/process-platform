@@ -1,4 +1,4 @@
-import { act, fireEvent, within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 
 import { step } from '@/shared/process/engine-test-kit';
 import { planAround, reviewFields } from '@/shared/process/engine-test-plans';
@@ -12,6 +12,7 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
+import { settle } from './service-screen-test-kit';
 
 function click(container: HTMLElement, name: string): void {
   fireEvent.click(within(container).getByRole('button', { name }));
@@ -31,7 +32,7 @@ function trail(): HTMLElement {
   return within(processSection()).getByRole('group');
 }
 
-describe('KanbanBoard: campos da etapa', () => {
+describe('ServiceKanbanBoard: campos da etapa', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
@@ -45,7 +46,7 @@ describe('KanbanBoard: campos da etapa', () => {
     const item = activeStep('Revisar');
 
     click(item, 'Concluir etapa');
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(refusal(item)).toBe(
       'Preencha os campos obrigatórios: Parecer, De acordo.',
@@ -62,16 +63,16 @@ describe('KanbanBoard: campos da etapa', () => {
     await renderRunning(planAround(review));
     const item = activeStep('Revisar');
     click(item, 'Concluir etapa');
-    await act(() => Promise.resolve());
+    await settle();
 
     type(item, 'Parecer', 'Favorável');
-    await act(() => Promise.resolve());
+    await settle();
     type(item, 'Valor', '120');
-    await act(() => Promise.resolve());
+    await settle();
     fireEvent.click(within(item).getByRole('checkbox', { name: 'De acordo' }));
-    await act(() => Promise.resolve());
+    await settle();
     click(item, 'Concluir etapa');
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(activeStepNames()).toEqual(['done']);
     expect(within(trail()).getByText('Favorável')).toBeTruthy();
@@ -109,18 +110,18 @@ describe('KanbanBoard: campos da etapa', () => {
     expect(within(item).getAllByText('Obrigatório.')).toHaveLength(2);
 
     type(item, 'Relato', 'Tudo certo');
-    await act(() => Promise.resolve());
+    await settle();
     type(item, 'Data da visita', '2026-11-30');
-    await act(() => Promise.resolve());
+    await settle();
     fireEvent.change(level, { target: { value: 'Alto' } });
-    await act(() => Promise.resolve());
+    await settle();
     const seen = within(item).getByRole('checkbox', { name: 'Visto' });
     fireEvent.click(seen);
-    await act(() => Promise.resolve());
+    await settle();
     fireEvent.click(seen);
-    await act(() => Promise.resolve());
+    await settle();
     click(item, 'Concluir etapa');
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(within(trail()).getByText('Tudo certo')).toBeTruthy();
     expect(within(trail()).getByText('30/11/2026')).toBeTruthy();

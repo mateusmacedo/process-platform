@@ -2,15 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import { createAccessApi } from '@/shared/api/access-api';
-import type { PanelApi } from '@/shared/api/panel-api';
+import { PANEL_API_OFF_MESSAGE, type PanelApi } from '@/shared/api/panel-api';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import { useReloadOnFocus } from '@/shared/hooks/use-reload-on-focus';
 import { createHttpBoardsSource } from '@/shared/process/board-runs-http';
-import {
-  type BoardsReading,
-  type BoardsSource,
-  type CollectBoards,
-  createBrowserBoardsSource,
+import type {
+  BoardsReading,
+  BoardsSource,
+  CollectBoards,
 } from '@/shared/process/board-runs-source';
 
 /** O que a tela sabe da leitura dos quadros. */
@@ -22,6 +21,8 @@ export interface BoardsAccess<L> {
   readonly reading: BoardsState<L>;
   /** Lê de novo, trocando a tela pelo carregamento: depois de uma falha ou de uma lista incompleta. */
   readonly retry: () => void;
+  /** Ler de novo pode mudar a leitura; sem a API do painel, não pode, e a tela não oferece a nova tentativa. */
+  readonly canRetry: boolean;
 }
 
 const PENDING = { kind: 'pending' } as const;
@@ -38,9 +39,9 @@ interface LoadParams {
   readonly silent: boolean;
 }
 
-function noWorkspaceSource<L>(): BoardsSource<L> {
+function failingSource<L>(message: string): BoardsSource<L> {
   return {
-    load: async () => ({ kind: 'failed', message: NO_WORKSPACE_MESSAGE }),
+    load: async () => ({ kind: 'failed', message }),
   };
 }
 
@@ -50,14 +51,14 @@ interface SourceParams<L> {
   readonly collect: CollectBoards<L>;
 }
 
-/** Sem a API, o navegador; com ela, o serviço `board` no workspace ativo, ou a falha quando nenhum está ativo. */
+/** O serviço `board` no workspace ativo; sem a API, ou sem workspace ativo, a falha que diz o que falta. */
 function sourceOf<L>(params: SourceParams<L>): BoardsSource<L> {
   const { api, workspaceId, collect } = params;
   if (api === null) {
-    return createBrowserBoardsSource(collect);
+    return failingSource(PANEL_API_OFF_MESSAGE);
   }
   if (!workspaceId) {
-    return noWorkspaceSource();
+    return failingSource(NO_WORKSPACE_MESSAGE);
   }
   return createHttpBoardsSource({
     api: { board: api.board, cards: api.cards, people: WORKSPACE_PEOPLE },
@@ -67,10 +68,10 @@ function sourceOf<L>(params: SourceParams<L>): BoardsSource<L> {
 }
 
 /**
- * O que `collect` junta de todos os quadros. Com a API do painel, os quadros vêm do serviço `board`, no workspace
- * ativo, e são relidos quando a pessoa volta para a aba ou troca de workspace; sem a API, vêm do que o quadro gravou
- * neste navegador. A leitura acontece depois de montar, no navegador, para a rota continuar estática. `collect`
- * precisa ser sempre a mesma função, porque trocá-la refaz a leitura.
+ * O que `collect` junta de todos os quadros. Os quadros vêm do serviço `board`, pela API do painel, no workspace
+ * ativo, e são relidos quando a pessoa volta para a aba ou troca de workspace; sem a API, a leitura falha com
+ * `PANEL_API_OFF_MESSAGE`, porque o quadro só existe no serviço. A leitura acontece depois de montar, no navegador,
+ * para a rota continuar estática. `collect` precisa ser sempre a mesma função, porque trocá-la refaz a leitura.
  */
 export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
   collect: CollectBoards<L>,
@@ -114,8 +115,8 @@ export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
     reload: () => {
       void load({ silent: true });
     },
-    // NOTE: sem a API, o que o quadro grava fica neste navegador e a lista o lê ao abrir. Com uma leitura a caminho,
-    // a volta do foco não pede outra: a silenciosa que falhasse deixaria a tela no carregamento para sempre.
+    // NOTE: sem a API, não há quadro para reler. Com uma leitura a caminho, a volta do foco não pede outra: a
+    // silenciosa que falhasse deixaria a tela no carregamento para sempre.
     enabled: api !== null && reading.kind !== 'pending',
   });
 
@@ -124,5 +125,6 @@ export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
     retry: () => {
       void load({ silent: false });
     },
+    canRetry: api !== null,
   };
 }

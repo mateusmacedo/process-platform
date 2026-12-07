@@ -30,4 +30,17 @@ describe('KanbanCardMeta', () => {
 
     expect(container.textContent).toBe('');
   });
+
+  it('conta os anexos pelo total que o serviço informa', () => {
+    render(
+      <KanbanCardMeta
+        card={{ id: 'x', title: 'Notebooks', attachmentCount: 2 }}
+        labels={[]}
+        childCount={0}
+        today={undefined}
+      />,
+    );
+
+    expect(screen.getByText('2 anexos')).toBeTruthy();
+  });
 });

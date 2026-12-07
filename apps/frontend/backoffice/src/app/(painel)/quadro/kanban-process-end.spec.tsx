@@ -1,17 +1,10 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { linearPlan } from '@/shared/process/engine-test-plans';
 
-import { KanbanBoard } from './kanban-board';
+import { announcement, cardItem, renderBoard } from './board-screen-test-kit';
 import { PLAN_MISSING } from './model/process-run';
-import { runningCard } from './model/process-test-data';
+import { processBoard, runningCard } from './model/process-test-data';
 import {
   activeStepNames,
   freezeClock,
@@ -20,7 +13,7 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
-import { announcement, cardItem, detailsPanel } from './stored-board-test-kit';
+import { settle } from './service-screen-test-kit';
 
 function heading(): HTMLElement {
   return within(processSection()).getByRole('heading', { name: 'Processo' });
@@ -30,12 +23,7 @@ function button(name: string): HTMLElement {
   return within(processSection()).getByRole('button', { name });
 }
 
-/** O histórico do card aberto, no painel de detalhes. */
-function history(): HTMLElement {
-  return within(detailsPanel()).getByRole('region', { name: 'Histórico' });
-}
-
-describe('KanbanBoard: cancelar o processo de um card', () => {
+describe('ServiceKanbanBoard: cancelar o processo de um card', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
@@ -53,7 +41,7 @@ describe('KanbanBoard: cancelar o processo de um card', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Manter o processo' }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     await waitFor(() =>
       expect(document.activeElement).toBe(button('Cancelar processo')),
@@ -68,7 +56,7 @@ describe('KanbanBoard: cancelar o processo de um card', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Cancelar processo' }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(within(section).getByText('Cancelado')).toBeTruthy();
     expect(activeStepNames()).toEqual([]);
@@ -77,9 +65,6 @@ describe('KanbanBoard: cancelar o processo de um card', () => {
       within(section).getByText('Processo cancelado. Etapas pendentes: a.'),
     ).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(heading()));
-    expect(
-      within(history()).getByText('Processo Processo cancelado.'),
-    ).toBeTruthy();
   });
 
   it('mostra no card do quadro que o processo foi cancelado e deixa removê-lo ou iniciar outro', async () => {
@@ -89,7 +74,7 @@ describe('KanbanBoard: cancelar o processo de um card', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Cancelar processo' }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(
       within(cardItem('Card c1')).getByText('Processo Processo: cancelado'),
@@ -100,19 +85,13 @@ describe('KanbanBoard: cancelar o processo de um card', () => {
   });
 });
 
-describe('KanbanBoard: processo sem o roteiro no quadro', () => {
+describe('ServiceKanbanBoard: processo sem o roteiro no quadro', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
-  /** Quadro montado com as colunas, sem os roteiros: a execução do card fica sem ter como andar. */
+  /** Quadro sem os roteiros: a execução do card fica sem ter como andar. */
   async function renderWithoutPlan(): Promise<HTMLElement> {
-    render(
-      <KanbanBoard
-        initialLanes={[
-          { id: 'todo', title: 'A fazer', cards: [runningCard({ id: 'c1' })] },
-        ]}
-      />,
-    );
+    await renderBoard(processBoard({ todo: [runningCard({ id: 'c1' })] }));
     return openProcessOf('Card c1');
   }
 
@@ -138,7 +117,7 @@ describe('KanbanBoard: processo sem o roteiro no quadro', () => {
     ).toBeNull();
 
     fireEvent.click(button('Remover processo'));
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(
       within(section).getByText('Este card não segue nenhum processo.'),

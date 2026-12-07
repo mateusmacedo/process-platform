@@ -57,6 +57,105 @@ export interface CardProcess {
   readonly focusHeading: () => void;
 }
 
+function endAnnouncement(ended: ProcessRun): string {
+  const outcome = ended.outcome?.label;
+  return outcome
+    ? `Processo ${ended.name} concluído: ${outcome}.`
+    : `Processo ${ended.name} concluído.`;
+}
+
+interface ProcessEndNoticeParams {
+  readonly run: ProcessRun | undefined;
+  readonly announce?: Announce;
+}
+
+interface ProcessEndNotice {
+  /** Guarda o aviso do fim enquanto a ação espera a resposta. */
+  readonly hold: () => void;
+  /** Solta o aviso guardado, que só sai quando a ação foi aceita. */
+  readonly release: (accepted: boolean) => void;
+}
+
+/**
+ * Anuncia o fim do processo, que termina sozinho quando a última etapa é resolvida: quem ouve precisa saber que ele
+ * acabou.
+ *
+ * WHY: no quadro do serviço, a tela mostra o processo encerrado antes de a resposta chegar, e o anúncio da ação
+ * aceita, que vem com a resposta, apagava o do fim; enquanto a ação espera, o aviso do fim fica guardado e sai depois.
+ */
+function useProcessEndNotice(params: ProcessEndNoticeParams): ProcessEndNotice {
+  const { run, announce } = params;
+  const lastStatus = useRef(run?.status);
+  const holding = useRef(false);
+  const held = useRef<ProcessRun | undefined>(undefined);
+  const announceEnd = useEffectEvent((ended: ProcessRun) => {
+    if (holding.current) {
+      held.current = ended;
+      return;
+    }
+    announce?.(endAnnouncement(ended));
+  });
+
+  useEffect(() => {
+    const before = lastStatus.current;
+    lastStatus.current = run?.status;
+    if (run && before === 'running' && run.status === 'completed') {
+      announceEnd(run);
+    }
+  }, [run]);
+
+  return {
+    hold() {
+      holding.current = true;
+    },
+    release(accepted) {
+      holding.current = false;
+      const ended = held.current;
+      held.current = undefined;
+      if (accepted && ended) {
+        announce?.(endAnnouncement(ended));
+      }
+    },
+  };
+}
+
+interface FocusAfterRemovalParams {
+  readonly run: ProcessRun | undefined;
+  readonly sectionRef: RefObject<HTMLElement | null>;
+  readonly focusHeading: () => void;
+}
+
+/**
+ * Devolve como marcar a remoção pedida: quando o processo sai do card, o foco que estava no botão de remover vai para o
+ * título da seção.
+ *
+ * WHY: no quadro do serviço, a remoção chega à tela depois do desenho em que a ação foi aceita; conferir o foco só
+ * naquele desenho, com o botão ainda na tela, deixava o foco cair no corpo da página quando o botão saía.
+ */
+function useFocusAfterRemoval(params: FocusAfterRemovalParams): () => void {
+  const { run, sectionRef, focusHeading } = params;
+  const removing = useRef(false);
+  const restoreFocus = useEffectEvent(() => {
+    if (!sectionRef.current?.contains(document.activeElement)) {
+      focusHeading();
+    }
+  });
+
+  useEffect(() => {
+    if (!removing.current) {
+      return;
+    }
+    removing.current = false;
+    if (run === undefined) {
+      restoreFocus();
+    }
+  }, [run]);
+
+  return () => {
+    removing.current = true;
+  };
+}
+
 /**
  * Liga a seção do processo aos comandos do quadro: cada ação leva quem agiu, é anunciada ao leitor de tela e, quando o
  * botão acionado sai da tela (a etapa foi resolvida, o processo começou ou saiu do card), o foco vai para o título da
@@ -85,24 +184,8 @@ export function useCardProcess(params: UseCardProcessParams): CardProcess {
   });
 
   const run = card.process;
-  const lastStatus = useRef(run?.status);
-  const announceEnd = useEffectEvent((ended: ProcessRun) => {
-    const outcome = ended.outcome?.label;
-    announce?.(
-      outcome
-        ? `Processo ${ended.name} concluído: ${outcome}.`
-        : `Processo ${ended.name} concluído.`,
-    );
-  });
-
-  useEffect(() => {
-    const before = lastStatus.current;
-    lastStatus.current = run?.status;
-    // NOTE: o processo termina sozinho quando a última etapa é resolvida; quem ouve precisa saber que ele acabou.
-    if (run && before === 'running' && run.status === 'completed') {
-      announceEnd(run);
-    }
-  }, [run]);
+  const markRemoving = useFocusAfterRemoval({ run, sectionRef, focusHeading });
+  const endNotice = useProcessEndNotice({ run, announce });
 
   function accepted(announcement: string) {
     acted.current = true;
@@ -116,12 +199,14 @@ export function useCardProcess(params: UseCardProcessParams): CardProcess {
     announcement: string,
   ): Promise<string | undefined> {
     acted.current = true;
+    endNotice.hold();
     const refusal = await send();
     if (refusal === undefined) {
       accepted(announcement);
     } else {
       acted.current = false;
     }
+    endNotice.release(refusal === undefined);
     return refusal;
   }
 
@@ -141,6 +226,7 @@ export function useCardProcess(params: UseCardProcessParams): CardProcess {
           announcement,
         ),
       remove(processName) {
+        markRemoving();
         commands.removeProcess(cardId);
         accepted(`Processo ${processName} removido do card.`);
       },

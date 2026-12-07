@@ -27,6 +27,12 @@ describe('boardProgress', () => {
     expect(progress.has('q')).toBe(false);
     expect(progress.get('r')).toEqual({ done: 0, total: 1 });
   });
+
+  it('não mostra progresso sem coluna de conclusão, nem o contado pelo serviço', () => {
+    const withoutDone = { ...board, config: { keyPrefix: 'QD' } };
+
+    expect(boardProgress(withoutDone).has('p')).toBe(false);
+  });
 });
 
 describe('cardLookups', () => {

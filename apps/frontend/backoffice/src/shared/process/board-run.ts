@@ -176,7 +176,7 @@ function plansOf(board: UnknownRecord): ReadonlyMap<string, ProcessPlan> {
 
 export interface BoardContentParams {
   readonly boardId: string;
-  /** O conteúdo do quadro (`board`), como veio da API ou do navegador, ainda sem formato garantido. */
+  /** O conteúdo do quadro (`board`), como veio da API, ainda sem formato garantido. */
   readonly board: unknown;
 }
 

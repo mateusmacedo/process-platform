@@ -35,7 +35,7 @@ export interface BoardTask {
 export interface BoardTasksParams {
   readonly boardId: string;
   readonly boardName: string;
-  /** O conteúdo do quadro (`board`), como veio da API ou do navegador, ainda sem formato garantido. */
+  /** O conteúdo do quadro (`board`), como veio da API, ainda sem formato garantido. */
   readonly board: unknown;
   /** Instante da consulta (ISO 8601), para dizer o que está atrasado. */
   readonly at: string;

@@ -1,34 +1,16 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
-import type { Session } from '@/core/session/session';
-import { SessionProvider } from '@/core/session/session-context';
-import type { PanelApi } from '@/shared/api/panel-api';
-import { PanelApiProvider } from '@/shared/api/panel-api-context';
-import { fakeDefinitionsApi } from '@/shared/process/definitions-api-fake';
 import { linearPlan } from '@/shared/process/engine-test-plans';
 import type { ProcessRun } from '@/shared/process/run';
 
-import { BoardWorkspace } from './board-workspace';
-import { sampleLanes } from './model/sample-board';
+import { openCard, renderBoard } from './board-screen-test-kit';
 import { activeStep, boardRunning, processSection } from './process-test-kit';
-import {
-  createFakeBoardService,
-  type FakeBoardService,
-} from './store/board-service-test-kit';
-import { openCard } from './stored-board-test-kit';
+import { settle, WORKSPACE_ID } from './service-screen-test-kit';
+import type { FakeBoardService } from './store/board-service-test-kit';
 import { RUN_NOT_SAVED } from './use-run-diagram';
 
 const NOT_SAVED_NOTICE =
   /As últimas mudanças ainda não foram gravadas no servidor/;
-const WORKSPACE = { id: 'w-1', name: 'Operações', permissions: [] };
-const SESSION: Session = {
-  status: 'ready',
-  user: { displayName: 'Ana' },
-  permissions: new Set(),
-  workspaces: [WORKSPACE],
-  activeWorkspace: WORKSPACE,
-  reload: () => undefined,
-};
 
 /** O que o navegador faria com cada clique num link, na ordem: `true` quando seguiria o endereço. */
 let followed: boolean[] = [];
@@ -42,58 +24,12 @@ function recordLinkClick(event: MouseEvent): void {
   event.preventDefault();
 }
 
-/** Põe no serviço o quadro principal, com o card `c1` (Card c1) no começo do processo em linha. */
-async function seedRunningBoard(service: FakeBoardService): Promise<void> {
-  const board = boardRunning(linearPlan);
-  service.seed({
-    id: 'b-1',
-    name: 'Principal',
-    columns: board.lanes.map((lane) => ({
-      id: lane.id,
-      name: lane.title,
-      cards: lane.cards.map((card) => ({ id: card.id, title: card.title })),
-    })),
-  });
-  await service.cards.storeCardLegacy({
-    workspaceId: WORKSPACE.id,
-    cardId: 'c1',
-    field: 'process',
-    value: board.lanes[0]?.cards[0]?.process ?? null,
-    idempotencyKey: 'seed-process',
-  });
-  await service.board.storeLegacyBindings({
-    workspaceId: WORKSPACE.id,
-    boardId: 'b-1',
-    value: { startBindings: [], processes: board.processes ?? [] },
-    idempotencyKey: 'seed-bindings',
-  });
-}
-
-/** Deixa o React aplicar o que as respostas do serviço simulado mudaram. */
-async function settle(): Promise<void> {
-  for (let round = 0; round < 5; round += 1) {
-    await act(() => Promise.resolve());
-  }
-}
-
-/** Abre o quadro que vem do serviço e, nele, o card `c1`, com a seção "Processo" já lida. */
+/**
+ * Abre o quadro que vem do serviço e, nele, o card `c1` no começo do processo em linha, com a seção "Processo" já
+ * lida.
+ */
 async function openRunningCard(): Promise<FakeBoardService> {
-  const service = createFakeBoardService();
-  await seedRunningBoard(service);
-  const panelApi: PanelApi = {
-    boards: {} as never,
-    board: service.board,
-    cards: service.cards,
-    processDefinitions: fakeDefinitionsApi(),
-  };
-  render(
-    <SessionProvider value={SESSION}>
-      <PanelApiProvider value={panelApi}>
-        <BoardWorkspace sampleLanes={sampleLanes} people={service.people} />
-      </PanelApiProvider>
-    </SessionProvider>,
-  );
-  await settle();
+  const service = await renderBoard(boardRunning(linearPlan));
   openCard('Card c1');
   await settle();
   return service;
@@ -115,7 +51,7 @@ async function serviceStepsDone(
   service: FakeBoardService,
 ): Promise<readonly string[]> {
   const result = await service.cards.viewCard({
-    workspaceId: WORKSPACE.id,
+    workspaceId: WORKSPACE_ID,
     cardId: 'c1',
   });
   const run = (

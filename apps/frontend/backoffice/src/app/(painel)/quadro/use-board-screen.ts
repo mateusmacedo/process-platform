@@ -1,6 +1,7 @@
 import { type RefObject, useId, useRef } from 'react';
 import { useIsClient } from '@/shared/hooks/use-is-client';
 import type { BoardCommands } from './board-commands';
+import type { BoardStorage } from './board-storage';
 import { type LockWarning, lockWarning } from './lock-warning';
 import type { ArchiveEntry, Board, BoardLane } from './model/board';
 import { cardKey } from './model/card-key';
@@ -13,7 +14,6 @@ import { type BoardFilter, useBoardFilter } from './use-board-filter';
 import { type BoardFocus, useBoardFocus } from './use-board-focus';
 import { type BoardMoves, useBoardMoves } from './use-board-moves';
 import { useBoardShortcuts } from './use-board-shortcuts';
-import type { BoardStorage } from './use-board-storage';
 import { type BoardView, useBoardView } from './use-board-view';
 import { type BoardWindows, useBoardWindows } from './use-board-windows';
 import { useCardUrl } from './use-card-url';

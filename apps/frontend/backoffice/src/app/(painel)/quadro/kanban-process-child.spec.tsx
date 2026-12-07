@@ -1,8 +1,19 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import { step } from '@/shared/process/engine-test-kit';
-import { planAround, reviewFields } from '@/shared/process/engine-test-plans';
+import {
+  linearPlan,
+  parallelPlan,
+  planAround,
+  reviewFields,
+} from '@/shared/process/engine-test-plans';
 
+import {
+  announcement,
+  detailsPanel,
+  openCard,
+  renderBoard,
+} from './board-screen-test-kit';
 import type { BoardCard } from './model/board';
 import {
   boardProcess,
@@ -14,15 +25,11 @@ import {
   activeStepNames,
   freezeClock,
   openProcessOf,
+  processSection,
   releaseClock,
-  settled,
+  renderRunning,
 } from './process-test-kit';
-import {
-  announcement,
-  detailsPanel,
-  openCard,
-  renderStoredBoard,
-} from './stored-board-test-kit';
+import { settle } from './service-screen-test-kit';
 
 const RESOLVED_IN_CHILD =
   'A etapa é resolvida no card filho: os campos e os botões dela estão lá.';
@@ -49,7 +56,7 @@ async function renderWithChild(place: ChildPlace): Promise<void> {
     stepRef: 'Revisar',
     plan,
   });
-  await renderStoredBoard(
+  await renderBoard(
     processBoard({
       todo: [pair.owner],
       doing: place.doing?.(pair.child),
@@ -70,7 +77,7 @@ async function openOwnerStep(place: ChildPlace): Promise<HTMLElement> {
 async function openChildStep(place: ChildPlace): Promise<HTMLElement> {
   await renderWithChild(place);
   openCard('Card c2');
-  await settled();
+  await settle();
   return within(detailsPanel()).getByRole('region', {
     name: 'Etapa do processo',
   });
@@ -80,7 +87,85 @@ function lane(name: string): HTMLElement {
   return screen.getByRole('region', { name });
 }
 
-describe('KanbanBoard: etapa entregue a um card filho, no card dono', () => {
+function click(container: HTMLElement, name: string): void {
+  fireEvent.click(within(container).getByRole('button', { name }));
+}
+
+function trail(): HTMLElement {
+  return within(processSection()).getByRole('group');
+}
+
+// NOTE: o painel recebe o foco no quadro seguinte ao de abrir; quem confere o foco espera por ele antes de agir.
+async function panelFocused(): Promise<void> {
+  await act(() => new Promise(requestAnimationFrame));
+}
+
+describe('ServiceKanbanBoard: criar o card filho da etapa', () => {
+  beforeEach(freezeClock);
+  afterEach(releaseClock);
+
+  it('cria o card filho da etapa, anuncia e mostra o link para ele com a coluna', async () => {
+    await renderRunning(linearPlan);
+
+    click(activeStep('a'), 'Criar card filho para esta etapa');
+    await settle();
+
+    const item = activeStep('a');
+    expect(announcement()).toBe('Card filho criado para a etapa a.');
+    expect(within(item).getByText(/Card filho desta etapa:/)).toBeTruthy();
+    expect(within(item).getByText('(A fazer)')).toBeTruthy();
+    expect(
+      within(item).queryByRole('button', {
+        name: 'Criar card filho para esta etapa',
+      }),
+    ).toBeNull();
+    expect(
+      within(trail()).getByText('Etapa a entregue a um card filho.'),
+    ).toBeTruthy();
+
+    click(item, 'a');
+    await settle();
+
+    const title = within(detailsPanel()).getByLabelText('Título');
+    expect((title as HTMLInputElement).value).toBe('a');
+  });
+
+  it('ao criar o card filho, leva o foco ao título da seção, porque o botão sai da tela', async () => {
+    await renderRunning(linearPlan);
+    await panelFocused();
+    const create = within(activeStep('a')).getByRole('button', {
+      name: 'Criar card filho para esta etapa',
+    });
+    create.focus();
+
+    fireEvent.click(create);
+    await settle();
+
+    expect(document.activeElement).toBe(
+      within(processSection()).getByRole('heading', { name: 'Processo' }),
+    );
+  });
+
+  it('não oferece card filho para a etapa que só espera os outros caminhos', async () => {
+    await renderRunning(parallelPlan);
+
+    click(activeStep('a'), 'Concluir etapa');
+    await settle();
+
+    expect(
+      within(activeStep('join')).queryByRole('button', {
+        name: 'Criar card filho para esta etapa',
+      }),
+    ).toBeNull();
+    expect(
+      within(activeStep('b')).getByRole('button', {
+        name: 'Criar card filho para esta etapa',
+      }),
+    ).toBeTruthy();
+  });
+});
+
+describe('ServiceKanbanBoard: etapa entregue a um card filho, no card dono', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
@@ -106,7 +191,7 @@ describe('KanbanBoard: etapa entregue a um card filho, no card dono', () => {
   });
 });
 
-describe('KanbanBoard: etapa entregue a um card filho, no card filho', () => {
+describe('ServiceKanbanBoard: etapa entregue a um card filho, no card filho', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
@@ -131,7 +216,7 @@ describe('KanbanBoard: etapa entregue a um card filho, no card filho', () => {
     fireEvent.click(
       within(section).getByRole('button', { name: 'Concluir etapa' }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(within(section).getByRole('alert').textContent).toBe(
       'Preencha os campos obrigatórios: Parecer, De acordo.',
@@ -145,15 +230,15 @@ describe('KanbanBoard: etapa entregue a um card filho, no card filho', () => {
     fireEvent.change(within(section).getByLabelText(/Parecer/), {
       target: { value: 'Favorável' },
     });
-    await act(() => Promise.resolve());
+    await settle();
     fireEvent.click(
       within(section).getByRole('checkbox', { name: /De acordo/ }),
     );
-    await act(() => Promise.resolve());
+    await settle();
     fireEvent.click(
       within(section).getByRole('button', { name: 'Concluir etapa' }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(within(lane('Concluído')).getByText('Card c2')).toBeTruthy();
     expect(
@@ -168,7 +253,7 @@ describe('KanbanBoard: etapa entregue a um card filho, no card filho', () => {
         name: 'Fechar os detalhes',
       }),
     );
-    await act(() => Promise.resolve());
+    await settle();
     await openProcessOf('Card c1');
     expect(activeStepNames()).toEqual(['done']);
   });

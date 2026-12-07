@@ -86,8 +86,8 @@ export function createFakeCardCore(world: FakeWorld): FakeCardCoreApi {
           }
           const card = blankCard(world, {
             columnId: column.id,
-            title: creation.title,
-            description: creation.description ?? '',
+            title: creation.title.trim(),
+            description: creation.description?.trim() ?? '',
             parentId,
           });
           column.cards.push(card);
@@ -111,10 +111,10 @@ export function createFakeCardCore(world: FakeWorld): FakeCardCoreApi {
           if (missing.length > 0) {
             return refusal(422, 'invalid_card_fields', missing);
           }
-          card.title = edit.title ?? card.title;
+          card.title = edit.title?.trim() ?? card.title;
           card.fields = fields;
           if (edit.description !== undefined) {
-            card.description = edit.description ?? '';
+            card.description = edit.description?.trim() ?? '';
           }
           return changedCard(found);
         }),

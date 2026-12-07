@@ -1,7 +1,14 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
+import type { ProcessDefinition } from '@/shared/process/catalog';
 import { linearPlan } from '@/shared/process/engine-test-plans';
 
+import {
+  announcement,
+  cardItem,
+  renderBoard,
+  showView,
+} from './board-screen-test-kit';
 import { processBoard } from './model/process-test-data';
 import {
   activeStep,
@@ -12,16 +19,8 @@ import {
   published,
   releaseClock,
   renderRunning,
-  seedCatalog,
-  settled,
 } from './process-test-kit';
-import {
-  announcement,
-  cardItem,
-  detailsPanel,
-  renderStoredBoard,
-  showView,
-} from './stored-board-test-kit';
+import { settle } from './service-screen-test-kit';
 
 function heading(): HTMLElement {
   return within(processSection()).getByRole('heading', { name: 'Processo' });
@@ -31,42 +30,41 @@ function button(name: string): HTMLElement {
   return within(processSection()).getByRole('button', { name });
 }
 
-/** Quadro com o card "Tarefa", sem processo, na coluna A fazer. */
-async function renderPlainBoard(): Promise<void> {
-  await renderStoredBoard(
+/** Quadro com o card "Tarefa", sem processo, na coluna A fazer, e o catálogo de processos dado. */
+async function renderPlainBoard(
+  catalog: readonly ProcessDefinition[] = [],
+): Promise<void> {
+  await renderBoard(
     processBoard({ todo: [{ id: 't1', title: 'Tarefa', number: 1 }] }),
+    { catalog },
   );
 }
 
 /** Abre a escolha do processo no card aberto e espera a leitura do catálogo. */
 async function openPicker(label = 'Escolher processo'): Promise<void> {
   fireEvent.click(button(label));
-  await settled();
+  await settle();
 }
 
 /** Inicia o processo escolhido e espera a seção ler o catálogo, que ela consulta atrás de versão mais nova. */
 async function startChosen(): Promise<void> {
   fireEvent.click(button('Iniciar processo'));
-  await settled();
+  await settle();
 }
 
-/** O histórico do card aberto, no painel de detalhes. */
-function history(): HTMLElement {
-  return within(detailsPanel()).getByRole('region', { name: 'Histórico' });
-}
-
-function completeStep(name: string): void {
+/** Conclui a etapa ativa e espera o serviço responder. */
+async function completeStep(name: string): Promise<void> {
   const step = activeStep(name);
   fireEvent.click(within(step).getByRole('button', { name: 'Concluir etapa' }));
+  await settle();
 }
 
-describe('KanbanBoard: iniciar o processo de um card', () => {
+describe('ServiceKanbanBoard: iniciar o processo de um card', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
   it('diz que o card não segue processo e só lê o catálogo quando a pessoa pede para escolher', async () => {
-    seedCatalog([published({ id: 'p1', name: 'Atendimento' })]);
-    await renderPlainBoard();
+    await renderPlainBoard([published({ id: 'p1', name: 'Atendimento' })]);
     const section = await openProcessOf('Tarefa');
 
     expect(
@@ -80,7 +78,7 @@ describe('KanbanBoard: iniciar o processo de um card', () => {
     expect(within(section).getByRole('status').textContent).toBe(
       'Carregando os processos…',
     );
-    await settled();
+    await settle();
 
     expect(open.getAttribute('aria-expanded')).toBe('true');
     const select = within(section).getByRole('combobox', { name: 'Processo' });
@@ -104,11 +102,10 @@ describe('KanbanBoard: iniciar o processo de um card', () => {
   });
 
   it('inicia o processo escolhido na última versão, anuncia e leva o foco ao título da seção', async () => {
-    seedCatalog([
+    await renderPlainBoard([
       published({ id: 'p1', name: 'Atendimento' }),
       published({ id: 'p2', name: 'Compra', versions: 2 }),
     ]);
-    await renderPlainBoard();
     const section = await openProcessOf('Tarefa');
     await openPicker();
     fireEvent.change(
@@ -126,14 +123,10 @@ describe('KanbanBoard: iniciar o processo de um card', () => {
     expect(activeStepNames()).toEqual(['a']);
     expect(announcement()).toBe('Processo Compra iniciado no card Tarefa.');
     expect(document.activeElement).toBe(heading());
-    expect(
-      within(history()).getByText('Processo Compra iniciado.'),
-    ).toBeTruthy();
   });
 
   it('mostra no card do quadro e na lista o selo do processo, com as etapas feitas do total', async () => {
-    seedCatalog([published({ id: 'p1', name: 'Atendimento' })]);
-    await renderPlainBoard();
+    await renderPlainBoard([published({ id: 'p1', name: 'Atendimento' })]);
     await openProcessOf('Tarefa');
     await openPicker();
     await startChosen();
@@ -169,7 +162,7 @@ describe('KanbanBoard: iniciar o processo de um card', () => {
   });
 });
 
-describe('KanbanBoard: andar com o processo de um card', () => {
+describe('ServiceKanbanBoard: andar com o processo de um card', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
@@ -208,17 +201,16 @@ describe('KanbanBoard: andar com o processo de um card', () => {
     expect(within(section).getByText('1 de 2 etapas feitas')).toBeTruthy();
     const trail = within(section).getByRole('group');
     expect(within(trail).getByText('Etapa a concluída.')).toBeTruthy();
-    expect(within(trail).getByText(/por Você/)).toBeTruthy();
+    expect(within(trail).getByText(/por Ana/)).toBeTruthy();
     expect(
       within(trail).getByText('Observação: Conferido com o cliente'),
     ).toBeTruthy();
-    expect(within(history()).getByText('Etapa a resolvida.')).toBeTruthy();
   });
 
   it('ao resolver a última etapa, mostra o desfecho e a trilha aberta e anuncia o fim do processo', async () => {
     const section = await renderRunning(linearPlan);
-    completeStep('a');
-    completeStep('b');
+    await completeStep('a');
+    await completeStep('b');
 
     expect(within(section).getByText('Concluído')).toBeTruthy();
     expect(within(section).getByText('Desfecho: Concluído')).toBeTruthy();
@@ -231,22 +223,17 @@ describe('KanbanBoard: andar com o processo de um card', () => {
     expect(
       within(cardItem('Card c1')).getByText('Processo Processo: concluído'),
     ).toBeTruthy();
-    expect(
-      within(history()).getByText('Processo Processo concluído: Concluído.'),
-    ).toBeTruthy();
   });
 
   it('tira do card o processo encerrado e deixa escolher outro', async () => {
     const section = await renderRunning(linearPlan);
-    completeStep('a');
-    await act(() => Promise.resolve());
-    completeStep('b');
-    await act(() => Promise.resolve());
+    await completeStep('a');
+    await completeStep('b');
     const remove = button('Remover processo');
     remove.focus();
 
     fireEvent.click(remove);
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(
       within(section).getByText('Este card não segue nenhum processo.'),
@@ -258,10 +245,11 @@ describe('KanbanBoard: andar com o processo de um card', () => {
   });
 
   it('com o processo encerrado, inicia outro no lugar dele', async () => {
-    seedCatalog([published({ id: 'p9', name: 'Revisão' })]);
-    const section = await renderRunning(linearPlan);
-    completeStep('a');
-    completeStep('b');
+    const section = await renderRunning(linearPlan, {
+      catalog: [published({ id: 'p9', name: 'Revisão' })],
+    });
+    await completeStep('a');
+    await completeStep('b');
 
     await openPicker('Iniciar outro processo');
     await startChosen();

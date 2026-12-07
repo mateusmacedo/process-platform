@@ -22,7 +22,7 @@ export function CardDataFields({
 }: Readonly<CardDataFieldsProps>) {
   const types = cardTypesOf(board);
   const type = types.find((candidate) => candidate.id === card.typeId);
-  const people = useBoardPeople(board);
+  const people = useBoardPeople();
   return (
     <>
       <CardTypeField card={card} types={types} commands={commands} />

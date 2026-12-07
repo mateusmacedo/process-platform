@@ -12,7 +12,7 @@ export interface ProcessBoard {
   readonly now: string | undefined;
   /** Resumo do processo de cada card das colunas, pelo id do card. */
   readonly summaries: ReadonlyMap<string, ProcessSummary>;
-  /** Espera a gravação do quadro no servidor e devolve como ela ficou; ausente no quadro gravado no navegador. */
+  /** Espera o envio dos comandos do quadro e devolve como ele ficou. */
   readonly flush?: () => Promise<SaveStatus>;
 }
 

@@ -1,8 +1,6 @@
 import { act, within } from '@testing-library/react';
 
 import type { ProcessDefinition } from '@/shared/process/catalog';
-import { serializeCatalog } from '@/shared/process/catalog-format';
-import { CATALOG_STORAGE_KEY } from '@/shared/process/catalog-store';
 import {
   TEST_CREATED_AT,
   testDefinition,
@@ -10,17 +8,19 @@ import {
 import { linearPlan } from '@/shared/process/engine-test-plans';
 import type { ProcessPlan } from '@/shared/process/plan';
 
+import {
+  type BoardScreenOptions,
+  detailsPanel,
+  openCard,
+  renderBoard,
+} from './board-screen-test-kit';
 import type { Board } from './model/board';
 import {
   boardProcess,
   processBoard,
   runningCard,
 } from './model/process-test-data';
-import {
-  detailsPanel,
-  openCard,
-  renderStoredBoard,
-} from './stored-board-test-kit';
+import { settle } from './service-screen-test-kit';
 
 /** Instante em que os testes de tela do processo acontecem: duas horas depois do início das execuções de teste. */
 export const SCREEN_NOW = '2026-11-26T12:00:00.000Z';
@@ -61,11 +61,6 @@ export function published(params: PublishedParams): ProcessDefinition {
   });
 }
 
-/** Grava o catálogo de processos no navegador, de onde o quadro o lê. */
-export function seedCatalog(definitions: readonly ProcessDefinition[]): void {
-  localStorage.setItem(CATALOG_STORAGE_KEY, serializeCatalog({ definitions }));
-}
-
 /** Deixa as leituras em andamento (o catálogo de processos) terminarem e a tela se atualizar. */
 export async function settled(): Promise<void> {
   await act(() => Promise.resolve());
@@ -86,13 +81,16 @@ export function processSection(): HTMLElement {
 /** Abre o card pelo título e devolve a seção "Processo" dele, com as leituras já terminadas. */
 export async function openProcessOf(title: string): Promise<HTMLElement> {
   openCard(title);
-  await settled();
+  await settle();
   return processSection();
 }
 
-/** Monta o quadro gravado com o card `c1` seguindo o roteiro e abre a seção "Processo" dele. */
-export async function renderRunning(plan: ProcessPlan): Promise<HTMLElement> {
-  await renderStoredBoard(boardRunning(plan));
+/** Monta o quadro do serviço com o card `c1` seguindo o roteiro e abre a seção "Processo" dele. */
+export async function renderRunning(
+  plan: ProcessPlan,
+  options?: BoardScreenOptions,
+): Promise<HTMLElement> {
+  await renderBoard(boardRunning(plan), options);
   return openProcessOf('Card c1');
 }
 

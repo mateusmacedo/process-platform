@@ -1,8 +1,7 @@
 import { CButton, CFormSelect } from '@coreui/react';
 import { type SubmitEvent, useEffect, useId, useState } from 'react';
-import type { RelatedCard } from '../model/relation-mirror';
 import type { WorkspaceBoard } from '../model/workspace';
-import type { RelatedBoards } from '../store/related-boards';
+import type { RelatedBoards, RelatedCard } from '../store/related-boards';
 
 /** O card escolhido e o quadro dele. */
 export interface RelationChoice {
@@ -15,8 +14,8 @@ export interface RelationAddFormProps {
   readonly related: RelatedBoards;
   /** Cards que já se relacionam com o card aberto, como `<id do quadro>/<id do card>`; ficam fora da lista. */
   readonly takenKeys: ReadonlySet<string>;
-  /** Devolve o motivo da recusa, ou `undefined` quando as duas pontas foram gravadas. */
-  readonly onAdd: (choice: RelationChoice) => Promise<string | undefined>;
+  /** Manda a relação ao serviço, que grava as duas pontas; a recusa chega pelo aviso do quadro. */
+  readonly onAdd: (choice: RelationChoice) => void;
 }
 
 type CardsState =
@@ -37,8 +36,6 @@ export function RelationAddForm({
   const [boardId, setBoardId] = useState('');
   const [cardId, setCardId] = useState('');
   const [cards, setCards] = useState<CardsState>({ kind: 'idle' });
-  const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
 
   useEffect(() => {
     if (boardId === '') {
@@ -68,18 +65,13 @@ export function RelationAddForm({
       : [];
   const chosen = options.find((card) => card.id === cardId);
 
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!board || !chosen) {
       return;
     }
-    setBusy(true);
-    const reason = await onAdd({ board, card: chosen });
-    setBusy(false);
-    setRefusal(reason ?? null);
-    if (reason === undefined) {
-      setCardId('');
-    }
+    onAdd({ board, card: chosen });
+    setCardId('');
   }
 
   if (boards.length === 0) {
@@ -100,7 +92,6 @@ export function RelationAddForm({
         onChange={(event) => {
           setBoardId(event.target.value);
           setCardId('');
-          setRefusal(null);
         }}
       >
         <option value="">Escolha um quadro</option>
@@ -128,7 +119,6 @@ export function RelationAddForm({
               value={chosen?.id ?? ''}
               onChange={(event) => {
                 setCardId(event.target.value);
-                setRefusal(null);
               }}
             >
               <option value="">Escolha um card</option>
@@ -139,20 +129,10 @@ export function RelationAddForm({
               ))}
             </CFormSelect>
           </div>
-          <CButton
-            type="submit"
-            color="primary"
-            size="sm"
-            disabled={!chosen || busy}
-          >
+          <CButton type="submit" color="primary" size="sm" disabled={!chosen}>
             Relacionar
           </CButton>
         </div>
-      ) : null}
-      {refusal ? (
-        <p role="alert" className="small text-danger mb-0">
-          {refusal}
-        </p>
       ) : null}
     </form>
   );

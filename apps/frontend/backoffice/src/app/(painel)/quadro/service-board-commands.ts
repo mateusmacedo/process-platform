@@ -1,10 +1,11 @@
 import type { BoardCommands } from './board-commands';
 import type { Board } from './model/board';
+import { moveCardToLane } from './model/cards';
 import { visibleLanes } from './model/lane-state';
 import { serviceConfigure } from './service-board-configure';
 import { serviceCardCommands } from './service-card-commands';
 import { serviceCatalogCommands } from './service-catalog-commands';
-import { createCommandKit } from './service-command-kit';
+import { createCommandKit, typedText } from './service-command-kit';
 import {
   type IntentSender,
   serviceProcessCommands,
@@ -22,6 +23,19 @@ export interface ServiceBoardCommandsParams {
   readonly refuse: (text: string) => void;
   /** Mostra ou esconde a coluna de arquivados, preferência só desta tela. */
   readonly setArchiveLaneHidden: (hidden: boolean) => void;
+}
+
+interface LaneMoveParams {
+  readonly board: Board;
+  readonly cardId: string;
+  readonly laneId: string;
+}
+
+/** O quadro com o card no fim de outra coluna, levado pelo painel ou pelas raias. */
+function boardAfterLaneMove(params: LaneMoveParams): Board {
+  const { board, cardId, laneId } = params;
+  const lanes = moveCardToLane({ lanes: board.lanes, cardId, laneId });
+  return { ...board, lanes };
 }
 
 /**
@@ -65,8 +79,13 @@ export function serviceBoardCommands(
       }
       return create({ kind: 'add-column', name });
     },
-    renameLane: ({ laneId, title }) =>
-      fire({ kind: 'rename-column', columnId: laneId, name: title }),
+    renameLane: ({ laneId, title }) => {
+      const name = title.trim();
+      if (!name) {
+        return;
+      }
+      fire({ kind: 'rename-column', columnId: laneId, name });
+    },
     removeLane: ({ laneId, moveCardsTo }) => {
       const lane = board.lanes.find((candidate) => candidate.id === laneId);
       if (moveCardsTo !== undefined) {
@@ -118,15 +137,27 @@ export function serviceBoardCommands(
       }
       return createdId;
     },
-    updateCard: ({ cardId, patch }) =>
+    updateCard: ({ cardId, patch }) => {
+      const title = typedText(patch.title);
+      if (title === undefined && patch.description === undefined) {
+        return;
+      }
       fire({
         kind: 'edit-card',
         cardId,
-        title: patch.title,
+        title,
         description: patch.description,
-      }),
+      });
+    },
     moveCardToLane: ({ cardId, laneId }) => {
+      const after = boardAfterLaneMove({ board, cardId, laneId });
+      const refusal = transitionRefusal({ before: board, after });
+      if (refusal !== undefined) {
+        refuse(refusal);
+        return;
+      }
       fire({ kind: 'move-card', cardId, columnId: laneId });
+      process.react({ before: board, after });
     },
   };
 }

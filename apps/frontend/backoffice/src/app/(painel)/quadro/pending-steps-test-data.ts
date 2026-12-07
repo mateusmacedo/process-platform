@@ -3,11 +3,16 @@ import { linearPlan, nestedPlan } from '@/shared/process/engine-test-plans';
 import type { ProcessPlan } from '@/shared/process/plan';
 import type { ProcessRun } from '@/shared/process/run';
 
-import type { Board, BoardProcess } from './model/board';
+import type { Board, BoardPerson, BoardProcess } from './model/board';
 import { processBoard } from './model/process-test-data';
 
 /** Instante da consulta nos testes das etapas: duas horas depois do início das execuções de teste. */
 export const STEPS_NOW = '2026-11-26T12:00:00.000Z';
+
+/** Os membros do espaço dos testes da visão "Etapas": a Ana é a responsável pelo Contrato. */
+export const STEPS_PEOPLE: readonly BoardPerson[] = [
+  { id: 'ana', name: 'Ana' },
+];
 
 interface Flow {
   readonly process: BoardProcess;
@@ -75,7 +80,7 @@ export function stepsBoard(): Board {
   });
   const plain = flow({ id: 'plain', plan: linearPlan });
   const nested = flow({ id: 'nested', plan: nestedPlan });
-  const board = processBoard({
+  return processBoard({
     todo: [
       { id: 'proposta', title: 'Proposta', process: later.run },
       { id: 'cadastro', title: 'Cadastro', process: plain.run },
@@ -92,8 +97,4 @@ export function stepsBoard(): Board {
     ],
     processes: [urgent.process, later.process, plain.process, nested.process],
   });
-  return {
-    ...board,
-    config: { ...board.config, people: [{ id: 'ana', name: 'Ana' }] },
-  };
 }

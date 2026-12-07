@@ -8,9 +8,8 @@ import { useIsClient } from '@/shared/hooks/use-is-client';
 import { LoadingState } from '@/shared/ui/states';
 
 import { RunDiagram } from './run-diagram';
-import { RUNS_HREF } from './run-links';
+import { REF_PARAM, RUNS_HREF } from './run-links';
 import { RunList } from './run-list';
-import { REF_PARAM } from './use-run-view';
 
 const LIST_TITLE = 'Execuções';
 
