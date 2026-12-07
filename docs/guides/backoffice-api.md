@@ -1,10 +1,11 @@
 # Guia: API do backoffice e o mock
 
-O painel [`apps/frontend/backoffice`](../../apps/frontend/backoffice/README.md) fala com a API dele pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)), ligada por `NEXT_PUBLIC_PANEL_API=on`. O quadro vive no serviço `board` e só existe com a API ([ADR 0028](../adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)). As definições de processo ficam no navegador ou, com a API, num servidor de mock em container, enquanto o backend delas não existe; o contrato OpenAPI do mock é a referência dos dois lados ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
+O painel [`apps/frontend/backoffice`](../../apps/frontend/backoffice/README.md) fala com a API dele pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)), ligada por `NEXT_PUBLIC_PANEL_API=on`. O quadro vive no serviço `board` e só existe com a API ([ADR 0028](../adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)), e o contrato dele é o OpenAPI do serviço. As definições de processo ficam no navegador ou, com a API, num servidor de mock em container, enquanto o backend delas não existe; o contrato OpenAPI do mock é a referência dos dois lados ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
 
 | O quê                                | Onde                                                                                                                                                |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contrato (OpenAPI 3.1)               | [`apps/frontend/backoffice-mock/openapi.yaml`](../../apps/frontend/backoffice-mock/openapi.yaml)                                                    |
+| Contrato das definições de processo  | [`apps/frontend/backoffice-mock/openapi.yaml`](../../apps/frontend/backoffice-mock/openapi.yaml)                                                    |
+| Contrato do quadro                   | [`apps/backend/board/openapi/openapi.yaml`](../../apps/backend/board/openapi/openapi.yaml), gerado do serviço `board`                               |
 | Mock (Mockoon CLI em container)      | [`apps/frontend/backoffice-mock`](../../apps/frontend/backoffice-mock/README.md): targets, variáveis, dados iniciais, operações só do mock, limites |
 | Cliente HTTP do painel               | `apps/frontend/backoffice/src/shared/api`                                                                                                           |
 | Repasse `/panel-api/*` ao mock       | [`apps/backend/backoffice-bff`](../../apps/backend/backoffice-bff/README.md#tradução-para-a-api-do-painel), com o `Bearer` de quem está logado      |
@@ -24,7 +25,7 @@ pnpm nx run backoffice-mock:reset    # volta os dados ao estado inicial
 pnpm nx run backoffice-mock:down     # para e remove o container
 ```
 
-Ele responde em `http://127.0.0.1:4010`, só em loopback, com os exemplos de demonstração: três quadros ligados entre si (Compras, Pessoas e Atendimento), com as mesmas colunas de estado do trabalho, e cinco processos publicados, descritos nos [dados iniciais do mock](../../apps/frontend/backoffice-mock/README.md#dados-iniciais). O estado fica em memória e volta ao inicial quando o container reinicia. Use sempre a forma `nx run backoffice-mock:<target>`: `nx reset` é um comando do próprio Nx.
+Ele responde em `http://127.0.0.1:4010`, só em loopback, com os exemplos de demonstração: cinco processos publicados, descritos nos [dados iniciais do mock](../../apps/frontend/backoffice-mock/README.md#dados-iniciais). O mock não tem quadros: eles são do serviço `board`. O estado fica em memória e volta ao inicial quando o container reinicia. Use sempre a forma `nx run backoffice-mock:<target>`: `nx reset` é um comando do próprio Nx.
 
 O painel não chama esse endereço: ele chama `/panel-api/*` na própria origem, e o BFF leva a chamada ao mock (seção abaixo).
 
@@ -48,7 +49,7 @@ BFF_URL=http://127.0.0.1:4020
 ### Limites conhecidos
 
 - O `serverless.yml` do BFF declara no API Gateway só `/auth/*` e as rotas do `board` (`/panel-api/v1/workspaces/{proxy+}`): `/access/*` e as definições de processo só funcionam no modo HTTP local, pelo rewrite do Next, e nada roteia o API Gateway do BFF para a origem do painel.
-- O BFF não repassa mais `/panel-api/boards` (`404`): o painel usa as rotas do `board`. O e2e do quadro ainda semeia e lê `/boards` no mock, porque simula o BFF no navegador, até passar a simular as rotas do `board`.
+- O BFF não repassa `/panel-api/boards` (`404`): o painel usa as rotas do `board`, e o mock não tem mais `/boards`.
 - No stage `local` do Floci, `panelApiBaseUrl` fica vazio, porque a Lambda não alcança o mock, que escuta em `127.0.0.1:4010` do host.
 - O mock ignora o `Bearer`: validar o token fica para a API real.
 
@@ -63,7 +64,7 @@ BFF_URL=http://127.0.0.1:4020
 | Mudança feita em outro lugar | No editor, só alcança as abas do mesmo navegador                                                      | A tela relê ao voltar para a aba; no quadro, o comando sobre revisão antiga recebe 412 e a tela relê o card; no editor, vira conflito |
 | Falha ao ler ou gravar       | Armazenamento bloqueado ou cheio                                                                      | Sem rede, tempo esgotado, recusa ou erro do servidor                                                                                  |
 
-Ficam só no navegador: qual processo está aberto, o tema, as preferências de tela e a situação que o quadro guarda para o diagrama da execução. O quadro e o card abertos ficam no endereço.
+Ficam só no navegador: qual processo está aberto, o tema e as preferências de tela. O quadro e o card abertos ficam no endereço.
 
 O painel não chama `fetch` espalhado pelo código. As telas pedem a API por `usePanelApi()` (`src/shared/api/panel-api-context.tsx`), que devolve `null` com a flag desligada, e todo erro volta como valor, com o tipo da falha e a mensagem pronta para a tela. O 401 do BFF (sessão vencida) sai com a mensagem "Sua sessão expirou. Entre de novo para continuar.".
 
@@ -91,7 +92,7 @@ O link "Ver diagrama" de um card abre uma página que lê o quadro do servidor. 
 
 ## Simular lentidão e falha
 
-O cabeçalho `X-Mock-Scenario` existe só no mock e fica fora do contrato. O painel nunca o envia, e o BFF não o repassa (só passam os cabeçalhos da lista do BFF, como `If-Match`, `If-None-Match` e `Idempotency-Key`): ele vale em chamada direta ao mock, como no `curl` abaixo, e no e2e, que o põe na chamada a `/panel-api/*` antes de levá-la ao mock.
+O cabeçalho `X-Mock-Scenario` existe só no mock e no e2e e fica fora dos contratos. O painel nunca o envia, e o BFF não o repassa (só passam os cabeçalhos da lista do BFF, como `If-Match`, `If-None-Match` e `Idempotency-Key`): ele vale em chamada direta ao mock, como no `curl` abaixo, e no e2e, que o põe na chamada a `/panel-api/*` antes de levá-la ao mock ou ao `board` simulado. No `board` simulado, `error` responde 500 e `unavailable` responde 502 `board_unavailable`, como o BFF quando o serviço não responde, no corpo de erro do `board`.
 
 | Valor         | Efeito                                     |
 | ------------- | ------------------------------------------ |
@@ -100,12 +101,15 @@ O cabeçalho `X-Mock-Scenario` existe só no mock e fica fora do contrato. O pai
 | `unavailable` | 503 em Problem Details, sem ler nem gravar |
 
 ```bash
-curl -i -H 'X-Mock-Scenario: unavailable' http://127.0.0.1:4010/boards
+curl -i -H 'X-Mock-Scenario: unavailable' http://127.0.0.1:4010/process-definitions
 ```
 
-## Testes de ponta a ponta contra o mock
+## Testes de ponta a ponta
 
-O e2e sobe o painel com `NEXT_PUBLIC_PANEL_API=on` e não sobe o BFF nem o Floci: a fixture `panelApiRelay` (`src/support/panel-api-relay.ts`) faz o papel do BFF no navegador, capturando `/panel-api/*` com `page.route` e levando a chamada ao mock, com `If-Match` na ida e `ETag` e `Location` na volta. Por isso ele exige o mock no ar: sem ele, a execução para antes do primeiro teste e diz como subir.
+O e2e sobe o painel com `NEXT_PUBLIC_PANEL_API=on` e não sobe o BFF, o `board` nem o Floci. Duas fixtures automáticas de `src/support/session-test.ts` fazem o papel do BFF no navegador, com `page.route`:
+
+- `board`: o serviço `board` simulado em memória, um por teste, que responde a `/panel-api/v1/workspaces/{workspaceId}/...` como o BFF repassa: só as operações do contrato do `board` (fora dele, `404 not_found`), `If-Match` (revisão velha recebe `412 precondition_failed`), `ETag`, `Idempotency-Key` (a repetição devolve a primeira resposta), os `409` de coluna travada, limite rígido cheio e barreira da coluna de conclusão, e o status e o corpo do serviço sem mudança. Cada pedido e cada resposta são conferidos contra o [`openapi.yaml`](../../apps/backend/board/openapi/openapi.yaml) do `board` (Ajv, com o recorte de JSON Schema 2020-12 do OpenAPI 3.1), e o teste falha se sobrar algum desvio. Ela responde também `GET /access/workspaces/{id}`, com as pessoas do workspace ativo.
+- `panelApiRelay` (`src/support/panel-api-relay.ts`): leva `/panel-api/process-definitions*` ao mock, com `If-Match` na ida e `ETag` e `Location` na volta. Por isso o e2e exige o mock no ar: sem ele, a execução para antes do primeiro teste e diz como subir.
 
 ```bash
 pnpm nx run backoffice-mock:up
@@ -116,37 +120,26 @@ pnpm nx e2e backoffice-e2e
 - Um servidor do painel já aberto na porta 3000 é reaproveitado. Ele precisa ter sido iniciado com `NEXT_PUBLIC_PANEL_API=on`; se não foi, pare-o antes de rodar o e2e.
 - Quem muda `BACKOFFICE_MOCK_PORT` ou `BACKOFFICE_MOCK_ADMIN_TOKEN` no `.env` do mock exporta os mesmos valores para o e2e.
 
-O spec que depende dos dados da API importa o `test` de `src/support/mock-test.ts`. Com ele, antes de cada teste o mock volta à **base do e2e** (`src/support/baseline`: o quadro `board-1`, "Quadro principal", e o processo `process-1`, "Processo de exemplo"), e não aos dados iniciais do mock, que são um conjunto de demonstração e podem mudar. O teste recebe dois apoios:
+Todo teste começa com o quadro `board-1`, "Quadro principal", no workspace ativo `ws-e2e` (`src/support/board-service/baseline.ts`). O spec semeia e lê o quadro pelo `board`, no lugar do mock; o que muda direto nele com a tela aberta é a mudança de outra pessoa, e a próxima edição do painel sobre aquele card recebe o `412`. O spec que depende das definições de processo importa o `test` de `src/support/mock-test.ts`, que, antes de cada teste, devolve o mock à **base do e2e** (`src/support/baseline`: o processo `process-1`, "Processo de exemplo"), e não aos dados iniciais do mock, que são um conjunto de demonstração e podem mudar.
 
-| Apoio          | O que faz                                                                                                                              |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `mock`         | `seedBoard` e `seedDefinition` gravam um documento pelos endpoints do contrato; `readBoard` e `readDefinition` leem o que está gravado |
-| `mockScenario` | `start('slow' \| 'error' \| 'unavailable')` liga o cenário só nas chamadas da página a `/panel-api/*`; `stop()` desliga                |
+| Apoio          | O que faz                                                                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `board`        | `seedBoard` cria ou troca um quadro com colunas e cards; `cardTitles`, `cardByTitle` e os registros (`boards`, `cards`) leem o que o serviço guardou |
+| `mock`         | `seedDefinition` grava uma definição pelos endpoints do contrato; `readDefinition` e `listDefinitions` leem o que está gravado                       |
+| `mockScenario` | `start('slow' \| 'error' \| 'unavailable')` liga o cenário só nas chamadas da página a `/panel-api/*` (mock e `board` simulado); `stop()` desliga    |
 
 ```ts
 import { expect } from '@playwright/test';
 
-import { test } from './support/mock-test';
+import { boardOf } from './support/board-service/baseline';
+import { test } from './support/session-test';
 
-test('mostra o quadro semeado', async ({ page, mock }) => {
-  await mock.seedBoard({
-    id: 'board-1',
-    name: 'Quadro principal',
-    schemaVersion: 3,
-    board: {
-      lanes: [
-        {
-          id: 'todo',
-          title: 'A fazer',
-          cards: [{ id: 'card-1', title: 'Card semeado', number: 1 }],
-        },
-      ],
-      archive: [],
-      labels: [],
-      nextNumber: 2,
-      config: { keyPrefix: 'QD' },
-    },
-  });
+test('mostra o quadro semeado', async ({ page, board }) => {
+  board.seedBoard(
+    boardOf({
+      lanes: [{ id: 'todo', name: 'A fazer', cards: ['Card semeado'] }],
+    }),
+  );
 
   await page.goto('/quadro');
 
@@ -155,8 +148,6 @@ test('mostra o quadro semeado', async ({ page, mock }) => {
   ).toBeVisible();
 });
 ```
-
-A semeadura cria o documento que não existe e regrava o que existe, sobre a revisão gravada. Semear no meio do teste, com a tela aberta, é a forma de simular a gravação de outra pessoa: a próxima gravação do painel recebe o conflito.
 
 O `localStorage` continua sendo o lugar de semear o que é só do navegador, como o tema.
 

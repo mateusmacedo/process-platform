@@ -73,7 +73,7 @@ pnpm nx dev backoffice        # painel em http://localhost:3000
 
 O ambiente AWS local fica em `http://localhost:4566`, com console web em `http://localhost:4566/_floci/ui`. Veja [`docs/onboarding/local-aws-floci.md`](./docs/onboarding/local-aws-floci.md).
 
-Sem configuração, o painel guarda quadros e processos no navegador. Para ele falar com a API, suba o mock (`pnpm nx run backoffice-mock:up`) e o `backoffice-bff`, e defina `NEXT_PUBLIC_PANEL_API=on`: o painel chama `/panel-api/*` na própria origem, e o BFF leva a chamada ao mock, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
+Sem configuração, o painel guarda as definições de processo no navegador, e o quadro não abre, porque só existe no serviço `board`. Para ele falar com a API, suba o mock (`pnpm nx run backoffice-mock:up`), o `board` e o `backoffice-bff`, e defina `NEXT_PUBLIC_PANEL_API=on`: o painel chama `/panel-api/*` na própria origem, e o BFF leva as definições de processo ao mock e o quadro ao `board`, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
 
 ## Estrutura de pastas
 
