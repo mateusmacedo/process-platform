@@ -1,14 +1,8 @@
 import { type MouseEvent, useRef, useState } from 'react';
 
-import type { ProcessRun } from '@/shared/process/run';
-import {
-  createBrowserRunViewStore,
-  type RunViewStore,
-  runViewRef,
-} from '@/shared/process/run-view-store';
+import { runViewRef } from '@/shared/process/run-view-store';
 
 import type { BoardCard } from './model/board';
-import { cardKey } from './model/card-key';
 import { DEFAULT_BOARD_ID } from './model/workspace';
 import { readRequestedBoard } from './use-board-address';
 import { useProcessBoard } from './use-process-board';
@@ -18,34 +12,17 @@ import { useProcessBoard } from './use-process-board';
 const RUN_PAGE = '/processos/execucao';
 const REF_PARAM = 'ref';
 
-export const RUN_VIEW_REFUSED =
-  'O navegador não deixou guardar a situação do processo, e sem ela o diagrama não abre. Libere espaço no navegador e tente de novo.';
-
 export const RUN_NOT_SAVED =
   'O diagrama não abriu porque o quadro ainda não foi gravado no servidor. O aviso acima do quadro diz o motivo.';
-
-const BROWSER_STORE = createBrowserRunViewStore();
 
 /** O clique com tecla modificadora abre o endereço em outra aba ou janela, e esta página continua onde está. */
 function opensElsewhere(event: MouseEvent<HTMLAnchorElement>): boolean {
   return event.ctrlKey || event.metaKey || event.shiftKey;
 }
 
-/** Endereço do card aberto nesta página, sem o domínio, para a página do diagrama trazer a pessoa de volta. */
-function cardAddress(key: string): string {
-  const url = new URL(window.location.href);
-  url.searchParams.set('card', key);
-  return `${url.pathname}${url.search}`;
-}
-
 export interface UseRunDiagramParams {
   /** Card dono da execução. */
   readonly card: BoardCard;
-  readonly run: ProcessRun;
-  /** Prefixo do código dos cards do quadro. */
-  readonly keyPrefix: string;
-  /** Por onde a situação da execução é entregue à página do diagrama; sem ela, a porta do navegador. */
-  readonly store?: RunViewStore;
 }
 
 export interface RunDiagram {
@@ -61,12 +38,11 @@ export interface RunDiagram {
 }
 
 /**
- * O link "Ver diagrama" de uma execução. Antes de a página do diagrama abrir, a situação da execução é guardada pela
- * porta que as duas telas dividem. Com o quadro gravado num servidor, a página lê a situação de lá: o link espera a
- * gravação pendente terminar e só segue quando ela deu certo, para o diagrama não mostrar a etapa anterior.
+ * O link "Ver diagrama" de uma execução. A página do diagrama lê a situação da execução no servidor: o link espera a
+ * gravação pendente do quadro terminar e só segue quando ela deu certo, para o diagrama não mostrar a etapa anterior.
  */
 export function useRunDiagram(params: UseRunDiagramParams): RunDiagram {
-  const { card, run, keyPrefix, store = BROWSER_STORE } = params;
+  const { card } = params;
   const { flush } = useProcessBoard();
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -81,33 +57,13 @@ export function useRunDiagram(params: UseRunDiagramParams): RunDiagram {
   const ref = runViewRef({ boardId, cardId: card.id });
   const query = new URLSearchParams({ [REF_PARAM]: ref });
 
-  function saveView(): boolean {
-    const key = cardKey({ card, prefix: keyPrefix });
-    return store.save({
-      ref,
-      definitionId: run.definitionId,
-      version: run.version,
-      processName: run.name,
-      cardLabel: `${key} ${card.title}`,
-      backHref: cardAddress(key),
-      run,
-      savedAt: new Date().toISOString(),
-    });
-  }
-
   function onClick(event: MouseEvent<HTMLAnchorElement>) {
     if (cleared.current) {
       cleared.current = false;
       return;
     }
-    const kept = saveView();
     if (flush === undefined) {
-      if (kept) {
-        setFailure(undefined);
-        return;
-      }
-      event.preventDefault();
-      setFailure(RUN_VIEW_REFUSED);
+      setFailure(undefined);
       return;
     }
     if (opensElsewhere(event)) {
@@ -143,7 +99,6 @@ export function useRunDiagram(params: UseRunDiagramParams): RunDiagram {
   }
 
   function onAuxClick() {
-    saveView();
     void flush?.();
   }
 

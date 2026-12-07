@@ -19,9 +19,8 @@ const SEED_FILE = contractProjectFile('seed/process-definitions.json');
 
 const HOW_TO_UPDATE = [
   'O apps/frontend/backoffice-mock/seed/process-definitions.json não é mais o que os processos de demonstração geram.',
-  'Regrave os processos, depois os quadros (que leem os roteiros deste arquivo), formate e gere o ambiente do mock:',
+  'Regrave os processos, formate e gere o ambiente do mock:',
   "  UPDATE_SAMPLES=1 pnpm nx test backoffice --skip-nx-cache -- 'src/app/(painel)/processos/demo/demo-definitions.spec.ts'",
-  "  UPDATE_SAMPLES=1 pnpm nx test backoffice --skip-nx-cache -- 'src/app/(painel)/quadro/demo/demo-boards.spec.ts'",
   '  pnpm exec biome format --write apps/frontend/backoffice-mock/seed',
   '  pnpm nx run backoffice-mock:generate-environment',
 ].join('\n');

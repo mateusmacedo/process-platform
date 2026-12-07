@@ -25,8 +25,6 @@ export interface ProcessRunningProps {
   readonly lanes: readonly BoardLane[];
   /** Coluna de conclusão do quadro, quando ele tem uma. */
   readonly doneLaneId: string | undefined;
-  /** Prefixo do código dos cards do quadro. */
-  readonly keyPrefix: string;
   readonly actions: CardProcessActions;
   readonly onOpenCard: (cardId: string) => void;
   /** A pessoa pediu para cancelar; quem confirma é a janela da seção. */
@@ -65,7 +63,6 @@ export function ProcessRunning({
   data = NO_PROCESS_DATA,
   lanes,
   doneLaneId,
-  keyPrefix,
   actions,
   onOpenCard,
   onRequestCancel,
@@ -116,7 +113,7 @@ export function ProcessRunning({
           Nenhuma etapa à espera de ação.
         </p>
       ) : null}
-      <ProcessDiagramLink card={card} run={run} keyPrefix={keyPrefix} />
+      <ProcessDiagramLink card={card} />
       <RunDataList steps={data.steps} />
       <ProcessTrail log={run.log} />
       <div className="d-flex flex-wrap gap-2">

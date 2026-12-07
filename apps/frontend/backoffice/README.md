@@ -329,11 +329,11 @@ Vitest com jsdom, em arquivos `*.spec.ts` e `*.spec.tsx` ao lado do código. A m
 
 ### Amostras de conformidade
 
-Dois testes montam, com o código do painel, um documento de quadro e um de processo e os comparam com os arquivos de `apps/frontend/backoffice-mock/samples/`, que o projeto do mock valida contra o contrato. Quando o formato gravado muda, o teste falha e diz como regravar a amostra, com `UPDATE_SAMPLES=1`. As duas amostras contam a mesma história: o card da amostra do quadro executa a versão publicada do "Pedido de compra" da amostra de processo. O passo a passo está no [`README.md` do mock](../backoffice-mock/README.md#amostras-gravadas-pelo-painel).
+Um teste monta, com o código do painel, um documento de processo e o compara com o arquivo de `apps/frontend/backoffice-mock/samples/`, que o projeto do mock valida contra o contrato. Quando o formato gravado muda, o teste falha e diz como regravar a amostra, com `UPDATE_SAMPLES=1`. O quadro não tem amostra: o formato dele é o contrato do serviço `board`, e o e2e confere contra ele cada resposta que simula. O passo a passo está no [`README.md` do mock](../backoffice-mock/README.md#amostras-gravadas-pelo-painel).
 
 ### E2E
 
-Playwright, em `apps/frontend/backoffice-e2e`: o shell (menu, tema e página 404), o quadro e o editor de processos. O painel do e2e roda com `NEXT_PUBLIC_PANEL_API=on`, sem BFF: o e2e repassa `/panel-api/*` ao mock, e por isso exige o mock no ar (`pnpm nx run backoffice-mock:up`). Por padrão roda só o Chromium; `pnpm e2e:full` (`E2E_ALL_BROWSERS=1`) liga Firefox e WebKit. Localmente o servidor de desenvolvimento é acessado por `http://127.0.0.1:3000`; por isso `allowedDevOrigins` inclui esse endereço.
+Playwright, em `apps/frontend/backoffice-e2e`: o shell (menu, tema e página 404), o quadro e o editor de processos. O painel do e2e roda com `NEXT_PUBLIC_PANEL_API=on`, sem BFF: o e2e simula o serviço `board` no navegador, conferindo cada resposta contra o OpenAPI dele, e repassa `/panel-api/process-definitions*` ao mock, e por isso exige o mock no ar (`pnpm nx run backoffice-mock:up`). Por padrão roda só o Chromium; `pnpm e2e:full` (`E2E_ALL_BROWSERS=1`) liga Firefox e WebKit. Localmente o servidor de desenvolvimento é acessado por `http://127.0.0.1:3000`; por isso `allowedDevOrigins` inclui esse endereço.
 
 ## Build e deploy
 

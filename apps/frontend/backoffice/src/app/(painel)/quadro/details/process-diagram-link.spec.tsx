@@ -2,21 +2,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import { begin } from '@/shared/process/engine-test-kit';
 import { linearPlan } from '@/shared/process/engine-test-plans';
-import {
-  createBrowserRunViewStore,
-  type RunView,
-  type RunViewStore,
-} from '@/shared/process/run-view-store';
-
 import type { BoardCard } from '../model/board';
 import { processBoard } from '../model/process-test-data';
 import { DEFAULT_BOARD_ID } from '../model/workspace';
 import type { SaveStatus } from '../store/board-store';
 import { ProcessBoardProvider } from '../use-process-board';
-import { RUN_NOT_SAVED, RUN_VIEW_REFUSED } from '../use-run-diagram';
+import { RUN_NOT_SAVED } from '../use-run-diagram';
 import { ProcessDiagramLink } from './process-diagram-link';
 
-const NOW = '2026-11-26T12:00:00.000Z';
 const WAITING_TEXT = 'Gravando o quadro antes de abrir…';
 
 const run = begin(linearPlan);
@@ -30,19 +23,6 @@ function recordClick(event: MouseEvent): void {
   followed.push(!event.defaultPrevented);
   // NOTE: o jsdom não navega e reclama quando tentam; o clique é segurado aqui, depois de a tela já ter decidido.
   event.preventDefault();
-}
-
-/** Porta simulada: guarda o que recebeu e responde, a cada gravação, o que o teste combinou. */
-function fakeStore(...answers: boolean[]) {
-  const saved: RunView[] = [];
-  const store: RunViewStore = {
-    load: () => null,
-    save: (view) => {
-      saved.push(view);
-      return answers.shift() ?? true;
-    },
-  };
-  return { store, saved };
 }
 
 /** A espera pela gravação do quadro no servidor, que o teste termina com a situação que quiser. */
@@ -65,7 +45,6 @@ function heldFlush() {
 }
 
 interface RenderLinkParams {
-  readonly store?: RunViewStore;
   /** Com ela, o quadro é gravado num servidor. */
   readonly flush?: () => Promise<SaveStatus>;
 }
@@ -73,12 +52,7 @@ interface RenderLinkParams {
 function renderLink(params: RenderLinkParams = {}) {
   return render(
     <ProcessBoardProvider board={board} flush={params.flush}>
-      <ProcessDiagramLink
-        card={card}
-        run={run}
-        keyPrefix="QD"
-        store={params.store}
-      />
+      <ProcessDiagramLink card={card} />
     </ProcessBoardProvider>,
   );
 }
@@ -97,20 +71,15 @@ function middleClick(target: HTMLElement): void {
 beforeEach(() => {
   followed = [];
   document.addEventListener('click', recordClick);
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(NOW));
   window.history.replaceState(null, '', '/quadro?quadro=b7');
 });
 
 afterEach(() => {
   document.removeEventListener('click', recordClick);
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  localStorage.clear();
   window.history.replaceState(null, '', '/');
 });
 
-describe('ProcessDiagramLink: quadro gravado no navegador', () => {
+describe('ProcessDiagramLink: quadro sem gravação no servidor', () => {
   it('aponta para a página do diagrama, com o quadro e o card da execução', () => {
     renderLink();
 
@@ -129,87 +98,20 @@ describe('ProcessDiagramLink: quadro gravado no navegador', () => {
     expect(address.searchParams.get('ref')).toBe(`${DEFAULT_BOARD_ID}:c1`);
   });
 
-  it('guarda a situação da execução, com o caminho de volta ao card, e deixa o link seguir', () => {
-    const { store, saved } = fakeStore();
-    renderLink({ store });
-
-    fireEvent.click(link());
-
-    expect(followed).toEqual([true]);
-    expect(saved).toEqual([
-      {
-        ref: 'b7:c1',
-        definitionId: run.definitionId,
-        version: run.version,
-        processName: 'Processo',
-        cardLabel: 'QD-7 Card c1',
-        backHref: '/quadro?quadro=b7&card=QD-7',
-        run,
-        savedAt: NOW,
-      },
-    ]);
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('sem outra porta, guarda a situação no navegador', () => {
+  it('sem gravação a esperar, deixa o link seguir', () => {
     renderLink();
 
     fireEvent.click(link());
 
     expect(followed).toEqual([true]);
-    expect(createBrowserRunViewStore().load('b7:c1')).toMatchObject({
-      cardLabel: 'QD-7 Card c1',
-      backHref: '/quadro?quadro=b7&card=QD-7',
-    });
-  });
-
-  it('avisa e não segue quando o navegador recusa guardar a situação', () => {
-    const { store } = fakeStore(false);
-    renderLink({ store });
-
-    fireEvent.click(link());
-
-    expect(followed).toEqual([false]);
-    expect(screen.getByRole('alert').textContent).toBe(RUN_VIEW_REFUSED);
-  });
-
-  it('com o armazenamento do navegador bloqueado, avisa em vez de abrir o diagrama', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('bloqueado');
-    });
-    renderLink();
-
-    fireEvent.click(link());
-
-    expect(followed).toEqual([false]);
-    expect(screen.getByRole('alert').textContent).toBe(RUN_VIEW_REFUSED);
-  });
-
-  it('tira o aviso e segue quando a situação volta a ser guardada', () => {
-    const { store } = fakeStore(false, true);
-    renderLink({ store });
-    fireEvent.click(link());
-
-    fireEvent.click(link());
-
-    expect(followed).toEqual([false, true]);
     expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('no clique do meio, que abre outra aba, guarda a situação', () => {
-    const { store, saved } = fakeStore();
-    renderLink({ store });
-
-    middleClick(link());
-
-    expect(saved).toHaveLength(1);
   });
 });
 
 describe('ProcessDiagramLink: quadro gravado no servidor', () => {
   it('segura o clique, diz que está gravando e segue quando a gravação termina', async () => {
     const held = heldFlush();
-    renderLink({ store: fakeStore().store, flush: held.flush });
+    renderLink({ flush: held.flush });
 
     fireEvent.click(link());
 
@@ -228,7 +130,7 @@ describe('ProcessDiagramLink: quadro gravado no servidor', () => {
 
   it('ignora o clique repetido enquanto a gravação corre', async () => {
     const held = heldFlush();
-    renderLink({ store: fakeStore().store, flush: held.flush });
+    renderLink({ flush: held.flush });
     fireEvent.click(link());
 
     fireEvent.click(link());
@@ -244,7 +146,7 @@ describe('ProcessDiagramLink: quadro gravado no servidor', () => {
     'não segue e diz por quê quando a gravação termina em %s',
     async (_name, status) => {
       const held = heldFlush();
-      renderLink({ store: fakeStore().store, flush: held.flush });
+      renderLink({ flush: held.flush });
       fireEvent.click(link());
 
       await held.finish(status);
@@ -257,7 +159,7 @@ describe('ProcessDiagramLink: quadro gravado no servidor', () => {
 
   it('no clique seguinte, tira o aviso, espera de novo e segue quando a gravação dá certo', async () => {
     const held = heldFlush();
-    renderLink({ store: fakeStore().store, flush: held.flush });
+    renderLink({ flush: held.flush });
     fireEvent.click(link());
     await held.finish({ kind: 'failed', message: 'Sem conexão.', busy: false });
 
@@ -270,17 +172,6 @@ describe('ProcessDiagramLink: quadro gravado no servidor', () => {
     expect(followed).toEqual([false, false, true]);
   });
 
-  it('segue mesmo quando o navegador recusa guardar a situação, porque o diagrama lê o servidor', async () => {
-    const held = heldFlush();
-    renderLink({ store: fakeStore(false).store, flush: held.flush });
-    fireEvent.click(link());
-
-    await held.finish({ kind: 'saved' });
-
-    expect(followed).toEqual([false, true]);
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
   it.each([
     ['Ctrl', 'ctrlKey'],
     ['Command', 'metaKey'],
@@ -289,32 +180,24 @@ describe('ProcessDiagramLink: quadro gravado no servidor', () => {
     'com a tecla %s, deixa o navegador abrir em outro lugar e manda gravar sem esperar',
     (_name, key) => {
       const held = heldFlush();
-      const { store, saved } = fakeStore();
-      renderLink({ store, flush: held.flush });
-
+      renderLink({ flush: held.flush });
       fireEvent.click(link(), { [key]: true });
-
       expect(followed).toEqual([true]);
-      expect(saved).toHaveLength(1);
       expect(held.flush).toHaveBeenCalledTimes(1);
       expect(screen.getByRole('status').textContent).toBe('');
     },
   );
 
-  it('no clique do meio, guarda a situação e manda gravar', () => {
+  it('no clique do meio, manda gravar', () => {
     const held = heldFlush();
-    const { store, saved } = fakeStore();
-    renderLink({ store, flush: held.flush });
-
+    renderLink({ flush: held.flush });
     middleClick(link());
-
-    expect(saved).toHaveLength(1);
     expect(held.flush).toHaveBeenCalledTimes(1);
   });
 
   it('não abre o diagrama quando o link saiu da tela durante a espera', async () => {
     const held = heldFlush();
-    const view = renderLink({ store: fakeStore().store, flush: held.flush });
+    const view = renderLink({ flush: held.flush });
     fireEvent.click(link());
     view.unmount();
 
