@@ -1,0 +1,32 @@
+name: Bug
+description: Um comportamento errado que precisa de correção.
+labels: ['Bug']
+type: Bug
+assignees: ['mateusmacedo']
+projects: ['mateusmacedo/6']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Depois de abrir, aplique as labels de área (`area:<área>`) da parte afetada, a milestone da entrega em andamento e, no Project, `Priority` e `Estimate`.
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: O que acontece, o que era esperado, como reproduzir e onde (tela, rota ou serviço, ambiente).
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Escopo
+      description: O que a correção cobre e o que fica de fora.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Condições verificáveis da correção, inclusive o teste de regressão.
+    validations:
+      required: true

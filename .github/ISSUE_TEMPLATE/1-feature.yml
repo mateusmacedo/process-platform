@@ -1,0 +1,32 @@
+name: Entrega ou funcionalidade
+description: Uma entrega do roadmap ou uma capacidade nova da plataforma, com a tela de quem a opera.
+labels: ['Feature']
+type: Feature
+assignees: ['mateusmacedo']
+projects: ['mateusmacedo/6']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Depois de abrir, aplique as labels de área (`area:<área>`) pelo que a issue cobre, a milestone da entrega e, no Project, `Priority` e `Estimate`.
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: O problema ou a oportunidade, o que existe hoje e por que a mudança é necessária.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Escopo
+      description: O que entra, camada por camada (API de domínio, rota do BFF e tela do painel), e o que fica de fora.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Condições verificáveis para dar a issue por concluída, inclusive a tela pela qual o recurso é usado.
+    validations:
+      required: true

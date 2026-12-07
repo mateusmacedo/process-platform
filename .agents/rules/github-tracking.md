@@ -25,6 +25,32 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 2. **Trabalho novo**: abra a issue antes da branch.
 3. **Fim do trabalho**: relate na issue o que foi entregue e a validação que passou, quando o PR não disser, e remova a worktree e a branch local do trabalho (regra acima).
 
+## Labels, milestones e PRs
+
+Definição do mantenedor (07/12/2026): issues e PRs usam labels de tipo e de área, issue types, milestones por entrega, relações entre issues e o Project, para o trabalho ser filtrado por parte do sistema e por entrega.
+
+- **OBRIGATÓRIO**: issue e PR levam uma label de tipo e ao menos uma label de área (`area:<área>`, tabela abaixo). Na issue, a área vem do escopo; no PR, dos caminhos alterados.
+- **OBRIGATÓRIO**: a issue leva também o issue type do GitHub, pela label de tipo: `Feature` vira `Feature`, `Bug` vira `Bug`, e as demais (`Chore`, `Refactor`, `Tests`, `CI`, `Tooling`, `Docs`, `Improvement` e `Spike`) viram `Task`. Pelo `gh`, o tipo é definido com a mutation `updateIssueIssueType` do GraphQL.
+- **OBRIGATÓRIO**: a milestone da issue é a entrega do roadmap em que o trabalho nasceu, com título `NN Nome`. Trabalho transversal entra na milestone da entrega em andamento quando a issue é aberta. A milestone fecha quando a issue da entrega fecha.
+- **OBRIGATÓRIO**: as relações entre issues seguem o roadmap. A dependência entre entregas vira "bloqueada por" (mutation `addBlockedBy`), tirada do "Depende de" do plano da entrega e mantida em dia quando o plano muda. O trabalho que faz parte do escopo de uma entrega vira sub-issue dela (mutation `addSubIssue`). O trabalho transversal fica só com a milestone, sem issue mãe.
+- **OBRIGATÓRIO**: o PR leva a label de tipo e a milestone da issue que fecha, e entra no Project com o `Status` acompanhando o estado: `In Progress` aberto, `Done` mesclado.
+- **OBRIGATÓRIO**: a descrição da issue segue os formulários de `.github/ISSUE_TEMPLATE/` (entrega, bug ou trabalho transversal: contexto, escopo e critérios de aceite), e o corpo do PR segue o `.github/pull_request_template.md`, inclusive quando são criados pelo `gh`.
+- **PROIBIDO**: label de prioridade (`P0`, `P1`, `P2`) e label fora das listas da Configuração. A prioridade fica só no campo `Priority` do Project; label nova entra primeiro na tabela da Configuração.
+- **MOTIVO**: em 07/12/2026, as issues e os PRs não tinham área nem milestone, as issues não tinham issue type nem relações, os PRs ficavam fora do Project e a prioridade aparecia ora em label, ora no campo; não dava para ver o trabalho por parte do sistema nem por entrega.
+
+| Label de área         | Caminhos                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `area:board`          | `apps/backend/board` e as libs do quadro em `packages/`                                                                                      |
+| `area:access`         | `apps/backend/access`                                                                                                                        |
+| `area:backoffice-bff` | `apps/backend/backoffice-bff`                                                                                                                |
+| `area:backoffice`     | `apps/frontend/backoffice`                                                                                                                   |
+| `area:e2e`            | `apps/frontend/backoffice-e2e`                                                                                                               |
+| `area:mock`           | `apps/frontend/backoffice-mock`                                                                                                              |
+| `area:infra`          | `infra/`                                                                                                                                     |
+| `area:tooling`        | `tools/`, `.agents/`, `.claude/`, os `AGENTS.md`, os modelos de issue e de PR em `.github/` e os arquivos de build e de configuração da raiz |
+| `area:ci`             | `.github/workflows/`, `.github/actions/` e `renovate.json`                                                                                   |
+| `area:docs`           | `docs/` e os `README.md`                                                                                                                     |
+
 ## Configuração
 
 Lida pela skill de sincronização com o GitHub do plugin global:
@@ -42,3 +68,6 @@ Lida pela skill de sincronização com o GitHub do plugin global:
 | `github.estimate_field` | `Estimate`                                                                   |
 | `github.priority_field` | `Priority` (`P0`, `P1`, `P2`)                                                |
 | `github.type_labels`    | `Feature`, `Bug`, `Improvement`, `Refactor`, `Tests`, `CI`, `Tooling`, `Docs`, `Chore`, `Spike` |
+| `github.issue_types`    | `Feature` (label `Feature`), `Bug` (label `Bug`), `Task` (as demais labels de tipo) |
+| `github.area_labels`    | `area:board`, `area:access`, `area:backoffice-bff`, `area:backoffice`, `area:e2e`, `area:mock`, `area:infra`, `area:tooling`, `area:ci`, `area:docs` |
+| `github.milestones`     | Uma por entrega do roadmap, título `NN Nome` (ex.: `01 Quadro e cartões`), fechada quando a entrega termina |
