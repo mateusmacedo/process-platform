@@ -1,39 +1,31 @@
 # ADR 0020: Relação entre cards de quadros diferentes
 
-- **Status**: Aceito. A gravação foi substituída em parte pelo [ADR 0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md): no serviço `board`, as duas pontas são gravadas numa transação, a leitura traz a outra ponta como ela está agora e a relação não guarda cópias. O painel segue gravando como abaixo até passar a usar as rotas do `board`.
+- **Status**: Aceito. A gravação e a leitura foram substituídas pelo [ADR 0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md): o serviço `board` grava as duas pontas numa transação, e a leitura traz a outra ponta como ela está agora, sem cópias. Daqui segue valendo a relação vista nos dois cards, com o link para o outro card.
 - **Data**: 2026-11-28
 
 ## Contexto
 
-Os quadros do painel são independentes: cada um é um documento inteiro na API (`PUT /boards/{id}`, com revisão), ou uma chave no `localStorage`. As ligações que existiam (bloqueio, card pai, etapa entregue a um card filho) valem só dentro do mesmo quadro.
+Os quadros do painel eram independentes: cada um era um documento inteiro na API (`PUT /boards/{id}`, com revisão), ou uma chave no `localStorage`. As ligações que existiam (bloqueio, card pai, etapa entregue a um card filho) valem só dentro do mesmo quadro.
 
 O trabalho real cruza quadros. A compra de um notebook existe por causa de uma admissão; uma reclamação de entrega motiva a renegociação do frete e a contratação de um conferente. Sem uma ligação, quem abre um card não chega ao outro e não sabe que ele existe.
 
-A API grava um documento por chamada. Não há gravação de dois quadros numa operação só, e cada quadro pode estar aberto por outra pessoa.
+A API gravava um documento por chamada, sem gravação de dois quadros numa operação só, e cada quadro podia estar aberto por outra pessoa.
 
 ## Decisão
 
-Esta decisão vale para o painel enquanto ele grava o documento inteiro do quadro; no serviço `board`, a gravação e a leitura seguem o ADR 0038.
+**A relação aparece nos dois cards.** A seção "Relações com outros quadros" do card mostra cada relação com o código, o título e o quadro do outro card, e o link para ele (`/quadro?quadro=<id>&card=<código>`); o card da coluna tem um selo com a contagem.
 
-**A relação fica gravada nos dois cards.** `BoardCard.relations` é uma lista opcional de `{ boardId, boardName, cardId, key, title }`. O código, o título e o nome do quadro são cópias do momento da relação, para o card mostrar a outra ponta sem ler o outro quadro.
+**A gravação e a leitura são as do [ADR 0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md).** A tela manda um comando ao serviço `board`, que grava as duas pontas numa transação; a recusa aparece no aviso do quadro. A lista das relações vem do serviço, com a outra ponta como ela está agora.
 
-**A ponta do outro quadro é gravada primeiro.** A tela lê o quadro de destino, aplica a relação e grava com a revisão lida. Só se der certo grava a ponta do quadro aberto. A falha na outra ponta não muda nada no quadro aberto, e a tela mostra o motivo.
+**A porta é `RelatedBoards`** (`quadro/store/related-boards.ts`): ela lê os cards do outro quadro, de todas as colunas e páginas, para a pessoa escolher com qual card relacionar.
 
-**A gravação no outro quadro pode ser repetida.** Acrescentar uma relação que já existe, ou tirar uma que já saiu, não muda nada. Por isso a revisão recusada (412) leva a ler de novo e reaplicar, até três vezes.
+Alternativas que ficaram de fora:
 
-**O desfazer recomeça depois de uma relação.** Desfazer só a ponta do quadro aberto deixaria a outra sozinha.
-
-**A porta é `RelatedBoards`** (`quadro/store/related-boards.ts`), com um adaptador para a API e outro para o navegador, como os demais dados do painel.
-
-Alternativa que ficou de fora:
-
-- **Gravar só no card de origem e montar o "citado em" lendo os outros quadros**: uma gravação por relação e nenhuma ponta sozinha, mas a outra ponta só aparece depois de ler todos os quadros. Era a recomendação técnica; a escolha do usuário foi ver a relação nos dois cards sem leitura extra.
+- **Gravar só no card de origem e montar o "citado em" lendo os outros quadros**: uma gravação por relação e nenhuma ponta sozinha, mas a outra ponta só aparece depois de ler todos os quadros. A escolha do usuário foi ver a relação nos dois cards sem leitura extra.
+- **A tela gravar as duas pontas, uma depois da outra**: foi o caminho enquanto o painel gravava o quadro como documento inteiro, e deixava a relação de um lado só quando a segunda gravação falhava; saiu com o serviço `board`, que grava as duas numa transação.
 
 ## Consequências
 
-- **Ganhos**: cada card mostra as relações dele na hora, com link para o card do outro quadro (`/quadro?quadro=<id>&card=<código>`) e um selo com a contagem. O histórico dos dois cards registra a relação.
-- **Custos e riscos**:
-  - Se a ponta do quadro aberto falhar depois de a outra ser gravada (conflito de revisão no quadro aberto), a relação fica de um lado só. Quem vê a ponta sozinha a desfaz pelo card em que ela aparece, e desfazer uma ponta que não existe é aceito.
-  - Excluir ou arquivar um card, ou excluir um quadro, não tira as relações que apontam para ele: o link leva a um card que não existe mais.
-  - O código e o título guardados ficam velhos quando o card relacionado muda; refazer a relação atualiza a cópia.
-- **Gatilho de revisão**: um backend que grave os dois quadros numa transação, que disparou com o serviço `board` (ADR 0038), ou a necessidade de tipos de relação (bloqueio entre quadros, por exemplo).
+- **Ganhos**: cada card mostra as relações dele, com link para o card do outro quadro e um selo com a contagem; a relação existe nas duas pontas ou em nenhuma, e o histórico dos dois cards a registra ([ADR 0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md)).
+- **Custos e riscos**: escolher o card do outro quadro lê os cards dele, página por página; os custos da gravação e da leitura no serviço estão no ADR 0038.
+- **Gatilho de revisão**: a necessidade de tipos de relação (bloqueio entre quadros, por exemplo), já listada no ADR 0038.

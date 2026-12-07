@@ -1,6 +1,6 @@
 # Guia: API do backoffice e o mock
 
-O painel [`apps/frontend/backoffice`](../../apps/frontend/backoffice/README.md) guarda quadros e definições de processo no navegador ou, com `NEXT_PUBLIC_PANEL_API=on`, numa API HTTP, que ele alcança pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). O backend real fica para outra fase; até lá, quem responde é um servidor de mock em container, e o contrato OpenAPI é a referência dos dois lados ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
+O painel [`apps/frontend/backoffice`](../../apps/frontend/backoffice/README.md) fala com a API dele pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)), ligada por `NEXT_PUBLIC_PANEL_API=on`. O quadro vive no serviço `board` e só existe com a API ([ADR 0028](../adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)). As definições de processo ficam no navegador ou, com a API, num servidor de mock em container, enquanto o backend delas não existe; o contrato OpenAPI do mock é a referência dos dois lados ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).
 
 | O quê                                | Onde                                                                                                                                                |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,7 +37,7 @@ NEXT_PUBLIC_PANEL_API=on
 BFF_URL=http://127.0.0.1:4020
 ```
 
-- O valor é `on`. Vazio, o painel guarda tudo no navegador; outro valor falha o build, como acontece com um `NEXT_PUBLIC_STAGE` inválido. A flag não leva endereço.
+- O valor é `on`. Vazio, as definições de processo ficam no navegador e o quadro não abre: `/quadro`, a lista de execuções, as tarefas e a leitura de quadros do editor dizem "Os quadros precisam da API do painel, que está desligada neste ambiente.". Outro valor falha o build, como acontece com um `NEXT_PUBLIC_STAGE` inválido. A flag não leva endereço.
 - A flag entra no bundle no build: depois de mudar, reinicie o `pnpm nx dev backoffice` ou refaça o build. O cache do Nx separa o build com a flag do build sem ela.
 - Ela é pública, como toda `NEXT_PUBLIC_*`: nunca leva segredo.
 - `BFF_URL` é variável do servidor. No ambiente local, o rewrite `/panel-api/:path*` do `next.config.js` leva a chamada ao BFF.
@@ -48,29 +48,30 @@ BFF_URL=http://127.0.0.1:4020
 ### Limites conhecidos
 
 - O `serverless.yml` do BFF declara no API Gateway só `/auth/*` e as rotas do `board` (`/panel-api/v1/workspaces/{proxy+}`): `/access/*` e as definições de processo só funcionam no modo HTTP local, pelo rewrite do Next, e nada roteia o API Gateway do BFF para a origem do painel.
-- O BFF não repassa mais `/panel-api/boards` (`404`): até o cliente do painel usar as rotas do `board`, o quadro com `NEXT_PUBLIC_PANEL_API=on` não carrega pelo BFF. O e2e não sente a mudança, porque simula o BFF no navegador.
+- O BFF não repassa mais `/panel-api/boards` (`404`): o painel usa as rotas do `board`. O e2e do quadro ainda semeia e lê `/boards` no mock, porque simula o BFF no navegador, até passar a simular as rotas do `board`.
 - No stage `local` do Floci, `panelApiBaseUrl` fica vazio, porque a Lambda não alcança o mock, que escuta em `127.0.0.1:4010` do host.
 - O mock ignora o `Bearer`: validar o token fica para a API real.
 
 ## Com e sem a API
 
-|                                  | Sem `NEXT_PUBLIC_PANEL_API`                                                                           | Com `NEXT_PUBLIC_PANEL_API=on`                                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Quadros e definições de processo | `localStorage` do navegador                                                                           | API, um documento inteiro por quadro e por processo                                          |
-| Gravação do quadro               | Na hora, a cada mudança                                                                               | A mudança vale na tela na hora e é enviada 400 ms depois da última                           |
-| Gravação do processo             | Em "Salvar rascunho", em "Publicar versão" e a cada ação do catálogo, como criar, renomear e arquivar | Nos mesmos momentos                                                                          |
-| Mudança feita em outro lugar     | Só alcança as abas do mesmo navegador                                                                 | A tela relê ao voltar para a aba; a gravação sobre revisão antiga recebe 412 e vira conflito |
-| Falha ao ler ou gravar           | Armazenamento bloqueado ou cheio                                                                      | Sem rede, tempo esgotado (10 s), recusa ou erro do servidor                                  |
+|                              | Sem `NEXT_PUBLIC_PANEL_API`                                                                           | Com `NEXT_PUBLIC_PANEL_API=on`                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Quadros                      | Não abrem: a tela diz que precisa da API                                                              | Serviço `board`, no workspace ativo, por comandos                                                                                     |
+| Definições de processo       | `localStorage` do navegador                                                                           | API, um documento inteiro por processo                                                                                                |
+| Gravação do quadro           | Não há                                                                                                | Cada ação vira um comando, enviado na ordem em que foi feita; o efeito previsto vale na tela na hora                                  |
+| Gravação do processo         | Em "Salvar rascunho", em "Publicar versão" e a cada ação do catálogo, como criar, renomear e arquivar | Nos mesmos momentos                                                                                                                   |
+| Mudança feita em outro lugar | No editor, só alcança as abas do mesmo navegador                                                      | A tela relê ao voltar para a aba; no quadro, o comando sobre revisão antiga recebe 412 e a tela relê o card; no editor, vira conflito |
+| Falha ao ler ou gravar       | Armazenamento bloqueado ou cheio                                                                      | Sem rede, tempo esgotado, recusa ou erro do servidor                                                                                  |
 
-Nos dois modos ficam só no navegador: qual quadro e qual processo estão abertos, o tema, as preferências de tela e a situação que o quadro guarda para o diagrama da execução.
+Ficam só no navegador: qual processo está aberto, o tema, as preferências de tela e a situação que o quadro guarda para o diagrama da execução. O quadro e o card abertos ficam no endereço.
 
 O painel não chama `fetch` espalhado pelo código. As telas pedem a API por `usePanelApi()` (`src/shared/api/panel-api-context.tsx`), que devolve `null` com a flag desligada, e todo erro volta como valor, com o tipo da falha e a mensagem pronta para a tela. O 401 do BFF (sessão vencida) sai com a mensagem "Sua sessão expirou. Entre de novo para continuar.".
 
-A concorrência é otimista. O painel guarda a revisão do documento que leu e a manda no `If-Match` ao gravar; se alguém gravou antes, a API responde 412 e a tela entra em conflito, em vez de sobrescrever em silêncio.
+A concorrência é otimista. No editor, o painel guarda a revisão do documento que leu e a manda no `If-Match` ao gravar; se alguém gravou antes, a API responde 412 e a tela entra em conflito, em vez de sobrescrever em silêncio. No quadro, as edições levam a revisão do card ou da coluna, e o 412 faz a tela reler o card e pedir para refazer a mudança.
 
-A relação entre cards de quadros diferentes é a única mudança que grava dois documentos: o quadro do outro card (lido, alterado e gravado na hora, com nova leitura em caso de 412) e depois o quadro aberto, pelo envio normal. Não há gravação dos dois numa chamada só ([ADR 0020](../adr/0020-relacao-entre-cards-de-quadros-diferentes.md)).
+A relação entre cards de quadros diferentes é um comando só: o serviço `board` grava as duas pontas numa transação, e a tela não grava o outro quadro ([ADR 0038](../adr/0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md)).
 
-O que cada tela mostra com a API (carregando, erro de leitura com nova tentativa, falha de gravação e conflito, com os botões de cada aviso) e o aviso de saída do quadro estão no [`README.md` do painel](../../apps/frontend/backoffice/README.md#estados-de-tela-com-a-api).
+O que cada tela mostra com a API (carregando, erro de leitura com nova tentativa, falha de gravação e, no editor, conflito, com os botões de cada aviso) e o aviso de saída do quadro estão no [`README.md` do painel](../../apps/frontend/backoffice/README.md#estados-de-tela-com-a-api).
 
 ### Releitura ao voltar para a aba
 
@@ -82,7 +83,7 @@ A API não avisa o que foi gravado em outro lugar. Com a API ligada, a tela rel�
 | Editor                                    | O catálogo de processos              | Enquanto o desenho tem alteração não salva                                             |
 | Lista de execuções e diagrama da execução | Os quadros, e o processo no diagrama | Enquanto uma leitura ainda está em andamento                                           |
 
-O que mudou em outro lugar e não foi relido aparece como conflito na gravação seguinte. Sem a API não há releitura: a mudança de outra aba chega pelo próprio navegador.
+O que mudou em outro lugar e não foi relido aparece na gravação seguinte: no quadro, como o card relido depois do 412; no editor, como conflito. Sem a API, o editor não relê: a mudança de outra aba chega pelo próprio navegador.
 
 ### "Ver diagrama" com a API
 

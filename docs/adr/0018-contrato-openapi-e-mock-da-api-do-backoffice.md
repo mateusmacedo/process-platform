@@ -1,6 +1,6 @@
 # ADR 0018: Contrato OpenAPI por documento inteiro e mock Mockoon da API do backoffice
 
-- **Status**: Aceito. O acesso do painel à API foi substituído em parte pelo [ADR 0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md): o painel passou a chamá-la pelo BFF, e não direto. O contrato, o mock e a concorrência por revisão seguem valendo.
+- **Status**: Aceito. O acesso do painel à API foi substituído em parte pelo [ADR 0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md): o painel passou a chamá-la pelo BFF, e não direto. A parte do quadro foi substituída pelos ADRs [0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md), [0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md) e [0037](./0037-modelo-de-dominio-do-board.md): o painel não grava mais o quadro como documento inteiro nem no `localStorage`; lê e grava por comandos no serviço `board`, e a flag `NEXT_PUBLIC_PANEL_API` não escolhe mais onde o quadro fica. O `BoardDocument` e as rotas `/boards` ainda estão no contrato e no mock só para o e2e do quadro, até ele simular as rotas do `board`. O contrato por documento, o mock e a concorrência por revisão seguem valendo para as definições de processo.
 - **Data**: 2026-11-26
 
 ## Contexto
