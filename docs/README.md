@@ -18,6 +18,7 @@ Ponto de partida da documentação do monorepo. Tudo aqui é em PT-BR; o código
 | Entender a esteira, os limites de recurso e como ajustá-los | [Guia: desempenho e recursos](./guides/desempenho-e-recursos.md)      |
 | Saber em que ordem a infraestrutura é criada e promovida    | [Guia: ordem de implantação](./guides/ordem-de-implantacao.md)        |
 | Versionar e publicar (release)                              | [Guia: release](./guides/release.md)                                  |
+| Registrar issue e PR e entender os checks do GitHub         | [Guia: issues, PRs e Project no GitHub](./guides/github.md)           |
 | Rodar o Terraform local (plataforma e serviços no Floci)    | [`infra/terraform`](../infra/terraform/README.md)                     |
 | Construir e publicar as imagens de container                | [Guia: imagens de container](./guides/imagens-de-container.md)        |
 | Documentar uma operação de rotina ou de incidente           | [Modelo de runbook](./runbooks/TEMPLATE.md)                           |
@@ -29,7 +30,7 @@ docs/
 ├── README.md              este índice
 ├── adr/                   decisões de arquitetura (0001, 0002, ...)
 ├── architecture/          visão C4 (contexto e containers) e roadmap
-├── guides/                como fazer: página, API do backoffice e mock, serviço serverless, tarefas do Nx, desempenho, ordem de implantação, release, imagens de container
+├── guides/                como fazer: página, API do backoffice e mock, serviço serverless, tarefas do Nx, desempenho, ordem de implantação, release, imagens de container, GitHub
 ├── onboarding/            setup local e ambiente AWS local
 └── runbooks/              procedimentos operacionais (modelo em TEMPLATE.md)
 ```

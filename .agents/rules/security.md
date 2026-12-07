@@ -38,3 +38,12 @@ Revisão de segurança: agente `security`. As regras OBRIGATÓRIAS de segredo, `
 - Permissões do `GITHUB_TOKEN` no mínimo (`contents: read` por padrão; `write` só no job que precisa, como nos workflows existentes). O pinning por SHA está no `AGENTS.md` da raiz.
 - Dependência nova passa pelo Renovate, além do catálogo do pnpm.
 - Imagem de container: base mínima fixada por `tag@digest`, processo não-root com UID numérico, sem segredo em camada nem em `ARG`.
+
+## Ferramentas do GitHub
+
+Ligadas no repositório; o canal de reporte está no [`SECURITY.md`](../../SECURITY.md).
+
+- **Secret scanning com push protection**: o push que traz segredo é recusado. Tire o segredo do commit e troque a credencial; não use o bypass do push protection.
+- **Alertas do Dependabot**: só os alertas. A atualização vem do Renovate, como as demais dependências; não ligue as atualizações de segurança do Dependabot.
+- **CodeQL (default setup)**: Java, Go, JavaScript e TypeScript e os workflows. Alerta do CodeQL é corrigido na causa, como o do Sonar; não marque falso positivo para esconder um achado.
+- **Reporte privado de vulnerabilidade**: vulnerabilidade não vira issue pública; o aviso privado é o canal.
