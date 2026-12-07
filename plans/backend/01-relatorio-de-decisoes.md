@@ -1674,6 +1674,89 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 - **Escolhida**: 1 (recomendada).
 - **Por quê**: achado do 01.28 ("ainda grava no navegador a situação que nenhuma página lê"); `rg` da chave e do `load` no repositório; ADR 0028 (o quadro não guarda nada no `localStorage`); o e2e do "Ver diagrama" passou com a espera mantida.
 
+### 01.30: Workspace da conferência
+
+- **Opções**: 1) criar o workspace pela tela, em Administração > Espaços de trabalho, com a pessoa A, que administra a plataforma: ganha a conferência da tela de espaços no mesmo caminho de quem usa o painel; perde nada. 2) criar pelo `access`, com `POST /access/workspaces` pelo BFF, como o `smoke-local.sh`: perde porque o painel tem a tela e a rule `frontend-delivery` pede a conferência pela tela.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o briefing pede a tela quando ela existe; `workspaces-screen.tsx` cria o espaço pelo mesmo `POST /access/workspaces`; a limpeza continua a do smoke (partição `WORKSPACE#<ws>` do `access`).
+
+### 01.30: Membros do workspace e a pessoa sem `boards:read`
+
+- **Opções**: 1) pela tela do espaço (abas Membros e Papéis), a pessoa A entra como membro com o papel Administrador e a pessoa B com um papel novo, "Sem quadros", só com "Ver processos"; B entra uma vez antes, sem workspace, para existir no `access`: ganha o caso de quem participa do espaço sem `boards:read` (o menu sem o "Quadro" e `/sem-acesso` com "Esta área não está liberada para você"), o caso de quem não participa de nenhum (visto na primeira entrada de B), os responsáveis do quadro e os nomes no histórico; perde nada. 2) B fora de qualquer workspace e A só administradora da plataforma: perde porque B veria o texto de quem não tem acesso nenhum, e não o de quem não tem a permissão do quadro, e o quadro ficaria sem responsáveis possíveis (os nomes vêm dos membros).
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: o caso do passo é "entrar sem `boards:read`" e o briefing pede "Esta área não está liberada para você"; `board-readings.ts` dá nome às pessoas pelos membros do espaço; a busca de pessoas do `access` só acha quem já entrou uma vez.
+
+### 01.30: Mock no ar durante a conferência
+
+- **Opções**: 1) subir o `backoffice-mock` (`pnpm nx run backoffice-mock:up`) antes do BFF e desligá-lo antes da validação: ganha as definições de processo, que o painel lê do mock pelo BFF (`PANEL_API_BASE_URL` do `local-env.sh`), e com elas os casos do processo no card (etapa concluída e card filho só depois da resposta, "Etapas pendentes" com o responsável, histórico sem os registros do processo); perde nada. 2) conferir sem o mock: perde porque o catálogo de processos não abre e esses casos ficam sem ver.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `apps/backend/backoffice-bff/README.md` (tradução para a API do painel); o briefing lista os casos do processo para ver aqui; o mock não é emulador de AWS (ADR 0018).
+
+### 01.30: Como ver a recusa do limite rígido pelo serviço
+
+- **Opções**: 1) duas abas com a mesma sessão: a primeira sobe o limite de Fazendo para 2 (vê 1 de 2), a segunda enche a coluna (2 de 2) e a primeira, que não sabe, arrasta outro card para lá: ganha o `409 column_wip_limit` do `board` na tela, porque com a ocupação conhecida a tela antecipa a recusa sem pedido; perde nada. 2) só o arraste para a coluna que a tela já sabe cheia: perde porque não chega pedido ao serviço.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "01.26: Conferência do limite e da trava na tela" (a tela antecipa o que já sabe e o `409` fica para quando outra pessoa encheu a coluna); a lista de requisições do navegador mostrou o arraste antecipado sem `POST .../moves` e o da aba velha com o `409`.
+
+### 01.30: Defeito, cards velhos depois da recusa do limite
+
+- **Sintoma**: depois do `409 column_wip_limit`, a tela relia a ocupação (Fazendo "2 de 2", A fazer "1"), mas não os cards: A fazer mostrava 2 cards com o selo 1, e Fazendo, 1 card com "Coluna cheia: 2 de 2".
+- **Causa**: `wipRefusal` (`store/intent-refusal.ts`) só chamava `readLayout`, que relê as colunas e mantém os cards lidos; `withLanePage` só soma cards novos, e não tira o que saiu.
+- **Opções**: 1) a recusa relê também a primeira página das duas colunas do movimento (a de destino e a de origem), com `rereadColumns` em `store/board-reads.ts` e `withRereadLane` em `store/service-cards.ts`, que troca os cards da coluna pelos lidos: ganha a tela igual ao serviço nas colunas que o aviso cita, com 2 leituras a mais só nessa recusa; perde as páginas seguintes já carregadas dessas colunas, que voltam a "Carregar mais". 2) reler o quadro inteiro (`readBoard`): perde porque lê todas as colunas e descarta as páginas carregadas de todas. 3) manter só a ocupação: perde porque a tela fica contradizendo o próprio aviso.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "01.26: Conferência do limite e da trava na tela" (o `409` é o caso de outra pessoa ter enchido a coluna, e a ocupação já era relida); rule `performance` (ler só o que usa).
+- **Teste**: `board-workspace-api.spec.tsx` (a recusa mostra "De outra pessoa" em Em andamento), `store/intent-refusal.spec.ts` (relê `['doing', 'todo']`) e `store/board-reads.spec.ts` (`rereadColumns` troca os cards); os três falharam antes da correção.
+
+### 01.30: Defeito, nome interno do campo no histórico
+
+- **Sintoma**: o histórico do card dizia "Campo alterado: nota_fiscal." e "Campo alterado: valor.", com o nome do campo nos valores, e não o rótulo do tipo.
+- **Causa**: o fato `card.fields-changed.v1` do `board` guarda só os nomes (`CardFact.CardFieldsChanged`), e `fieldsText` (`model/fact-text.ts`) os mostrava como vieram.
+- **Opções**: 1) a tela traduz o nome pelo rótulo do campo no tipo do card (`FactNames.field`, montado em `store/board-readings.ts`); sem o card na tela, como o arquivado, procura em qualquer tipo do quadro; sem rótulo, fica o nome: ganha o texto certo sem mudar o contrato, como a tela já faz com coluna e tipo; perde o rótulo de campo que saiu do tipo, que mostra o nome. 2) o `board` gravar o rótulo no fato: perde porque muda o contrato do fato e o histórico já gravado.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `FactNames` já resolve coluna, tipo e pessoa pelo que a tela conhece ("Os nomes que o fato guarda só pelo id"); o briefing manda não decidir mudança de contrato.
+- **Teste**: `model/fact-text.spec.ts` (linha com `nota_fiscal` e o rótulo) e `kanban-card-details-api.spec.tsx` ("Campos alterados: Nota fiscal, Urgente."); os dois falharam antes.
+
+### 01.30: Defeito, recusa do limite na criação
+
+- **Sintoma**: criar card filho na coluna cheia mostrava "A coluna de destino está no limite de cartões. Seu cartão continua onde estava.", que fala de um card que não existe.
+- **Causa**: o texto do `column_wip_limit` em `shared/api/board-errors.ts` foi escrito para o movimento, e é o que vale para toda intenção que não é movimento (`refusalOf`).
+- **Opções**: 1) texto neutro no `code`, "A coluna de destino está no limite de cartões: nada mudou no quadro.", que serve ao movimento sem os nomes e à criação; o movimento com os nomes continua com "<coluna> está com N de M cartões. Seu cartão continua em <coluna>.": ganha a frase certa nos dois casos com uma linha; perde nada. 2) um texto próprio por intenção de criação (card, filho, cópia, item convertido): perde porque soma ramos para dizer a mesma coisa.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: `wipLimitMessage` já cobre o movimento com nomes; o teste "só diz a ocupação quando é o movimento" fixa que a criação usa o texto do `code`.
+- **Teste**: `store/intent-refusal.spec.ts` ("na criação, diz que o quadro não mudou..."), que falhou antes.
+
+### 01.30: Defeito, "Histórico" duas vezes no card arquivado
+
+- **Sintoma**: "Ver" do card arquivado mostrava o título "Histórico" duas vezes (um `h4` e um `h3`).
+- **Causa**: `dialogs/archived-card-content.tsx` envolvia o `ActivityList`, que já traz a seção e o título, em outra seção com título.
+- **Correção**: o arquivado usa o `ActivityList` direto, com a seção e o título dele (a região continua "Histórico").
+- **Teste**: `kanban-archive-api.spec.tsx` ("mostra o histórico do card arquivado com um título só"), que falhou antes.
+
+### 01.30: Defeito, indicador de carregamento dentro de parágrafo
+
+- **Sintoma**: ao gravar os campos do tipo, o console do navegador acusava "In HTML, <div> cannot be a descendant of <p>. This will cause a hydration error."
+- **Causa**: em `dialogs/card-type-fields-editor.tsx`, o aviso "Salvando os campos…" era um `<p>` com o `CSpinner`, que é um `<div>`.
+- **Correção**: o aviso vira `<div role="status">`, como o de `lane-page-state.tsx`.
+- **Teste**: `dialogs/card-type-fields-refusal.spec.tsx` ("avisa a gravação sem pôr o indicador de carregamento dentro de um parágrafo", sem erro no console), que falhou antes.
+
+### 01.30: Limpeza dos dados da conferência
+
+- **Opções**: 1) apagar como o smoke do `board` (o mais completo dos smokes): os dois usuários no Cognito, os itens do `board` com `pk` `WS#<ws>#` (150), as versões do bucket com o prefixo `<ws>/` (nenhuma, sem anexo), a partição `WORKSPACE#<ws>` do `access` (meta, 2 papéis e 2 membros) e, das duas pessoas, o `PERSON#<id>`/`PROFILE` e o `IDENTITY#...`/`LINK`: ganha o Floci como estava antes da conferência; perde nada. 2) como o smoke do BFF, sem a pessoa no `access`: perde porque deixaria dois perfis `tela-0130` na busca de pessoas da tela de membros.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: decisão "01.24: Limpeza dos dados do smoke" (a pessoa sai também do `access`); o `access` não tem rota de exclusão de workspace nem de pessoa. Conferido depois: só os 4 usuários de antes no Cognito, nenhum item do `board`, nenhuma versão no bucket e nenhum item do `access` com o workspace ou as pessoas. O smoke do BFF da validação deixou mais um perfil `bff-smoke` no `access` (8 `PERSON` e 8 `IDENTITY`), o achado já registrado no 01.25.
+
+### 01.30: Provisão e implantações na validação de fechamento
+
+- **Opções**: 1) implantar de novo só o `backoffice-bff`, que mudou depois da implantação do 01.24 (`7ed0c32`, o `personId` na sessão), antes da conferência e do smoke dele, e pular `infra-local:local:provision` e os deploys do `access` e do `board`, sem mudança desde o 01.24 (`git log c5c3f25..HEAD` vazio para `apps/backend/board`, `apps/backend/access` e `infra/`) e sem mudança nesta etapa: ganha o Floci com o código atual de cada serviço sem reaplicar o que não mudou; perde nada. 2) rodar a lista inteira: perde porque reaplica a plataforma e implanta duas funções iguais às que estão no ar.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: briefing ("só se algo deles mudou nesta etapa"); as correções desta etapa são só do painel. Os smokes do `board` (47 conferências) e do BFF (50, no modo HTTP e na Lambda) passaram contra as funções no ar.
+
+### 01.30: Tamanho dos specs que cresceram
+
+- **Opções**: 1) pôr cada teste novo no spec de quem ele testa, mesmo nos que já passavam de 300 linhas (`fact-text.spec.ts` foi de 313 para 320 e `board-workspace-api.spec.tsx`, de 481 para 482, com uma asserção a mais no teste que já existia): ganha o teste ao lado do caso vizinho; perde nada que não existisse. 2) dividir esses specs agora: perde porque é divisão por tamanho, fora do passo.
+- **Escolhida**: 1 (recomendada).
+- **Por quê**: rule `file-size-limits` ("não quebre módulo de forma mecânica sem alinhar"); rule `testing-conventions` (teste ao lado do código).
+
 ## Resumo do que foi feito
 
 Preenchido ao fim da entrega.
