@@ -1759,4 +1759,94 @@ Cada entrada traz o passo, a questão, as opções com o que cada uma ganha e pe
 
 ## Resumo do que foi feito
 
-Preenchido ao fim da entrega.
+Escrito em 07/12/2026, ao fim da entrega. A entrega 01 está pronta na branch `feat/GH-4-board-and-cards` (issue #4): 30 passos concluídos (o 01.5 a 01.7 saíram do plano com a P03 = A), 94 commits sobre a `main`, sem push e sem PR. As 288 entradas acima trazem cada escolha com as opções; este resumo junta o que pesa mais.
+
+### O que a entrega deixou pronto
+
+- **Serviço `board`** (Java com Quarkus): o modelo explícito do ADR 0037, com agregados sem setters, comandos por intenção e fatos com autor e instante, depois de refazer o 01.10 a 01.12 quando o serviço tinha virado CRUD. O contrato tem 49 caminhos e 72 operações: quadros, colunas, cartões com página de 20, movimento por posição fracionária, tipos e campos, etiquetas, prazo, checklist, comentários, anexos, hierarquia, bloqueios, arquivo, cópia, relações, responsável, histórico e campos de transição. Toda escrita leva `Idempotency-Key`, e as edições levam `If-Match`.
+- **`board-consumer`**: aplicação separada que lê o stream da tabela e move o pai para a coluna de conclusão quando o último filho chega lá (`parentFollowsChildren`), como `system`, de forma idempotente.
+- **Infra**: a tabela do `board` com stream e TTL e o bucket dos anexos, os dois pelo Terraform no L2, com os parâmetros SSM canônicos; os módulos `dynamodb-table` e `s3-bucket`; os esquemas `card.created.v1` e `card.moved.v1` em `packages/contracts`.
+- **`access`**: rota nova `GET /workspaces/{id}/members/{personId}`, que o `board` consulta para o responsável.
+- **BFF**: repasse das 72 operações por lista explícita, conferida contra o OpenAPI do `board` por teste, e `user.personId` na sessão.
+- **Painel**: o quadro só existe no serviço `board`. Ficaram uma porta por comandos, uma fila de intenções com chave de idempotência, releitura no `412`, o menu e a barreira por `boards:read` e o editor de campos do tipo. O modo do navegador saiu inteiro: 46 arquivos no 01.28 e mais 25 no 01.29 foram para a lixeira.
+- **Mock e e2e**: `/boards` saiu do mock. O e2e simula o `board` no navegador, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço.
+- **Floci**: `access`, `board`, `board-consumer` e `backoffice-bff` implantados e conferidos pelos smokes e pela tela.
+
+### Validação de fechamento (07/12/2026)
+
+- `pnpm nx affected -t lint`, `-t test`, `-t typecheck` e `-t build`: passaram. O painel rodou 401 arquivos e 3.749 testes; um teste estourou 5 s com o Gradle rodando junto e passou sozinho em 1,07 s, com a carga medida.
+- Cobertura: `board-core` com 638 testes (99,82% das linhas e 97,98% dos ramos), `board` com 256 (99,31% e 95,62%), `access-core` com 84 (100% e 100%), `access` com 84 (100% e 91,07%) e o BFF entre 92,6% e 100% por pacote.
+- `pnpm nx flociTest board`: 18 testes; `spotlessCheck`, `format:check`, `sync:check` e `check-instructions`: passaram.
+- Smokes no Floci: `board` com 47 conferências e `backoffice-bff` com 50.
+- E2E no Chromium: 134 testes em 4,1 min.
+- Na tela (01.30): os casos do passo e os que o 01.28 e o 01.29 deixaram para ver ali foram conferidos com duas pessoas descartáveis, e os dados foram apagados depois.
+
+### As escolhas que mais pesam, e por quê
+
+- **Comando por intenção, e não `PATCH` de campos** (decidido pelo mantenedor no 01.12b): cada mudança de política gera um fato com nome, e o `PATCH` ficou só para texto.
+- **Uma transação, um agregado, com exceção em lista fechada** (decidido pelo mantenedor; ADR 0037): criar, mover, arquivar, restaurar, copiar, trocar tipo, relacionar e excluir quadro gravam mais de um item numa transação, porque a regra só é exata assim no DynamoDB. Todo o resto respeita a regra.
+- **Concorrência pela revisão do agregado** (01.13 e 01.14): `If-Match` e `412` na edição, até 3 tentativas só quando a revisão estava velha, e colunas gravadas inteiras com condição. Medido no Floci: dois pedidos juntos se resolvem; com quatro, um recebe `409`. A pausa com jitter ficou de fora, porque não melhorou a medida.
+- **Nenhuma recusa lê índice** (01.3 e 01.18): o índice do DynamoDB atrasa, então limite de coluna, barreiras e contagem de filhos leem itens pela chave, com leitura forte. A contagem dos filhos por coluna fica no item do pai.
+- **Posição fracionária portada** (01.8): nenhuma biblioteca madura da JVM serve, e a referência é CC0.
+- **Campos por tipo como recorte de JSON Schema 2020-12** (P13; ADR 0035): o mesmo esquema serve ao backend e a um formulário futuro, com o validador `networknt` atrás de uma porta.
+- **Anexo em JSON com base64, teto de 512.000 bytes, objeto antes do item** (P22, 01.17): o hash do corpo confere a repetição, e o item nunca aponta para um objeto que não existe. O preço é o objeto órfão se a gravação cair entre as duas escritas.
+- **Barreira síncrona, reação assíncrona** (decidido pelo mantenedor; 01.18 e 01.18b): a barreira (`409 card_blocked`) é exata pela revisão; a reação vira um comando do consumidor, com o `eventId` como chave de idempotência.
+- **Histórico como projeção síncrona e fatos internos na outbox** (decidido pelo mantenedor; ADR 0032): só os dois eventos com consumidor conhecido viraram contrato de integração, o que evita congelar cerca de 46 esquemas internos.
+- **O `board` consulta o `access` a cada comando** (P03 = A; ADR 0033): sem infraestrutura nova nesta entrega. O prazo passou de 2 s para 5 s depois de medir a partida a frio do `access` no Floci.
+- **BFF com lista explícita e uma rota `{proxy+}` no API Gateway** (01.25): o BFF não vira proxy aberto, e a lista não é duplicada na borda.
+- **Retirada do modo do navegador só no 01.28** (01.26): antecipar obrigaria migrar 59 specs de tela no meio do trabalho da API.
+- **E2E com o `board` simulado e conferido contra o OpenAPI** (P05; ADR 0028): o CI continua sem Floci, e o teste falha se a simulação sair do contrato.
+
+### Correções que o orquestrador fez no trabalho dos agentes
+
+- **Permissão da barreira** (`5e3b993`, 01.18b): a role da API do `board` não tinha `dynamodb:ConditionCheckItem`, que a barreira dos bloqueadores usa. O Floci não confere IAM, e na AWS o movimento com bloqueador falharia. A entrada "Achado de passagem" do 01.18b descreve o estado de antes da correção.
+- **Commits do 01.18b refeitos**: o agente tinha deixado arquivos movidos no índice do git, e eles entraram num commit a que não pertenciam. Os dois commits locais foram desfeitos sem perda e refeitos por projeto. Desde então, os briefings proíbem os agentes de mexer no índice.
+- **Erro de tipo num spec** (`f73041c`, 01.26 parte 2): a parte 1 criou um erro de tipo no spec da lista de execuções, que nenhum alvo do Nx acusa, porque o painel não tem checagem de tipos dos specs. A função passou a pedir só as leituras que usa.
+- **Tamanho subestimado** (01.26 parte 3): o agente relatou "nenhum arquivo acima de 300 linhas", mas `service-board-commands.ts` tinha 365. A parte 4 o dividiu.
+- **`personId` fora do escopo** (`7ed0c32`, 01.26): o escopo dado ao agente era só o painel, mas sem o `personId` na sessão não havia como mostrar "Excluir" só no comentário da própria pessoa. O orquestrador manteve a mudança, com o campo opcional e a decisão registrada.
+- **Retornos conferidos antes de cada commit**: árvore e índice, buscas pelos arquivos retirados, checagem de tipos dos specs, formatação, tamanho dos arquivos, portas e dados descartáveis no Floci.
+
+### Melhorias vistas e não feitas (fora do escopo, à espera de decisão)
+
+- O `settle()` está repetido em três kits de teste do painel: `service-screen-test-kit.tsx`, `use-board.spec.ts` e `use-board-test-kit.ts`.
+- `quadro/use-board-screen.spec.tsx:32` tem um `NOTE` antigo dentro do corpo do teste.
+- O `copiedText` de `quadro/model/fact-text.ts` não tem teste unitário.
+- No diagrama da execução, o clique no índice antes de o React Flow medir os blocos gerava "Maximum update depth" no MiniMap. O spec espera o bloco, mas pode haver uma corrida real, de janela curta.
+- Nenhum spec de tela confere as regras `parentFollowsChildren`, `parentWaitsChildren` e `doneWaitsBlockers`; só a janela de configuração. Os testes do serviço e o `flociTest` as cobrem.
+- As marcas visuais de arraste, destaque e cor são conferidas pela classe CSS, sem papel nem rótulo.
+- A lista de execuções e a caixa de tarefas usam `EmptyState` sem a API, em vez de `ErrorState`, que exige `onRetry`, e mexer em `shared/ui` saía do escopo.
+- `stored-items.ts`, `board-settings.ts`, `history.ts` e `board-change.ts` ficaram em `quadro/model`, e só as fixtures de specs vizinhos os usam.
+- O `use-run-diagram.ts` ainda espera o quadro ser gravado antes de abrir o diagrama.
+- Da conferência na tela, sem correção:
+  - `/quadro?quadro=` fica vazio no endereço antes do primeiro quadro;
+  - o grupo "Administração" aparece no menu de quem não administra o espaço;
+  - "Duplicar card" faz o mesmo que "Duplicar com filhos".
+
+### Pendências e limites que pedem atenção
+
+- **Antes do PR**:
+  - o erro de tipo em `use-bff-session.spec.tsx:55` já existe na `main`;
+  - o painel não tem alvo de checagem de tipos dos specs, e foi assim que o erro do `f73041c` passou;
+  - a rule `security` e o guia de ordem de implantação ainda falam em `prevent_destroy`, mas o bucket usa `force_destroy` desligado (01.17).
+- **Arquivos acima de 300 linhas**:
+  - specs do painel: `card-intent-requests.spec.ts` (570), `use-process-catalog.spec.tsx` (543), `board-workspace-api.spec.tsx` (482) e `fact-text.spec.ts` (320);
+  - código do painel: `board-contract.ts` (340);
+  - `check-contracts.ts` de `packages/contracts` (374);
+  - e2e: `process-runs.spec.ts` (369), `board-cards.spec.ts` (304) e `card-handlers.ts` (302);
+  - mock: `contract.spec.mjs` (317).
+- **Cobertura**: 10 arquivos alterados no painel ficaram abaixo de 90%, em linhas que já estavam sem teste antes.
+- **Nada saiu do Floci**:
+  - o build nativo com o `networknt` e com o S3 não foi feito;
+  - a IAM só foi conferida à mão;
+  - a política só-HTTPS do bucket não vale no Floci.
+- **Riscos aceitos e registrados nos ADRs**:
+  - objeto órfão no S3, só com log e sem varredura (ADR 0036);
+  - quatro movimentos juntos na mesma coluna deixam um `409` (ADR 0037);
+  - o stream em `LATEST` perde os fatos gravados antes do primeiro gatilho;
+  - o `board` não sabe quando alguém sai do workspace, porque não há projeção.
+- **Ambiente e ferramentas**:
+  - o smoke do BFF deixa um perfil `bff-smoke` no `access` a cada execução;
+  - o `golangci-lint` instalado não lê o Go 1.26;
+  - o `openapi.yaml` do `access` ainda não passa no validador;
+  - a proposta citada pelo plano (`docs/proposals/proposta-backend-kanban-processos-v0.md`) não existe no repositório.
+- **Para fechar a issue #4**: push e PR (dependem de autorização) e o `Status` no Project.
