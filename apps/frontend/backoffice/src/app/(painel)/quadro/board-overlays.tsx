@@ -14,7 +14,7 @@ export interface BoardOverlaysProps {
   readonly screen: BoardScreen;
   /** Com ela, o quadro tem a janela "Configurar quadro". */
   readonly settings: BoardSettings | undefined;
-  /** Nome de quem age nos cards: comenta no quadro do navegador e age nos processos. */
+  /** Nome de quem age nos processos dos cards. */
   readonly author: string;
 }
 

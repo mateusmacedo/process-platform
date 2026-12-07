@@ -482,7 +482,7 @@ describe('sendCardChangeIntent: copiar', () => {
     expect(titlesIn(board, 'todo')).toEqual([
       'Papel',
       'Toner',
-      'Toner',
+      'Toner (cópia)',
       'Caneta',
     ]);
     expect(laneOf(board, 'todo')?.cardCount).toBe(4);
@@ -523,7 +523,7 @@ describe('sendCardChangeIntent: copiar', () => {
     const todo = laneOf(board, 'todo')?.cards ?? [];
     expect(todo.map((card) => card.title)).toEqual([
       'Papel',
-      'Papel',
+      'Papel (cópia)',
       'Toner',
       'Toner',
       'Caneta',

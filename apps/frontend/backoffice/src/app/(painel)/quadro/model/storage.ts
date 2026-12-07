@@ -15,9 +15,6 @@ import {
 } from './stored-items';
 import { toProcesses } from './stored-process';
 
-/** Chave do quadro no `localStorage`; a versão do formato vai dentro do valor gravado. */
-export { BOARD_STORAGE_KEY } from '@/shared/board/storage-keys';
-
 /** Versão do formato em que o quadro é gravado hoje. */
 export const BOARD_VERSION = 3;
 

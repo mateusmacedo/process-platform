@@ -1,16 +1,20 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
-import type { Board } from './model/board';
-import { processBoard } from './model/process-test-data';
+import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
+
 import {
   announcement,
   cardItem,
   detailsPanel,
   openCard,
-  renderStoredBoard,
-} from './stored-board-test-kit';
+  renderBoard,
+} from './board-screen-test-kit';
+import type { Board } from './model/board';
+import { processBoard } from './model/process-test-data';
+import { settle } from './service-screen-test-kit';
+import type { SimulatedFailure } from './store/board-service-test-kit';
 
-// Projeto > Fase > (Tarefa, Ajuste); Avulso não tem pai nem filho.
+/** Projeto > Fase > (Tarefa, Ajuste); Avulso não tem pai nem filho. */
 function board(): Board {
   return processBoard({
     todo: [
@@ -23,10 +27,36 @@ function board(): Board {
   });
 }
 
-describe('KanbanBoard: item de checklist que vira card filho', () => {
+async function openAndSettle(title: string): Promise<void> {
+  openCard(title);
+  await settle();
+}
+
+const LOCKED_REFUSAL: SimulatedFailure = {
+  kind: 'conflict',
+  status: 409,
+  code: 'column_locked',
+};
+
+/** Trava "A fazer" pelo menu; quem recusa o card que entraria nela é o serviço, com `409 column_locked`. */
+async function lockTodoLane(): Promise<void> {
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Ações da coluna A fazer' }),
+  );
+  await settle();
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'A fazer' })).getByRole(
+      'button',
+      { name: 'Bloquear coluna' },
+    ),
+  );
+  await settle();
+}
+
+describe('ServiceKanbanBoard: item de checklist que vira card filho', () => {
   afterEach(() => localStorage.clear());
 
-  function addChecklistItem(text: string) {
+  async function addChecklistItem(text: string): Promise<void> {
     const panel = within(detailsPanel());
     fireEvent.click(panel.getByRole('button', { name: 'Adicionar item' }));
     const input = panel.getByRole('textbox', {
@@ -34,23 +64,24 @@ describe('KanbanBoard: item de checklist que vira card filho', () => {
     });
     fireEvent.change(input, { target: { value: text } });
     fireEvent.submit(input);
+    await settle();
   }
 
-  function convert(text: string) {
+  async function convert(text: string): Promise<void> {
     fireEvent.click(
       within(detailsPanel()).getByRole('button', {
         name: `Converter o item ${text} em card filho`,
       }),
     );
+    await settle();
   }
 
   it('cria o card filho com o texto do item, tira o item do checklist e anuncia', async () => {
-    await renderStoredBoard(board());
-    openCard('Avulso');
-    addChecklistItem('Detalhar');
+    await renderBoard(board());
+    await openAndSettle('Avulso');
+    await addChecklistItem('Detalhar');
 
-    convert('Detalhar');
-    await act(() => Promise.resolve());
+    await convert('Detalhar');
 
     const panel = within(detailsPanel());
     expect(panel.queryByLabelText('Detalhar')).toBeNull();
@@ -59,59 +90,26 @@ describe('KanbanBoard: item de checklist que vira card filho', () => {
       within(cardItem('Detalhar')).getByText('Filho de Avulso'),
     ).toBeTruthy();
     expect(announcement()).toBe('Item Detalhar convertido em card filho.');
-    expect(
-      panel.getByText('Item "Detalhar" do checklist convertido em card filho.'),
-    ).toBeTruthy();
     expect(document.activeElement).toBe(
       panel.getByRole('heading', { name: 'Checklist' }),
     );
   });
 
-  it('registra no histórico do filho de onde ele veio', async () => {
-    await renderStoredBoard(board());
-    openCard('Avulso');
-    addChecklistItem('Detalhar');
-    convert('Detalhar');
-    await act(() => Promise.resolve());
+  it('avisa o motivo quando o serviço recusa o filho na coluna bloqueada e mantém o item', async () => {
+    const service = await renderBoard(board());
+    await openAndSettle('Avulso');
+    await addChecklistItem('Detalhar');
+    await lockTodoLane();
+    service.failNext('convertChecklistItem', LOCKED_REFUSAL);
 
-    openCard('Detalhar');
+    await convert('Detalhar');
 
-    expect(
-      within(detailsPanel()).getByText(
-        'Criado em A fazer a partir de um item do checklist de Avulso.',
-      ),
-    ).toBeTruthy();
-  });
-
-  it('avisa o motivo quando a coluna do card está bloqueada e mantém o item', async () => {
-    await renderStoredBoard(board());
-    openCard('Avulso');
-    addChecklistItem('Detalhar');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Ações da coluna A fazer' }),
-    );
-    await act(() => Promise.resolve());
-    fireEvent.click(
-      within(screen.getByRole('region', { name: 'A fazer' })).getByRole(
-        'button',
-        { name: 'Bloquear coluna' },
-      ),
-    );
-    await act(() => Promise.resolve());
-
-    convert('Detalhar');
-    await act(() => Promise.resolve());
-
-    expect(
-      screen.getByText(
-        'A coluna A fazer está bloqueada: libere a coluna para criar o card filho.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(BOARD_ERROR_MESSAGES.column_locked)).toBeTruthy();
     expect(within(detailsPanel()).getByLabelText('Detalhar')).toBeTruthy();
   });
 });
 
-describe('KanbanBoard: duplicar com filhos', () => {
+describe('ServiceKanbanBoard: duplicar com filhos', () => {
   afterEach(() => localStorage.clear());
 
   function titleField(): HTMLInputElement {
@@ -119,15 +117,15 @@ describe('KanbanBoard: duplicar com filhos', () => {
   }
 
   it('copia o card com todos os descendentes, abre a cópia e anuncia', async () => {
-    await renderStoredBoard(board());
-    openCard('Fase');
+    await renderBoard(board());
+    await openAndSettle('Fase');
 
     fireEvent.click(
       within(detailsPanel()).getByRole('button', {
         name: 'Duplicar com filhos',
       }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(titleField().value).toBe('Fase (cópia)');
     expect(announcement()).toBe('Card Fase duplicado com os filhos.');
@@ -146,8 +144,8 @@ describe('KanbanBoard: duplicar com filhos', () => {
   });
 
   it('não oferece a ação no card sem filhos', async () => {
-    await renderStoredBoard(board());
-    openCard('Avulso');
+    await renderBoard(board());
+    await openAndSettle('Avulso');
 
     expect(
       within(detailsPanel()).queryByRole('button', {
@@ -159,32 +157,25 @@ describe('KanbanBoard: duplicar com filhos', () => {
     ).toBeTruthy();
   });
 
-  it('avisa o motivo e mantém o card aberto quando o quadro recusa a cópia', async () => {
-    await renderStoredBoard(board());
-    openCard('Fase');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Ações da coluna A fazer' }),
-    );
-    await act(() => Promise.resolve());
-    fireEvent.click(
-      within(screen.getByRole('region', { name: 'A fazer' })).getByRole(
-        'button',
-        { name: 'Bloquear coluna' },
-      ),
-    );
-    await act(() => Promise.resolve());
+  it('avisa o motivo e mantém o card aberto quando o serviço recusa a cópia', async () => {
+    const service = await renderBoard(board());
+    await openAndSettle('Fase');
+    await lockTodoLane();
+    service.failNext('copyCard', LOCKED_REFUSAL);
 
     fireEvent.click(
       within(detailsPanel()).getByRole('button', {
         name: 'Duplicar com filhos',
       }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(titleField().value).toBe('Fase');
     expect(
       screen.getAllByRole('heading', { level: 3, name: 'Tarefa' }),
     ).toHaveLength(1);
-    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(
+      BOARD_ERROR_MESSAGES.column_locked,
+    );
   });
 });

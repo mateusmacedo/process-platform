@@ -1,8 +1,8 @@
 import { CAlert } from '@coreui/react';
 
 import { BoardSaveNotice } from './board-save-notice';
+import type { SaveActions } from './board-storage';
 import type { SaveStatus } from './store/board-store';
-import type { SaveActions } from './use-board-storage';
 
 /**
  * Aviso visível acima do quadro: link copiado, card do endereço que não pode ser aberto, coluna bloqueada e mudança

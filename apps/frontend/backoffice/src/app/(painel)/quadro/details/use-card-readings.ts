@@ -3,14 +3,9 @@ import { useMemo } from 'react';
 import { useOptionalSession } from '@/core/session/session-context';
 
 import { useBoardReadings } from '../board-readings-context';
-import { activityText } from '../model/activity-text';
-import { isStoredFile } from '../model/attachments';
 import type {
-  Board,
   BoardCard,
   BoardPerson,
-  CardActivity,
-  CardAttachment,
   CardComment,
   CardRelation,
 } from '../model/board';
@@ -26,7 +21,7 @@ import { saveFile } from './save-file';
 
 export interface CardCommentsView {
   readonly comments: readonly CardComment[];
-  /** No serviço, só quem escreveu remove o comentário; no navegador, todos. */
+  /** Só quem escreveu remove o comentário. */
   readonly canRemove: (comment: CardComment) => boolean;
   /** Só no quadro do serviço, que lê aos poucos. */
   readonly pages?: ReadMoreState;
@@ -64,16 +59,6 @@ export interface CardRelationsView {
 
 const NO_PAGES = 0;
 
-function attachmentOfDocument(attachment: CardAttachment): AttachmentItem {
-  return {
-    id: attachment.id,
-    name: attachment.name,
-    kind: isStoredFile(attachment) ? 'file' : 'link',
-    url: attachment.url,
-    size: attachment.size,
-  };
-}
-
 function attachmentOfService(attachment: CardAttachmentView): AttachmentItem {
   return {
     id: attachment.id,
@@ -84,27 +69,11 @@ function attachmentOfService(attachment: CardAttachmentView): AttachmentItem {
   };
 }
 
-/** O histórico gravado no documento vem do mais antigo ao mais recente; a tela mostra o contrário. */
-function linesOfDocument(
-  activity: readonly CardActivity[],
-): ActivityLineView[] {
-  const lines: ActivityLineView[] = [];
-  for (let index = activity.length - 1; index >= 0; index -= 1) {
-    const entry = activity[index];
-    lines.push({
-      id: `${entry.at}-${index}`,
-      at: entry.at,
-      text: activityText(entry),
-    });
-  }
-  return lines;
-}
-
 function lineOfService(line: ActivityLine): ActivityLineView {
   return { id: line.id, at: line.at, text: line.text, actor: line.actor };
 }
 
-/** Os comentários do card: os do documento ou os do serviço, lidos aos poucos e relidos depois de comentar. */
+/** Os comentários do card, lidos aos poucos e relidos depois de comentar; fora do quadro do serviço, nenhum. */
 export function useCardComments(card: BoardCard): CardCommentsView {
   const scope = useBoardReadings();
   const personId = useOptionalSession()?.user?.personId;
@@ -120,7 +89,7 @@ export function useCardComments(card: BoardCard): CardCommentsView {
     version: scope?.versions.comments ?? NO_PAGES,
   });
   if (!scope) {
-    return { comments: card.comments ?? [], canRemove: () => true };
+    return { comments: [], canRemove: () => false };
   }
   return {
     comments: pages.items,
@@ -130,7 +99,7 @@ export function useCardComments(card: BoardCard): CardCommentsView {
   };
 }
 
-/** Os anexos do card: os do documento, com o arquivo junto, ou os do serviço, com o arquivo baixado à parte. */
+/** Os anexos do card, com o arquivo baixado à parte; fora do quadro do serviço, nenhum. */
 export function useCardAttachments(card: BoardCard): CardAttachmentsView {
   const scope = useBoardReadings();
   const readings = scope?.readings;
@@ -146,8 +115,7 @@ export function useCardAttachments(card: BoardCard): CardAttachmentsView {
     version: scope?.versions.attachments ?? NO_PAGES,
   });
   if (!readings) {
-    const attachments = (card.attachments ?? []).map(attachmentOfDocument);
-    return { attachments, count: attachments.length };
+    return { attachments: [], count: 0 };
   }
   const attachments = pages.items.map(attachmentOfService);
   return {
@@ -165,7 +133,7 @@ export function useCardAttachments(card: BoardCard): CardAttachmentsView {
   };
 }
 
-/** O histórico do card, do mais recente ao mais antigo; o do serviço vem aos poucos, na ordem que ele dá. */
+/** O histórico do card, do mais recente ao mais antigo, aos poucos, na ordem que o serviço dá. */
 export function useCardActivity(card: BoardCard): CardActivityView {
   const scope = useBoardReadings();
   const readings = scope?.readings;
@@ -180,7 +148,7 @@ export function useCardActivity(card: BoardCard): CardActivityView {
     version: scope?.versions.activity ?? NO_PAGES,
   });
   if (!scope) {
-    return { lines: linesOfDocument(card.activity ?? []) };
+    return { lines: [] };
   }
   return { lines: pages.items.map(lineOfService), pages };
 }
@@ -200,15 +168,15 @@ export function useCardRelations(card: BoardCard): CardRelationsView {
     version: scope?.versions.relations ?? NO_PAGES,
   });
   if (!scope) {
-    return { relations: card.relations ?? [] };
+    return { relations: [] };
   }
   return { relations: pages.items, pages };
 }
 
 const PEOPLE_SUBJECT = 'people';
 
-/** As pessoas que podem ser responsáveis: as do documento ou os membros do espaço, lidos uma vez. */
-export function useBoardPeople(board: Board): readonly BoardPerson[] {
+/** As pessoas que podem ser responsáveis: os membros do espaço, lidos uma vez. */
+export function useBoardPeople(): readonly BoardPerson[] {
   const scope = useBoardReadings();
   const readings = scope?.readings;
   const read = useMemo<PageReader<BoardPerson> | null>(
@@ -216,5 +184,5 @@ export function useBoardPeople(board: Board): readonly BoardPerson[] {
     [readings],
   );
   const pages = useReadPages({ read, subject: PEOPLE_SUBJECT, version: 0 });
-  return scope ? pages.items : (board.config.people ?? []);
+  return scope ? pages.items : [];
 }

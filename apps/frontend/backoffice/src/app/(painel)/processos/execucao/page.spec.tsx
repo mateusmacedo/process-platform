@@ -1,5 +1,8 @@
 import { render, screen } from '@testing-library/react';
 
+import { PANEL_API_OFF_MESSAGE } from '@/shared/api/panel-api';
+import { PanelApiProvider } from '@/shared/api/panel-api-context';
+
 import ProcessRunsPage, { metadata } from './page';
 
 vi.mock('next/navigation', () => ({
@@ -8,6 +11,15 @@ vi.mock('next/navigation', () => ({
 
 function openAddress(search: string): void {
   window.history.replaceState(null, '', `/processos/execucao${search}`);
+}
+
+/** A página com a API do painel desligada, que dispensa o servidor simulado. */
+function renderPage(): void {
+  render(
+    <PanelApiProvider value={null}>
+      <ProcessRunsPage />
+    </PanelApiProvider>,
+  );
 }
 
 describe('ProcessRunsPage', () => {
@@ -23,22 +35,18 @@ describe('ProcessRunsPage', () => {
   it('sem execução indicada no endereço, mostra o cabeçalho da lista e a lista', async () => {
     openAddress('');
 
-    render(<ProcessRunsPage />);
+    renderPage();
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Execuções' }),
     ).toBeTruthy();
-    expect(
-      await screen.findByText('Nenhuma execução em andamento.'),
-    ).toBeTruthy();
-    const board = screen.getByRole('link', { name: 'Ir para o quadro' });
-    expect(board.getAttribute('href')).toBe('/quadro');
+    expect(await screen.findByText(PANEL_API_OFF_MESSAGE)).toBeTruthy();
   });
 
   it('com a execução indicada no endereço, mostra o cabeçalho do diagrama e a volta para a lista', async () => {
     openAddress('?ref=board-1:card-1');
 
-    render(<ProcessRunsPage />);
+    renderPage();
 
     expect(
       await screen.findByRole('heading', {

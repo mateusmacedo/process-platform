@@ -6,6 +6,7 @@ import type { BoardLegacyApi } from '@/shared/api/legacy-api';
 import type { ProblemField } from '@/shared/api/problem';
 import { isRecord, type UnknownRecord } from '@/shared/process/stored-values';
 
+import { normalizeText } from '../model/search';
 import {
   boardCards,
   cardTypeOf,
@@ -19,6 +20,19 @@ import type { FakeWorld } from './fake-board-world';
 interface CatalogEntry<T> {
   readonly board: FakeBoard;
   readonly entry: T;
+}
+
+interface LabelNameParams {
+  readonly board: FakeBoard;
+  readonly name: string;
+}
+
+/** Outra etiqueta do quadro já usa o nome, sem contar espaços nas pontas, maiúsculas e acentos, como o serviço compara. */
+function labelNameTaken(params: LabelNameParams): boolean {
+  const wanted = normalizeText(params.name.trim());
+  return params.board.labels.some(
+    (label) => normalizeText(label.name.trim()) === wanted,
+  );
 }
 
 function revisedLabel(board: FakeBoard, label: LabelData): RevisedLabelData {
@@ -182,6 +196,9 @@ export function createFakeBoardCatalog(
     addLabel: (creation) =>
       handle({ method: 'addLabel', ...creation }, () =>
         onBoard(creation.boardId, (board) => {
+          if (labelNameTaken({ board, name: creation.name })) {
+            return refusal(409, 'conflict');
+          }
           const label: LabelData = {
             id: world.nextId('l'),
             name: creation.name,

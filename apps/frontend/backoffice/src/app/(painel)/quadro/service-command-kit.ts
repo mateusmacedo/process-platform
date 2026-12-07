@@ -33,6 +33,18 @@ export function createCommandKit(params: CommandKitParams): ServiceCommandKit {
   };
 }
 
+/**
+ * O texto digitado num título ou nome, sem os espaços das pontas; o que está em branco fica sem valor, porque o vazio
+ * não chega ao quadro.
+ */
+export function typedText(text: string | undefined): string | undefined {
+  const trimmed = text?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  return trimmed;
+}
+
 export interface CardLookup {
   readonly board: Board;
   readonly cardId: string;

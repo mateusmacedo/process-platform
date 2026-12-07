@@ -1,121 +1,9 @@
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
-import { boardStorageKey } from '@/shared/board/storage-keys';
 
-import type { Board, CardRelation } from '../model/board';
-import { cardOf, processBoard } from '../model/process-test-data';
-import { parseStoredBoard, serializeBoard } from '../model/storage';
 import { createFakeBoardService } from './board-service-test-kit';
-import {
-  createBrowserRelatedBoards,
-  createServiceRelatedBoards,
-  MISSING_RELATED,
-  type MirrorRequest,
-  UNREADABLE_RELATED,
-} from './related-boards';
+import { createServiceRelatedBoards } from './related-boards';
 
-const AT = '2026-11-26T12:00:00.000Z';
 const BOARD_ID = 'board-2';
-
-const notebooks: CardRelation = {
-  boardId: 'board-1',
-  boardName: 'Compras',
-  cardId: 'card-1',
-  key: 'CMP-1',
-  title: 'Notebooks',
-};
-
-function peopleBoard(): Board {
-  return processBoard({
-    todo: [{ id: 'a', title: 'Admissão da Marina', number: 3 }],
-  });
-}
-
-function request(params: Partial<MirrorRequest> = {}): MirrorRequest {
-  return {
-    boardId: BOARD_ID,
-    cardId: 'a',
-    relation: notebooks,
-    mode: 'add',
-    at: AT,
-    ...params,
-  };
-}
-
-describe('createBrowserRelatedBoards', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  it('lista os cards do outro quadro gravado no navegador', async () => {
-    localStorage.setItem(
-      boardStorageKey(BOARD_ID),
-      serializeBoard(peopleBoard()),
-    );
-
-    const read = await createBrowserRelatedBoards().cards(BOARD_ID);
-
-    expect(read).toEqual({
-      ok: true,
-      cards: [
-        {
-          id: 'a',
-          key: 'QD-3',
-          title: 'Admissão da Marina',
-          laneTitle: 'A fazer',
-        },
-      ],
-    });
-  });
-
-  it('grava e tira a outra ponta da relação', async () => {
-    const key = boardStorageKey(BOARD_ID);
-    localStorage.setItem(key, serializeBoard(peopleBoard()));
-    const related = createBrowserRelatedBoards();
-
-    expect(await related.mirror(request())).toEqual({ ok: true });
-    const added = parseStoredBoard(localStorage.getItem(key));
-    expect(added && cardOf({ board: added, cardId: 'a' }).relations).toEqual([
-      notebooks,
-    ]);
-
-    expect(await related.mirror(request({ mode: 'remove' }))).toEqual({
-      ok: true,
-    });
-    const removed = parseStoredBoard(localStorage.getItem(key));
-    expect(
-      removed && cardOf({ board: removed, cardId: 'a' }).relations,
-    ).toBeUndefined();
-  });
-
-  it('recusa acrescentar sem o outro quadro e aceita tirar dele', async () => {
-    const related = createBrowserRelatedBoards();
-
-    expect(await related.cards(BOARD_ID)).toEqual({
-      ok: false,
-      message: UNREADABLE_RELATED,
-    });
-    expect(await related.mirror(request())).toEqual({
-      ok: false,
-      message: UNREADABLE_RELATED,
-    });
-    expect(await related.mirror(request({ mode: 'remove' }))).toEqual({
-      ok: true,
-    });
-  });
-
-  it('recusa acrescentar ao card que saiu do outro quadro', async () => {
-    localStorage.setItem(
-      boardStorageKey(BOARD_ID),
-      serializeBoard(peopleBoard()),
-    );
-
-    const result = await createBrowserRelatedBoards().mirror(
-      request({ cardId: 'sumiu' }),
-    );
-
-    expect(result).toEqual({ ok: false, message: MISSING_RELATED });
-  });
-});
 
 describe('createServiceRelatedBoards', () => {
   function serviceRelated() {
@@ -182,14 +70,5 @@ describe('createServiceRelatedBoards', () => {
       ok: false,
       message: BOARD_ERROR_MESSAGES.board_unavailable,
     });
-  });
-
-  it('não grava a outra ponta, que o serviço grava junto', async () => {
-    const { service, related } = serviceRelated();
-
-    const result = await related.mirror(request());
-
-    expect(result).toEqual({ ok: true });
-    expect(service.calls).toEqual([]);
   });
 });

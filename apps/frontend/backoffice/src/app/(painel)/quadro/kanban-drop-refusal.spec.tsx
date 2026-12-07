@@ -1,13 +1,10 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 
+import { announcement, cardItem, renderBoard } from './board-screen-test-kit';
 import { fireDrag } from './drag-test-utils';
 import type { Board } from './model/board';
 import { boardProcess, processBoard } from './model/process-test-data';
-import {
-  announcement,
-  cardItem,
-  renderStoredBoard,
-} from './stored-board-test-kit';
+import { settle } from './service-screen-test-kit';
 
 /** Quadro com a coluna "Em andamento" protegida pelo vínculo que começa em "A fazer". */
 function guardedBoard(): Board {
@@ -39,11 +36,11 @@ function laneTitles(name: string): string[] {
 
 const REFUSAL = /A coluna Em andamento é protegida/;
 
-describe('KanbanBoard: mudança que as regras do quadro recusam', () => {
+describe('ServiceKanbanBoard: mudança que as regras do quadro recusam', () => {
   afterEach(() => localStorage.clear());
 
   it('ao soltar o card recusado, mostra o motivo e não anuncia a soltura', async () => {
-    await renderStoredBoard(guardedBoard());
+    const service = await renderBoard(guardedBoard());
 
     fireDrag({ kind: 'dragStart', element: cardItem('Item A') });
     const target = within(
@@ -51,19 +48,22 @@ describe('KanbanBoard: mudança que as regras do quadro recusam', () => {
     ).getByRole('list');
     fireDrag({ kind: 'dragOver', element: target });
     fireDrag({ kind: 'drop', element: target });
+    await settle();
 
     expect(laneTitles('A fazer')).toEqual(['Item A']);
     expect(screen.getByRole('alert').textContent).toMatch(REFUSAL);
     expect(announcement()).not.toMatch(/solto/);
+    expect(service.calls.map((call) => call.method)).not.toContain('moveCard');
   });
 
   it('no passo pelo teclado recusado, mostra o motivo e não anuncia o passo', async () => {
-    await renderStoredBoard(guardedBoard());
+    await renderBoard(guardedBoard());
     const handle = screen.getByRole('button', { name: 'Mover Item A' });
     fireEvent.click(handle);
     const grabbed = announcement();
 
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    await settle();
 
     expect(laneTitles('A fazer')).toEqual(['Item A']);
     expect(screen.getByRole('alert').textContent).toMatch(REFUSAL);

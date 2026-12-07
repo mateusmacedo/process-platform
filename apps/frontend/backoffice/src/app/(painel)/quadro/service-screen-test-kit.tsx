@@ -44,20 +44,28 @@ export function serviceWith(...boards: readonly BoardSeed[]): FakeBoardService {
   return service;
 }
 
+export interface ServiceWorkspaceOptions {
+  /** O catálogo de processos; sem ele, a tela não lê processos. */
+  readonly processDefinitions?: PanelApi['processDefinitions'];
+  /** Sem ela, a sessão de quem usa o quadro no workspace ativo. */
+  readonly session?: Session;
+}
+
 /** A tela dos quadros com a API ligada, sobre o serviço simulado. */
 export function renderServiceWorkspace(
   service: FakeBoardService,
+  options: ServiceWorkspaceOptions = {},
 ): RenderResult {
   const panelApi: PanelApi = {
-    boards: {} as PanelApi['boards'],
     board: service.board,
     cards: service.cards,
-    processDefinitions: {} as PanelApi['processDefinitions'],
+    processDefinitions:
+      options.processDefinitions ?? ({} as PanelApi['processDefinitions']),
   };
   return render(
-    <SessionProvider value={serviceSession()}>
+    <SessionProvider value={options.session ?? serviceSession()}>
       <PanelApiProvider value={panelApi}>
-        <BoardWorkspace sampleLanes={[]} people={service.people} />
+        <BoardWorkspace people={service.people} />
       </PanelApiProvider>
     </SessionProvider>,
   );

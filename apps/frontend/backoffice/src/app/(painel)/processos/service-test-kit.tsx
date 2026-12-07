@@ -53,14 +53,13 @@ export interface ServiceServer {
 }
 
 /**
- * O servidor simulado das telas de processos. NOTE: a API do painel só tem as rotas de leitura que essas telas usam; a
- * rota antiga dos documentos de quadro fica de fora, porque elas não a chamam.
+ * O servidor simulado das telas de processos. NOTE: do serviço `board`, a API do painel só tem as rotas de leitura que
+ * essas telas usam.
  */
 export function serviceServer(params: ServiceServerParams): ServiceServer {
   const service = fakeBoardService({ boards: params.boards });
   const processDefinitions = fakeDefinitionsApi(params.definitions);
   const api: PanelApi = {
-    boards: {} as never,
     board: service.board as BoardApi,
     cards: service.cards as CardApi,
     processDefinitions,

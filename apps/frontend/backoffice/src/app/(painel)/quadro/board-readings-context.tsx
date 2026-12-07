@@ -13,7 +13,7 @@ export interface BoardReadingsScope {
 
 const BoardReadingsContext = createContext<BoardReadingsScope | null>(null);
 
-/** `null` no quadro guardado inteiro, como documento: aí o card traz junto o que ele tem. */
+/** `null` fora do quadro do serviço, como nos testes de uma parte da tela: aí não há o que ler à parte. */
 export function useBoardReadings(): BoardReadingsScope | null {
   return useContext(BoardReadingsContext);
 }

@@ -1,18 +1,20 @@
 import { render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 
-import type { BoardLane } from './model/board';
+import type { BoardCommandStore } from './store/board-store';
+import { setupStore } from './store/command-store-test-kit';
+import { useBoard } from './use-board';
 import { useBoardFeedback } from './use-board-feedback';
 import { useBoardScreen } from './use-board-screen';
-import { useDocumentBoard } from './use-document-board';
+import { settle } from './use-board-test-kit';
 
-const lanes: readonly BoardLane[] = [
-  { id: 'todo', title: 'A fazer', cards: [{ id: 'a', title: 'Card A' }] },
-];
+interface ProbeProps {
+  readonly store: BoardCommandStore;
+}
 
-function Probe() {
+function Probe({ store }: Readonly<ProbeProps>) {
   const feedback = useBoardFeedback();
-  const state = useDocumentBoard({ initialLanes: lanes, author: 'Ana' });
+  const state = useBoard({ store });
   const { today } = useBoardScreen({ state, feedback });
   return <output>{today ?? 'sem relógio'}</output>;
 }
@@ -21,15 +23,19 @@ describe('useBoardScreen', () => {
   afterEach(() => vi.useRealTimers());
 
   it('não tem o dia de hoje na renderização do servidor', () => {
-    expect(renderToString(<Probe />)).toContain('sem relógio');
+    const { store } = setupStore();
+
+    expect(renderToString(<Probe store={store} />)).toContain('sem relógio');
   });
 
-  it('tem o dia de hoje depois de montar no navegador', () => {
+  it('tem o dia de hoje depois de montar no navegador', async () => {
     // NOTE: só o relógio é simulado, ao meio-dia local, para o dia não depender do fuso de quem roda o teste.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 26, 12));
+    const { store } = setupStore();
 
-    render(<Probe />);
+    render(<Probe store={store} />);
+    await settle();
 
     expect(screen.getByRole('status').textContent).toBe('2026-11-26');
   });

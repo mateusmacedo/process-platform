@@ -1,7 +1,7 @@
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 
 import type { BoardCommands, CardTypeFieldsRefusal } from './board-commands';
-import type { ServiceCommandKit } from './service-command-kit';
+import { type ServiceCommandKit, typedText } from './service-command-kit';
 import type { IntentOutcome } from './store/board-intents';
 
 /** O catálogo do quadro: etiquetas e tipos de card. */
@@ -49,13 +49,13 @@ export function serviceCatalogCommands(
       }
       return labelId;
     },
-    updateLabel: ({ labelId, patch }) =>
-      fire({
-        kind: 'edit-label',
-        labelId,
-        name: patch.name,
-        color: patch.color,
-      }),
+    updateLabel: ({ labelId, patch }) => {
+      const name = typedText(patch.name);
+      if (name === undefined && patch.color === undefined) {
+        return;
+      }
+      fire({ kind: 'edit-label', labelId, name, color: patch.color });
+    },
     removeLabel: (labelId) => fire({ kind: 'remove-label', labelId }),
     createCardType: ({ name, color }) => {
       if (!name.trim()) {
@@ -63,13 +63,13 @@ export function serviceCatalogCommands(
       }
       return create({ kind: 'add-card-type', name, color });
     },
-    updateCardType: ({ typeId, patch }) =>
-      fire({
-        kind: 'edit-card-type',
-        typeId,
-        name: patch.name,
-        color: patch.color,
-      }),
+    updateCardType: ({ typeId, patch }) => {
+      const name = typedText(patch.name);
+      if (name === undefined && patch.color === undefined) {
+        return;
+      }
+      fire({ kind: 'edit-card-type', typeId, name, color: patch.color });
+    },
     defineCardTypeFields: async ({ typeId, fields }) => {
       const outcome = await sender.store.send({
         kind: 'card-type-fields',

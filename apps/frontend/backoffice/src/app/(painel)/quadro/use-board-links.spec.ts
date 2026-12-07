@@ -1,221 +1,167 @@
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 
-import { tokenAt } from '@/shared/process/engine-test-kit';
+import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 
-import type { BoardLane } from './model/board';
-import { SELF_BLOCK } from './model/dependencies';
-import { boardProcess, cardOf, runOf } from './model/process-test-data';
-import {
-  type UseDocumentBoardParams,
-  useDocumentBoard,
-} from './use-document-board';
+import type { Board } from './model/board';
+import type { BoardSeed } from './store/board-service-test-kit';
+import { cardOnScreen } from './store/command-store-test-kit';
+import { renderServiceBoard, settle } from './use-board-test-kit';
 
-const initialLanes: readonly BoardLane[] = [
-  {
-    id: 'todo',
-    title: 'A fazer',
-    cards: [
-      {
-        id: 'a',
-        title: 'Contrato',
-        assigneeId: 'ana',
-        labelIds: ['urgente'],
-        checklist: [{ id: 'item-1', text: 'Assinar', done: false }],
-      },
-      { id: 'b', title: 'Revisão' },
-    ],
-  },
-  { id: 'done', title: 'Concluído', cards: [] },
-];
+const BOARD: BoardSeed = {
+  id: 'b-1',
+  name: 'Vendas',
+  columns: [
+    {
+      id: 'todo',
+      name: 'A fazer',
+      cards: [
+        {
+          id: 'a',
+          title: 'Contrato',
+          checklist: [{ id: 'item-1', text: 'Assinar', done: false }],
+        },
+        { id: 'b', title: 'Revisão' },
+      ],
+    },
+    { id: 'done', name: 'Concluído' },
+  ],
+};
 
-function renderBoard(params: Partial<UseDocumentBoardParams> = {}) {
-  const onRefused = vi.fn();
-  const hook = renderHook(() =>
-    useDocumentBoard({ initialLanes, onRefused, author: 'Ana', ...params }),
-  );
-  return { ...hook, onRefused };
-}
-
-function activityKinds(params: {
-  readonly hook: ReturnType<typeof renderBoard>;
+interface BlockersParams {
+  readonly board: Board;
   readonly cardId: string;
-}) {
-  const board = params.hook.result.current.board;
-  const card = cardOf({ board, cardId: params.cardId });
-  return (card.activity ?? []).map((entry) => entry.kind);
 }
 
-describe('useDocumentBoard e as dependências entre cards', () => {
-  it('liga e desliga o bloqueador, registrando no histórico do card', async () => {
-    const hook = renderBoard();
-    const { result } = hook;
+function blockersOf(params: BlockersParams): readonly string[] {
+  return cardOnScreen(params.board, params.cardId)?.blockedBy ?? [];
+}
+
+interface ChildrenParams {
+  readonly board: Board;
+  readonly parentId: string | undefined;
+}
+
+function childTitles(params: ChildrenParams): string[] {
+  const titles: string[] = [];
+  for (const lane of params.board.lanes) {
+    for (const card of lane.cards) {
+      if (card.parentId === params.parentId) {
+        titles.push(card.title);
+      }
+    }
+  }
+  return titles;
+}
+
+describe('useBoard e as dependências entre cards', () => {
+  it('liga e desliga o bloqueador', async () => {
+    const { hook } = await renderServiceBoard(BOARD);
     let refusal: string | undefined = 'não chamou';
+
     await act(async () => {
-      refusal = await result.current.commands.addBlocker({
+      refusal = await hook.result.current.commands.addBlocker({
         cardId: 'a',
         blockerId: 'b',
       });
     });
     expect(refusal).toBeUndefined();
     expect(
-      cardOf({ board: result.current.board, cardId: 'a' }).blockedBy,
+      blockersOf({ board: hook.result.current.board, cardId: 'a' }),
     ).toEqual(['b']);
+
     act(() => {
-      result.current.commands.removeBlocker({ cardId: 'a', blockerId: 'b' });
+      hook.result.current.commands.removeBlocker({
+        cardId: 'a',
+        blockerId: 'b',
+      });
     });
-    const card = cardOf({ board: result.current.board, cardId: 'a' });
-    expect(card.blockedBy).toBeUndefined();
-    expect(card.activity).toEqual([
-      expect.objectContaining({ kind: 'blocker-added', blocker: 'Revisão' }),
-      expect.objectContaining({ kind: 'blocker-removed', blocker: 'Revisão' }),
-    ]);
+    await settle();
+
+    expect(
+      blockersOf({ board: hook.result.current.board, cardId: 'a' }),
+    ).toEqual([]);
   });
 
-  it('devolve a recusa sem mudar o quadro', async () => {
-    const { result } = renderBoard();
-    const board = result.current.board;
+  it('devolve a recusa do serviço sem mudar o quadro', async () => {
+    const { hook, service } = await renderServiceBoard(BOARD);
+    service.failNext('chooseBlocker', {
+      kind: 'conflict',
+      status: 409,
+      code: 'conflict',
+    });
     let refusal: string | undefined;
+
     await act(async () => {
-      refusal = await result.current.commands.addBlocker({
+      refusal = await hook.result.current.commands.addBlocker({
         cardId: 'a',
         blockerId: 'a',
       });
     });
-    expect(refusal).toBe(SELF_BLOCK);
-    expect(result.current.board).toBe(board);
-  });
 
-  it('tira o bloqueador arquivado, e restaurar não o devolve', () => {
-    const hook = renderBoard();
-    const { result } = hook;
-    act(() => {
-      result.current.commands.addBlocker({ cardId: 'a', blockerId: 'b' });
-    });
-    act(() => {
-      result.current.commands.archiveCard('b');
-    });
+    expect(refusal).toBe(BOARD_ERROR_MESSAGES.conflict);
     expect(
-      cardOf({ board: result.current.board, cardId: 'a' }).blockedBy,
-    ).toBeUndefined();
-    expect(activityKinds({ hook, cardId: 'a' })).toEqual([
-      'blocker-added',
-      'blocker-removed',
-    ]);
-    act(() => {
-      result.current.commands.restoreArchived('b');
-    });
-    expect(
-      cardOf({ board: result.current.board, cardId: 'a' }).blockedBy,
-    ).toBeUndefined();
+      blockersOf({ board: hook.result.current.board, cardId: 'a' }),
+    ).toEqual([]);
   });
 });
 
-describe('useDocumentBoard e a hierarquia', () => {
+describe('useBoard e a hierarquia', () => {
   it('converte o item do checklist em card filho', async () => {
-    const hook = renderBoard();
-    const { result } = hook;
+    const { hook } = await renderServiceBoard(BOARD);
     let childId: string | undefined;
+
     await act(async () => {
-      childId = await result.current.commands.convertChecklistItem({
+      childId = await hook.result.current.commands.convertChecklistItem({
         cardId: 'a',
         itemId: 'item-1',
       });
     });
-    const board = result.current.board;
-    const child = cardOf({ board, cardId: childId ?? '' });
-    expect(child).toMatchObject({ title: 'Assinar', parentId: 'a' });
-    expect(child.activity?.map((entry) => entry.kind)).toEqual([
-      'from-checklist',
-    ]);
-    expect(cardOf({ board, cardId: 'a' }).checklist).toBeUndefined();
-    expect(activityKinds({ hook, cardId: 'a' })).toEqual([
-      'checklist-converted',
-    ]);
+    await settle();
+
+    const { board } = hook.result.current;
+    expect(cardOnScreen(board, childId ?? '')).toMatchObject({
+      title: 'Assinar',
+      parentId: 'a',
+    });
+    expect(cardOnScreen(board, 'a')?.checklist ?? []).toEqual([]);
   });
 
   it('avisa a recusa da conversão', async () => {
-    const { result, onRefused } = renderBoard();
+    const { hook, onRefused } = await renderServiceBoard(BOARD);
     let childId: string | undefined = 'não chamou';
+
     await act(async () => {
-      childId = await result.current.commands.convertChecklistItem({
+      childId = await hook.result.current.commands.convertChecklistItem({
         cardId: 'a',
         itemId: 'item-9',
       });
     });
+
     expect(childId).toBeUndefined();
-    expect(onRefused).toHaveBeenCalledWith(
-      'O item não está mais no checklist do card.',
-    );
+    expect(onRefused).toHaveBeenCalledWith(BOARD_ERROR_MESSAGES.not_found);
   });
 
   it('duplica o card com os filhos e avisa a recusa', async () => {
-    const { result, onRefused } = renderBoard();
+    const { hook, onRefused } = await renderServiceBoard(BOARD);
     act(() => {
-      result.current.commands.setParent({ cardId: 'b', parentId: 'a' });
+      hook.result.current.commands.setParent({ cardId: 'b', parentId: 'a' });
     });
+    await settle();
     let copyId: string | undefined;
-    await act(async () => {
-      copyId = await result.current.commands.duplicateCardTree('a');
-    });
-    const board = result.current.board;
-    const copy = cardOf({ board, cardId: copyId ?? '' });
-    expect(copy.title).toBe('Contrato (cópia)');
-    const copiedChildren = board.lanes
-      .flatMap((lane) => lane.cards)
-      .filter((card) => card.parentId === copy.id);
-    expect(copiedChildren.map((card) => card.title)).toEqual(['Revisão']);
 
     await act(async () => {
-      copyId = await result.current.commands.duplicateCardTree('sumiu');
+      copyId = await hook.result.current.commands.duplicateCardTree('a');
+    });
+    await settle();
+
+    const { board } = hook.result.current;
+    expect(cardOnScreen(board, copyId ?? '')?.title).toBe('Contrato (cópia)');
+    expect(childTitles({ board, parentId: copyId })).toEqual(['Revisão']);
+
+    await act(async () => {
+      copyId = await hook.result.current.commands.duplicateCardTree('sumiu');
     });
     expect(copyId).toBeUndefined();
-    expect(onRefused).toHaveBeenCalledWith('O card não está mais no quadro.');
-  });
-
-  it('o card filho novo herda o responsável e as etiquetas com a regra ligada', async () => {
-    const { result } = renderBoard();
-    act(() => {
-      result.current.commands.configure({ rules: { childInherits: true } });
-    });
-    let childId: string | undefined;
-    await act(async () => {
-      childId = await result.current.commands.addCard({
-        laneId: 'todo',
-        title: 'Filho',
-        parentId: 'a',
-      });
-    });
-    const child = cardOf({
-      board: result.current.board,
-      cardId: childId ?? '',
-    });
-    expect(child).toMatchObject({ assigneeId: 'ana', labelIds: ['urgente'] });
-  });
-
-  it('o card filho de uma etapa também herda com a regra ligada', async () => {
-    const { result } = renderBoard();
-    act(() => {
-      result.current.commands.configure({ rules: { childInherits: true } });
-    });
-    act(() => {
-      result.current.commands.startProcess({
-        cardId: 'a',
-        process: boardProcess(),
-      });
-    });
-    const run = runOf(cardOf({ board: result.current.board, cardId: 'a' }));
-    const tokenId = tokenAt({ run, stepRef: 'a' }).id;
-    let childId: string | undefined;
-    await act(async () => {
-      childId = await result.current.commands.delegateStep({
-        cardId: 'a',
-        tokenId,
-      });
-    });
-    const child = cardOf({
-      board: result.current.board,
-      cardId: childId ?? '',
-    });
-    expect(child).toMatchObject({ assigneeId: 'ana', labelIds: ['urgente'] });
+    expect(onRefused).toHaveBeenCalledWith(BOARD_ERROR_MESSAGES.not_found);
   });
 });

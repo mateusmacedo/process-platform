@@ -22,12 +22,13 @@ export interface BoardViewsProps {
 export function BoardViews({ screen }: Readonly<BoardViewsProps>) {
   const { board, shown, view, moves } = screen;
   const { panel } = screen.windows;
-  const people = useBoardPeople(board);
+  const people = useBoardPeople();
 
   if (view.mode === 'steps') {
     return (
       <PendingStepsView
         board={board}
+        people={people}
         filter={screen.filter}
         isClient={screen.isClient}
         onOpen={panel.open}

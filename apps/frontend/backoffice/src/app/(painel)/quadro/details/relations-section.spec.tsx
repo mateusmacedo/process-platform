@@ -5,10 +5,14 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { Board, CardRelation } from '../model/board';
+
+import { BoardReadingsProvider } from '../board-readings-context';
+import type { CardRelation } from '../model/board';
 import { cardOf, processBoard } from '../model/process-test-data';
+import { FIRST_READINGS } from '../reading-versions';
 import type { RelationsScope } from '../relations-scope';
-import type { MirrorResult, RelatedBoards } from '../store/related-boards';
+import type { BoardReadings } from '../store/board-store';
+import type { RelatedBoards } from '../store/related-boards';
 import { RelationsSection } from './relations-section';
 
 const notebooks: CardRelation = {
@@ -19,19 +23,38 @@ const notebooks: CardRelation = {
   title: 'Notebooks',
 };
 
-function peopleBoard(relations?: readonly CardRelation[]): Board {
-  return processBoard({
-    todo: [{ id: 'a', title: 'Admissão da Marina', number: 3, relations }],
-  });
-}
-
 interface SetupParams {
+  /** As relações que o serviço devolve para o card. */
   readonly relations?: readonly CardRelation[];
-  readonly mirror?: MirrorResult;
+  /** A outra ponta foi arquivada. */
+  readonly archived?: boolean;
 }
 
-function setup(params: SetupParams = {}) {
-  const board = peopleBoard(params.relations);
+interface Setup {
+  readonly related: RelatedBoards;
+  readonly commands: {
+    readonly addRelation: ReturnType<typeof vi.fn>;
+    readonly removeRelation: ReturnType<typeof vi.fn>;
+  };
+  readonly onAnnounce: ReturnType<typeof vi.fn>;
+}
+
+/** As leituras do quadro com só as relações do card, como o serviço as devolve. */
+function readingsWith(
+  relations: readonly CardRelation[],
+  archived: boolean,
+): BoardReadings {
+  const views = relations.map((relation) => ({ ...relation, archived }));
+  const partial: Pick<BoardReadings, 'relations'> = {
+    relations: async () => ({ ok: true, value: views }),
+  };
+  return partial as BoardReadings;
+}
+
+async function setup(params: SetupParams = {}): Promise<Setup> {
+  const board = processBoard({
+    todo: [{ id: 'a', title: 'Admissão da Marina', number: 3 }],
+  });
   const related: RelatedBoards = {
     cards: vi.fn(async () => ({
       ok: true as const,
@@ -50,7 +73,6 @@ function setup(params: SetupParams = {}) {
         },
       ],
     })),
-    mirror: vi.fn(async () => params.mirror ?? { ok: true as const }),
   };
   const scope: RelationsScope = {
     boardId: 'board-2',
@@ -60,19 +82,25 @@ function setup(params: SetupParams = {}) {
   };
   const commands = { addRelation: vi.fn(), removeRelation: vi.fn() };
   const onAnnounce = vi.fn();
-  render(
-    <RelationsSection
-      card={cardOf({ board, cardId: 'a' })}
-      board={board}
-      scope={scope}
-      commands={commands}
-      onAnnounce={onAnnounce}
-    />,
+  const readings = readingsWith(
+    params.relations ?? [],
+    params.archived ?? false,
   );
+  render(
+    <BoardReadingsProvider scope={{ readings, versions: FIRST_READINGS }}>
+      <RelationsSection
+        card={cardOf({ board, cardId: 'a' })}
+        scope={scope}
+        commands={commands}
+        onAnnounce={onAnnounce}
+      />
+    </BoardReadingsProvider>,
+  );
+  await screen.findByRole('heading', { name: 'Relações com outros quadros' });
   return { related, commands, onAnnounce };
 }
 
-async function chooseCard(title: string) {
+async function chooseCard(title: string): Promise<void> {
   fireEvent.change(screen.getByLabelText('Outro quadro'), {
     target: { value: 'board-1' },
   });
@@ -86,54 +114,27 @@ async function chooseCard(title: string) {
 }
 
 describe('RelationsSection', () => {
-  it('grava a outra ponta antes da ponta deste quadro', async () => {
-    const { related, commands, onAnnounce } = setup();
+  it('relaciona pelo comando, sem gravar o outro quadro, e anuncia', async () => {
+    const { commands, onAnnounce } = await setup();
 
     await chooseCard('Notebooks');
     fireEvent.click(screen.getByRole('button', { name: 'Relacionar' }));
 
-    await waitFor(() => expect(commands.addRelation).toHaveBeenCalled());
-    expect(related.mirror).toHaveBeenCalledWith(
-      expect.objectContaining({
-        boardId: 'board-1',
-        cardId: 'card-1',
-        mode: 'add',
-        relation: {
-          boardId: 'board-2',
-          boardName: 'Pessoas',
-          cardId: 'a',
-          key: 'QD-3',
-          title: 'Admissão da Marina',
-        },
+    await waitFor(() =>
+      expect(commands.addRelation).toHaveBeenCalledWith({
+        cardId: 'a',
+        relation: notebooks,
       }),
     );
-    expect(commands.addRelation).toHaveBeenCalledWith({
-      cardId: 'a',
-      relation: notebooks,
-    });
     expect(onAnnounce).toHaveBeenCalledWith(
       'Admissão da Marina passou a se relacionar com CMP-1 Notebooks (Compras).',
     );
   });
 
-  it('não grava a ponta deste quadro quando a outra falha, e mostra o motivo', async () => {
-    const { commands } = setup({
-      mirror: { ok: false, message: 'O outro quadro está fora do ar.' },
-    });
+  it('mostra a relação lida do serviço como link para o card no quadro dele e tira das opções', async () => {
+    await setup({ relations: [notebooks] });
 
-    await chooseCard('Notebooks');
-    fireEvent.click(screen.getByRole('button', { name: 'Relacionar' }));
-
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'O outro quadro está fora do ar.',
-    );
-    expect(commands.addRelation).not.toHaveBeenCalled();
-  });
-
-  it('mostra a relação como link para o card no quadro dele e tira das opções', async () => {
-    setup({ relations: [notebooks] });
-
-    const link = screen.getByRole('link', { name: /CMP-1 Notebooks/ });
+    const link = await screen.findByRole('link', { name: /CMP-1 Notebooks/ });
     expect(link.getAttribute('href')).toBe('/quadro?quadro=board-1&card=CMP-1');
 
     fireEvent.change(screen.getByLabelText('Outro quadro'), {
@@ -145,44 +146,26 @@ describe('RelationsSection', () => {
     ).toBeNull();
   });
 
-  it('desfaz a relação nos dois quadros', async () => {
-    const { related, commands } = setup({ relations: [notebooks] });
+  it('desfaz a relação pelo comando', async () => {
+    const { commands, onAnnounce } = await setup({ relations: [notebooks] });
 
     fireEvent.click(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: 'Desfazer a relação com CMP-1 Notebooks',
       }),
     );
 
-    await waitFor(() =>
-      expect(commands.removeRelation).toHaveBeenCalledWith({
-        cardId: 'a',
-        target: notebooks,
-      }),
-    );
-    expect(related.mirror).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'remove', boardId: 'board-1' }),
-    );
-  });
-
-  it('mantém a relação quando a outra ponta não pode ser tirada', async () => {
-    const { commands } = setup({
-      relations: [notebooks],
-      mirror: { ok: false, message: 'Sem conexão.' },
+    expect(commands.removeRelation).toHaveBeenCalledWith({
+      cardId: 'a',
+      target: { ...notebooks, archived: false },
     });
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Desfazer a relação com CMP-1 Notebooks',
-      }),
+    expect(onAnnounce).toHaveBeenCalledWith(
+      'Admissão da Marina deixou de se relacionar com CMP-1 Notebooks (Compras).',
     );
-
-    expect((await screen.findByRole('alert')).textContent).toBe('Sem conexão.');
-    expect(commands.removeRelation).not.toHaveBeenCalled();
   });
 
   it('avisa quando a leitura do outro quadro falha', async () => {
-    const { related } = setup();
+    const { related } = await setup();
     vi.mocked(related.cards).mockResolvedValueOnce({
       ok: false,
       message: 'Não foi possível ler o outro quadro.',
@@ -195,5 +178,42 @@ describe('RelationsSection', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Não foi possível ler o outro quadro.',
     );
+  });
+
+  it('fora do quadro do serviço, não tem relações para ler', () => {
+    const board = processBoard({
+      todo: [{ id: 'a', title: 'Admissão da Marina', number: 3 }],
+    });
+    const related: RelatedBoards = {
+      cards: async () => ({ ok: true, cards: [] }),
+    };
+    render(
+      <RelationsSection
+        card={cardOf({ board, cardId: 'a' })}
+        scope={{
+          boardId: 'board-2',
+          boardName: 'Pessoas',
+          otherBoards: [],
+          related,
+        }}
+        commands={{ addRelation: vi.fn(), removeRelation: vi.fn() }}
+      />,
+    );
+
+    expect(
+      screen.getByText('Nenhuma relação com cards de outros quadros.'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Carregar mais relações' }),
+    ).toBeNull();
+  });
+
+  it('marca a outra ponta arquivada', async () => {
+    await setup({ relations: [notebooks], archived: true });
+
+    expect(
+      (await screen.findByRole('link', { name: /CMP-1 Notebooks/ }))
+        .textContent,
+    ).toContain('Compras (arquivado)');
   });
 });

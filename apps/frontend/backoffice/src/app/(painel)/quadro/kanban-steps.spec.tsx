@@ -1,27 +1,23 @@
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 
-import { KanbanBoard } from './kanban-board';
-import type { BoardLane } from './model/board';
-import { STEPS_NOW, stepsBoard } from './pending-steps-test-data';
 import {
   detailsPanel,
-  renderStoredBoard,
+  renderBoard,
   showView,
-  TEST_BOARD_KEY,
   tableCardTitles,
-} from './stored-board-test-kit';
+} from './board-screen-test-kit';
+import { processBoard } from './model/process-test-data';
+import { boardStorageKey } from './model/workspace';
+import { STEPS_NOW, stepsBoard } from './pending-steps-test-data';
+import { settle } from './service-screen-test-kit';
+import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import { boardViewKey } from './use-board-view';
-
-const plainLanes: readonly BoardLane[] = [
-  { id: 'todo', title: 'A fazer', cards: [{ id: 'a', title: 'Card A' }] },
-];
 
 function table(): HTMLElement {
   return screen.getByRole('table', {
@@ -41,7 +37,7 @@ function chooseRole(value: string) {
   fireEvent.change(roleFilter(), { target: { value } });
 }
 
-describe('KanbanBoard: visão "Etapas"', () => {
+describe('ServiceKanbanBoard: visão "Etapas"', () => {
   beforeEach(() => {
     // NOTE: só o relógio é simulado, para a etapa atrasada não depender do dia em que o teste roda.
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -54,7 +50,7 @@ describe('KanbanBoard: visão "Etapas"', () => {
   });
 
   it('lista as etapas pendentes do quadro, da que vence primeiro para as sem prazo', async () => {
-    await renderStoredBoard(stepsBoard());
+    await renderBoard(stepsBoard());
 
     showView('Etapas');
 
@@ -78,7 +74,7 @@ describe('KanbanBoard: visão "Etapas"', () => {
   });
 
   it('destaca a etapa atrasada e conta as etapas e as atrasadas', async () => {
-    await renderStoredBoard(stepsBoard());
+    await renderBoard(stepsBoard());
 
     showView('Etapas');
 
@@ -88,7 +84,7 @@ describe('KanbanBoard: visão "Etapas"', () => {
   });
 
   it('filtra as etapas por papel, inclusive as sem papel', async () => {
-    await renderStoredBoard(stepsBoard());
+    await renderBoard(stepsBoard());
     showView('Etapas');
     expect(Array.from(roleFilter().options, (option) => option.text)).toEqual([
       'Todos os papéis',
@@ -109,7 +105,7 @@ describe('KanbanBoard: visão "Etapas"', () => {
   });
 
   it('abre o card ao acionar o título da linha e devolve o foco a ele ao fechar o painel', async () => {
-    await renderStoredBoard(stepsBoard());
+    await renderBoard(stepsBoard());
     showView('Etapas');
     const title = within(row('Contrato')).getByRole('button', {
       name: 'Contrato',
@@ -130,7 +126,7 @@ describe('KanbanBoard: visão "Etapas"', () => {
   });
 
   it('soma a busca da barra do quadro ao filtro por papel', async () => {
-    await renderStoredBoard(stepsBoard());
+    await renderBoard(stepsBoard());
     showView('Etapas');
 
     fireEvent.change(screen.getByRole('searchbox'), {
@@ -150,7 +146,7 @@ describe('KanbanBoard: visão "Etapas"', () => {
   });
 
   it('volta a mostrar todos os papéis quando o papel escolhido fica sem etapa', async () => {
-    await renderStoredBoard(stepsBoard());
+    await renderBoard(stepsBoard());
     showView('Etapas');
     chooseRole('role:Analista');
     expect(tableCardTitles()).toEqual(['Contrato']);
@@ -161,6 +157,7 @@ describe('KanbanBoard: visão "Etapas"', () => {
     fireEvent.click(
       within(detailsPanel()).getByRole('button', { name: 'Arquivar card' }),
     );
+    await settle();
 
     expect(roleFilter().value).toBe('all');
     expect(tableCardTitles()).toEqual(['Proposta', 'Cadastro', 'Auditoria']);
@@ -168,20 +165,20 @@ describe('KanbanBoard: visão "Etapas"', () => {
   });
 
   it('grava a visão como preferência e a retoma ao reabrir o quadro', async () => {
-    await renderStoredBoard(stepsBoard());
+    await renderBoard(stepsBoard());
     showView('Etapas');
-    expect(localStorage.getItem(boardViewKey(TEST_BOARD_KEY))).toContain(
-      '"mode":"steps"',
-    );
+    expect(
+      localStorage.getItem(boardViewKey(boardStorageKey(SCREEN_BOARD_ID))),
+    ).toContain('"mode":"steps"');
 
     cleanup();
-    await renderStoredBoard(stepsBoard());
+    await renderBoard(stepsBoard());
 
     expect(table()).toBeTruthy();
   });
 
-  it('explica quando nenhum card tem etapa pendente', () => {
-    render(<KanbanBoard initialLanes={plainLanes} />);
+  it('explica quando nenhum card tem etapa pendente', async () => {
+    await renderBoard(processBoard({ todo: [{ id: 'a', title: 'Card A' }] }));
 
     showView('Etapas');
 
@@ -204,7 +201,7 @@ describe('KanbanBoard: visão "Etapas"', () => {
         cards: lane.cards.filter((card) => card.id === 'proposta'),
       })),
     };
-    await renderStoredBoard(single);
+    await renderBoard(single);
 
     showView('Etapas');
 

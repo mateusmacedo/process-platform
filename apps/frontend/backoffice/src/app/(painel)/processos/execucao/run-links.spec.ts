@@ -1,7 +1,6 @@
 import { parseRunViewRef } from '@/shared/process/run-view-store';
 
-import { RUNS_HREF, runDiagramHref } from './run-links';
-import { REF_PARAM } from './use-run-view';
+import { REF_PARAM, RUNS_HREF, runDiagramHref } from './run-links';
 
 describe('runDiagramHref', () => {
   it('aponta para a página das execuções com a referência do quadro e do card', () => {

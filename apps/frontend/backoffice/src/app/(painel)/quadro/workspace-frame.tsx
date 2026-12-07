@@ -11,7 +11,7 @@ import {
 } from './dialogs/workspace-dialogs';
 import { validBoardName, type WorkspaceBoard } from './model/workspace';
 import { useBoardAddress } from './use-board-address';
-import type { WorkspaceState } from './use-workspace';
+import type { WorkspaceState } from './workspace-state';
 
 export interface WorkspaceFrameProps {
   readonly workspace: WorkspaceState;

@@ -240,7 +240,6 @@ describe('ProcessDiagramLink: quadro gravado no servidor', () => {
 
   it.each<[string, SaveStatus]>([
     ['falha', { kind: 'failed', message: 'Sem conexão.', busy: false }],
-    ['conflito', { kind: 'conflict', busy: false }],
   ])(
     'não segue e diz por quê quando a gravação termina em %s',
     async (_name, status) => {

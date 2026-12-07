@@ -10,7 +10,7 @@ import {
 import { parseRunViewRef } from '@/shared/process/run-view-store';
 
 import { NO_WORKSPACE_MESSAGE } from '../use-boards-reading';
-import { REF_PARAM } from './use-run-view';
+import { REF_PARAM } from './run-links';
 
 /** O que o endereço e a API dizem sobre a execução pedida. */
 export type RemoteRunReading =

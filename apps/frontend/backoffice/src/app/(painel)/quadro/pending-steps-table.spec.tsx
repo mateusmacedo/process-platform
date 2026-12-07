@@ -7,13 +7,20 @@ import {
   processBoard,
 } from './model/process-test-data';
 import { PendingStepsTable } from './pending-steps-table';
-import { STEPS_NOW, stepsBoard } from './pending-steps-test-data';
+import { STEPS_NOW, STEPS_PEOPLE, stepsBoard } from './pending-steps-test-data';
 
 function setup(steps?: readonly PendingStep[]) {
   const onOpen = vi.fn();
   render(
     <PendingStepsTable
-      steps={steps ?? pendingSteps({ board: stepsBoard(), now: STEPS_NOW })}
+      steps={
+        steps ??
+        pendingSteps({
+          board: stepsBoard(),
+          people: STEPS_PEOPLE,
+          now: STEPS_NOW,
+        })
+      }
       keyPrefix="QD"
       onOpen={onOpen}
     />,
@@ -129,7 +136,9 @@ describe('PendingStepsTable', () => {
       doing: [pair.child],
       processes: [boardProcess()],
     });
-    const onOpen = setup(pendingSteps({ board, now: STEPS_NOW }));
+    const onOpen = setup(
+      pendingSteps({ board, people: STEPS_PEOPLE, now: STEPS_NOW }),
+    );
 
     fireEvent.click(
       within(row('Card c1')).getByRole('button', { name: 'Card c2' }),
@@ -151,7 +160,11 @@ describe('PendingStepsTable', () => {
   });
 
   it('deixa em branco o instante que não dá para ler', () => {
-    const steps = pendingSteps({ board: stepsBoard(), now: STEPS_NOW });
+    const steps = pendingSteps({
+      board: stepsBoard(),
+      people: STEPS_PEOPLE,
+      now: STEPS_NOW,
+    });
     setup([{ ...steps[0], since: 'ontem' }]);
 
     expect(moments('Contrato')[0].textContent).toBe('');

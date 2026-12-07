@@ -495,7 +495,6 @@ describe('useProcessCatalog', () => {
         wrapper: ({ children }) => (
           <PanelApiProvider
             value={{
-              boards: {} as never,
               board: {} as never,
               cards: {} as never,
               processDefinitions: api,

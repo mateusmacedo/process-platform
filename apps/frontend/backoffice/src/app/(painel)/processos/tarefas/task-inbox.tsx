@@ -12,13 +12,17 @@ import { TaskList } from './task-list';
 
 /**
  * Caixa de tarefas: as etapas que esperam uma pessoa nos cards de todos os quadros. Enquanto lê, mostra o
- * carregamento; quando a leitura falha, oferece a nova tentativa; e sem nenhuma tarefa, diz de onde elas vêm.
+ * carregamento; quando a leitura falha, oferece a nova tentativa, salvo quando ler de novo não muda nada (sem a API do
+ * painel), em que só diz o motivo; e sem nenhuma tarefa, diz de onde elas vêm.
  */
 export function TaskInbox() {
-  const { reading, retry } = useBoardsReading(collectTasks);
+  const { reading, retry, canRetry } = useBoardsReading(collectTasks);
 
   if (reading.kind === 'pending') {
     return <LoadingState label="Carregando as tarefas…" rows={3} />;
+  }
+  if (reading.kind === 'failed' && !canRetry) {
+    return <EmptyState message={reading.message} />;
   }
   if (reading.kind === 'failed') {
     return (

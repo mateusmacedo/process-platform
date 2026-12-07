@@ -4,6 +4,7 @@ import { useReloadOnFocus } from '@/shared/hooks/use-reload-on-focus';
 
 import type { BoardCommands } from './board-commands';
 import type { BoardReadingsScope } from './board-readings-context';
+import type { BoardStorage } from './board-storage';
 import type { ArchiveEntry, Board } from './model/board';
 import { createBoard } from './model/board-state';
 import { serviceBoardCommands } from './service-board-commands';
@@ -14,7 +15,6 @@ import {
   type LoadPhase,
   READY,
 } from './store/load-phase';
-import type { BoardStorage } from './use-board-storage';
 import type { PagedReading } from './use-read-pages';
 import { useServiceReadings } from './use-service-readings';
 import { useUnsavedWarning } from './use-unsaved-warning';
@@ -50,9 +50,6 @@ interface Reading {
 
 /** O quadro antes da primeira leitura, que a tela não mostra: ela mostra o aviso de carregando. */
 const UNREAD_BOARD = createBoard({ lanes: [] });
-
-// NOTE: o serviço não tem conflito de documento; a revisão velha volta na própria intenção, com o card relido.
-const noConflict = (): undefined => undefined;
 
 /**
  * O quadro que vive no serviço `board`: lê o quadro e a primeira página de cada coluna ao montar, relê ao voltar para a
@@ -125,11 +122,7 @@ export function useBoard(params: UseBoardParams): BoardState {
       phase,
       retryLoad: () => setReading({ store, phase: LOADING }),
       save: status,
-      saveActions: {
-        retry: store.retry,
-        keepMine: noConflict,
-        takeTheirs: noConflict,
-      },
+      saveActions: { retry: store.retry },
       flush: () => store.flush().then(() => store.snapshot().status),
     },
     commands,

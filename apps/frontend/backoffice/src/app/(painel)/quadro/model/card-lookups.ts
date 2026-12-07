@@ -30,25 +30,27 @@ export interface CardLookupsParams {
   readonly board: Board;
   /** As colunas que estão na tela. */
   readonly shown: readonly BoardLane[];
-  /** Quem pode ser responsável: as pessoas do documento ou os membros do espaço, no quadro do serviço. */
+  /** Quem pode ser responsável: os membros do espaço. */
   readonly people: readonly BoardPerson[];
 }
 
-/** O progresso de cada card: o contado pelo serviço, quando ele contou, ou o das colunas na tela. */
+/**
+ * O progresso de cada card: o contado pelo serviço, quando ele contou, ou o das colunas na tela. Sem coluna de
+ * conclusão não há progresso, e o card mostra só quantos filhos tem.
+ */
 export function boardProgress(
   board: Board,
 ): ReadonlyMap<string, ChildProgress> {
+  const doneLaneId = board.config.doneLaneId;
   const progress = new Map(
-    aggregateProgress({
-      lanes: board.lanes,
-      doneLaneId: board.config.doneLaneId,
-    }),
+    aggregateProgress({ lanes: board.lanes, doneLaneId }),
   );
   for (const card of allCards(board.lanes)) {
     if (card.children === undefined) {
       continue;
     }
-    const counted = countedProgress(card.children);
+    const counted =
+      doneLaneId === undefined ? undefined : countedProgress(card.children);
     if (counted === undefined) {
       progress.delete(card.id);
     } else {

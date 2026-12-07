@@ -75,7 +75,6 @@ export function AttachmentsSection({
         onAdd={(link) => commands.addAttachment({ cardId, attachment: link })}
       />
       <AttachmentFileInput
-        inService={download !== undefined}
         onAdd={(file) => commands.addAttachment({ cardId, attachment: file })}
       />
     </section>

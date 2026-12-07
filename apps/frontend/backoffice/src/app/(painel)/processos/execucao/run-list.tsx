@@ -11,13 +11,17 @@ import { useBoardRuns } from './use-board-runs';
 
 /**
  * Lista das execuções em andamento dos cards de todos os quadros. Enquanto lê, mostra o carregamento; quando a leitura
- * falha, oferece a nova tentativa; e sem nenhuma execução, diz como começar uma.
+ * falha, oferece a nova tentativa, salvo quando ler de novo não muda nada (sem a API do painel), em que só diz o
+ * motivo; e sem nenhuma execução, diz como começar uma.
  */
 export function RunList() {
-  const { reading, retry } = useBoardRuns();
+  const { reading, retry, canRetry } = useBoardRuns();
 
   if (reading.kind === 'pending') {
     return <LoadingState label="Carregando as execuções…" rows={3} />;
+  }
+  if (reading.kind === 'failed' && !canRetry) {
+    return <EmptyState message={reading.message} />;
   }
   if (reading.kind === 'failed') {
     return (

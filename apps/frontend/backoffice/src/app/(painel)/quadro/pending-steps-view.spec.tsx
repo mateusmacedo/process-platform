@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
-import { stepsBoard } from './pending-steps-test-data';
+import { STEPS_PEOPLE, stepsBoard } from './pending-steps-test-data';
 import { PendingStepsView } from './pending-steps-view';
 
 const everyCard = { filtering: false, matches: () => true };
@@ -9,6 +9,7 @@ function setup(isClient: boolean) {
   render(
     <PendingStepsView
       board={stepsBoard()}
+      people={STEPS_PEOPLE}
       filter={everyCard}
       isClient={isClient}
       onOpen={vi.fn()}

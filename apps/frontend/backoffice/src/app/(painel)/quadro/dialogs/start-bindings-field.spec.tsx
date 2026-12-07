@@ -1,8 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import type { ProcessDefinition } from '@/shared/process/catalog';
+import { createHttpCatalogStore } from '@/shared/process/catalog-http-store';
+import { fakeDefinitionsApi } from '@/shared/process/definitions-api-fake';
+
 import type { BoardStartBinding } from '../model/board';
 import { boardProcess } from '../model/process-test-data';
-import { published, seedCatalog } from '../process-test-kit';
+import { published } from '../process-test-kit';
 import { StartBindingsField } from './start-bindings-field';
 
 const lanes = [
@@ -17,15 +21,27 @@ const any: BoardStartBinding = {
   process: boardProcess(),
 };
 
-function renderField(bindings: readonly BoardStartBinding[] = []) {
+const PUBLISHED: readonly ProcessDefinition[] = [
+  published({ id: 'process-1', name: 'Atendimento', versions: 2 }),
+];
+
+interface RenderFieldParams {
+  readonly bindings?: readonly BoardStartBinding[];
+  /** Os processos publicados na API do painel; sem eles, o "Atendimento" em duas versões. */
+  readonly catalog?: readonly ProcessDefinition[];
+}
+
+function renderField(params: RenderFieldParams = {}) {
   const onChange = vi.fn();
+  const definitions = fakeDefinitionsApi(params.catalog ?? PUBLISHED);
   render(
     <StartBindingsField
       lanes={lanes}
       doneLaneId="done"
       cardTypes={cardTypes}
-      bindings={bindings}
+      bindings={params.bindings ?? []}
       onChange={onChange}
+      catalogStore={createHttpCatalogStore(definitions)}
     />,
   );
   return onChange;
@@ -39,13 +55,6 @@ async function openForm() {
 }
 
 describe('StartBindingsField', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    seedCatalog([
-      published({ id: 'process-1', name: 'Atendimento', versions: 2 }),
-    ]);
-  });
-
   it('adiciona um início automático com o tipo, a coluna e a última versão do processo', async () => {
     const onChange = renderField();
     await openForm();
@@ -75,7 +84,7 @@ describe('StartBindingsField', () => {
   });
 
   it('recusa o segundo início automático para o mesmo tipo na mesma coluna', async () => {
-    const onChange = renderField([any]);
+    const onChange = renderField({ bindings: [any] });
     await openForm();
 
     fireEvent.change(screen.getByLabelText('Coluna de entrada'), {
@@ -94,7 +103,7 @@ describe('StartBindingsField', () => {
   });
 
   it('lista os inícios automáticos em uma frase e tira o escolhido', () => {
-    const onChange = renderField([any]);
+    const onChange = renderField({ bindings: [any] });
     const text =
       'Qualquer card que entra em Em andamento inicia Processo (versão 1)';
 
@@ -109,8 +118,7 @@ describe('StartBindingsField', () => {
   });
 
   it('diz quando não há processo publicado para usar', async () => {
-    seedCatalog([]);
-    renderField();
+    renderField({ catalog: [] });
     fireEvent.click(
       screen.getByRole('button', { name: 'Adicionar início automático' }),
     );

@@ -1,9 +1,15 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-
 import {
-  storeBoards,
+  fireEvent,
+  type RenderResult,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+
+import { PANEL_API_OFF_MESSAGE, type PanelApi } from '@/shared/api/panel-api';
+import { PanelApiProvider } from '@/shared/api/panel-api-context';
+import {
   storedPlan,
-  testBoard,
   testServiceBoard,
 } from '@/shared/process/board-runs-test-kit';
 import { serviceCard } from '@/shared/process/board-service-records';
@@ -47,28 +53,37 @@ const plan = planOf([
 ]);
 
 /** Quadro "Vendas": o pedido da Ana está em "Separar", atrasado; a cobrança, sem responsável, está em "Cobrar". */
-const board = {
-  ...testBoard({
-    cards: [
-      {
-        id: 'card-1',
-        number: 1,
-        title: 'Atender o pedido',
-        assigneeId: 'p1',
-        process: begin(plan),
-      },
-      {
-        id: 'card-2',
-        number: 2,
-        title: 'Cobrar o cliente',
-        process: resolve({ plan, run: begin(plan), stepRef: 'pick' }),
-      },
-    ],
-    processes: [storedPlan(plan)],
-  }),
-  config: { keyPrefix: 'QD', people: [{ id: 'p1', name: 'Ana Souza' }] },
-};
-const sales = { id: 'board-1', name: 'Vendas', board };
+const sales = testServiceBoard({
+  id: 'board-1',
+  name: 'Vendas',
+  processes: [storedPlan(plan)],
+  cards: [
+    serviceCard({
+      id: 'card-1',
+      number: 1,
+      title: 'Atender o pedido',
+      assigneeId: 'p1',
+      process: begin(plan),
+    }),
+    serviceCard({
+      id: 'card-2',
+      number: 2,
+      title: 'Cobrar o cliente',
+      process: resolve({ plan, run: begin(plan), stepRef: 'pick' }),
+    }),
+  ],
+});
+
+/** A caixa de tarefas com a sessão e a API do painel; sem `api`, a do serviço com o quadro "Vendas". */
+function renderInbox(
+  api: PanelApi = serviceServer({ boards: [sales] }).api,
+): RenderResult {
+  return render(
+    <ServiceProviders api={api}>
+      <TaskInbox />
+    </ServiceProviders>,
+  );
+}
 
 function table() {
   return screen.findByRole('table', { name: 'Tarefas esperando ação' });
@@ -84,21 +99,21 @@ async function stepsInOrder(): Promise<(string | null)[]> {
   );
 }
 
-describe('TaskInbox com os quadros gravados no navegador', () => {
+describe('TaskInbox', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
+    stubWorkspaceMembers([{ personId: 'p1', name: 'Ana Souza' }]);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     window.localStorage.clear();
   });
 
   it('mostra o carregamento enquanto lê e, depois, as tarefas com as atrasadas primeiro', async () => {
-    storeBoards([sales]);
-
-    render(<TaskInbox />);
+    renderInbox();
 
     expect(screen.getByText('Carregando as tarefas…')).toBeTruthy();
     expect(await stepsInOrder()).toEqual(['Separar Atrasada', 'Cobrar']);
@@ -106,8 +121,7 @@ describe('TaskInbox com os quadros gravados no navegador', () => {
   });
 
   it('mostra em cada linha o processo, o card com o link, o quadro, o papel, o responsável e o prazo', async () => {
-    storeBoards([sales]);
-    render(<TaskInbox />);
+    renderInbox();
 
     const [late, open] = within(await table())
       .getAllByRole('row')
@@ -136,8 +150,7 @@ describe('TaskInbox com os quadros gravados no navegador', () => {
   });
 
   it('filtra por papel, por card sem responsável e pelas atrasadas, e limpa os filtros', async () => {
-    storeBoards([sales]);
-    render(<TaskInbox />);
+    renderInbox();
     await table();
 
     fireEvent.change(screen.getByLabelText('Papel'), {
@@ -160,8 +173,7 @@ describe('TaskInbox com os quadros gravados no navegador', () => {
   });
 
   it('diz quando nenhuma tarefa passa nos filtros', async () => {
-    storeBoards([sales]);
-    render(<TaskInbox />);
+    renderInbox();
     await table();
 
     fireEvent.change(screen.getByLabelText('Papel'), {
@@ -176,15 +188,15 @@ describe('TaskInbox com os quadros gravados no navegador', () => {
   });
 
   it('lembra o filtro neste navegador e ignora o papel lembrado que não existe mais', async () => {
-    storeBoards([sales]);
-    const first = render(<TaskInbox />);
+    const api = serviceServer({ boards: [sales] }).api;
+    const first = renderInbox(api);
     await table();
     fireEvent.change(screen.getByLabelText('Papel'), {
       target: { value: 'Estoque' },
     });
     first.unmount();
 
-    render(<TaskInbox />);
+    renderInbox(api);
     expect(await stepsInOrder()).toEqual(['Separar Atrasada']);
 
     window.localStorage.setItem(
@@ -192,16 +204,18 @@ describe('TaskInbox com os quadros gravados no navegador', () => {
       JSON.stringify({ role: 'Compras', assignee: 7 }),
     );
     first.unmount();
-    render(<TaskInbox />);
+    renderInbox(api);
     expect((await screen.findAllByText('2 tarefas')).length).toBeGreaterThan(0);
   });
 
   it('sem tarefa esperando, diz de onde elas vêm e leva ao quadro', async () => {
-    storeBoards([
-      { id: 'board-1', name: 'Vendas', board: testBoard({ cards: [] }) },
-    ]);
+    const empty = testServiceBoard({
+      id: 'board-1',
+      name: 'Vendas',
+      cards: [],
+    });
 
-    render(<TaskInbox />);
+    renderInbox(serviceServer({ boards: [empty] }).api);
 
     expect(await screen.findByText('Nenhuma tarefa esperando.')).toBeTruthy();
     expect(
@@ -210,50 +224,9 @@ describe('TaskInbox com os quadros gravados no navegador', () => {
         .getAttribute('href'),
     ).toBe('/quadro');
   });
-});
 
-describe('TaskInbox com a API do painel', () => {
-  /** O quadro "Vendas" no serviço `board`, com os mesmos cards do quadro gravado no navegador. */
-  const serviceSales = testServiceBoard({
-    id: 'board-1',
-    name: 'Vendas',
-    processes: [storedPlan(plan)],
-    cards: [
-      serviceCard({
-        id: 'card-1',
-        number: 1,
-        title: 'Atender o pedido',
-        assigneeId: 'p1',
-        process: begin(plan),
-      }),
-      serviceCard({
-        id: 'card-2',
-        number: 2,
-        title: 'Cobrar o cliente',
-        process: resolve({ plan, run: begin(plan), stepRef: 'pick' }),
-      }),
-    ],
-  });
-
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(NOW));
-    stubWorkspaceMembers([{ personId: 'p1', name: 'Ana Souza' }]);
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    window.localStorage.clear();
-  });
-
-  it('lê as tarefas dos quadros do workspace, com o responsável pelos membros do espaço', async () => {
-    const { api } = serviceServer({ boards: [serviceSales] });
-    render(
-      <ServiceProviders api={api}>
-        <TaskInbox />
-      </ServiceProviders>,
-    );
+  it('lê o responsável de cada card pelos membros do espaço de trabalho', async () => {
+    renderInbox();
 
     expect(await stepsInOrder()).toEqual(['Separar Atrasada', 'Cobrar']);
     const [late] = within(await table())
@@ -263,13 +236,9 @@ describe('TaskInbox com a API do painel', () => {
   });
 
   it('quando a lista de quadros falha, oferece tentar de novo e mostra as tarefas depois', async () => {
-    const { service, api } = serviceServer({ boards: [serviceSales] });
+    const { service, api } = serviceServer({ boards: [sales] });
     service.failNext({ operation: 'listBoards', kind: 'network' });
-    render(
-      <ServiceProviders api={api}>
-        <TaskInbox />
-      </ServiceProviders>,
-    );
+    renderInbox(api);
 
     expect(
       await screen.findByText('Não foi possível carregar as tarefas.'),
@@ -277,5 +246,19 @@ describe('TaskInbox com a API do painel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tentar/ }));
 
     expect(await stepsInOrder()).toEqual(['Separar Atrasada', 'Cobrar']);
+  });
+});
+
+describe('TaskInbox sem a API do painel', () => {
+  it('diz que os quadros precisam da API, sem oferecer a nova tentativa', async () => {
+    render(
+      <PanelApiProvider value={null}>
+        <TaskInbox />
+      </PanelApiProvider>,
+    );
+
+    expect(await screen.findByText(PANEL_API_OFF_MESSAGE)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Tentar/ })).toBeNull();
+    expect(screen.queryByText('Nenhuma tarefa esperando.')).toBeNull();
   });
 });

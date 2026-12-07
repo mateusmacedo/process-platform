@@ -132,7 +132,6 @@ export function CardDetails({
       {relationsScope ? (
         <RelationsSection
           card={card}
-          board={board}
           scope={relationsScope}
           commands={commands}
           onAnnounce={actions.onAnnounce}

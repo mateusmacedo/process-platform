@@ -1,6 +1,7 @@
 import type { RunViewRefParams } from '@/shared/process/run-view-store';
 
-import { REF_PARAM } from './use-run-view';
+/** Parâmetro do endereço com a referência da execução: `?ref=<id do quadro>:<id do card>`. */
+export const REF_PARAM = 'ref';
 
 /** Endereço da página das execuções: sem a referência de uma execução, ela mostra a lista das que estão em andamento. */
 export const RUNS_HREF = '/processos/execucao';

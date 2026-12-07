@@ -6,10 +6,19 @@ import {
   within,
 } from '@testing-library/react';
 
-import { KanbanBoard } from './kanban-board';
-import type { BoardLane } from './model/board';
+import {
+  cardItem,
+  detailsPanel,
+  openCard,
+  renderBoard,
+} from './board-screen-test-kit';
+import { cardTitles } from './lane-screen-test-kit';
+import type { Board, BoardLane } from './model/board';
+import { createBoard } from './model/board-state';
+import { ServiceKanbanBoard } from './service-kanban-board';
+import { settle } from './service-screen-test-kit';
+import { setupStore } from './store/command-store-test-kit';
 
-// Hierarquia: Item A > Item B > Item C, e Item D solto.
 const lanes: readonly BoardLane[] = [
   {
     id: 'todo',
@@ -27,31 +36,18 @@ const lanes: readonly BoardLane[] = [
   { id: 'done', title: 'Concluído', cards: [{ id: 'd', title: 'Item D' }] },
 ];
 
-function lane(name: string) {
-  return screen.getByRole('region', { name });
+/** A hierarquia Item A > Item B > Item C, e o Item D solto. */
+function hierarchyBoard(): Board {
+  return createBoard({ lanes });
 }
 
-function cardTitles(laneName: string): string[] {
-  return within(lane(laneName))
-    .queryAllByRole('heading', { level: 3 })
-    .map((heading) => heading.textContent ?? '');
+async function openAndSettle(title: string): Promise<void> {
+  openCard(title);
+  await settle();
 }
 
-function cardItem(title: string): HTMLElement {
-  const heading = screen.getByRole('heading', { level: 3, name: title });
-  return heading.closest('li') as HTMLElement;
-}
-
-function openCard(title: string) {
-  fireEvent.click(within(cardItem(title)).getByRole('button', { name: title }));
-}
-
-function panel() {
-  return screen.getByRole('dialog', { name: 'Detalhes do card' });
-}
-
-function field(name: string) {
-  return within(panel()).getByLabelText(name) as
+function field(name: string): HTMLInputElement | HTMLSelectElement {
+  return within(detailsPanel()).getByLabelText(name) as
     | HTMLInputElement
     | HTMLSelectElement;
 }
@@ -60,9 +56,20 @@ function optionLabels(select: HTMLSelectElement): string[] {
   return Array.from(select.options, (option) => option.textContent ?? '');
 }
 
-describe('KanbanBoard: detalhes e hierarquia', () => {
-  it('mostra o pai e a quantidade de filhos na face do card', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
+/** O card aberto no painel fica destacado; o destaque não tem papel nem rótulo para o leitor de tela. */
+function isHighlighted(title: string): boolean {
+  return cardItem(title).classList.contains('kanban-card--open');
+}
+
+function cardButton(title: string): HTMLElement {
+  return within(cardItem(title)).getByRole('button', { name: title });
+}
+
+describe('ServiceKanbanBoard: detalhes e hierarquia', () => {
+  afterEach(() => localStorage.clear());
+
+  it('mostra o pai e a quantidade de filhos contada pelo serviço na face do card', async () => {
+    await renderBoard(hierarchyBoard());
 
     expect(
       within(cardItem('Item B')).getByText('Filho de Item A'),
@@ -72,126 +79,129 @@ describe('KanbanBoard: detalhes e hierarquia', () => {
   });
 
   it('abre os detalhes com o clique, destaca o card e leva o foco ao painel', async () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    openCard('Item A');
+    await renderBoard(hierarchyBoard());
+    await openAndSettle('Item A');
 
-    expect(panel().classList.contains('kanban-details')).toBe(true);
-    expect(cardItem('Item A').classList.contains('kanban-card--open')).toBe(
-      true,
-    );
+    expect(isHighlighted('Item A')).toBe(true);
     expect(field('Título').value).toBe('Item A');
     expect(field('Descrição').value).toBe('Descrição do A');
     expect(field('Coluna').value).toBe('todo');
-    await waitFor(() => expect(document.activeElement).toBe(panel()));
+    await waitFor(() => expect(document.activeElement).toBe(detailsPanel()));
   });
 
   it('fecha pelo botão ou pelo Esc e devolve o foco ao card', async () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    openCard('Item D');
+    await renderBoard(hierarchyBoard());
+    await openAndSettle('Item D');
     fireEvent.click(
-      within(panel()).getByRole('button', { name: 'Fechar os detalhes' }),
+      within(detailsPanel()).getByRole('button', {
+        name: 'Fechar os detalhes',
+      }),
     );
 
-    expect(cardItem('Item D').classList.contains('kanban-card--open')).toBe(
-      false,
-    );
-    expect(document.activeElement).toBe(
-      within(cardItem('Item D')).getByRole('button', { name: 'Item D' }),
-    );
+    expect(isHighlighted('Item D')).toBe(false);
+    expect(document.activeElement).toBe(cardButton('Item D'));
 
-    openCard('Item C');
-    await waitFor(() => expect(document.activeElement).toBe(panel()));
-    fireEvent.keyDown(panel(), { key: 'Escape' });
+    await openAndSettle('Item C');
+    await waitFor(() => expect(document.activeElement).toBe(detailsPanel()));
+    fireEvent.keyDown(detailsPanel(), { key: 'Escape' });
     await waitFor(() =>
-      expect(document.activeElement).toBe(
-        within(cardItem('Item C')).getByRole('button', { name: 'Item C' }),
-      ),
+      expect(document.activeElement).toBe(cardButton('Item C')),
     );
   });
 
-  it('edita título e descrição, e o título vazio não chega ao quadro', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    openCard('Item D');
+  it('edita título e descrição, e o título vazio não chega ao quadro', async () => {
+    await renderBoard(hierarchyBoard());
+    await openAndSettle('Item D');
 
     fireEvent.change(field('Título'), { target: { value: 'Item D2 ' } });
+    await settle();
     expect(cardTitles('Concluído')).toEqual(['Item D2']);
 
     fireEvent.change(field('Título'), { target: { value: '' } });
+    await settle();
     expect(
-      within(panel()).getByText('O título não pode ficar vazio.'),
+      within(detailsPanel()).getByText('O título não pode ficar vazio.'),
     ).toBeTruthy();
     expect(cardTitles('Concluído')).toEqual(['Item D2']);
     fireEvent.blur(field('Título'));
     expect(field('Título').value).toBe('Item D2');
 
     fireEvent.change(field('Descrição'), { target: { value: 'Linha 1 ' } });
+    await settle();
     expect(within(cardItem('Item D2')).getByText('Linha 1')).toBeTruthy();
   });
 
-  it('troca a coluna do card pelo painel', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    openCard('Item A');
+  it('troca a coluna do card pelo painel', async () => {
+    await renderBoard(hierarchyBoard());
+    await openAndSettle('Item A');
     fireEvent.change(field('Coluna'), { target: { value: 'done' } });
+    await settle();
 
     expect(cardTitles('Concluído')).toEqual(['Item D', 'Item A']);
     expect(field('Coluna').value).toBe('done');
   });
 
-  it('oferece como pai só os cards que não fecham ciclo e troca o pai', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    openCard('Item A');
+  it('oferece como pai só os cards que não fecham ciclo e troca o pai', async () => {
+    await renderBoard(hierarchyBoard());
+    await openAndSettle('Item A');
     expect(optionLabels(field('Card pai') as HTMLSelectElement)).toEqual([
       'Nenhum',
       'Item D (Concluído)',
     ]);
 
-    openCard('Item D');
+    await openAndSettle('Item D');
     fireEvent.change(field('Card pai'), { target: { value: 'c' } });
+    await settle();
     expect(
       within(cardItem('Item D')).getByText('Filho de Item C'),
     ).toBeTruthy();
 
     fireEvent.change(field('Card pai'), { target: { value: '' } });
+    await settle();
     expect(within(cardItem('Item D')).queryByText(/Filho de/)).toBeNull();
   });
 
   it('navega pelo caminho até a raiz e pelos filhos, com o foco no painel', async () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    openCard('Item C');
+    await renderBoard(hierarchyBoard());
+    await openAndSettle('Item C');
 
-    const path = within(panel()).getByRole('navigation', {
+    const path = within(detailsPanel()).getByRole('navigation', {
       name: 'Caminho do card na hierarquia',
     });
     expect(path.textContent).toBe('Item AItem BItem C');
-    expect(within(panel()).getByText('Nenhum card filho.')).toBeTruthy();
+    expect(within(detailsPanel()).getByText('Nenhum card filho.')).toBeTruthy();
 
     fireEvent.click(within(path).getByRole('button', { name: 'Item A' }));
+    await settle();
     expect(field('Título').value).toBe('Item A');
-    await waitFor(() => expect(document.activeElement).toBe(panel()));
+    await waitFor(() => expect(document.activeElement).toBe(detailsPanel()));
 
-    const children = within(panel()).getByRole('region', {
-      name: 'Cards filhos',
+    const children = within(detailsPanel()).getByRole('region', {
+      name: /^Cards filhos/,
     });
     expect(within(children).getByRole('listitem').textContent).toBe(
       'Item B (A fazer)',
     );
     fireEvent.click(within(children).getByRole('button', { name: 'Item B' }));
+    await settle();
     expect(field('Título').value).toBe('Item B');
   });
 
-  it('cria cards filhos na coluna do pai, e o Esc fecha só o campo', () => {
-    render(<KanbanBoard initialLanes={lanes} />);
-    openCard('Item C');
+  it('cria cards filhos na coluna do pai, e o Esc fecha só o campo', async () => {
+    await renderBoard(hierarchyBoard());
+    await openAndSettle('Item C');
     fireEvent.click(
-      within(panel()).getByRole('button', { name: 'Criar card filho' }),
+      within(detailsPanel()).getByRole('button', { name: 'Criar card filho' }),
     );
-    const input = within(panel()).getByRole('textbox', {
+    const input = within(detailsPanel()).getByRole('textbox', {
       name: 'Título do novo card filho, na coluna Em andamento',
     });
     fireEvent.change(input, { target: { value: 'Sub 1' } });
     fireEvent.submit(input);
+    await settle();
     fireEvent.change(input, { target: { value: 'Sub 2' } });
     fireEvent.submit(input);
+    await settle();
     fireEvent.keyDown(input, { key: 'Escape' });
 
     expect(cardTitles('Em andamento')).toEqual(['Item C', 'Sub 1', 'Sub 2']);
@@ -199,7 +209,21 @@ describe('KanbanBoard: detalhes e hierarquia', () => {
     expect(within(cardItem('Item C')).getByText('2 filhos')).toBeTruthy();
     expect(field('Título').value).toBe('Item C');
     expect(document.activeElement).toBe(
-      within(panel()).getByRole('button', { name: 'Criar card filho' }),
+      within(detailsPanel()).getByRole('button', { name: 'Criar card filho' }),
     );
+  });
+
+  it('sem os outros quadros do espaço, o card não mostra a seção de relações', async () => {
+    const { store } = setupStore();
+    render(<ServiceKanbanBoard store={store} storageKey="t" boardId="b-1" />);
+    await settle();
+
+    openCard('Papel');
+    await settle();
+
+    expect(detailsPanel()).toBeTruthy();
+    expect(
+      screen.queryByRole('heading', { name: 'Relações com outros quadros' }),
+    ).toBeNull();
   });
 });

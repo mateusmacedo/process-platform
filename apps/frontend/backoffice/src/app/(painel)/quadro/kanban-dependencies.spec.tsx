@@ -1,17 +1,18 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
-import type { Board } from './model/board';
-import { processBoard } from './model/process-test-data';
 import {
   announcement,
   cardItem,
   detailsPanel,
   openCard,
-  renderStoredBoard,
+  renderBoard,
   showView,
-} from './stored-board-test-kit';
+} from './board-screen-test-kit';
+import type { Board } from './model/board';
+import { processBoard } from './model/process-test-data';
+import { settle } from './service-screen-test-kit';
 
-// Beta é bloqueado por Alfa; Gama e Delta estão soltos; Fim já está na coluna de conclusão.
+/** Beta é bloqueado por Alfa; Gama e Delta estão soltos; Fim já está na coluna de conclusão. */
 function board(): Board {
   return processBoard({
     todo: [
@@ -43,26 +44,33 @@ function newBlocker(): HTMLSelectElement {
   ) as HTMLSelectElement;
 }
 
-function addBlocker(cardId: string) {
+async function openAndSettle(title: string): Promise<void> {
+  openCard(title);
+  await settle();
+}
+
+async function addBlocker(cardId: string): Promise<void> {
   fireEvent.change(newBlocker(), { target: { value: cardId } });
   fireEvent.click(
     within(dependencies()).getByRole('button', {
       name: 'Adicionar bloqueador',
     }),
   );
+  await settle();
 }
 
-function moveOpenCardTo(laneId: string) {
+async function moveOpenCardTo(laneId: string): Promise<void> {
   fireEvent.change(within(detailsPanel()).getByLabelText('Coluna'), {
     target: { value: laneId },
   });
+  await settle();
 }
 
-describe('KanbanBoard: dependências entre cards', () => {
+describe('ServiceKanbanBoard: dependências entre cards', () => {
   afterEach(() => localStorage.clear());
 
   it('marca com o selo "Bloqueado" o card com bloqueador pendente, no quadro e na lista', async () => {
-    await renderStoredBoard(board());
+    await renderBoard(board());
 
     expect(within(cardItem('Beta')).getByText('Bloqueado')).toBeTruthy();
     expect(within(cardItem('Alfa')).queryByText('Bloqueado')).toBeNull();
@@ -76,32 +84,29 @@ describe('KanbanBoard: dependências entre cards', () => {
     ).toBeTruthy();
   });
 
-  it('adiciona um bloqueador pelo painel, anuncia, marca o card e registra no histórico', async () => {
-    await renderStoredBoard(board());
-    openCard('Gama');
+  it('adiciona um bloqueador pelo painel, anuncia e marca o card', async () => {
+    const service = await renderBoard(board());
+    await openAndSettle('Gama');
     expect(within(dependencies()).getByText('Nenhum bloqueador.')).toBeTruthy();
 
-    addBlocker('alfa');
-    await act(() => Promise.resolve());
+    await addBlocker('alfa');
 
     expect(listItems('Bloqueado por')).toEqual(['Alfa (A fazer) Pendente']);
     expect(announcement()).toBe('Card Alfa passou a bloquear Gama.');
     expect(within(cardItem('Gama')).getByText('Bloqueado')).toBeTruthy();
-    expect(
-      within(detailsPanel()).getByText('Passou a ser bloqueado por Alfa.'),
-    ).toBeTruthy();
     expect(newBlocker().value).toBe('');
+    expect(service.calls.map((call) => call.method)).toContain('chooseBlocker');
   });
 
   it('mostra em "Bloqueia" os cards que dependem do card e abre cada um pelo link', async () => {
-    await renderStoredBoard(board());
-    openCard('Alfa');
+    await renderBoard(board());
+    await openAndSettle('Alfa');
 
     expect(listItems('Bloqueia')).toEqual(['Beta (A fazer)']);
     fireEvent.click(
       within(dependencies()).getByRole('button', { name: 'Beta' }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(
       (within(detailsPanel()).getByLabelText('Título') as HTMLInputElement)
@@ -111,8 +116,8 @@ describe('KanbanBoard: dependências entre cards', () => {
   });
 
   it('não oferece como bloqueador o próprio card nem o que fecharia um ciclo', async () => {
-    await renderStoredBoard(board());
-    openCard('Alfa');
+    await renderBoard(board());
+    await openAndSettle('Alfa');
 
     const options = Array.from(newBlocker().options, (option) => option.text);
     expect(options).toEqual([
@@ -124,13 +129,13 @@ describe('KanbanBoard: dependências entre cards', () => {
   });
 
   it('tira o selo, no quadro e na lista, quando o bloqueador chega à coluna de conclusão e mostra a situação dele', async () => {
-    await renderStoredBoard(board());
-    openCard('Alfa');
+    await renderBoard(board());
+    await openAndSettle('Alfa');
 
-    moveOpenCardTo('done');
+    await moveOpenCardTo('done');
 
     expect(within(cardItem('Beta')).queryByText('Bloqueado')).toBeNull();
-    openCard('Beta');
+    await openAndSettle('Beta');
     expect(listItems('Bloqueado por')).toEqual(['Alfa (Concluído) Concluído']);
 
     showView('Lista');
@@ -139,28 +144,25 @@ describe('KanbanBoard: dependências entre cards', () => {
     ).toBeNull();
   });
 
-  it('remove o bloqueador pelo painel, anuncia, leva o foco ao campo e registra no histórico', async () => {
-    await renderStoredBoard(board());
-    openCard('Beta');
+  it('remove o bloqueador pelo painel, anuncia e leva o foco ao campo', async () => {
+    await renderBoard(board());
+    await openAndSettle('Beta');
 
     fireEvent.click(
       within(dependencies()).getByRole('button', {
         name: 'Remover o bloqueador Alfa',
       }),
     );
-    await act(() => Promise.resolve());
+    await settle();
 
     expect(within(dependencies()).getByText('Nenhum bloqueador.')).toBeTruthy();
     expect(announcement()).toBe('Card Alfa deixou de bloquear Beta.');
     expect(document.activeElement).toBe(newBlocker());
     expect(within(cardItem('Beta')).queryByText('Bloqueado')).toBeNull();
-    expect(
-      within(detailsPanel()).getByText('Deixou de ser bloqueado por Alfa.'),
-    ).toBeTruthy();
   });
 
   it('leva o foco ao título da lista quando o último card possível vira bloqueador', async () => {
-    await renderStoredBoard(
+    await renderBoard(
       processBoard({
         todo: [
           { id: 'um', title: 'Um' },
@@ -168,10 +170,9 @@ describe('KanbanBoard: dependências entre cards', () => {
         ],
       }),
     );
-    openCard('Um');
+    await openAndSettle('Um');
 
-    addBlocker('dois');
-    await act(() => Promise.resolve());
+    await addBlocker('dois');
 
     expect(
       within(dependencies()).getByText('Nenhum outro card pode bloquear este.'),

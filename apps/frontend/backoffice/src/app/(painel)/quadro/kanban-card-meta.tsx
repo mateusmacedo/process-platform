@@ -66,8 +66,8 @@ export function KanbanCardMeta({
   const checklist = checklistProgress(card);
   const status = today ? dueStatus({ card, today }) : undefined;
   const comments = card.comments?.length ?? 0;
-  const attachments = card.attachments?.length ?? 0;
-  const relations = card.relations?.length ?? 0;
+  const attachments = card.attachmentCount ?? card.attachments?.length ?? 0;
+  const relations = card.relations?.length ?? card.relatedCardIds?.length ?? 0;
   const hasMeta =
     blocked ||
     cardType !== undefined ||
