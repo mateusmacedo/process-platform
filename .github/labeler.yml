@@ -1,0 +1,99 @@
+# Labels de área pelos caminhos alterados no PR (rule github-tracking). A
+# label de tipo vem da issue, pelo pr-create, ou do prefixo da branch, pelo
+# tools/ai/github/pr-type-label.mjs.
+
+'area:board':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'apps/backend/board/**'
+          - 'packages/board-*/**'
+
+'area:process':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/backend/process/**'
+
+'area:run':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/backend/run/**'
+
+'area:task':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/backend/task/**'
+
+'area:access':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/backend/access/**'
+
+'area:backoffice-bff':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/backend/backoffice-bff/**'
+
+'area:backoffice':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/frontend/backoffice/**'
+
+'area:e2e':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/frontend/backoffice-e2e/**'
+
+'area:mock':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/frontend/backoffice-mock/**'
+
+'area:shared':
+  - changed-files:
+      - all-globs-to-any-file:
+          - 'packages/**'
+          - '!packages/board-*/**'
+
+'area:infra':
+  - changed-files:
+      - any-glob-to-any-file: 'infra/**'
+
+'area:tooling':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'tools/**'
+          - '**/.agents/**'
+          - '**/.claude/**'
+          - '**/AGENTS.md'
+          - '**/CLAUDE.md'
+          - '.github/ISSUE_TEMPLATE/**'
+          - '.github/pull_request_template.md'
+          - '.github/CODEOWNERS'
+          - '.github/skills/**'
+          - '.github/agents/**'
+          - '.github/prompts/**'
+          - 'package.json'
+          - 'pnpm-workspace.yaml'
+          - 'pnpm-lock.yaml'
+          - 'nx.json'
+          - 'tsconfig*.json'
+          - 'biome.json'
+          - 'lefthook.yml'
+          - 'commitlint.config.mjs'
+          - 'build.gradle'
+          - 'settings.gradle'
+          - 'gradle.properties'
+          - 'gradle/**'
+          - 'gradlew*'
+          - 'sonar-project.properties'
+          - '.editorconfig'
+          - '.gitattributes'
+          - '.gitignore'
+
+'area:ci':
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/workflows/**'
+          - '.github/actions/**'
+          - '.github/labeler.yml'
+          - '.github/actionlint.versions'
+          - 'renovate.json'
+
+'area:docs':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - '**/README.md'
+          - 'SECURITY.md'
