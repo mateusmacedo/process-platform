@@ -188,10 +188,10 @@ export function CardTypeFieldsEditor({
         </ol>
       )}
       {busy ? (
-        <p className="small mb-0" role="status">
+        <div className="small" role="status">
           <CSpinner size="sm" className="me-2" aria-hidden="true" />
           Salvando os campos…
-        </p>
+        </div>
       ) : null}
       {phase.kind === 'refused' ? (
         <div className="small text-danger" role="alert">
