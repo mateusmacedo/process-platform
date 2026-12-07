@@ -1,6 +1,6 @@
 # ADR 0018: Contrato OpenAPI por documento inteiro e mock Mockoon da API do backoffice
 
-- **Status**: Aceito. O acesso do painel à API foi substituído em parte pelo [ADR 0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md): o painel passou a chamá-la pelo BFF, e não direto. A parte do quadro foi substituída pelos ADRs [0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md), [0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md) e [0037](./0037-modelo-de-dominio-do-board.md): o painel não grava mais o quadro como documento inteiro nem no `localStorage`; lê e grava por comandos no serviço `board`, e a flag `NEXT_PUBLIC_PANEL_API` não escolhe mais onde o quadro fica. O `BoardDocument` e as rotas `/boards` ainda estão no contrato e no mock só para o e2e do quadro, até ele simular as rotas do `board`. O contrato por documento, o mock e a concorrência por revisão seguem valendo para as definições de processo.
+- **Status**: Aceito. O acesso do painel à API foi substituído em parte pelo [ADR 0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md): o painel passou a chamá-la pelo BFF, e não direto. A parte do quadro foi substituída pelos ADRs [0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md), [0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md) e [0037](./0037-modelo-de-dominio-do-board.md): o painel não grava mais o quadro como documento inteiro nem no `localStorage`; lê e grava por comandos no serviço `board`, e a flag `NEXT_PUBLIC_PANEL_API` não escolhe mais onde o quadro fica. O `BoardDocument` e as rotas `/boards` saíram do contrato, dos dados e dos testes do mock, e o e2e do quadro simula no navegador as rotas do `board`, conferidas contra o OpenAPI do serviço ([ADR 0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)). O contrato por documento, o mock e a concorrência por revisão seguem valendo para as definições de processo.
 - **Data**: 2026-11-26
 
 ## Contexto
@@ -24,7 +24,7 @@ Os dois candidatos mais fortes a servidor de mock foram testados em container em
 
 **Contrato.** O contrato é o [`apps/frontend/backoffice-mock/openapi.yaml`](../../apps/frontend/backoffice-mock/openapi.yaml) (OpenAPI 3.1), **por documento inteiro**: o painel lê o documento, altera no navegador e grava o documento inteiro de volta.
 
-- `BoardDocument` (`id`, `name`, `revision`, `schemaVersion`, `board`) em `/boards` e `/boards/{id}`, com `GET`, `POST`, `PUT` e `DELETE`.
+- O quadro não está mais neste contrato: o `BoardDocument` em `/boards` saiu quando o quadro passou ao serviço `board`, que tem contrato próprio (`apps/backend/board/openapi/openapi.yaml`).
 - `ProcessDefinitionDocument` (`id`, `revision`, `schemaVersion`, `definition`) em `/process-definitions` e `/process-definitions/{id}`, com `GET`, `POST` e `PUT`. Não há `DELETE`, porque o catálogo só arquiva.
 - **Concorrência otimista por revisão.** A leitura de um documento e toda gravação devolvem `ETag: "<revision>"`. O `PUT` exige `If-Match` com a revisão lida e leva no corpo a revisão lida mais 1; revisão diferente da gravada responde 412, e a falta do `If-Match`, 428. O painel lê a revisão do corpo do documento e usa o `ETag` como reserva.
 - Toda recusa vem em Problem Details (`application/problem+json`): 400, 404, 412, 422, 428, 500 e 503. O `POST` com `id` repetido responde 422, porque o conjunto de erros não tem 409.
@@ -34,7 +34,7 @@ Os dois candidatos mais fortes a servidor de mock foram testados em container em
 
 - O arquivo de ambiente do Mockoon é gerado a partir do contrato e dos dados iniciais; ninguém o edita à mão.
 - O mock valida o nível de cima do documento e exige a revisão gravada mais 1; sem isso, um cliente que não incrementa a revisão nunca receberia 412.
-- O `DELETE` responde 204 por um template próprio, porque a remoção nativa do CRUD do Mockoon responde 200 com `{}`.
+- O contrato não tem `DELETE`: o catálogo de processos só arquiva, e o mock responde 405 a ele.
 - Latência e falha são simuladas só no mock, pelo cabeçalho `X-Mock-Scenario` (`slow`, `error` e `unavailable`), fora do contrato.
 - O target `validate` é estático, porque o CI o roda em todo projeto afetado, sem container; a fumaça contra o container no ar é o target `smoke`.
 - Os validadores são o Ajv e o `@seriousme/openapi-schema-validator`, pelo catálogo do pnpm.
@@ -46,7 +46,7 @@ Os dois candidatos mais fortes a servidor de mock foram testados em container em
 - O quadro grava sozinho: a mudança vale na tela na hora e o documento é enviado logo depois. O processo é gravado pelos botões do editor.
 - A API não avisa o que foi gravado em outro lugar. As telas releem quando a pessoa volta para a aba, e o que foi gravado sobre revisão antiga vira conflito, com a escolha entre recarregar do servidor e manter a versão da tela.
 
-**E2E.** O e2e roda o painel com a API ligada, repassando `/panel-api/*` ao mock no próprio navegador, sem BFF, e o mock precisa estar no ar; os jobs de e2e do CI o sobem. Como o estado do mock é um só, os testes rodam um por vez.
+**E2E.** O e2e roda o painel com a API ligada, repassando `/panel-api/process-definitions*` ao mock no próprio navegador, sem BFF, e o mock precisa estar no ar; os jobs de e2e do CI o sobem. As rotas do quadro não vão ao mock: o e2e simula o serviço `board` no navegador. Como o estado do mock é um só, os testes rodam um por vez.
 
 Alternativas descartadas:
 

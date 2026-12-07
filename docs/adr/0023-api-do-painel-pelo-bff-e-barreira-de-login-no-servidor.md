@@ -38,7 +38,7 @@ Fatos que pesam na decisão:
 - Ficam fora do `matcher`: `/entrar`, `/auth`, `/access`, `/panel-api`, `/_next/` e `favicon.ico`.
 - Não cobre o cookie vencido, que fica com o `SessionGate` e o BFF, nem a casca estática servida direto por uma CDN, sem passar pelo Next.
 
-**E2E.** O e2e continua sem BFF e sem Floci. A fixture `panelApiRelay` (`apps/frontend/backoffice-e2e/src/support/panel-api-relay.ts`) faz o papel do BFF no navegador: captura `/panel-api/*` com `page.route` e leva a chamada ao mock, com os cabeçalhos de revisão na ida e `ETag` e `Location` na volta. O `signIn` grava o cookie de mentira `bo_refresh=e2e` (e `signIn(null)` o apaga), porque o `proxy.ts` só confere a presença, e o `sign-in-required.spec.ts` cobre a barreira.
+**E2E.** O e2e continua sem BFF e sem Floci, e faz o papel do BFF no navegador com `page.route`: a fixture `board` (`apps/frontend/backoffice-e2e/src/support/board-service/`) responde às rotas do `board` como o BFF as repassa (só as operações do contrato, `If-Match`, `ETag`, `Idempotency-Key`, status e corpo do serviço sem mudança), conferindo cada pedido e cada resposta contra o OpenAPI do serviço, e a `panelApiRelay` (`apps/frontend/backoffice-e2e/src/support/panel-api-relay.ts`) leva `/panel-api/process-definitions*` ao mock, com os cabeçalhos de revisão na ida e `ETag` e `Location` na volta. O `signIn` grava o cookie de mentira `bo_refresh=e2e` (e `signIn(null)` o apaga), porque o `proxy.ts` só confere a presença, e o `sign-in-required.spec.ts` cobre a barreira.
 
 Alternativas descartadas:
 
