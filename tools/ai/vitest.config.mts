@@ -7,7 +7,7 @@ export default defineConfig(() => ({
     name: 'ai-instructions',
     watch: false,
     environment: 'node',
-    include: ['*.spec.mjs'],
+    include: ['*.spec.mjs', 'github/*.spec.mjs', 'hooks/*.spec.mjs'],
     reporters: ['default'],
     coverage: {
       reportsDirectory: './test-output/vitest/coverage',
@@ -15,7 +15,7 @@ export default defineConfig(() => ({
       // NOTE: cobertura só quando pedida (VITEST_COVERAGE=1 ou `--coverage`);
       // a variável entra no hash do Nx via targetDefaults.test.inputs.
       enabled: process.env.VITEST_COVERAGE === '1',
-      include: ['check-instructions.mjs'],
+      include: ['check-instructions.mjs', 'github/*.mjs', 'hooks/*.mjs'],
       // WHY: a meta do projeto é cobertura acima de 90% em linhas e ramos.
       thresholds: { lines: 90.01, branches: 90.01 },
     },
