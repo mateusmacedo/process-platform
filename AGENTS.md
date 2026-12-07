@@ -61,7 +61,7 @@ A seção "Estrutura de pastas" do [`README.md`](./README.md) tem o quadro atual
 
 ### Git
 
-- **Branch** `tipo/GH-<n>-descricao-curta`, com `tipo` em `feat`, `fix`, `refactor`, `perf`, `docs`, `test` ou `chore`, a issue de origem e descrição em kebab-case minúsculo. Exemplo: `feat/GH-12-customers-page`. Issue, Project e título do PR: rule `github-tracking`.
+- **Branch** `tipo/GH-<n>-descricao-curta`, com `tipo` em `feat`, `fix`, `refactor`, `perf`, `docs`, `test` ou `chore`, a issue de origem e descrição em kebab-case minúsculo. Exemplo: `feat/GH-12-customers-page`. Issue, PR e Project: rule `github-tracking`, sempre pelos scripts `tools/ai/github/issue-create.mjs` e `pr-create.mjs`.
 - **PR sempre para a `main`.** Não existe `develop` como base. O ruleset da `main` exige PR, os checks do CI e o gate do SonarQube, histórico linear, e bloqueia push direto, force push e remoção; a única exceção é a deploy key do release ([ADR 0015](./docs/adr/0015-metas-de-qualidade-e-gate-obrigatorio.md)).
 - **Merge só por rebase.** O repositório tem merge commit e squash desativados: o rebase mantém o histórico linear, um commit por mudança e a data de autoria de cada commit. A branch remota do PR é apagada no merge; rode `git fetch --prune` para limpar as referências locais.
 - **Commits** em Conventional Commits, em **inglês**: `tipo(scope): descrição`, no imperativo, minúscula, só ASCII, até 120 caracteres, sem ponto final. O `scope` é o nome de um projeto Nx ou um destes: `workspace`, `ci`, `deps`, `release`, `docs`, `tooling`, `infra`. Os projetos da raiz (`@org/source` do pnpm e `playground` do Gradle) **não** valem como scope: use `workspace`. O `commitlint.config.mjs` valida isso no hook `commit-msg`.
