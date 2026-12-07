@@ -1,0 +1,46 @@
+name: Issue rules
+
+# WHY: confere o registro da issue (rule github-tracking) a cada mudança de
+# label, issue type, milestone ou responsável e mantém um comentário só com o
+# que falta; não reprova o run, porque a issue não tem check.
+on:
+  issues:
+    types:
+      - opened
+      - edited
+      - reopened
+      - labeled
+      - unlabeled
+      - milestoned
+      - demilestoned
+      - assigned
+      - unassigned
+      - typed
+      - untyped
+
+concurrency:
+  group: issue-rules-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  issue-rules:
+    name: Issue rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Conferir labels, issue type, milestone e responsável
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: node tools/ai/github/check-issue.mjs --issue "$ISSUE_NUMBER"

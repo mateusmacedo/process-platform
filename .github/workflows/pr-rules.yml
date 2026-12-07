@@ -1,0 +1,67 @@
+name: PR rules
+
+# WHY: confere o registro do PR (rule github-tracking) a cada mudança de
+# título, corpo, label, milestone ou assignee; as labels automáticas entram
+# antes, no mesmo run, para o check já ver o resultado delas.
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+      - milestoned
+      - demilestoned
+      - assigned
+      - unassigned
+      - ready_for_review
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NX_DAEMON: 'false'
+
+jobs:
+  labels:
+    name: Labels
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/pr-labels.yml
+
+  rules:
+    name: PR rules
+    needs: labels
+    # WHY: o check roda mesmo se a etapa de labels falhar; um job pulado conta
+    # como aprovado para o ruleset e esconderia o PR incompleto.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # WHY: o commitlint lê os scopes do grafo do Nx, e o @nx/gradle precisa do
+      # JDK para montá-lo.
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          java-version: '21'
+
+      - name: Conferir título, corpo, labels, milestone e assignee
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node tools/ai/github/check-pr.mjs --pr "$PR_NUMBER"
