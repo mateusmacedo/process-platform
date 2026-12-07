@@ -1,0 +1,204 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  blockedReasons,
+  commandsIn,
+  createsIssueOrPr,
+  decide,
+  main,
+  REASONS,
+} from './bash-guard.mjs';
+
+const SCRIPT = fileURLToPath(new URL('./bash-guard.mjs', import.meta.url));
+
+const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
+
+describe('commandsIn', () => {
+  it('separa os comandos encadeados e tira os prefixos que não são o programa', () => {
+    expect(
+      commandsIn('cd x && GH_TOKEN=y timeout 60 node a.mjs; (ls) | wc -l'),
+    ).toEqual(['cd x', 'node a.mjs', 'ls)', 'wc -l']);
+  });
+
+  it('lê o comando que um shell, o heavy-run ou o eval executam entre aspas', () => {
+    expect(commandsIn("bash -lc 'pnpm nx test a'")).toContain('pnpm nx test a');
+    expect(commandsIn('zsh -c "make x"')).toContain('make x');
+    expect(
+      commandsIn("flock /tmp/trava ~/.claude/bin/heavy-run './gradlew test'"),
+    ).toContain('./gradlew test');
+    expect(commandsIn("eval 'git status'")).toContain('git status');
+  });
+
+  it('não lê como comando o texto entre aspas de outro programa', () => {
+    expect(commandsIn('grep -rn "gradlew test" docs')).not.toContain(
+      'gradlew test',
+    );
+  });
+});
+
+describe('criação de issue e PR', () => {
+  it.each([
+    'gh issue create --title x --body y',
+    'gh pr create --assignee @me --fill',
+    'cd /repo && gh pr create --title x',
+    'GH_TOKEN=x gh issue create -t x',
+    'gh -R mateusmacedo/process-platform issue create -t x',
+    '(gh pr create -t x)',
+    'echo ok; command gh issue create -t x',
+    "bash -c 'cd /repo && gh pr create -t x'",
+    'zsh -c "gh issue create -t x"',
+    'gh api repos/mateusmacedo/process-platform/issues -f title=x',
+    'gh api --method POST /repos/o/r/pulls --input body.json',
+    'gh api -X POST repos/o/r/pulls',
+    "gh api graphql -f query='mutation { createIssue(input: {}) { issue { id } } }'",
+    'gh api graphql -F query=@q.graphql -f q="createPullRequest"',
+  ])('nega: %s', (command) => {
+    expect(createsIssueOrPr(command)).toBe(true);
+    expect(blockedReasons(command)).toEqual([REASONS.issueOrPr]);
+  });
+
+  it.each([
+    'gh issue view 21',
+    'gh issue create --help',
+    'gh pr create -h',
+    'gh pr list --state open',
+    'gh api repos/o/r/issues',
+    'gh api -X GET repos/o/r/issues -f state=open',
+    'gh api repos/o/r/issues/21/labels -f labels[]=Bug',
+    'gh api -X PATCH repos/o/r/issues/21 -f state=closed',
+    'gh api graphql -f query="query { viewer { login } }"',
+    'node tools/ai/github/issue-create.mjs --title x',
+    'node tools/ai/github/pr-create.mjs --issue 21',
+    'git commit -m "document gh pr create"',
+    'grep -rn "gh issue create" docs',
+    undefined,
+  ])('deixa passar: %s', (command) => {
+    expect(createsIssueOrPr(command)).toBe(false);
+    expect(blockedReasons(command)).toEqual([]);
+  });
+});
+
+describe('cache do Nx', () => {
+  it.each([
+    'pnpm nx test board --skip-nx-cache',
+    'NX_DAEMON=false pnpm nx run-many -t test --skip-nx-cache=true',
+    "bash -c 'pnpm nx affected -t lint --skip-nx-cache'",
+    'cd x && zsh -c "pnpm nx test a --skip-nx-cache"; echo fim',
+  ])('nega: %s', (command) => {
+    expect(blockedReasons(command)).toEqual([REASONS.skipNxCache]);
+  });
+
+  it.each(['pnpm nx test board', 'pnpm nx run-many -t test --skip-nx-cache-x'])(
+    'deixa passar: %s',
+    (command) => {
+      expect(blockedReasons(command)).toEqual([]);
+    },
+  );
+});
+
+describe('daemon do Gradle', () => {
+  it.each([
+    './gradlew :board:test',
+    './gradlew build',
+    './gradlew -Pcoverage :board-core:jacocoTestCoverageVerification',
+    './gradlew check',
+    './gradlew spotlessApply',
+    './gradlew dependencies --write-locks',
+    './gradlew resolveAndLockAll',
+    'gradle test',
+    'cd apps && ../gradlew :access:test',
+    'GRADLE_OPTS=-Xmx1g ./gradlew test',
+    "flock /tmp/trava ~/.claude/bin/heavy-run './gradlew :board:test'",
+    "bash -c 'cd /repo && ./gradlew spotlessCheck'",
+    'zsh -c "./gradlew build"',
+    'timeout 900 ./gradlew test; echo fim',
+  ])('nega: %s', (command) => {
+    expect(blockedReasons(command)).toEqual([REASONS.gradleDaemon]);
+  });
+
+  it.each([
+    './gradlew :board:test --no-daemon',
+    "flock /tmp/trava ~/.claude/bin/heavy-run './gradlew :board:test --no-daemon'",
+    './gradlew spotlessApply && ./gradlew --stop',
+    './gradlew --stop',
+    './gradlew projects',
+    './gradlew tasks --all',
+    'grep -rn "gradlew test" docs',
+  ])('deixa passar: %s', (command) => {
+    expect(blockedReasons(command)).toEqual([]);
+  });
+});
+
+describe('laço de espera com pgrep', () => {
+  it.each([
+    'until ! pgrep -f "nx test" > /dev/null; do sleep 5; done',
+    'while pgrep -f gradlew; do sleep 2; done; echo fim',
+    'while pgrep -af "heavy-run"\ndo sleep 2\ndone',
+    "bash -c 'until ! pgrep -fl vitest; do sleep 1; done'",
+  ])('nega: %s', (command) => {
+    expect(blockedReasons(command)).toEqual([REASONS.pgrepLoop]);
+  });
+
+  it.each([
+    'pgrep -fa heavy-run',
+    'until grep -q PRONTO saida.log; do sleep 2; done',
+    "timeout 600 sh -c 'until grep -q PRONTO saida.log; do sleep 2; done'",
+    'while read linha; do echo "$linha"; done < arquivo',
+    'until pgrep vitest; do sleep 1; done',
+  ])('deixa passar: %s', (command) => {
+    expect(blockedReasons(command)).toEqual([]);
+  });
+});
+
+describe('decide', () => {
+  it('nega com a orientação de cada regra violada', () => {
+    expect(
+      decide(bash('./gradlew test && pnpm nx test a --skip-nx-cache')),
+    ).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: `${REASONS.skipNxCache}\n${REASONS.gradleDaemon}`,
+      },
+    });
+  });
+
+  it('não opina fora da ferramenta Bash nem em comando liberado', () => {
+    expect(
+      decide({ tool_name: 'Read', tool_input: { command: 'gh pr create' } }),
+    ).toBeNull();
+    expect(decide(bash('gh pr view 22'))).toBeNull();
+    expect(decide(null)).toBeNull();
+  });
+});
+
+describe('main', () => {
+  it('devolve o JSON de negação ou nada', () => {
+    expect(
+      JSON.parse(main(JSON.stringify(bash('gh issue create -t x')))),
+    ).toEqual(decide(bash('gh issue create -t x')));
+    expect(main(JSON.stringify(bash('ls')))).toBe('');
+    expect(main('não é JSON')).toBe('');
+  });
+
+  it('funciona como hook pela entrada padrão', () => {
+    const denied = spawnSync(process.execPath, [SCRIPT], {
+      input: JSON.stringify(bash('./gradlew test')),
+      encoding: 'utf8',
+    });
+    expect(denied.status).toBe(0);
+    expect(
+      JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision,
+    ).toBe('deny');
+
+    const allowed = spawnSync(process.execPath, [SCRIPT], {
+      input: JSON.stringify(bash('gh pr view 22')),
+      encoding: 'utf8',
+    });
+    expect(allowed.status).toBe(0);
+    expect(allowed.stdout).toBe('');
+  });
+});
