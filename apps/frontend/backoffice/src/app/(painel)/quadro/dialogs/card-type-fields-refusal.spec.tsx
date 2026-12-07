@@ -47,6 +47,24 @@ describe('CardTypeFieldsEditor ao gravar', () => {
     expect(screen.queryByText('Estado')).toBeNull();
   });
 
+  it('avisa a gravação sem pôr o indicador de carregamento dentro de um parágrafo', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    renderEditor({
+      initial: [VALUE, STATE],
+      hold: new Promise<void>(() => undefined),
+    });
+
+    await click('Remover o campo Estado');
+
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toContain('Salvando os campos…');
+    expect(notice.closest('p')).toBeNull();
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
   it('marca no formulário as partes recusadas do campo e lista no aviso as dos outros', async () => {
     const answer: Answer = () => ({
       message: 'O quadro recusou os dados enviados. Confira e tente de novo.',
