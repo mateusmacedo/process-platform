@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { defaultDeps, isMain, isPositiveInteger, parseCli } from './cli.mjs';
-import { checkIssue, formatProblems, REPO } from './tracking.mjs';
+import { checkIssue, formatProblems, REPO, SURVEY_LABEL } from './tracking.mjs';
 
 const OPTIONS = { issue: { type: 'string' } };
 
@@ -11,7 +11,8 @@ export const USAGE = `Uso: node tools/ai/github/check-issue.mjs --issue <n>
 Confere a issue de ${REPO} contra a rule github-tracking (workflow "Issue
 rules"): uma label de tipo, o issue type coerente com ela, ao menos uma label
 de área, milestone e responsável. Mantém um comentário só na issue com o que
-falta, atualizado a cada mudança.`;
+falta, atualizado a cada mudança. Issue com a label ${SURVEY_LABEL} (resposta da
+pesquisa de experiência, que não é trabalho) fica de fora.`;
 
 export function readIssue(github, number) {
   const issue = github.readIssue(number);
@@ -45,6 +46,12 @@ export function main(argv, deps = defaultDeps()) {
   }
   const number = Number(values.issue);
   const issue = readIssue(deps.github, number);
+  if (issue.labels.includes(SURVEY_LABEL)) {
+    const line = `Issue #${number}: tem a label ${SURVEY_LABEL} (resposta da pesquisa de experiência) e fica fora da rule github-tracking.`;
+    deps.log(line);
+    deps.summary(line);
+    return 0;
+  }
   const problems = checkIssue(issue);
   const body = commentBody(problems);
   if (issue.commentId) deps.github.updateComment(issue.commentId, body);

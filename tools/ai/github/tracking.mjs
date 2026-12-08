@@ -20,6 +20,7 @@ export const TYPE_LABELS = [
   'Spike',
 ];
 export const AREA_PREFIX = 'area:';
+export const SURVEY_LABEL = 'survey';
 export const PRIORITIES = ['P0', 'P1', 'P2'];
 export const STATUSES = ['Todo', 'In Progress', 'Done'];
 export const ISSUE_SECTIONS = ['Contexto', 'Escopo', 'Critérios de aceite'];
