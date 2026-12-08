@@ -129,25 +129,28 @@
   "targetDefaults": {
     "*": [
       {
-        "filter": { "plugin": "@nx/gradle" },
+        "filter": { "executor": "@nx/gradle:gradle" },
         "inputs": [
           "...",
           "{workspaceRoot}/settings.gradle",
           "{workspaceRoot}/build.gradle",
           "{projectRoot}/build.gradle"
-        ]
+        ],
+        "ultracache": { "mode": "off" }
       }
     ],
     "quarkusGenerateCode": [
       {
-        "filter": { "plugin": "@nx/gradle" },
-        "options": { "excludeDependsOn": false }
+        "filter": { "executor": "@nx/gradle:gradle" },
+        "options": { "excludeDependsOn": false },
+        "ultracache": { "mode": "off" }
       }
     ],
     "quarkusGenerateCodeTests": [
       {
-        "filter": { "plugin": "@nx/gradle" },
-        "options": { "excludeDependsOn": false }
+        "filter": { "executor": "@nx/gradle:gradle" },
+        "options": { "excludeDependsOn": false },
+        "ultracache": { "mode": "off" }
       }
     ],
     "build": [
@@ -170,13 +173,21 @@
         "inputs": ["production", "^production"]
       },
       {
-        "filter": { "plugin": "@nx/gradle" },
+        "filter": { "executor": "@nx/gradle:gradle" },
         "inputs": [
           "...",
           "{workspaceRoot}/settings.gradle",
           "{workspaceRoot}/build.gradle",
           "{projectRoot}/build.gradle"
-        ]
+        ],
+        "ultracache": { "mode": "off" }
+      },
+      {
+        "filter": {
+          "plugin": "./tools/serverless",
+          "projects": ["tag:stack:java"]
+        },
+        "ultracache": { "mode": "off" }
       }
     ],
     "test": [

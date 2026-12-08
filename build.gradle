@@ -10,7 +10,7 @@ plugins {
   id 'io.quarkus' apply false
   // WHY: relata projetos, dependências e tasks do Gradle ao @nx/gradle, que
   // monta o grafo e os targets do Nx.
-  id 'dev.nx.gradle.project-graph' version '0.1.26'
+  id 'dev.nx.gradle.project-graph' version '0.1.27'
   id 'com.diffplug.spotless' version '8.11.0' apply false
 }
 

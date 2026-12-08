@@ -159,7 +159,7 @@ O `apps/backend/access` é a referência: Java 21 com Quarkus, HTTP acionado pel
 | Gradle          | 9.7.0, pelo wrapper `./gradlew` (com `distributionSha256Sum`), multi-projeto na raiz (`settings.gradle`) |
 | Quarkus         | 3.40.1.2 (plugin e BOM, em `gradle.properties`)                                                          |
 | Java            | toolchain 21                                                                                             |
-| Grafo para o Nx | plugin Gradle `dev.nx.gradle.project-graph` 0.1.26 + `@nx/gradle` no `nx.json`                           |
+| Grafo para o Nx | plugin Gradle `dev.nx.gradle.project-graph` 0.1.27 + `@nx/gradle` no `nx.json`                           |
 | Formatação      | Spotless 8.11.0 com o Eclipse 4.41 (perfil em `tools/java/eclipse-formatter.xml`: 2 espaços, 80 colunas) |
 
 O serviço são **dois projetos Gradle**, que viram dois projetos do Nx:

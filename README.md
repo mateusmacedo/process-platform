@@ -39,7 +39,7 @@ Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o n
 
 | Camada              | Tecnologia                                                                                                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Orquestração        | Nx 24.0.0, conectado ao Nx Cloud (cache remoto e self-healing do CI)                                                                                                                                               |
+| Orquestração        | Nx 24.1.1, conectado ao Nx Cloud (cache remoto e self-healing do CI)                                                                                                                                               |
 | Pacotes             | pnpm 11.21.0 com workspaces e catálogo de versões (`catalog:`)                                                                                                                                                     |
 | Linguagem e runtime | TypeScript 6.0 (setup TS solution) e Node 24                                                                                                                                                                       |
 | Web                 | Next.js 16.4.6, React 19, CoreUI Free 5.x, Sass                                                                                                                                                                    |

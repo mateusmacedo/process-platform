@@ -14,7 +14,7 @@ O Nx 24 oferece dois jeitos de ligar projetos TypeScript:
 
 ## Decisão
 
-- **Nx 24.0.0**, conectado ao Nx Cloud (`nxCloudId` no `nx.json`), com plugins que **inferem** os targets (`@nx/next`, `@nx/eslint`, `@nx/vitest`, `@nx/playwright`, `@nx/js/typescript`, `@nx/docker`, `@nx/gradle` e o plugin local `tools/serverless`).
+- **Nx 24.1.1**, conectado ao Nx Cloud (`nxCloudId` no `nx.json`), com plugins que **inferem** os targets (`@nx/next`, `@nx/eslint`, `@nx/vitest`, `@nx/playwright`, `@nx/js/typescript`, `@nx/docker`, `@nx/gradle` e o plugin local `tools/serverless`).
 - **pnpm 11** com workspaces (`packages/*`, `apps/backend/*`, `apps/frontend/*` e `tools/*` em `pnpm-workspace.yaml`). A versão exata fica em `packageManager` no `package.json`; o `pnpm/action-setup` do CI usa essa versão.
 - **TypeScript 6.0 no setup TS solution**: `tsconfig.base.json` com `composite` e `customConditions: ["@org/source"]`; o `tsconfig.json` da raiz lista as `references`; cada projeto tem o próprio `tsconfig`. O `nx sync` mantém essas referências, e o CI roda `nx sync:check`.
 - **Node 24** como runtime de desenvolvimento e de CI.
