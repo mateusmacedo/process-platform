@@ -38,14 +38,13 @@ public class DynamoCardActivities implements CardActivities {
   @Override
   public Uni<Results> list(WorkspaceId workspace, Listing listing) {
     return Uni.createFrom().completionStage(() -> {
-      QueryEnhancedRequest request = QueryEnhancedRequest.builder()
+      QueryEnhancedRequest.Builder request = QueryEnhancedRequest.builder()
           .queryConditional(activityOf(workspace, listing.card()))
-          .scanIndexForward(false).limit(listing.limit())
-          .exclusiveStartKey(ActivityCursor.decode(workspace, listing.card(),
-              listing.cursor()))
-          .consistentRead(true).build();
+          .scanIndexForward(false).limit(listing.limit()).consistentRead(true);
+      ActivityCursor.decode(workspace, listing.card(), listing.cursor())
+          .ifPresent(request::exclusiveStartKey);
       List<Page<ActivityItem>> pages = new ArrayList<>(1);
-      return activities.query(request).limit(1).subscribe(pages::add)
+      return activities.query(request.build()).limit(1).subscribe(pages::add)
           .thenApply(done -> pages.get(0));
     }).map(DynamoCardActivities::results);
   }

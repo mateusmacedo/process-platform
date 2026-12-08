@@ -34,7 +34,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "/playground/local/${region}/$1" --query Parameter.Value --output text
+  local name="$1"
+  aws_local ssm get-parameter --name "/playground/local/${region}/${name}" --query Parameter.Value --output text
 }
 
 failed=0
@@ -163,11 +164,13 @@ download_attachment() {
 }
 
 header_value() {
-  grep -i "^$1:" "${headers}" | head -n 1 | cut -d ' ' -f 2- | tr -d '\r' || true
+  local name="$1"
+  grep -i "^${name}:" "${headers}" | head -n 1 | cut -d ' ' -f 2- | tr -d '\r' || true
 }
 
 sha256_of() {
-  sha256sum "$1" | cut -d ' ' -f 1
+  local file="$1"
+  sha256sum "${file}" | cut -d ' ' -f 1
 }
 
 millis() {

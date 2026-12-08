@@ -15,6 +15,7 @@ import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardActivity;
+import dev.playground.board.core.domain.model.CardArchiving;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -73,7 +74,8 @@ class ListCardActivityTest {
   void listsTheHistoryOfTheArchivedCard() {
     Card read = purchases.cards.get(WORKSPACE, COFFEE);
     Authorship by = new Authorship(WORKSPACE, Actor.of(FixedGrants.ANA), NOW);
-    purchases.cards.put(WORKSPACE, read.archiveWith(read, by).state());
+    purchases.cards.put(WORKSPACE,
+        CardArchiving.archiveWith(read, read, by).state());
 
     assertEquals(List.of(MOVED), list(WORKSPACE, null).entries());
   }

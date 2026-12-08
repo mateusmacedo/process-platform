@@ -341,24 +341,29 @@ class CardTreeTest {
         column(DOING, SECOND, 1, Optional.empty(), false));
     List<CardId> ids = List.of(new CardId("r2"), new CardId("b2"),
         new CardId("a2"));
+    CardTree tree = tree();
+    Board board = board();
+    BoardColumns open = open();
+    List<CardId> rootIdOnly = List.of(new CardId("r2"));
 
     BoardError error = assertThrows(BoardError.class,
-        () -> tree().copy(board(), locked, Optional.empty(), Map.of(), ids,
-            BY));
+        () -> tree.copy(board, locked, Optional.empty(), Map.of(), ids, BY));
 
     assertEquals(Code.COLUMN_LOCKED, error.code());
     assertThrows(IllegalArgumentException.class,
-        () -> tree().copy(board(), open(), Optional.empty(), Map.of(),
-            List.of(new CardId("r2")), BY));
+        () -> tree.copy(board, open, Optional.empty(), Map.of(), rootIdOnly,
+            BY));
   }
 
   @Test
   void refusesAShiftOrACopyWithoutCards() {
+    Board board = board();
+
     assertThrows(IllegalArgumentException.class,
         () -> new CardTreeShift(List.of(), List.of(), Optional.empty(),
             Optional.empty()));
     assertThrows(IllegalArgumentException.class,
-        () -> new CardTreeCopy(board(), 5, List.of(), List.of(),
+        () -> new CardTreeCopy(board, 5, List.of(), List.of(),
             Optional.empty(), Map.of()));
   }
 }

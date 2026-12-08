@@ -97,8 +97,9 @@ class CardLabelsTest {
 
   @Test
   void refusesARepeatedLabel() {
-    assertThrows(IllegalArgumentException.class,
-        () -> cardWith(List.of(URGENT, URGENT)));
+    List<LabelId> repeated = List.of(URGENT, URGENT);
+
+    assertThrows(IllegalArgumentException.class, () -> cardWith(repeated));
   }
 
   @Test

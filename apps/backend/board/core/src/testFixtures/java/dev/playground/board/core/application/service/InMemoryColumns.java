@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
@@ -15,32 +16,36 @@ import java.util.List;
 import java.util.Map;
 
 /** Segue o contrato da porta: revisão conferida e ocupação zero ao remover. */
-class InMemoryColumns implements Columns {
+public class InMemoryColumns implements Columns {
 
   private final Map<WorkspaceId, Map<ColumnId, Column>> stored = new LinkedHashMap<>();
-  private final FactLog log;
+  private final WriteRecorder recorder;
   private Runnable interference = () -> {
   };
   private int saves;
 
-  InMemoryColumns(FactLog log) {
-    this.log = log;
+  public InMemoryColumns(WriteRecorder recorder) {
+    this.recorder = recorder;
+  }
+
+  public void clear() {
+    stored.clear();
   }
 
   /** Outro pedido que grava logo antes de cada gravação de coluna. */
-  void interfere(Runnable change) {
+  public void interfere(Runnable change) {
     interference = change;
   }
 
-  int saves() {
+  public int saves() {
     return saves;
   }
 
-  void put(WorkspaceId workspace, Column column) {
+  public void put(WorkspaceId workspace, Column column) {
     of(workspace).put(column.id(), column);
   }
 
-  Column get(WorkspaceId workspace, ColumnId id) {
+  public Column get(WorkspaceId workspace, ColumnId id) {
     return of(workspace).get(id);
   }
 
@@ -63,7 +68,8 @@ class InMemoryColumns implements Columns {
     return Uni.createFrom().item(() -> {
       Column saved = revised(creation.state());
       put(workspace, saved);
-      log.record(creation.facts(), context);
+      recorder.commit(workspace, context, Effect.CREATED, saved,
+          creation.facts());
       return saved;
     });
   }
@@ -77,7 +83,8 @@ class InMemoryColumns implements Columns {
       requireUnchanged(workspace, change.state());
       Column saved = revised(change.state());
       put(workspace, saved);
-      log.record(change.facts(), context);
+      recorder.commit(workspace, context, Effect.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
@@ -88,7 +95,8 @@ class InMemoryColumns implements Columns {
     return Uni.createFrom().item(() -> {
       requireUnchanged(workspace, removal.state());
       of(workspace).remove(removal.state().id());
-      log.record(removal.facts(), context);
+      recorder.commit(workspace, context, Effect.DELETED, null,
+          removal.facts());
       return null;
     });
   }

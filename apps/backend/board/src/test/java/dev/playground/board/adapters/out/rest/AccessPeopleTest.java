@@ -73,9 +73,10 @@ class AccessPeopleTest {
   void turnsAnyOtherFailureIntoAnInternalFailure() {
     WebApplicationException unauthorized = new WebApplicationException(401);
     answer(Uni.createFrom().failure(unauthorized));
+    Uni<WorkspaceMember> lookup = people.member(LEGAL, BRUNO);
 
     IllegalStateException failure = assertThrows(IllegalStateException.class,
-        () -> await(people.member(LEGAL, BRUNO)));
+        () -> await(lookup));
 
     assertSame(unauthorized, failure.getCause());
   }
@@ -84,9 +85,10 @@ class AccessPeopleTest {
   void turnsAFailureWithoutResponseIntoAnInternalFailure() {
     IllegalArgumentException broken = new IllegalArgumentException("rede");
     answer(Uni.createFrom().failure(broken));
+    Uni<WorkspaceMember> lookup = people.member(LEGAL, BRUNO);
 
     IllegalStateException failure = assertThrows(IllegalStateException.class,
-        () -> await(people.member(LEGAL, BRUNO)));
+        () -> await(lookup));
 
     assertSame(broken, failure.getCause());
   }

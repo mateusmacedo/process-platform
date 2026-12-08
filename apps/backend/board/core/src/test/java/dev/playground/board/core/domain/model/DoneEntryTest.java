@@ -141,7 +141,7 @@ class DoneEntryTest {
   @Test
   void letsTheCardInWhenTheBlockerOutsideTheDoneColumnIsArchived() {
     Card boxes = card("card-2", "Caixas", TODO);
-    Card archived = boxes.archiveWith(boxes,
+    Card archived = CardArchiving.archiveWith(boxes, boxes,
         new Authorship(new WorkspaceId("w-1"), Actor.of(new PersonId("p-ana")),
             Instant.parse("2026-12-05T12:00:00Z")))
         .state();

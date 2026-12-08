@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.CardAssignment;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.WorkspaceMember;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -39,7 +40,7 @@ public final class AssignCard {
   public Uni<CardView> execute(Command command) {
     Uni<WorkspaceMember> member = memberOnce(command);
     return policy.planned(command.target(), (card, board, by) -> member
-        .map(found -> card.assignTo(confirmed(found), by)));
+        .map(found -> CardAssignment.assignTo(card, confirmed(found), by)));
   }
 
   /**

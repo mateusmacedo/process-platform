@@ -1,0 +1,117 @@
+package dev.playground.board.config;
+
+import dev.playground.board.core.application.service.ArchiveCard;
+import dev.playground.board.core.application.service.ClearCardLegacy;
+import dev.playground.board.core.application.service.CopyCard;
+import dev.playground.board.core.application.service.CreateCard;
+import dev.playground.board.core.application.service.EditCard;
+import dev.playground.board.core.application.service.ListArchivedCards;
+import dev.playground.board.core.application.service.ListCardActivity;
+import dev.playground.board.core.application.service.ListCards;
+import dev.playground.board.core.application.service.MoveCard;
+import dev.playground.board.core.application.service.RestoreCard;
+import dev.playground.board.core.application.service.StoreCardLegacy;
+import dev.playground.board.core.application.service.ViewCard;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CardActivities;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.board.core.domain.port.out.CardTypes;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+import java.time.Clock;
+
+/**
+ * Os casos de uso do cartão: lista, criação, edição, movimento, arquivo, cópia
+ * e histórico.
+ */
+@ApplicationScoped
+public class CardUseCases {
+
+  @Produces
+  @ApplicationScoped
+  ListCards listCards(Grants grants, Boards boards, Cards cards) {
+    return new ListCards(grants, boards, cards);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreateCard createCard(Grants grants, Boards boards, Columns columns,
+      Cards cards, Clock clock) {
+    return new CreateCard(grants, boards, columns, cards,
+        () -> new CardId(Ids.newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewCard viewCard(Grants grants, Boards boards, Cards cards) {
+    return new ViewCard(grants, boards, cards);
+  }
+
+  @Produces
+  @ApplicationScoped
+  EditCard editCard(Grants grants, Boards boards, Cards cards,
+      CardTypes cardTypes, CardFieldsValidator validator, Clock clock) {
+    return new EditCard(grants, boards, cards, cardTypes, validator, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  MoveCard moveCard(Grants grants, Boards boards, Columns columns, Cards cards,
+      Clock clock) {
+    return new MoveCard(grants, boards, columns, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ArchiveCard archiveCard(Grants grants, Boards boards, Columns columns,
+      Cards cards, Clock clock) {
+    return new ArchiveCard(grants, boards, columns, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RestoreCard restoreCard(Grants grants, Boards boards, Columns columns,
+      Cards cards, Clock clock) {
+    return new RestoreCard(grants, boards, columns, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CopyCard copyCard(Grants grants, Boards boards, Columns columns, Cards cards,
+      Clock clock) {
+    return new CopyCard(grants, boards, columns, cards,
+        () -> new CardId(Ids.newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListArchivedCards listArchivedCards(Grants grants, Boards boards,
+      Cards cards) {
+    return new ListArchivedCards(grants, boards, cards);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListCardActivity listCardActivity(Grants grants, Cards cards,
+      CardActivities activities) {
+    return new ListCardActivity(grants, cards, activities);
+  }
+
+  @Produces
+  @ApplicationScoped
+  StoreCardLegacy storeCardLegacy(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new StoreCardLegacy(grants, boards, cards, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ClearCardLegacy clearCardLegacy(Grants grants, Boards boards, Cards cards,
+      Clock clock) {
+    return new ClearCardLegacy(grants, boards, cards, clock);
+  }
+}

@@ -168,9 +168,10 @@ class ColumnTest {
   @Test
   void releasesACardThatLeft() {
     Column column = withCards(doing(), 2);
+    Column empty = doing();
 
     assertEquals(1, column.release().occupancy());
-    assertThrows(IllegalStateException.class, () -> doing().release());
+    assertThrows(IllegalStateException.class, empty::release);
   }
 
   @Test
@@ -219,11 +220,12 @@ class ColumnTest {
   @Test
   void rejectsOccupancyBelowZero() {
     ColumnId id = new ColumnId("c-1");
+    Position first = Position.first();
+    Revision unsaved = Revision.unsaved();
 
     assertThrows(IllegalArgumentException.class,
-        () -> new Column(id, BOARD, "A fazer", Position.first(),
-            Optional.empty(), false, false, -1, Optional.empty(),
-            Revision.unsaved()));
+        () -> new Column(id, BOARD, "A fazer", first, Optional.empty(), false,
+            false, -1, Optional.empty(), unsaved));
   }
 
   @Test

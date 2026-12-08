@@ -2,6 +2,7 @@ package dev.playground.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.playground.board.core.BoardError;
@@ -69,5 +70,34 @@ class AttachmentContentTest {
     content.bytes()[1] = 0;
 
     assertArrayEquals(TEXT, content.bytes());
+  }
+
+  @Test
+  void equalsTheContentWithTheSameMediaTypeAndBytes() {
+    AttachmentContent content = new AttachmentContent("text/plain", TEXT);
+    AttachmentContent same = new AttachmentContent(" Text/Plain ",
+        TEXT.clone());
+
+    assertEquals(content, same);
+    assertEquals(content.hashCode(), same.hashCode());
+  }
+
+  @Test
+  void differsFromTheContentWithAnotherMediaTypeOrOtherBytes() {
+    AttachmentContent content = new AttachmentContent("text/plain", TEXT);
+    Object mediaTypeOnly = "text/plain";
+
+    assertNotEquals(content, new AttachmentContent("text/csv", TEXT));
+    assertNotEquals(content,
+        new AttachmentContent("text/plain", new byte[]{1}));
+    assertNotEquals(content, mediaTypeOnly);
+  }
+
+  @Test
+  void describesItselfWithoutTheBytes() {
+    AttachmentContent content = new AttachmentContent("text/plain", TEXT);
+
+    assertEquals("AttachmentContent[mediaType=text/plain, size="
+        + TEXT.length + "]", content.toString());
   }
 }

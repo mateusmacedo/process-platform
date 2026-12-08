@@ -115,7 +115,7 @@ public record CardTree(List<Card> cards) {
           ? touched.get(card.column())
           : columns.require(card.column());
       touched.put(card.column(), column.release());
-      archived.add(card.archiveWith(root, by));
+      archived.add(CardArchiving.archiveWith(card, root, by));
     }
     Optional<Card> counted = parent
         .map(found -> found.childLeft(root.column()));
@@ -131,7 +131,7 @@ public record CardTree(List<Card> cards) {
   public CardTreeShift restore(Board board, BoardColumns columns,
       Optional<Card> parent, Authorship by) {
     Card root = root();
-    root.requireRestorable();
+    CardArchiving.requireRestorable(root);
     Column fallback = firstColumn(columns, root);
     Map<ColumnId, Column> touched = new LinkedHashMap<>();
     Map<CardId, Change<Card>> restored = new LinkedHashMap<>();
@@ -143,8 +143,9 @@ public record CardTree(List<Card> cards) {
           : columns.require(target);
       Slot slot = Slot.atEnd(column);
       touched.put(target, slot.column().admit().column());
-      restored.put(card.id(), card.restoreWith(root, target, slot.position(),
-          board.labels(), by));
+      restored.put(card.id(),
+          CardArchiving.restoreWith(card, root, target, slot.position(),
+              board.labels(), by));
       movedInParent(restored, card, target);
     }
     return withRootParent(restored, List.copyOf(touched.values()), parent,
@@ -173,6 +174,8 @@ public record CardTree(List<Card> cards) {
     Map<ColumnId, Column> touched = new LinkedHashMap<>();
     Map<CardId, Change<Card>> copies = new LinkedHashMap<>();
     Map<CardTypeId, Integer> typeUses = new LinkedHashMap<>();
+    CardCopying copying = new CardCopying(board.labels(), board.codePrefix(),
+        by);
     for (Card original : cards) {
       Board.NumberedCard next = numbered.numberNextCard();
       numbered = next.board();
@@ -186,9 +189,8 @@ public record CardTree(List<Card> cards) {
           ? original.parent()
           : original.parent().map(copyIds::get);
       copies.put(original.id(),
-          original.copyAs(copyIds.get(original.id()), next.number(),
-              slot.position(), copyParent, isRoot, board.labels(),
-              board.codePrefix(), by));
+          copying.copy(original, copyIds.get(original.id()), next.number(),
+              slot.position(), copyParent, isRoot));
       if (!isRoot) {
         enteredInParentCopy(copies, original);
       }
@@ -253,7 +255,7 @@ public record CardTree(List<Card> cards) {
           Optional.of(counted), Optional.empty());
     }
     restored.put(root.id(),
-        rootChange.andThen(card -> card.unnest(parent, by)));
+        rootChange.andThen(card -> CardNesting.unnest(card, parent, by)));
     return new CardTreeShift(List.copyOf(restored.values()), columns,
         Optional.empty(), root.parent());
   }

@@ -6,6 +6,7 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
@@ -33,18 +34,19 @@ final class CommentsCursor {
         lastKey.get(SK).s().getBytes(StandardCharsets.UTF_8));
   }
 
-  static Map<String, AttributeValue> decode(WorkspaceId workspace,
+  static Optional<Map<String, AttributeValue>> decode(WorkspaceId workspace,
       CardId card, String cursor) {
     if (cursor == null || cursor.isBlank()) {
-      return null;
+      return Optional.empty();
     }
     String sort = text(cursor);
     if (!sort.startsWith(BoardTable.COMMENT_PREFIX)
         || sort.length() == BoardTable.COMMENT_PREFIX.length()) {
       throw invalid();
     }
-    return Map.of(PK, AttributeValue.fromS(BoardTable.card(workspace, card)),
-        SK, AttributeValue.fromS(sort));
+    return Optional.of(Map.of(PK,
+        AttributeValue.fromS(BoardTable.card(workspace, card)), SK,
+        AttributeValue.fromS(sort)));
   }
 
   private static String text(String cursor) {

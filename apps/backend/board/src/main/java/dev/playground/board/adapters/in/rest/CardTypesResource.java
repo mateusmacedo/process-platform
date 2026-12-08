@@ -186,6 +186,6 @@ public class CardTypesResource {
         : RestResponse.Status.OK;
     return RestResponse.ResponseBuilder
         .create(status, CardTypeResponse.of(type))
-        .tag(Revisions.etag(type.revision())).build();
+        .tag(Revisions.toEtag(type.revision())).build();
   }
 }

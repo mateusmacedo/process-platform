@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.CardScheduling;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -19,6 +20,7 @@ public final class CompleteCardDue {
 
   public Uni<CardView> execute(CardTarget target) {
     Objects.requireNonNull(target, "target");
-    return policy.apply(target, (card, board, by) -> card.completeDue(by));
+    return policy.apply(target,
+        (card, board, by) -> CardScheduling.completeDue(card, by));
   }
 }

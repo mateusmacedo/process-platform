@@ -40,9 +40,11 @@ class ChildCountsTest {
 
   @Test
   void refusesANegativeCountAndAChildThatIsNotThere() {
+    Map<ColumnId, Integer> negative = Map.of(TODO, -1);
+    ChildCounts none = ChildCounts.none();
+
     assertThrows(IllegalArgumentException.class,
-        () -> new ChildCounts(Map.of(TODO, -1)));
-    assertThrows(IllegalStateException.class,
-        () -> ChildCounts.none().left(TODO));
+        () -> new ChildCounts(negative));
+    assertThrows(IllegalStateException.class, () -> none.left(TODO));
   }
 }

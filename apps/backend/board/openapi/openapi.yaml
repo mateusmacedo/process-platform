@@ -105,7 +105,8 @@ components:
       properties:
         name:
           type: string
-          pattern: .*\S.*
+          pattern: "[ \\t\\x0B\\f]*[^\\s\\u0085\\u2028\\u2029].*|.*[\\u0085\\u2028\\\
+            u2029].*"
           maxLength: 80
         codePrefix:
           type: string
@@ -153,7 +154,8 @@ components:
       properties:
         name:
           type: string
-          pattern: .*\S.*
+          pattern: "[ \\t\\x0B\\f]*[^\\s\\u0085\\u2028\\u2029].*|.*[\\u0085\\u2028\\\
+            u2029].*"
           maxLength: 80
         color:
           type: string
@@ -273,7 +275,8 @@ components:
       properties:
         title:
           type: string
-          pattern: .*\S.*
+          pattern: "[ \\t\\x0B\\f]*[^\\s\\u0085\\u2028\\u2029].*|.*[\\u0085\\u2028\\\
+            u2029].*"
           maxLength: 200
         description:
           type: string
@@ -433,7 +436,8 @@ components:
       properties:
         name:
           type: string
-          pattern: .*\S.*
+          pattern: "[ \\t\\x0B\\f]*[^\\s\\u0085\\u2028\\u2029].*|.*[\\u0085\\u2028\\\
+            u2029].*"
           maxLength: 80
         color:
           type: string
@@ -541,7 +545,8 @@ components:
       properties:
         name:
           type: string
-          pattern: .*\S.*
+          pattern: "[ \\t\\x0B\\f]*[^\\s\\u0085\\u2028\\u2029].*|.*[\\u0085\\u2028\\\
+            u2029].*"
           maxLength: 80
     ColumnMoveRequest:
       type: object
@@ -1816,6 +1821,8 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/hide:
     post:
+      tags:
+      - Columns Resource
       parameters:
       - name: boardId
         in: path
@@ -1896,12 +1903,12 @@ paths:
         "401":
           description: Not Authorized
       summary: Hide
-      tags:
-      - Columns Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/lock:
     post:
+      tags:
+      - Columns Resource
       parameters:
       - name: boardId
         in: path
@@ -1982,8 +1989,6 @@ paths:
         "401":
           description: Not Authorized
       summary: Lock
-      tags:
-      - Columns Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/moves:
@@ -2080,6 +2085,8 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/show:
     post:
+      tags:
+      - Columns Resource
       parameters:
       - name: boardId
         in: path
@@ -2160,12 +2167,12 @@ paths:
         "401":
           description: Not Authorized
       summary: Show
-      tags:
-      - Columns Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/unlock:
     post:
+      tags:
+      - Columns Resource
       parameters:
       - name: boardId
         in: path
@@ -2246,12 +2253,12 @@ paths:
         "401":
           description: Not Authorized
       summary: Unlock
-      tags:
-      - Columns Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/columns/{columnId}/wip-limit:
     put:
+      tags:
+      - Columns Resource
       parameters:
       - name: boardId
         in: path
@@ -2338,11 +2345,11 @@ paths:
         "401":
           description: Not Authorized
       summary: Set Wip Limit
-      tags:
-      - Columns Resource
       security:
       - SecurityScheme: []
     delete:
+      tags:
+      - Columns Resource
       parameters:
       - name: boardId
         in: path
@@ -2423,12 +2430,12 @@ paths:
         "401":
           description: Not Authorized
       summary: Remove Wip Limit
-      tags:
-      - Columns Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/done-column:
     delete:
+      tags:
+      - Boards Resource
       parameters:
       - name: boardId
         in: path
@@ -2502,11 +2509,11 @@ paths:
         "401":
           description: Not Authorized
       summary: Clear Done Column
-      tags:
-      - Boards Resource
       security:
       - SecurityScheme: []
     put:
+      tags:
+      - Boards Resource
       parameters:
       - name: boardId
         in: path
@@ -2588,8 +2595,6 @@ paths:
         "401":
           description: Not Authorized
       summary: Choose Done Column
-      tags:
-      - Boards Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/labels:
@@ -3013,6 +3018,8 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}:
     put:
+      tags:
+      - Boards Resource
       parameters:
       - name: boardId
         in: path
@@ -3092,11 +3099,11 @@ paths:
         "401":
           description: Not Authorized
       summary: Enable Rule
-      tags:
-      - Boards Resource
       security:
       - SecurityScheme: []
     delete:
+      tags:
+      - Boards Resource
       parameters:
       - name: boardId
         in: path
@@ -3176,8 +3183,6 @@ paths:
         "401":
           description: Not Authorized
       summary: Disable Rule
-      tags:
-      - Boards Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}:
@@ -3380,6 +3385,8 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/archive:
     post:
+      tags:
+      - Cards Resource
       parameters:
       - name: cardId
         in: path
@@ -3456,8 +3463,6 @@ paths:
         "401":
           description: Not Authorized
       summary: Archive
-      tags:
-      - Cards Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/assignee:
@@ -4784,6 +4789,8 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/copies:
     post:
+      tags:
+      - Cards Resource
       parameters:
       - name: cardId
         in: path
@@ -4860,8 +4867,6 @@ paths:
         "401":
           description: Not Authorized
       summary: Copy
-      tags:
-      - Cards Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/due:
@@ -6177,6 +6182,8 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/restore:
     post:
+      tags:
+      - Cards Resource
       parameters:
       - name: cardId
         in: path
@@ -6253,12 +6260,12 @@ paths:
         "401":
           description: Not Authorized
       summary: Restore
-      tags:
-      - Cards Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/type:
     delete:
+      tags:
+      - Cards Resource
       parameters:
       - name: cardId
         in: path
@@ -6333,11 +6340,11 @@ paths:
         "401":
           description: Not Authorized
       summary: Clear Type
-      tags:
-      - Cards Resource
       security:
       - SecurityScheme: []
     put:
+      tags:
+      - Cards Resource
       parameters:
       - name: cardId
         in: path
@@ -6425,10 +6432,12 @@ paths:
         "401":
           description: Not Authorized
       summary: Change Type
-      tags:
-      - Cards Resource
       security:
       - SecurityScheme: []
+tags:
+- name: Boards Resource
+- name: Cards Resource
+- name: Columns Resource
 info:
   title: board
   version: 0.1.0-SNAPSHOT

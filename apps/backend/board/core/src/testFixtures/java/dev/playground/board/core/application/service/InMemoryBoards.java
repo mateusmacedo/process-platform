@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Change;
@@ -15,35 +16,39 @@ import java.util.List;
 import java.util.Map;
 
 /** Segue o contrato da porta: revisão conferida e nome único no workspace. */
-class InMemoryBoards implements Boards {
+public class InMemoryBoards implements Boards {
 
   private static final Comparator<Board> BY_NAME = Comparator
       .comparing(Board::nameKey).thenComparing(board -> board.id().value());
 
   private final Map<WorkspaceId, Map<BoardId, Board>> stored = new LinkedHashMap<>();
-  private final FactLog log;
+  private final WriteRecorder recorder;
   private Runnable interference = () -> {
   };
   private int saves;
 
-  InMemoryBoards(FactLog log) {
-    this.log = log;
+  public InMemoryBoards(WriteRecorder recorder) {
+    this.recorder = recorder;
+  }
+
+  public void clear() {
+    stored.clear();
   }
 
   /** Outro pedido que grava logo antes de cada gravação de quadro. */
-  void interfere(Runnable change) {
+  public void interfere(Runnable change) {
     interference = change;
   }
 
-  int saves() {
+  public int saves() {
     return saves;
   }
 
-  void put(Board board) {
+  public void put(Board board) {
     of(board.workspace()).put(board.id(), board);
   }
 
-  Board get(WorkspaceId workspace, BoardId id) {
+  public Board get(WorkspaceId workspace, BoardId id) {
     return of(workspace).get(id);
   }
 
@@ -58,7 +63,8 @@ class InMemoryBoards implements Boards {
       requireFreeName(creation.state());
       Board saved = withNextRevision(creation.state());
       put(saved);
-      log.record(creation.facts(), context);
+      recorder.commit(saved.workspace(), context, Effect.CREATED, saved,
+          creation.facts());
       return saved;
     });
   }
@@ -76,7 +82,8 @@ class InMemoryBoards implements Boards {
       requireFreeName(change.state());
       Board saved = withNextRevision(change.state());
       put(saved);
-      log.record(change.facts(), context);
+      recorder.commit(saved.workspace(), context, Effect.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
@@ -90,7 +97,8 @@ class InMemoryBoards implements Boards {
         throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
       }
       of(board.workspace()).remove(board.id());
-      log.record(deletion.facts(), context);
+      recorder.commit(board.workspace(), context, Effect.DELETED, null,
+          deletion.facts());
       return null;
     });
   }

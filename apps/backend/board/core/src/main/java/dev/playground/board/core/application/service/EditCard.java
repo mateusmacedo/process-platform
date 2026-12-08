@@ -8,6 +8,7 @@ import dev.playground.board.core.domain.model.CardFieldChanges;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardTyping;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.CommandRequest;
@@ -111,7 +112,7 @@ public final class EditCard {
         clock.instant());
     Change<Card> change = edited(read, command, by);
     if (values.isPresent()) {
-      change = change.andThen(card -> card.fill(values.get(), by));
+      change = change.andThen(card -> CardTyping.fill(card, values.get(), by));
     }
     if (change.isEmpty()) {
       return Uni.createFrom().item(read);

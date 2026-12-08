@@ -315,8 +315,8 @@ class FlociFollowChildrenTest {
 
   private static Optional<String> movedEventIn(List<Record> delivered,
       CardId card) {
-    for (Record record : delivered) {
-      Map<String, AttributeValue> image = record.dynamodb().newImage();
+    for (Record streamRecord : delivered) {
+      Map<String, AttributeValue> image = streamRecord.dynamodb().newImage();
       boolean movedFact = image != null
           && "EVENT".equals(text(image, "sk"))
           && MOVED.equals(text(image, "type"))
@@ -338,12 +338,12 @@ class FlociFollowChildrenTest {
   private JsonNode handle(List<Record> delivered) throws IOException {
     ObjectNode event = JSON.createObjectNode();
     ArrayNode list = event.putArray("Records");
-    for (Record record : delivered) {
+    for (Record streamRecord : delivered) {
       ObjectNode entry = list.addObject();
-      entry.put("eventName", record.eventNameAsString());
+      entry.put("eventName", streamRecord.eventNameAsString());
       ObjectNode change = entry.putObject("dynamodb");
-      change.put("SequenceNumber", record.dynamodb().sequenceNumber());
-      change.set("NewImage", DynamoJson.of(record.dynamodb().newImage()));
+      change.put("SequenceNumber", streamRecord.dynamodb().sequenceNumber());
+      change.set("NewImage", DynamoJson.of(streamRecord.dynamodb().newImage()));
     }
     ByteArrayOutputStream output = new ByteArrayOutputStream();
     handler.handleRequest(new ByteArrayInputStream(

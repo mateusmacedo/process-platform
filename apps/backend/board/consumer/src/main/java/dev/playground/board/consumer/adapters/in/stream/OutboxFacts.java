@@ -55,16 +55,16 @@ public class OutboxFacts implements Changes {
   }
 
   @Override
-  public Uni<Void> apply(ChangeRecord record) {
-    if (!isOutboxInsert(record)) {
+  public Uni<Void> apply(ChangeRecord change) {
+    if (!isOutboxInsert(change)) {
       return Uni.createFrom().voidItem();
     }
-    Optional<Fact> fact = factOf(record);
+    Optional<Fact> fact = factOf(change);
     if (fact.isEmpty() || !followsChildren(fact.get())) {
       return Uni.createFrom().voidItem();
     }
     Optional<FollowDoneChildren.Command> command = commandOf(fact.get(),
-        record);
+        change);
     if (command.isEmpty()) {
       return Uni.createFrom().voidItem();
     }
@@ -72,40 +72,40 @@ public class OutboxFacts implements Changes {
         .invoke(reaction -> logged(fact.get(), reaction)).replaceWithVoid();
   }
 
-  private static boolean isOutboxInsert(ChangeRecord record) {
-    boolean outboxKey = record.text("sk").filter(OUTBOX_SORT_KEY::equals)
+  private static boolean isOutboxInsert(ChangeRecord change) {
+    boolean outboxKey = change.text("sk").filter(OUTBOX_SORT_KEY::equals)
         .isPresent()
-        && record.text("pk").filter(pk -> pk.contains(OUTBOX_PARTITION))
+        && change.text("pk").filter(pk -> pk.contains(OUTBOX_PARTITION))
             .isPresent();
-    return record.isInsert() && outboxKey;
+    return change.isInsert() && outboxKey;
   }
 
-  private Optional<Fact> factOf(ChangeRecord record) {
-    Optional<String> type = record.text("type");
+  private Optional<Fact> factOf(ChangeRecord change) {
+    Optional<String> type = change.text("type");
     if (type.isEmpty() || !(MOVED.equals(type.get())
         || ARCHIVED.equals(type.get()))) {
       return Optional.empty();
     }
-    Optional<String> eventId = filled(record, "eventId");
-    Optional<String> workspaceId = filled(record, "workspaceId");
-    Optional<String> aggregateId = filled(record, "aggregateId");
-    Optional<String> correlationId = filled(record, "correlationId");
-    Optional<JsonNode> body = filled(record, "body").flatMap(this::parsed);
+    Optional<String> eventId = filled(change, "eventId");
+    Optional<String> workspaceId = filled(change, "workspaceId");
+    Optional<String> aggregateId = filled(change, "aggregateId");
+    Optional<String> correlationId = filled(change, "correlationId");
+    Optional<JsonNode> body = filled(change, "body").flatMap(this::parsed);
     boolean complete = eventId.isPresent() && workspaceId.isPresent()
         && aggregateId.isPresent() && correlationId.isPresent()
         && body.isPresent();
     if (!complete) {
       LOG.warnf("Malformed outbox fact discarded sequenceNumber=%s type=%s",
-          record.sequenceNumber(), type.get());
+          change.sequenceNumber(), type.get());
       return Optional.empty();
     }
     return Optional.of(new Fact(eventId.get(), type.get(), workspaceId.get(),
         aggregateId.get(), correlationId.get(), body.get()));
   }
 
-  private static Optional<String> filled(ChangeRecord record,
+  private static Optional<String> filled(ChangeRecord change,
       String attribute) {
-    return record.text(attribute).filter(value -> !value.isBlank());
+    return change.text(attribute).filter(value -> !value.isBlank());
   }
 
   private Optional<JsonNode> parsed(String body) {
@@ -127,7 +127,7 @@ public class OutboxFacts implements Changes {
   }
 
   private static Optional<FollowDoneChildren.Command> commandOf(Fact fact,
-      ChangeRecord record) {
+      ChangeRecord change) {
     try {
       return Optional.of(new FollowDoneChildren.Command(
           new WorkspaceId(fact.workspaceId()),
@@ -135,7 +135,7 @@ public class OutboxFacts implements Changes {
           fact.correlationId()));
     } catch (BoardError | IllegalArgumentException invalid) {
       LOG.warnf("Malformed outbox fact discarded sequenceNumber=%s"
-          + " eventId=%s reason=%s", record.sequenceNumber(), fact.eventId(),
+          + " eventId=%s reason=%s", change.sequenceNumber(), fact.eventId(),
           invalid.getMessage());
       return Optional.empty();
     }

@@ -314,6 +314,38 @@ class CardsResourceTest {
   }
 
   @Test
+  void refusesATitleOfOnlyWhitespaceOrWithALineBreakInTheEdit() {
+    grantInLegal("boards:update");
+
+    json(Map.of("title", " \t\f ")).header("If-Match", "1").when()
+        .patch(COFFEE).then().statusCode(400)
+        .body("error.fields.name", contains("title"));
+    json(Map.of("title", "Comprar\nchá")).header("If-Match", "1").when()
+        .patch(COFFEE).then().statusCode(400)
+        .body("error.fields.name", contains("title"));
+  }
+
+  @Test
+  void acceptsATitleWithSpacesAroundAndStoresItStripped() {
+    grantInLegal("boards:update");
+
+    json(Map.of("title", "  Comprar chá  ")).header("If-Match", "1").when()
+        .patch(COFFEE).then().statusCode(200).body("title", is("Comprar chá"));
+  }
+
+  @Test
+  void keepsTheTitleSentAsNull() {
+    grantInLegal("boards:update");
+    Map<String, Object> withNullTitle = new HashMap<>();
+    withNullTitle.put("title", null);
+    withNullTitle.put("description", "Do mês");
+
+    json(withNullTitle).header("If-Match", "1").when().patch(COFFEE).then()
+        .statusCode(200).body("title", is("Comprar café"))
+        .body("description", is("Do mês"));
+  }
+
+  @Test
   void repeatsTheCreationForTheSameKeyWithTheCodeOfTheBoard() {
     grantInLegal("boards:update");
     Map<String, Object> body = Map.of("columnId", "c-todo", "title",

@@ -9,8 +9,9 @@ import java.util.Optional;
  * O texto que muda na coluna; o nome ausente fica como está. Lugar, limite,
  * trava e visibilidade mudam pelas rotas de comando deles (ADR 0037).
  */
-public record ColumnChangesRequest(@Pattern(regexp = ".*\\S.*") @Size(
-    max = Column.NAME_MAX_LENGTH) String name) {
+public record ColumnChangesRequest(
+    @Pattern(regexp = TextInputs.NOT_BLANK) @Size(
+        max = Column.NAME_MAX_LENGTH) String name) {
 
   Optional<String> newName() {
     return Optional.ofNullable(name);

@@ -3,6 +3,7 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardBlocking;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -50,14 +51,14 @@ public final class AddCardBlocker {
       throw BoardError
           .invalidInput("O bloqueador precisa ser um cartão do mesmo quadro");
     }
-    Change<Card> change = card.addBlocker(blocker, by);
+    Change<Card> change = CardBlocking.addBlocker(card, blocker, by);
     if (change.isEmpty()) {
       return Uni.createFrom().item(change);
     }
     return CardGraph.dependsOn(cards, workspace, blocker, card.id())
         .map(cycle -> {
-          if (cycle) {
-            throw card.refuseBlockerCycle(blocker);
+          if (Boolean.TRUE.equals(cycle)) {
+            throw CardBlocking.refuseBlockerCycle(card, blocker);
           }
           return change;
         });

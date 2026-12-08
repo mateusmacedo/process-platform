@@ -23,10 +23,11 @@ public record AttachmentResponse(String id, String cardId, String name,
     String mediaType = null;
     Long size = null;
     String url = null;
-    if (attachment.source() instanceof StoredFile file) {
+    if (attachment
+        .source() instanceof StoredFile(String fileMediaType, long fileSize)) {
       kind = "file";
-      mediaType = file.mediaType();
-      size = file.size();
+      mediaType = fileMediaType;
+      size = fileSize;
     }
     if (attachment.source() instanceof WebLink link) {
       url = link.url();

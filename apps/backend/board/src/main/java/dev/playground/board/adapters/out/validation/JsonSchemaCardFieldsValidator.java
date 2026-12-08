@@ -40,6 +40,7 @@ public class JsonSchemaCardFieldsValidator implements CardFieldsValidator {
               .builder().formatAssertionsEnabled(true).build()));
   private static final String UNKNOWN = "O tipo do cartão não tem este"
       + " campo.";
+  private static final String TEXT_JSON_TYPE = "string";
 
   @Override
   public List<FieldRefusal> refusals(CardFields fields,
@@ -119,18 +120,18 @@ public class JsonSchemaCardFieldsValidator implements CardFieldsValidator {
     ObjectNode property = JSON.createObjectNode();
     switch (field.kind()) {
       case TEXT -> {
-        property.put("type", "string");
+        property.put("type", TEXT_JSON_TYPE);
         property.put("minLength", 1);
         property.put("maxLength", CardField.TEXT_MAX_LENGTH);
       }
       case NUMBER -> property.put("type", "number");
       case DATE -> {
-        property.put("type", "string");
+        property.put("type", TEXT_JSON_TYPE);
         property.put("format", "date");
       }
       case BOOLEAN -> property.put("type", "boolean");
       case OPTIONS -> {
-        property.put("type", "string");
+        property.put("type", TEXT_JSON_TYPE);
         ArrayNode options = property.putArray("enum");
         field.options().forEach(options::add);
       }

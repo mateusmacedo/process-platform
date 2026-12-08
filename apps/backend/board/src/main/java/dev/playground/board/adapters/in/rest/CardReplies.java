@@ -37,6 +37,6 @@ public class CardReplies {
         ? RestResponse.Status.CREATED
         : RestResponse.Status.OK;
     return RestResponse.ResponseBuilder.create(status, CardResponse.of(view))
-        .tag(Revisions.etag(view.card().revision())).build();
+        .tag(Revisions.toEtag(view.card().revision())).build();
   }
 }

@@ -45,10 +45,11 @@ public class AttachmentItem {
     item.name = attachment.name();
     item.addedBy = attachment.addedBy().value();
     item.addedAt = attachment.addedAt().toString();
-    if (attachment.source() instanceof StoredFile file) {
+    if (attachment
+        .source() instanceof StoredFile(String fileMediaType, long fileSize)) {
       item.kind = FILE;
-      item.mediaType = file.mediaType();
-      item.size = file.size();
+      item.mediaType = fileMediaType;
+      item.size = fileSize;
     }
     if (attachment.source() instanceof WebLink link) {
       item.kind = LINK;

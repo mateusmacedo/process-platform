@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardBlocking;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -41,7 +42,7 @@ public final class RemoveCardBlocker {
         return Uni.createFrom().item(Change.<Card>none(card));
       }
       return cards.find(command.target().workspace(), blockerId)
-          .map(blocker -> card.removeBlocker(blockerId,
+          .map(blocker -> CardBlocking.removeBlocker(card, blockerId,
               Optional.ofNullable(blocker), by));
     });
   }

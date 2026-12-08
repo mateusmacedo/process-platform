@@ -1,3 +1,9 @@
+// WHY: os fakes em memória das portas ficam nos test fixtures do núcleo, e os
+// testes do núcleo e da aplicação usam os mesmos.
+plugins {
+  id 'java-test-fixtures'
+}
+
 // WHY: núcleo do serviço sem Quarkus no classpath; o compilador barra qualquer
 // dependência do domínio no runtime (ADR 0008). O Mutiny é uma biblioteca
 // independente do Quarkus e é o tipo reativo das portas (ADR 0022).

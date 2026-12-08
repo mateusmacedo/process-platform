@@ -24,6 +24,7 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WipLimit;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -166,10 +167,11 @@ class DynamoColumnsTest {
     TransactionCanceledException busy = canceled("ThrottlingError",
         NONE, NONE);
     dynamo.refusesWrites(busy);
+    Uni<Column> saving = columns.save(WORKSPACE,
+        locked(doing(Optional.empty(), 0)), CONTEXT);
 
     TransactionCanceledException kept = assertThrows(
-        TransactionCanceledException.class, () -> await(columns
-            .save(WORKSPACE, locked(doing(Optional.empty(), 0)), CONTEXT)));
+        TransactionCanceledException.class, () -> await(saving));
 
     assertSame(busy, kept);
   }

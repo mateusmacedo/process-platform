@@ -9,7 +9,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /** O que muda na etiqueta; o campo ausente fica como está. */
 public record BoardLabelChangesRequest(
-    @Pattern(regexp = ".*\\S.*") @Size(
+    @Pattern(regexp = TextInputs.NOT_BLANK) @Size(
         max = Label.NAME_MAX_LENGTH) String name,
     @Schema(enumeration = {
         "danger", "warning", "success", "info", "primary",

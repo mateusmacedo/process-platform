@@ -35,10 +35,7 @@ import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
 /**
  * O pai, os filhos, os bloqueadores e as barreiras gravados na tabela do
- * Floci, com as condições que o DynamoDB confere de verdade: o pai gravado
- * na transação do filho com a contagem por coluna, a conferência da revisão
- * do bloqueador sem gravá-lo e a conversão do item do checklist, que grava o
- * pai e o filho juntos.
+ * Floci, com as condições de cada transação que o ADR 0037 lista.
  */
 @QuarkusTest
 @TestProfile(FlociProfile.class)

@@ -28,6 +28,7 @@ import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.LegacyFact;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -234,12 +235,11 @@ class CommandRecordsTest {
         NONE);
     dynamo.refusesWrites(refused);
     dynamo.reads(null);
+    Uni<Receipt> committing = records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE, renamed()), canceled -> canceled);
 
     TransactionCanceledException kept = assertThrows(
-        TransactionCanceledException.class,
-        () -> await(records.commit(List.of(aggregate()),
-            written(Outcome.CHANGED, IMAGE, renamed()),
-            canceled -> canceled)));
+        TransactionCanceledException.class, () -> await(committing));
 
     assertSame(refused, kept);
   }

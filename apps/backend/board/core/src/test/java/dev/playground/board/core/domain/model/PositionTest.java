@@ -121,12 +121,15 @@ class PositionTest {
 
   @Test
   void refusesNeighborsOutOfOrder() {
+    Position lower = at("a0");
+    Position upper = at("a1");
+
     assertThrows(IllegalArgumentException.class,
-        () -> Position.between(at("a1"), at("a0")));
+        () -> Position.between(upper, lower));
     assertThrows(IllegalArgumentException.class,
-        () -> Position.between(at("a0"), at("a0")));
+        () -> Position.between(lower, lower));
     assertThrows(NullPointerException.class,
-        () -> Position.between(null, at("a0")));
+        () -> Position.between(null, lower));
     assertThrows(NullPointerException.class, () -> Position.before(null));
     assertThrows(NullPointerException.class, () -> Position.after(null));
   }
@@ -200,9 +203,12 @@ class PositionTest {
 
   @Test
   void refusesANegativeCountOrBoundsOutOfOrder() {
+    Position lower = at("a0");
+    Position upper = at("a1");
+
     assertThrows(IllegalArgumentException.class,
-        () -> Position.spread(at("a0"), at("a1"), -1));
+        () -> Position.spread(lower, upper, -1));
     assertThrows(IllegalArgumentException.class,
-        () -> Position.spread(at("a1"), at("a0"), 2));
+        () -> Position.spread(upper, lower, 2));
   }
 }

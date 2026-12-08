@@ -29,6 +29,7 @@ import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -198,11 +199,10 @@ class DynamoAttachmentsTest {
     TransactionCanceledException taken = canceled(NONE, CONDITION_FAILED,
         NONE, NONE, NONE);
     dynamo.refusesWrites(taken);
+    Uni<Attachment> adding = attachments.add(WORKSPACE,
+        card(0).attach(file(), MockedDynamo.by(WORKSPACE)), file(), CONTEXT);
 
-    assertThrows(TransactionCanceledException.class,
-        () -> await(attachments.add(WORKSPACE,
-            card(0).attach(file(), MockedDynamo.by(WORKSPACE)), file(),
-            CONTEXT)));
+    assertThrows(TransactionCanceledException.class, () -> await(adding));
   }
 
   @Test

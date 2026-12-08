@@ -29,7 +29,7 @@ public class DynamoReceipts implements Receipts {
       IdempotencyKey key) {
     GetItemRequest request = GetItemRequest.builder().tableName(table)
         .key(BoardTable.keyOf(BoardTable.receipt(workspace, actor, key),
-            BoardTable.RECEIPT))
+            BoardTable.RECEIPT_SORT_KEY))
         .consistentRead(true).build();
     return Uni.createFrom().completionStage(() -> dynamo.getItem(request))
         .map(response -> valid(response)

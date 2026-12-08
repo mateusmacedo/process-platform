@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
@@ -24,13 +25,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Segue o contrato da porta: a criação grava o cartão, o quadro e a coluna
- * juntos, com as condições da leitura; a edição confere a revisão; e o
- * movimento grava o cartão, as colunas e os vizinhos juntos, conferindo a
- * revisão de cada um; a troca de tipo grava o cartão e as contagens dos tipos
- * juntas, conferindo que o tipo novo existe.
+ * Segue o contrato da porta: cada gravação leva junto o que a transação do
+ * adaptador leva (quadro, colunas, vizinhos, pais, tipos) e confere a revisão
+ * ou o contador de cada um, como a leitura os viu.
  */
-class InMemoryCards implements Cards {
+public class InMemoryCards implements Cards {
 
   private static final Comparator<Card> BY_POSITION = Comparator
       .comparing(Card::position).thenComparing(card -> card.id().value());
@@ -38,7 +37,7 @@ class InMemoryCards implements Cards {
   private final InMemoryBoards boards;
   private final InMemoryColumns columns;
   private final InMemoryCardTypes cardTypes;
-  private final FactLog log;
+  private final WriteRecorder recorder;
   private final Map<WorkspaceId, Map<CardId, Card>> stored = new LinkedHashMap<>();
   private Runnable interference = () -> {
   };
@@ -57,37 +56,42 @@ class InMemoryCards implements Cards {
   private int trees;
   private final Map<CardId, List<CardId>> staleChildren = new LinkedHashMap<>();
 
-  InMemoryCards(InMemoryBoards boards, InMemoryColumns columns,
-      InMemoryCardTypes cardTypes, FactLog log) {
+  public InMemoryCards(InMemoryBoards boards, InMemoryColumns columns,
+      InMemoryCardTypes cardTypes, WriteRecorder recorder) {
     this.boards = boards;
     this.columns = columns;
     this.cardTypes = cardTypes;
-    this.log = log;
+    this.recorder = recorder;
   }
 
-  void put(WorkspaceId workspace, Card card) {
+  public void clear() {
+    stored.clear();
+    staleChildren.clear();
+  }
+
+  public void put(WorkspaceId workspace, Card card) {
     of(workspace).put(card.id(), card);
   }
 
-  Card get(WorkspaceId workspace, CardId id) {
+  public Card get(WorkspaceId workspace, CardId id) {
     return of(workspace).get(id);
   }
 
   /** Outro pedido que grava logo antes de cada criação. */
-  void interfere(Runnable change) {
+  public void interfere(Runnable change) {
     interference = change;
   }
 
-  int creations() {
+  public int creations() {
     return creations;
   }
 
   /** Outro pedido que grava logo antes de cada movimento. */
-  void interfereWithMoves(Runnable change) {
+  public void interfereWithMoves(Runnable change) {
     moveInterference = change;
   }
 
-  int moves() {
+  public int moves() {
     return moves;
   }
 
@@ -124,9 +128,11 @@ class InMemoryCards implements Cards {
       columns.put(workspace, revised(creation.column()));
       Card saved = revised(creation.card().state());
       put(workspace, saved);
-      log.record(creation.card().facts(), context);
+      recorder.commit(workspace, context, Effect.CREATED, saved,
+          creation.card().facts());
       creation.parent().filter(parent -> !parent.isEmpty())
-          .ifPresent(parent -> log.record(parent.facts(), context));
+          .ifPresent(parent -> recorder.commit(workspace, context,
+              Effect.CREATED, saved, parent.facts()));
       return saved;
     });
   }
@@ -144,7 +150,8 @@ class InMemoryCards implements Cards {
       }
       Card saved = revised(card);
       put(workspace, saved);
-      log.record(change.facts(), context);
+      recorder.commit(workspace, context, Effect.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
@@ -211,7 +218,8 @@ class InMemoryCards implements Cards {
       }
       Card saved = revised(card);
       put(workspace, saved);
-      log.record(move.card().facts(), context);
+      recorder.commit(workspace, context, Effect.CHANGED, saved,
+          move.card().facts());
       return saved;
     });
   }
@@ -235,7 +243,8 @@ class InMemoryCards implements Cards {
       }
       Card saved = revised(card);
       put(workspace, saved);
-      log.record(change.facts(), context);
+      recorder.commit(workspace, context, Effect.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
@@ -260,7 +269,8 @@ class InMemoryCards implements Cards {
       }
       Card saved = revised(card);
       put(workspace, saved);
-      log.record(change.facts(), context);
+      recorder.commit(workspace, context, Effect.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
@@ -279,22 +289,23 @@ class InMemoryCards implements Cards {
       put(workspace, revised(other));
       Card saved = revised(card);
       put(workspace, saved);
-      log.record(change.facts(), context);
+      recorder.commit(workspace, context, Effect.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
 
   /** O índice dos filhos ainda lista {@code child} sob {@code parent}. */
-  void indexUnder(CardId parent, CardId child) {
+  public void indexUnder(CardId parent, CardId child) {
     staleChildren.computeIfAbsent(parent, key -> new ArrayList<>()).add(child);
   }
 
   /** Outro pedido que grava logo antes de cada arquivamento, restauração ou cópia. */
-  void interfereWithTrees(Runnable change) {
+  public void interfereWithTrees(Runnable change) {
     treeInterference = change;
   }
 
-  int trees() {
+  public int trees() {
     return trees;
   }
 
@@ -334,8 +345,9 @@ class InMemoryCards implements Cards {
         put(workspace, revised(card.state()));
         facts.addAll(card.facts());
       }
-      log.record(facts, context);
-      return get(workspace, shift.root().state().id());
+      Card saved = get(workspace, shift.root().state().id());
+      recorder.commit(workspace, context, Effect.CHANGED, saved, facts);
+      return saved;
     });
   }
 
@@ -371,8 +383,9 @@ class InMemoryCards implements Cards {
         put(workspace, revised(card.state()));
         facts.addAll(card.facts());
       }
-      log.record(facts, context);
-      return get(workspace, copy.root().state().id());
+      Card saved = get(workspace, copy.root().state().id());
+      recorder.commit(workspace, context, Effect.CREATED, saved, facts);
+      return saved;
     });
   }
 
@@ -420,20 +433,20 @@ class InMemoryCards implements Cards {
   }
 
   /** Outro pedido que grava logo antes de cada gravação do cartão. */
-  void interfereWithSaves(Runnable change) {
+  public void interfereWithSaves(Runnable change) {
     saveInterference = change;
   }
 
-  int saves() {
+  public int saves() {
     return saves;
   }
 
   /** Outro pedido que grava logo antes de cada troca de tipo. */
-  void interfereWithRetypes(Runnable change) {
+  public void interfereWithRetypes(Runnable change) {
     retypeInterference = change;
   }
 
-  int retypes() {
+  public int retypes() {
     return retypes;
   }
 

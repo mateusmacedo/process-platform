@@ -183,11 +183,11 @@ public class BoardLabelsResource {
         : RestResponse.Status.OK;
     return RestResponse.ResponseBuilder
         .create(status, BoardLabelResponse.of(view))
-        .tag(Revisions.etag(view.board().revision())).build();
+        .tag(Revisions.toEtag(view.board().revision())).build();
   }
 
   private static RestResponse<Void> removed(Board board) {
     return RestResponse.ResponseBuilder.<Void>noContent()
-        .tag(Revisions.etag(board.revision())).build();
+        .tag(Revisions.toEtag(board.revision())).build();
   }
 }

@@ -22,7 +22,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  */
 public class CardChangesRequest {
 
-  @Pattern(regexp = ".*\\S.*")
+  @Pattern(regexp = TextInputs.NOT_BLANK)
   @Size(max = Card.TITLE_MAX_LENGTH)
   private String title;
 

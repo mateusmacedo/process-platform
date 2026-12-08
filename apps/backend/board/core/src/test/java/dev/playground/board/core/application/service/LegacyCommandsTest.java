@@ -18,6 +18,7 @@ import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardArchiving;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.LegacyFact.BoardLegacyCleared;
 import dev.playground.board.core.domain.model.LegacyFact.BoardLegacyStored;
@@ -103,7 +104,8 @@ class LegacyCommandsTest {
     Card read = purchases.cards.get(WORKSPACE, COFFEE);
     Authorship by = new Authorship(WORKSPACE,
         Actor.of(FixedGrants.ANA), PurchasesBoard.NOW);
-    purchases.cards.put(WORKSPACE, read.archiveWith(read, by).state());
+    purchases.cards.put(WORKSPACE,
+        CardArchiving.archiveWith(read, read, by).state());
 
     assertFails(Code.CONFLICT, storeCardLegacy
         .execute(new StoreCardLegacy.Command(TARGET, RUN)));

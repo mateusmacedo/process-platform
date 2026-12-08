@@ -12,7 +12,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * tipo mudam pela rota de comando deles (ADR 0037).
  */
 public record CardTypeChangesRequest(
-    @Pattern(regexp = ".*\\S.*") @Size(
+    @Pattern(regexp = TextInputs.NOT_BLANK) @Size(
         max = CardType.NAME_MAX_LENGTH) String name,
     @Schema(enumeration = {
         "danger", "warning", "success", "info", "primary",

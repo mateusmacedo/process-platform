@@ -19,6 +19,8 @@ import java.util.Set;
  */
 final class FieldsBody {
 
+  private static final String FIELDS_PROPERTY = "fields";
+
   private FieldsBody() {
   }
 
@@ -27,7 +29,7 @@ final class FieldsBody {
     if (schema == null || schema.isNull()) {
       return CardFields.none();
     }
-    return CardFields.fromSchema(objectOf(schema, "fields"));
+    return CardFields.fromSchema(objectOf(schema, FIELDS_PROPERTY));
   }
 
   /** Os valores do pedido; o campo com {@code null} fica sem valor. */
@@ -36,7 +38,7 @@ final class FieldsBody {
     if (fields == null || fields.isNull()) {
       return values;
     }
-    for (Map.Entry<String, Object> entry : objectOf(fields, "fields")
+    for (Map.Entry<String, Object> entry : objectOf(fields, FIELDS_PROPERTY)
         .entrySet()) {
       if (entry.getValue() != null) {
         values.put(entry.getKey(), entry.getValue());
@@ -48,7 +50,7 @@ final class FieldsBody {
   /** A mudança nos valores: o campo com {@code null} perde o valor. */
   static CardFieldChanges changesOf(JsonNode fields) {
     Set<String> cleared = new HashSet<>();
-    for (Map.Entry<String, Object> entry : objectOf(fields, "fields")
+    for (Map.Entry<String, Object> entry : objectOf(fields, FIELDS_PROPERTY)
         .entrySet()) {
       if (entry.getValue() == null) {
         cleared.add(entry.getKey());
@@ -86,6 +88,6 @@ final class FieldsBody {
       node.forEach(item -> items.add(valueOf(item)));
       return items;
     }
-    return objectOf(node, "fields");
+    return objectOf(node, FIELDS_PROPERTY);
   }
 }

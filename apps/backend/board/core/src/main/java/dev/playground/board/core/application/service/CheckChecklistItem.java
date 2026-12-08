@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.CardChecklist;
 import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
@@ -28,6 +29,7 @@ public final class CheckChecklistItem {
 
   public Uni<CardView> execute(Command command) {
     return policy.apply(command.target(),
-        (card, board, by) -> card.checkChecklistItem(command.item(), by));
+        (card, board, by) -> CardChecklist.checkChecklistItem(card,
+            command.item(), by));
   }
 }

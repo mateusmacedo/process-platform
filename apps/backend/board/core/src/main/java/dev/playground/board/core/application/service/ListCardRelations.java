@@ -23,7 +23,7 @@ import java.util.Set;
  * As relações do cartão, na ordem em que entraram, com a outra ponta lida
  * agora, e não como estava na relação; cada cartão e cada quadro é lido uma
  * vez, e o cartão tem no máximo {@value
- * dev.playground.board.core.domain.model.Card#RELATIONS_MAX} relações.
+ * dev.playground.board.core.domain.model.RelationChange#RELATIONS_MAX} relações.
  */
 public final class ListCardRelations {
 

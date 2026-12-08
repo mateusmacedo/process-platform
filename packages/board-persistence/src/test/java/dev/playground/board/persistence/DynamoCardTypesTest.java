@@ -25,6 +25,7 @@ import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -179,10 +180,11 @@ class DynamoCardTypesTest {
     TransactionCanceledException busy = canceled("ThrottlingError", NONE,
         NONE);
     dynamo.refusesWrites(busy);
+    Uni<CardType> saving = types.save(WORKSPACE,
+        order(0).rename("Compra", BY), CONTEXT);
 
     TransactionCanceledException kept = assertThrows(
-        TransactionCanceledException.class, () -> await(types
-            .save(WORKSPACE, order(0).rename("Compra", BY), CONTEXT)));
+        TransactionCanceledException.class, () -> await(saving));
 
     assertSame(busy, kept);
   }
@@ -213,8 +215,10 @@ class DynamoCardTypesTest {
 
   @Test
   void refusesFieldsJsonThatCannotBeWrittenOrRead() {
+    Map<String, Object> unwritable = Map.of("value", new Object());
+
     assertThrows(IllegalStateException.class,
-        () -> FieldsJson.write(Map.of("value", new Object())));
+        () -> FieldsJson.write(unwritable));
     assertThrows(IllegalStateException.class,
         () -> FieldsJson.read("{not json"));
   }

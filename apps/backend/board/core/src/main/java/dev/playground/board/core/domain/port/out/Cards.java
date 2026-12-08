@@ -122,7 +122,7 @@ public interface Cards {
   record NewCard(Board board, Column column, Change<Card> card,
       Optional<Change<Card>> parent) {
     public NewCard {
-      Objects.requireNonNull(board, "board");
+      requireBoard(board);
       Objects.requireNonNull(column, "column");
       Objects.requireNonNull(card, "card");
       Objects.requireNonNull(parent, "parent");
@@ -137,7 +137,7 @@ public interface Cards {
   record Listing(BoardId board, ColumnId column, CardSearch search,
       String cursor, int limit) {
     public Listing {
-      Objects.requireNonNull(board, "board");
+      requireBoard(board);
       Objects.requireNonNull(column, "column");
       Objects.requireNonNull(search, "search");
     }
@@ -146,7 +146,7 @@ public interface Cards {
   /** NOTE: {@code cursor} é {@code null} na primeira página. */
   record ArchiveListing(BoardId board, String cursor, int limit) {
     public ArchiveListing {
-      Objects.requireNonNull(board, "board");
+      requireBoard(board);
     }
   }
 
@@ -154,5 +154,9 @@ public interface Cards {
     public Results {
       cards = List.copyOf(cards);
     }
+  }
+
+  private static void requireBoard(Object board) {
+    Objects.requireNonNull(board, "board");
   }
 }

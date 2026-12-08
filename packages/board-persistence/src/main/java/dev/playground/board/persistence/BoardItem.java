@@ -59,7 +59,7 @@ public class BoardItem {
   static BoardItem configuration(Board board, Revision stored) {
     BoardItem item = new BoardItem();
     item.pk = BoardTable.board(board.workspace(), board.id());
-    item.sk = BoardTable.BOARD;
+    item.sk = BoardTable.BOARD_SORT_KEY;
     item.gsi2pk = BoardTable.boards(board.workspace());
     item.gsi2sk = BoardTable.boardByName(board.nameKey(), board.id());
     item.boardId = board.id().value();

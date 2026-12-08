@@ -94,17 +94,7 @@ class FlociCardExtrasTest {
         Map.of("columnId", column, "title", "Comprar café"), 201)
         .getString("id");
     String path = "/cards/" + card;
-
-    send("PUT", path + "/labels/" + label, Map.of(), 200);
-    send("PUT", path + "/due", Map.of("date", "2026-12-10"), 200);
-    send("POST", path + "/due/complete", Map.of(), 200);
-    String item = send("POST", path + "/checklist", Map.of("text", "Cotar"),
-        200).getString("checklist[0].id");
-    send("POST", path + "/checklist/" + item + "/check", Map.of(), 200);
-    String first = send("POST", path + "/comments",
-        Map.of("text", "Pedi orçamento"), 201).getString("id");
-    send("POST", path + "/comments", Map.of("text", "Chegou"), 201);
-    send("DELETE", path + "/comments/" + first, Map.of(), 204);
+    String removedComment = fillTheExtras(path, label);
 
     JsonPath read = read(path);
     assertEquals(List.of(label), read.getList("labelIds"));
@@ -125,7 +115,25 @@ class FlociCardExtrasTest {
 
     assertEquals(List.of(), read("/boards/" + board).getList("labels"));
     assertEquals(List.of(), read(path).getList("labelIds"));
-    send("DELETE", path + "/comments/" + first, Map.of(), 404);
+    send("DELETE", path + "/comments/" + removedComment, Map.of(), 404);
+  }
+
+  /**
+   * Põe no cartão a etiqueta, o prazo concluído, um item marcado no checklist
+   * e dois comentários, e remove o primeiro, cujo id devolve.
+   */
+  private String fillTheExtras(String path, String label) {
+    send("PUT", path + "/labels/" + label, Map.of(), 200);
+    send("PUT", path + "/due", Map.of("date", "2026-12-10"), 200);
+    send("POST", path + "/due/complete", Map.of(), 200);
+    String item = send("POST", path + "/checklist", Map.of("text", "Cotar"),
+        200).getString("checklist[0].id");
+    send("POST", path + "/checklist/" + item + "/check", Map.of(), 200);
+    String first = send("POST", path + "/comments",
+        Map.of("text", "Pedi orçamento"), 201).getString("id");
+    send("POST", path + "/comments", Map.of("text", "Chegou"), 201);
+    send("DELETE", path + "/comments/" + first, Map.of(), 204);
+    return first;
   }
 
   @Test

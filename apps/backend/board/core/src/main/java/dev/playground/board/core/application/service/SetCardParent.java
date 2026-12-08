@@ -4,6 +4,7 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardNesting;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -54,14 +55,15 @@ public final class SetCardParent {
       throw BoardError
           .invalidInput("O pai precisa ser um cartão do mesmo quadro");
     }
-    Change<Card> unchecked = card.nestUnder(parent, Optional.empty(), by);
+    Change<Card> unchecked = CardNesting.nestUnder(card, parent,
+        Optional.empty(), by);
     if (unchecked.isEmpty()) {
       return Uni.createFrom().item(CardPolicy.Nesting.none(card));
     }
     return CardGraph.descendsFrom(cards, workspace, parent, card.id())
         .flatMap(cycle -> {
-          if (cycle) {
-            throw card.refuseParentCycle(parent);
+          if (Boolean.TRUE.equals(cycle)) {
+            throw CardNesting.refuseParentCycle(card, parent);
           }
           return current(workspace, card);
         })
@@ -82,7 +84,8 @@ public final class SetCardParent {
     current
         .ifPresent(previous -> parents.add(previous.childLeft(card.column())));
     parents.add(parent.childEntered(card.column()));
-    return new CardPolicy.Nesting(card.nestUnder(parent, current, by),
+    return new CardPolicy.Nesting(
+        CardNesting.nestUnder(card, parent, current, by),
         parents);
   }
 }

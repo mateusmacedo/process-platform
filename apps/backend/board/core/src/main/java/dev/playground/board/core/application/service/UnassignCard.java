@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.CardAssignment;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -21,6 +22,7 @@ public final class UnassignCard {
 
   public Uni<CardView> execute(CardTarget target) {
     Objects.requireNonNull(target, "target");
-    return policy.apply(target, (card, board, by) -> card.unassign(by));
+    return policy.apply(target,
+        (card, board, by) -> CardAssignment.unassign(card, by));
   }
 }

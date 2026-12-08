@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
@@ -19,45 +20,49 @@ import java.util.Map;
  * contagem de cartões do tipo, e a remoção confere a revisão e a contagem
  * zero.
  */
-class InMemoryCardTypes implements CardTypes {
+public class InMemoryCardTypes implements CardTypes {
 
   private final Map<WorkspaceId, Map<CardTypeId, CardType>> stored = new LinkedHashMap<>();
-  private final FactLog log;
+  private final WriteRecorder recorder;
   private Runnable interference = () -> {
   };
   private int saves;
 
-  InMemoryCardTypes(FactLog log) {
-    this.log = log;
+  public InMemoryCardTypes(WriteRecorder recorder) {
+    this.recorder = recorder;
+  }
+
+  public void clear() {
+    stored.clear();
   }
 
   /** Outro pedido que grava logo antes de cada gravação de tipo. */
-  void interfere(Runnable change) {
+  public void interfere(Runnable change) {
     interference = change;
   }
 
-  int saves() {
+  public int saves() {
     return saves;
   }
 
-  void put(WorkspaceId workspace, CardType type) {
+  public void put(WorkspaceId workspace, CardType type) {
     of(workspace).put(type.id(), type);
   }
 
-  CardType get(WorkspaceId workspace, CardTypeId id) {
+  public CardType get(WorkspaceId workspace, CardTypeId id) {
     return of(workspace).get(id);
   }
 
-  void remove(WorkspaceId workspace, CardTypeId id) {
+  public void remove(WorkspaceId workspace, CardTypeId id) {
     of(workspace).remove(id);
   }
 
-  boolean has(WorkspaceId workspace, CardTypeId id) {
+  public boolean has(WorkspaceId workspace, CardTypeId id) {
     return of(workspace).containsKey(id);
   }
 
   /** Soma {@code delta} à contagem de cartões do tipo, sem trocar a revisão. */
-  void count(WorkspaceId workspace, CardTypeId id, int delta) {
+  public void count(WorkspaceId workspace, CardTypeId id, int delta) {
     CardType type = get(workspace, id);
     put(workspace, new CardType(type.id(), type.board(), type.name(),
         type.color(), type.fields(), type.usage() + delta, type.createdAt(),
@@ -95,7 +100,8 @@ class InMemoryCardTypes implements CardTypes {
     return Uni.createFrom().item(() -> {
       CardType saved = revised(creation.state());
       put(workspace, saved);
-      log.record(creation.facts(), context);
+      recorder.commit(workspace, context, Effect.CREATED, saved,
+          creation.facts());
       return saved;
     });
   }
@@ -112,7 +118,8 @@ class InMemoryCardTypes implements CardTypes {
           changed.name(), changed.color(), changed.fields(), current.usage(),
           changed.createdAt(), changed.revision()));
       put(workspace, saved);
-      log.record(change.facts(), context);
+      recorder.commit(workspace, context, Effect.CHANGED, saved,
+          change.facts());
       return saved;
     });
   }
@@ -126,7 +133,8 @@ class InMemoryCardTypes implements CardTypes {
         throw BoardError.preconditionFailed("Um cartão passou a usar o tipo");
       }
       of(workspace).remove(removal.state().id());
-      log.record(removal.facts(), context);
+      recorder.commit(workspace, context, Effect.DELETED, null,
+          removal.facts());
       return null;
     });
   }

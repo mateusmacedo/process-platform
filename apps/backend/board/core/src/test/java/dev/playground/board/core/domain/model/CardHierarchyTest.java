@@ -49,7 +49,7 @@ class CardHierarchyTest {
   void nestsTheCardUnderAParentOfTheSameBoard() {
     Card move = card("card-1", "Mudança");
 
-    Change<Card> nested = card("card-2", "Caixas").nestUnder(move,
+    Change<Card> nested = CardNesting.nestUnder(card("card-2", "Caixas"), move,
         Optional.empty(), BY);
 
     assertEquals(Optional.of(move.id()), nested.state().parent());
@@ -64,7 +64,8 @@ class CardHierarchyTest {
     Card child = card("card-2", "Caixas", BOARD, Optional.of(previous.id()),
         List.of());
 
-    Change<Card> nested = child.nestUnder(next, Optional.of(previous), BY);
+    Change<Card> nested = CardNesting.nestUnder(child, next,
+        Optional.of(previous), BY);
 
     assertEquals(Optional.of(next.id()), nested.state().parent());
     assertEquals(List.of(new CardParentChanged(at("card-2"),
@@ -78,7 +79,8 @@ class CardHierarchyTest {
     Card child = card("card-2", "Caixas", BOARD, Optional.of(move.id()),
         List.of());
 
-    assertTrue(child.nestUnder(move, Optional.of(move), BY).isEmpty());
+    assertTrue(
+        CardNesting.nestUnder(child, move, Optional.of(move), BY).isEmpty());
   }
 
   @Test
@@ -88,9 +90,9 @@ class CardHierarchyTest {
         Optional.empty(), List.of());
 
     BoardError self = assertThrows(BoardError.class,
-        () -> child.nestUnder(child, Optional.empty(), BY));
+        () -> CardNesting.nestUnder(child, child, Optional.empty(), BY));
     BoardError other = assertThrows(BoardError.class,
-        () -> child.nestUnder(elsewhere, Optional.empty(), BY));
+        () -> CardNesting.nestUnder(child, elsewhere, Optional.empty(), BY));
 
     assertEquals(Code.INVALID_INPUT, self.code());
     assertEquals(Code.INVALID_INPUT, other.code());
@@ -102,15 +104,16 @@ class CardHierarchyTest {
     Card child = card("card-2", "Caixas", BOARD, Optional.of(move.id()),
         List.of());
 
-    Change<Card> known = child.unnest(Optional.of(move), BY);
-    Change<Card> gone = child.unnest(Optional.empty(), BY);
+    Change<Card> known = CardNesting.unnest(child, Optional.of(move), BY);
+    Change<Card> gone = CardNesting.unnest(child, Optional.empty(), BY);
 
     assertEquals(Optional.empty(), known.state().parent());
     assertEquals(List.of(new CardParentChanged(at("card-2"),
         new CardRef("card-1", "Mudança"), null)), known.facts());
     assertEquals(List.of(new CardParentChanged(at("card-2"),
         new CardRef("card-1", null), null)), gone.facts());
-    assertTrue(card("card-3", "Solto").unnest(Optional.empty(), BY).isEmpty());
+    assertTrue(CardNesting.unnest(card("card-3", "Solto"), Optional.empty(), BY)
+        .isEmpty());
   }
 
   @Test
@@ -118,8 +121,8 @@ class CardHierarchyTest {
     Card move = card("card-1", "Mudança");
     Card boxes = card("card-2", "Caixas");
 
-    BoardError parent = move.refuseParentCycle(boxes);
-    BoardError blocker = move.refuseBlockerCycle(boxes);
+    BoardError parent = CardNesting.refuseParentCycle(move, boxes);
+    BoardError blocker = CardBlocking.refuseBlockerCycle(move, boxes);
 
     assertEquals(Code.CONFLICT, parent.code());
     assertEquals("O cartão Caixas descende de Mudança: o pai fecharia um"
@@ -144,19 +147,21 @@ class CardHierarchyTest {
     Card boxes = card("card-2", "Caixas");
     Card truck = card("card-3", "Caminhão");
 
-    Change<Card> added = card("card-1", "Mudança").addBlocker(boxes, BY);
-    Change<Card> removed = added.state().removeBlocker(boxes.id(),
+    Change<Card> added = CardBlocking.addBlocker(card("card-1", "Mudança"),
+        boxes, BY);
+    Change<Card> removed = CardBlocking.removeBlocker(added.state(), boxes.id(),
         Optional.of(boxes), BY);
 
     assertEquals(List.of(boxes.id()), added.state().blockers());
     assertEquals(List.of(new BlockerAdded(at("card-1"),
         new CardRef("card-2", "Caixas"))), added.facts());
-    assertTrue(added.state().addBlocker(boxes, BY).isEmpty());
+    assertTrue(CardBlocking.addBlocker(added.state(), boxes, BY).isEmpty());
     assertEquals(List.of(), removed.state().blockers());
     assertEquals(List.of(new BlockerRemoved(at("card-1"),
         new CardRef("card-2", "Caixas"))), removed.facts());
-    assertTrue(added.state()
-        .removeBlocker(truck.id(), Optional.of(truck), BY).isEmpty());
+    assertTrue(CardBlocking
+        .removeBlocker(added.state(), truck.id(), Optional.of(truck), BY)
+        .isEmpty());
   }
 
   @Test
@@ -165,7 +170,8 @@ class CardHierarchyTest {
     Card blocked = card("card-1", "Mudança", BOARD, Optional.empty(),
         List.of(gone));
 
-    Change<Card> removed = blocked.removeBlocker(gone, Optional.empty(), BY);
+    Change<Card> removed = CardBlocking.removeBlocker(blocked, gone,
+        Optional.empty(), BY);
 
     assertEquals(List.of(new BlockerRemoved(at("card-1"),
         new CardRef("card-9", null))), removed.facts());
@@ -177,27 +183,31 @@ class CardHierarchyTest {
     Card elsewhere = card("card-9", "Outro", new BoardId("b-2"),
         Optional.empty(), List.of());
     List<CardId> full = new ArrayList<>();
-    for (int index = 0; index < Card.BLOCKERS_MAX; index++) {
+    for (int index = 0; index < CardBlocking.BLOCKERS_MAX; index++) {
       full.add(new CardId("blocker-" + index));
     }
     Card crowded = card("card-1", "Mudança", BOARD, Optional.empty(), full);
 
     assertEquals(Code.INVALID_INPUT, assertThrows(BoardError.class,
-        () -> move.addBlocker(move, BY)).code());
+        () -> CardBlocking.addBlocker(move, move, BY)).code());
     assertEquals(Code.INVALID_INPUT, assertThrows(BoardError.class,
-        () -> move.addBlocker(elsewhere, BY)).code());
+        () -> CardBlocking.addBlocker(move, elsewhere, BY)).code());
     assertEquals(Code.CONFLICT, assertThrows(BoardError.class,
-        () -> crowded.addBlocker(card("card-2", "Caixas"), BY)).code());
+        () -> CardBlocking.addBlocker(crowded, card("card-2", "Caixas"), BY))
+        .code());
   }
 
   @Test
   void refusesRepeatedBlockersAndItselfAsBlocker() {
     CardId boxes = new CardId("card-2");
+    Optional<CardId> noParent = Optional.empty();
+    List<CardId> repeated = List.of(boxes, boxes);
+    List<CardId> itself = List.of(new CardId("card-1"));
 
-    assertThrows(IllegalArgumentException.class, () -> card("card-1",
-        "Mudança", BOARD, Optional.empty(), List.of(boxes, boxes)));
-    assertThrows(IllegalArgumentException.class, () -> card("card-1",
-        "Mudança", BOARD, Optional.empty(), List.of(new CardId("card-1"))));
+    assertThrows(IllegalArgumentException.class,
+        () -> card("card-1", "Mudança", BOARD, noParent, repeated));
+    assertThrows(IllegalArgumentException.class,
+        () -> card("card-1", "Mudança", BOARD, noParent, itself));
   }
 
   @Test
@@ -241,17 +251,19 @@ class CardHierarchyTest {
   @Test
   void convertsAChecklistItemIntoTheFactOfTheChild() {
     ChecklistItemId item = new ChecklistItemId("i-1");
-    Card move = card("card-1", "Mudança")
-        .addChecklistItem(item, " Caixas ", BY).state();
+    Card move = CardChecklist
+        .addChecklistItem(card("card-1", "Mudança"), item, " Caixas ", BY)
+        .state();
 
-    Change<Card> converted = move.convertChecklistItem(item,
+    Change<Card> converted = CardChecklist.convertChecklistItem(move, item,
         new CardId("card-2"), BY);
 
     assertTrue(converted.state().checklist().isEmpty());
     assertEquals(List.of(new ChecklistItemConverted(at("card-1"), "i-1",
         "Caixas", new CardRef("card-2", "Caixas"))), converted.facts());
     assertEquals(Code.NOT_FOUND, assertThrows(BoardError.class,
-        () -> move.convertChecklistItem(new ChecklistItemId("i-x"),
+        () -> CardChecklist.convertChecklistItem(move,
+            new ChecklistItemId("i-x"),
             new CardId("card-2"), BY))
         .code());
   }

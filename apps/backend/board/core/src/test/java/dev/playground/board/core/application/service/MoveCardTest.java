@@ -146,7 +146,7 @@ class MoveCardTest {
 
     assertTrue(card.isIn(DOING));
     assertTrue(card.position().compareTo(FIRST) < 0);
-    assertEquals(stored(C).position(), FIRST);
+    assertEquals(FIRST, stored(C).position());
     assertEquals(Optional.of(FIRST), stored(DOING).cardsEnd());
   }
 

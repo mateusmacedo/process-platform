@@ -42,7 +42,7 @@ final class ReceiptItem {
     Map<String, AttributeValue> item = new HashMap<>(BoardTable.keyOf(
         BoardTable.receipt(workspace, context.actor(),
             context.idempotencyKey()),
-        BoardTable.RECEIPT));
+        BoardTable.RECEIPT_SORT_KEY));
     item.put(REQUEST_HASH, AttributeValue.fromS(context.requestHash()));
     item.put(OUTCOME, AttributeValue.fromS(outcome.name()));
     if (image != null) {
@@ -80,10 +80,10 @@ final class ReceiptItem {
 
   private static Object resultOf(Map<String, AttributeValue> image) {
     String sort = image.get("sk").s();
-    if (BoardTable.BOARD.equals(sort)) {
+    if (BoardTable.BOARD_SORT_KEY.equals(sort)) {
       return BOARD_SCHEMA.mapToItem(image).toBoard();
     }
-    if (BoardTable.CARD.equals(sort)) {
+    if (BoardTable.CARD_SORT_KEY.equals(sort)) {
       return CARD_SCHEMA.mapToItem(image).toCard();
     }
     if (sort.startsWith(BoardTable.TYPE_PREFIX)) {

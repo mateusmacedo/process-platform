@@ -91,9 +91,10 @@ class AccessGrantsTest {
     WebApplicationException unauthorized = new WebApplicationException(401);
     when(access.me(anyString()))
         .thenReturn(Uni.createFrom().failure(unauthorized));
+    Uni<WorkspaceGrants> granting = grants.in(LEGAL);
 
     IllegalStateException failure = assertThrows(IllegalStateException.class,
-        () -> await(grants.in(LEGAL)));
+        () -> await(granting));
 
     assertSame(unauthorized, failure.getCause());
   }

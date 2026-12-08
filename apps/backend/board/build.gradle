@@ -45,6 +45,7 @@ dependencies {
     implementation 'io.quarkus:quarkus-amazon-lambda-http'
   }
 
+  testImplementation testFixtures(project(':board-core'))
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'

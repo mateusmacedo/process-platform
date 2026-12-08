@@ -14,7 +14,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * NOTE: todo pedido de escrita passa por aqui (ADR 0032 e ADR 0037). Antes do
+ * NOTE: cada pedido de escrita passa por aqui (ADR 0032 e ADR 0037). Antes do
  * caso de uso, o recibo da chave de quem pede, no workspace: com o mesmo
  * pedido, a resposta sai de novo do recibo, sem gravar nada; com outro pedido,
  * {@code idempotency_key_reused}. Sem recibo, o caso de uso roda com a chave,

@@ -123,11 +123,10 @@ public class CommandRecords {
         .transactItems(actions).build();
     return Uni.createFrom()
         .completionStage(() -> dynamo.transactWriteItems(request))
-        .onItem().transform(done -> (Receipt) null)
+        .onItem().<Receipt>transform(done -> null)
         .onFailure(TransactionCanceledException.class)
-        .recoverWithUni(failure -> settle(
-            (TransactionCanceledException) failure, receiptAction, written,
-            refusal));
+        .recoverWithUni(
+            failure -> settle(failure, receiptAction, written, refusal));
   }
 
   private List<TransactWriteItem> records(Written written) {

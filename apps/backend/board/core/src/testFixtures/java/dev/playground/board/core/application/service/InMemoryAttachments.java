@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.Card;
@@ -21,39 +22,43 @@ import java.util.Map;
  * anexo juntos; a lista sai do mais antigo ao mais recente, e a saída do que
  * já saiu responde {@code not_found}.
  */
-class InMemoryAttachments implements Attachments {
+public class InMemoryAttachments implements Attachments {
 
   private static final Comparator<Attachment> BY_ADDITION = Comparator
       .comparing(Attachment::addedAt)
       .thenComparing(attachment -> attachment.id().value());
 
   private final InMemoryCards cards;
-  private final FactLog log;
+  private final WriteRecorder recorder;
   private final Map<WorkspaceId, Map<AttachmentId, Attachment>> stored = new LinkedHashMap<>();
   private Runnable interference = () -> {
   };
   private Attachment earlierAnswer;
 
-  InMemoryAttachments(InMemoryCards cards, FactLog log) {
+  public InMemoryAttachments(InMemoryCards cards, WriteRecorder recorder) {
     this.cards = cards;
-    this.log = log;
+    this.recorder = recorder;
   }
 
-  void put(WorkspaceId workspace, Attachment attachment) {
+  public void clear() {
+    stored.clear();
+  }
+
+  public void put(WorkspaceId workspace, Attachment attachment) {
     of(workspace).put(attachment.id(), attachment);
   }
 
-  Attachment get(WorkspaceId workspace, AttachmentId id) {
+  public Attachment get(WorkspaceId workspace, AttachmentId id) {
     return of(workspace).get(id);
   }
 
   /** Outro pedido que grava logo antes de cada escrita. */
-  void interfere(Runnable change) {
+  public void interfere(Runnable change) {
     interference = change;
   }
 
   /** Outro pedido com a mesma chave gravou antes este anexo. */
-  void answerWith(Attachment earlier) {
+  public void answerWith(Attachment earlier) {
     earlierAnswer = earlier;
   }
 
@@ -88,7 +93,8 @@ class InMemoryAttachments implements Attachments {
     return Uni.createFrom().item(() -> {
       saveCard(workspace, change);
       put(workspace, attachment);
-      log.record(change.facts(), context);
+      recorder.commit(workspace, context, Effect.CREATED, attachment,
+          change.facts());
       return earlierAnswer == null ? attachment : earlierAnswer;
     });
   }
@@ -102,7 +108,8 @@ class InMemoryAttachments implements Attachments {
       }
       saveCard(workspace, change);
       of(workspace).remove(attachment.id());
-      log.record(change.facts(), context);
+      recorder.commit(workspace, context, Effect.DELETED, null,
+          change.facts());
       return null;
     });
   }

@@ -18,17 +18,28 @@ import java.util.Set;
  * NOTE: na raiz, o recorte aceita {@code $schema} (só o 2020-12),
  * {@code type: object}, {@code properties}, {@code required} e
  * {@code additionalProperties: false}; em cada campo, {@code type},
- * {@code title}, {@code format: date}, {@code enum} e {@code default}. Todo o
- * resto fica fora. A escrita sai com {@code $schema}, {@code type} e
- * {@code additionalProperties: false}, que a leitura aceita de volta.
+ * {@code title}, {@code format: date}, {@code enum} e {@code default}. Cada
+ * uma das demais palavras-chave fica fora. A escrita sai com
+ * {@code $schema}, {@code type} e {@code additionalProperties: false}, que a
+ * leitura aceita de volta.
  */
 final class CardFieldsSchema {
 
   static final String DIALECT = "https://json-schema.org/draft/2020-12/schema";
-  private static final Set<String> ROOT_KEYWORDS = Set.of("$schema", "type",
-      "properties", "required", "additionalProperties");
-  private static final Set<String> FIELD_KEYWORDS = Set.of("type", "title",
-      "format", "enum", "default");
+  private static final String SCHEMA_KEYWORD = "$schema";
+  private static final String TYPE_KEYWORD = "type";
+  private static final String PROPERTIES_KEYWORD = "properties";
+  private static final String REQUIRED_KEYWORD = "required";
+  private static final String ADDITIONAL_PROPERTIES_KEYWORD = "additionalProperties";
+  private static final String TITLE_KEYWORD = "title";
+  private static final String FORMAT_KEYWORD = "format";
+  private static final String ENUM_KEYWORD = "enum";
+  private static final String DEFAULT_KEYWORD = "default";
+  private static final Set<String> ROOT_KEYWORDS = Set.of(SCHEMA_KEYWORD,
+      TYPE_KEYWORD, PROPERTIES_KEYWORD, REQUIRED_KEYWORD,
+      ADDITIONAL_PROPERTIES_KEYWORD);
+  private static final Set<String> FIELD_KEYWORDS = Set.of(TYPE_KEYWORD,
+      TITLE_KEYWORD, FORMAT_KEYWORD, ENUM_KEYWORD, DEFAULT_KEYWORD);
   private static final String OUTSIDE = "Palavra-chave fora do recorte dos"
       + " campos do tipo de cartão.";
   private static final String TEXT = "string";
@@ -59,25 +70,26 @@ final class CardFieldsSchema {
       }
     }
     Map<String, Object> schema = new LinkedHashMap<>();
-    schema.put("$schema", DIALECT);
-    schema.put("type", "object");
-    schema.put("properties", properties);
-    schema.put("required", required);
-    schema.put("additionalProperties", false);
+    schema.put(SCHEMA_KEYWORD, DIALECT);
+    schema.put(TYPE_KEYWORD, "object");
+    schema.put(PROPERTIES_KEYWORD, properties);
+    schema.put(REQUIRED_KEYWORD, required);
+    schema.put(ADDITIONAL_PROPERTIES_KEYWORD, false);
     return schema;
   }
 
   private static Map<String, Object> property(CardField field) {
     Map<String, Object> property = new LinkedHashMap<>();
-    property.put("type", typeOf(field.kind()));
-    property.put("title", field.title());
+    property.put(TYPE_KEYWORD, typeOf(field.kind()));
+    property.put(TITLE_KEYWORD, field.title());
     if (field.kind() == CardFieldKind.DATE) {
-      property.put("format", DATE_FORMAT);
+      property.put(FORMAT_KEYWORD, DATE_FORMAT);
     }
     if (field.kind() == CardFieldKind.OPTIONS) {
-      property.put("enum", field.options());
+      property.put(ENUM_KEYWORD, field.options());
     }
-    field.defaultValue().ifPresent(value -> property.put("default", value));
+    field.defaultValue()
+        .ifPresent(value -> property.put(DEFAULT_KEYWORD, value));
     return property;
   }
 
@@ -100,14 +112,15 @@ final class CardFieldsSchema {
           refuse(keyword, OUTSIDE);
         }
       }
-      expect(schema, "$schema", DIALECT,
+      expect(schema, SCHEMA_KEYWORD, DIALECT,
           "Só o JSON Schema 2020-12 é aceito: " + DIALECT + ".");
-      expect(schema, "type", "object",
+      expect(schema, TYPE_KEYWORD, "object",
           "Os campos formam um objeto: type é object.");
-      expect(schema, "additionalProperties", Boolean.FALSE,
+      expect(schema, ADDITIONAL_PROPERTIES_KEYWORD, Boolean.FALSE,
           "Só additionalProperties: false é aceito.");
-      Map<String, Object> properties = properties(schema.get("properties"));
-      Set<String> required = required(schema.get("required"),
+      Map<String, Object> properties = properties(
+          schema.get(PROPERTIES_KEYWORD));
+      Set<String> required = required(schema.get(REQUIRED_KEYWORD),
           properties.keySet());
       List<CardField> fields = new ArrayList<>();
       for (Map.Entry<String, Object> entry : properties.entrySet()) {
@@ -135,14 +148,14 @@ final class CardFieldsSchema {
         return properties;
       }
       if (!(value instanceof Map<?, ?> found)) {
-        refuse("properties", "properties é um objeto com os campos.");
+        refuse(PROPERTIES_KEYWORD, "properties é um objeto com os campos.");
         return properties;
       }
       for (Map.Entry<?, ?> entry : found.entrySet()) {
         properties.put(String.valueOf(entry.getKey()), entry.getValue());
       }
       if (properties.size() > CardFields.MAX_FIELDS) {
-        refuse("properties", "O tipo de cartão tem no máximo "
+        refuse(PROPERTIES_KEYWORD, "O tipo de cartão tem no máximo "
             + CardFields.MAX_FIELDS + " campos.");
       }
       return properties;
@@ -154,13 +167,14 @@ final class CardFieldsSchema {
         return required;
       }
       if (!(value instanceof List<?> listed)) {
-        refuse("required", "required é uma lista com nomes de properties.");
+        refuse(REQUIRED_KEYWORD,
+            "required é uma lista com nomes de properties.");
         return required;
       }
       for (Object name : listed) {
         boolean known = name instanceof String text && names.contains(text);
         if (!known || !required.add((String) name)) {
-          refuse("required", "required lista só nomes de properties, sem"
+          refuse(REQUIRED_KEYWORD, "required lista só nomes de properties, sem"
               + " repetir: " + name + ".");
         }
       }
@@ -170,10 +184,9 @@ final class CardFieldsSchema {
     private Optional<CardField> field(String name, Object value,
         boolean required) {
       String path = "properties." + name;
-      if (!CardField.NAME.matcher(name).matches()) {
+      if (!CardField.NAME_FORMAT.matcher(name).matches()) {
         refuse(path, "O nome do campo começa por letra e tem só letras,"
-            + " números e _, até " + CardField.NAME_MAX_LENGTH
-            + " caracteres.");
+            + " números e _, " + upToCharacters(CardField.NAME_MAX_LENGTH));
         return Optional.empty();
       }
       if (!(value instanceof Map<?, ?> definition)) {
@@ -186,7 +199,7 @@ final class CardFieldsSchema {
           refuse(path + "." + keyword, OUTSIDE);
         }
       }
-      String title = title(path, definition.get("title"));
+      String title = title(path, definition.get(TITLE_KEYWORD));
       Optional<CardFieldKind> kind = kind(path, definition);
       List<String> options = options(path, definition);
       Optional<Object> defaultValue = kind.flatMap(
@@ -202,17 +215,17 @@ final class CardFieldsSchema {
       String title = value instanceof String text ? text.strip() : "";
       if (title.isEmpty() || title.length() > CardField.TITLE_MAX_LENGTH) {
         refuse(path + ".title", "O campo precisa de title, o rótulo da tela,"
-            + " com até " + CardField.TITLE_MAX_LENGTH + " caracteres.");
+            + " com " + upToCharacters(CardField.TITLE_MAX_LENGTH));
       }
       return title;
     }
 
     private Optional<CardFieldKind> kind(String path, Map<?, ?> definition) {
-      Object type = definition.get("type");
-      boolean hasFormat = definition.containsKey("format");
-      boolean hasEnum = definition.containsKey("enum");
+      Object type = definition.get(TYPE_KEYWORD);
+      boolean hasFormat = definition.containsKey(FORMAT_KEYWORD);
+      boolean hasEnum = definition.containsKey(ENUM_KEYWORD);
       if (hasFormat && (!TEXT.equals(type) || hasEnum
-          || !DATE_FORMAT.equals(definition.get("format")))) {
+          || !DATE_FORMAT.equals(definition.get(FORMAT_KEYWORD)))) {
         refuse(path + ".format", "Só format: date, num campo string sem"
             + " enum.");
       }
@@ -245,13 +258,13 @@ final class CardFieldsSchema {
     }
 
     private List<String> options(String path, Map<?, ?> definition) {
-      boolean textWithOptions = definition.containsKey("enum")
-          && TEXT.equals(definition.get("type"));
+      boolean textWithOptions = definition.containsKey(ENUM_KEYWORD)
+          && TEXT.equals(definition.get(TYPE_KEYWORD));
       if (!textWithOptions) {
         return List.of();
       }
       List<String> options = new ArrayList<>();
-      Object value = definition.get("enum");
+      Object value = definition.get(ENUM_KEYWORD);
       boolean valid = value instanceof List<?> listed && !listed.isEmpty()
           && listed.size() <= CardField.OPTIONS_MAX;
       if (valid) {
@@ -262,8 +275,8 @@ final class CardFieldsSchema {
       }
       if (!valid) {
         refuse(path + ".enum", "enum lista de 1 a " + CardField.OPTIONS_MAX
-            + " opções de texto diferentes, de até "
-            + CardField.OPTION_MAX_LENGTH + " caracteres.");
+            + " opções de texto diferentes, de "
+            + upToCharacters(CardField.OPTION_MAX_LENGTH));
         return List.of();
       }
       return options;
@@ -274,12 +287,16 @@ final class CardFieldsSchema {
           && text.length() <= CardField.OPTION_MAX_LENGTH;
     }
 
+    private static String upToCharacters(int max) {
+      return "até " + max + " caracteres.";
+    }
+
     private Optional<Object> defaultValue(String path, Map<?, ?> definition,
         CardFieldKind kind, List<String> options) {
-      if (!definition.containsKey("default")) {
+      if (!definition.containsKey(DEFAULT_KEYWORD)) {
         return Optional.empty();
       }
-      Object value = definition.get("default");
+      Object value = definition.get(DEFAULT_KEYWORD);
       boolean fits = FieldValue.isSimple(value) && CardField.fits(kind,
           options, FieldValue.normalized(value));
       if (!fits) {

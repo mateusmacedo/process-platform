@@ -207,7 +207,7 @@ class CardTest {
   void entersATypeWithTheValuesOfItsFields() {
     CardFieldValues values = new CardFieldValues(Map.of("invoice", "NF-1"));
 
-    Change<Card> retyped = compra().retype(ORDER, values, BY);
+    Change<Card> retyped = CardTyping.retype(compra(), ORDER, values, BY);
 
     assertEquals(Optional.of(ORDER), retyped.state().type());
     assertEquals(values, retyped.state().fields());
@@ -217,40 +217,47 @@ class CardTest {
 
   @Test
   void changesOnlyTheValuesWhenTheTypeIsTheSame() {
-    Card ordered = compra()
-        .retype(ORDER, new CardFieldValues(Map.of("invoice", "NF-1")), BY)
+    Card ordered = CardTyping
+        .retype(compra(), ORDER, new CardFieldValues(Map.of("invoice", "NF-1")),
+            BY)
         .state();
 
-    Change<Card> refilled = ordered.retype(ORDER,
+    Change<Card> refilled = CardTyping.retype(ordered, ORDER,
         new CardFieldValues(Map.of("invoice", "NF-2", "paid", true)), BY);
 
     assertEquals(List.of(new CardFieldsChanged(AT_CARD,
         List.of("invoice", "paid"))), refilled.facts());
-    assertTrue(ordered.retype(ORDER, ordered.fields(), BY).isEmpty());
+    assertTrue(
+        CardTyping.retype(ordered, ORDER, ordered.fields(), BY).isEmpty());
     assertEquals(List.of(new CardTypeChanged(AT_CARD, "t-asset")),
-        ordered.retype(ASSET, CardFieldValues.none(), BY).facts());
+        CardTyping.retype(ordered, ASSET, CardFieldValues.none(), BY).facts());
   }
 
   @Test
   void goesBackToTheStandardTypeWithoutValues() {
-    Card ordered = compra()
-        .retype(ORDER, new CardFieldValues(Map.of("invoice", "NF-1")), BY)
+    Card ordered = CardTyping
+        .retype(compra(), ORDER, new CardFieldValues(Map.of("invoice", "NF-1")),
+            BY)
         .state();
 
-    Change<Card> cleared = ordered.clearType(BY);
+    Change<Card> cleared = CardTyping.clearType(ordered, BY);
 
     assertEquals(Optional.empty(), cleared.state().type());
     assertTrue(cleared.state().fields().isEmpty());
     assertEquals(List.of(new CardTypeCleared(AT_CARD)), cleared.facts());
-    assertTrue(compra().clearType(BY).isEmpty());
+    assertTrue(CardTyping.clearType(compra(), BY).isEmpty());
   }
 
   @Test
   void neverHoldsValuesWithoutAType() {
+    Position first = Position.first();
+    CardFieldValues values = new CardFieldValues(Map.of("invoice", "NF-1"));
+    Checklist noChecklist = Checklist.none();
+    Revision unsaved = Revision.unsaved();
+
     assertThrows(IllegalArgumentException.class,
-        () -> new Card(ID, BOARD, TODO, 12, Position.first(), "Comprar", "",
-            Optional.empty(), new CardFieldValues(Map.of("invoice", "NF-1")),
-            List.of(), Optional.empty(), Checklist.none(),
-            Optional.empty(), Optional.empty(), 0, Revision.unsaved()));
+        () -> new Card(ID, BOARD, TODO, 12, first, "Comprar", "",
+            Optional.empty(), values, List.of(), Optional.empty(),
+            noChecklist, Optional.empty(), Optional.empty(), 0, unsaved));
   }
 }

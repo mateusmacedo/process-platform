@@ -156,12 +156,10 @@ public class DynamoCardTypes implements CardTypes {
   }
 
   private static Expression unchangedAndUnused(Revision revision) {
-    return Expression.builder()
-        .expression("#revision = :revision AND #usage = :none")
-        .putExpressionName("#revision", "revision")
+    return BoardTable
+        .revisionCondition("#revision = :revision AND #usage = :none",
+            revision.value())
         .putExpressionName("#usage", "usage")
-        .putExpressionValue(":revision",
-            AttributeValue.fromN(Long.toString(revision.value())))
         .putExpressionValue(":none", AttributeValue.fromN("0"))
         .build();
   }
