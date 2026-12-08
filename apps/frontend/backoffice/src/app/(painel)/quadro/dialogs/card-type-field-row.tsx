@@ -7,7 +7,7 @@ import {
 import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
 
-import type { CardFieldDefinition } from '../model/board';
+import type { CardFieldDefinition } from '../model/card-field-types';
 import { formatName } from './card-field-drafts';
 
 export interface CardTypeFieldRowProps {

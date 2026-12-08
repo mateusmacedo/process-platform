@@ -1,5 +1,6 @@
 import type { ApiResult } from './api-result';
-import { type CardData, type Page, toCard, toPage } from './board-contract';
+import type { CardData, Page } from './board-contract';
+import { toCard, toPage } from './board-contract-readers';
 import {
   boardPath,
   type Command,
@@ -83,18 +84,24 @@ function archiveListPath(listing: ArchiveListing): string {
   if (listing.cursor) {
     query.set('cursor', listing.cursor);
   }
-  return withQuery(`${boardPath(listing)}/archive`, query);
+  return withQuery({ path: `${boardPath(listing)}/archive`, query });
 }
 
 function readCardsPage(body: unknown): Page<CardData> | null {
-  return toPage(body, toCard);
+  return toPage({ value: body, read: toCard });
+}
+
+interface CardActionParams {
+  readonly command: CardCommand;
+  /** A ação do cartão no fim do caminho, como `archive`. */
+  readonly action: string;
 }
 
 /** O cliente da posição do cartão sobre o cliente da API do painel. */
 export function createCardTreeApi(client: HttpClient): CardTreeApi {
   const send = (request: HttpRequest) =>
     call({ client, request, read: toCard });
-  const onCard = (command: CardCommand, action: string): HttpRequest => ({
+  const onCard = ({ command, action }: CardActionParams): HttpRequest => ({
     method: 'POST',
     path: `${cardPath(command)}/${action}`,
     ...commandHeaders(command),
@@ -107,9 +114,9 @@ export function createCardTreeApi(client: HttpClient): CardTreeApi {
         path: `${cardPath(choice)}/blockers/${segment(choice.blockerId)}`,
         ...commandHeaders(choice),
       }),
-    archiveCard: (command) => send(onCard(command, 'archive')),
-    restoreCard: (command) => send(onCard(command, 'restore')),
-    copyCard: (command) => send(onCard(command, 'copies')),
+    archiveCard: (command) => send(onCard({ command, action: 'archive' })),
+    restoreCard: (command) => send(onCard({ command, action: 'restore' })),
+    copyCard: (command) => send(onCard({ command, action: 'copies' })),
     listArchive: (listing) =>
       call({
         client,

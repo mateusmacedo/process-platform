@@ -45,7 +45,7 @@ export interface BoardReads {
 }
 
 /** Como a página lida entra na coluna: somada aos cards dela, ou no lugar deles. */
-type LanePlacement = (board: Board, params: LanePageParams) => Board;
+type LanePlacement = (params: LanePageParams) => Board;
 
 interface PageRead {
   readonly columnId: string;
@@ -56,34 +56,64 @@ interface PageRead {
 /** Colunas lidas ao mesmo tempo na abertura do quadro. */
 const COLUMN_READS_AT_ONCE = 4;
 
-async function inBatches<T>(
-  items: readonly T[],
-  run: (item: T) => Promise<void>,
-): Promise<void> {
-  for (let start = 0; start < items.length; start += COLUMN_READS_AT_ONCE) {
-    const batch = items.slice(start, start + COLUMN_READS_AT_ONCE);
-    await Promise.all(batch.map(run));
+interface BatchesParams<T> {
+  readonly items: readonly T[];
+  readonly run: (item: T) => Promise<void>;
+}
+
+/** Roda os itens em lotes de `COLUMN_READS_AT_ONCE`; o lote seguinte só começa quando o anterior termina. */
+async function inBatches<T>(params: BatchesParams<T>): Promise<void> {
+  const { items, run } = params;
+  if (items.length === 0) {
+    return;
+  }
+  const batch = items.slice(0, COLUMN_READS_AT_ONCE);
+  await Promise.all(batch.map(run));
+  const rest = items.slice(COLUMN_READS_AT_ONCE);
+  await inBatches({ items: rest, run });
+}
+
+interface NoteDetailsParams {
+  readonly revisions: BoardScope['revisions'];
+  readonly details: BoardDetails;
+}
+
+/** Anota as revisões do quadro, das colunas e dos tipos de card, para o `If-Match` das edições. */
+function noteDetails({ revisions, details }: NoteDetailsParams): void {
+  revisions.note({
+    key: boardRevisionKey(details.id),
+    revision: details.revision,
+  });
+  for (const column of details.columns) {
+    revisions.note({
+      key: columnRevisionKey(column.id),
+      revision: column.revision,
+    });
+  }
+  for (const type of details.cardTypes) {
+    revisions.note({
+      key: cardTypeRevisionKey(type.id),
+      revision: type.revision,
+    });
   }
 }
 
-/**
- * As leituras do quadro pelas rotas do serviço `board`: o quadro com as colunas, e os cards de cada coluna em páginas,
- * lidos 4 colunas por vez. Cada leitura anota as revisões, para o `If-Match` das edições.
- */
-export function createBoardReads(params: BoardReadsParams): BoardReads {
-  const { scope, holder } = params;
-  const { api, workspaceId, boardId, revisions } = scope;
-  const cursors = new Map<string, string | null>();
+interface ColumnPagesParams extends BoardReadsParams {
+  /** O cursor da próxima página de cada coluna já lida; `null` quando não há mais. */
+  readonly cursors: Map<string, string | null>;
+}
 
-  function noteDetails(details: BoardDetails) {
-    revisions.note(boardRevisionKey(details.id), details.revision);
-    for (const column of details.columns) {
-      revisions.note(columnRevisionKey(column.id), column.revision);
-    }
-    for (const type of details.cardTypes) {
-      revisions.note(cardTypeRevisionKey(type.id), type.revision);
-    }
-  }
+/** A leitura dos cards de cada coluna, uma página por vez. */
+interface ColumnPages {
+  readonly readPage: (read: PageRead) => Promise<void>;
+  /** Lê a primeira página das colunas que ainda não foram lidas. */
+  readonly readUnreadColumns: () => Promise<void>;
+  readonly showLoading: (columnId: string) => void;
+}
+
+function createColumnPages(params: ColumnPagesParams): ColumnPages {
+  const { scope, holder, cursors } = params;
+  const { api, workspaceId, boardId, revisions } = scope;
 
   async function readPage(read: PageRead): Promise<void> {
     const { columnId, cursor, place = withLanePage } = read;
@@ -96,7 +126,8 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
     if (!result.ok) {
       const message = boardErrorMessage(result.error);
       holder.update((board) =>
-        withLanePage(board, {
+        withLanePage({
+          board,
           columnId,
           cards: [],
           page: { kind: 'failed', message },
@@ -106,11 +137,15 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
     }
     const { items, nextCursor } = result.value;
     for (const card of items) {
-      revisions.note(cardRevisionKey(card.id), card.revision);
+      revisions.note({
+        key: cardRevisionKey(card.id),
+        revision: card.revision,
+      });
     }
     cursors.set(columnId, nextCursor);
     holder.update((board) =>
-      place(board, {
+      place({
+        board,
         columnId,
         cards: items,
         page: { kind: 'ready', hasMore: nextCursor !== null },
@@ -125,14 +160,34 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
         unread.push(lane.id);
       }
     }
-    await inBatches(unread, (columnId) => readPage({ columnId }));
+    await inBatches({
+      items: unread,
+      run: (columnId) => readPage({ columnId }),
+    });
   }
 
   function showLoading(columnId: string) {
     holder.update((board) =>
-      withLanePage(board, { columnId, cards: [], page: LANE_LOADING }),
+      withLanePage({ board, columnId, cards: [], page: LANE_LOADING }),
     );
   }
+
+  return { readPage, readUnreadColumns, showLoading };
+}
+
+/**
+ * As leituras do quadro pelas rotas do serviço `board`: o quadro com as colunas, e os cards de cada coluna em páginas,
+ * lidos 4 colunas por vez. Cada leitura anota as revisões, para o `If-Match` das edições.
+ */
+export function createBoardReads(params: BoardReadsParams): BoardReads {
+  const { scope, holder } = params;
+  const { api, workspaceId, boardId, revisions } = scope;
+  const cursors = new Map<string, string | null>();
+  const { readPage, readUnreadColumns, showLoading } = createColumnPages({
+    scope,
+    holder,
+    cursors,
+  });
 
   return {
     async readBoard() {
@@ -140,7 +195,7 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
       if (!result.ok) {
         return result.error;
       }
-      noteDetails(result.value);
+      noteDetails({ revisions, details: result.value });
       cursors.clear();
       holder.replace(boardFromService(result.value));
       await readUnreadColumns();
@@ -152,8 +207,8 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
         return null;
       }
       const details = result.value;
-      noteDetails(details);
-      holder.update((board) => withLayout(board, details));
+      noteDetails({ revisions, details });
+      holder.update((board) => withLayout({ board, details }));
       await readUnreadColumns();
       return details;
     },
@@ -163,8 +218,11 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
         return;
       }
       const card = result.value;
-      revisions.note(cardRevisionKey(card.id), card.revision);
-      holder.update((board) => withKnownCard(board, card));
+      revisions.note({
+        key: cardRevisionKey(card.id),
+        revision: card.revision,
+      });
+      holder.update((board) => withKnownCard({ board, card }));
     },
     async loadMore(columnId) {
       const lane = holder.current()?.lanes.find((item) => item.id === columnId);
@@ -185,9 +243,10 @@ export function createBoardReads(params: BoardReadsParams): BoardReads {
       await readPage({ columnId, cursor });
     },
     async rereadColumns(columnIds) {
-      await inBatches(columnIds, (columnId) =>
-        readPage({ columnId, place: withRereadLane }),
-      );
+      await inBatches({
+        items: columnIds,
+        run: (columnId) => readPage({ columnId, place: withRereadLane }),
+      });
     },
   };
 }

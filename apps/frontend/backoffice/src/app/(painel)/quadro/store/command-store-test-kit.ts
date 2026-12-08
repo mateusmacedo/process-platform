@@ -1,4 +1,4 @@
-import type { Board, BoardCard } from '../model/board';
+import type { Board, BoardCard, BoardLane } from '../model/board';
 import {
   type BoardSeed,
   type CardSeed,
@@ -47,6 +47,31 @@ export const BOARD_SEED: BoardSeed = {
     {
       id: 'doing',
       name: 'Em andamento',
+      cards: [{ id: 'k-d', title: 'Cadeira' }],
+    },
+    { id: 'done', name: 'Concluído' },
+  ],
+};
+
+/** O quadro de Compras só com as colunas, e "Em andamento" com limite estrito de um card. */
+export const LIMITED_BOARD_SEED: BoardSeed = {
+  id: 'b-1',
+  name: 'Compras',
+  codePrefix: 'CP',
+  columns: [
+    {
+      id: 'todo',
+      name: 'A fazer',
+      cards: [
+        { id: 'k-a', title: 'Papel' },
+        { id: 'k-b', title: 'Toner' },
+        { id: 'k-c', title: 'Caneta' },
+      ],
+    },
+    {
+      id: 'doing',
+      name: 'Em andamento',
+      wip: { limit: 1, strict: true },
       cards: [{ id: 'k-d', title: 'Cadeira' }],
     },
     { id: 'done', name: 'Concluído' },
@@ -109,23 +134,36 @@ export async function loadedStore(
   return setup;
 }
 
-export function laneOf(board: Board | null, laneId: string) {
+export interface LaneOnScreenParams {
+  readonly board: Board | null;
+  readonly laneId: string;
+}
+
+export function laneOf({
+  board,
+  laneId,
+}: LaneOnScreenParams): BoardLane | undefined {
   return board?.lanes.find((lane) => lane.id === laneId);
 }
 
-export function titlesIn(board: Board | null, laneId: string): string[] {
-  return laneOf(board, laneId)?.cards.map((card) => card.title) ?? [];
+export function titlesIn(params: LaneOnScreenParams): string[] {
+  return laneOf(params)?.cards.map((card) => card.title) ?? [];
 }
 
-export function idsIn(board: Board | null, laneId: string): string[] {
-  return laneOf(board, laneId)?.cards.map((card) => card.id) ?? [];
+export function idsIn(params: LaneOnScreenParams): string[] {
+  return laneOf(params)?.cards.map((card) => card.id) ?? [];
+}
+
+export interface CardOnScreenParams {
+  readonly board: Board | null;
+  readonly cardId: string;
 }
 
 /** O card na tela, em qualquer coluna. */
-export function cardOnScreen(
-  board: Board | null,
-  cardId: string,
-): BoardCard | undefined {
+export function cardOnScreen({
+  board,
+  cardId,
+}: CardOnScreenParams): BoardCard | undefined {
   for (const lane of board?.lanes ?? []) {
     const card = lane.cards.find((item) => item.id === cardId);
     if (card) {
@@ -139,10 +177,12 @@ export function methods(service: FakeBoardService): string[] {
   return service.calls.map((call) => call.method);
 }
 
+export interface MethodsSinceParams {
+  readonly service: FakeBoardService;
+  readonly after: number;
+}
+
 /** Os métodos chamados depois da chamada de número `after`. */
-export function methodsSince(
-  service: FakeBoardService,
-  after: number,
-): string[] {
+export function methodsSince({ service, after }: MethodsSinceParams): string[] {
   return methods(service).slice(after);
 }

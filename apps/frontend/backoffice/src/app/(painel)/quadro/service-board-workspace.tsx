@@ -33,9 +33,9 @@ export function ServiceBoardWorkspace({
 
   if (!workspaceId) {
     return (
-      <p className="text-body-secondary py-5 text-center" role="status">
+      <output className="d-block text-body-secondary py-5 mb-3 text-center">
         Escolha um espaço de trabalho para ver os quadros.
-      </p>
+      </output>
     );
   }
   return (

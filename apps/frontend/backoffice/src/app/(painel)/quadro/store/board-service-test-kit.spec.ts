@@ -128,8 +128,8 @@ describe('serviço simulado do quadro: o que o teste muda por fora', () => {
   it('muda o card por fora, subindo a revisão, e ignora o card que não existe', async () => {
     const { service, onCard } = setupFake();
 
-    service.editElsewhere('k-a', 'Mudou');
-    service.editElsewhere('k-9', 'Ninguém');
+    service.editElsewhere({ cardId: 'k-a', title: 'Mudou' });
+    service.editElsewhere({ cardId: 'k-9', title: 'Ninguém' });
     const card = await service.cards.viewCard(onCard('k-a'));
 
     expect(card).toMatchObject({
@@ -140,11 +140,14 @@ describe('serviço simulado do quadro: o que o teste muda por fora', () => {
 
   it('troca o histórico semeado do card pelo da semente seguinte', async () => {
     const { service, onCard } = setupFake();
-    service.seedActivity('k-a', [{ type: 'card.created.v1' }]);
-    service.seedActivity('k-a', [
-      { type: 'card.retitled.v1' },
-      { type: 'card.archived.v1' },
-    ]);
+    service.seedActivity({
+      cardId: 'k-a',
+      entries: [{ type: 'card.created.v1' }],
+    });
+    service.seedActivity({
+      cardId: 'k-a',
+      entries: [{ type: 'card.retitled.v1' }, { type: 'card.archived.v1' }],
+    });
 
     const activity = await service.cards.listActivity(onCard('k-a'));
 
@@ -156,11 +159,11 @@ describe('serviço simulado do quadro: o que o teste muda por fora', () => {
   it('usa 20 itens por página até o teste mudar', async () => {
     const { service } = setupFake();
 
-    const before = service.pageSize;
-    service.pageSize = 3;
+    const before = service.pageSize();
+    service.setPageSize(3);
 
     expect(before).toBe(20);
-    expect(service.pageSize).toBe(3);
+    expect(service.pageSize()).toBe(3);
   });
 });
 

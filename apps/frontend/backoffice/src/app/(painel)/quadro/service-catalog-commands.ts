@@ -1,6 +1,7 @@
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 
-import type { BoardCommands, CardTypeFieldsRefusal } from './board-commands';
+import type { BoardCommands } from './board-commands';
+import type { CardTypeFieldsRefusal } from './catalog-changes';
 import { type ServiceCommandKit, typedText } from './service-command-kit';
 import type { IntentOutcome } from './store/board-intents';
 

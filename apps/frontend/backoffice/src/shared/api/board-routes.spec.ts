@@ -32,8 +32,10 @@ describe('caminhos do serviço board', () => {
   it('põe a busca no caminho só quando ela tem parâmetros', () => {
     const query = new URLSearchParams({ cursor: 'abc' });
 
-    expect(withQuery('/boards', query)).toBe('/boards?cursor=abc');
-    expect(withQuery('/boards', new URLSearchParams())).toBe('/boards');
+    expect(withQuery({ path: '/boards', query })).toBe('/boards?cursor=abc');
+    expect(withQuery({ path: '/boards', query: new URLSearchParams() })).toBe(
+      '/boards',
+    );
   });
 });
 
@@ -105,7 +107,7 @@ describe('callRevision', () => {
       apiResponse({ status: 204, revision: 8 }),
     );
 
-    const result = await callRevision(client, request);
+    const result = await callRevision({ client, request });
 
     expect(result).toEqual({ ok: true, value: 8 });
   });
@@ -113,7 +115,7 @@ describe('callRevision', () => {
   it('devolve nulo quando a resposta não traz o ETag', async () => {
     const { client } = clientAnswering(() => apiResponse({ status: 204 }));
 
-    const result = await callRevision(client, request);
+    const result = await callRevision({ client, request });
 
     expect(result).toEqual({ ok: true, value: null });
   });
@@ -121,7 +123,7 @@ describe('callRevision', () => {
   it('devolve a falha do cliente', async () => {
     const { client } = clientAnswering(() => apiResponse({ status: 412 }));
 
-    const result = await callRevision(client, request);
+    const result = await callRevision({ client, request });
 
     expect(result).toMatchObject({
       ok: false,

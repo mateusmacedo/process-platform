@@ -71,9 +71,12 @@ function isLayoutIntent(intent: BoardIntent): intent is LayoutIntent {
   return LAYOUT_KINDS.has(intent.kind);
 }
 
-function isCatalogIntent(
-  intent: BoardIntent,
-): intent is Extract<BoardIntent, { readonly kind: CatalogIntentKind }> {
+type CatalogBoardIntent = Extract<
+  BoardIntent,
+  { readonly kind: CatalogIntentKind }
+>;
+
+function isCatalogIntent(intent: BoardIntent): intent is CatalogBoardIntent {
   return CATALOG_KINDS.has(intent.kind);
 }
 
@@ -127,8 +130,8 @@ function sendCoreCardIntent(params: IntentRequest<CoreCardIntent>): Outcome {
           intent.beforeCardId === undefined
             ? { kind: 'end' }
             : { kind: 'before', cardId: intent.beforeCardId },
-        followUp: (before) => ({
-          cards: [parentOnScreen(before, intent.cardId)],
+        followUp: ({ before }) => ({
+          cards: [parentOnScreen({ board: before, cardId: intent.cardId })],
         }),
       });
   }

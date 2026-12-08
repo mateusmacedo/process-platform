@@ -2,7 +2,8 @@ import { CSpinner } from '@coreui/react';
 import { useState } from 'react';
 
 import type { BoardCommands } from '../board-commands';
-import type { BoardCardType, CardFieldDefinition } from '../model/board';
+import type { BoardCardType } from '../model/board';
+import type { CardFieldDefinition } from '../model/card-field-types';
 import {
   type FieldForm,
   type FieldPart,
@@ -102,21 +103,19 @@ export interface CardTypeFieldsEditorProps {
   readonly commands: FieldCommands;
 }
 
-/**
- * Os campos de um tipo do serviço: criar, editar, mudar de lugar e remover. Cada ação grava a lista inteira, na ordem
- * da tela, e trava as outras até a resposta; a recusa aparece na parte recusada do formulário e no aviso.
- */
-export function CardTypeFieldsEditor({
+interface FieldsSave {
+  readonly phase: SavePhase;
+  readonly setPhase: (phase: SavePhase) => void;
+  /** Grava a lista inteira; `false` quando o serviço recusa. */
+  readonly save: (params: SaveParams) => Promise<boolean>;
+}
+
+/** A gravação dos campos do tipo e a fase dela. */
+function useFieldsSave({
   cardType,
   commands,
-}: Readonly<CardTypeFieldsEditorProps>) {
-  const fields = cardType.fields ?? [];
-  const [editing, setEditing] = useState<string | null>(null);
-  const [formKey, setFormKey] = useState(0);
+}: CardTypeFieldsEditorProps): FieldsSave {
   const [phase, setPhase] = useState<SavePhase>(IDLE);
-  const busy = phase.kind === 'saving';
-  const edited = fields.find((field) => field.name === editing);
-  const otherRefusals = otherRefusalsOf({ phase, fields });
 
   async function save({ next, formField }: SaveParams): Promise<boolean> {
     setPhase(SAVING);
@@ -136,6 +135,56 @@ export function CardTypeFieldsEditor({
     });
     return false;
   }
+
+  return { phase, setPhase, save };
+}
+
+interface FieldsSaveNoticeProps {
+  readonly phase: SavePhase;
+  readonly fields: readonly CardFieldDefinition[];
+}
+
+/** O aviso da gravação a caminho e o da recusa, com os pontos recusados fora do formulário. */
+function FieldsSaveNotice({ phase, fields }: Readonly<FieldsSaveNoticeProps>) {
+  const otherRefusals = otherRefusalsOf({ phase, fields });
+  return (
+    <>
+      {phase.kind === 'saving' ? (
+        <output className="d-block small">
+          <CSpinner size="sm" className="me-2" aria-hidden="true" />
+          Salvando os campos…
+        </output>
+      ) : null}
+      {phase.kind === 'refused' ? (
+        <div className="small text-danger" role="alert">
+          <p className="mb-0">{phase.message}</p>
+          {otherRefusals.length > 0 ? (
+            <ul className="mb-0">
+              {otherRefusals.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Os campos de um tipo do serviço: criar, editar, mudar de lugar e remover. Cada ação grava a lista inteira, na ordem
+ * da tela, e trava as outras até a resposta; a recusa aparece na parte recusada do formulário e no aviso.
+ */
+export function CardTypeFieldsEditor({
+  cardType,
+  commands,
+}: Readonly<CardTypeFieldsEditorProps>) {
+  const fields = cardType.fields ?? [];
+  const [editing, setEditing] = useState<string | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const { phase, setPhase, save } = useFieldsSave({ cardType, commands });
+  const busy = phase.kind === 'saving';
+  const edited = fields.find((field) => field.name === editing);
 
   async function submit(form: FieldForm) {
     const taken = new Set(fields.map((field) => field.name));
@@ -187,24 +236,7 @@ export function CardTypeFieldsEditor({
           ))}
         </ol>
       )}
-      {busy ? (
-        <div className="small" role="status">
-          <CSpinner size="sm" className="me-2" aria-hidden="true" />
-          Salvando os campos…
-        </div>
-      ) : null}
-      {phase.kind === 'refused' ? (
-        <div className="small text-danger" role="alert">
-          <p className="mb-0">{phase.message}</p>
-          {otherRefusals.length > 0 ? (
-            <ul className="mb-0">
-              {otherRefusals.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+      <FieldsSaveNotice phase={phase} fields={fields} />
       <CardTypeFieldForm
         key={`${edited?.name ?? 'novo'}:${formKey}`}
         field={edited}

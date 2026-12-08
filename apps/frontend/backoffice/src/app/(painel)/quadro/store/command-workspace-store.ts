@@ -55,7 +55,10 @@ async function readList(reading: ListReading): Promise<BoardListLoad> {
       return { kind: 'failed', message: boardErrorMessage(result.error) };
     }
     for (const summary of result.value.items) {
-      revisions.note(boardRevisionKey(summary.id), summary.revision);
+      revisions.note({
+        key: boardRevisionKey(summary.id),
+        revision: summary.revision,
+      });
       boards.push(toWorkspaceBoard(summary));
     }
     if (result.value.nextCursor === null) {
@@ -64,6 +67,26 @@ async function readList(reading: ListReading): Promise<BoardListLoad> {
     cursor = result.value.nextCursor;
   }
   return { kind: 'found', boards };
+}
+
+interface RefusalParams extends ListReading {
+  readonly boardId: string;
+  readonly error: ApiError;
+}
+
+/** O motivo da recusa; no `412`, relê o quadro antes, para a próxima tentativa sair com a revisão dele. */
+async function refusalAfterReread(params: RefusalParams): Promise<string> {
+  const { api, workspaceId, revisions, boardId, error } = params;
+  if (boardErrorCode(error) === 'precondition_failed') {
+    const fresh = await api.board.viewBoard({ workspaceId, boardId });
+    if (fresh.ok) {
+      revisions.note({
+        key: boardRevisionKey(boardId),
+        revision: fresh.value.revision,
+      });
+    }
+  }
+  return boardErrorMessage(error);
 }
 
 /**
@@ -78,19 +101,10 @@ export function createCommandWorkspaceStore(
   const newKey = params.newKey ?? randomKey;
   const revisions = createRevisionBook();
   const boards = new Map<string, BoardCommandStore>();
-
-  async function refusal(boardId: string, error: ApiError): Promise<string> {
-    if (boardErrorCode(error) === 'precondition_failed') {
-      const fresh = await api.board.viewBoard({ workspaceId, boardId });
-      if (fresh.ok) {
-        revisions.note(boardRevisionKey(boardId), fresh.value.revision);
-      }
-    }
-    return boardErrorMessage(error);
-  }
+  const reading: ListReading = { api, workspaceId, revisions };
 
   return {
-    loadList: () => readList({ api, workspaceId, revisions }),
+    loadList: () => readList(reading),
     async create(draft): Promise<BoardCreationOutcome> {
       const result = await api.board.createBoard({
         workspaceId,
@@ -101,7 +115,10 @@ export function createCommandWorkspaceStore(
       if (!result.ok) {
         return { kind: 'refused', message: boardErrorMessage(result.error) };
       }
-      revisions.note(boardRevisionKey(result.value.id), result.value.revision);
+      revisions.note({
+        key: boardRevisionKey(result.value.id),
+        revision: result.value.revision,
+      });
       return { kind: 'created', board: toWorkspaceBoard(result.value) };
     },
     async rename(request) {
@@ -113,9 +130,13 @@ export function createCommandWorkspaceStore(
         idempotencyKey: request.idempotencyKey ?? newKey(),
       });
       if (!result.ok) {
-        return refusal(request.boardId, result.error);
+        const { boardId } = request;
+        return refusalAfterReread({ ...reading, boardId, error: result.error });
       }
-      revisions.note(boardRevisionKey(result.value.id), result.value.revision);
+      revisions.note({
+        key: boardRevisionKey(result.value.id),
+        revision: result.value.revision,
+      });
       return null;
     },
     async remove(request) {
@@ -126,7 +147,8 @@ export function createCommandWorkspaceStore(
         idempotencyKey: request.idempotencyKey ?? newKey(),
       });
       if (!result.ok) {
-        return refusal(request.boardId, result.error);
+        const { boardId } = request;
+        return refusalAfterReread({ ...reading, boardId, error: result.error });
       }
       boards.delete(request.boardId);
       return null;

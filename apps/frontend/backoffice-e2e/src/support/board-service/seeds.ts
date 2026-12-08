@@ -109,3 +109,22 @@ export function cardOfSeed(params: CardOfSeedParams): CardRecord {
     position: number,
   };
 }
+
+/** Os cards da semente do quadro, numerados na ordem em que aparecem nas colunas. */
+export function cardsOfSeed(seed: BoardSeed): CardRecord[] {
+  const cards: CardRecord[] = [];
+  for (const column of seed.columns) {
+    for (const entry of column.cards ?? []) {
+      const cardSeed = typeof entry === 'string' ? { title: entry } : entry;
+      cards.push(
+        cardOfSeed({
+          seed: cardSeed,
+          boardId: seed.id,
+          columnId: column.id,
+          number: cards.length + 1,
+        }),
+      );
+    }
+  }
+  return cards;
+}

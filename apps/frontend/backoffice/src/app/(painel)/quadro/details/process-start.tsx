@@ -5,6 +5,7 @@ import { useId, useRef, useState } from 'react';
 import type { CatalogStore } from '@/shared/process/catalog-store';
 import { useProcessCatalog } from '@/shared/process/use-process-catalog';
 
+import type { BoardProcess } from '../model/board';
 import { startableProcesses } from '../model/process-versions';
 import type { CardProcessActions } from '../use-card-process';
 
@@ -18,66 +19,36 @@ interface ProcessPickerProps {
   readonly catalogStore?: CatalogStore;
 }
 
-/**
- * A escolha do processo a seguir, entre os publicados do catálogo, cada um na última versão. Mostra a espera da
- * leitura, a falha dela com nova tentativa e o catálogo sem processo publicado, com o caminho para o editor.
- */
-function ProcessPicker({
-  actions,
-  onFocusOpener,
-  catalogStore,
-}: Readonly<ProcessPickerProps>) {
-  const catalog = useProcessCatalog(catalogStore);
+interface StartFormProps {
+  readonly actions: Pick<CardProcessActions, 'start'>;
+  /** Os processos publicados, cada um na última versão; nunca vazio. */
+  readonly processes: readonly BoardProcess[];
+}
+
+interface ChosenProcessParams {
+  readonly processes: readonly BoardProcess[];
+  readonly chosenId: string;
+}
+
+/** O processo escolhido; sem escolha feita, vale o primeiro da lista, que é o que o campo mostra. */
+function chosenProcess({
+  processes,
+  chosenId,
+}: ChosenProcessParams): BoardProcess | undefined {
+  return (
+    processes.find((process) => process.definitionId === chosenId) ??
+    processes.at(0)
+  );
+}
+
+/** O campo com os processos publicados e o botão de iniciar, com a recusa do serviço logo abaixo. */
+function StartForm({ actions, processes }: Readonly<StartFormProps>) {
   const selectId = useId();
   const [chosenId, setChosenId] = useState('');
   const [refusal, setRefusal] = useState<string>();
-
-  function retry() {
-    // WHY: o botão da nova tentativa sai da tela enquanto a leitura corre; sem isto o foco se perderia.
-    onFocusOpener();
-    void catalog.reload();
-  }
-
-  if (!catalog.loaded && catalog.loadFailure) {
-    return (
-      <div role="alert" className="small">
-        <p className="mb-1">
-          Não foi possível carregar os processos. {catalog.loadFailure.message}
-        </p>
-        <CButton
-          type="button"
-          color="primary"
-          variant="outline"
-          size="sm"
-          disabled={catalog.loading}
-          onClick={retry}
-        >
-          Tentar de novo
-        </CButton>
-      </div>
-    );
-  }
-  if (!catalog.loaded) {
-    return (
-      <output className="d-block small text-body-secondary">
-        Carregando os processos…
-      </output>
-    );
-  }
-
-  const processes = startableProcesses(catalog.catalog);
-  // NOTE: sem escolha feita, vale o primeiro da lista, que é o que o campo mostra.
-  const chosen =
-    processes.find((process) => process.definitionId === chosenId) ??
-    processes.at(0);
+  const chosen = chosenProcess({ processes, chosenId });
   if (!chosen) {
-    return (
-      <p className="small mb-0">
-        Nenhum processo publicado ainda. Desenhe e publique um processo para os
-        cards poderem segui-lo.{' '}
-        <Link href={PROCESS_EDITOR_HREF}>Abrir o editor de processos</Link>
-      </p>
-    );
+    return null;
   }
 
   return (
@@ -114,6 +85,63 @@ function ProcessPicker({
       </div>
     </div>
   );
+}
+
+/**
+ * A escolha do processo a seguir, entre os publicados do catálogo, cada um na última versão. Mostra a espera da
+ * leitura, a falha dela com nova tentativa e o catálogo sem processo publicado, com o caminho para o editor.
+ */
+function ProcessPicker({
+  actions,
+  onFocusOpener,
+  catalogStore,
+}: Readonly<ProcessPickerProps>) {
+  const catalog = useProcessCatalog(catalogStore);
+
+  function retry() {
+    // WHY: o botão da nova tentativa sai da tela enquanto a leitura corre; sem isto o foco se perderia.
+    onFocusOpener();
+    void catalog.reload();
+  }
+
+  if (!catalog.loaded && catalog.loadFailure) {
+    return (
+      <div role="alert" className="small">
+        <p className="mb-1">
+          Não foi possível carregar os processos. {catalog.loadFailure.message}
+        </p>
+        <CButton
+          type="button"
+          color="primary"
+          variant="outline"
+          size="sm"
+          disabled={catalog.loading}
+          onClick={retry}
+        >
+          Tentar de novo
+        </CButton>
+      </div>
+    );
+  }
+  if (!catalog.loaded) {
+    return (
+      <output className="d-block small text-body-secondary">
+        Carregando os processos…
+      </output>
+    );
+  }
+
+  const processes = startableProcesses(catalog.catalog);
+  if (processes.length === 0) {
+    return (
+      <p className="small mb-0">
+        Nenhum processo publicado ainda. Desenhe e publique um processo para os
+        cards poderem segui-lo.{' '}
+        <Link href={PROCESS_EDITOR_HREF}>Abrir o editor de processos</Link>
+      </p>
+    );
+  }
+  return <StartForm actions={actions} processes={processes} />;
 }
 
 export interface ProcessStartProps {

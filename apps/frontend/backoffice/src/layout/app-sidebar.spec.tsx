@@ -30,7 +30,15 @@ const SIGNED_IN_SESSION: Session = {
   reload: () => undefined,
 };
 
-function renderSidebar(pathname = '/', session = SIGNED_IN_SESSION) {
+interface RenderSidebarParams {
+  readonly pathname?: string;
+  readonly session?: Session;
+}
+
+function renderSidebar({
+  pathname = '/',
+  session = SIGNED_IN_SESSION,
+}: RenderSidebarParams = {}) {
   navigation.pathname = pathname;
   render(
     <SessionProvider value={session}>
@@ -66,7 +74,10 @@ describe('AppSidebar', () => {
   });
 
   it('mostra o Quadro a quem lê quadros e o esconde de quem não lê', () => {
-    renderSidebar('/', { ...SIGNED_IN_SESSION, permissions: new Set() });
+    renderSidebar({
+      pathname: '/',
+      session: { ...SIGNED_IN_SESSION, permissions: new Set() },
+    });
 
     expect(screen.queryByRole('link', { name: /Quadro/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Início' })).toBeTruthy();
@@ -111,7 +122,7 @@ describe('AppSidebar', () => {
   });
 
   it('na rota do editor, abre o grupo Processos e marca só o editor', () => {
-    renderSidebar('/processos');
+    renderSidebar({ pathname: '/processos' });
     const menu = within(
       screen.getByRole('navigation', { name: 'Menu lateral' }),
     );
@@ -132,7 +143,7 @@ describe('AppSidebar', () => {
   });
 
   it('na rota das execuções, abre o grupo Processos e marca só as execuções', () => {
-    renderSidebar('/processos/execucao');
+    renderSidebar({ pathname: '/processos/execucao' });
     const menu = within(
       screen.getByRole('navigation', { name: 'Menu lateral' }),
     );

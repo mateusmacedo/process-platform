@@ -125,7 +125,7 @@ describe('árvore, arquivo e cópia do serviço simulado', () => {
     const { service, key, onCard } = setupFake(FAMILY);
     await service.cards.archiveCard({ ...onCard('k-d'), ...key() });
     await service.cards.archiveCard({ ...onCard('k-a'), ...key() });
-    service.pageSize = 1;
+    service.setPageSize(1);
 
     const first = await service.cards.listArchive(ON_BOARD);
     const second = await service.cards.listArchive({

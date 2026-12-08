@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import {
   announcement,
@@ -10,7 +16,7 @@ import { fireDrag } from './drag-test-utils';
 import type { Board, BoardLane } from './model/board';
 import { createBoard } from './model/board-state';
 import { boardStorageKey } from './model/workspace';
-import { settle } from './service-screen-test-kit';
+import { readingsDone } from './service-screen-test-kit';
 import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import { boardViewKey } from './use-board-view';
 
@@ -68,10 +74,13 @@ function isDropTarget(element: HTMLElement): boolean {
 }
 
 describe('ServiceKanbanBoard: visão em lista', () => {
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
 
   it('mostra um card por linha, ordena pelo cabeçalho e abre o card', async () => {
-    await renderBoard(viewsBoard());
+    await renderBoard({ board: viewsBoard() });
 
     showView('Lista');
 
@@ -105,14 +114,14 @@ describe('ServiceKanbanBoard: visão em lista', () => {
         name: 'Filho B',
       }),
     );
-    await settle();
     expect(
-      screen.getByRole('dialog', { name: 'Detalhes do card' }),
+      await screen.findByRole('dialog', { name: 'Detalhes do card' }),
     ).toBeTruthy();
+    await readingsDone();
   });
 
   it('mostra só os cards da busca e grava a visão escolhida', async () => {
-    await renderBoard(viewsBoard());
+    await renderBoard({ board: viewsBoard() });
     showView('Lista');
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'filho' },
@@ -125,7 +134,7 @@ describe('ServiceKanbanBoard: visão em lista', () => {
     expect(localStorage.getItem(VIEW_KEY)).toContain('list');
 
     cleanup();
-    await renderBoard(viewsBoard());
+    await renderBoard({ board: viewsBoard() });
     expect(screen.getByRole('table')).toBeTruthy();
     showView('Quadro');
     expect(screen.getByRole('region', { name: 'A fazer' })).toBeTruthy();
@@ -133,10 +142,13 @@ describe('ServiceKanbanBoard: visão em lista', () => {
 });
 
 describe('ServiceKanbanBoard: linhas por card pai', () => {
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
 
   it('agrupa os filhos na linha do pai e os sem pai no fim', async () => {
-    await renderBoard(viewsBoard());
+    await renderBoard({ board: viewsBoard() });
 
     fireEvent.click(swimlanesSwitch());
 
@@ -157,7 +169,7 @@ describe('ServiceKanbanBoard: linhas por card pai', () => {
   });
 
   it('leva o card solto na célula para o fim daquela coluna', async () => {
-    await renderBoard(viewsBoard());
+    await renderBoard({ board: viewsBoard() });
     fireEvent.click(swimlanesSwitch());
     const parentRow = screen.getByRole('region', { name: 'QD-1 Pai' });
     const target = within(parentRow).getByRole('group', {
@@ -171,19 +183,20 @@ describe('ServiceKanbanBoard: linhas por card pai', () => {
     expect(isDropTarget(target)).toBe(false);
     fireDrag({ kind: 'dragOver', element: target });
     fireDrag({ kind: 'drop', element: target });
-    await settle();
 
+    await waitFor(() =>
+      expect(announcement()).toBe('Card Filho A movido para Concluído.'),
+    );
     const cell = within(
       screen.getByRole('region', { name: 'QD-1 Pai' }),
     ).getByRole('group', { name: 'Concluído em Pai' });
     expect(within(cell).getByText('Filho A')).toBeTruthy();
-    expect(announcement()).toBe('Card Filho A movido para Concluído.');
     expect(fireDrag({ kind: 'dragOver', element: cell })).toBe(true);
     fireDrag({ kind: 'drop', element: cell });
   });
 
   it('não solta na célula de coluna bloqueada nem na mesma coluna', async () => {
-    await renderBoard(viewsBoard());
+    await renderBoard({ board: viewsBoard() });
     fireEvent.click(button('Ações da coluna Concluído'));
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Concluído' })).getByRole(
@@ -191,7 +204,9 @@ describe('ServiceKanbanBoard: linhas por card pai', () => {
         { name: 'Bloquear coluna' },
       ),
     );
-    await settle();
+    await waitFor(() =>
+      expect(announcement()).toBe('Coluna Concluído bloqueada.'),
+    );
     fireEvent.click(swimlanesSwitch());
     const parentRow = screen.getByRole('region', { name: 'QD-1 Pai' });
 
@@ -209,7 +224,6 @@ describe('ServiceKanbanBoard: linhas por card pai', () => {
     });
     fireDrag({ kind: 'dragOver', element: same });
     fireDrag({ kind: 'drop', element: same });
-    await settle();
     expect(within(same).getByText('Filho A')).toBeTruthy();
   });
 });

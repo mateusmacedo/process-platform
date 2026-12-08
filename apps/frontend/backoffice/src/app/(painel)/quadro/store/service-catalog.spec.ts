@@ -105,8 +105,8 @@ describe('cardTypesOf', () => {
 
 describe('withCardType', () => {
   it('troca o tipo que já está no catálogo, no lugar dele', () => {
-    const board = withCardType(
-      {
+    const board = withCardType({
+      board: {
         ...BOARD,
         config: {
           ...BOARD.config,
@@ -116,8 +116,8 @@ describe('withCardType', () => {
           ],
         },
       },
-      { ...TASK_TYPE, name: 'Atividade' },
-    );
+      type: { ...TASK_TYPE, name: 'Atividade' },
+    });
 
     expect(board.config.cardTypes?.map((type) => type.name)).toEqual([
       'Atividade',
@@ -126,16 +126,16 @@ describe('withCardType', () => {
   });
 
   it('põe o tipo novo no fim do catálogo', () => {
-    const board = withCardType(BOARD, ORDER_TYPE);
+    const board = withCardType({ board: BOARD, type: ORDER_TYPE });
 
     expect(board.config.cardTypes?.map((type) => type.id)).toEqual(['t-order']);
   });
 
   it('começa o catálogo quando o quadro ainda não tinha tipos', () => {
-    const board = withCardType(
-      { ...BOARD, config: { keyPrefix: 'CP' } },
-      TASK_TYPE,
-    );
+    const board = withCardType({
+      board: { ...BOARD, config: { keyPrefix: 'CP' } },
+      type: TASK_TYPE,
+    });
 
     expect(board.config.cardTypes).toHaveLength(1);
   });
@@ -143,19 +143,22 @@ describe('withCardType', () => {
 
 describe('withoutCardType', () => {
   it('tira o tipo do catálogo', () => {
-    const board = withoutCardType(
-      withCardType(withCardType(BOARD, TASK_TYPE), ORDER_TYPE),
-      't-task',
-    );
+    const board = withoutCardType({
+      board: withCardType({
+        board: withCardType({ board: BOARD, type: TASK_TYPE }),
+        type: ORDER_TYPE,
+      }),
+      typeId: 't-task',
+    });
 
     expect(board.config.cardTypes?.map((type) => type.id)).toEqual(['t-order']);
   });
 
   it('deixa o catálogo vazio quando o quadro não tinha tipos', () => {
-    const board = withoutCardType(
-      { ...BOARD, config: { keyPrefix: 'CP' } },
-      't-task',
-    );
+    const board = withoutCardType({
+      board: { ...BOARD, config: { keyPrefix: 'CP' } },
+      typeId: 't-task',
+    });
 
     expect(board.config.cardTypes).toEqual([]);
   });
@@ -163,10 +166,13 @@ describe('withoutCardType', () => {
 
 describe('withLabel', () => {
   it('troca a etiqueta que já está no catálogo, no lugar dela', () => {
-    const board = withLabel(BOARD, {
-      id: 'l-1',
-      name: 'Crítico',
-      color: 'warning',
+    const board = withLabel({
+      board: BOARD,
+      label: {
+        id: 'l-1',
+        name: 'Crítico',
+        color: 'warning',
+      },
     });
 
     expect(board.labels).toEqual([
@@ -176,10 +182,13 @@ describe('withLabel', () => {
   });
 
   it('põe a etiqueta nova no fim do catálogo', () => {
-    const board = withLabel(BOARD, {
-      id: 'l-3',
-      name: 'Reciclado',
-      color: 'success',
+    const board = withLabel({
+      board: BOARD,
+      label: {
+        id: 'l-3',
+        name: 'Reciclado',
+        color: 'success',
+      },
     });
 
     expect(board.labels.map((label) => label.id)).toEqual([
@@ -192,7 +201,7 @@ describe('withLabel', () => {
 
 describe('withoutLabel', () => {
   it('tira a etiqueta do catálogo e dos cards que a têm, e deixa os outros como estão', () => {
-    const board = withoutLabel(BOARD, 'l-2');
+    const board = withoutLabel({ board: BOARD, labelId: 'l-2' });
 
     expect(board.labels.map((label) => label.id)).toEqual(['l-1']);
     expect(board.lanes[0].cards.map((card) => card.labelIds)).toEqual([

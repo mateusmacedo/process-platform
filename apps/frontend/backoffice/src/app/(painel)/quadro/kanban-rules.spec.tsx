@@ -15,7 +15,7 @@ import {
   processBoard,
   runningCard,
 } from './model/process-test-data';
-import { settle, WORKSPACE_ID } from './service-screen-test-kit';
+import { readingsDone, WORKSPACE_ID } from './service-screen-test-kit';
 import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import type { FakeBoardService } from './store/board-service-test-kit';
 
@@ -67,7 +67,7 @@ function chooseDoneLane(dialog: HTMLElement, laneId: string): void {
   });
 }
 
-/** Salva a janela e espera ela sair da tela. */
+/** Salva a janela e espera ela sair da tela e o quadro anunciar que gravou. */
 async function save(dialog: HTMLElement): Promise<void> {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
   await waitFor(() =>
@@ -75,7 +75,9 @@ async function save(dialog: HTMLElement): Promise<void> {
       screen.queryByRole('dialog', { name: 'Configurar quadro' }),
     ).toBeNull(),
   );
-  await settle();
+  await waitFor(() =>
+    expect(announcement()).toBe('Configuração do quadro salva.'),
+  );
 }
 
 /** As regras que o serviço guardou para o quadro, em ordem alfabética. */
@@ -95,7 +97,7 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('mostra as seis regras desligadas, cada uma com a explicação dela', async () => {
-    await renderBoard(plainBoard());
+    await renderBoard({ board: plainBoard() });
     const dialog = await openSettings();
 
     const boxes = within(rulesGroup(dialog)).getAllByRole<HTMLInputElement>(
@@ -127,7 +129,7 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('sem coluna de conclusão, trava as regras que dependem dela e diz o motivo', async () => {
-    await renderBoard(plainBoard({ withoutDoneLane: true }));
+    await renderBoard({ board: plainBoard({ withoutDoneLane: true }) });
     const dialog = await openSettings();
 
     for (const label of RULE_LABELS.slice(0, 5)) {
@@ -140,7 +142,7 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('libera as regras quando a coluna de conclusão é escolhida na janela', async () => {
-    await renderBoard(plainBoard({ withoutDoneLane: true }));
+    await renderBoard({ board: plainBoard({ withoutDoneLane: true }) });
     const dialog = await openSettings();
 
     chooseDoneLane(dialog, 'done');
@@ -152,7 +154,7 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('grava as regras marcadas, anuncia e as mostra marcadas ao reabrir a janela', async () => {
-    const service = await renderBoard(plainBoard());
+    const service = await renderBoard({ board: plainBoard() });
     const dialog = await openSettings();
     fireEvent.click(rule(dialog, 'Conclusão espera o processo'));
     fireEvent.click(rule(dialog, 'Card filho herda do pai'));
@@ -171,9 +173,9 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('desliga a regra que a pessoa desmarca', async () => {
-    const service = await renderBoard(
-      plainBoard({ rules: { childInherits: true } }),
-    );
+    const service = await renderBoard({
+      board: plainBoard({ rules: { childInherits: true } }),
+    });
     const dialog = await openSettings();
 
     fireEvent.click(rule(dialog, 'Card filho herda do pai'));
@@ -183,7 +185,7 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('não grava as regras marcadas quando a pessoa cancela a janela', async () => {
-    const service = await renderBoard(plainBoard());
+    const service = await renderBoard({ board: plainBoard() });
     const dialog = await openSettings();
     fireEvent.click(rule(dialog, 'Card filho herda do pai'));
 
@@ -200,9 +202,9 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('mantém ligada a regra travada quando o quadro fica sem coluna de conclusão', async () => {
-    const service = await renderBoard(
-      plainBoard({ rules: { doneWaitsProcess: true } }),
-    );
+    const service = await renderBoard({
+      board: plainBoard({ rules: { doneWaitsProcess: true } }),
+    });
     const dialog = await openSettings();
 
     chooseDoneLane(dialog, '');
@@ -215,7 +217,7 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('mantém o foco na caixa da regra depois de marcá-la', async () => {
-    await renderBoard(plainBoard());
+    await renderBoard({ board: plainBoard() });
     const dialog = await openSettings();
     const inherits = rule(dialog, 'Card filho herda do pai');
     inherits.focus();
@@ -227,25 +229,24 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   });
 
   it('a regra gravada passa a valer: o card com processo em andamento não entra na coluna de conclusão', async () => {
-    await renderBoard(
-      processBoard({
+    await renderBoard({
+      board: processBoard({
         todo: [runningCard({ id: 'c1' })],
         processes: [boardProcess()],
       }),
-    );
+    });
     const dialog = await openSettings();
     fireEvent.click(rule(dialog, 'Conclusão espera o processo'));
     await save(dialog);
     openCard('Card c1');
-    await settle();
+    await readingsDone();
 
     fireEvent.change(within(detailsPanel()).getByLabelText('Coluna'), {
       target: { value: 'done' },
     });
-    await settle();
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'O card Card c1 tem o processo Processo em andamento: conclua ou cancele o processo antes de levar o card para Concluído.',
       ),
     ).toBeTruthy();

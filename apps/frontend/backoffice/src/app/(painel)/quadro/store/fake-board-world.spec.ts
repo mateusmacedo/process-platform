@@ -47,7 +47,7 @@ describe('mundo do serviço simulado', () => {
   it('não gasta a chave na falha pedida pelo teste', async () => {
     const { service, key } = setupFake();
     const idempotency = key();
-    service.failNext('addColumn', { kind: 'network' });
+    service.failNext({ method: 'addColumn', failure: { kind: 'network' } });
 
     const failed = await service.board.addColumn({
       ...ON_BOARD,
@@ -66,10 +66,13 @@ describe('mundo do serviço simulado', () => {
 
   it('falha com o code, o status e a classe de erro que o teste pede', async () => {
     const { service } = setupFake();
-    service.failNext('viewBoard', {
-      kind: 'server',
-      status: 503,
-      code: 'board_unavailable',
+    service.failNext({
+      method: 'viewBoard',
+      failure: {
+        kind: 'server',
+        status: 503,
+        code: 'board_unavailable',
+      },
     });
 
     const failed = await service.board.viewBoard(ON_BOARD);
@@ -83,9 +86,12 @@ describe('mundo do serviço simulado', () => {
 
   it('responde com o status 500 quando a falha pedida tem code e não tem status', async () => {
     const { service } = setupFake();
-    service.failNext('viewBoard', {
-      kind: 'server',
-      code: 'board_unavailable',
+    service.failNext({
+      method: 'viewBoard',
+      failure: {
+        kind: 'server',
+        code: 'board_unavailable',
+      },
     });
 
     const failed = await service.board.viewBoard(ON_BOARD);

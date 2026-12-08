@@ -20,6 +20,7 @@ const CONTRACT_ID = 'board';
 const LOCAL_REF_PREFIX = '#/';
 const JSON_MEDIA_TYPE = 'application/json';
 const PATH_PARAMETER = /\{([^}]+)\}/g;
+const PATH_SEGMENT = '([^/]+)';
 
 // NOTE: campos da raiz de um documento OpenAPI 3.1, que não são palavras de JSON Schema.
 const OPENAPI_ROOT_FIELDS = [
@@ -41,14 +42,23 @@ interface Parameter {
   readonly required?: boolean;
 }
 
+interface MediaType {
+  readonly schema?: unknown;
+}
+
 interface Content {
-  readonly [mediaType: string]: { readonly schema?: unknown };
+  readonly [mediaType: string]: MediaType;
+}
+
+/** O corpo do pedido ou da resposta de uma operação. */
+interface Payload {
+  readonly content?: Content;
 }
 
 interface Operation {
   readonly parameters?: readonly Parameter[];
-  readonly requestBody?: { readonly content?: Content };
-  readonly responses: Readonly<Record<string, { readonly content?: Content }>>;
+  readonly requestBody?: Payload;
+  readonly responses: Readonly<Record<string, Payload>>;
 }
 
 interface Contract {
@@ -69,6 +79,12 @@ export interface CheckResponseParams {
   readonly body: unknown;
 }
 
+/** O método e o caminho do pedido, sem o prefixo do BFF. */
+export interface MatchParams {
+  readonly method: string;
+  readonly path: string;
+}
+
 export interface CheckRequestParams {
   readonly operation: MatchedOperation;
   /** Os cabeçalhos do pedido, com o nome em minúsculas, como o Playwright os entrega. */
@@ -79,8 +95,8 @@ export interface CheckRequestParams {
 
 /** O contrato do `board` lido do OpenAPI gerado do serviço, para casar os pedidos e conferir o que o fake responde. */
 export interface BoardContract {
-  /** A operação do contrato para o método e o caminho (sem o prefixo do BFF), ou `null` fora dele. */
-  readonly match: (method: string, path: string) => MatchedOperation | null;
+  /** A operação do contrato para o método e o caminho, ou `null` fora dele. */
+  readonly match: (params: MatchParams) => MatchedOperation | null;
   /** Os desvios do pedido frente ao contrato: cabeçalho, consulta ou corpo. Vazio quando confere. */
   readonly checkRequest: (params: CheckRequestParams) => readonly string[];
   /** Os desvios da resposta frente ao contrato. Vazio quando confere. */
@@ -95,11 +111,28 @@ interface Route {
 
 function routeOf(template: string): Route {
   const names: string[] = [];
-  const source = template.replace(PATH_PARAMETER, (_text, name: string) => {
-    names.push(name);
-    return '([^/]+)';
-  });
+  for (const parameter of template.matchAll(PATH_PARAMETER)) {
+    names.push(parameter[1]);
+  }
+  const source = template.replace(PATH_PARAMETER, PATH_SEGMENT);
   return { template, pattern: new RegExp(`^${source}$`), names };
+}
+
+interface PathParamsRead {
+  readonly route: Route;
+  /** O resultado do `exec` do padrão da rota sobre o caminho. */
+  readonly found: RegExpExecArray;
+}
+
+function pathParamsOf({
+  route,
+  found,
+}: PathParamsRead): Record<string, string> {
+  const params: Record<string, string> = {};
+  for (const [index, name] of route.names.entries()) {
+    params[name] = decodeURIComponent(found[index + 1]);
+  }
+  return params;
 }
 
 function describeError(error: ErrorObject): string {
@@ -128,6 +161,13 @@ function withContractRefs(schema: unknown): unknown {
 
 function jsonSchemaOf(content: Content | undefined): unknown {
   return content?.[JSON_MEDIA_TYPE]?.schema;
+}
+
+interface SchemaCheck {
+  /** A chave do validador compilado: a operação e o lado (pedido ou status da resposta). */
+  readonly key: string;
+  readonly schema: unknown;
+  readonly value: unknown;
 }
 
 interface MissingParams {
@@ -181,7 +221,7 @@ export function loadBoardContract(): BoardContract {
   const routes = Object.keys(contract.paths).map(routeOf);
   const compiled = new Map<string, ValidateFunction>();
 
-  function validate(key: string, schema: unknown, value: unknown): string[] {
+  function validate({ key, schema, value }: SchemaCheck): string[] {
     let check = compiled.get(key);
     if (check === undefined) {
       check = ajv.compile(withContractRefs(schema) as object);
@@ -194,7 +234,7 @@ export function loadBoardContract(): BoardContract {
     return contract.paths[matched.template][matched.method];
   }
 
-  function match(method: string, path: string): MatchedOperation | null {
+  function match({ method, path }: MatchParams): MatchedOperation | null {
     const lowered = method.toLowerCase();
     for (const route of routes) {
       const found = route.pattern.exec(path);
@@ -202,10 +242,7 @@ export function loadBoardContract(): BoardContract {
       if (found === null || declared === undefined) {
         continue;
       }
-      const params: Record<string, string> = {};
-      route.names.forEach((name, index) => {
-        params[name] = decodeURIComponent(found[index + 1]);
-      });
+      const params = pathParamsOf({ route, found });
       return { template: route.template, method: lowered, params };
     }
     return null;
@@ -217,7 +254,7 @@ export function loadBoardContract(): BoardContract {
     const schema = jsonSchemaOf(operation.requestBody?.content);
     if (schema !== undefined) {
       const key = `${request.operation.method} ${request.operation.template} request`;
-      problems.push(...validate(key, schema, request.body));
+      problems.push(...validate({ key, schema, value: request.body }));
     }
     return problems;
   }
@@ -233,7 +270,7 @@ export function loadBoardContract(): BoardContract {
       return body === undefined ? [] : ['corpo numa resposta sem corpo JSON'];
     }
     const key = `${operation.method} ${operation.template} ${status}`;
-    return validate(key, schema, body);
+    return validate({ key, schema, value: body });
   }
 
   return { match, checkRequest, checkResponse };

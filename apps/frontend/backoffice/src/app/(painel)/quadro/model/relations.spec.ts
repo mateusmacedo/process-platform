@@ -1,6 +1,6 @@
 import { relationChanges } from './activity-links';
 import { activityText } from './activity-text';
-import type { CardRelation } from './board';
+import type { CardRelation } from './card-extras';
 import { cardOf, processBoard } from './process-test-data';
 import {
   addRelation,

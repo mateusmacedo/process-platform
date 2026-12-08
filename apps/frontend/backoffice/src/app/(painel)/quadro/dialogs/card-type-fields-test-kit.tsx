@@ -4,8 +4,8 @@ import { useState } from 'react';
 import type {
   CardTypeFieldsRefusal,
   DefineCardTypeFieldsChange,
-} from '../board-commands';
-import type { CardFieldDefinition } from '../model/board';
+} from '../catalog-changes';
+import type { CardFieldDefinition } from '../model/card-field-types';
 import { CardTypeFieldsEditor } from './card-type-fields-editor';
 
 export const VALUE: CardFieldDefinition = {
@@ -46,21 +46,33 @@ interface HarnessProps {
   readonly hold?: Promise<void>;
 }
 
+type Reply = Promise<CardTypeFieldsRefusal | undefined>;
+
+/** As respostas das gravações pedidas desde o último `renderEditor`, na ordem. */
+const replies: Reply[] = [];
+
 /** O editor sobre um tipo que troca os campos quando o comando grava, como o quadro faz com a resposta do serviço. */
 function Harness({ initial, answer, hold }: Readonly<HarnessProps>) {
   const [fields, setFields] = useState(initial);
+
+  async function respond(change: DefineCardTypeFieldsChange): Reply {
+    sent.push(change);
+    await hold;
+    const refusal = answer(change);
+    if (refusal === undefined) {
+      setFields(change.fields);
+    }
+    return refusal;
+  }
+
   return (
     <CardTypeFieldsEditor
       cardType={{ id: 't-1', name: 'Pedido', color: 'primary', fields }}
       commands={{
-        defineCardTypeFields: async (change) => {
-          sent.push(change);
-          await hold;
-          const refusal = answer(change);
-          if (refusal === undefined) {
-            setFields(change.fields);
-          }
-          return refusal;
+        defineCardTypeFields: (change) => {
+          const reply = respond(change);
+          replies.push(reply);
+          return reply;
         },
       }}
     />
@@ -70,6 +82,7 @@ function Harness({ initial, answer, hold }: Readonly<HarnessProps>) {
 export function renderEditor(params: RenderEditorParams = {}): void {
   const { initial = [], answer = ACCEPT, hold } = params;
   sent.length = 0;
+  replies.length = 0;
   render(<Harness initial={initial} answer={answer} hold={hold} />);
 }
 
@@ -85,20 +98,43 @@ export interface FormChange {
   readonly form?: string;
 }
 
-export async function change({
-  label,
-  value,
-  form: formName,
-}: FormChange): Promise<void> {
+/** Muda um campo do formulário; a mudança vale na hora, sem gravar. */
+export function change({ label, value, form: formName }: FormChange): void {
   fireEvent.change(form(formName).getByLabelText(label), {
     target: { value },
   });
-  await act(() => Promise.resolve());
 }
 
-export async function click(name: string): Promise<void> {
+/** Aciona um botão; o que só muda a tela (editar, cancelar, a validação do formulário) vale na hora. */
+export function click(name: string): void {
   fireEvent.click(screen.getByRole('button', { name }));
-  await act(() => Promise.resolve());
+}
+
+/** Espera a resposta da gravação e a tela com ela. */
+async function replyOnScreen(reply: Reply): Promise<void> {
+  await act(async () => {
+    await reply;
+  });
+}
+
+/** Aciona um botão que grava os campos e espera a resposta dessa gravação. */
+export async function save(name: string): Promise<void> {
+  const repliesBefore = replies.length;
+  click(name);
+  const reply = replies.at(repliesBefore);
+  if (reply === undefined) {
+    throw new Error(`O botão "${name}" não pediu a gravação dos campos.`);
+  }
+  await replyOnScreen(reply);
+}
+
+/** Espera a resposta da última gravação pedida, depois que o teste solta a que segurou com `hold`. */
+export async function lastReply(): Promise<void> {
+  const reply = replies.at(-1);
+  if (reply === undefined) {
+    throw new Error('Nenhuma gravação dos campos foi pedida.');
+  }
+  await replyOnScreen(reply);
 }
 
 /** Os campos da última gravação pedida. */

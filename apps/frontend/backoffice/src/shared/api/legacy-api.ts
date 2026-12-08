@@ -1,10 +1,6 @@
 import type { ApiResult } from './api-result';
-import {
-  type BoardSummary,
-  type CardData,
-  toBoardSummary,
-  toCard,
-} from './board-contract';
+import type { BoardSummary, CardData } from './board-contract';
+import { toBoardSummary, toCard } from './board-contract-readers';
 import {
   boardPath,
   type Command,

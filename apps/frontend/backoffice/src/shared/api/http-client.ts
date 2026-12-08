@@ -60,11 +60,11 @@ const DOWNLOAD_ACCEPT =
 const UTF8_FILE_NAME = /filename\*\s*=\s*UTF-8''([^;]+)/i;
 const PLAIN_FILE_NAME = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i;
 
+// WHY: o nome codificado fora do RFC 8187 não tem como ser lido; o nome em ASCII, quando vier, fica no lugar dele.
 function decodedFileName(encoded: string): string | null {
   try {
     return decodeURIComponent(encoded.trim());
   } catch {
-    // WHY: o nome codificado fora do RFC 8187 não tem como ser lido; o nome em ASCII, quando vier, fica no lugar dele.
     return null;
   }
 }
@@ -207,6 +207,12 @@ async function toDownload(
   return succeeded({ blob, fileName });
 }
 
+// WHY: o `fetch` rejeita sem dizer o motivo (rede, DNS, CORS) e também quando é abortado; o que separa os
+// dois casos é o tempo limite deste cliente ter disparado. O erro em si não tem o que dizer ao usuário.
+function failureOfRejectedFetch(signal: AbortSignal): ApiResult<never> {
+  return failed({ kind: signal.aborted ? 'timeout' : 'network' });
+}
+
 /**
  * Cliente HTTP da API do painel sobre o `fetch`: JSON na ida e na volta, tempo limite por chamada, a revisão do
  * documento lida do `ETag` e enviada em `If-Match`, o arquivo baixado com o nome dele, e toda falha devolvida como erro
@@ -226,11 +232,7 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
       const response = await send(`${baseUrl}${path}`, init(controller.signal));
       return await read(response);
     } catch {
-      // WHY: o `fetch` rejeita sem dizer o motivo (rede, DNS, CORS) e também quando é abortado; o que separa os
-      // dois casos é o tempo limite deste cliente ter disparado. O erro em si não tem o que dizer ao usuário.
-      return failed({
-        kind: controller.signal.aborted ? 'timeout' : 'network',
-      });
+      return failureOfRejectedFetch(controller.signal);
     } finally {
       clearTimeout(timer);
     }

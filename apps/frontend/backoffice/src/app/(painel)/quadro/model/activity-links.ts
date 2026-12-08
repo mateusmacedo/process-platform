@@ -1,4 +1,5 @@
-import type { BoardCard, CardActivity } from './board';
+import type { BoardCard } from './board';
+import type { CardActivity } from './card-activity';
 import { checklistProgress } from './checklist';
 import { isSameTarget, relationText } from './relations';
 

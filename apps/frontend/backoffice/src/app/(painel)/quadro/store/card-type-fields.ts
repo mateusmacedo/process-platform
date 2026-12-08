@@ -8,7 +8,7 @@ import type {
   CardFieldDefinition,
   CardFieldType,
   CardFieldValue,
-} from '../model/board';
+} from '../model/card-field-types';
 
 const SCHEMA_DIALECT = 'https://json-schema.org/draft/2020-12/schema';
 const DATE_FORMAT = 'date';

@@ -4,7 +4,7 @@ import {
 } from './service-board-commands-test-kit';
 
 describe('serviceBoardCommands, conteúdo do card', () => {
-  it('traduz as mudanças do conteúdo do card em intenções', () => {
+  it('traduz o texto, a coluna, o pai, o responsável, o prazo e o checklist em intenções', () => {
     const { sent, commands } = setupServiceCommands();
 
     commands.updateCard({ cardId: 'a', patch: { title: 'A2' } });
@@ -19,6 +19,32 @@ describe('serviceBoardCommands, conteúdo do card', () => {
     commands.addChecklistItem({ cardId: 'a', text: 'Revisar' });
     commands.toggleChecklistItem({ cardId: 'a', itemId: 'i-1' });
     commands.removeChecklistItem({ cardId: 'a', itemId: 'i-1' });
+
+    expect(sent.map((intent) => intent.kind)).toEqual([
+      'edit-card',
+      'move-card',
+      'parent',
+      'parent',
+      'assignee',
+      'assignee',
+      'due',
+      'due',
+      'due-done',
+      'add-checklist-item',
+      'check-item',
+      'remove-checklist-item',
+    ]);
+    expect(sent[10]).toEqual({
+      kind: 'check-item',
+      cardId: 'a',
+      itemId: 'i-1',
+      done: true,
+    });
+  });
+
+  it('traduz os comentários, os anexos, as etiquetas e os tipos em intenções', () => {
+    const { sent, commands } = setupServiceCommands();
+
     commands.addComment({ cardId: 'a', text: 'Olá' });
     commands.removeComment({ cardId: 'a', commentId: 'k-1' });
     commands.addAttachment({
@@ -34,6 +60,38 @@ describe('serviceBoardCommands, conteúdo do card', () => {
     commands.setCardType({ cardId: 'a', typeId: undefined });
     commands.updateCardType({ typeId: 't-1', patch: { color: 'info' } });
     commands.removeCardType('t-1');
+
+    expect(sent.map((intent) => intent.kind)).toEqual([
+      'add-comment',
+      'remove-comment',
+      'add-attachment',
+      'remove-attachment',
+      'card-label',
+      'card-label',
+      'edit-label',
+      'remove-label',
+      'set-card-type',
+      'set-card-type',
+      'edit-card-type',
+      'remove-card-type',
+    ]);
+    expect(sent[4]).toEqual({
+      kind: 'card-label',
+      cardId: 'a',
+      labelId: 'l-1',
+      on: false,
+    });
+    expect(sent[5]).toEqual({
+      kind: 'card-label',
+      cardId: 'b',
+      labelId: 'l-1',
+      on: true,
+    });
+  });
+
+  it('traduz o arquivo, os bloqueios e as relações em intenções', () => {
+    const { sent, commands } = setupServiceCommands();
+
     commands.archiveCard('a');
     commands.restoreArchived('a');
     commands.removeBlocker({ cardId: 'a', blockerId: 'b' });
@@ -53,54 +111,12 @@ describe('serviceBoardCommands, conteúdo do card', () => {
     });
 
     expect(sent.map((intent) => intent.kind)).toEqual([
-      'edit-card',
-      'move-card',
-      'parent',
-      'parent',
-      'assignee',
-      'assignee',
-      'due',
-      'due',
-      'due-done',
-      'add-checklist-item',
-      'check-item',
-      'remove-checklist-item',
-      'add-comment',
-      'remove-comment',
-      'add-attachment',
-      'remove-attachment',
-      'card-label',
-      'card-label',
-      'edit-label',
-      'remove-label',
-      'set-card-type',
-      'set-card-type',
-      'edit-card-type',
-      'remove-card-type',
       'archive-card',
       'restore-card',
       'blocker',
       'relation',
       'relation',
     ]);
-    expect(sent[10]).toEqual({
-      kind: 'check-item',
-      cardId: 'a',
-      itemId: 'i-1',
-      done: true,
-    });
-    expect(sent[16]).toEqual({
-      kind: 'card-label',
-      cardId: 'a',
-      labelId: 'l-1',
-      on: false,
-    });
-    expect(sent[17]).toEqual({
-      kind: 'card-label',
-      cardId: 'b',
-      labelId: 'l-1',
-      on: true,
-    });
   });
 
   it('não manda ao serviço o título nem o nome em branco, só o que veio junto', () => {

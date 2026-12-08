@@ -53,7 +53,15 @@ export function laneHeading(laneName: string): HTMLElement {
 }
 
 /** O contador da coluna como o leitor de tela o lê, com o limite e o aviso; sem ele, `null`. */
-export function laneCount(laneName: string, text: string): HTMLElement | null {
+export interface LaneCountParams {
+  readonly laneName: string;
+  readonly text: string;
+}
+
+export function laneCount({
+  laneName,
+  text,
+}: LaneCountParams): HTMLElement | null {
   return within(lane(laneName)).queryByText(
     (_, element) => element?.textContent === text,
   );

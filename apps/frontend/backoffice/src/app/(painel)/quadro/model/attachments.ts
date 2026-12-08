@@ -1,9 +1,5 @@
-import {
-  type BoardCard,
-  type BoardLane,
-  type CardAttachment,
-  updateCardIn,
-} from './board';
+import { type BoardCard, type BoardLane, updateCardIn } from './board';
+import type { CardAttachment } from './card-extras';
 import { nextId } from './ids';
 
 /**

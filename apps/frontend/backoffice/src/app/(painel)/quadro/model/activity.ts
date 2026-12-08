@@ -5,13 +5,8 @@ import {
   type PlacementsPair,
 } from './activity-changes';
 import { isProcessActivity } from './activity-process';
-import type {
-  ArchiveEntry,
-  Board,
-  BoardCard,
-  BoardLane,
-  CardActivity,
-} from './board';
+import type { ArchiveEntry, Board, BoardCard, BoardLane } from './board';
+import type { CardActivity } from './card-activity';
 import { isOverLimit } from './lanes';
 
 /** Quantos registros o histórico de um card guarda; os mais antigos saem primeiro. */

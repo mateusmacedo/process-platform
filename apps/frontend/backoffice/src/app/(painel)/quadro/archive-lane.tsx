@@ -21,6 +21,47 @@ export interface ArchiveLaneProps {
   readonly onHide: () => void;
 }
 
+interface ArchivedItemProps {
+  readonly entry: ArchiveEntry;
+  readonly keyPrefix: string;
+  readonly onOpen: (view: ArchivedView) => void;
+}
+
+/** Um arquivamento na coluna: o card arquivado e quantos filhos foram junto. */
+function ArchivedItem({
+  entry,
+  keyPrefix,
+  onOpen,
+}: Readonly<ArchivedItemProps>) {
+  const root = entry.cards[0]?.card;
+  if (!root) {
+    return null;
+  }
+  const children = entry.cards.length - 1;
+  return (
+    <li className="card kanban-card mb-2">
+      <button
+        type="button"
+        className="btn btn-sm text-start p-2 w-100"
+        aria-label={`Ver ${root.title}, arquivado`}
+        onClick={() => onOpen({ entryId: entry.id, cardId: root.id })}
+      >
+        <span className="kanban-card__key small text-body-secondary d-block">
+          {cardKey({ card: root, prefix: keyPrefix })}
+        </span>
+        <span className="d-block text-decoration-line-through text-body-secondary">
+          {root.title}
+        </span>
+        {children > 0 ? (
+          <span className="small text-body-secondary">
+            e {children} {children === 1 ? 'card filho' : 'cards filhos'}
+          </span>
+        ) : null}
+      </button>
+    </li>
+  );
+}
+
 /**
  * Coluna automática, sempre a última, com os arquivamentos do mais recente para o mais antigo. Abrir um item mostra o
  * card só para leitura; soltar um card arrastado nela arquiva o card com os descendentes.
@@ -79,38 +120,14 @@ export function ArchiveLane({
           </p>
         ) : (
           <ul className="list-unstyled mb-0">
-            {archive.map((entry) => {
-              const root = entry.cards[0]?.card;
-              if (!root) {
-                return null;
-              }
-              const children = entry.cards.length - 1;
-              return (
-                <li key={entry.id} className="card kanban-card mb-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm text-start p-2 w-100"
-                    aria-label={`Ver ${root.title}, arquivado`}
-                    onClick={() =>
-                      onOpen({ entryId: entry.id, cardId: root.id })
-                    }
-                  >
-                    <span className="kanban-card__key small text-body-secondary d-block">
-                      {cardKey({ card: root, prefix: keyPrefix })}
-                    </span>
-                    <span className="d-block text-decoration-line-through text-body-secondary">
-                      {root.title}
-                    </span>
-                    {children > 0 ? (
-                      <span className="small text-body-secondary">
-                        e {children}{' '}
-                        {children === 1 ? 'card filho' : 'cards filhos'}
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
+            {archive.map((entry) => (
+              <ArchivedItem
+                key={entry.id}
+                entry={entry}
+                keyPrefix={keyPrefix}
+                onOpen={onOpen}
+              />
+            ))}
           </ul>
         )}
         {pages ? (

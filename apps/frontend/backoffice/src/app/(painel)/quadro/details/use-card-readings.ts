@@ -3,12 +3,8 @@ import { useMemo } from 'react';
 import { useOptionalSession } from '@/core/session/session-context';
 
 import { useBoardReadings } from '../board-readings-context';
-import type {
-  BoardCard,
-  BoardPerson,
-  CardComment,
-  CardRelation,
-} from '../model/board';
+import type { BoardCard, BoardPerson } from '../model/board';
+import type { CardComment, CardRelation } from '../model/card-extras';
 import type { ReadMoreState } from '../read-more';
 import type {
   ActivityLine,

@@ -47,7 +47,7 @@ describe('duplicateTreeAction', () => {
     });
 
     action?.();
-    await Promise.resolve();
+    await commands.duplicateCardTree.mock.results[0]?.value;
 
     expect(commands.duplicateCardTree).toHaveBeenCalledWith('p');
     expect(onOpenCard).toHaveBeenCalledWith('copy');
@@ -57,20 +57,23 @@ describe('duplicateTreeAction', () => {
   });
 
   it('não abre nem anuncia nada quando o quadro recusa a cópia', async () => {
-    const { action, onOpenCard, onAnnounce } = setup();
+    const { action, commands, onOpenCard, onAnnounce } = setup();
 
     action?.();
-    await Promise.resolve();
+    await commands.duplicateCardTree.mock.results[0]?.value;
 
     expect(onOpenCard).not.toHaveBeenCalled();
     expect(onAnnounce).not.toHaveBeenCalled();
   });
 
   it('abre a cópia mesmo sem ter como anunciar', async () => {
-    const { action, onOpenCard } = setup({ copyId: 'copy', silent: true });
+    const { action, commands, onOpenCard } = setup({
+      copyId: 'copy',
+      silent: true,
+    });
 
     action?.();
-    await Promise.resolve();
+    await commands.duplicateCardTree.mock.results[0]?.value;
 
     expect(onOpenCard).toHaveBeenCalledWith('copy');
   });

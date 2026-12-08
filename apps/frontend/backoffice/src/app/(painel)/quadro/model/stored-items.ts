@@ -6,12 +6,11 @@ import type {
   BoardLabel,
   BoardLane,
   BoardPerson,
-  CardActivity,
-  CardAttachment,
-  CardComment,
   ChecklistItem,
   LabelColor,
 } from './board';
+import type { CardActivity } from './card-activity';
+import type { CardAttachment, CardComment } from './card-extras';
 import { DEFAULT_CONFIG, isValidKeyPrefix } from './config';
 import { isDateOnly } from './due';
 import { toRelations } from './relations';

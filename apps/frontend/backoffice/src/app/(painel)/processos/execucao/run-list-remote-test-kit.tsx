@@ -108,17 +108,10 @@ export function retry(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 }
 
-/** A pessoa sai da aba e volta para ela. */
-export async function leaveAndComeBack(): Promise<void> {
-  await act(async () => {
+/** A pessoa sai da aba e volta para ela; quem chama espera a releitura que confere. */
+export function leaveAndComeBack(): void {
+  act(() => {
     fireEvent.blur(window);
     fireEvent.focus(window);
-  });
-}
-
-/** Deixa as respostas que já estavam a caminho chegarem à tela. */
-export async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((done) => setTimeout(done, 0));
   });
 }

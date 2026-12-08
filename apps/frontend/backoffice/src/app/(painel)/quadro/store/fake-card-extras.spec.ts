@@ -117,11 +117,14 @@ describe('comentários, anexos e histórico do serviço simulado', () => {
 
   it('lê o histórico semeado, do mais recente ao mais antigo, em páginas', async () => {
     const { service, onCard } = setupFake(SEED);
-    service.seedActivity('k-a', [
-      { type: 'card.created.v1' },
-      { type: 'card.retitled.v1', actor: 'p-2', body: { title: 'X' } },
-    ]);
-    service.pageSize = 1;
+    service.seedActivity({
+      cardId: 'k-a',
+      entries: [
+        { type: 'card.created.v1' },
+        { type: 'card.retitled.v1', actor: 'p-2', body: { title: 'X' } },
+      ],
+    });
+    service.setPageSize(1);
 
     const first = await service.cards.listActivity(onCard('k-a'));
     const second = await service.cards.listActivity({

@@ -16,11 +16,16 @@ import {
   SALES_CARD,
   SUPPORT_CARD,
   sales,
-  settle,
   startRemoteList,
   stopRemoteList,
   support,
 } from './run-list-remote-test-kit';
+
+/**
+ * Cada quadro tem uma coluna. A primeira leitura e a antiga leem só a do Suporte, porque o Vendas falha, e a nova
+ * tentativa lê as duas: a quarta coluna lida é a última resposta da leitura antiga.
+ */
+const COLUMN_READS_UNTIL_THE_STALE_ANSWER = 4;
 
 describe('RunList com a API do painel, ao reler', () => {
   beforeEach(startRemoteList);
@@ -54,7 +59,7 @@ describe('RunList com a API do painel, ao reler', () => {
     await cardsInOrder();
     service.put(support);
 
-    await leaveAndComeBack();
+    leaveAndComeBack();
 
     expect(screen.queryByText(LOADING)).toBeNull();
     expect(
@@ -65,12 +70,15 @@ describe('RunList com a API do painel, ao reler', () => {
 
   it('mantém a lista na tela quando a releitura da volta falha', async () => {
     const { service, api } = serviceServer({ boards: [sales] });
+    const listBoards = vi.spyOn(api.board, 'listBoards');
     renderList({ api });
     await cardsInOrder();
     service.failNext({ operation: 'listBoards', kind: 'network' });
 
-    await leaveAndComeBack();
-    await settle();
+    leaveAndComeBack();
+    await act(async () => {
+      await listBoards.mock.results[1]?.value;
+    });
 
     expect(await cardsInOrder()).toEqual([SALES_CARD]);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -80,10 +88,10 @@ describe('RunList com a API do painel, ao reler', () => {
     const { service, api } = serviceServer({ boards: [sales] });
     renderList({ api });
 
-    await leaveAndComeBack();
+    leaveAndComeBack();
     await cardsInOrder();
-    await settle();
 
+    expect(service.targetsOf('listBoards')).toEqual(['ws-1']);
     expect(service.targetsOf('viewBoard')).toEqual(['board-1']);
   });
 
@@ -106,15 +114,18 @@ describe('RunList com a API do painel, ao reler', () => {
     renderList({ api: { ...api, board } });
     await alertText();
     holding = true;
-    await leaveAndComeBack();
+    leaveAndComeBack();
     retry();
 
     await act(async () => waiting[1]?.());
     expect(await cardsInOrder()).toEqual([SALES_CARD, SUPPORT_CARD]);
     service.failNext({ operation: 'viewBoard', kind: 'server' });
     await act(async () => waiting[0]?.());
-    await waitFor(() => expect(service.targetsOf('viewBoard')).toHaveLength(6));
-    await settle();
+    await waitFor(() =>
+      expect(service.targetsOf('listCards')).toHaveLength(
+        COLUMN_READS_UNTIL_THE_STALE_ANSWER,
+      ),
+    );
 
     expect(screen.queryByRole('alert')).toBeNull();
     expect(await cardsInOrder()).toEqual([SALES_CARD, SUPPORT_CARD]);

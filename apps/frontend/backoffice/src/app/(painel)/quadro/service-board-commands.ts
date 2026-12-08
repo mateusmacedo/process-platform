@@ -1,11 +1,11 @@
 import type { BoardCommands } from './board-commands';
 import type { Board } from './model/board';
 import { moveCardToLane } from './model/cards';
-import { visibleLanes } from './model/lane-state';
 import { serviceConfigure } from './service-board-configure';
 import { serviceCardCommands } from './service-card-commands';
 import { serviceCatalogCommands } from './service-catalog-commands';
 import { createCommandKit, typedText } from './service-command-kit';
+import { serviceLaneCommands } from './service-lane-commands';
 import {
   type IntentSender,
   serviceProcessCommands,
@@ -72,53 +72,7 @@ export function serviceBoardCommands(
       }
       return true;
     },
-    addLane: (title) => {
-      const name = title.trim();
-      if (!name) {
-        return Promise.resolve(undefined);
-      }
-      return create({ kind: 'add-column', name });
-    },
-    renameLane: ({ laneId, title }) => {
-      const name = title.trim();
-      if (!name) {
-        return;
-      }
-      fire({ kind: 'rename-column', columnId: laneId, name });
-    },
-    removeLane: ({ laneId, moveCardsTo }) => {
-      const lane = board.lanes.find((candidate) => candidate.id === laneId);
-      if (moveCardsTo !== undefined) {
-        for (const card of lane?.cards ?? []) {
-          fire({ kind: 'move-card', cardId: card.id, columnId: moveCardsTo });
-        }
-      }
-      fire({ kind: 'remove-column', columnId: laneId });
-    },
-    setWipLimit: ({ laneId, limit, strict }) =>
-      fire({
-        kind: 'wip-limit',
-        columnId: laneId,
-        limit: limit ?? null,
-        strict: strict === true,
-      }),
-    setLaneHidden: ({ laneId, hidden }) => {
-      const shown = visibleLanes(board.lanes);
-      const lastShown = shown.length === 1 && shown[0]?.id === laneId;
-      if (hidden && lastShown) {
-        return;
-      }
-      fire({ kind: 'show-column', columnId: laneId, hidden });
-    },
-    showAllLanes: () => {
-      for (const lane of board.lanes) {
-        if (lane.hidden) {
-          fire({ kind: 'show-column', columnId: lane.id, hidden: false });
-        }
-      }
-    },
-    setLaneLocked: ({ laneId, locked }) =>
-      fire({ kind: 'lock-column', columnId: laneId, locked }),
+    ...serviceLaneCommands(kit),
     setArchiveLaneHidden: params.setArchiveLaneHidden,
 
     addCard: async ({ laneId, title, parentId }) => {

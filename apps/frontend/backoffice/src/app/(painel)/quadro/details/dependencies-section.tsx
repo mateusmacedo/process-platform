@@ -11,8 +11,8 @@ import {
   pendingBlockers,
 } from '../model/dependencies';
 import { doneLaneOf } from '../model/done-lane';
-import { BlockerAddForm } from './blocker-add-form';
-import { BlockerList } from './blocker-list';
+import { BlockerAddForm, type BlockerCandidate } from './blocker-add-form';
+import { BlockerList, type BlockerRow } from './blocker-list';
 
 export interface DependenciesSectionProps {
   readonly card: BoardCard;
@@ -21,6 +21,90 @@ export interface DependenciesSectionProps {
   readonly onOpenCard: (cardId: string) => void;
   /** Diz ao leitor de tela o que mudou; sem ele, a seção muda em silêncio. */
   readonly onAnnounce?: Announce;
+}
+
+interface DependencyViewsParams {
+  readonly board: Board;
+  readonly cardId: string;
+}
+
+/** Um card que este bloqueia, com o título da coluna em que está. */
+interface BlockedView {
+  readonly card: BoardCard;
+  readonly laneTitle: string | undefined;
+}
+
+interface DependencyViews {
+  readonly blockers: readonly BlockerRow[];
+  readonly candidates: readonly BlockerCandidate[];
+  readonly blocked: readonly BlockedView[];
+}
+
+/** Os bloqueadores do card, os cards que podem bloqueá-lo e os que ele bloqueia, cada um com a coluna em que está. */
+function dependencyViews({
+  board,
+  cardId,
+}: DependencyViewsParams): DependencyViews {
+  const { lanes } = board;
+  const laneTitleOf = (otherId: string) =>
+    findCard({ lanes, cardId: otherId })?.lane.title;
+  const pendingIds = new Set(
+    pendingBlockers({ board, cardId }).map((blocker) => blocker.id),
+  );
+  const blockers = blockersOf({ lanes, cardId }).map((blocker) => ({
+    card: blocker,
+    laneTitle: laneTitleOf(blocker.id),
+    pending: pendingIds.has(blocker.id),
+  }));
+  const candidates = blockerCandidates({ lanes, cardId }).map((candidate) => ({
+    card: candidate,
+    laneTitle: laneTitleOf(candidate.id),
+  }));
+  const blocked = blockedCardsOf({ lanes, cardId }).map((other) => ({
+    card: other,
+    laneTitle: laneTitleOf(other.id),
+  }));
+  return { blockers, candidates, blocked };
+}
+
+interface BlockedListProps {
+  readonly blocked: readonly BlockedView[];
+  readonly onOpenCard: (cardId: string) => void;
+}
+
+/** Os cards que este card bloqueia, só para leitura. */
+function BlockedList({ blocked, onOpenCard }: Readonly<BlockedListProps>) {
+  const blockedId = useId();
+  return (
+    <>
+      <h4 id={blockedId} className="small fw-semibold mt-3 mb-1">
+        Bloqueia
+      </h4>
+      {blocked.length > 0 ? (
+        <ul
+          aria-labelledby={blockedId}
+          className="list-unstyled d-grid gap-1 mb-0"
+        >
+          {blocked.map(({ card: other, laneTitle }) => (
+            <li key={other.id}>
+              <button
+                type="button"
+                className="btn btn-link p-0 text-start align-baseline"
+                onClick={() => onOpenCard(other.id)}
+              >
+                {other.title}
+              </button>{' '}
+              <span className="small text-body-secondary">({laneTitle})</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="small text-body-secondary mb-0">
+          Este card não bloqueia nenhum outro.
+        </p>
+      )}
+    </>
+  );
 }
 
 /**
@@ -36,29 +120,11 @@ export function DependenciesSection({
 }: Readonly<DependenciesSectionProps>) {
   const headingId = useId();
   const blockersId = useId();
-  const blockedId = useId();
   const selectRef = useRef<HTMLSelectElement>(null);
   const blockersRef = useRef<HTMLHeadingElement>(null);
-  const { lanes } = board;
   const cardId = card.id;
 
-  function laneTitleOf(otherId: string): string | undefined {
-    return findCard({ lanes, cardId: otherId })?.lane.title;
-  }
-
-  const pendingIds = new Set(
-    pendingBlockers({ board, cardId }).map((blocker) => blocker.id),
-  );
-  const blockers = blockersOf({ lanes, cardId }).map((blocker) => ({
-    card: blocker,
-    laneTitle: laneTitleOf(blocker.id),
-    pending: pendingIds.has(blocker.id),
-  }));
-  const candidates = blockerCandidates({ lanes, cardId }).map((candidate) => ({
-    card: candidate,
-    laneTitle: laneTitleOf(candidate.id),
-  }));
-  const blocked = blockedCardsOf({ lanes, cardId });
+  const { blockers, candidates, blocked } = dependencyViews({ board, cardId });
 
   // WHY: o controle em foco pode sair da tela com a mudança: o botão do bloqueador removido, ou o campo quando o
   // último card possível vira bloqueador. O foco vai para o campo e, sem ele, para o título da lista; só depois que a
@@ -116,34 +182,7 @@ export function DependenciesSection({
         selectRef={selectRef}
         onAdd={add}
       />
-      <h4 id={blockedId} className="small fw-semibold mt-3 mb-1">
-        Bloqueia
-      </h4>
-      {blocked.length > 0 ? (
-        <ul
-          aria-labelledby={blockedId}
-          className="list-unstyled d-grid gap-1 mb-0"
-        >
-          {blocked.map((other) => (
-            <li key={other.id}>
-              <button
-                type="button"
-                className="btn btn-link p-0 text-start align-baseline"
-                onClick={() => onOpenCard(other.id)}
-              >
-                {other.title}
-              </button>{' '}
-              <span className="small text-body-secondary">
-                ({laneTitleOf(other.id)})
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="small text-body-secondary mb-0">
-          Este card não bloqueia nenhum outro.
-        </p>
-      )}
+      <BlockedList blocked={blocked} onOpenCard={onOpenCard} />
     </section>
   );
 }

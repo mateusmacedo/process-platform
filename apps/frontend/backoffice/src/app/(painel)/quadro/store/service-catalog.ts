@@ -34,8 +34,13 @@ export function cardTypesOf(details: BoardDetails): BoardCardType[] {
   return types;
 }
 
+export interface WithCardTypeParams {
+  readonly board: Board;
+  readonly type: CardTypeData;
+}
+
 /** O quadro com o tipo como o serviço o devolveu: no lugar dele, ou no fim do catálogo, se é novo. */
-export function withCardType(board: Board, type: CardTypeData): Board {
+export function withCardType({ board, type }: WithCardTypeParams): Board {
   const next = cardTypeFromService(type);
   const types = board.config.cardTypes ?? [];
   const known = types.some((item) => item.id === type.id);
@@ -45,15 +50,28 @@ export function withCardType(board: Board, type: CardTypeData): Board {
   return { ...board, config: { ...board.config, cardTypes } };
 }
 
-export function withoutCardType(board: Board, typeId: string): Board {
+export interface WithoutCardTypeParams {
+  readonly board: Board;
+  readonly typeId: string;
+}
+
+export function withoutCardType({
+  board,
+  typeId,
+}: WithoutCardTypeParams): Board {
   const cardTypes = (board.config.cardTypes ?? []).filter(
     (item) => item.id !== typeId,
   );
   return { ...board, config: { ...board.config, cardTypes } };
 }
 
+export interface WithLabelParams {
+  readonly board: Board;
+  readonly label: LabelData;
+}
+
 /** O quadro com a etiqueta como o serviço a devolveu: no lugar dela, ou no fim do catálogo, se é nova. */
-export function withLabel(board: Board, label: LabelData): Board {
+export function withLabel({ board, label }: WithLabelParams): Board {
   const next = { id: label.id, name: label.name, color: label.color };
   const known = board.labels.some((item) => item.id === label.id);
   const labels = known
@@ -62,8 +80,13 @@ export function withLabel(board: Board, label: LabelData): Board {
   return { ...board, labels };
 }
 
+export interface WithoutLabelParams {
+  readonly board: Board;
+  readonly labelId: string;
+}
+
 /** O quadro sem a etiqueta no catálogo e nos cards já lidos, como o serviço faz. */
-export function withoutLabel(board: Board, labelId: string): Board {
+export function withoutLabel({ board, labelId }: WithoutLabelParams): Board {
   const labels = board.labels.filter((item) => item.id !== labelId);
   const lanes = board.lanes.map((lane) => ({
     ...lane,

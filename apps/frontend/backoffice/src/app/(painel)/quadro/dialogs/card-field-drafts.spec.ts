@@ -1,4 +1,4 @@
-import type { CardFieldDefinition } from '../model/board';
+import type { CardFieldDefinition } from '../model/card-field-types';
 import {
   FIELD_FORMATS,
   fieldNameOf,

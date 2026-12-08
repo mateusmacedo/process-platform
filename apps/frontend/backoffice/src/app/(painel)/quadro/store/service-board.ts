@@ -40,26 +40,29 @@ export function laneFromColumn(column: ColumnData): BoardLane {
 
 /** O quadro do serviço no formato da tela, com as colunas sem cards até a leitura de cada uma chegar. */
 export function boardFromService(details: BoardDetails): Board {
-  return withSummary(
-    {
-      lanes: details.columns.map(laneFromColumn),
-      archive: [],
-      labels: [],
-      nextNumber: details.cardCount + 1,
-      config: {
-        keyPrefix: details.codePrefix,
-        cardTypes: cardTypesOf(details),
-      },
+  const board: Board = {
+    lanes: details.columns.map(laneFromColumn),
+    archive: [],
+    labels: [],
+    nextNumber: details.cardCount + 1,
+    config: {
+      keyPrefix: details.codePrefix,
+      cardTypes: cardTypesOf(details),
     },
-    details,
-  );
+  };
+  return withSummary({ board, summary: details });
+}
+
+export interface WithSummaryParams {
+  readonly board: Board;
+  readonly summary: BoardSummary;
 }
 
 /**
  * O quadro com o que o serviço devolveu dele: prefixo, coluna de conclusão, regras, etiquetas e, do campo de
  * transição, os inícios automáticos e os roteiros de processo.
  */
-export function withSummary(board: Board, summary: BoardSummary): Board {
+export function withSummary({ board, summary }: WithSummaryParams): Board {
   const legacy = legacyBindingsOf(summary.legacyBindings);
   return {
     ...board,
@@ -75,11 +78,16 @@ export function withSummary(board: Board, summary: BoardSummary): Board {
   };
 }
 
+export interface WithLayoutParams {
+  readonly board: Board;
+  readonly details: BoardDetails;
+}
+
 /**
  * O quadro com o que o serviço diz agora das colunas, do catálogo e do resumo: as colunas na ordem dele, com os cards
  * já lidos; a coluna que chegou entra por ler, e a que saiu deixa a tela.
  */
-export function withLayout(board: Board, details: BoardDetails): Board {
+export function withLayout({ board, details }: WithLayoutParams): Board {
   const known = new Map(board.lanes.map((lane) => [lane.id, lane]));
   const lanes: BoardLane[] = [];
   for (const column of details.columns) {
@@ -89,25 +97,34 @@ export function withLayout(board: Board, details: BoardDetails): Board {
     );
   }
   const config = { ...board.config, cardTypes: cardTypesOf(details) };
-  return withSummary({ ...board, lanes, config }, details);
+  return withSummary({ board: { ...board, lanes, config }, summary: details });
 }
 
-export function mapLanes(
-  board: Board,
-  update: (lane: BoardLane) => BoardLane,
-): Board {
+export interface MapLanesParams {
+  readonly board: Board;
+  readonly update: (lane: BoardLane) => BoardLane;
+}
+
+export function mapLanes({ board, update }: MapLanesParams): Board {
   return { ...board, lanes: board.lanes.map(update) };
 }
 
+export interface WithColumnParams {
+  readonly board: Board;
+  readonly column: ColumnData;
+}
+
 /** O quadro com a coluna como o serviço a devolveu; os cards e a leitura deles ficam. */
-export function withColumn(board: Board, column: ColumnData): Board {
-  return mapLanes(board, (lane) =>
-    lane.id === column.id ? { ...lane, ...columnFields(column) } : lane,
-  );
+export function withColumn({ board, column }: WithColumnParams): Board {
+  return mapLanes({
+    board,
+    update: (lane) =>
+      lane.id === column.id ? { ...lane, ...columnFields(column) } : lane,
+  });
 }
 
 /** O quadro com a coluna nova no fim, já lida, porque nasce sem cards. */
-export function withAddedColumn(board: Board, column: ColumnData): Board {
+export function withAddedColumn({ board, column }: WithColumnParams): Board {
   const lane: BoardLane = {
     ...columnFields(column),
     cards: [],
@@ -116,19 +133,30 @@ export function withAddedColumn(board: Board, column: ColumnData): Board {
   return { ...board, lanes: [...board.lanes, lane] };
 }
 
-export function withoutColumn(board: Board, columnId: string): Board {
+export interface WithoutColumnParams {
+  readonly board: Board;
+  readonly columnId: string;
+}
+
+export function withoutColumn({ board, columnId }: WithoutColumnParams): Board {
   return {
     ...board,
     lanes: board.lanes.filter((lane) => lane.id !== columnId),
   };
 }
 
+export interface WithColumnAtParams {
+  readonly board: Board;
+  readonly columnId: string;
+  readonly index: number;
+}
+
 /** O quadro com a coluna na posição pedida. */
-export function withColumnAt(
-  board: Board,
-  columnId: string,
-  index: number,
-): Board {
+export function withColumnAt({
+  board,
+  columnId,
+  index,
+}: WithColumnAtParams): Board {
   const moving = board.lanes.find((lane) => lane.id === columnId);
   if (!moving) {
     return board;

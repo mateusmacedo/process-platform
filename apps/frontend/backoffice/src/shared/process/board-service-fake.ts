@@ -169,16 +169,15 @@ export function fakeBoardService(
     const [failure] = failures.splice(index, 1);
     return failure.kind;
   };
-  const answer = async <T>(
-    answering: AnswerParams<T>,
-  ): Promise<ApiResult<T>> => {
+  const answer = <T>(answering: AnswerParams<T>): Promise<ApiResult<T>> => {
     const { call, workspaceId, apply } = answering;
     calls.push(call);
     const failure = takeFailure(call.operation);
     if (failure !== undefined) {
-      return failed({ kind: failure });
+      return Promise.resolve(failed({ kind: failure }));
     }
-    return workspaceId === FAKE_WORKSPACE_ID ? apply() : notFound();
+    const result = workspaceId === FAKE_WORKSPACE_ID ? apply() : notFound();
+    return Promise.resolve(result);
   };
 
   for (const board of params.boards ?? []) {

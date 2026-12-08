@@ -1,9 +1,10 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 import { createFakeBoardService } from './store/board-service-test-kit';
 import type { BoardCommandStore } from './store/board-store';
 import { createCommandBoardStore } from './store/command-board-store';
 import { useBoard } from './use-board';
+import { boardRead } from './use-board-test-kit';
 
 function storeWith(service = createFakeBoardService()): BoardCommandStore {
   service.seed({
@@ -27,12 +28,6 @@ function storeWith(service = createFakeBoardService()): BoardCommandStore {
   });
 }
 
-async function settle(): Promise<void> {
-  for (let round = 0; round < 5; round += 1) {
-    await act(() => Promise.resolve());
-  }
-}
-
 describe('useBoard', () => {
   it('mostra o carregando até a primeira leitura e depois o quadro do serviço', async () => {
     const store = storeWith();
@@ -40,7 +35,7 @@ describe('useBoard', () => {
     expect(result.current.storage.phase).toEqual({ kind: 'loading' });
     expect(result.current.board.lanes).toEqual([]);
 
-    await settle();
+    await boardRead(result);
 
     expect(result.current.loaded).toBe(true);
     expect(result.current.board.lanes[0]?.cards.map((card) => card.id)).toEqual(
@@ -52,7 +47,7 @@ describe('useBoard', () => {
     const store = storeWith();
     const { result, unmount } = renderHook(() => useBoard({ store }));
     unmount();
-    await settle();
+    await waitFor(() => expect(store.snapshot().board).not.toBeNull());
 
     expect(result.current.loaded).toBe(false);
   });
@@ -63,29 +58,30 @@ describe('useBoard', () => {
       ({ store }) => useBoard({ store }),
       { initialProps: { store: first } },
     );
-    await settle();
+    await boardRead(result);
     expect(result.current.loaded).toBe(true);
 
     const second = storeWith();
     rerender({ store: second });
 
     expect(result.current.storage.phase).toEqual({ kind: 'loading' });
-    await settle();
+    await boardRead(result);
     expect(result.current.loaded).toBe(true);
   });
 
   it('lê a página seguinte da coluna e termina o envio com a situação da gravação', async () => {
     const service = createFakeBoardService();
-    service.pageSize = 1;
+    service.setPageSize(1);
     const store = storeWith(service);
     const { result } = renderHook(() => useBoard({ store }));
-    await settle();
+    await boardRead(result);
     expect(result.current.board.lanes[0]?.cards).toHaveLength(1);
 
     act(() => result.current.loadMore?.('c-1'));
-    await settle();
 
-    expect(result.current.board.lanes[0]?.cards).toHaveLength(2);
+    await waitFor(() =>
+      expect(result.current.board.lanes[0]?.cards).toHaveLength(2),
+    );
     await expect(result.current.storage.flush?.()).resolves.toEqual({
       kind: 'saved',
     });
@@ -95,7 +91,7 @@ describe('useBoard', () => {
     const service = createFakeBoardService();
     const store = storeWith(service);
     const { result } = renderHook(() => useBoard({ store }));
-    await settle();
+    await boardRead(result);
     const callsBefore = service.calls.length;
 
     act(() => result.current.commands.setArchiveLaneHidden(true));

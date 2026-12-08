@@ -43,6 +43,66 @@ function usageText(count: number): string {
   return count === 1 ? 'usado por 1 card' : `usado por ${count} cards`;
 }
 
+interface CardTypeEditProps {
+  readonly cardType: BoardCardType;
+  readonly commands: CardTypeCommands;
+}
+
+/** O nome do tipo, gravado a cada tecla; ao sair do campo, mostra o nome que valeu. */
+function CardTypeNameInput({
+  cardType,
+  commands,
+}: Readonly<CardTypeEditProps>) {
+  const [draft, setDraft] = useState(cardType.name);
+  const [seen, setSeen] = useState(cardType.name);
+  if (seen !== cardType.name) {
+    setSeen(cardType.name);
+    setDraft(cardType.name);
+  }
+  return (
+    <CFormInput
+      size="sm"
+      className="kanban-label-name"
+      aria-label={`Nome do tipo ${cardType.name}`}
+      value={draft}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        commands.updateCardType({
+          typeId: cardType.id,
+          patch: { name: event.target.value },
+        });
+      }}
+      onBlur={() => setDraft(cardType.name)}
+    />
+  );
+}
+
+function CardTypeColorSelect({
+  cardType,
+  commands,
+}: Readonly<CardTypeEditProps>) {
+  return (
+    <CFormSelect
+      size="sm"
+      className="w-auto"
+      aria-label={`Cor do tipo ${cardType.name}`}
+      value={cardType.color}
+      onChange={(event) =>
+        commands.updateCardType({
+          typeId: cardType.id,
+          patch: { color: event.target.value as LabelColor },
+        })
+      }
+    >
+      {LABEL_COLORS.map((option) => (
+        <option key={option.color} value={option.color}>
+          {option.name}
+        </option>
+      ))}
+    </CFormSelect>
+  );
+}
+
 interface CardTypeRowProps {
   readonly cardType: BoardCardType;
   /** Cards que usam o tipo, contando os arquivados. */
@@ -96,12 +156,6 @@ function CardTypeRow({
   onToggleFields,
 }: Readonly<CardTypeRowProps>) {
   const fieldsId = useId();
-  const [draft, setDraft] = useState(cardType.name);
-  const [seen, setSeen] = useState(cardType.name);
-  if (seen !== cardType.name) {
-    setSeen(cardType.name);
-    setDraft(cardType.name);
-  }
   const inUse = useCount > 0;
   const fields = cardType.fields;
   return (
@@ -112,38 +166,8 @@ function CardTypeRow({
       >
         {cardType.name}
       </span>
-      <CFormInput
-        size="sm"
-        className="kanban-label-name"
-        aria-label={`Nome do tipo ${cardType.name}`}
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          commands.updateCardType({
-            typeId: cardType.id,
-            patch: { name: event.target.value },
-          });
-        }}
-        onBlur={() => setDraft(cardType.name)}
-      />
-      <CFormSelect
-        size="sm"
-        className="w-auto"
-        aria-label={`Cor do tipo ${cardType.name}`}
-        value={cardType.color}
-        onChange={(event) =>
-          commands.updateCardType({
-            typeId: cardType.id,
-            patch: { color: event.target.value as LabelColor },
-          })
-        }
-      >
-        {LABEL_COLORS.map((option) => (
-          <option key={option.color} value={option.color}>
-            {option.name}
-          </option>
-        ))}
-      </CFormSelect>
+      <CardTypeNameInput cardType={cardType} commands={commands} />
+      <CardTypeColorSelect cardType={cardType} commands={commands} />
       {inUse ? (
         <span className="small text-body-secondary">{usageText(useCount)}</span>
       ) : null}

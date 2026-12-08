@@ -1,46 +1,58 @@
-import { cardAnswer, cardOf, placeNewCard } from './card-handlers';
+import { cardOf, commitCard } from './card-handlers';
+import { placeNewCard } from './card-placement';
 import {
   type BoardAnswer,
   type BoardHandler,
   type BoardRequest,
   bodyOf,
+  cardInWorkspace,
+  cardOfPath,
   type HandlerTable,
   newId,
   refuseInput,
-  requiredText,
-  workspaceOf,
 } from './handler';
 import type { CardRecord, ChecklistItemRecord } from './records';
+import { replaceById } from './replace-by-id';
 import { cardView, relationView } from './views';
 
 const OK = 200;
 const CREATED = 201;
 
-function readCard(request: BoardRequest): CardRecord {
-  return request.world.card(workspaceOf(request), request.params.cardId);
+interface ChecklistChange {
+  readonly request: BoardRequest;
+  /** O card com o checklist já mudado. */
+  readonly card: CardRecord;
 }
 
-function checklistActivity(request: BoardRequest, card: CardRecord): void {
+/** Grava o checklist mudado, com o evento de quantos itens há e quantos estão feitos. */
+function commitChecklist({ request, card }: ChecklistChange): BoardAnswer {
   const done = card.checklist.filter((item) => item.done).length;
   request.world.recordActivity({
     card,
     type: 'card.checklist-changed.v1',
     body: { total: card.checklist.length, done },
   });
+  return commitCard({ request, card });
 }
 
 function addItem(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  card.checklist.push({
+  const item: ChecklistItemRecord = {
     id: newId('item'),
-    text: requiredText(bodyOf(request), 'text'),
+    text: bodyOf(request).requiredText('text'),
     done: false,
-  });
-  checklistActivity(request, card);
-  return cardAnswer(request, card);
+  };
+  const checklist = [...card.checklist, item];
+  return commitChecklist({ request, card: { ...card, checklist } });
 }
 
-function itemOf(request: BoardRequest, card: CardRecord): ChecklistItemRecord {
+interface ItemPick {
+  readonly request: BoardRequest;
+  readonly card: CardRecord;
+}
+
+/** O item do caminho (`{itemId}`), que precisa estar no checklist do card. */
+function itemOf({ request, card }: ItemPick): ChecklistItemRecord {
   const item = card.checklist.find(
     (candidate) => candidate.id === request.params.itemId,
   );
@@ -50,87 +62,100 @@ function itemOf(request: BoardRequest, card: CardRecord): ChecklistItemRecord {
   return item;
 }
 
+function withoutItem({ request, card }: ItemPick): CardRecord {
+  const item = itemOf({ request, card });
+  const checklist = card.checklist.filter(
+    (candidate) => candidate.id !== item.id,
+  );
+  return { ...card, checklist };
+}
+
 function removeItem(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  const item = itemOf(request, card);
-  card.checklist = card.checklist.filter((candidate) => candidate !== item);
-  checklistActivity(request, card);
-  return cardAnswer(request, card);
+  return commitChecklist({ request, card: withoutItem({ request, card }) });
 }
 
 function markItem(done: boolean): BoardHandler {
   return (request) => {
     const card = cardOf(request);
-    itemOf(request, card).done = done;
-    checklistActivity(request, card);
-    return cardAnswer(request, card);
+    const marked = { ...itemOf({ request, card }), done };
+    const checklist = replaceById({ list: card.checklist, next: marked });
+    return commitChecklist({ request, card: { ...card, checklist } });
   };
 }
 
+/** Tira o item do checklist e cria com o texto dele um card filho; a resposta é o filho. */
 function convertItem(request: BoardRequest): BoardAnswer {
   const { world } = request;
   const card = cardOf(request);
-  const item = itemOf(request, card);
-  card.checklist = card.checklist.filter((candidate) => candidate !== item);
-  card.revision += 1;
+  const item = itemOf({ request, card });
+  const parent = world.saveCard({
+    ...withoutItem({ request, card }),
+    revision: card.revision + 1,
+  });
   const child = placeNewCard({
     world,
-    board: world.boardOf(card),
-    columnId: card.columnId,
+    board: world.boardOf(parent),
+    columnId: parent.columnId,
     title: item.text,
-    parent: card,
+    parent,
   });
   world.recordActivity({
-    card,
+    card: parent,
     type: 'card.checklist-item-converted.v1',
     body: { text: item.text },
   });
   return {
     status: CREATED,
-    body: cardView(world, child),
+    body: cardView({ world, card: child }),
     revision: child.revision,
   };
 }
 
-function otherCard(request: BoardRequest, id: string): CardRecord {
-  return request.world.card(workspaceOf(request), id);
+interface OtherCard {
+  readonly request: BoardRequest;
+  /** O parâmetro do caminho com o id do outro card. */
+  readonly param: 'blockerId' | 'relatedCardId';
+}
+
+function otherCard({ request, param }: OtherCard): CardRecord {
+  return cardInWorkspace({ request, cardId: request.params[param] });
 }
 
 function addBlocker(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  const blocker = otherCard(request, request.params.blockerId);
-  if (!card.blockedBy.includes(blocker.id)) {
-    card.blockedBy.push(blocker.id);
-  }
+  const blocker = otherCard({ request, param: 'blockerId' });
+  const blockedBy = card.blockedBy.includes(blocker.id)
+    ? card.blockedBy
+    : [...card.blockedBy, blocker.id];
   request.world.recordActivity({
     card,
     type: 'card.blocker-added.v1',
     body: { blocker: { title: blocker.title } },
   });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, blockedBy } });
 }
 
 function removeBlocker(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  const blocker = otherCard(request, request.params.blockerId);
-  card.blockedBy = card.blockedBy.filter((id) => id !== blocker.id);
+  const blocker = otherCard({ request, param: 'blockerId' });
+  const blockedBy = card.blockedBy.filter((id) => id !== blocker.id);
   request.world.recordActivity({
     card,
     type: 'card.blocker-removed.v1',
     body: { blocker: { title: blocker.title } },
   });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, blockedBy } });
 }
 
 function listRelations(request: BoardRequest): BoardAnswer {
-  const card = readCard(request);
+  const { world } = request;
+  const card = cardOfPath(request);
   const items = [];
   for (const id of card.relatedCardIds) {
-    const related = request.world.cards.find(
-      (candidate) => candidate.id === id,
-    );
+    const related = world.cards.find((candidate) => candidate.id === id);
     if (related !== undefined) {
-      items.push(relationView(request.world, related));
+      items.push(relationView({ world, card: related }));
     }
   }
   return { status: OK, body: { items } };
@@ -138,35 +163,42 @@ function listRelations(request: BoardRequest): BoardAnswer {
 
 /** As duas pontas da relação mudam juntas, como na transação do `board`. */
 function relate(request: BoardRequest): BoardAnswer {
+  const { world } = request;
   const card = cardOf(request);
-  const related = otherCard(request, request.params.relatedCardId);
+  let related = otherCard({ request, param: 'relatedCardId' });
+  let relatedCardIds = card.relatedCardIds;
   if (!card.relatedCardIds.includes(related.id)) {
-    card.relatedCardIds.push(related.id);
-    related.relatedCardIds.push(card.id);
-    related.revision += 1;
+    relatedCardIds = [...card.relatedCardIds, related.id];
+    related = world.saveCard({
+      ...related,
+      relatedCardIds: [...related.relatedCardIds, card.id],
+      revision: related.revision + 1,
+    });
   }
-  request.world.recordActivity({
+  world.recordActivity({
     card,
     type: 'card.relation-added.v1',
-    body: { related: relationView(request.world, related) },
+    body: { related: relationView({ world, card: related }) },
   });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, relatedCardIds } });
 }
 
 function unrelate(request: BoardRequest): BoardAnswer {
+  const { world } = request;
   const card = cardOf(request);
-  const related = otherCard(request, request.params.relatedCardId);
-  card.relatedCardIds = card.relatedCardIds.filter((id) => id !== related.id);
-  related.relatedCardIds = related.relatedCardIds.filter(
-    (id) => id !== card.id,
-  );
-  related.revision += 1;
-  request.world.recordActivity({
+  const found = otherCard({ request, param: 'relatedCardId' });
+  const related = world.saveCard({
+    ...found,
+    relatedCardIds: found.relatedCardIds.filter((id) => id !== card.id),
+    revision: found.revision + 1,
+  });
+  world.recordActivity({
     card,
     type: 'card.relation-removed.v1',
-    body: { related: relationView(request.world, related) },
+    body: { related: relationView({ world, card: related }) },
   });
-  return cardAnswer(request, card);
+  const relatedCardIds = card.relatedCardIds.filter((id) => id !== related.id);
+  return commitCard({ request, card: { ...card, relatedCardIds } });
 }
 
 /** Os handlers do checklist, das dependências e das relações entre cards. */

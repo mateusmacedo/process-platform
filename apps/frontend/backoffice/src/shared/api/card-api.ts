@@ -1,11 +1,6 @@
 import type { ApiResult } from './api-result';
-import {
-  type CardData,
-  type CardFieldChanges,
-  type Page,
-  toCard,
-  toPage,
-} from './board-contract';
+import type { CardData, CardFieldChanges, Page } from './board-contract';
+import { toCard, toPage } from './board-contract-readers';
 import {
   boardPath,
   type Command,
@@ -76,11 +71,11 @@ function cardsListPath(listing: CardsListing): string {
   if (listing.query) {
     query.set('query', listing.query);
   }
-  return withQuery(`${boardPath(listing)}/cards`, query);
+  return withQuery({ path: `${boardPath(listing)}/cards`, query });
 }
 
 function readCardsPage(body: unknown): Page<CardData> | null {
-  return toPage(body, toCard);
+  return toPage({ value: body, read: toCard });
 }
 
 /** O cliente dos cartões sobre o cliente da API do painel, que já aponta para `/panel-api`. */

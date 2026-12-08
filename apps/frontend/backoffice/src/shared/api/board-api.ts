@@ -3,17 +3,18 @@ import {
   type BoardCatalogApi,
   createBoardCatalogApi,
 } from './board-catalog-api';
+import { type BoardColumnApi, createBoardColumnApi } from './board-column-api';
+import type {
+  BoardDetails,
+  BoardRuleName,
+  BoardSummary,
+  Page,
+} from './board-contract';
 import {
-  type BoardDetails,
-  type BoardRuleName,
-  type BoardSummary,
-  type ColumnData,
-  type Page,
   toBoardDetails,
   toBoardSummary,
-  toColumn,
   toPage,
-} from './board-contract';
+} from './board-contract-readers';
 import {
   boardPath,
   type Command,
@@ -22,12 +23,11 @@ import {
   type InWorkspace,
   nothing,
   type OnBoard,
-  type OnColumn,
   segment,
   withQuery,
   workspacePath,
 } from './board-routes';
-import type { HttpClient } from './http-client';
+import type { HttpClient, HttpRequest } from './http-client';
 import { type BoardLegacyApi, createBoardLegacyApi } from './legacy-api';
 
 export interface BoardsListing extends InWorkspace {
@@ -56,40 +56,14 @@ export interface RuleChoice extends OnBoard, Command {
   readonly enabled: boolean;
 }
 
-export interface ColumnCreation extends OnBoard, Command {
-  readonly name: string;
-}
-
-export interface ColumnRename extends OnColumn, Command {
-  readonly name: string;
-}
-
-export interface ColumnRemoval extends OnColumn, Command {}
-
-export interface ColumnMove extends OnColumn, Command {
-  /** Posição nova da coluna, a partir de zero. */
-  readonly index: number;
-}
-
-export interface ColumnVisibility extends OnColumn, Command {
-  readonly hidden: boolean;
-}
-
-export interface ColumnLock extends OnColumn, Command {
-  readonly locked: boolean;
-}
-
-export interface WipLimitChoice extends OnColumn, Command {
-  /** Limite de cartões; `null` tira o limite. */
-  readonly limit: number | null;
-  readonly strict: boolean;
-}
-
 /**
  * As rotas do quadro e das colunas no serviço `board`, pelo BFF, na própria origem (`/panel-api/v1/workspaces/{ws}`):
  * cada ação é um comando com a chave da intenção. Os catálogos e o campo de transição têm interface própria.
  */
-export interface BoardApi extends BoardCatalogApi, BoardLegacyApi {
+export interface BoardApi
+  extends BoardCatalogApi,
+    BoardLegacyApi,
+    BoardColumnApi {
   readonly listBoards: (
     listing: BoardsListing,
   ) => Promise<ApiResult<Page<BoardSummary>>>;
@@ -105,25 +79,6 @@ export interface BoardApi extends BoardCatalogApi, BoardLegacyApi {
     choice: DoneColumnChoice,
   ) => Promise<ApiResult<BoardSummary>>;
   readonly chooseRule: (choice: RuleChoice) => Promise<ApiResult<BoardSummary>>;
-  readonly addColumn: (
-    creation: ColumnCreation,
-  ) => Promise<ApiResult<ColumnData>>;
-  readonly renameColumn: (
-    rename: ColumnRename,
-  ) => Promise<ApiResult<ColumnData>>;
-  readonly removeColumn: (removal: ColumnRemoval) => Promise<ApiResult<void>>;
-  readonly moveColumn: (move: ColumnMove) => Promise<ApiResult<ColumnData>>;
-  readonly showColumn: (
-    visibility: ColumnVisibility,
-  ) => Promise<ApiResult<ColumnData>>;
-  readonly lockColumn: (lock: ColumnLock) => Promise<ApiResult<ColumnData>>;
-  readonly chooseWipLimit: (
-    choice: WipLimitChoice,
-  ) => Promise<ApiResult<ColumnData>>;
-}
-
-function columnPath(on: OnColumn): string {
-  return `${boardPath(on)}/columns/${segment(on.columnId)}`;
 }
 
 function boardsListPath(listing: BoardsListing): string {
@@ -131,11 +86,25 @@ function boardsListPath(listing: BoardsListing): string {
   if (listing.cursor) {
     query.set('cursor', listing.cursor);
   }
-  return withQuery(`${workspacePath(listing)}/boards`, query);
+  return withQuery({ path: `${workspacePath(listing)}/boards`, query });
 }
 
 function readBoardsPage(body: unknown): Page<BoardSummary> | null {
-  return toPage(body, toBoardSummary);
+  return toPage({ value: body, read: toBoardSummary });
+}
+
+/** Escolher a coluna de conclusão grava a coluna; escolher nenhuma tira a que havia. */
+function doneColumnRequest(choice: DoneColumnChoice): HttpRequest {
+  const path = `${boardPath(choice)}/done-column`;
+  if (choice.columnId === null) {
+    return { method: 'DELETE', path, ...commandHeaders(choice) };
+  }
+  return {
+    method: 'PUT',
+    path,
+    body: { columnId: choice.columnId },
+    ...commandHeaders(choice),
+  };
 }
 
 /** O cliente do quadro e das colunas sobre o cliente da API do painel, que já aponta para `/panel-api`. */
@@ -143,6 +112,7 @@ export function createBoardApi(client: HttpClient): BoardApi {
   return {
     ...createBoardCatalogApi(client),
     ...createBoardLegacyApi(client),
+    ...createBoardColumnApi(client),
     listBoards: (listing) =>
       call({
         client,
@@ -190,19 +160,7 @@ export function createBoardApi(client: HttpClient): BoardApi {
     chooseDoneColumn: (choice) =>
       call({
         client,
-        request:
-          choice.columnId === null
-            ? {
-                method: 'DELETE',
-                path: `${boardPath(choice)}/done-column`,
-                ...commandHeaders(choice),
-              }
-            : {
-                method: 'PUT',
-                path: `${boardPath(choice)}/done-column`,
-                body: { columnId: choice.columnId },
-                ...commandHeaders(choice),
-              },
+        request: doneColumnRequest(choice),
         read: toBoardSummary,
       }),
     chooseRule: (choice) =>
@@ -214,87 +172,6 @@ export function createBoardApi(client: HttpClient): BoardApi {
           ...commandHeaders(choice),
         },
         read: toBoardSummary,
-      }),
-    addColumn: (creation) =>
-      call({
-        client,
-        request: {
-          method: 'POST',
-          path: `${boardPath(creation)}/columns`,
-          body: { name: creation.name },
-          ...commandHeaders(creation),
-        },
-        read: toColumn,
-      }),
-    renameColumn: (rename) =>
-      call({
-        client,
-        request: {
-          method: 'PATCH',
-          path: columnPath(rename),
-          body: { name: rename.name },
-          ...commandHeaders(rename),
-        },
-        read: toColumn,
-      }),
-    removeColumn: (removal) =>
-      call({
-        client,
-        request: {
-          method: 'DELETE',
-          path: columnPath(removal),
-          ...commandHeaders(removal),
-        },
-        read: nothing,
-      }),
-    moveColumn: (move) =>
-      call({
-        client,
-        request: {
-          method: 'POST',
-          path: `${columnPath(move)}/moves`,
-          body: { index: move.index },
-          ...commandHeaders(move),
-        },
-        read: toColumn,
-      }),
-    showColumn: (visibility) =>
-      call({
-        client,
-        request: {
-          method: 'POST',
-          path: `${columnPath(visibility)}/${visibility.hidden ? 'hide' : 'show'}`,
-          ...commandHeaders(visibility),
-        },
-        read: toColumn,
-      }),
-    lockColumn: (lock) =>
-      call({
-        client,
-        request: {
-          method: 'POST',
-          path: `${columnPath(lock)}/${lock.locked ? 'lock' : 'unlock'}`,
-          ...commandHeaders(lock),
-        },
-        read: toColumn,
-      }),
-    chooseWipLimit: (choice) =>
-      call({
-        client,
-        request:
-          choice.limit === null
-            ? {
-                method: 'DELETE',
-                path: `${columnPath(choice)}/wip-limit`,
-                ...commandHeaders(choice),
-              }
-            : {
-                method: 'PUT',
-                path: `${columnPath(choice)}/wip-limit`,
-                body: { limit: choice.limit, strict: choice.strict },
-                ...commandHeaders(choice),
-              },
-        read: toColumn,
       }),
   };
 }

@@ -3,7 +3,7 @@ import { type SubmitEvent, useId, useState } from 'react';
 
 import { CheckField } from '@/shared/ui/check-field';
 
-import type { CardFieldDefinition } from '../model/board';
+import type { CardFieldDefinition } from '../model/card-field-types';
 import {
   EMPTY_FIELD_FORM,
   FIELD_FORMATS,
@@ -99,6 +99,118 @@ function DefaultValueInput({
   );
 }
 
+interface TitleInputProps {
+  readonly title: string;
+  readonly problem?: string;
+  readonly onChange: (title: string) => void;
+}
+
+function TitleInput({ title, problem, onChange }: Readonly<TitleInputProps>) {
+  const id = useId();
+  return (
+    <CFormInput
+      id={id}
+      size="sm"
+      label="Rótulo"
+      maxLength={TITLE_MAX_LENGTH}
+      value={title}
+      invalid={problem !== undefined}
+      feedbackInvalid={problem}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+interface FormatSelectProps {
+  readonly format: FieldFormat;
+  readonly refusal?: string;
+  readonly onChange: (format: FieldFormat) => void;
+}
+
+function FormatSelect({
+  format,
+  refusal,
+  onChange,
+}: Readonly<FormatSelectProps>) {
+  const id = useId();
+  return (
+    <CFormSelect
+      id={id}
+      size="sm"
+      label="Formato"
+      value={format}
+      invalid={refusal !== undefined}
+      feedbackInvalid={refusal}
+      onChange={(event) => onChange(event.target.value as FieldFormat)}
+    >
+      {FIELD_FORMATS.map((option) => (
+        <option key={option.format} value={option.format}>
+          {option.name}
+        </option>
+      ))}
+    </CFormSelect>
+  );
+}
+
+interface OptionsInputProps {
+  /** As opções, uma por linha. */
+  readonly options: string;
+  readonly problem?: string;
+  readonly onChange: (options: string) => void;
+}
+
+function OptionsInput({
+  options,
+  problem,
+  onChange,
+}: Readonly<OptionsInputProps>) {
+  const id = useId();
+  return (
+    <CFormTextarea
+      id={id}
+      className="form-control-sm"
+      label="Opções, uma por linha"
+      rows={3}
+      value={options}
+      invalid={problem !== undefined}
+      feedbackInvalid={problem}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+interface FieldFormActionsProps {
+  /** Editando um campo que já existe, e não criando um. */
+  readonly editing: boolean;
+  readonly busy: boolean;
+  readonly onCancel: () => void;
+}
+
+function FieldFormActions({
+  editing,
+  busy,
+  onCancel,
+}: Readonly<FieldFormActionsProps>) {
+  return (
+    <div className="d-flex gap-2">
+      <CButton type="submit" color="primary" size="sm" disabled={busy}>
+        {editing ? 'Salvar campo' : 'Adicionar campo'}
+      </CButton>
+      {editing ? (
+        <CButton
+          type="button"
+          color="secondary"
+          variant="ghost"
+          size="sm"
+          onClick={onCancel}
+        >
+          Cancelar
+        </CButton>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Rótulo, formato, opções, valor inicial e obrigatório de um campo do tipo. Confere só o que impede montar o campo
  * (rótulo vazio, lista sem opções); o resto quem decide é o serviço, e o motivo dele aparece na parte recusada.
@@ -111,9 +223,6 @@ export function CardTypeFieldForm({
   onCancel,
 }: Readonly<CardTypeFieldFormProps>) {
   const headingId = useId();
-  const titleId = useId();
-  const formatId = useId();
-  const optionsId = useId();
   const requiredId = useId();
   const [form, setForm] = useState<FieldForm>(
     field ? formOf(field) : EMPTY_FIELD_FORM,
@@ -140,51 +249,25 @@ export function CardTypeFieldForm({
       <p id={headingId} className="fw-semibold mb-0">
         {field ? `Editar o campo ${field.title}` : 'Novo campo'}
       </p>
-      <CFormInput
-        id={titleId}
-        size="sm"
-        label="Rótulo"
-        maxLength={TITLE_MAX_LENGTH}
-        value={form.title}
-        invalid={titleProblem !== undefined}
-        feedbackInvalid={titleProblem}
-        onChange={(event) => {
-          setForm({ ...form, title: event.target.value });
+      <TitleInput
+        title={form.title}
+        problem={titleProblem}
+        onChange={(title) => {
+          setForm({ ...form, title });
           setProblems({ ...problems, title: undefined });
         }}
       />
-      <CFormSelect
-        id={formatId}
-        size="sm"
-        label="Formato"
-        value={form.format}
-        invalid={refusals.format !== undefined}
-        feedbackInvalid={refusals.format}
-        onChange={(event) =>
-          setForm({
-            ...form,
-            format: event.target.value as FieldFormat,
-            defaultValue: '',
-          })
-        }
-      >
-        {FIELD_FORMATS.map((option) => (
-          <option key={option.format} value={option.format}>
-            {option.name}
-          </option>
-        ))}
-      </CFormSelect>
+      <FormatSelect
+        format={form.format}
+        refusal={refusals.format}
+        onChange={(format) => setForm({ ...form, format, defaultValue: '' })}
+      />
       {form.format === 'options' ? (
-        <CFormTextarea
-          id={optionsId}
-          className="form-control-sm"
-          label="Opções, uma por linha"
-          rows={3}
-          value={form.options}
-          invalid={optionsProblem !== undefined}
-          feedbackInvalid={optionsProblem}
-          onChange={(event) => {
-            setForm({ ...form, options: event.target.value });
+        <OptionsInput
+          options={form.options}
+          problem={optionsProblem}
+          onChange={(options) => {
+            setForm({ ...form, options });
             setProblems({ ...problems, options: undefined });
           }}
         />
@@ -200,22 +283,11 @@ export function CardTypeFieldForm({
         checked={form.required}
         onChange={(required) => setForm({ ...form, required })}
       />
-      <div className="d-flex gap-2">
-        <CButton type="submit" color="primary" size="sm" disabled={busy}>
-          {field ? 'Salvar campo' : 'Adicionar campo'}
-        </CButton>
-        {field ? (
-          <CButton
-            type="button"
-            color="secondary"
-            variant="ghost"
-            size="sm"
-            onClick={onCancel}
-          >
-            Cancelar
-          </CButton>
-        ) : null}
-      </div>
+      <FieldFormActions
+        editing={field !== undefined}
+        busy={busy}
+        onCancel={onCancel}
+      />
     </form>
   );
 }

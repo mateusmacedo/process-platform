@@ -43,12 +43,6 @@ function setup(params: SetupParams) {
   return { sent, refuse, ...service };
 }
 
-async function settle(): Promise<void> {
-  for (let round = 0; round < 5; round += 1) {
-    await Promise.resolve();
-  }
-}
-
 describe('serviceProcessCommands', () => {
   it('inicia o processo gravando os roteiros e a execução do card', async () => {
     const { sent, commands } = setup({
@@ -114,7 +108,7 @@ describe('serviceProcessCommands', () => {
     expect(sent).toEqual([]);
   });
 
-  it('não tira a execução em andamento, e avisa a recusa do serviço quando tira a encerrada', async () => {
+  it('não tira a execução em andamento, e avisa a recusa do serviço quando tira a encerrada', () => {
     const board = processBoard({
       todo: [runningCard({ id: 'a' })],
       processes: [process],
@@ -122,7 +116,6 @@ describe('serviceProcessCommands', () => {
     const running = setup({ board });
 
     running.commands.removeProcess('a');
-    await settle();
 
     expect(running.sent).toEqual([]);
   });
@@ -182,12 +175,11 @@ describe('serviceProcessCommands', () => {
     expect(refuse).toHaveBeenCalledWith('Coluna cheia.');
   });
 
-  it('não pede nada depois de uma mudança que não provoca reação do motor', async () => {
+  it('não pede nada depois de uma mudança que não provoca reação do motor', () => {
     const board = processBoard({ todo: [plain] });
     const { sent, react } = setup({ board });
 
     react({ before: board, after: board });
-    await settle();
 
     expect(sent).toEqual([]);
   });
@@ -210,10 +202,9 @@ describe('serviceProcessCommands', () => {
     });
 
     react({ before, after });
-    await settle();
 
+    await vi.waitFor(() => expect(refuse).toHaveBeenCalledWith('Fora do ar.'));
     expect(sent[0]).toMatchObject({ kind: 'card-process', cardId: 'o' });
-    expect(refuse).toHaveBeenCalledWith('Fora do ar.');
   });
 
   it('avisa quando o serviço recusa gravar as pontas do card filho já criado', async () => {
@@ -256,11 +247,10 @@ describe('serviceProcessCommands', () => {
     });
 
     commands.removeProcess('a');
-    await settle();
 
+    await vi.waitFor(() => expect(refuse).toHaveBeenCalledWith('Fora do ar.'));
     expect(sent).toEqual([
       { kind: 'card-process', cardId: 'a', process: null },
     ]);
-    expect(refuse).toHaveBeenCalledWith('Fora do ar.');
   });
 });

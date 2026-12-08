@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import { step } from '@/shared/process/engine-test-kit';
 import {
@@ -29,7 +35,7 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
-import { settle } from './service-screen-test-kit';
+import { readingsDone } from './service-screen-test-kit';
 
 const RESOLVED_IN_CHILD =
   'A etapa é resolvida no card filho: os campos e os botões dela estão lá.';
@@ -56,14 +62,14 @@ async function renderWithChild(place: ChildPlace): Promise<void> {
     stepRef: 'Revisar',
     plan,
   });
-  await renderBoard(
-    processBoard({
+  await renderBoard({
+    board: processBoard({
       todo: [pair.owner],
       doing: place.doing?.(pair.child),
       done: place.done?.(pair.child),
       processes: [boardProcess(plan)],
     }),
-  );
+  });
 }
 
 /** Abre o card dono e devolve a etapa "Revisar" na seção "Processo" dele. */
@@ -77,8 +83,8 @@ async function openOwnerStep(place: ChildPlace): Promise<HTMLElement> {
 async function openChildStep(place: ChildPlace): Promise<HTMLElement> {
   await renderWithChild(place);
   openCard('Card c2');
-  await settle();
-  return within(detailsPanel()).getByRole('region', {
+  await readingsDone();
+  return within(detailsPanel()).findByRole('region', {
     name: 'Etapa do processo',
   });
 }
@@ -87,7 +93,12 @@ function lane(name: string): HTMLElement {
   return screen.getByRole('region', { name });
 }
 
-function click(container: HTMLElement, name: string): void {
+interface ClickParams {
+  readonly container: HTMLElement;
+  readonly name: string;
+}
+
+function click({ container, name }: ClickParams): void {
   fireEvent.click(within(container).getByRole('button', { name }));
 }
 
@@ -105,13 +116,17 @@ describe('ServiceKanbanBoard: criar o card filho da etapa', () => {
   afterEach(releaseClock);
 
   it('cria o card filho da etapa, anuncia e mostra o link para ele com a coluna', async () => {
-    await renderRunning(linearPlan);
+    await renderRunning({ plan: linearPlan });
 
-    click(activeStep('a'), 'Criar card filho para esta etapa');
-    await settle();
+    click({
+      container: activeStep('a'),
+      name: 'Criar card filho para esta etapa',
+    });
 
+    await waitFor(() =>
+      expect(announcement()).toBe('Card filho criado para a etapa a.'),
+    );
     const item = activeStep('a');
-    expect(announcement()).toBe('Card filho criado para a etapa a.');
     expect(within(item).getByText(/Card filho desta etapa:/)).toBeTruthy();
     expect(within(item).getByText('(A fazer)')).toBeTruthy();
     expect(
@@ -123,15 +138,16 @@ describe('ServiceKanbanBoard: criar o card filho da etapa', () => {
       within(trail()).getByText('Etapa a entregue a um card filho.'),
     ).toBeTruthy();
 
-    click(item, 'a');
-    await settle();
+    click({ container: item, name: 'a' });
 
-    const title = within(detailsPanel()).getByLabelText('Título');
-    expect((title as HTMLInputElement).value).toBe('a');
+    await waitFor(() => {
+      const title = within(detailsPanel()).getByLabelText('Título');
+      expect((title as HTMLInputElement).value).toBe('a');
+    });
   });
 
   it('ao criar o card filho, leva o foco ao título da seção, porque o botão sai da tela', async () => {
-    await renderRunning(linearPlan);
+    await renderRunning({ plan: linearPlan });
     await panelFocused();
     const create = within(activeStep('a')).getByRole('button', {
       name: 'Criar card filho para esta etapa',
@@ -139,19 +155,20 @@ describe('ServiceKanbanBoard: criar o card filho da etapa', () => {
     create.focus();
 
     fireEvent.click(create);
-    await settle();
 
-    expect(document.activeElement).toBe(
-      within(processSection()).getByRole('heading', { name: 'Processo' }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(processSection()).getByRole('heading', { name: 'Processo' }),
+      ),
     );
   });
 
   it('não oferece card filho para a etapa que só espera os outros caminhos', async () => {
-    await renderRunning(parallelPlan);
+    await renderRunning({ plan: parallelPlan });
 
-    click(activeStep('a'), 'Concluir etapa');
-    await settle();
+    click({ container: activeStep('a'), name: 'Concluir etapa' });
 
+    await waitFor(() => expect(activeStepNames()).toContain('join'));
     expect(
       within(activeStep('join')).queryByRole('button', {
         name: 'Criar card filho para esta etapa',
@@ -216,10 +233,11 @@ describe('ServiceKanbanBoard: etapa entregue a um card filho, no card filho', ()
     fireEvent.click(
       within(section).getByRole('button', { name: 'Concluir etapa' }),
     );
-    await settle();
 
-    expect(within(section).getByRole('alert').textContent).toBe(
-      'Preencha os campos obrigatórios: Parecer, De acordo.',
+    await waitFor(() =>
+      expect(within(section).getByRole('alert').textContent).toBe(
+        'Preencha os campos obrigatórios: Parecer, De acordo.',
+      ),
     );
     expect(within(lane('Em andamento')).getByText('Card c2')).toBeTruthy();
   });
@@ -230,22 +248,19 @@ describe('ServiceKanbanBoard: etapa entregue a um card filho, no card filho', ()
     fireEvent.change(within(section).getByLabelText(/Parecer/), {
       target: { value: 'Favorável' },
     });
-    await settle();
     fireEvent.click(
       within(section).getByRole('checkbox', { name: /De acordo/ }),
     );
-    await settle();
     fireEvent.click(
       within(section).getByRole('button', { name: 'Concluir etapa' }),
     );
-    await settle();
 
-    expect(within(lane('Concluído')).getByText('Card c2')).toBeTruthy();
     expect(
-      within(detailsPanel()).getByText(
+      await within(detailsPanel()).findByText(
         'Etapa Revisar resolvida. O processo do card dono seguiu.',
       ),
     ).toBeTruthy();
+    expect(within(lane('Concluído')).getByText('Card c2')).toBeTruthy();
     expect(announcement()).toContain('Revisar');
 
     fireEvent.click(
@@ -253,7 +268,6 @@ describe('ServiceKanbanBoard: etapa entregue a um card filho, no card filho', ()
         name: 'Fechar os detalhes',
       }),
     );
-    await settle();
     await openProcessOf('Card c1');
     expect(activeStepNames()).toEqual(['done']);
   });

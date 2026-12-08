@@ -1,0 +1,55 @@
+import { randomUUID } from 'node:crypto';
+
+import type { BoardAnswer } from './handler';
+import type { RefusalReason } from './refusal';
+
+/** O que o fake entrega ao navegador: status, cabeçalhos e corpo. */
+export interface Delivery {
+  readonly status: number;
+  readonly headers: Record<string, string>;
+  readonly body: string | Buffer;
+}
+
+/** O corpo de erro do contrato (`{"error":{"code","message","requestId"}}`). */
+export function errorBody({ code, message }: RefusalReason): string {
+  return JSON.stringify({ error: { code, message, requestId: randomUUID() } });
+}
+
+export interface Failure {
+  readonly status: number;
+  readonly code: string;
+}
+
+/** A falha simulada pelo e2e, no corpo de erro do contrato. */
+export function failure({ status, code }: Failure): Delivery {
+  return {
+    status,
+    headers: { 'content-type': 'application/json' },
+    body: errorBody({ code, message: 'Falha simulada pelo e2e.' }),
+  };
+}
+
+/** A resposta do handler como o BFF a repassa: JSON com `ETag` ou o arquivo do anexo. */
+export function deliveryOf(answer: BoardAnswer): Delivery {
+  if (answer.binary !== undefined) {
+    const name = encodeURIComponent(answer.binary.name);
+    return {
+      status: answer.status,
+      headers: {
+        'content-type': answer.binary.mediaType,
+        'content-disposition': `attachment; filename*=UTF-8''${name}`,
+        'x-content-type-options': 'nosniff',
+      },
+      body: answer.binary.content,
+    };
+  }
+  const headers: Record<string, string> = {};
+  if (answer.revision !== undefined) {
+    headers.etag = `"${answer.revision}"`;
+  }
+  if (answer.body === undefined) {
+    return { status: answer.status, headers, body: '' };
+  }
+  headers['content-type'] = 'application/json';
+  return { status: answer.status, headers, body: JSON.stringify(answer.body) };
+}

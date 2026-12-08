@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 
@@ -9,7 +9,6 @@ import { cardOnScreen } from './store/command-store-test-kit';
 import {
   renderServiceBoard,
   type ServiceBoardHook,
-  settle,
 } from './use-board-test-kit';
 
 const BOARD: BoardSeed = {
@@ -57,11 +56,19 @@ describe('useBoard e os tipos de card', () => {
         patch: { name: 'Pedido de compra' },
       });
     });
-    await settle();
+    await waitFor(() => {
+      const { board } = hook.result.current;
+      expect(cardTypesOf(board)[0]?.name).toBe('Pedido de compra');
+      expect(cardOnScreen({ board, cardId: 'a' })?.typeId).toBe(typeId);
+    });
     act(() => {
       hook.result.current.commands.removeCardType(typeId ?? '');
     });
-    await settle();
+    await waitFor(() =>
+      expect(onRefused).toHaveBeenCalledWith(
+        BOARD_ERROR_MESSAGES.card_type_in_use,
+      ),
+    );
 
     const { board } = hook.result.current;
     expect(cardTypesOf(board)).toEqual([
@@ -73,29 +80,30 @@ describe('useBoard e os tipos de card', () => {
         cardCount: 1,
       },
     ]);
-    expect(cardOnScreen(board, 'a')?.typeId).toBe(typeId);
-    expect(onRefused).toHaveBeenCalledWith(
-      BOARD_ERROR_MESSAGES.card_type_in_use,
-    );
+    expect(cardOnScreen({ board, cardId: 'a' })?.typeId).toBe(typeId);
   });
 
   it('não cria o tipo que o serviço recusa', async () => {
     const opened = await renderServiceBoard(BOARD);
     await createType({ opened, name: 'Pedido', color: 'info' });
-    opened.service.failNext('addCardType', {
-      kind: 'conflict',
-      status: 409,
-      code: 'conflict',
+    opened.service.failNext({
+      method: 'addCardType',
+      failure: {
+        kind: 'conflict',
+        status: 409,
+        code: 'conflict',
+      },
     });
 
     const refused = await createType({ opened, name: 'pedido', color: 'info' });
-    await settle();
 
+    await waitFor(() =>
+      expect(opened.onRefused).toHaveBeenCalledWith(
+        BOARD_ERROR_MESSAGES.conflict,
+      ),
+    );
     expect(refused).toBeUndefined();
     expect(cardTypesOf(opened.hook.result.current.board)).toHaveLength(1);
-    expect(opened.onRefused).toHaveBeenCalledWith(
-      BOARD_ERROR_MESSAGES.conflict,
-    );
   });
 
   it('exclui o tipo que nenhum card usa', async () => {
@@ -105,9 +113,10 @@ describe('useBoard e os tipos de card', () => {
     act(() => {
       opened.hook.result.current.commands.removeCardType(typeId ?? '');
     });
-    await settle();
 
-    expect(cardTypesOf(opened.hook.result.current.board)).toEqual([]);
+    await waitFor(() =>
+      expect(cardTypesOf(opened.hook.result.current.board)).toEqual([]),
+    );
   });
 
   it('troca só a cor do tipo, sem mexer no nome', async () => {
@@ -124,10 +133,17 @@ describe('useBoard e os tipos de card', () => {
         patch: { color: 'danger' },
       });
     });
-    await settle();
 
-    expect(cardTypesOf(opened.hook.result.current.board)).toEqual([
-      { id: typeId, name: 'Pedido', color: 'danger', fields: [], cardCount: 0 },
-    ]);
+    await waitFor(() =>
+      expect(cardTypesOf(opened.hook.result.current.board)).toEqual([
+        {
+          id: typeId,
+          name: 'Pedido',
+          color: 'danger',
+          fields: [],
+          cardCount: 0,
+        },
+      ]),
+    );
   });
 });

@@ -7,6 +7,7 @@ import {
   lastFields,
   renderEditor,
   STATE,
+  save,
   sent,
   VALUE,
 } from './card-type-fields-test-kit';
@@ -22,10 +23,10 @@ describe('CardTypeFieldsEditor', () => {
   it('cria o campo de texto com o nome tirado do rótulo, obrigatório e com valor inicial', async () => {
     renderEditor();
 
-    await change({ label: 'Rótulo', value: 'Nota fiscal' });
-    await change({ label: 'Valor inicial', value: 'NF-' });
+    change({ label: 'Rótulo', value: 'Nota fiscal' });
+    change({ label: 'Valor inicial', value: 'NF-' });
     fireEvent.click(form().getByLabelText('Obrigatório'));
-    await click('Adicionar campo');
+    await save('Adicionar campo');
 
     expect(sent).toEqual([
       {
@@ -54,14 +55,14 @@ describe('CardTypeFieldsEditor', () => {
   it('cria a lista de opções, sem as linhas vazias, com uma delas como valor inicial', async () => {
     renderEditor();
 
-    await change({ label: 'Rótulo', value: 'Prioridade' });
-    await change({ label: 'Formato', value: 'options' });
-    await change({
+    change({ label: 'Rótulo', value: 'Prioridade' });
+    change({ label: 'Formato', value: 'options' });
+    change({
       label: 'Opções, uma por linha',
       value: 'Alta\n\n Baixa \n',
     });
-    await change({ label: 'Valor inicial', value: 'Baixa' });
-    await click('Adicionar campo');
+    change({ label: 'Valor inicial', value: 'Baixa' });
+    await save('Adicionar campo');
 
     expect(lastFields()).toMatchObject([
       {
@@ -76,18 +77,18 @@ describe('CardTypeFieldsEditor', () => {
   it('dá a cada formato o tipo e o valor inicial dele: sim ou não, número e data', async () => {
     renderEditor();
 
-    await change({ label: 'Rótulo', value: 'Urgente' });
-    await change({ label: 'Formato', value: 'boolean' });
-    await change({ label: 'Valor inicial', value: 'true' });
-    await click('Adicionar campo');
-    await change({ label: 'Rótulo', value: 'Valor' });
-    await change({ label: 'Formato', value: 'number' });
-    await change({ label: 'Valor inicial', value: '12.5' });
-    await click('Adicionar campo');
-    await change({ label: 'Rótulo', value: 'Entrega' });
-    await change({ label: 'Formato', value: 'date' });
-    await change({ label: 'Valor inicial', value: '2026-12-01' });
-    await click('Adicionar campo');
+    change({ label: 'Rótulo', value: 'Urgente' });
+    change({ label: 'Formato', value: 'boolean' });
+    change({ label: 'Valor inicial', value: 'true' });
+    await save('Adicionar campo');
+    change({ label: 'Rótulo', value: 'Valor' });
+    change({ label: 'Formato', value: 'number' });
+    change({ label: 'Valor inicial', value: '12.5' });
+    await save('Adicionar campo');
+    change({ label: 'Rótulo', value: 'Entrega' });
+    change({ label: 'Formato', value: 'date' });
+    change({ label: 'Valor inicial', value: '2026-12-01' });
+    await save('Adicionar campo');
 
     expect(lastFields()).toMatchObject([
       { name: 'urgente', type: 'boolean', defaultValue: true },
@@ -104,8 +105,8 @@ describe('CardTypeFieldsEditor', () => {
   it('dá outro nome ao campo novo de rótulo repetido', async () => {
     renderEditor({ initial: [VALUE] });
 
-    await change({ label: 'Rótulo', value: 'Valor' });
-    await click('Adicionar campo');
+    change({ label: 'Rótulo', value: 'Valor' });
+    await save('Adicionar campo');
 
     expect(lastFields().map((field) => field.name)).toEqual([
       'valor',
@@ -116,8 +117,8 @@ describe('CardTypeFieldsEditor', () => {
   it('não grava sem rótulo nem a lista sem opções, e tira o aviso quando a pessoa corrige', async () => {
     renderEditor();
 
-    await change({ label: 'Formato', value: 'options' });
-    await click('Adicionar campo');
+    change({ label: 'Formato', value: 'options' });
+    click('Adicionar campo');
 
     expect(lastFields()).toEqual([]);
     expect(screen.getByText('Dê um rótulo ao campo.')).toBeTruthy();
@@ -125,8 +126,8 @@ describe('CardTypeFieldsEditor', () => {
       screen.getByText('Escreva ao menos uma opção, uma por linha.'),
     ).toBeTruthy();
 
-    await change({ label: 'Rótulo', value: 'Estado' });
-    await change({ label: 'Opções, uma por linha', value: 'Aberto' });
+    change({ label: 'Rótulo', value: 'Estado' });
+    change({ label: 'Opções, uma por linha', value: 'Aberto' });
 
     expect(screen.queryByText('Dê um rótulo ao campo.')).toBeNull();
     expect(
@@ -137,18 +138,18 @@ describe('CardTypeFieldsEditor', () => {
   it('edita o campo pelo nome dele, no mesmo lugar, e volta ao campo novo ao cancelar', async () => {
     renderEditor({ initial: [VALUE, STATE] });
 
-    await click('Editar o campo Estado');
+    click('Editar o campo Estado');
     const editing = form('Editar o campo Estado');
     expect(
       (editing.getByLabelText('Opções, uma por linha') as HTMLTextAreaElement)
         .value,
     ).toBe('Aberto\nFechado');
-    await change({
+    change({
       label: 'Rótulo',
       value: 'Situação',
       form: 'Editar o campo Estado',
     });
-    await click('Salvar campo');
+    await save('Salvar campo');
 
     expect(lastFields()).toMatchObject([
       { name: 'valor' },
@@ -156,8 +157,8 @@ describe('CardTypeFieldsEditor', () => {
     ]);
     expect(screen.getByRole('form', { name: 'Novo campo' })).toBeTruthy();
 
-    await click('Editar o campo Valor');
-    await click('Cancelar');
+    click('Editar o campo Valor');
+    click('Cancelar');
 
     expect(screen.getByRole('form', { name: 'Novo campo' })).toBeTruthy();
     expect(sent).toHaveLength(1);
@@ -181,13 +182,13 @@ describe('CardTypeFieldsEditor', () => {
       ).disabled,
     ).toBe(true);
 
-    await click('Descer o campo Valor');
+    await save('Descer o campo Valor');
     expect(lastFields().map((field) => field.name)).toEqual([
       'estado',
       'valor',
     ]);
 
-    await click('Subir o campo Valor');
+    await save('Subir o campo Valor');
     expect(lastFields().map((field) => field.name)).toEqual([
       'valor',
       'estado',
@@ -197,7 +198,7 @@ describe('CardTypeFieldsEditor', () => {
   it('remove o campo', async () => {
     renderEditor({ initial: [VALUE, STATE] });
 
-    await click('Remover o campo Valor');
+    await save('Remover o campo Valor');
 
     expect(lastFields().map((field) => field.name)).toEqual(['estado']);
     expect(screen.queryByText('Valor')).toBeNull();

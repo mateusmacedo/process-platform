@@ -21,6 +21,26 @@ export interface WorkspaceFrameProps {
   readonly canCreate: boolean;
 }
 
+interface NoBoardsProps {
+  /** Quem pode criar vê a ação de criar no aviso. */
+  readonly canCreate: boolean;
+  readonly onCreate: () => void;
+}
+
+/** O aviso do espaço sem nenhum quadro. */
+function NoBoards({ canCreate, onCreate }: Readonly<NoBoardsProps>) {
+  return (
+    <div className="text-center py-5">
+      <output className="d-block mb-3">Nenhum quadro neste espaço.</output>
+      {canCreate ? (
+        <CButton type="button" color="primary" onClick={onCreate}>
+          Criar quadro
+        </CButton>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * O que a tela de vários quadros tem em volta do quadro aberto: o aviso de carregando e o de erro da lista, a falha de
  * uma mudança na lista, o seletor com criar e excluir, o aviso de nenhum quadro e as janelas de criar e excluir. O
@@ -72,18 +92,7 @@ export function WorkspaceFrame({
         </CAlert>
       ) : null}
       {boards.length === 0 ? (
-        <div className="text-center py-5" role="status">
-          <p className="mb-3">Nenhum quadro neste espaço.</p>
-          {canCreate ? (
-            <CButton
-              type="button"
-              color="primary"
-              onClick={workspaceDialog.openNew}
-            >
-              Criar quadro
-            </CButton>
-          ) : null}
-        </div>
+        <NoBoards canCreate={canCreate} onCreate={workspaceDialog.openNew} />
       ) : (
         <BoardSwitcher
           boards={boards}

@@ -24,10 +24,10 @@ export function createCommandKit(params: CommandKitParams): ServiceCommandKit {
     board,
     sender,
     fire: (intent) => {
-      void sendIntent(sender, intent);
+      void sendIntent({ sender, intent });
     },
     create: async (intent) => {
-      const outcome = await sendIntent(sender, intent);
+      const outcome = await sendIntent({ sender, intent });
       return outcome.kind === 'done' ? outcome.createdId : undefined;
     },
   };

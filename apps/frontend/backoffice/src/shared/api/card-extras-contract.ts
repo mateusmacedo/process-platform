@@ -7,7 +7,8 @@ import {
 } from '@/shared/process/stored-values';
 
 import { listOf } from './access-contract';
-import { type LabelData, toLabel } from './board-contract';
+import type { LabelData } from './board-contract';
+import { type ItemsReading, toLabel } from './board-contract-readers';
 
 /** Comentário do cartão, sem edição; só quem escreveu o remove. */
 export interface CommentData {
@@ -146,10 +147,10 @@ export function toRevisedLabel(value: unknown): RevisedLabelData | null {
 }
 
 /** Lê a lista sem página (`items`); `null` quando algum item não é lido. */
-export function toItems<T>(
-  value: unknown,
-  read: (item: unknown) => T | null,
-): readonly T[] | null {
+export function toItems<T>({
+  value,
+  read,
+}: ItemsReading<T>): readonly T[] | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -157,11 +158,11 @@ export function toItems<T>(
 }
 
 export function toRelations(value: unknown): readonly RelationData[] | null {
-  return toItems(value, toRelation);
+  return toItems({ value, read: toRelation });
 }
 
 export function toAttachments(
   value: unknown,
 ): readonly AttachmentData[] | null {
-  return toItems(value, toAttachment);
+  return toItems({ value, read: toAttachment });
 }

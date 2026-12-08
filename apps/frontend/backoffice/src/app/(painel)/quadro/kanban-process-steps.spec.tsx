@@ -1,4 +1,4 @@
-import { fireEvent, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 
 import { begin, end, planOf, step } from '@/shared/process/engine-test-kit';
 import {
@@ -20,7 +20,6 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
-import { settle } from './service-screen-test-kit';
 
 function click(container: HTMLElement, name: string): void {
   fireEvent.click(within(container).getByRole('button', { name }));
@@ -48,7 +47,7 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
         dueIn: { amount: 30, unit: 'minutes' },
       },
     });
-    await renderRunning(planAround(review));
+    await renderRunning({ plan: planAround(review) });
     const item = activeStep('Revisar');
 
     expect(
@@ -73,7 +72,7 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
       to: 'done',
       data: { dueIn: { amount: 3, unit: 'days' } },
     });
-    await renderRunning(planAround(calm));
+    await renderRunning({ plan: planAround(calm) });
 
     expect(within(activeStep('Revisar')).getByText('Prazo')).toBeTruthy();
     expect(within(activeStep('Revisar')).queryByText('Atrasada')).toBeNull();
@@ -85,7 +84,7 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
       to: 'done',
       data: { instructions: 'Leia o contrato' },
     });
-    await renderRunning(planAround(guided));
+    await renderRunning({ plan: planAround(guided) });
     const item = activeStep('Revisar');
 
     expect(within(item).getByText('Leia o contrato')).toBeTruthy();
@@ -95,14 +94,14 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
   it('diz que não há etapa à espera quando a ficha da execução não está em etapa do roteiro', async () => {
     const run = begin(linearPlan);
     const lost = run.tokens.map((token) => ({ ...token, stepRef: 'fora' }));
-    await renderBoard(
-      processBoard({
+    await renderBoard({
+      board: processBoard({
         todo: [
           { id: 'c1', title: 'Card c1', process: { ...run, tokens: lost } },
         ],
         processes: [boardProcess(linearPlan)],
       }),
-    );
+    });
     const section = await openProcessOf('Card c1');
 
     expect(
@@ -112,13 +111,12 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
   });
 
   it('mostra como espera a etapa que chegou a uma junção antes dos outros caminhos', async () => {
-    await renderRunning(parallelPlan);
+    await renderRunning({ plan: parallelPlan });
     expect(activeStepNames()).toEqual(['a', 'b']);
 
     click(activeStep('a'), 'Concluir etapa');
-    await settle();
 
-    expect(activeStepNames()).toEqual(['b', 'join']);
+    await waitFor(() => expect(activeStepNames()).toEqual(['b', 'join']));
     const join = activeStep('join');
     expect(within(join).getByText('Sincronização paralela')).toBeTruthy();
     expect(
@@ -128,7 +126,7 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
   });
 
   it('mostra o subprocesso aberto e, dentro dele, a etapa com o caminho até ela', async () => {
-    await renderRunning(nestedPlan);
+    await renderRunning({ plan: nestedPlan });
 
     expect(activeStepNames()).toEqual(['sub', 'check']);
     expect(
@@ -143,7 +141,8 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
   });
 
   it('avisa quando o processo já tem uma versão mais nova que a do card', async () => {
-    const section = await renderRunning(linearPlan, {
+    const section = await renderRunning({
+      plan: linearPlan,
       catalog: [published({ id: 'process-1', name: 'Processo', versions: 3 })],
     });
 
@@ -155,7 +154,8 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
   });
 
   it('não avisa de versão quando o card já está na última', async () => {
-    const section = await renderRunning(linearPlan, {
+    const section = await renderRunning({
+      plan: linearPlan,
       catalog: [published({ id: 'process-1', name: 'Processo' })],
     });
 
@@ -168,7 +168,7 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
       step({ id: 'Única', to: 'end' }),
       end({ id: 'end' }),
     ]);
-    const section = await renderRunning(single);
+    const section = await renderRunning({ plan: single });
 
     expect(within(section).getByText('0 de 1 etapa feita')).toBeTruthy();
     expect(
@@ -179,7 +179,7 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
   });
 
   it('mantém a trilha recolhida enquanto o processo anda, com a contagem dos registros', async () => {
-    const section = await renderRunning(linearPlan);
+    const section = await renderRunning({ plan: linearPlan });
     const log = within(section).getByRole('group');
 
     expect(log.hasAttribute('open')).toBe(false);
@@ -188,10 +188,11 @@ describe('ServiceKanbanBoard: o que a etapa ativa mostra', () => {
     ).toBeTruthy();
 
     click(activeStep('a'), 'Concluir etapa');
-    await settle();
 
-    expect(
-      within(trail()).getByText('Trilha da execução (2 registros)'),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(trail()).getByText('Trilha da execução (2 registros)'),
+      ).toBeTruthy(),
+    );
   });
 });

@@ -24,7 +24,7 @@ describe('createServiceRelatedBoards', () => {
         { id: 'c-2', name: 'Feito', cards: [{ id: 'c', title: 'Paula' }] },
       ],
     });
-    service.pageSize = 1;
+    service.setPageSize(1);
     const related = createServiceRelatedBoards({
       api: service,
       workspaceId: 'w-1',
@@ -49,16 +49,22 @@ describe('createServiceRelatedBoards', () => {
 
   it('devolve a falha do quadro ou de uma página com o texto do code', async () => {
     const { service, related } = serviceRelated();
-    service.failNext('viewBoard', {
-      kind: 'not-found',
-      status: 404,
-      code: 'not_found',
+    service.failNext({
+      method: 'viewBoard',
+      failure: {
+        kind: 'not-found',
+        status: 404,
+        code: 'not_found',
+      },
     });
     const missing = await related.cards(BOARD_ID);
-    service.failNext('listCards', {
-      kind: 'server',
-      status: 502,
-      code: 'board_unavailable',
+    service.failNext({
+      method: 'listCards',
+      failure: {
+        kind: 'server',
+        status: 502,
+        code: 'board_unavailable',
+      },
     });
     const unavailable = await related.cards(BOARD_ID);
 

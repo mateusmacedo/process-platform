@@ -176,14 +176,14 @@ describe('serviceBoardCommands', () => {
     const { sent, commands } = setupServiceCommands({ shown, current: shown });
 
     commands.moveCardToLane({ cardId: 'c', laneId: 'done' });
-    await Promise.resolve();
-    await Promise.resolve();
 
+    await vi.waitFor(() =>
+      expect(sent[1]).toMatchObject({ kind: 'card-process', cardId: 'o' }),
+    );
     expect(sent[0]).toEqual({
       kind: 'move-card',
       cardId: 'c',
       columnId: 'done',
     });
-    expect(sent[1]).toMatchObject({ kind: 'card-process', cardId: 'o' });
   });
 });

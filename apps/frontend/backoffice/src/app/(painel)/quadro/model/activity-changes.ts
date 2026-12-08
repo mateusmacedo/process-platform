@@ -4,7 +4,8 @@ import {
   relationChanges,
 } from './activity-links';
 import { processChanges } from './activity-process';
-import type { Board, BoardCard, BoardLabel, CardActivity } from './board';
+import type { Board, BoardCard, BoardLabel } from './board';
+import type { CardActivity } from './card-activity';
 import { cardTypeName, cardTypesOf } from './card-types';
 import { personName } from './people';
 

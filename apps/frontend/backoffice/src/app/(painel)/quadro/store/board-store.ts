@@ -1,10 +1,5 @@
-import type {
-  ArchiveEntry,
-  Board,
-  BoardPerson,
-  CardComment,
-  CardRelation,
-} from '../model/board';
+import type { ArchiveEntry, Board, BoardPerson } from '../model/board';
+import type { CardComment, CardRelation } from '../model/card-extras';
 import type { BoardIntent, IntentOutcome } from './board-intents';
 
 /**

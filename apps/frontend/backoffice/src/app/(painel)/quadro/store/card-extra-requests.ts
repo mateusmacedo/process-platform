@@ -105,11 +105,13 @@ function sendAttachment(params: IntentRequest<AttachmentIntent>): Outcome {
   }
   const file = filePayloadOf(intent.url);
   if (file === null) {
-    return Promise.resolve(localRefusal(BAD_REQUEST, 'invalid_input'));
+    return Promise.resolve(
+      localRefusal({ status: BAD_REQUEST, code: 'invalid_input' }),
+    );
   }
   if (decodedSize(file.content) > ATTACHMENT_MAX_BYTES) {
     return Promise.resolve(
-      localRefusal(PAYLOAD_TOO_LARGE, 'attachment_too_large'),
+      localRefusal({ status: PAYLOAD_TOO_LARGE, code: 'attachment_too_large' }),
     );
   }
   return acceptUnchanged({

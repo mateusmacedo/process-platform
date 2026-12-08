@@ -19,9 +19,9 @@ export function BoardWorkspace({ people }: Readonly<BoardWorkspaceProps>) {
   const api = usePanelApi();
   if (!api) {
     return (
-      <p className="text-body-secondary py-5 text-center" role="status">
+      <output className="d-block text-body-secondary py-5 mb-3 text-center">
         {PANEL_API_OFF_MESSAGE}
-      </p>
+      </output>
     );
   }
   return <ServiceBoardWorkspace api={api} people={people} />;

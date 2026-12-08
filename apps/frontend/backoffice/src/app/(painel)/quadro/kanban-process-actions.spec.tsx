@@ -1,4 +1,4 @@
-import { fireEvent, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 
 import {
   approval,
@@ -18,7 +18,6 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
-import { settle } from './service-screen-test-kit';
 
 function click(container: HTMLElement, name: string): void {
   fireEvent.click(within(container).getByRole('button', { name }));
@@ -48,13 +47,12 @@ describe('ServiceKanbanBoard: ações de cada tipo de etapa', () => {
       kind: 'decision',
       branches: { Rápido: 'done', Completo: 'other' },
     });
-    await renderRunning(planAround(route));
+    await renderRunning({ plan: planAround(route) });
 
     click(activeStep('Rota'), 'Seguir por Completo');
-    await settle();
 
+    await waitFor(() => expect(announcement()).toBe('Etapa Rota: Completo.'));
     expect(activeStepNames()).toEqual(['other']);
-    expect(announcement()).toBe('Etapa Rota: Completo.');
     expect(
       within(trail()).getByText('Etapa Rota, caminho escolhido: Completo.'),
     ).toBeTruthy();
@@ -73,7 +71,7 @@ describe('ServiceKanbanBoard: ações de cada tipo de etapa', () => {
         { ...route.exits[1], description: 'todo o resto' },
       ],
     };
-    await renderRunning(planAround(explained));
+    await renderRunning({ plan: planAround(explained) });
     const item = activeStep('Rota');
 
     expect(within(item).getByText('Rápido: valor até mil')).toBeTruthy();
@@ -86,29 +84,27 @@ describe('ServiceKanbanBoard: ações de cada tipo de etapa', () => {
       kind: 'inclusive-split',
       branches: { Fiscal: 'done', Jurídico: 'other' },
     });
-    await renderRunning(planAround(route));
+    await renderRunning({ plan: planAround(route) });
     const item = activeStep('Rota');
 
     click(item, 'Seguir pelos caminhos marcados');
-    await settle();
-    expect(refusal(item)).toBe('Escolha ao menos um caminho.');
+    await waitFor(() =>
+      expect(refusal(item)).toBe('Escolha ao menos um caminho.'),
+    );
 
     const paths = within(item).getByRole('group', {
       name: 'Caminhos a seguir',
     });
     fireEvent.click(within(paths).getByRole('checkbox', { name: 'Fiscal' }));
-    await settle();
     fireEvent.click(within(paths).getByRole('checkbox', { name: 'Jurídico' }));
-    await settle();
     fireEvent.click(within(paths).getByRole('checkbox', { name: 'Fiscal' }));
-    await settle();
     fireEvent.click(within(paths).getByRole('checkbox', { name: 'Fiscal' }));
-    await settle();
     click(item, 'Seguir pelos caminhos marcados');
-    await settle();
 
+    await waitFor(() =>
+      expect(announcement()).toBe('Etapa Rota: Fiscal, Jurídico.'),
+    );
     expect(activeStepNames()).toEqual(['done', 'other']);
-    expect(announcement()).toBe('Etapa Rota: Fiscal, Jurídico.');
   });
 
   it('na decisão inclusiva, mantém o foco no caminho marcado, para quem usa o teclado', async () => {
@@ -117,7 +113,7 @@ describe('ServiceKanbanBoard: ações de cada tipo de etapa', () => {
       kind: 'inclusive-split',
       branches: { Fiscal: 'done', Jurídico: 'other' },
     });
-    await renderRunning(planAround(route));
+    await renderRunning({ plan: planAround(route) });
     const fiscal = within(activeStep('Rota')).getByRole<HTMLInputElement>(
       'checkbox',
       { name: 'Fiscal' },
@@ -136,20 +132,19 @@ describe('ServiceKanbanBoard: ações de cada tipo de etapa', () => {
       approved: 'done',
       rejected: 'other',
     });
-    await renderRunning(planAround(check));
+    await renderRunning({ plan: planAround(check) });
     const item = activeStep('Aprovar pedido');
     expect(within(item).getByText('Obrigatória para rejeitar.')).toBeTruthy();
 
     click(item, 'Rejeitar');
-    await settle();
-    expect(refusal(item)).toBe('Informe o motivo da rejeição.');
+    await waitFor(() =>
+      expect(refusal(item)).toBe('Informe o motivo da rejeição.'),
+    );
 
     type(item, 'Observação', 'Falta documento');
-    await settle();
     click(item, 'Rejeitar');
-    await settle();
 
-    expect(activeStepNames()).toEqual(['other']);
+    await waitFor(() => expect(activeStepNames()).toEqual(['other']));
     expect(
       within(trail()).getByText('Aprovação Aprovar pedido: Rejeitado.'),
     ).toBeTruthy();
@@ -161,13 +156,14 @@ describe('ServiceKanbanBoard: ações de cada tipo de etapa', () => {
       approved: 'done',
       rejected: 'other',
     });
-    await renderRunning(planAround(check));
+    await renderRunning({ plan: planAround(check) });
 
     click(activeStep('Aprovar pedido'), 'Aprovar');
-    await settle();
 
+    await waitFor(() =>
+      expect(announcement()).toBe('Etapa Aprovar pedido: Aprovado.'),
+    );
     expect(activeStepNames()).toEqual(['done']);
-    expect(announcement()).toBe('Etapa Aprovar pedido: Aprovado.');
   });
 
   it('na espera por evento com prazo, oferece o evento recebido e o prazo expirado', async () => {
@@ -177,26 +173,24 @@ describe('ServiceKanbanBoard: ações de cada tipo de etapa', () => {
       expired: 'other',
       deadline: { amount: 1, unit: 'hours' },
     });
-    await renderRunning(planAround(wait));
+    await renderRunning({ plan: planAround(wait) });
 
     click(activeStep('Aguardar resposta'), 'Prazo expirado');
-    await settle();
 
-    expect(activeStepNames()).toEqual(['other']);
+    await waitFor(() => expect(activeStepNames()).toEqual(['other']));
   });
 
   it('na espera por evento sem prazo, só oferece o evento recebido', async () => {
     const wait = waitEvent({ id: 'Aguardar resposta', received: 'done' });
-    await renderRunning(planAround(wait));
+    await renderRunning({ plan: planAround(wait) });
     const item = activeStep('Aguardar resposta');
 
     expect(
       within(item).queryByRole('button', { name: 'Prazo expirado' }),
     ).toBeNull();
     click(item, 'Evento recebido');
-    await settle();
 
-    expect(activeStepNames()).toEqual(['done']);
+    await waitFor(() => expect(activeStepNames()).toEqual(['done']));
   });
 });
 
@@ -210,16 +204,17 @@ describe('ServiceKanbanBoard: exceção na etapa', () => {
       to: 'done',
       data: { events: [exception({ id: 'Falha', to: 'other' })] },
     });
-    await renderRunning(planAround(risky));
+    await renderRunning({ plan: planAround(risky) });
 
     click(
       activeStep('Cobrar'),
       'Registrar exceção: Falha (interrompe a etapa)',
     );
-    await settle();
 
+    await waitFor(() =>
+      expect(announcement()).toBe('Exceção Falha registrada na etapa Cobrar.'),
+    );
     expect(activeStepNames()).toEqual(['other']);
-    expect(announcement()).toBe('Exceção Falha registrada na etapa Cobrar.');
     expect(
       within(trail()).getByText('Exceção na etapa Cobrar: Falha.'),
     ).toBeTruthy();
@@ -241,16 +236,14 @@ describe('ServiceKanbanBoard: exceção na etapa', () => {
         ],
       },
     });
-    await renderRunning(planAround(slow));
+    await renderRunning({ plan: planAround(slow) });
     const item = activeStep('Cobrar');
     expect(within(item).getByText(/O tempo se esgota em/)).toBeTruthy();
     type(item, 'Observação', 'Cliente pediu prazo');
-    await settle();
 
     click(item, 'Registrar exceção: Demora (a etapa continua)');
-    await settle();
 
-    expect(activeStepNames()).toEqual(['Cobrar', 'other']);
+    await waitFor(() => expect(activeStepNames()).toEqual(['Cobrar', 'other']));
     const note = within(activeStep('Cobrar')).getByLabelText('Observação');
     expect((note as HTMLTextAreaElement).value).toBe('');
     expect(

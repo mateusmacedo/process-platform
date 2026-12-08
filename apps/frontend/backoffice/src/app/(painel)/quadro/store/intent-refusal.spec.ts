@@ -5,6 +5,7 @@ import {
 } from '@/shared/api/api-result';
 import type { BoardDetails } from '@/shared/api/board-contract';
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
+import type { ProblemField } from '@/shared/api/problem';
 
 import type { Board } from '../model/board';
 import type { BoardIntent } from './board-intents';
@@ -63,11 +64,13 @@ const MOVE: BoardIntent = {
   columnId: 'doing',
 };
 
-function errorOf(
-  status: number,
-  code?: string,
-  fields?: readonly { name: string; message: string }[],
-): ApiError {
+interface ErrorOfParams {
+  readonly status: number;
+  readonly code?: string;
+  readonly fields?: readonly ProblemField[];
+}
+
+function errorOf({ status, code, fields }: ErrorOfParams): ApiError {
   const result = failed({
     kind: 'unexpected',
     status,
@@ -86,7 +89,7 @@ function setup(overrides: Partial<RefusalParams> = {}) {
   };
   const params: RefusalParams = {
     intent: MOVE,
-    error: errorOf(409, 'column_wip_limit'),
+    error: errorOf({ status: 409, code: 'column_wip_limit' }),
     board: BOARD,
     reads,
     ...overrides,
@@ -191,7 +194,7 @@ describe('refusalOf: 412', () => {
   it('relê o card da intenção', async () => {
     const { reads, params } = setup({
       intent: { kind: 'edit-card', cardId: 'k-a', title: 'Novo' },
-      error: errorOf(412, 'precondition_failed'),
+      error: errorOf({ status: 412, code: 'precondition_failed' }),
     });
 
     const refusal = await refusalOf(params);
@@ -204,7 +207,7 @@ describe('refusalOf: 412', () => {
   it('relê as colunas e os catálogos quando a intenção é do quadro', async () => {
     const { reads, params } = setup({
       intent: { kind: 'edit-label', labelId: 'l-1', name: 'Novo' },
-      error: errorOf(412, 'precondition_failed'),
+      error: errorOf({ status: 412, code: 'precondition_failed' }),
     });
 
     await refusalOf(params);
@@ -216,7 +219,7 @@ describe('refusalOf: 412', () => {
   it('não relê nada nas outras recusas', async () => {
     const { reads, params } = setup({
       intent: { kind: 'edit-card', cardId: 'k-a', title: 'Novo' },
-      error: errorOf(404, 'not_found'),
+      error: errorOf({ status: 404, code: 'not_found' }),
     });
 
     await refusalOf(params);
@@ -231,7 +234,7 @@ describe('refusalOf: texto e campos', () => {
     const fields = [{ name: 'valor', message: 'campo obrigatório' }];
     const { params } = setup({
       intent: { kind: 'set-card-type', cardId: 'k-a', typeId: 't-order' },
-      error: errorOf(422, 'invalid_card_fields', fields),
+      error: errorOf({ status: 422, code: 'invalid_card_fields', fields }),
     });
 
     const refusal = await refusalOf(params);
@@ -246,7 +249,7 @@ describe('refusalOf: texto e campos', () => {
   it('deixa os campos de fora quando o serviço manda a lista vazia', async () => {
     const { params } = setup({
       intent: { kind: 'add-column', name: 'X' },
-      error: errorOf(400, 'invalid_input', []),
+      error: errorOf({ status: 400, code: 'invalid_input', fields: [] }),
     });
 
     const refusal = await refusalOf(params);
@@ -257,7 +260,7 @@ describe('refusalOf: texto e campos', () => {
   it('sem um code conhecido, usa a mensagem padrão do tipo de falha', async () => {
     const { params } = setup({
       intent: { kind: 'add-column', name: 'X' },
-      error: errorOf(418),
+      error: errorOf({ status: 418 }),
     });
 
     const refusal = await refusalOf(params);
@@ -268,7 +271,7 @@ describe('refusalOf: texto e campos', () => {
   it('no 401, diz que a sessão expirou', async () => {
     const { params } = setup({
       intent: { kind: 'add-column', name: 'X' },
-      error: errorOf(401),
+      error: errorOf({ status: 401 }),
     });
 
     const refusal = await refusalOf(params);

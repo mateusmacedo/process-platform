@@ -1,4 +1,4 @@
-import { fireEvent, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 
 import { step } from '@/shared/process/engine-test-kit';
 import { planAround, reviewFields } from '@/shared/process/engine-test-plans';
@@ -12,7 +12,6 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
-import { settle } from './service-screen-test-kit';
 
 function click(container: HTMLElement, name: string): void {
   fireEvent.click(within(container).getByRole('button', { name }));
@@ -42,14 +41,15 @@ describe('ServiceKanbanBoard: campos da etapa', () => {
       to: 'done',
       data: { fields: reviewFields },
     });
-    await renderRunning(planAround(review));
+    await renderRunning({ plan: planAround(review) });
     const item = activeStep('Revisar');
 
     click(item, 'Concluir etapa');
-    await settle();
 
-    expect(refusal(item)).toBe(
-      'Preencha os campos obrigatórios: Parecer, De acordo.',
+    await waitFor(() =>
+      expect(refusal(item)).toBe(
+        'Preencha os campos obrigatórios: Parecer, De acordo.',
+      ),
     );
     expect(activeStepNames()).toEqual(['Revisar']);
   });
@@ -60,21 +60,17 @@ describe('ServiceKanbanBoard: campos da etapa', () => {
       to: 'done',
       data: { fields: reviewFields },
     });
-    await renderRunning(planAround(review));
+    await renderRunning({ plan: planAround(review) });
     const item = activeStep('Revisar');
     click(item, 'Concluir etapa');
-    await settle();
+    await waitFor(() => expect(refusal(item)).toBeTruthy());
 
     type(item, 'Parecer', 'Favorável');
-    await settle();
     type(item, 'Valor', '120');
-    await settle();
     fireEvent.click(within(item).getByRole('checkbox', { name: 'De acordo' }));
-    await settle();
     click(item, 'Concluir etapa');
-    await settle();
 
-    expect(activeStepNames()).toEqual(['done']);
+    await waitFor(() => expect(activeStepNames()).toEqual(['done']));
     expect(within(trail()).getByText('Favorável')).toBeTruthy();
     expect(within(trail()).getByText('120')).toBeTruthy();
     expect(within(trail()).getByText('Sim')).toBeTruthy();
@@ -94,7 +90,7 @@ describe('ServiceKanbanBoard: campos da etapa', () => {
       { id: 'seen', label: 'Visto', type: 'checkbox', required: false },
     ];
     const visit = step({ id: 'Visitar', to: 'done', data: { fields } });
-    await renderRunning(planAround(visit));
+    await renderRunning({ plan: planAround(visit) });
     const item = activeStep('Visitar');
     const date = within(item).getByLabelText('Data da visita');
     const level = within(item).getByRole('combobox', { name: 'Nível' });
@@ -110,19 +106,14 @@ describe('ServiceKanbanBoard: campos da etapa', () => {
     expect(within(item).getAllByText('Obrigatório.')).toHaveLength(2);
 
     type(item, 'Relato', 'Tudo certo');
-    await settle();
     type(item, 'Data da visita', '2026-11-30');
-    await settle();
     fireEvent.change(level, { target: { value: 'Alto' } });
-    await settle();
     const seen = within(item).getByRole('checkbox', { name: 'Visto' });
     fireEvent.click(seen);
-    await settle();
     fireEvent.click(seen);
-    await settle();
     click(item, 'Concluir etapa');
-    await settle();
 
+    await waitFor(() => expect(activeStepNames()).toEqual(['done']));
     expect(within(trail()).getByText('Tudo certo')).toBeTruthy();
     expect(within(trail()).getByText('30/11/2026')).toBeTruthy();
     expect(within(trail()).getByText('Alto')).toBeTruthy();
@@ -135,7 +126,7 @@ describe('ServiceKanbanBoard: campos da etapa', () => {
       to: 'done',
       data: { fields: reviewFields },
     });
-    await renderRunning(planAround(review));
+    await renderRunning({ plan: planAround(review) });
 
     const agreed = within(activeStep('Revisar')).getByRole('checkbox', {
       name: 'De acordo',
@@ -151,7 +142,7 @@ describe('ServiceKanbanBoard: campos da etapa', () => {
       to: 'done',
       data: { fields: reviewFields },
     });
-    await renderRunning(planAround(review));
+    await renderRunning({ plan: planAround(review) });
     const agreed = within(activeStep('Revisar')).getByRole<HTMLInputElement>(
       'checkbox',
       { name: 'De acordo' },

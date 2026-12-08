@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import type { ProcessDefinition } from '@/shared/process/catalog';
 import { linearPlan } from '@/shared/process/engine-test-plans';
@@ -20,7 +20,7 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
-import { settle } from './service-screen-test-kit';
+import { readingsDone } from './service-screen-test-kit';
 
 function heading(): HTMLElement {
   return within(processSection()).getByRole('heading', { name: 'Processo' });
@@ -34,29 +34,30 @@ function button(name: string): HTMLElement {
 async function renderPlainBoard(
   catalog: readonly ProcessDefinition[] = [],
 ): Promise<void> {
-  await renderBoard(
-    processBoard({ todo: [{ id: 't1', title: 'Tarefa', number: 1 }] }),
-    { catalog },
-  );
+  await renderBoard({
+    board: processBoard({ todo: [{ id: 't1', title: 'Tarefa', number: 1 }] }),
+    catalog,
+  });
 }
 
 /** Abre a escolha do processo no card aberto e espera a leitura do catálogo. */
 async function openPicker(label = 'Escolher processo'): Promise<void> {
   fireEvent.click(button(label));
-  await settle();
+  await readingsDone();
 }
 
 /** Inicia o processo escolhido e espera a seção ler o catálogo, que ela consulta atrás de versão mais nova. */
 async function startChosen(): Promise<void> {
   fireEvent.click(button('Iniciar processo'));
-  await settle();
+  await waitFor(() => expect(announcement()).toMatch(/ iniciado no card /));
+  await readingsDone();
 }
 
-/** Conclui a etapa ativa e espera o serviço responder. */
+/** Conclui a etapa ativa e espera ela sair das etapas em andamento. */
 async function completeStep(name: string): Promise<void> {
   const step = activeStep(name);
   fireEvent.click(within(step).getByRole('button', { name: 'Concluir etapa' }));
-  await settle();
+  await waitFor(() => expect(activeStepNames()).not.toContain(name));
 }
 
 describe('ServiceKanbanBoard: iniciar o processo de um card', () => {
@@ -78,10 +79,11 @@ describe('ServiceKanbanBoard: iniciar o processo de um card', () => {
     expect(within(section).getByRole('status').textContent).toBe(
       'Carregando os processos…',
     );
-    await settle();
 
+    const select = await within(section).findByRole('combobox', {
+      name: 'Processo',
+    });
     expect(open.getAttribute('aria-expanded')).toBe('true');
-    const select = within(section).getByRole('combobox', { name: 'Processo' });
     expect(within(select).getByRole('option').textContent).toBe(
       'Atendimento (versão 1)',
     );
@@ -112,7 +114,6 @@ describe('ServiceKanbanBoard: iniciar o processo de um card', () => {
       within(section).getByRole('combobox', { name: 'Processo' }),
       { target: { value: 'p2' } },
     );
-    await act(() => Promise.resolve());
     button('Iniciar processo').focus();
 
     await startChosen();
@@ -167,7 +168,7 @@ describe('ServiceKanbanBoard: andar com o processo de um card', () => {
   afterEach(releaseClock);
 
   it('mostra o processo, a versão, o andamento em barra e em texto e a etapa ativa', async () => {
-    const section = await renderRunning(linearPlan);
+    const section = await renderRunning({ plan: linearPlan });
 
     expect(within(section).getByText('versão 1')).toBeTruthy();
     expect(within(section).getByText('Em andamento')).toBeTruthy();
@@ -181,22 +182,20 @@ describe('ServiceKanbanBoard: andar com o processo de um card', () => {
   });
 
   it('conclui a etapa com observação: avança, anuncia, registra quem agiu e leva o foco ao título', async () => {
-    const section = await renderRunning(linearPlan);
+    const section = await renderRunning({ plan: linearPlan });
     const step = activeStep('a');
     fireEvent.change(within(step).getByLabelText('Observação'), {
       target: { value: 'Conferido com o cliente' },
     });
-    await act(() => Promise.resolve());
     const complete = within(step).getByRole('button', {
       name: 'Concluir etapa',
     });
     complete.focus();
 
     fireEvent.click(complete);
-    await act(() => Promise.resolve());
 
+    await waitFor(() => expect(announcement()).toBe('Etapa a concluída.'));
     expect(activeStepNames()).toEqual(['b']);
-    expect(announcement()).toBe('Etapa a concluída.');
     expect(document.activeElement).toBe(heading());
     expect(within(section).getByText('1 de 2 etapas feitas')).toBeTruthy();
     const trail = within(section).getByRole('group');
@@ -208,10 +207,13 @@ describe('ServiceKanbanBoard: andar com o processo de um card', () => {
   });
 
   it('ao resolver a última etapa, mostra o desfecho e a trilha aberta e anuncia o fim do processo', async () => {
-    const section = await renderRunning(linearPlan);
+    const section = await renderRunning({ plan: linearPlan });
     await completeStep('a');
     await completeStep('b');
 
+    await waitFor(() =>
+      expect(announcement()).toBe('Processo Processo concluído: Concluído.'),
+    );
     expect(within(section).getByText('Concluído')).toBeTruthy();
     expect(within(section).getByText('Desfecho: Concluído')).toBeTruthy();
     expect(within(section).getByText(/Encerrado em/)).toBeTruthy();
@@ -219,24 +221,22 @@ describe('ServiceKanbanBoard: andar com o processo de um card', () => {
     expect(
       within(section).getByText(/Fim do processo: Concluído\./),
     ).toBeTruthy();
-    expect(announcement()).toBe('Processo Processo concluído: Concluído.');
     expect(
       within(cardItem('Card c1')).getByText('Processo Processo: concluído'),
     ).toBeTruthy();
   });
 
   it('tira do card o processo encerrado e deixa escolher outro', async () => {
-    const section = await renderRunning(linearPlan);
+    const section = await renderRunning({ plan: linearPlan });
     await completeStep('a');
     await completeStep('b');
     const remove = button('Remover processo');
     remove.focus();
 
     fireEvent.click(remove);
-    await settle();
 
     expect(
-      within(section).getByText('Este card não segue nenhum processo.'),
+      await within(section).findByText('Este card não segue nenhum processo.'),
     ).toBeTruthy();
     expect(button('Escolher processo')).toBeTruthy();
     expect(announcement()).toBe('Processo Processo removido do card.');
@@ -245,7 +245,8 @@ describe('ServiceKanbanBoard: andar com o processo de um card', () => {
   });
 
   it('com o processo encerrado, inicia outro no lugar dele', async () => {
-    const section = await renderRunning(linearPlan, {
+    const section = await renderRunning({
+      plan: linearPlan,
       catalog: [published({ id: 'p9', name: 'Revisão' })],
     });
     await completeStep('a');

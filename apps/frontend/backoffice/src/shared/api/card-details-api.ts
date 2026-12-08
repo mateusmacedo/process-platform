@@ -1,5 +1,6 @@
 import type { ApiResult } from './api-result';
-import { type CardData, type CardFieldChanges, toCard } from './board-contract';
+import type { CardData, CardFieldChanges } from './board-contract';
+import { toCard } from './board-contract-readers';
 import {
   type Command,
   call,

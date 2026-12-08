@@ -3,7 +3,10 @@ import { useId, useState } from 'react';
 
 import { CheckField } from '@/shared/ui/check-field';
 
-import type { CardFieldDefinition, CardFieldValue } from '../model/board';
+import type {
+  CardFieldDefinition,
+  CardFieldValue,
+} from '../model/card-field-types';
 
 export interface CardFieldInputProps {
   readonly field: CardFieldDefinition;

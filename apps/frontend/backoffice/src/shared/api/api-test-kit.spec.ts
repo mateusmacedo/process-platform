@@ -1,9 +1,4 @@
-import {
-  apiResponse,
-  blobText,
-  clientAnswering,
-  sentRequest,
-} from './api-test-kit';
+import { apiResponse, clientAnswering, sentRequest } from './api-test-kit';
 
 const ADDRESS = 'http://painel.test/panel-api/boards';
 
@@ -36,13 +31,5 @@ describe('clientAnswering', () => {
       method: 'POST',
       body: { name: 'A' },
     });
-  });
-});
-
-describe('blobText', () => {
-  it('lê o texto do arquivo, com acento', async () => {
-    const blob = new Blob(['relatório']);
-
-    expect(await blobText(blob)).toBe('relatório');
   });
 });

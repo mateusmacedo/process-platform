@@ -1,4 +1,4 @@
-import { fireEvent, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
 import {
   cardItem,
@@ -8,7 +8,7 @@ import {
 } from './board-screen-test-kit';
 import type { Board } from './model/board';
 import { createBoard } from './model/board-state';
-import { settle } from './service-screen-test-kit';
+import { readingsDone } from './service-screen-test-kit';
 import type { BoardSeed } from './store/board-service-test-kit';
 
 const PEOPLE: BoardSeed = {
@@ -48,9 +48,10 @@ function purchasesBoard(): Board {
   });
 }
 
-async function openAndSettle(title: string): Promise<void> {
+async function openDetailsOf(title: string): Promise<void> {
   openCard(title);
-  await settle();
+  await screen.findByRole('dialog', { name: 'Detalhes do card' });
+  await readingsDone();
 }
 
 describe('ServiceKanbanBoard: relações com outros quadros', () => {
@@ -60,7 +61,7 @@ describe('ServiceKanbanBoard: relações com outros quadros', () => {
   });
 
   it('mostra no card quantas relações ele tem e, aberto, a lista com o link', async () => {
-    await renderBoard(purchasesBoard(), { otherBoards: [PEOPLE] });
+    await renderBoard({ board: purchasesBoard(), otherBoards: [PEOPLE] });
 
     expect(
       within(cardItem('Notebooks')).getByText('1 relação com outro quadro', {
@@ -68,21 +69,22 @@ describe('ServiceKanbanBoard: relações com outros quadros', () => {
       }),
     ).toBeTruthy();
 
-    await openAndSettle('Notebooks');
-    const link = within(detailsPanel()).getByRole('link', { name: /PES-3/ });
+    await openDetailsOf('Notebooks');
+    const link = await within(detailsPanel()).findByRole('link', {
+      name: /PES-3/,
+    });
     expect(link.getAttribute('href')).toBe('/quadro?quadro=board-2&card=PES-3');
   });
 
   it('lê os cards do outro quadro no serviço para escolher a relação', async () => {
-    await renderBoard(purchasesBoard(), { otherBoards: [PEOPLE] });
+    await renderBoard({ board: purchasesBoard(), otherBoards: [PEOPLE] });
 
-    await openAndSettle('Cadeiras');
+    await openDetailsOf('Cadeiras');
     fireEvent.change(within(detailsPanel()).getByLabelText('Outro quadro'), {
       target: { value: 'board-2' },
     });
-    await settle();
 
-    const cardSelect = within(detailsPanel()).getByLabelText('Card');
+    const cardSelect = await within(detailsPanel()).findByLabelText('Card');
     expect(
       within(cardSelect).getByRole('option', { name: /Admissão do Rafael/ }),
     ).toBeTruthy();

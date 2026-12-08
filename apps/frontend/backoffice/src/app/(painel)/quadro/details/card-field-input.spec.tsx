@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import type { CardFieldDefinition } from '../model/board';
+import type { CardFieldDefinition } from '../model/card-field-types';
 import { CardFieldInput } from './card-field-input';
 
 function field(params: Partial<CardFieldDefinition>): CardFieldDefinition {

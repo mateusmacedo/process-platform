@@ -64,8 +64,12 @@ describe('createBoardReads: readBoard', () => {
     const failure = await reads.readBoard();
 
     expect(failure).toBeNull();
-    expect(idsIn(board(), 'todo')).toEqual(['k-a', 'k-b', 'k-c']);
-    expect(laneOf(board(), 'doing')?.page).toEqual({
+    expect(idsIn({ board: board(), laneId: 'todo' })).toEqual([
+      'k-a',
+      'k-b',
+      'k-c',
+    ]);
+    expect(laneOf({ board: board(), laneId: 'doing' })?.page).toEqual({
       kind: 'ready',
       hasMore: false,
     });
@@ -77,7 +81,7 @@ describe('createBoardReads: readBoard', () => {
 
   it('devolve a falha da leitura do quadro e deixa a tela sem quadro', async () => {
     const { service, reads, board } = setup();
-    service.failNext('viewBoard', { kind: 'network' });
+    service.failNext({ method: 'viewBoard', failure: { kind: 'network' } });
 
     const failure = await reads.readBoard();
 
@@ -108,15 +112,17 @@ describe('createBoardReads: readBoard', () => {
 
   it('mostra na coluna a falha da leitura dela e lê as outras', async () => {
     const { service, reads, board } = setup();
-    service.failNext('listCards', { kind: 'network' });
+    service.failNext({ method: 'listCards', failure: { kind: 'network' } });
 
     await reads.readBoard();
 
-    expect(laneOf(board(), 'todo')?.page).toEqual({
+    expect(laneOf({ board: board(), laneId: 'todo' })?.page).toEqual({
       kind: 'failed',
       message: expect.stringContaining('servidor'),
     });
-    expect(laneOf(board(), 'doing')?.page?.kind).toBe('ready');
+    expect(laneOf({ board: board(), laneId: 'doing' })?.page?.kind).toBe(
+      'ready',
+    );
   });
 });
 
@@ -145,7 +151,11 @@ describe('createBoardReads: readLayout', () => {
       'Atividade',
     );
     expect(revisions.of(cardTypeRevisionKey('t-task'))).toBe(2);
-    expect(idsIn(board(), 'todo')).toEqual(['k-a', 'k-b', 'k-c']);
+    expect(idsIn({ board: board(), laneId: 'todo' })).toEqual([
+      'k-a',
+      'k-b',
+      'k-c',
+    ]);
     expect(board()?.lanes.map((lane) => lane.title)).toEqual([
       'A fazer',
       'Em andamento',
@@ -160,7 +170,7 @@ describe('createBoardReads: readLayout', () => {
     const { service, reads, board } = setup();
     await reads.readBoard();
     const before = board();
-    service.failNext('viewBoard', { kind: 'timeout' });
+    service.failNext({ method: 'viewBoard', failure: { kind: 'timeout' } });
 
     const details = await reads.readLayout();
 
@@ -173,23 +183,25 @@ describe('createBoardReads: readKnownCard', () => {
   it('relê o card que está na tela e anota a revisão nova', async () => {
     const { service, reads, revisions, board } = setup();
     await reads.readBoard();
-    service.editElsewhere('k-a', 'Papel reciclado');
+    service.editElsewhere({ cardId: 'k-a', title: 'Papel reciclado' });
 
     await reads.readKnownCard('k-a');
 
-    expect(cardOnScreen(board(), 'k-a')?.title).toBe('Papel reciclado');
+    expect(cardOnScreen({ board: board(), cardId: 'k-a' })?.title).toBe(
+      'Papel reciclado',
+    );
     expect(revisions.of(cardRevisionKey('k-a'))).toBe(2);
   });
 
   it('não põe na tela o card que ela ainda não leu', async () => {
     const { service, reads, board } = setup();
-    service.pageSize = 2;
+    service.setPageSize(2);
     await reads.readBoard();
     const before = board();
 
     await reads.readKnownCard('k-c');
 
-    expect(cardOnScreen(board(), 'k-c')).toBeUndefined();
+    expect(cardOnScreen({ board: board(), cardId: 'k-c' })).toBeUndefined();
     expect(board()).toBe(before);
   });
 
@@ -197,7 +209,7 @@ describe('createBoardReads: readKnownCard', () => {
     const { service, reads, board } = setup();
     await reads.readBoard();
     const before = board();
-    service.failNext('viewCard', { kind: 'network' });
+    service.failNext({ method: 'viewCard', failure: { kind: 'network' } });
 
     await reads.readKnownCard('k-a');
 
@@ -208,13 +220,17 @@ describe('createBoardReads: readKnownCard', () => {
 describe('createBoardReads: loadMore', () => {
   it('lê a página seguinte da coluna e soma aos cards que ela mostra', async () => {
     const { service, reads, board } = setup();
-    service.pageSize = 2;
+    service.setPageSize(2);
     await reads.readBoard();
 
     await reads.loadMore('todo');
 
-    expect(idsIn(board(), 'todo')).toEqual(['k-a', 'k-b', 'k-c']);
-    expect(laneOf(board(), 'todo')?.page).toEqual({
+    expect(idsIn({ board: board(), laneId: 'todo' })).toEqual([
+      'k-a',
+      'k-b',
+      'k-c',
+    ]);
+    expect(laneOf({ board: board(), laneId: 'todo' })?.page).toEqual({
       kind: 'ready',
       hasMore: false,
     });
@@ -233,15 +249,21 @@ describe('createBoardReads: loadMore', () => {
 
   it('relê a primeira página da coluna que falhou', async () => {
     const { service, reads, board } = setup();
-    service.failNext('listCards', { kind: 'network' });
+    service.failNext({ method: 'listCards', failure: { kind: 'network' } });
     await reads.readBoard();
     const before = service.calls.length;
 
     await reads.loadMore('todo');
 
     expect(methods(service).slice(before)).toEqual(['listCards']);
-    expect(idsIn(board(), 'todo')).toEqual(['k-a', 'k-b', 'k-c']);
-    expect(laneOf(board(), 'todo')?.page?.kind).toBe('ready');
+    expect(idsIn({ board: board(), laneId: 'todo' })).toEqual([
+      'k-a',
+      'k-b',
+      'k-c',
+    ]);
+    expect(laneOf({ board: board(), laneId: 'todo' })?.page?.kind).toBe(
+      'ready',
+    );
   });
 });
 
@@ -258,9 +280,9 @@ describe('createBoardReads: rereadColumns', () => {
 
     await reads.rereadColumns(['doing', 'todo']);
 
-    expect(idsIn(board(), 'todo')).toEqual(['k-b', 'k-c']);
-    expect(idsIn(board(), 'doing')).toEqual(['k-d', 'k-a']);
-    expect(laneOf(board(), 'todo')?.page).toEqual({
+    expect(idsIn({ board: board(), laneId: 'todo' })).toEqual(['k-b', 'k-c']);
+    expect(idsIn({ board: board(), laneId: 'doing' })).toEqual(['k-d', 'k-a']);
+    expect(laneOf({ board: board(), laneId: 'todo' })?.page).toEqual({
       kind: 'ready',
       hasMore: false,
     });

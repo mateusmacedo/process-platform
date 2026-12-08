@@ -10,7 +10,7 @@ import {
 import { cardTitles, lane } from './lane-screen-test-kit';
 import type { Board, BoardLane } from './model/board';
 import { createBoard } from './model/board-state';
-import { settle } from './service-screen-test-kit';
+import { readingsDone } from './service-screen-test-kit';
 
 const lanes: readonly BoardLane[] = [
   {
@@ -29,9 +29,10 @@ function historyBoard(): Board {
   return createBoard({ lanes });
 }
 
-async function openAndSettle(title: string): Promise<void> {
+async function openDetailsOf(title: string): Promise<void> {
   openCard(title);
-  await settle();
+  await screen.findByRole('dialog', { name: 'Detalhes do card' });
+  await readingsDone();
 }
 
 function button(name: string): HTMLButtonElement {
@@ -50,15 +51,14 @@ describe('ServiceKanbanBoard: arquivo, cópia e histórico', () => {
   afterEach(() => localStorage.clear());
 
   it('arquiva o card com os filhos e restaura pela lista de arquivados', async () => {
-    await renderBoard(historyBoard());
-    await openAndSettle('Item A');
+    await renderBoard({ board: historyBoard() });
+    await openDetailsOf('Item A');
     fireEvent.click(
       within(detailsPanel()).getByRole('button', { name: 'Arquivar card' }),
     );
-    await settle();
 
+    await waitFor(() => expect(announcement()).toBe('Card Item A arquivado.'));
     expect(cardTitles('A fazer')).toEqual([]);
-    expect(announcement()).toBe('Card Item A arquivado.');
     await waitFor(() =>
       expect(document.activeElement).toBe(
         within(lane('A fazer')).getByRole('heading', { level: 2 }),
@@ -66,7 +66,6 @@ describe('ServiceKanbanBoard: arquivo, cópia e histórico', () => {
     );
 
     fireEvent.click(button('Arquivados (1)'));
-    await settle();
     const list = await screen.findByRole('dialog', {
       name: 'Cards arquivados',
     });
@@ -74,25 +73,23 @@ describe('ServiceKanbanBoard: arquivo, cópia e histórico', () => {
     fireEvent.click(
       within(list).getByRole('button', { name: 'Restaurar Item A' }),
     );
-    await settle();
 
+    await waitFor(() => expect(announcement()).toBe('Card Item A restaurado.'));
     expect(cardTitles('A fazer')).toEqual(['Item A', 'Item B']);
     expect(
       within(cardItem('Item B')).getByText('Filho de Item A'),
     ).toBeTruthy();
-    expect(announcement()).toBe('Card Item A restaurado.');
     expect(within(list).getByText('Nenhum card arquivado.')).toBeTruthy();
 
     fireEvent.click(within(list).getByRole('button', { name: 'Fechar' }));
-    await settle();
     await waitFor(() =>
       expect(document.activeElement).toBe(button('Arquivados (0)')),
     );
   });
 
   it('duplica o card logo abaixo e abre a cópia com o próximo código', async () => {
-    await renderBoard(
-      createBoard({
+    await renderBoard({
+      board: createBoard({
         lanes: [
           {
             id: 'todo',
@@ -104,19 +101,18 @@ describe('ServiceKanbanBoard: arquivo, cópia e histórico', () => {
           },
         ],
       }),
-    );
-    await openAndSettle('Item A');
+    });
+    await openDetailsOf('Item A');
     fireEvent.click(
       within(detailsPanel()).getByRole('button', { name: 'Duplicar card' }),
     );
-    await settle();
 
+    await waitFor(() => expect(announcement()).toBe('Card Item A duplicado.'));
     expect(cardTitles('A fazer')).toEqual([
       'Item A',
       'Item A (cópia)',
       'Item B',
     ]);
-    expect(announcement()).toBe('Card Item A duplicado.');
     await waitFor(() =>
       expect(
         (within(detailsPanel()).getByLabelText('Título') as HTMLInputElement)
@@ -127,32 +123,36 @@ describe('ServiceKanbanBoard: arquivo, cópia e histórico', () => {
   });
 
   it('relê o histórico do card depois da mudança, do mais recente para o mais antigo', async () => {
-    const service = await renderBoard(historyBoard());
-    await openAndSettle('Item C');
+    const service = await renderBoard({ board: historyBoard() });
+    await openDetailsOf('Item C');
     expect(
       within(detailsPanel()).getByText('Nenhum registro ainda.'),
     ).toBeTruthy();
 
-    service.seedActivity('c', [
-      { type: 'card.description-changed.v1' },
-      {
-        type: 'card.moved.v1',
-        body: { fromColumnId: 'doing', toColumnId: 'todo' },
-      },
-    ]);
+    service.seedActivity({
+      cardId: 'c',
+      entries: [
+        { type: 'card.description-changed.v1' },
+        {
+          type: 'card.moved.v1',
+          body: { fromColumnId: 'doing', toColumnId: 'todo' },
+        },
+      ],
+    });
     fireEvent.change(within(detailsPanel()).getByLabelText('Coluna'), {
       target: { value: 'todo' },
     });
-    await settle();
+    await waitFor(() => expect(cardTitles('A fazer')).toContain('Item C'));
     fireEvent.change(within(detailsPanel()).getByLabelText('Descrição'), {
       target: { value: 'Texto' },
     });
-    await settle();
 
-    expect(activity()).toEqual([
-      'Descrição alterada.',
-      'Movido de Em andamento para A fazer.',
-    ]);
+    await waitFor(() =>
+      expect(activity()).toEqual([
+        'Descrição alterada.',
+        'Movido de Em andamento para A fazer.',
+      ]),
+    );
     expect(
       within(detailsPanel())
         .getAllByRole('listitem')

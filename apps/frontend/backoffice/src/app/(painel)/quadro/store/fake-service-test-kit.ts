@@ -1,6 +1,10 @@
 import type { ApiResult } from '@/shared/api/api-result';
 
-import { createFakeBoardService } from './board-service-test-kit';
+import {
+  createFakeBoardService,
+  type FakeBoardService,
+  type ReceivedCall,
+} from './board-service-test-kit';
 import { BOARD_SEED, WORKSPACE_ID } from './command-store-test-kit';
 
 export const ON_BOARD = { workspaceId: WORKSPACE_ID, boardId: 'b-1' };
@@ -20,4 +24,9 @@ export function setupFake(seed = BOARD_SEED) {
 
 export function failureOf<T>(result: ApiResult<T>) {
   return result.ok ? undefined : result.error;
+}
+
+/** A última chamada que o serviço simulado recebeu. */
+export function lastCall(service: FakeBoardService): ReceivedCall | undefined {
+  return service.calls.at(-1);
 }
