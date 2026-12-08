@@ -76,6 +76,24 @@ describe('check-issue', () => {
     expect(github.addComment).not.toHaveBeenCalled();
   });
 
+  it('deixa de fora a resposta da pesquisa, sem comentar na issue', () => {
+    const { deps, github, output } = fakeDeps({
+      ...COMPLETE,
+      issueType: null,
+      milestone: null,
+      labels: { nodes: [{ name: 'survey' }] },
+      assignees: { nodes: [] },
+      comments: { nodes: [{ id: 'C_regras', body: `${MARKER}\nfalta x` }] },
+    });
+    expect(main(['--issue', '30'], deps)).toBe(0);
+    expect(github.addComment).not.toHaveBeenCalled();
+    expect(github.updateComment).not.toHaveBeenCalled();
+    expect(output.log[0]).toBe(
+      'Issue #30: tem a label survey (resposta da pesquisa de experiência) e fica fora da rule github-tracking.',
+    );
+    expect(output.summary).toEqual(output.log);
+  });
+
   it('exige o número da issue', () => {
     const { deps, output } = fakeDeps(COMPLETE);
     expect(main(['--issue', 'x'], deps)).toBe(2);
