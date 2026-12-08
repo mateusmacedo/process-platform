@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -89,25 +89,24 @@ const MUTATIONS = {
  * Roda o programa sem shell, com os argumentos em lista.
  */
 export function runCommand(bin, args, { input, cwd } = {}) {
-  try {
-    const stdout = execFileSync(bin, args, {
-      input,
-      cwd,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    return { status: 0, stdout, stderr: '' };
-  } catch (error) {
-    if (typeof error.status !== 'number') {
-      throw new Error(`${bin}: ${error.message}`);
-    }
-    return {
-      status: error.status,
-      stdout: error.stdout ?? '',
-      stderr: error.stderr ?? '',
-    };
+  const result = spawnSync(bin, args, {
+    input,
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  if (result.error) {
+    throw new Error(`${bin}: ${result.error.message}`);
   }
+  if (result.signal) {
+    throw new Error(`${bin}: encerrado pelo sinal ${result.signal}`);
+  }
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  };
 }
 
 function parseJson(text) {

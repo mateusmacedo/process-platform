@@ -65,6 +65,15 @@ describe('runCommand', () => {
       'binario-que-nao-existe-gh',
     );
   });
+
+  it('lança quando o processo morre por um sinal', () => {
+    expect(() =>
+      runCommand(process.execPath, [
+        '-e',
+        'process.kill(process.pid, "SIGTERM")',
+      ]),
+    ).toThrow('SIGTERM');
+  });
 });
 
 describe('createGitHub', () => {
