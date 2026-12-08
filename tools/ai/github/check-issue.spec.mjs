@@ -3,34 +3,31 @@ import { describe, expect, it, vi } from 'vitest';
 import { commentBody, MARKER, main } from './check-issue.mjs';
 
 const COMPLETE = {
+  id: 'I_21',
   issueType: { name: 'Task' },
   milestone: { title: '01 Quadro e cartões' },
   labels: { nodes: [{ name: 'Tooling' }, { name: 'area:tooling' }] },
   assignees: { nodes: [{ login: 'mateusmacedo' }] },
+  comments: { nodes: [{ id: 'C_outro', body: 'Comentário de alguém' }] },
 };
 
-function fakeDeps(issue, commentIds = '') {
+function fakeDeps(issue) {
   const output = { log: [], error: [], summary: [] };
-  const gh = vi.fn((args) => (args.includes('--jq') ? commentIds : ''));
+  const github = {
+    readIssue: vi.fn(() => issue),
+    addComment: vi.fn(),
+    updateComment: vi.fn(),
+  };
   return {
     output,
-    gh,
+    github,
     deps: {
-      github: {
-        gh,
-        graphql: vi.fn(() => ({ repository: { issue } })),
-      },
+      github,
       log: (text) => output.log.push(text),
       error: (text) => output.error.push(text),
       summary: (text) => output.summary.push(text),
     },
   };
-}
-
-function writes(gh) {
-  return gh.mock.calls
-    .filter(([args]) => args.includes('--method'))
-    .map(([args, options]) => ({ args, body: JSON.parse(options.input).body }));
 }
 
 describe('commentBody', () => {
@@ -42,44 +39,41 @@ describe('commentBody', () => {
 
 describe('check-issue', () => {
   it('não comenta na issue completa sem comentário anterior', () => {
-    const { deps, gh, output } = fakeDeps(COMPLETE);
+    const { deps, github, output } = fakeDeps(COMPLETE);
     expect(main(['--issue', '21'], deps)).toBe(0);
-    expect(writes(gh)).toEqual([]);
+    expect(github.readIssue).toHaveBeenCalledWith(21);
+    expect(github.addComment).not.toHaveBeenCalled();
+    expect(github.updateComment).not.toHaveBeenCalled();
     expect(output.log[0]).toBe('Issue #21: segue a rule github-tracking.');
   });
 
   it('cria o comentário com o que falta', () => {
-    const { deps, gh, output } = fakeDeps({
+    const { deps, github, output } = fakeDeps({
       ...COMPLETE,
       issueType: null,
       milestone: null,
     });
     expect(main(['--issue', '21'], deps)).toBe(0);
-    const [post] = writes(gh);
-    expect(post.args).toEqual([
-      'api',
-      '--method',
-      'POST',
-      'repos/mateusmacedo/process-platform/issues/21/comments',
-      '--input',
-      '-',
-    ]);
-    expect(post.body).toContain('falta a milestone da entrega');
-    expect(post.body).toContain('falta o issue type');
+    const [subjectId, body] = github.addComment.mock.calls[0];
+    expect(subjectId).toBe('I_21');
+    expect(body).toContain('falta a milestone da entrega');
+    expect(body).toContain('falta o issue type');
     expect(output.summary[0]).toContain('Issue #21: falta ajustar');
   });
 
   it('atualiza o comentário existente, inclusive quando tudo ficou certo', () => {
-    const { deps, gh } = fakeDeps(COMPLETE, '991\n');
+    const { deps, github } = fakeDeps({
+      ...COMPLETE,
+      comments: {
+        nodes: [{ id: 'C_regras', body: `${MARKER}\nfalta x` }],
+      },
+    });
     expect(main(['--issue', '21'], deps)).toBe(0);
-    const [patch] = writes(gh);
-    expect(patch.args.slice(0, 4)).toEqual([
-      'api',
-      '--method',
-      'PATCH',
-      'repos/mateusmacedo/process-platform/issues/comments/991',
-    ]);
-    expect(patch.body).toContain('tudo certo');
+    expect(github.updateComment).toHaveBeenCalledWith(
+      'C_regras',
+      expect.stringContaining('tudo certo'),
+    );
+    expect(github.addComment).not.toHaveBeenCalled();
   });
 
   it('exige o número da issue', () => {

@@ -10,76 +10,80 @@ export const ROOT = path.resolve(
 );
 
 const [OWNER, NAME] = REPO.split('/');
+const REPOSITORY = { owner: OWNER, name: NAME };
 
-const SUBCOMMANDS = new Map([
-  ['api', null],
-  ['issue', new Set(['view'])],
-  ['pr', new Set(['create', 'view'])],
-  ['project', new Set(['view', 'field-list', 'item-add', 'item-edit'])],
-  ['repo', new Set(['view'])],
-]);
-
-const FLAGS = new Set([
-  '-R',
-  '--assignee',
-  '--base',
-  '--body-file',
-  '--draft',
-  '--field-id',
-  '--format',
-  '--head',
-  '--id',
-  '--input',
-  '--jq',
-  '--json',
-  '--label',
-  '--method',
-  '--milestone',
-  '--number',
-  '--owner',
-  '--paginate',
-  '--project-id',
-  '--single-select-option-id',
-  '--title',
-  '--url',
-]);
-
-const STDIN = '-';
-const CONTROL_CHARACTER = /\p{Cc}/u;
-
-function isSafeValue(value) {
-  return (
-    value === STDIN ||
-    (value.length > 0 &&
-      !value.startsWith('-') &&
-      !CONTROL_CHARACTER.test(value))
-  );
-}
-
-function assertSafeToken(token) {
-  if (token.startsWith('-') && token !== STDIN) {
-    if (!FLAGS.has(token)) throw new Error(`flag fora da lista: ${token}`);
-    return;
-  }
-  if (!isSafeValue(token)) throw new Error(`argumento recusado: ${token}`);
-}
+// WHY: a linha de comando do gh leva só estas constantes; todo valor (título,
+// corpo, labels, IDs) vai no JSON da requisição, pelo stdin.
+const GRAPHQL_COMMAND = Object.freeze(['api', 'graphql', '--input', '-']);
 
 /**
- * Confere os argumentos antes de chamar o `gh`: subcomando e flag só da lista
- * de permissão, e valor sem `-` no começo nem caractere de controle (texto
- * livre, como corpo de issue ou de comentário, vai pelo stdin).
+ * Título com que o PR nasce no `gh pr create`; o título pedido entra logo
+ * depois, pelo `updatePullRequest` com o JSON no stdin.
  */
-export function assertSafeArgs(args) {
-  const [command, subcommand] = args;
-  if (!SUBCOMMANDS.has(command)) {
-    throw new Error(`subcomando do gh fora da lista: ${command}`);
-  }
-  const allowed = SUBCOMMANDS.get(command);
-  if (allowed && !allowed.has(subcommand)) {
-    throw new Error(`subcomando do gh fora da lista: ${command} ${subcommand}`);
-  }
-  for (const token of args.slice(1)) assertSafeToken(String(token));
-}
+export const PROVISIONAL_TITLE =
+  'PR em criação: o título final entra em seguida';
+
+// WHY: a rule global do mantenedor exige criar PR só pelo `gh pr create
+// --assignee @me`; nenhum valor recebido entra aqui, só constantes, a branch
+// do git, a base declarada pelo GitHub e o arquivo que o próprio script cria.
+const PR_CREATE_COMMAND = Object.freeze([
+  'pr',
+  'create',
+  '--repo',
+  REPO,
+  '--assignee',
+  '@me',
+  '--title',
+  PROVISIONAL_TITLE,
+]);
+
+const QUERIES = {
+  issueId:
+    'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){id}}}',
+  issue: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){
+    id state issueType{name} milestone{id title}
+    labels(first:50){nodes{id name}} assignees(first:20){nodes{login}} comments(first:100){nodes{id body}}
+  }}}`,
+  pullRequest: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
+    id title body headRefName author{login __typename} milestone{title}
+    labels(first:50){nodes{name}} assignees(first:20){nodes{login}}
+  }}}`,
+  repository: `query($owner:String!,$name:String!){viewer{id} repository(owner:$owner,name:$name){
+    id defaultBranchRef{name} labels(first:100){nodes{id name}}
+  }}`,
+  creation: `query($owner:String!,$name:String!,$projectOwner:String!,$project:Int!){
+    viewer{id}
+    repository(owner:$owner,name:$name){
+      id issueTypes(first:20){nodes{id name}} labels(first:100){nodes{id name}}
+      milestones(first:100,states:[OPEN]){nodes{id title}}
+    }
+    user(login:$projectOwner){projectV2(number:$project){id}}
+  }`,
+  project: `query($projectOwner:String!,$project:Int!){user(login:$projectOwner){projectV2(number:$project){
+    id fields(first:50){nodes{...on ProjectV2FieldCommon{id name} ...on ProjectV2SingleSelectField{options{id name}}}}
+  }}}`,
+};
+
+const MUTATIONS = {
+  createIssue:
+    'mutation($input:CreateIssueInput!){createIssue(input:$input){issue{id number url projectItems(first:10){nodes{id project{id}}}}}}',
+  addBlockedBy:
+    'mutation($input:AddBlockedByInput!){addBlockedBy(input:$input){issue{number}}}',
+  addProjectItem:
+    'mutation($input:AddProjectV2ItemByIdInput!){addProjectV2ItemById(input:$input){item{id}}}',
+  setProjectField:
+    'mutation($input:UpdateProjectV2ItemFieldValueInput!){updateProjectV2ItemFieldValue(input:$input){projectV2Item{id}}}',
+  createStatusUpdate:
+    'mutation($input:CreateProjectV2StatusUpdateInput!){createProjectV2StatusUpdate(input:$input){statusUpdate{id status startDate targetDate}}}',
+  addLabels:
+    'mutation($input:AddLabelsToLabelableInput!){addLabelsToLabelable(input:$input){clientMutationId}}',
+  updatePullRequest:
+    'mutation($input:UpdatePullRequestInput!){updatePullRequest(input:$input){pullRequest{id}}}',
+  addComment:
+    'mutation($input:AddCommentInput!){addComment(input:$input){clientMutationId}}',
+  updateComment:
+    'mutation($input:UpdateIssueCommentInput!){updateIssueComment(input:$input){clientMutationId}}',
+};
 
 /**
  * Roda o programa sem shell, com os argumentos em lista.
@@ -106,9 +110,24 @@ export function runCommand(bin, args, { input, cwd } = {}) {
   }
 }
 
-function failure(args, { stdout, stderr }) {
-  const detail = (stderr || stdout).trim();
-  return new Error(`gh ${args.slice(0, 2).join(' ')} falhou: ${detail}`);
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function graphqlData({ status, stdout, stderr }) {
+  const response = parseJson(stdout);
+  const errors = response?.errors ?? [];
+  if (errors.length > 0) {
+    throw new Error(errors.map((error) => error.message).join('; '));
+  }
+  if (status !== 0 || !response) {
+    throw new Error(`gh api graphql falhou: ${(stderr || stdout).trim()}`);
+  }
+  return response.data;
 }
 
 function findField(fields, name) {
@@ -119,125 +138,126 @@ function findField(fields, name) {
   return field;
 }
 
-function fieldValueArgs(field, value) {
-  if (!field.options) return ['--number', String(value)];
+function fieldValue(field, value) {
+  if (!field.options) return { number: Number(value) };
   const option = field.options.find((candidate) => candidate.name === value);
   if (!option) {
     throw new Error(`o campo ${field.name} não tem a opção ${value}`);
   }
-  return ['--single-select-option-id', option.id];
+  return { singleSelectOptionId: option.id };
 }
 
-function projectOperations(gh, graphql) {
-  const projectArgs = [String(PROJECT.number), '--owner', PROJECT.owner];
-  const json = (args) => JSON.parse(gh([...args, '--format', 'json']));
-
-  const projectId = () => json(['project', 'view', ...projectArgs]).id;
-  const projectFields = () =>
-    json(['project', 'field-list', ...projectArgs]).fields;
+function projectOperations(graphql) {
+  let cached;
+  const project = () => {
+    cached ??= graphql(QUERIES.project, {
+      projectOwner: PROJECT.owner,
+      project: PROJECT.number,
+    }).user?.projectV2;
+    if (!cached)
+      throw new Error(`o Project ${PROJECT.number} não foi encontrado`);
+    return cached;
+  };
 
   return {
-    projectId,
-    createStatusUpdate(input) {
-      return graphql(
-        'mutation($input:CreateProjectV2StatusUpdateInput!){createProjectV2StatusUpdate(input:$input){statusUpdate{id status startDate targetDate}}}',
-        { input: { projectId: projectId(), ...input } },
-      ).createProjectV2StatusUpdate.statusUpdate;
-    },
-    addProjectItem: (url) =>
-      json(['project', 'item-add', ...projectArgs, '--url', url]).id,
+    addProjectItem: (contentId) =>
+      graphql(MUTATIONS.addProjectItem, {
+        input: { projectId: project().id, contentId },
+      }).addProjectV2ItemById.item.id,
     setProjectFields(itemId, values) {
-      const id = projectId();
-      const fields = projectFields();
+      const { id, fields } = project();
       for (const [name, value] of Object.entries(values)) {
-        const field = findField(fields, name);
-        gh([
-          'project',
-          'item-edit',
-          '--project-id',
-          id,
-          '--id',
-          itemId,
-          '--field-id',
-          field.id,
-          ...fieldValueArgs(field, value),
-        ]);
+        const field = findField(fields.nodes, name);
+        graphql(MUTATIONS.setProjectField, {
+          input: {
+            projectId: id,
+            itemId,
+            fieldId: field.id,
+            value: fieldValue(field, value),
+          },
+        });
       }
     },
+    createStatusUpdate: (input) =>
+      graphql(MUTATIONS.createStatusUpdate, {
+        input: { projectId: project().id, ...input },
+      }).createProjectV2StatusUpdate.statusUpdate,
   };
 }
 
-function issueOperations(graphql) {
+function repositoryQuery(graphql, query, number, kind) {
+  const node = graphql(query, { ...REPOSITORY, number }).repository[kind];
+  if (!node) throw new Error(`#${number} não existe em ${REPO}`);
+  return node;
+}
+
+function readOperations(graphql) {
   return {
-    issueNodeId(number) {
-      const data = graphql(
-        'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){id}}}',
-        { owner: OWNER, name: NAME, number },
-      );
-      const id = data.repository.issue?.id;
-      if (!id) throw new Error(`a issue #${number} não existe em ${REPO}`);
-      return id;
-    },
-    addBlockedBy(issueId, blockingIssueId) {
-      graphql(
-        'mutation($issue:ID!,$blocking:ID!){addBlockedBy(input:{issueId:$issue,blockingIssueId:$blocking}){issue{number}}}',
-        { issue: issueId, blocking: blockingIssueId },
-      );
-    },
-    createIssue(input) {
-      return graphql(
-        'mutation($input:CreateIssueInput!){createIssue(input:$input){issue{id number url projectItems(first:10){nodes{id project{id}}}}}}',
-        { input },
-      ).createIssue.issue;
-    },
-    creationIds() {
-      return graphql(
-        `query($owner:String!,$name:String!,$projectOwner:String!,$project:Int!){
-          viewer{id}
-          repository(owner:$owner,name:$name){
-            id
-            issueTypes(first:20){nodes{id name}}
-            labels(first:100){nodes{id name}}
-            milestones(first:100,states:[OPEN]){nodes{id title}}
-          }
-          user(login:$projectOwner){projectV2(number:$project){id}}
-        }`,
-        {
-          owner: OWNER,
-          name: NAME,
-          projectOwner: PROJECT.owner,
-          project: PROJECT.number,
-        },
-      );
-    },
+    issueNodeId: (number) =>
+      repositoryQuery(graphql, QUERIES.issueId, number, 'issue').id,
+    readIssue: (number) =>
+      repositoryQuery(graphql, QUERIES.issue, number, 'issue'),
+    readPullRequest: (number) =>
+      repositoryQuery(graphql, QUERIES.pullRequest, number, 'pullRequest'),
+    repositoryInfo: () => graphql(QUERIES.repository, REPOSITORY),
+    creationIds: () =>
+      graphql(QUERIES.creation, {
+        ...REPOSITORY,
+        projectOwner: PROJECT.owner,
+        project: PROJECT.number,
+      }),
+  };
+}
+
+function writeOperations(graphql) {
+  const mutate = (mutation, input) => graphql(MUTATIONS[mutation], { input });
+  return {
+    createIssue: (input) => mutate('createIssue', input).createIssue.issue,
+    addBlockedBy: (issueId, blockingIssueId) =>
+      mutate('addBlockedBy', { issueId, blockingIssueId }),
+    addLabels: (labelableId, labelIds) =>
+      mutate('addLabels', { labelableId, labelIds }),
+    updatePullRequest: (pullRequestId, fields) =>
+      mutate('updatePullRequest', { pullRequestId, ...fields }),
+    addComment: (subjectId, body) => mutate('addComment', { subjectId, body }),
+    updateComment: (id, body) => mutate('updateComment', { id, body }),
   };
 }
 
 /**
- * Operações no GitHub pelo `gh`, com o executor injetável para os testes.
+ * Operações no GitHub pela API GraphQL, com a requisição no stdin do `gh`, e a
+ * criação de PR pelo `gh pr create`; o executor é injetável para os testes.
  * @param {typeof runCommand} run
  */
 export function createGitHub(run = runCommand) {
-  const gh = (args, options) => {
-    assertSafeArgs(args);
-    const result = run('gh', args, options);
-    if (result.status !== 0) throw failure(args, result);
-    return result.stdout.trim();
-  };
-  const graphql = (query, variables) => {
-    const output = gh(['api', 'graphql', '--input', '-'], {
-      input: JSON.stringify({ query, variables }),
-    });
-    const { data, errors } = JSON.parse(output);
-    if (errors?.length) {
-      throw new Error(errors.map((error) => error.message).join('; '));
+  const graphql = (query, variables = {}) =>
+    graphqlData(
+      run('gh', GRAPHQL_COMMAND, {
+        input: JSON.stringify({ query, variables }),
+      }),
+    );
+  const openPullRequest = ({ base, head, bodyFile, draft }) => {
+    const args = [
+      ...PR_CREATE_COMMAND,
+      '--base',
+      base,
+      '--head',
+      head,
+      '--body-file',
+      bodyFile,
+      ...(draft ? ['--draft'] : []),
+    ];
+    const { status, stdout, stderr } = run('gh', args);
+    if (status !== 0) {
+      throw new Error(`gh pr create falhou: ${(stderr || stdout).trim()}`);
     }
-    return data;
+    return stdout.trim().split('\n').at(-1);
   };
   return {
-    gh,
     graphql,
-    ...projectOperations(gh, graphql),
-    ...issueOperations(graphql),
+    openPullRequest,
+    ...projectOperations(graphql),
+    ...readOperations(graphql),
+    ...writeOperations(graphql),
   };
 }

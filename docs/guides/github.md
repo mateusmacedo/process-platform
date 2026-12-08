@@ -6,10 +6,10 @@ Como o trabalho é registrado no GitHub e o que confere o registro. A regra é a
 
 Issue e PR nascem pelos scripts de `tools/ai/github/`, para pessoas e para qualquer assistente (Claude Code, Codex, Copilot). Eles recusam, sem criar nada, quando falta campo, e aplicam tudo numa execução:
 
-| Script             | O que aplica                                                                                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issue-create.mjs` | Responsável, label de tipo, labels de área, issue type (pela label de tipo), milestone, issue mãe e item no Project numa mutation só; depois `Status`, `Priority`, `Estimate` e "bloqueada por" |
-| `pr-create.mjs`    | `--assignee @me`, a label de tipo, as labels de área e a milestone da issue, e o item no Project com `Status` `In Progress`; confere título, `Closes #<n>` e branch antes de criar              |
+| Script             | O que aplica                                                                                                                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `issue-create.mjs` | Responsável, label de tipo, labels de área, issue type (pela label de tipo), milestone, issue mãe e item no Project numa mutation só; depois `Status`, `Priority`, `Estimate` e "bloqueada por"                                                                          |
+| `pr-create.mjs`    | Cria o PR pelo `gh pr create --assignee @me` com título provisório e, no mesmo comando, aplica o título pedido, a milestone e as labels de tipo e de área da issue e o item no Project com `Status` `In Progress`; confere título, `Closes #<n>` e branch antes de criar |
 
 ```bash
 node tools/ai/github/issue-create.mjs --help
@@ -20,7 +20,7 @@ node tools/ai/github/pr-create.mjs --issue 21 \
   --title "chore(workspace): [GH-21] add the issue forms" --body-file pr.md --dry-run
 ```
 
-Sem `--dry-run`, os comandos criam de verdade. Os formulários de `.github/ISSUE_TEMPLATE/` e o `.github/pull_request_template.md` dão o formato do corpo.
+Os scripts falam com o GitHub pela API GraphQL, com a requisição no stdin do `gh` (`gh api graphql --input -`). O PR nasce pelo `gh pr create --assignee @me`, como manda a regra global do mantenedor, com um título provisório e o corpo num arquivo que o script cria; o título pedido entra logo depois, pelo GraphQL. Assim, nenhum valor recebido (título, corpo, labels, números) vai como argumento de comando. Sem `--dry-run`, os comandos criam de verdade. Os formulários de `.github/ISSUE_TEMPLATE/` e o `.github/pull_request_template.md` dão o formato do corpo.
 
 No Claude Code, o hook `PreToolUse` do projeto (`.claude/settings.json`, script `tools/ai/hooks/bash-guard.mjs`) nega na ferramenta Bash, inclusive dentro de `bash -c`, `zsh -c` e `heavy-run` e em comandos encadeados, e diz o que fazer no lugar:
 

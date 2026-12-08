@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createGitHub } from './gh.mjs';
 import { main, validateStatusUpdate } from './status-update.mjs';
 
 const BODY = [
@@ -134,30 +133,5 @@ describe('main', () => {
       'Uso: node tools/ai/github/status-update.mjs',
     );
     expect(main(['--x'], deps)).toBe(2);
-  });
-});
-
-describe('createStatusUpdate', () => {
-  it('manda a mutation com o ID do Project 6', () => {
-    const calls = [];
-    const run = (_bin, args, options) => {
-      calls.push({ args, options });
-      if (args[1] === 'view')
-        return { status: 0, stdout: '{"id":"PROJ"}', stderr: '' };
-      return {
-        status: 0,
-        stdout:
-          '{"data":{"createProjectV2StatusUpdate":{"statusUpdate":{"id":"S","status":"ON_TRACK"}}}}',
-        stderr: '',
-      };
-    };
-    expect(
-      createGitHub(run).createStatusUpdate({ status: 'ON_TRACK', body: 'b' }),
-    ).toEqual({ id: 'S', status: 'ON_TRACK' });
-    expect(JSON.parse(calls[1].options.input).variables.input).toEqual({
-      projectId: 'PROJ',
-      status: 'ON_TRACK',
-      body: 'b',
-    });
   });
 });

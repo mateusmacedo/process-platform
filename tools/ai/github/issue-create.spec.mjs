@@ -173,7 +173,7 @@ describe('main', () => {
       })),
     });
     expect(main(ARGS, deps)).toBe(0);
-    expect(github.addProjectItem).toHaveBeenCalledWith('u');
+    expect(github.addProjectItem).toHaveBeenCalledWith('I_new');
     expect(github.setProjectFields).toHaveBeenCalledWith(
       'ITEM_ADDED',
       expect.objectContaining({ Status: 'Todo' }),

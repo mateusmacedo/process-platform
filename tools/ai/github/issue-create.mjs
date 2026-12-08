@@ -192,7 +192,7 @@ function describePlan(values) {
 function finishIssue(github, issue, plan) {
   const itemId =
     issue.projectItems.nodes.find((item) => item.project.id === plan.projectId)
-      ?.id ?? github.addProjectItem(issue.url);
+      ?.id ?? github.addProjectItem(issue.id);
   github.setProjectFields(itemId, plan.fields);
   for (const blockingId of plan.blockingIds) {
     github.addBlockedBy(issue.id, blockingId);

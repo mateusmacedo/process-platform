@@ -11,25 +11,23 @@ fix -> Bug, refactor -> Refactor, perf -> Improvement, docs -> Docs,
 test -> Tests, chore -> Chore), só quando o PR ainda não tem label de tipo:
 a label herdada da issue pelo pr-create vale mais que o prefixo.`;
 
+function labelId(github, name) {
+  const label = github
+    .repositoryInfo()
+    .repository.labels.nodes.find((candidate) => candidate.name === name);
+  if (!label) throw new Error(`a label ${name} não existe em ${REPO}`);
+  return label.id;
+}
+
 export function main(argv, deps = defaultDeps()) {
   const { values, usageError } = parseCli(argv, OPTIONS);
   if (usageError || !isPositiveInteger(values.pr)) {
     deps.error(USAGE);
     return 2;
   }
-  const number = values.pr;
-  const pr = JSON.parse(
-    deps.github.gh([
-      'pr',
-      'view',
-      number,
-      '-R',
-      REPO,
-      '--json',
-      'labels,headRefName',
-    ]),
-  );
-  const current = typeLabelsOf(pr.labels.map((label) => label.name));
+  const number = Number(values.pr);
+  const pr = deps.github.readPullRequest(number);
+  const current = typeLabelsOf(pr.labels.nodes.map((label) => label.name));
   if (current.length > 0) {
     deps.log(`PR #${number}: já tem a label de tipo ${current.join(', ')}.`);
     return 0;
@@ -41,17 +39,7 @@ export function main(argv, deps = defaultDeps()) {
     );
     return 0;
   }
-  deps.github.gh(
-    [
-      'api',
-      '--method',
-      'POST',
-      `repos/${REPO}/issues/${number}/labels`,
-      '--input',
-      '-',
-    ],
-    { input: JSON.stringify({ labels: [label] }) },
-  );
+  deps.github.addLabels(pr.id, [labelId(deps.github, label)]);
   deps.log(
     `PR #${number}: label de tipo ${label}, pela branch ${pr.headRefName}.`,
   );

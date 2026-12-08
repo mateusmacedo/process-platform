@@ -1,11 +1,47 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it, vi } from 'vitest';
 
-import { issueProblems, main, requestProblems } from './pr-create.mjs';
+import { createGitHub } from './gh.mjs';
+import {
+  issueProblems,
+  main,
+  requestProblems,
+  writeBodyFile,
+} from './pr-create.mjs';
 
 const ISSUE = {
   state: 'OPEN',
-  labels: [{ name: 'Tooling' }, { name: 'area:tooling' }, { name: 'area:ci' }],
-  milestone: { title: '01 Quadro e cartões' },
+  labels: {
+    nodes: [
+      { id: 'L_tooling', name: 'Tooling' },
+      { id: 'L_area_tooling', name: 'area:tooling' },
+      { id: 'L_area_ci', name: 'area:ci' },
+    ],
+  },
+  milestone: { id: 'M_01', title: '01 Quadro e cartões' },
+};
+
+const REPOSITORY = {
+  viewer: { id: 'U_me' },
+  repository: { id: 'R_repo', defaultBranchRef: { name: 'main' } },
+};
+
+const PROJECT = {
+  user: {
+    projectV2: {
+      id: 'P_6',
+      fields: {
+        nodes: [
+          {
+            id: 'F_status',
+            name: 'Status',
+            options: [{ id: 'O_progress', name: 'In Progress' }],
+          },
+        ],
+      },
+    },
+  },
 };
 
 const ARGS = [
@@ -17,21 +53,17 @@ const ARGS = [
   'corpo.md',
 ];
 
-function fakeDeps({
-  issue = ISSUE,
-  body = 'Closes #21\n',
-  lint = [],
-  fail,
-} = {}) {
+function fakeDeps({ issue = ISSUE, body = 'Closes #21\n', lint = [] } = {}) {
   const output = { log: [], error: [] };
-  const gh = vi.fn((args) => {
-    if (fail?.(args)) throw new Error(`falhou ${args[0]} ${args[1]}`);
-    if (args[0] === 'issue') return JSON.stringify(issue);
-    if (args[0] === 'repo') return 'main';
-    return 'https://github.com/mateusmacedo/process-platform/pull/40';
-  });
   const github = {
-    gh,
+    readIssue: vi.fn(() => issue),
+    repositoryInfo: vi.fn(() => REPOSITORY),
+    openPullRequest: vi.fn(
+      () => 'https://github.com/mateusmacedo/process-platform/pull/40',
+    ),
+    readPullRequest: vi.fn(() => ({ id: 'PR_40' })),
+    updatePullRequest: vi.fn(),
+    addLabels: vi.fn(),
     addProjectItem: vi.fn(() => 'ITEM'),
     setProjectFields: vi.fn(),
   };
@@ -46,6 +78,7 @@ function fakeDeps({
       })),
       lintHeader: vi.fn(() => lint),
       readFile: vi.fn(() => body),
+      writeBodyFile: vi.fn(() => '/tmp/pr-create-teste/corpo.md'),
       log: (text) => output.log.push(text),
       error: (text) => output.error.push(text),
     },
@@ -103,86 +136,68 @@ describe('requestProblems', () => {
 });
 
 describe('main', () => {
-  it('abre o PR com assignee, labels e milestone da issue e põe no Project', () => {
+  it('abre o PR pelo gh pr create e aplica título, milestone, labels e Project', () => {
     const { deps, github, output } = fakeDeps();
     expect(main(ARGS, deps)).toBe(0);
-    const createCall = github.gh.mock.calls.find(
-      (call) => call[0][0] === 'pr',
-    )[0];
-    expect(createCall).toEqual([
-      'pr',
-      'create',
-      '-R',
-      'mateusmacedo/process-platform',
-      '--assignee',
-      '@me',
-      '--base',
-      'main',
-      '--head',
-      'chore/GH-21-creation-scripts',
-      '--title',
-      'chore(workspace): [GH-21] add the creation scripts',
-      '--body-file',
-      '-',
-      '--label',
-      'Tooling',
-      '--label',
-      'area:tooling',
-      '--label',
-      'area:ci',
-      '--milestone',
-      '01 Quadro e cartões',
+    expect(deps.writeBodyFile).toHaveBeenCalledWith('Closes #21\n');
+    expect(github.openPullRequest).toHaveBeenCalledWith({
+      base: 'main',
+      head: 'chore/GH-21-creation-scripts',
+      bodyFile: '/tmp/pr-create-teste/corpo.md',
+      draft: false,
+    });
+    expect(github.readPullRequest).toHaveBeenCalledWith(40);
+    expect(github.updatePullRequest).toHaveBeenCalledWith('PR_40', {
+      title: 'chore(workspace): [GH-21] add the creation scripts',
+      milestoneId: 'M_01',
+    });
+    expect(github.addLabels).toHaveBeenCalledWith('PR_40', [
+      'L_tooling',
+      'L_area_tooling',
+      'L_area_ci',
     ]);
-    expect(deps.lintHeader).toHaveBeenCalledWith(
-      'chore(workspace): add the creation scripts',
-    );
-    const createOptions = github.gh.mock.calls.find(
-      (call) => call[0][0] === 'pr',
-    )[1];
-    expect(createOptions).toEqual({ input: 'Closes #21\n' });
+    expect(github.addProjectItem).toHaveBeenCalledWith('PR_40');
     expect(github.setProjectFields).toHaveBeenCalledWith('ITEM', {
       Status: 'In Progress',
     });
-    expect(output.log[0]).toContain('PR criado');
+    expect(deps.lintHeader).toHaveBeenCalledWith(
+      'chore(workspace): add the creation scripts',
+    );
+    expect(output.log[0]).toContain('PR #40 criado');
   });
 
-  it('respeita --base, --head e --draft', () => {
+  it('abre como rascunho com --draft e não aceita base nem head da entrada', () => {
     const { deps, github } = fakeDeps();
-    const args = [
-      ...ARGS,
-      '--base',
-      'main',
-      '--head',
-      'chore/GH-21-x',
-      '--draft',
-    ];
-    expect(main(args, deps)).toBe(0);
-    const createCall = github.gh.mock.calls.find(
-      (call) => call[0][0] === 'pr',
-    )[0];
-    expect(createCall).toContain('--draft');
-    expect(createCall).toContain('chore/GH-21-x');
-    expect(deps.run).not.toHaveBeenCalled();
+    expect(main([...ARGS, '--draft'], deps)).toBe(0);
+    expect(github.openPullRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ draft: true }),
+    );
+    expect(main([...ARGS, '--base', 'release'], deps)).toBe(2);
+    expect(main([...ARGS, '--head', 'outra'], deps)).toBe(2);
   });
 
   it('no --dry-run confere sem criar', () => {
     const { deps, github, output } = fakeDeps();
     expect(main([...ARGS, '--dry-run'], deps)).toBe(0);
-    expect(github.gh.mock.calls.some((call) => call[0][0] === 'pr')).toBe(
-      false,
-    );
+    expect(github.openPullRequest).not.toHaveBeenCalled();
+    expect(deps.writeBodyFile).not.toHaveBeenCalled();
     expect(output.log[0]).toContain('Tudo certo para abrir o PR da #21');
   });
 
   it('recusa sem criar quando a issue ou o pedido estão incompletos', () => {
-    const { deps, output } = fakeDeps({
-      issue: { state: 'OPEN', labels: [], milestone: null },
+    const { deps, github, output } = fakeDeps({
+      issue: {
+        state: 'OPEN',
+        labels: { nodes: [] },
+        milestone: null,
+      },
       body: 'sem fechamento',
     });
     expect(main(ARGS, deps)).toBe(2);
     expect(output.error[0]).toContain('O PR não foi criado:');
     expect(output.error[0]).toContain('não tem label de área');
     expect(output.error[0]).toContain('`Closes #21`');
+    expect(github.openPullRequest).not.toHaveBeenCalled();
   });
 
   it('recusa quando faltam argumentos', () => {
@@ -192,25 +207,45 @@ describe('main', () => {
     expect(output.error[0]).toContain('falta --body-file');
   });
 
-  it('relata a falha ao ler a issue, ao criar ou ao pôr no Project', () => {
-    const reading = fakeDeps({ fail: (args) => args[0] === 'issue' });
+  it('relata a falha ao ler a issue e ao criar o PR', () => {
+    const reading = fakeDeps();
+    reading.github.readIssue.mockImplementation(() => {
+      throw new Error('#21 não existe');
+    });
     expect(main(ARGS, reading.deps)).toBe(1);
-    expect(reading.output.error[0]).toBe(
-      'O PR não foi criado: falhou issue view',
-    );
+    expect(reading.output.error[0]).toBe('O PR não foi criado: #21 não existe');
 
-    const creating = fakeDeps({ fail: (args) => args[0] === 'pr' });
+    const creating = fakeDeps();
+    creating.github.openPullRequest.mockImplementation(() => {
+      throw new Error('gh pr create falhou: sem branch no remoto');
+    });
     expect(main(ARGS, creating.deps)).toBe(1);
     expect(creating.output.error[0]).toBe(
-      'O PR não foi criado: falhou pr create',
+      'O PR não foi criado: gh pr create falhou: sem branch no remoto',
     );
+  });
 
-    const project = fakeDeps();
-    project.github.addProjectItem.mockImplementation(() => {
-      throw new Error('sem escopo project');
+  it('diz como corrigir o título quando ele não é aplicado', () => {
+    const { deps, github, output } = fakeDeps();
+    github.updatePullRequest.mockImplementation(() => {
+      throw new Error('sem permissão');
     });
-    expect(main(ARGS, project.deps)).toBe(1);
-    expect(project.output.error[0]).toContain('O PR foi criado');
+    expect(main(ARGS, deps)).toBe(1);
+    expect(output.error[0]).toContain('O PR #40 foi criado');
+    expect(output.error[0]).toContain('título provisório');
+    expect(output.error[0]).toContain(
+      'Troque o título para "chore(workspace): [GH-21] add the creation scripts"',
+    );
+    expect(github.addLabels).not.toHaveBeenCalled();
+  });
+
+  it('diz o que faltou quando labels ou Project falham', () => {
+    const { deps, github, output } = fakeDeps();
+    github.addLabels.mockImplementation(() => {
+      throw new Error('label sumiu');
+    });
+    expect(main(ARGS, deps)).toBe(1);
+    expect(output.error[0]).toContain('faltou terminar: label sumiu');
   });
 
   it('mostra a ajuda e o erro de uso', () => {
@@ -218,5 +253,68 @@ describe('main', () => {
     expect(main(['--help'], deps)).toBe(0);
     expect(output.log[0]).toContain('Uso: node tools/ai/github/pr-create.mjs');
     expect(main(['--x'], deps)).toBe(2);
+  });
+});
+
+describe('argumentos do gh', () => {
+  it('nenhum argumento do gh leva título, corpo, labels ou milestone da entrada', () => {
+    const calls = [];
+    const responses = [
+      ['issue(number', { repository: { issue: ISSUE } }],
+      ['defaultBranchRef', REPOSITORY],
+      ['pullRequest(number', { repository: { pullRequest: { id: 'PR_40' } } }],
+      ['fields(first', PROJECT],
+      [
+        'addProjectV2ItemById',
+        { addProjectV2ItemById: { item: { id: 'IT' } } },
+      ],
+    ];
+    const github = createGitHub((bin, args, options) => {
+      calls.push({ bin, args });
+      if (args[0] === 'pr') {
+        return {
+          status: 0,
+          stdout: 'https://github.com/o/r/pull/40\n',
+          stderr: '',
+        };
+      }
+      const { query } = JSON.parse(options.input);
+      const data = responses.find(([key]) => query.includes(key))?.[1] ?? {};
+      return { status: 0, stdout: JSON.stringify({ data }), stderr: '' };
+    });
+    const output = [];
+    const deps = {
+      github,
+      run: () => ({ status: 0, stdout: 'chore/GH-21-creation-scripts\n' }),
+      lintHeader: () => [],
+      readFile: () => 'Closes #21\ncorpo livre do PR\n',
+      writeBodyFile,
+      log: (text) => output.push(text),
+      error: (text) => output.push(text),
+    };
+
+    expect(main(ARGS, deps)).toBe(0);
+
+    const ghArgs = calls
+      .filter((call) => call.bin === 'gh')
+      .map((call) => call.args);
+    const joined = ghArgs.map((args) => args.join(' ')).join('\n');
+    for (const value of [
+      'add the creation scripts',
+      'corpo livre',
+      'area:tooling',
+      'Tooling',
+      '01 Quadro e cartões',
+    ]) {
+      expect(joined).not.toContain(value);
+    }
+    const create = ghArgs.find((args) => args[0] === 'pr');
+    const bodyFile = create[create.indexOf('--body-file') + 1];
+    expect(readFileSync(bodyFile, 'utf8')).toBe(
+      'Closes #21\ncorpo livre do PR\n',
+    );
+    expect(ghArgs.filter((args) => args[0] === 'api')).toEqual(
+      Array(ghArgs.length - 1).fill(['api', 'graphql', '--input', '-']),
+    );
   });
 });

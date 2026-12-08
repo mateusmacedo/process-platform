@@ -1,30 +1,44 @@
 import { describe, expect, it } from 'vitest';
 
-import { assertSafeArgs, createGitHub, runCommand } from './gh.mjs';
+import { createGitHub, PROVISIONAL_TITLE, runCommand } from './gh.mjs';
 
-const FIELDS = {
-  fields: [
-    {
-      id: 'F-status',
-      name: 'Status',
-      options: [
-        { id: 'O-todo', name: 'Todo' },
-        { id: 'O-progress', name: 'In Progress' },
-      ],
+const PROJECT_DATA = {
+  user: {
+    projectV2: {
+      id: 'PROJ',
+      fields: {
+        nodes: [
+          {
+            id: 'F-status',
+            name: 'Status',
+            options: [
+              { id: 'O-todo', name: 'Todo' },
+              { id: 'O-progress', name: 'In Progress' },
+            ],
+          },
+          { id: 'F-estimate', name: 'Estimate' },
+        ],
+      },
     },
-    { id: 'F-estimate', name: 'Estimate' },
-  ],
+  },
 };
 
-function fakeRun(responses) {
-  const calls = [];
+/**
+ * `gh` falso: responde pela primeira palavra-chave da consulta que aparece
+ * em `responses` e guarda cada requisição recebida pelo stdin.
+ */
+function fakeGh(responses = {}) {
+  const requests = [];
   const run = (bin, args, options) => {
-    calls.push({ bin, args, options });
-    const key = args.slice(0, 2).join(' ');
-    const response = responses[key] ?? { stdout: '' };
-    return { status: 0, stderr: '', ...response };
+    const request = JSON.parse(options.input);
+    requests.push({ bin, args, ...request });
+    const key = Object.keys(responses).find((name) =>
+      request.query.includes(name),
+    );
+    const response = key ? responses[key] : { data: {} };
+    return { status: 0, stdout: JSON.stringify(response), stderr: '' };
   };
-  return { run, calls };
+  return { run, requests };
 }
 
 describe('runCommand', () => {
@@ -54,85 +68,175 @@ describe('runCommand', () => {
 });
 
 describe('createGitHub', () => {
-  it('lança com a mensagem do gh quando o comando falha', () => {
-    const github = createGitHub(() => ({
-      status: 1,
-      stdout: '',
-      stderr: 'HTTP 404\n',
-    }));
-    expect(() => github.gh(['issue', 'view', '9'])).toThrow(
-      'gh issue view falhou: HTTP 404',
-    );
-  });
-
-  it('manda a consulta GraphQL pelo stdin e devolve o data', () => {
-    const { run, calls } = fakeRun({
-      'api graphql': {
-        stdout: '{"data":{"repository":{"issue":{"id":"I_1"}}}}',
-      },
+  it('chama o gh só com constantes e manda a requisição pelo stdin', () => {
+    const { run, requests } = fakeGh({
+      issue: { data: { repository: { issue: { id: 'I_1' } } } },
     });
     expect(createGitHub(run).issueNodeId(21)).toBe('I_1');
-    const sent = JSON.parse(calls[0].options.input);
-    expect(sent.variables).toEqual({
+    expect(requests[0].bin).toBe('gh');
+    expect(requests[0].args).toEqual(['api', 'graphql', '--input', '-']);
+    expect(requests[0].variables).toEqual({
       owner: 'mateusmacedo',
       name: 'process-platform',
       number: 21,
     });
   });
 
-  it('lança os erros do GraphQL e a issue inexistente', () => {
-    const failing = createGitHub(
-      fakeRun({
-        'api graphql': { stdout: '{"errors":[{"message":"sem acesso"}]}' },
-      }).run,
+  it('lança os erros do GraphQL e a falha sem resposta', () => {
+    const withErrors = createGitHub(
+      fakeGh({ addBlockedBy: { errors: [{ message: 'sem acesso' }] } }).run,
     );
-    expect(() => failing.addBlockedBy('I_1', 'I_2')).toThrow('sem acesso');
-    const missing = createGitHub(
-      fakeRun({
-        'api graphql': { stdout: '{"data":{"repository":{"issue":null}}}' },
-      }).run,
+    expect(() => withErrors.addBlockedBy('I_1', 'I_2')).toThrow('sem acesso');
+    const broken = createGitHub(() => ({
+      status: 1,
+      stdout: '',
+      stderr: 'HTTP 502\n',
+    }));
+    expect(() => broken.repositoryInfo()).toThrow(
+      'gh api graphql falhou: HTTP 502',
     );
-    expect(() => missing.issueNodeId(999)).toThrow('#999 não existe');
   });
 
-  it('cria a issue e lê os IDs da criação pelo GraphQL', () => {
-    const { run, calls } = fakeRun({
-      'api graphql': {
-        stdout:
-          '{"data":{"createIssue":{"issue":{"number":30}},"viewer":{"id":"U"}}}',
+  it('lança quando a issue ou o PR não existem', () => {
+    const github = createGitHub(
+      fakeGh({ repository: { data: { repository: { issue: null } } } }).run,
+    );
+    expect(() => github.readIssue(999)).toThrow('#999 não existe');
+  });
+
+  it('lê issue, PR, repositório e IDs da criação', () => {
+    const { run, requests } = fakeGh({
+      'pullRequest(number': {
+        data: { repository: { pullRequest: { id: 'PR_1', title: 't' } } },
       },
+      'issue(number': {
+        data: { repository: { issue: { id: 'I_1', state: 'OPEN' } } },
+      },
+      issueTypes: { data: { viewer: { id: 'U' } } },
+      defaultBranchRef: { data: { viewer: { id: 'U' } } },
+    });
+    const github = createGitHub(run);
+    expect(github.readPullRequest(22)).toEqual({ id: 'PR_1', title: 't' });
+    expect(github.readIssue(21)).toEqual({ id: 'I_1', state: 'OPEN' });
+    expect(github.creationIds().viewer).toEqual({ id: 'U' });
+    expect(github.repositoryInfo().viewer).toEqual({ id: 'U' });
+    expect(requests[2].variables.project).toBe(6);
+  });
+
+  it('manda cada mutation com o input pelo stdin', () => {
+    const { run, requests } = fakeGh({
+      createIssue: { data: { createIssue: { issue: { number: 30 } } } },
     });
     const github = createGitHub(run);
     expect(github.createIssue({ title: 't' })).toEqual({ number: 30 });
-    expect(github.creationIds().viewer).toEqual({ id: 'U' });
-    expect(JSON.parse(calls[1].options.input).variables.project).toBe(6);
+    github.addLabels('PR', ['L']);
+    github.updatePullRequest('PR', { title: 'novo', milestoneId: 'M' });
+    github.addComment('I', 'texto');
+    github.updateComment('C', 'texto novo');
+    expect(requests.map((request) => request.variables.input)).toEqual([
+      { title: 't' },
+      { labelableId: 'PR', labelIds: ['L'] },
+      { pullRequestId: 'PR', title: 'novo', milestoneId: 'M' },
+      { subjectId: 'I', body: 'texto' },
+      { id: 'C', body: 'texto novo' },
+    ]);
+  });
+
+  it('cria o PR pelo gh pr create com título provisório e assignee @me', () => {
+    const calls = [];
+    const github = createGitHub((bin, args, options) => {
+      calls.push({ bin, args, options });
+      return {
+        status: 0,
+        stdout: 'Creating pull request\nhttps://github.com/o/r/pull/40\n',
+        stderr: '',
+      };
+    });
+    expect(
+      github.openPullRequest({
+        base: 'main',
+        head: 'chore/GH-21-x',
+        bodyFile: '/tmp/pr-create-a/corpo.md',
+        draft: true,
+      }),
+    ).toBe('https://github.com/o/r/pull/40');
+    expect(calls[0].args).toEqual([
+      'pr',
+      'create',
+      '--repo',
+      'mateusmacedo/process-platform',
+      '--assignee',
+      '@me',
+      '--title',
+      PROVISIONAL_TITLE,
+      '--base',
+      'main',
+      '--head',
+      'chore/GH-21-x',
+      '--body-file',
+      '/tmp/pr-create-a/corpo.md',
+      '--draft',
+    ]);
+    expect(calls[0].options).toBeUndefined();
+  });
+
+  it('lança quando o gh pr create falha', () => {
+    const github = createGitHub(() => ({
+      status: 1,
+      stdout: '',
+      stderr: 'a branch não existe no remoto\n',
+    }));
+    expect(() =>
+      github.openPullRequest({ base: 'main', head: 'x', bodyFile: 'f' }),
+    ).toThrow('gh pr create falhou: a branch não existe no remoto');
   });
 
   it('adiciona o item ao Project 6 e preenche campo de opção e numérico', () => {
-    const { run, calls } = fakeRun({
-      'project item-add': { stdout: '{"id":"ITEM"}' },
-      'project view': { stdout: '{"id":"PROJ"}' },
-      'project field-list': { stdout: JSON.stringify(FIELDS) },
+    const { run, requests } = fakeGh({
+      'fields(first': { data: PROJECT_DATA },
+      addProjectV2ItemById: {
+        data: { addProjectV2ItemById: { item: { id: 'ITEM' } } },
+      },
+      createProjectV2StatusUpdate: {
+        data: {
+          createProjectV2StatusUpdate: { statusUpdate: { id: 'S' } },
+        },
+      },
     });
     const github = createGitHub(run);
-    expect(github.addProjectItem('https://x/issues/1')).toBe('ITEM');
+    expect(github.addProjectItem('I_1')).toBe('ITEM');
     github.setProjectFields('ITEM', { Status: 'In Progress', Estimate: 5 });
-    const edits = calls
-      .filter((call) => call.args[1] === 'item-edit')
-      .map((call) => call.args.slice(-2));
-    expect(edits).toEqual([
-      ['--single-select-option-id', 'O-progress'],
-      ['--number', '5'],
+    expect(github.createStatusUpdate({ status: 'ON_TRACK' })).toEqual({
+      id: 'S',
+    });
+    const inputs = requests
+      .map((request) => request.variables.input)
+      .filter(Boolean);
+    expect(inputs).toEqual([
+      { projectId: 'PROJ', contentId: 'I_1' },
+      {
+        projectId: 'PROJ',
+        itemId: 'ITEM',
+        fieldId: 'F-status',
+        value: { singleSelectOptionId: 'O-progress' },
+      },
+      {
+        projectId: 'PROJ',
+        itemId: 'ITEM',
+        fieldId: 'F-estimate',
+        value: { number: 5 },
+      },
+      { projectId: 'PROJ', status: 'ON_TRACK' },
     ]);
-    expect(calls[0].args).toContain('--owner');
+    const projectQueries = requests.filter((request) =>
+      request.query.includes('fields(first'),
+    );
+    expect(projectQueries).toHaveLength(1);
   });
 
-  it('recusa campo ou opção que o Project não tem', () => {
+  it('recusa campo, opção ou Project que não existem', () => {
     const github = createGitHub(
-      fakeRun({
-        'project view': { stdout: '{"id":"PROJ"}' },
-        'project field-list': { stdout: JSON.stringify(FIELDS) },
-      }).run,
+      fakeGh({ 'fields(first': { data: PROJECT_DATA } }).run,
     );
     expect(() => github.setProjectFields('ITEM', { Priority: 'P1' })).toThrow(
       'não tem o campo Priority',
@@ -140,57 +244,11 @@ describe('createGitHub', () => {
     expect(() => github.setProjectFields('ITEM', { Status: 'Done' })).toThrow(
       'não tem a opção Done',
     );
-  });
-});
-
-describe('assertSafeArgs', () => {
-  it.each([
-    [
-      [
-        'issue',
-        'view',
-        '21',
-        '-R',
-        'mateusmacedo/process-platform',
-        '--json',
-        'state',
-      ],
-    ],
-    [['api', 'graphql', '--input', '-']],
-    [
-      [
-        'pr',
-        'create',
-        '--title',
-        'chore(ci): [GH-1] add x',
-        '--body-file',
-        '-',
-      ],
-    ],
-    [['project', 'item-edit', '--number', '5']],
-  ])('aceita %j', (args) => {
-    expect(() => assertSafeArgs(args)).not.toThrow();
-  });
-
-  it.each([
-    [['auth', 'token'], 'subcomando do gh fora da lista: auth'],
-    [['pr', 'merge', '22'], 'subcomando do gh fora da lista: pr merge'],
-    [['issue', 'view', '21', '--web'], 'flag fora da lista: --web'],
-    [['api', 'repos/o/r', '-f', 'x=1'], 'flag fora da lista: -f'],
-    [['pr', 'create', '--title', '--exec'], 'flag fora da lista: --exec'],
-    [['pr', 'create', '--title', 'linha\nquebrada'], 'argumento recusado'],
-    [['issue', 'view', ''], 'argumento recusado'],
-  ])('recusa %j', (args, message) => {
-    expect(() => assertSafeArgs(args)).toThrow(message);
-  });
-
-  it('não chama o gh quando o argumento é recusado', () => {
-    let called = false;
-    const github = createGitHub(() => {
-      called = true;
-      return { status: 0, stdout: '', stderr: '' };
-    });
-    expect(() => github.gh(['pr', 'merge', '22'])).toThrow('fora da lista');
-    expect(called).toBe(false);
+    const missing = createGitHub(
+      fakeGh({ 'fields(first': { data: { user: null } } }).run,
+    );
+    expect(() => missing.addProjectItem('I_1')).toThrow(
+      'o Project 6 não foi encontrado',
+    );
   });
 });
