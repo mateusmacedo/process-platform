@@ -27,6 +27,10 @@ function withUnit(value, unit) {
   return text === EMPTY_CELL ? text : `${text} ${unit}`;
 }
 
+function inParentheses(text) {
+  return text ? ` (${text})` : '';
+}
+
 function weeklyChart(metrics, { title, yTitle, series, ceiling }) {
   return xyChart({
     title,
@@ -124,6 +128,7 @@ function leadTimeSection(metrics) {
 function failureSection(metrics) {
   const { failures } = metrics;
   const numbers = failures.failedNumbers.map((n) => `#${n}`).join(', ');
+  const failedMerges = inParentheses(numbers);
   return [
     '### Taxa de falha de mudança',
     sourceAndFormula(
@@ -136,7 +141,7 @@ function failureSection(metrics) {
       series: [{ kind: 'bar', values: failures.weekly }],
       ceiling: PERCENT_CEILING,
     }),
-    `Na janela: ${withUnit(failures.overall, '%')}, ${failures.failed} de ${failures.total} merges${numbers ? ` (${numbers})` : ''}.`,
+    `Na janela: ${withUnit(failures.overall, '%')}, ${failures.failed} de ${failures.total} merges${failedMerges}.`,
   ].join('\n\n');
 }
 
@@ -293,9 +298,12 @@ function qualityBody(metrics) {
     return `SonarCloud indisponível nesta execução (${quality?.error ?? 'sem consulta'}); o gate e a cobertura voltam na próxima.`;
   }
   const failed = quality.failedConditions.join(', ');
+  const failedConditions = inParentheses(
+    failed && `condições em falha: ${failed}`,
+  );
   return [
     `Taxa de falha de mudança na janela: ${withUnit(failures.overall, '%')} (veja DORA).`,
-    `Quality gate: **${quality.gate}**${failed ? ` (condições em falha: ${failed})` : ''}.`,
+    `Quality gate: **${quality.gate}**${failedConditions}.`,
     table(['Medida na `main`', 'Valor'], qualityRows(quality.measures)),
     weeklyChart(metrics, {
       title: 'Cobertura do SonarCloud',
