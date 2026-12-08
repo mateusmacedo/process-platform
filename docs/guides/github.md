@@ -43,14 +43,9 @@ Os demais assistentes leem as rules pelo `AGENTS.md`, e os workflows abaixo pega
 
 O labeler fica dentro do run do `PR rules` porque label posta com o `GITHUB_TOKEN` não dispara outro workflow: num workflow separado, o check ficaria reprovado até a próxima mudança no PR.
 
-### Tornar o `PR rules` obrigatório
+### O `PR rules` no ruleset da `main`
 
-O check só vira obrigatório depois que o `pr-rules.yml` estiver na `main`; antes disso, ele bloquearia os PRs abertos. O comando acrescenta o contexto `PR rules` às checagens exigidas do ruleset da `main`:
-
-```bash
-gh api repos/mateusmacedo/process-platform/rulesets/28504536 --jq '{name, target, enforcement, conditions, bypass_actors, rules: [.rules[] | if .parameters == null then del(.parameters) else . end | if .type == "required_status_checks" then .parameters.required_status_checks += [{"context": "PR rules"}] else . end]}' \
-  | gh api --method PUT repos/mateusmacedo/process-platform/rulesets/28504536 --input -
-```
+Desde 08/12/2026, o `PR rules` é um dos checks obrigatórios do ruleset da `main`, ao lado de `Checks`, `E2E`, `Format`, `actionlint + pinning + renovate-config` e `Análise` ([ADR 0015](../adr/0015-metas-de-qualidade-e-gate-obrigatorio.md)). O PR aberto por bot, como o do Renovate, passa no check, porque não nasce de uma issue.
 
 Confira com `gh api repos/mateusmacedo/process-platform/rulesets/28504536 --jq '.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks'`.
 
