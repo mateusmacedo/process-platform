@@ -234,12 +234,11 @@ class DynamoBoardsTest {
   void keepsACancellationForAnotherReason() {
     TransactionCanceledException busy = canceled(NONE, "ThrottlingError");
     dynamo.refusesWrites(busy);
+    Uni<Board> creating = boards.create(
+        Board.create(ID, "Compras", CodePrefix.standard(), BY), CONTEXT);
 
     TransactionCanceledException kept = assertThrows(
-        TransactionCanceledException.class,
-        () -> await(boards.create(
-            Board.create(ID, "Compras", CodePrefix.standard(), BY),
-            CONTEXT)));
+        TransactionCanceledException.class, () -> await(creating));
 
     assertSame(busy, kept);
   }
@@ -292,6 +291,7 @@ class DynamoBoardsTest {
     QueryRequest sent = dynamo.queries().get(0);
     assertEquals("gsi2", sent.indexName());
     assertEquals(20, sent.limit());
+    assertFalse(sent.hasExclusiveStartKey());
   }
 
   @Test

@@ -40,12 +40,12 @@ class LegacyStateTest {
   }
 
   private static Card withRun() {
-    return card().storeLegacy(PROCESS, BY).state();
+    return CardLegacy.storeLegacy(card(), PROCESS, BY).state();
   }
 
   @Test
   void storesTheValueOfTheCardWithTheNameOfTheField() {
-    Change<Card> stored = card().storeLegacy(PROCESS, BY);
+    Change<Card> stored = CardLegacy.storeLegacy(card(), PROCESS, BY);
 
     assertEquals(Optional.of(RUN),
         stored.state().legacy().value(LegacyField.PROCESS));
@@ -57,7 +57,7 @@ class LegacyStateTest {
   void keepsTheSameValueWithoutFact() {
     Card stored = withRun();
 
-    assertTrue(stored.storeLegacy(PROCESS, BY).isEmpty());
+    assertTrue(CardLegacy.storeLegacy(stored, PROCESS, BY).isEmpty());
   }
 
   @Test
@@ -65,7 +65,7 @@ class LegacyStateTest {
     LegacyValue next = new LegacyValue(LegacyField.PROCESS,
         "{\"definitionId\":\"d-1\",\"version\":3}");
 
-    Change<Card> replaced = withRun().storeLegacy(next, BY);
+    Change<Card> replaced = CardLegacy.storeLegacy(withRun(), next, BY);
 
     assertEquals(Optional.of(next.json()),
         replaced.state().legacy().value(LegacyField.PROCESS));
@@ -74,7 +74,8 @@ class LegacyStateTest {
 
   @Test
   void clearsTheFieldOfTheCard() {
-    Change<Card> cleared = withRun().clearLegacy(LegacyField.PROCESS, BY);
+    Change<Card> cleared = CardLegacy.clearLegacy(withRun(),
+        LegacyField.PROCESS, BY);
 
     assertEquals(LegacyFields.none(), cleared.state().legacy());
     assertEquals(List.of(new CardLegacyCleared(BY.occurrence("card-1"),
@@ -83,19 +84,23 @@ class LegacyStateTest {
 
   @Test
   void clearsNothingWithoutTheField() {
-    assertTrue(card().clearLegacy(LegacyField.STEP_OF, BY).isEmpty());
+    assertTrue(
+        CardLegacy.clearLegacy(card(), LegacyField.STEP_OF, BY).isEmpty());
   }
 
   @Test
   void refusesTheFieldOfTheBoardOnTheCardAndTheOtherWayAround() {
+    Card card = card();
+    Board board = board();
+
     assertThrows(IllegalArgumentException.class,
-        () -> card().storeLegacy(BINDINGS, BY));
+        () -> CardLegacy.storeLegacy(card, BINDINGS, BY));
     assertThrows(IllegalArgumentException.class,
-        () -> card().clearLegacy(LegacyField.BINDINGS, BY));
+        () -> CardLegacy.clearLegacy(card, LegacyField.BINDINGS, BY));
     assertThrows(IllegalArgumentException.class,
-        () -> board().storeLegacy(PROCESS, BY));
+        () -> board.storeLegacy(PROCESS, BY));
     assertThrows(IllegalArgumentException.class,
-        () -> board().clearLegacy(LegacyField.STEP_OF, BY));
+        () -> board.clearLegacy(LegacyField.STEP_OF, BY));
   }
 
   @Test
@@ -105,9 +110,11 @@ class LegacyStateTest {
     Card retitled = stored.retitle("Comprar chá", BY).state();
     Card moved = retitled
         .moveTo(new ColumnId("c-doing"), Position.first(), BY).state();
-    Card archived = moved.archiveWith(moved, BY).state();
-    Card restored = archived.restoreWith(archived, new ColumnId("c-todo"),
-        Position.first(), BoardLabels.none(), BY).state();
+    Card archived = CardArchiving.archiveWith(moved, moved, BY).state();
+    Card restored = CardArchiving
+        .restoreWith(archived, archived, new ColumnId("c-todo"),
+            Position.first(), BoardLabels.none(), BY)
+        .state();
 
     assertEquals(stored.legacy(), retitled.legacy());
     assertEquals(stored.legacy(), moved.legacy());
@@ -117,8 +124,9 @@ class LegacyStateTest {
 
   @Test
   void leavesTheFieldsOutOfTheCopy() {
-    Card copy = withRun().copyAs(new CardId("card-9"), 9, Position.first(),
-        Optional.empty(), true, BoardLabels.none(), CodePrefix.standard(), BY)
+    Card copy = new CardCopying(BoardLabels.none(), CodePrefix.standard(), BY)
+        .copy(withRun(), new CardId("card-9"), 9, Position.first(),
+            Optional.empty(), true)
         .state();
 
     assertSame(LegacyFields.none(), copy.legacy());

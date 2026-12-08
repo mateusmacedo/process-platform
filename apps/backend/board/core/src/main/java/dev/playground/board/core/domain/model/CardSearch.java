@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 /**
  * Busca de cartões de um quadro pelo título e pelo código ({@code QD-12}): o
  * cartão entra quando tem todas as palavras, sem contar acentos e maiúsculas,
- * como a busca do painel. Sem palavras, todo cartão entra.
+ * como a busca do painel. Sem palavras, cada cartão entra.
  */
 public record CardSearch(List<String> words, CodePrefix prefix) {
 

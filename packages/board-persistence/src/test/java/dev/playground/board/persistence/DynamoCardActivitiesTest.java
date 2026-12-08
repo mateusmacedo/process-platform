@@ -61,8 +61,9 @@ class DynamoCardActivitiesTest {
 
     assertEquals(List.of(MOVED, EARLIER), page.entries());
     assertEquals(SORT, ActivityCursor.decode(WORKSPACE, CARD,
-        page.nextCursor()).get("sk").s());
+        page.nextCursor()).orElseThrow().get("sk").s());
     QueryRequest sent = dynamo.queries().get(0);
+    assertFalse(sent.hasExclusiveStartKey());
     assertFalse(sent.scanIndexForward());
     assertTrue(sent.consistentRead());
     assertEquals(20, sent.limit());
@@ -131,8 +132,8 @@ class DynamoCardActivitiesTest {
     assertEquals(Code.INVALID_INPUT, notBase64.code());
     assertEquals(Code.INVALID_INPUT, notActivity.code());
     assertEquals(Code.INVALID_INPUT, empty.code());
-    assertNull(ActivityCursor.decode(WORKSPACE, CARD, " "));
-    assertNull(ActivityCursor.decode(WORKSPACE, CARD, null));
+    assertTrue(ActivityCursor.decode(WORKSPACE, CARD, " ").isEmpty());
+    assertTrue(ActivityCursor.decode(WORKSPACE, CARD, null).isEmpty());
     assertNull(ActivityCursor.encode(Map.of()));
     assertNull(ActivityCursor.encode(null));
   }

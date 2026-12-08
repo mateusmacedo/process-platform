@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
@@ -19,24 +20,28 @@ import java.util.Map;
  * Segue o contrato da porta: os comentários de cada cartão do mais antigo ao
  * mais recente, e a remoção do que já saiu responde {@code not_found}.
  */
-class InMemoryComments implements Comments {
+public class InMemoryComments implements Comments {
 
   private static final Comparator<Comment> BY_CREATION = Comparator
       .comparing(Comment::createdAt)
       .thenComparing(comment -> comment.id().value());
 
-  private final FactLog log;
+  private final WriteRecorder recorder;
   private final Map<WorkspaceId, Map<CommentId, Comment>> stored = new LinkedHashMap<>();
 
-  InMemoryComments(FactLog log) {
-    this.log = log;
+  public InMemoryComments(WriteRecorder recorder) {
+    this.recorder = recorder;
   }
 
-  void put(WorkspaceId workspace, Comment comment) {
+  public void clear() {
+    stored.clear();
+  }
+
+  public void put(WorkspaceId workspace, Comment comment) {
     of(workspace).put(comment.id(), comment);
   }
 
-  Comment get(WorkspaceId workspace, CommentId id) {
+  public Comment get(WorkspaceId workspace, CommentId id) {
     return of(workspace).get(id);
   }
 
@@ -62,7 +67,8 @@ class InMemoryComments implements Comments {
           comment.author(), comment.text(), comment.createdAt(),
           comment.revision().next());
       put(workspace, saved);
-      log.record(creation.facts(), context);
+      recorder.commit(workspace, context, Effect.CREATED, saved,
+          creation.facts());
       return saved;
     });
   }
@@ -75,7 +81,8 @@ class InMemoryComments implements Comments {
       if (removed == null) {
         throw BoardError.notFound("Comentário não encontrado");
       }
-      log.record(removal.facts(), context);
+      recorder.commit(workspace, context, Effect.DELETED, null,
+          removal.facts());
       return null;
     });
   }

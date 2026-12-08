@@ -37,6 +37,10 @@ class CardArchiveTest {
     return new Occurrence("w-1", cardId, "p-ana", "2026-12-05T12:00:00Z");
   }
 
+  private static CardCopying copying() {
+    return new CardCopying(CATALOG, CodePrefix.standard(), BY);
+  }
+
   private static Card card(String id, String title) {
     return new Card(new CardId(id), BOARD, TODO, 3, Position.first(), title,
         "Detalhes", Optional.of(new CardTypeId("t-1")),
@@ -51,14 +55,15 @@ class CardArchiveTest {
   }
 
   private static Card archived(String id, String title, String root) {
-    return card(id, title).archiveWith(card(root, "Raiz"), BY).state();
+    return CardArchiving.archiveWith(card(id, title), card(root, "Raiz"), BY)
+        .state();
   }
 
   @Test
   void archivesTheCardItselfKeepingWhereItWas() {
     Card move = card("card-1", "Mudança");
 
-    Change<Card> change = move.archiveWith(move, BY);
+    Change<Card> change = CardArchiving.archiveWith(move, move, BY);
 
     assertEquals(Optional.of(new Archival(NOW, move.id())),
         change.state().archival());
@@ -72,7 +77,8 @@ class CardArchiveTest {
   void archivesADescendantWithTheRootInTheFact() {
     Card root = card("card-1", "Mudança");
 
-    Change<Card> change = card("card-2", "Caixas").archiveWith(root, BY);
+    Change<Card> change = CardArchiving.archiveWith(card("card-2", "Caixas"),
+        root, BY);
 
     assertEquals(new CardId("card-1"),
         change.state().archival().orElseThrow().root());
@@ -85,7 +91,7 @@ class CardArchiveTest {
     Card gone = archived("card-1", "Mudança", "card-1");
 
     BoardError archiving = assertThrows(BoardError.class,
-        () -> gone.archiveWith(gone, BY));
+        () -> CardArchiving.archiveWith(gone, gone, BY));
     BoardError changing = assertThrows(BoardError.class, gone::requireLive);
 
     assertEquals(Code.CONFLICT, archiving.code());
@@ -99,14 +105,14 @@ class CardArchiveTest {
     Card carried = archived("card-2", "Caixas", "card-1");
 
     BoardError notArchived = assertThrows(BoardError.class,
-        live::requireRestorable);
+        () -> CardArchiving.requireRestorable(live));
     BoardError withAnother = assertThrows(BoardError.class,
-        carried::requireRestorable);
+        () -> CardArchiving.requireRestorable(carried));
 
     assertEquals("O cartão Mudança não está arquivado.",
         notArchived.getMessage());
     assertEquals(Code.CONFLICT, withAnother.code());
-    archived("card-1", "Mudança", "card-1").requireRestorable();
+    CardArchiving.requireRestorable(archived("card-1", "Mudança", "card-1"));
   }
 
   @Test
@@ -114,7 +120,8 @@ class CardArchiveTest {
     Card gone = archived("card-1", "Mudança", "card-1");
     Position end = Position.after(Position.first()).orElseThrow();
 
-    Change<Card> change = gone.restoreWith(gone, DOING, end, CATALOG, BY);
+    Change<Card> change = CardArchiving.restoreWith(gone, gone, DOING, end,
+        CATALOG, BY);
 
     assertFalse(change.state().isArchived());
     assertEquals(DOING, change.state().column());
@@ -129,7 +136,8 @@ class CardArchiveTest {
     Card root = archived("card-1", "Mudança", "card-1");
     Card carried = archived("card-2", "Caixas", "card-1");
 
-    Change<Card> change = carried.restoreWith(root, TODO, Position.first(),
+    Change<Card> change = CardArchiving.restoreWith(carried, root, TODO,
+        Position.first(),
         CATALOG, BY);
 
     assertEquals(List.of(new CardRestored(at("card-2"), "c-todo",
@@ -139,18 +147,18 @@ class CardArchiveTest {
   @Test
   void refusesToRestoreACardThatIsNotArchived() {
     Card live = card("card-1", "Mudança");
+    Position first = Position.first();
 
-    assertThrows(IllegalStateException.class, () -> live.restoreWith(live,
-        TODO, Position.first(), CATALOG, BY));
+    assertThrows(IllegalStateException.class,
+        () -> CardArchiving.restoreWith(live, live, TODO, first, CATALOG, BY));
   }
 
   @Test
   void copiesTheContentButNotTheLinksOfTheCard() {
     Card original = card("card-1", "Mudança");
 
-    Change<Card> change = original.copyAs(new CardId("card-7"), 12,
-        Position.first(), Optional.of(new CardId("card-6")), false, CATALOG,
-        CodePrefix.standard(), BY);
+    Change<Card> change = copying().copy(original, new CardId("card-7"), 12,
+        Position.first(), Optional.of(new CardId("card-6")), false);
 
     Card copy = change.state();
     assertEquals("Mudança", copy.title());
@@ -177,16 +185,15 @@ class CardArchiveTest {
   void marksTheRootCopyAndCutsALongTitleToFit() {
     String longTitle = "x".repeat(Card.TITLE_MAX_LENGTH);
 
-    Card marked = card("card-1", "Mudança").copyAs(new CardId("card-7"), 12,
-        Position.first(), Optional.empty(), true, CATALOG,
-        CodePrefix.standard(), BY).state();
-    Card cut = card("card-2", longTitle).copyAs(new CardId("card-8"), 13,
-        Position.first(), Optional.empty(), true, CATALOG,
-        CodePrefix.standard(), BY).state();
+    Card marked = copying().copy(card("card-1", "Mudança"),
+        new CardId("card-7"), 12, Position.first(), Optional.empty(), true)
+        .state();
+    Card cut = copying().copy(card("card-2", longTitle), new CardId("card-8"),
+        13, Position.first(), Optional.empty(), true).state();
 
     assertEquals("Mudança (cópia)", marked.title());
     assertEquals(Card.TITLE_MAX_LENGTH, cut.title().length());
-    assertTrue(cut.title().endsWith(Card.COPY_MARK));
+    assertTrue(cut.title().endsWith(CardCopying.COPY_MARK));
   }
 
   @Test
@@ -198,9 +205,9 @@ class CardArchiveTest {
     Card gone = archived("card-1", "Mudança", "card-1");
 
     BoardError parent = assertThrows(BoardError.class,
-        () -> live.nestUnder(gone, Optional.empty(), BY));
+        () -> CardNesting.nestUnder(live, gone, Optional.empty(), BY));
     BoardError blocker = assertThrows(BoardError.class,
-        () -> live.addBlocker(gone, BY));
+        () -> CardBlocking.addBlocker(live, gone, BY));
 
     assertEquals("O cartão Mudança está arquivado e não pode ser pai de outro"
         + " cartão.", parent.getMessage());

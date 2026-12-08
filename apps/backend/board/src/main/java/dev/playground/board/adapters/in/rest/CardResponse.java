@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardDue;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ChecklistItem;
@@ -87,7 +88,7 @@ public record CardResponse(String id, String boardId, String columnId,
         card.fields().values(),
         view.labels().stream().map(LabelId::value).toList(),
         card.due().map(due -> due.date().toString()).orElse(null),
-        card.due().filter(due -> due.done()).isPresent(),
+        card.due().filter(CardDue::done).isPresent(),
         card.checklist().items().stream().map(ChecklistItemResponse::of)
             .toList(),
         card.assignee().map(PersonId::value).orElse(null), card.attachments(),

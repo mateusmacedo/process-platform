@@ -39,8 +39,9 @@ class ChecklistTest {
 
   @Test
   void addsTheItemNotDoneAtTheEndWithTheProgress() {
-    Change<Card> change = cardWith(quoteDoneAndPay())
-        .addChecklistItem(new ChecklistItemId("i-3"), " Guardar nota ", BY);
+    Change<Card> change = CardChecklist.addChecklistItem(
+        cardWith(quoteDoneAndPay()), new ChecklistItemId("i-3"),
+        " Guardar nota ", BY);
 
     List<ChecklistItem> items = change.state().checklist().items();
     assertEquals(new ChecklistItem(new ChecklistItemId("i-3"), "Guardar nota",
@@ -56,9 +57,10 @@ class ChecklistTest {
     ChecklistItemId id = new ChecklistItemId("i-3");
 
     assertFails(Code.INVALID_INPUT,
-        () -> card.addChecklistItem(id, " ", BY));
-    assertFails(Code.INVALID_INPUT, () -> card.addChecklistItem(id,
-        "x".repeat(ChecklistItem.TEXT_MAX_LENGTH + 1), BY));
+        () -> CardChecklist.addChecklistItem(card, id, " ", BY));
+    assertFails(Code.INVALID_INPUT,
+        () -> CardChecklist.addChecklistItem(card, id,
+            "x".repeat(ChecklistItem.TEXT_MAX_LENGTH + 1), BY));
   }
 
   @Test
@@ -70,29 +72,31 @@ class ChecklistTest {
     }
     Card card = cardWith(new Checklist(full));
 
-    assertFails(Code.CONFLICT, () -> card
-        .addChecklistItem(new ChecklistItemId("i-x"), "Mais um", BY));
+    assertFails(Code.CONFLICT, () -> CardChecklist.addChecklistItem(card,
+        new ChecklistItemId("i-x"), "Mais um", BY));
   }
 
   @Test
   void checksAndUnchecksTheItemOnce() {
     Card card = cardWith(quoteDoneAndPay());
 
-    Change<Card> checked = card.checkChecklistItem(PAY, BY);
-    Change<Card> unchecked = card.uncheckChecklistItem(QUOTE, BY);
+    Change<Card> checked = CardChecklist.checkChecklistItem(card, PAY, BY);
+    Change<Card> unchecked = CardChecklist.uncheckChecklistItem(card, QUOTE,
+        BY);
 
     assertEquals(2, checked.state().checklist().done());
     assertEquals(
         List.of(new CardChecklistChanged(BY.occurrence("card-1"), 2, 2)),
         checked.facts());
     assertEquals(0, unchecked.state().checklist().done());
-    assertTrue(card.checkChecklistItem(QUOTE, BY).isEmpty());
-    assertTrue(card.uncheckChecklistItem(PAY, BY).isEmpty());
+    assertTrue(CardChecklist.checkChecklistItem(card, QUOTE, BY).isEmpty());
+    assertTrue(CardChecklist.uncheckChecklistItem(card, PAY, BY).isEmpty());
   }
 
   @Test
   void removesTheItemWithTheProgress() {
-    Change<Card> change = cardWith(quoteDoneAndPay()).removeChecklistItem(PAY,
+    Change<Card> change = CardChecklist.removeChecklistItem(
+        cardWith(quoteDoneAndPay()), PAY,
         BY);
 
     assertEquals(List.of(new ChecklistItem(QUOTE, "Cotar", true)),
@@ -107,10 +111,12 @@ class ChecklistTest {
     Card card = cardWith(quoteDoneAndPay());
     ChecklistItemId unknown = new ChecklistItemId("i-x");
 
-    assertFails(Code.NOT_FOUND, () -> card.checkChecklistItem(unknown, BY));
     assertFails(Code.NOT_FOUND,
-        () -> card.uncheckChecklistItem(unknown, BY));
-    assertFails(Code.NOT_FOUND, () -> card.removeChecklistItem(unknown, BY));
+        () -> CardChecklist.checkChecklistItem(card, unknown, BY));
+    assertFails(Code.NOT_FOUND,
+        () -> CardChecklist.uncheckChecklistItem(card, unknown, BY));
+    assertFails(Code.NOT_FOUND,
+        () -> CardChecklist.removeChecklistItem(card, unknown, BY));
   }
 
   @Test

@@ -85,12 +85,15 @@ class CardTypeTest {
 
   @Test
   void keepsTheNameAndTheUsageValid() {
-    assertThrows(BoardError.class, () -> new CardType(ID, BOARD, "x".repeat(81),
-        Color.INFO, AMOUNT, 0, NOW, Revision.unsaved()));
+    String tooLong = "x".repeat(81);
+    Revision unsaved = Revision.unsaved();
+
+    assertThrows(BoardError.class, () -> new CardType(ID, BOARD, tooLong,
+        Color.INFO, AMOUNT, 0, NOW, unsaved));
     assertThrows(IllegalArgumentException.class, () -> new CardType(ID, BOARD,
-        "Pedido", Color.INFO, AMOUNT, -1, NOW, Revision.unsaved()));
+        "Pedido", Color.INFO, AMOUNT, -1, NOW, unsaved));
     assertEquals("pedido de compra",
         new CardType(ID, BOARD, " Pédido de Compra ", Color.INFO, AMOUNT, 0,
-            NOW, Revision.unsaved()).nameKey());
+            NOW, unsaved).nameKey());
   }
 }

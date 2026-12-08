@@ -6,6 +6,7 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardNesting;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -45,7 +46,8 @@ final class CardBirth {
     Change<Card> parent = request.parent().get();
     Card parentState = parent.state();
     Change<Card> child = card
-        .andThen(created -> created.nestUnder(parentState, Optional.empty(),
+        .andThen(created -> CardNesting.nestUnder(created, parentState,
+            Optional.empty(),
             by));
     Change<Card> inherited = new Change<>(
         board.inherited(child.state(), parentState), child.facts());

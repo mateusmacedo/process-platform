@@ -52,8 +52,15 @@ public final class BoardError extends RuntimeException {
   }
 
   private final Code code;
-  private final Map<String, Object> details;
-  private final List<FieldRefusal> fields;
+
+  /**
+   * WHY: o erro nunca é serializado, porque o entrypoint o traduz na resposta
+   * dentro do processo; {@code transient}, aqui e em {@code fields}, cumpre o
+   * {@code Serializable} herdado de {@code Throwable} sem exigir tipos
+   * serializáveis.
+   */
+  private final transient Map<String, Object> details;
+  private final transient List<FieldRefusal> fields;
 
   private BoardError(Code code, String message, Map<String, Object> details,
       List<FieldRefusal> fields) {

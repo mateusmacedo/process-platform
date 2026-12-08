@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.CardNesting;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -38,7 +39,7 @@ public final class ClearCardParent {
       }
       return cards.find(command.target().workspace(), card.parent().get())
           .map(parent -> new CardPolicy.Nesting(
-              card.unnest(Optional.ofNullable(parent), by),
+              CardNesting.unnest(card, Optional.ofNullable(parent), by),
               parent == null
                   ? List.of()
                   : List.of(parent.childLeft(card.column()))));

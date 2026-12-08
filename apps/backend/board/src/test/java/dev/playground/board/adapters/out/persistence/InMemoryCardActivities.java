@@ -34,7 +34,7 @@ public class InMemoryCardActivities implements CardActivities {
     stored.clear();
   }
 
-  public void record(WorkspaceId workspace, CardId card,
+  public void add(WorkspaceId workspace, CardId card,
       CardActivity activity) {
     stored.computeIfAbsent(key(workspace, card),
         unused -> new CopyOnWriteArrayList<>()).add(activity);

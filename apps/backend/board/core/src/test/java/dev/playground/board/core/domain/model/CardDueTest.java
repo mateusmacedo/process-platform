@@ -51,7 +51,8 @@ class CardDueTest {
 
   @Test
   void schedulesTheDueWithTheFact() {
-    Change<Card> change = cardWith(Optional.empty()).scheduleDue(DAY, BY);
+    Change<Card> change = CardScheduling.scheduleDue(cardWith(Optional.empty()),
+        DAY, BY);
 
     assertEquals(Optional.of(new CardDue(DAY, false)), change.state().due());
     assertEquals(
@@ -61,8 +62,8 @@ class CardDueTest {
 
   @Test
   void keepsTheDoneMarkWhenTheDateChanges() {
-    Change<Card> change = cardWith(Optional.of(new CardDue(DAY, true)))
-        .scheduleDue(DAY.plusDays(3), BY);
+    Change<Card> change = CardScheduling.scheduleDue(
+        cardWith(Optional.of(new CardDue(DAY, true))), DAY.plusDays(3), BY);
 
     assertEquals(Optional.of(new CardDue(DAY.plusDays(3), true)),
         change.state().due());
@@ -70,31 +71,33 @@ class CardDueTest {
 
   @Test
   void keepsTheCardWhenTheDateIsTheSame() {
-    assertTrue(cardWith(Optional.of(new CardDue(DAY, false)))
-        .scheduleDue(DAY, BY).isEmpty());
+    assertTrue(CardScheduling
+        .scheduleDue(cardWith(Optional.of(new CardDue(DAY, false))), DAY, BY)
+        .isEmpty());
   }
 
   @Test
   void clearsTheDueWithItsDoneMark() {
-    Change<Card> change = cardWith(Optional.of(new CardDue(DAY, true)))
-        .clearDue(BY);
+    Change<Card> change = CardScheduling
+        .clearDue(cardWith(Optional.of(new CardDue(DAY, true))), BY);
 
     assertEquals(Optional.empty(), change.state().due());
     assertEquals(List.of(new CardDueCleared(BY.occurrence("card-1"))),
         change.facts());
-    assertTrue(cardWith(Optional.empty()).clearDue(BY).isEmpty());
+    assertTrue(
+        CardScheduling.clearDue(cardWith(Optional.empty()), BY).isEmpty());
   }
 
   @Test
   void completesTheDueOnce() {
     Card pending = cardWith(Optional.of(new CardDue(DAY, false)));
 
-    Change<Card> change = pending.completeDue(BY);
+    Change<Card> change = CardScheduling.completeDue(pending, BY);
 
     assertEquals(Optional.of(new CardDue(DAY, true)), change.state().due());
     assertEquals(List.of(new CardDueCompleted(BY.occurrence("card-1"))),
         change.facts());
-    assertTrue(change.state().completeDue(BY).isEmpty());
+    assertTrue(CardScheduling.completeDue(change.state(), BY).isEmpty());
   }
 
   @Test
@@ -102,21 +105,23 @@ class CardDueTest {
     Card card = cardWith(Optional.empty());
 
     BoardError error = assertThrows(BoardError.class,
-        () -> card.completeDue(BY));
+        () -> CardScheduling.completeDue(card, BY));
 
     assertEquals(Code.CONFLICT, error.code());
   }
 
   @Test
   void reopensTheDoneDueAndKeepsTheOthers() {
-    Change<Card> change = cardWith(Optional.of(new CardDue(DAY, true)))
-        .reopenDue(BY);
+    Change<Card> change = CardScheduling
+        .reopenDue(cardWith(Optional.of(new CardDue(DAY, true))), BY);
 
     assertEquals(Optional.of(new CardDue(DAY, false)), change.state().due());
     assertEquals(List.of(new CardDueReopened(BY.occurrence("card-1"))),
         change.facts());
-    assertTrue(cardWith(Optional.of(new CardDue(DAY, false))).reopenDue(BY)
+    assertTrue(CardScheduling
+        .reopenDue(cardWith(Optional.of(new CardDue(DAY, false))), BY)
         .isEmpty());
-    assertTrue(cardWith(Optional.empty()).reopenDue(BY).isEmpty());
+    assertTrue(
+        CardScheduling.reopenDue(cardWith(Optional.empty()), BY).isEmpty());
   }
 }

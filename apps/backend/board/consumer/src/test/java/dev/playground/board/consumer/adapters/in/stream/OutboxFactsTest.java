@@ -79,8 +79,8 @@ class OutboxFactsTest {
         + "\",\"position\":\"a1\"}";
   }
 
-  private void apply(ChangeRecord record) {
-    assertNull(facts.apply(record).await().atMost(TIMEOUT));
+  private void apply(ChangeRecord change) {
+    assertNull(facts.apply(change).await().atMost(TIMEOUT));
   }
 
   private FollowDoneChildren.Command sentCommand() {
@@ -187,11 +187,11 @@ class OutboxFactsTest {
     when(follow.execute(any())).thenReturn(
         Uni.createFrom().failure(BoardError.conflict("ocupado")));
 
-    ChangeRecord record = inserted(
+    ChangeRecord change = inserted(
         outbox(OutboxFacts.MOVED, moved("c-doing", "c-done")));
 
     assertThrows(BoardError.class,
-        () -> facts.apply(record).await().atMost(TIMEOUT));
+        () -> facts.apply(change).await().atMost(TIMEOUT));
   }
 
   @Test

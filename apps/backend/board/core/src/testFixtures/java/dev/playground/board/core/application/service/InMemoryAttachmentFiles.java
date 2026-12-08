@@ -14,26 +14,37 @@ import java.util.Map;
  * Segue o contrato da porta: os arquivos pelo workspace, pelo cartão e pelo
  * anexo; a leitura do que não existe falha, e o descarte nunca falha.
  */
-class InMemoryAttachmentFiles implements AttachmentFiles {
+public class InMemoryAttachmentFiles implements AttachmentFiles {
 
   private final Map<String, byte[]> stored = new LinkedHashMap<>();
   private final List<String> discarded = new ArrayList<>();
   private boolean unavailable;
 
+  public void clear() {
+    stored.clear();
+    discarded.clear();
+    unavailable = false;
+  }
+
   /** O armazenamento passa a recusar a gravação. */
-  void goDown() {
+  public void goDown() {
     unavailable = true;
   }
 
-  boolean has(WorkspaceId workspace, Attachment attachment) {
+  public boolean has(WorkspaceId workspace, Attachment attachment) {
     return stored.containsKey(key(workspace, attachment));
   }
 
-  byte[] get(WorkspaceId workspace, Attachment attachment) {
+  public byte[] get(WorkspaceId workspace, Attachment attachment) {
     return stored.get(key(workspace, attachment));
   }
 
-  List<String> discarded() {
+  public void put(WorkspaceId workspace, Attachment attachment,
+      byte[] content) {
+    stored.put(key(workspace, attachment), content.clone());
+  }
+
+  public List<String> discarded() {
     return List.copyOf(discarded);
   }
 
@@ -45,7 +56,7 @@ class InMemoryAttachmentFiles implements AttachmentFiles {
           .failure(new IllegalStateException("armazenamento fora do ar"));
     }
     return Uni.createFrom().item(() -> {
-      stored.put(key(workspace, attachment), content.bytes());
+      put(workspace, attachment, content.bytes());
       return null;
     });
   }
@@ -57,7 +68,7 @@ class InMemoryAttachmentFiles implements AttachmentFiles {
       if (bytes == null) {
         throw new IllegalStateException("arquivo não encontrado");
       }
-      return bytes;
+      return bytes.clone();
     });
   }
 

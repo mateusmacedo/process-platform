@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.CardLegacy;
 import dev.playground.board.core.domain.model.LegacyField;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
@@ -28,6 +29,6 @@ public final class ClearCardLegacy {
 
   public Uni<CardView> execute(Command command) {
     return policy.apply(command.target(),
-        (card, board, by) -> card.clearLegacy(command.field(), by));
+        (card, board, by) -> CardLegacy.clearLegacy(card, command.field(), by));
   }
 }

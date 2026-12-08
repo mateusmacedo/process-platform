@@ -1,6 +1,7 @@
 package dev.playground.board.core.domain.model;
 
 import dev.playground.board.core.BoardError;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -11,7 +12,7 @@ import java.util.regex.Pattern;
  * {@code attachment_too_large}. Sem tipo declarado, o arquivo é
  * {@value #DEFAULT_MEDIA_TYPE}.
  */
-public final class AttachmentContent {
+public record AttachmentContent(String mediaType, byte[] bytes) {
 
   public static final int MAX_BYTES = 500 * 1024;
   public static final String DEFAULT_MEDIA_TYPE = "application/octet-stream";
@@ -20,28 +21,41 @@ public final class AttachmentContent {
   private static final Pattern MEDIA_TYPE = Pattern.compile(
       "[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}");
 
-  private final String mediaType;
-  private final byte[] bytes;
-
-  public AttachmentContent(String mediaType, byte[] bytes) {
+  public AttachmentContent {
     Objects.requireNonNull(bytes, "bytes");
     if (bytes.length > MAX_BYTES) {
       throw BoardError.attachmentTooLarge("O anexo tem no máximo 500 KB.");
     }
-    this.mediaType = mediaTypeOf(mediaType);
-    this.bytes = bytes.clone();
+    mediaType = mediaTypeOf(mediaType);
+    bytes = bytes.clone();
   }
 
-  public String mediaType() {
-    return mediaType;
-  }
-
+  @Override
   public byte[] bytes() {
     return bytes.clone();
   }
 
   public int size() {
     return bytes.length;
+  }
+
+  @Override
+  public boolean equals(Object other) {
+    return other instanceof AttachmentContent content
+        && mediaType.equals(content.mediaType)
+        && Arrays.equals(bytes, content.bytes);
+  }
+
+  @Override
+  public int hashCode() {
+    return 31 * mediaType.hashCode() + Arrays.hashCode(bytes);
+  }
+
+  /** WHY: sem os bytes, que chegam a 500 KB e são o arquivo da pessoa. */
+  @Override
+  public String toString() {
+    return "AttachmentContent[mediaType=" + mediaType + ", size="
+        + bytes.length + "]";
   }
 
   private static String mediaTypeOf(String declared) {

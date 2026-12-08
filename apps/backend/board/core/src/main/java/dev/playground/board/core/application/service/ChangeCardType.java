@@ -10,6 +10,7 @@ import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.CardTyping;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.CommandRequest;
@@ -101,7 +102,7 @@ public final class ChangeCardType {
         command.values());
     Authorship by = new Authorship(command.workspace(), context.actor(),
         clock.instant());
-    Change<Card> change = card.retype(type.id(), values, by);
+    Change<Card> change = CardTyping.retype(card, type.id(), values, by);
     if (change.isEmpty()) {
       return Uni.createFrom().item(card);
     }

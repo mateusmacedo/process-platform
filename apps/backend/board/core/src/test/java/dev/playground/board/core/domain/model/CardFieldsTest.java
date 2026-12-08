@@ -248,22 +248,28 @@ class CardFieldsTest {
 
   @Test
   void keepsTheInvariantsOfAField() {
+    List<String> noOptions = List.of();
+    List<String> oneOption = List.of("x");
+    Optional<Object> noDefault = Optional.empty();
+    Optional<Object> textDefault = Optional.of("sim");
+
     assertThrows(IllegalArgumentException.class, () -> new CardField("1",
-        "T", CardFieldKind.TEXT, List.of(), Optional.empty(), false));
+        "T", CardFieldKind.TEXT, noOptions, noDefault, false));
     assertThrows(IllegalArgumentException.class, () -> new CardField("a",
-        " ", CardFieldKind.TEXT, List.of(), Optional.empty(), false));
+        " ", CardFieldKind.TEXT, noOptions, noDefault, false));
     assertThrows(IllegalArgumentException.class, () -> new CardField("a",
-        "T", CardFieldKind.OPTIONS, List.of(), Optional.empty(), false));
+        "T", CardFieldKind.OPTIONS, noOptions, noDefault, false));
     assertThrows(IllegalArgumentException.class, () -> new CardField("a",
-        "T", CardFieldKind.TEXT, List.of("x"), Optional.empty(), false));
+        "T", CardFieldKind.TEXT, oneOption, noDefault, false));
     assertThrows(IllegalArgumentException.class, () -> new CardField("a",
-        "T", CardFieldKind.BOOLEAN, List.of(), Optional.of("sim"), false));
+        "T", CardFieldKind.BOOLEAN, noOptions, textDefault, false));
   }
 
   @Test
   void keepsTheInvariantsOfTheFields() {
     CardField note = new CardField("note", "Nota", CardFieldKind.TEXT,
         List.of(), Optional.empty(), false);
+    List<CardField> repeated = List.of(note, note);
     List<CardField> many = new ArrayList<>();
     for (int index = 0; index <= CardFields.MAX_FIELDS; index++) {
       many.add(new CardField("f" + index, "F", CardFieldKind.TEXT, List.of(),
@@ -271,7 +277,7 @@ class CardFieldsTest {
     }
 
     assertThrows(IllegalArgumentException.class,
-        () -> new CardFields(List.of(note, note)));
+        () -> new CardFields(repeated));
     assertThrows(IllegalArgumentException.class, () -> new CardFields(many));
     assertFalse(new CardFields(List.of(note)).isEmpty());
     assertEquals(Optional.of(note),

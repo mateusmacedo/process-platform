@@ -20,6 +20,7 @@ import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardArchiving;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTree;
@@ -35,6 +36,7 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -114,7 +116,7 @@ class DynamoCardTreesTest {
   }
 
   private static Card archivedState(Card card) {
-    return card.archiveWith(move(), BY).state();
+    return CardArchiving.archiveWith(card, move(), BY).state();
   }
 
   private static CardTreeShift restored() {
@@ -227,10 +229,11 @@ class DynamoCardTreesTest {
     TransactionCanceledException busy = MockedDynamo
         .canceled("ThrottlingError");
     dynamo.refusesWrites(busy);
+    Uni<Card> shifting = cards.shift(WORKSPACE, archived(),
+        MockedDynamo.CONTEXT);
 
     TransactionCanceledException kept = assertThrows(
-        TransactionCanceledException.class,
-        () -> await(cards.shift(WORKSPACE, archived(), MockedDynamo.CONTEXT)));
+        TransactionCanceledException.class, () -> await(shifting));
 
     assertSame(busy, kept);
   }
@@ -339,6 +342,7 @@ class DynamoCardTreesTest {
     assertTrue(sent.expressionAttributeValues()
         .containsValue(AttributeValue.fromS(ARCHIVE)));
     assertTrue(sent.exclusiveStartKey().isEmpty());
+    assertFalse(sent.hasExclusiveStartKey());
     assertEquals(last, dynamo.queries().get(1).exclusiveStartKey());
   }
 

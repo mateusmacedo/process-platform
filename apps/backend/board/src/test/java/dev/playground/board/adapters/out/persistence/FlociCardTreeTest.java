@@ -103,12 +103,7 @@ class FlociCardTreeTest {
     int archiveActions = TransactionMeter.largest();
 
     assertEquals(root, archived.getString("archived.rootId"));
-    assertEquals(root,
-        read("/cards/" + children.get(0)).getString("archived.rootId"));
-    assertEquals(List.of(root),
-        read("/boards/" + board + "/archive").getList("items.id"));
-    assertTrue(columnCards(board, todo).isEmpty());
-    assertTrue(columnCards(board, doing).isEmpty());
+    assertTheTreeIsArchived(board, root, children.get(0), todo, doing);
 
     TransactionMeter.reset();
     JsonPath restored = send("POST", "/cards/" + root + "/restore", 200);
@@ -174,6 +169,19 @@ class FlociCardTreeTest {
     assertFalse(childLinks(parent).contains(child));
     assertEquals(List.of(parent),
         read("/boards/" + board + "/archive").getList("items.id"));
+  }
+
+  /**
+   * O filho aponta para a raiz arquivada, só a raiz aparece no arquivo do
+   * quadro e as duas colunas ficam sem cartões.
+   */
+  private void assertTheTreeIsArchived(String board, String root,
+      String child, String todo, String doing) {
+    assertEquals(root, read("/cards/" + child).getString("archived.rootId"));
+    assertEquals(List.of(root),
+        read("/boards/" + board + "/archive").getList("items.id"));
+    assertTrue(columnCards(board, todo).isEmpty());
+    assertTrue(columnCards(board, doing).isEmpty());
   }
 
   private String createBoard(String name) {

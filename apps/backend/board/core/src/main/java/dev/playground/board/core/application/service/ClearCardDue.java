@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.CardScheduling;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -18,6 +19,7 @@ public final class ClearCardDue {
 
   public Uni<CardView> execute(CardTarget target) {
     Objects.requireNonNull(target, "target");
-    return policy.apply(target, (card, board, by) -> card.clearDue(by));
+    return policy.apply(target,
+        (card, board, by) -> CardScheduling.clearDue(card, by));
   }
 }

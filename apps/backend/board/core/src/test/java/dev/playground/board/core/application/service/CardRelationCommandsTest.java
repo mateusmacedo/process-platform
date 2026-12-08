@@ -22,6 +22,7 @@ import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardArchiving;
 import dev.playground.board.core.domain.model.CardFact.RelationAdded;
 import dev.playground.board.core.domain.model.CardFact.RelationRef;
 import dev.playground.board.core.domain.model.CardFact.RelationRemoved;
@@ -88,7 +89,8 @@ class CardRelationCommandsTest {
     Card card = purchases.cards.get(WORKSPACE, id);
     Authorship by = new Authorship(WORKSPACE, Actor.system(),
         PurchasesBoard.NOW);
-    purchases.cards.put(WORKSPACE, card.archiveWith(card, by).state());
+    purchases.cards.put(WORKSPACE,
+        CardArchiving.archiveWith(card, card, by).state());
   }
 
   private static CardTarget target(CardId card) {

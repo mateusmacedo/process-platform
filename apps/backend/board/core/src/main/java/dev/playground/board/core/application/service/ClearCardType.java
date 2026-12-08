@@ -6,6 +6,7 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardTyping;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.CommandRequest;
@@ -74,7 +75,7 @@ public final class ClearCardType {
       CommandContext context) {
     Authorship by = new Authorship(command.workspace(), context.actor(),
         clock.instant());
-    Change<Card> change = card.clearType(by);
+    Change<Card> change = CardTyping.clearType(card, by);
     if (change.isEmpty()) {
       return Uni.createFrom().item(CardView.of(card, board));
     }

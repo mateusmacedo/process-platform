@@ -45,11 +45,12 @@ class CardFieldValuesTest {
   void refusesNullsAndValuesOutsideTheSlice() {
     Map<String, Object> withNull = new HashMap<>();
     withNull.put("invoice", null);
+    Map<String, Object> withList = Map.of("items", List.of("a"));
 
     assertThrows(NullPointerException.class,
         () -> new CardFieldValues(withNull));
     assertThrows(IllegalArgumentException.class,
-        () -> new CardFieldValues(Map.of("items", List.of("a"))));
+        () -> new CardFieldValues(withList));
   }
 
   @Test

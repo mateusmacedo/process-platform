@@ -32,6 +32,7 @@ public record Column(ColumnId id, BoardId board, String name,
     int occupancy, Optional<Position> cardsEnd, Revision revision) {
 
   public static final int NAME_MAX_LENGTH = 80;
+  private static final String THE_COLUMN = "A coluna ";
 
   /** A coluna com o cartão que entrou, e se ela passou do limite flexível. */
   public record Admission(Column column, boolean overLimit) {
@@ -96,7 +97,7 @@ public record Column(ColumnId id, BoardId board, String name,
       return Change.none(this);
     }
     if (limit.max() < occupancy) {
-      throw BoardError.columnWipBelowOccupancy("A coluna " + name + " tem "
+      throw BoardError.columnWipBelowOccupancy(THE_COLUMN + name + " tem "
           + occupancy + " cartões, mais do que o limite pedido de "
           + limit.max() + ".");
     }
@@ -159,7 +160,7 @@ public record Column(ColumnId id, BoardId board, String name,
   /** Remove a coluna; recusa a que ainda tem cartões. */
   public Change<Column> remove(Authorship by) {
     if (occupancy > 0) {
-      throw BoardError.columnHasCards("A coluna " + name + " tem " + occupancy
+      throw BoardError.columnHasCards(THE_COLUMN + name + " tem " + occupancy
           + " cartões: mova-os antes de remover a coluna.");
     }
     return Change.of(this, new ColumnRemoved(by.occurrence(id.value())));
@@ -174,7 +175,7 @@ public record Column(ColumnId id, BoardId board, String name,
     boolean full = wip.isPresent() && wip.get().isFull(occupancy);
     if (full && wip.get().strict()) {
       throw BoardError.columnWipLimit(
-          "A coluna " + name + " está com " + occupancy + " de "
+          THE_COLUMN + name + " está com " + occupancy + " de "
               + wip.get().max() + " cartões.",
           id.value(), occupancy, wip.get().max());
     }
@@ -224,7 +225,7 @@ public record Column(ColumnId id, BoardId board, String name,
   /** Recusa com {@code column_locked} qualquer entrada, saída ou troca de lugar. */
   public void requireUnlocked() {
     if (locked) {
-      throw BoardError.columnLocked("A coluna " + name
+      throw BoardError.columnLocked(THE_COLUMN + name
           + " está travada: nenhum cartão entra, sai ou muda de lugar nela.");
     }
   }

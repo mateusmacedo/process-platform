@@ -30,7 +30,7 @@ final class Revisions {
     return Optional.ofNullable(header).map(Revisions::fromIfMatch);
   }
 
-  static String etag(Revision revision) {
+  static String toEtag(Revision revision) {
     return Long.toString(revision.value());
   }
 }

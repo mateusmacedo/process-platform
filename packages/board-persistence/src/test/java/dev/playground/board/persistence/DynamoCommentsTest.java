@@ -8,6 +8,7 @@ import static dev.playground.board.persistence.MockedDynamo.await;
 import static dev.playground.board.persistence.MockedDynamo.canceled;
 import static dev.playground.board.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,6 +23,7 @@ import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Comments;
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -91,8 +93,9 @@ class DynamoCommentsTest {
 
     assertEquals(List.of(stored()), page.comments());
     assertEquals(SORT, CommentsCursor.decode(WORKSPACE, CARD,
-        page.nextCursor()).get("sk").s());
+        page.nextCursor()).orElseThrow().get("sk").s());
     assertEquals(20, dynamo.queries().get(0).limit());
+    assertFalse(dynamo.queries().get(0).hasExclusiveStartKey());
   }
 
   @Test
@@ -125,7 +128,7 @@ class DynamoCommentsTest {
     assertEquals(Code.INVALID_INPUT, notBase64.code());
     assertEquals(Code.INVALID_INPUT, notAComment.code());
     assertEquals(Code.INVALID_INPUT, empty.code());
-    assertNull(CommentsCursor.decode(WORKSPACE, CARD, " "));
+    assertTrue(CommentsCursor.decode(WORKSPACE, CARD, " ").isEmpty());
     assertNull(CommentsCursor.encode(Map.of()));
   }
 
@@ -195,11 +198,11 @@ class DynamoCommentsTest {
     TransactionCanceledException busy = canceled("ThrottlingError", NONE,
         NONE);
     dynamo.refusesWrites(busy);
+    Uni<Void> deleting = comments.delete(WORKSPACE,
+        stored().remove(MockedDynamo.by(WORKSPACE)), CONTEXT);
 
     TransactionCanceledException kept = assertThrows(
-        TransactionCanceledException.class,
-        () -> await(comments.delete(WORKSPACE,
-            stored().remove(MockedDynamo.by(WORKSPACE)), CONTEXT)));
+        TransactionCanceledException.class, () -> await(deleting));
 
     assertSame(busy, kept);
   }

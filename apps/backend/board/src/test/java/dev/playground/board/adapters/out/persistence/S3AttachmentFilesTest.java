@@ -105,9 +105,9 @@ class S3AttachmentFilesTest {
         any(AsyncResponseTransformer.class)))
         .thenReturn(CompletableFuture
             .failedFuture(NoSuchKeyException.builder().message("no").build()));
+    Uni<byte[]> reading = files.read(WORKSPACE, FILE);
 
-    assertThrows(NoSuchKeyException.class,
-        () -> await(files.read(WORKSPACE, FILE)));
+    assertThrows(NoSuchKeyException.class, () -> await(reading));
   }
 
   @Test

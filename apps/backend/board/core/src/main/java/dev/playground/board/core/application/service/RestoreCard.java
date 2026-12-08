@@ -3,7 +3,7 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardPermission;
-import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardArchiving;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -68,7 +68,7 @@ public final class RestoreCard {
         clock.instant());
     return CardLookup.require(cards, workspace, target.card())
         .invoke(read -> CardPolicy.requireExpected(read, target))
-        .invoke(Card::requireRestorable)
+        .invoke(CardArchiving::requireRestorable)
         .flatMap(read -> CardSurroundings
             .of(boards, columns, cards, workspace, read)
             .flatMap(around -> CardTrees

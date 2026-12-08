@@ -7,7 +7,7 @@ import java.util.Map;
  * O serviço gravando na tabela do Floci, com os adaptadores de verdade.
  *
  * <p>
- * NOTE: os fakes em memória são {@code @Mock} de todo {@code @QuarkusTest};
+ * NOTE: os fakes em memória são {@code @Mock} de cada {@code @QuarkusTest};
  * aqui eles saem da descoberta de beans, e o DynamoDB e o S3 voltam a ser os
  * do serviço. O endereço, as credenciais fictícias, a tabela e o bucket são
  * os fixos do ambiente local (o Floci em {@code localhost:4566}, a tabela que

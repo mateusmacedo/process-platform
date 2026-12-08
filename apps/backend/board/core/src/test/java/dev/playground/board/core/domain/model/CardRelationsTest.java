@@ -65,12 +65,13 @@ class CardRelationsTest {
   }
 
   private static Card archived(Card card) {
-    return card.archiveWith(card, BY).state();
+    return CardArchiving.archiveWith(card, card, BY).state();
   }
 
   @Test
   void relatesTheCardWithTheCodeTitleAndBoardOfTheOtherInTheFact() {
-    Change<Card> related = notebook().relateTo(hiring(), PEOPLE_BOARD, BY);
+    Change<Card> related = RelationChange.relateTo(notebook(), hiring(),
+        PEOPLE_BOARD, BY);
 
     assertEquals(List.of(new CardId("card-2")), related.state().relations());
     assertEquals(List.of(new RelationAdded(at("card-1"), HIRING_REF)),
@@ -81,7 +82,8 @@ class CardRelationsTest {
   void keepsARelationThatIsAlreadyThereWithoutAFact() {
     Card notebook = notebook(new CardId("card-2"));
 
-    Change<Card> related = notebook.relateTo(hiring(), PEOPLE_BOARD, BY);
+    Change<Card> related = RelationChange.relateTo(notebook, hiring(),
+        PEOPLE_BOARD, BY);
 
     assertTrue(related.isEmpty());
     assertEquals(notebook, related.state());
@@ -93,9 +95,9 @@ class CardRelationsTest {
     Card mouse = card("card-3", PURCHASES, 2, "Mouse", List.of());
 
     BoardError itself = assertThrows(BoardError.class,
-        () -> notebook.relateTo(notebook, PURCHASES_BOARD, BY));
+        () -> RelationChange.relateTo(notebook, notebook, PURCHASES_BOARD, BY));
     BoardError sameBoard = assertThrows(BoardError.class,
-        () -> notebook.relateTo(mouse, PURCHASES_BOARD, BY));
+        () -> RelationChange.relateTo(notebook, mouse, PURCHASES_BOARD, BY));
 
     assertEquals(Code.INVALID_INPUT, itself.code());
     assertEquals(Code.INVALID_INPUT, sameBoard.code());
@@ -104,9 +106,11 @@ class CardRelationsTest {
   @Test
   void refusesAnArchivedCardOnEitherEnd() {
     BoardError otherArchived = assertThrows(BoardError.class,
-        () -> notebook().relateTo(archived(hiring()), PEOPLE_BOARD, BY));
+        () -> RelationChange.relateTo(notebook(), archived(hiring()),
+            PEOPLE_BOARD, BY));
     BoardError selfArchived = assertThrows(BoardError.class,
-        () -> archived(notebook()).relateTo(hiring(), PEOPLE_BOARD, BY));
+        () -> RelationChange.relateTo(archived(notebook()), hiring(),
+            PEOPLE_BOARD, BY));
 
     assertEquals(Code.CONFLICT, otherArchived.code());
     assertTrue(otherArchived.getMessage().contains("Admissão"));
@@ -116,13 +120,13 @@ class CardRelationsTest {
   @Test
   void refusesTheRelationPastTheLimitWithTheTitleOfTheFullCard() {
     List<CardId> full = new ArrayList<>();
-    for (int index = 0; index < Card.RELATIONS_MAX; index++) {
+    for (int index = 0; index < RelationChange.RELATIONS_MAX; index++) {
       full.add(new CardId("card-x" + index));
     }
     Card crowded = card("card-1", PURCHASES, 1, "Notebook", full);
 
     BoardError error = assertThrows(BoardError.class,
-        () -> crowded.relateTo(hiring(), PEOPLE_BOARD, BY));
+        () -> RelationChange.relateTo(crowded, hiring(), PEOPLE_BOARD, BY));
 
     assertEquals(Code.CONFLICT, error.code());
     assertTrue(error.getMessage().contains("Notebook"));
@@ -130,8 +134,8 @@ class CardRelationsTest {
 
   @Test
   void removesTheRelationWithTheOtherCardInTheFact() {
-    Change<Card> unrelated = hiring(new CardId("card-1"))
-        .unrelateFrom(notebook(), PURCHASES_BOARD, BY);
+    Change<Card> unrelated = RelationChange.unrelateFrom(
+        hiring(new CardId("card-1")), notebook(), PURCHASES_BOARD, BY);
 
     assertEquals(List.of(), unrelated.state().relations());
     assertEquals(List.of(new RelationRemoved(at("card-2"), NOTEBOOK_REF)),
@@ -142,7 +146,8 @@ class CardRelationsTest {
   void removesTheRelationOfAnArchivedCard() {
     Card archivedHiring = archived(hiring(new CardId("card-1")));
 
-    Change<Card> unrelated = archivedHiring.unrelateFrom(notebook(),
+    Change<Card> unrelated = RelationChange.unrelateFrom(archivedHiring,
+        notebook(),
         PURCHASES_BOARD, BY);
 
     assertEquals(List.of(), unrelated.state().relations());
@@ -153,7 +158,8 @@ class CardRelationsTest {
   void leavesTheCardAsItIsWhenTheRelationIsNotThere() {
     Card notebook = notebook();
 
-    Change<Card> unrelated = notebook.unrelateFrom(hiring(), PEOPLE_BOARD,
+    Change<Card> unrelated = RelationChange.unrelateFrom(notebook, hiring(),
+        PEOPLE_BOARD,
         BY);
 
     assertTrue(unrelated.isEmpty());
@@ -202,19 +208,22 @@ class CardRelationsTest {
   void refusesARepeatedRelationOrARelationWithItself() {
     CardId self = new CardId("card-1");
     CardId other = new CardId("card-2");
+    List<CardId> itself = List.of(self);
+    List<CardId> repeated = List.of(other, other);
 
     assertThrows(IllegalArgumentException.class,
-        () -> card("card-1", PURCHASES, 1, "Notebook", List.of(self)));
+        () -> card("card-1", PURCHASES, 1, "Notebook", itself));
     assertThrows(IllegalArgumentException.class,
-        () -> card("card-1", PURCHASES, 1, "Notebook", List.of(other, other)));
+        () -> card("card-1", PURCHASES, 1, "Notebook", repeated));
   }
 
   @Test
   void leavesTheRelationsInTheOriginalWhenCopied() {
     Card notebook = notebook(new CardId("card-2"));
 
-    Card copy = notebook.copyAs(new CardId("card-9"), 9, Position.first(),
-        Optional.empty(), true, BoardLabels.none(), CodePrefix.standard(), BY)
+    Card copy = new CardCopying(BoardLabels.none(), CodePrefix.standard(), BY)
+        .copy(notebook, new CardId("card-9"), 9, Position.first(),
+            Optional.empty(), true)
         .state();
 
     assertEquals(List.of(), copy.relations());
@@ -226,8 +235,10 @@ class CardRelationsTest {
     Card notebook = notebook(new CardId("card-2"));
     Card archived = archived(notebook);
 
-    Card restored = archived.restoreWith(archived, TODO, Position.first(),
-        BoardLabels.none(), BY).state();
+    Card restored = CardArchiving
+        .restoreWith(archived, archived, TODO, Position.first(),
+            BoardLabels.none(), BY)
+        .state();
 
     assertEquals(List.of(new CardId("card-2")), archived.relations());
     assertEquals(List.of(new CardId("card-2")), restored.relations());

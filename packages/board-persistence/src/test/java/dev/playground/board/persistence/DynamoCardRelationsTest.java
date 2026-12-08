@@ -26,6 +26,7 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.RelationChange;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -127,10 +128,10 @@ class DynamoCardRelationsTest {
     TransactionCanceledException busy = MockedDynamo
         .canceled("ThrottlingError");
     dynamo.refusesWrites(busy);
+    Uni<Card> relating = cards.relate(WORKSPACE, link(), MockedDynamo.CONTEXT);
 
     TransactionCanceledException kept = assertThrows(
-        TransactionCanceledException.class,
-        () -> await(cards.relate(WORKSPACE, link(), MockedDynamo.CONTEXT)));
+        TransactionCanceledException.class, () -> await(relating));
 
     assertSame(busy, kept);
   }

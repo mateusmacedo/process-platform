@@ -78,14 +78,13 @@ public class DynamoComments implements Comments {
   @Override
   public Uni<Results> list(WorkspaceId workspace, Listing listing) {
     return Uni.createFrom().completionStage(() -> {
-      QueryEnhancedRequest request = QueryEnhancedRequest.builder()
+      QueryEnhancedRequest.Builder request = QueryEnhancedRequest.builder()
           .queryConditional(commentsOf(workspace, listing.card()))
-          .limit(listing.limit())
-          .exclusiveStartKey(CommentsCursor.decode(workspace, listing.card(),
-              listing.cursor()))
-          .consistentRead(true).build();
+          .limit(listing.limit()).consistentRead(true);
+      CommentsCursor.decode(workspace, listing.card(), listing.cursor())
+          .ifPresent(request::exclusiveStartKey);
       List<Page<CommentItem>> pages = new ArrayList<>(1);
-      return comments.query(request).limit(1).subscribe(pages::add)
+      return comments.query(request.build()).limit(1).subscribe(pages::add)
           .thenApply(done -> pages.get(0));
     }).map(page -> new Results(
         page.items().stream().map(CommentItem::toComment).toList(),

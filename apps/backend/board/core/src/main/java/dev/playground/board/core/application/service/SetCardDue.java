@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.CardScheduling;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -30,6 +31,7 @@ public final class SetCardDue {
 
   public Uni<CardView> execute(Command command) {
     return policy.apply(command.target(),
-        (card, board, by) -> card.scheduleDue(command.date(), by));
+        (card, board, by) -> CardScheduling.scheduleDue(card, command.date(),
+            by));
   }
 }

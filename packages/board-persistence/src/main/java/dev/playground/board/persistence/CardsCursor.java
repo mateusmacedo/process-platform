@@ -8,6 +8,7 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
@@ -38,7 +39,7 @@ final class CardsCursor {
         lastKey.get(GSI1SK).s().getBytes(StandardCharsets.UTF_8));
   }
 
-  static Map<String, AttributeValue> decode(WorkspaceId workspace,
+  static Optional<Map<String, AttributeValue>> decode(WorkspaceId workspace,
       BoardId board, ColumnId column, String cursor) {
     return decode(workspace, BoardTable.cardsOf(workspace, board, column),
         cursor);
@@ -48,10 +49,10 @@ final class CardsCursor {
    * O cursor de outra entrada do mesmo índice, como o arquivo do quadro:
    * {@code partition} é o {@code gsi1pk} dela, e o texto termina no id.
    */
-  static Map<String, AttributeValue> decode(WorkspaceId workspace,
+  static Optional<Map<String, AttributeValue>> decode(WorkspaceId workspace,
       String partition, String cursor) {
     if (cursor == null || cursor.isBlank()) {
-      return null;
+      return Optional.empty();
     }
     String inColumn = text(cursor);
     int idStart = inColumn.lastIndexOf(SEPARATOR) + 1;
@@ -60,10 +61,10 @@ final class CardsCursor {
     if (!wellFormed) {
       throw invalid();
     }
-    return Map.of(GSI1PK, AttributeValue.fromS(partition), GSI1SK,
+    return Optional.of(Map.of(GSI1PK, AttributeValue.fromS(partition), GSI1SK,
         AttributeValue.fromS(inColumn), PK,
         AttributeValue.fromS(BoardTable.card(workspace, new CardId(id))), SK,
-        AttributeValue.fromS(BoardTable.CARD));
+        AttributeValue.fromS(BoardTable.CARD_SORT_KEY)));
   }
 
   private static String text(String cursor) {

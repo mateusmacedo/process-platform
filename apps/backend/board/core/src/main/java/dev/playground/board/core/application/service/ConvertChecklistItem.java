@@ -5,6 +5,7 @@ import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardChecklist;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.ChecklistItem;
@@ -86,7 +87,8 @@ public final class ConvertChecklistItem {
   private static CardBirth.Request birth(Card parent, ChecklistItemId item,
       CardId child, Authorship by) {
     ChecklistItem converted = parent.checklist().require(item);
-    Change<Card> emptied = parent.convertChecklistItem(item, child, by);
+    Change<Card> emptied = CardChecklist.convertChecklistItem(parent, item,
+        child, by);
     return new CardBirth.Request(child, parent.column(), converted.text(), "",
         Optional.of(emptied));
   }

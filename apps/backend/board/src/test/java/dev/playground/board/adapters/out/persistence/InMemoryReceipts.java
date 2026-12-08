@@ -4,6 +4,7 @@ import dev.playground.board.persistence.Outcome;
 import dev.playground.board.persistence.Receipt;
 import dev.playground.board.persistence.Receipts;
 import dev.playground.board.persistence.CommandRecords;
+import dev.playground.board.core.application.service.WriteRecorder;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
@@ -24,7 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 @Mock
 @ApplicationScoped
-public class InMemoryReceipts implements Receipts {
+public class InMemoryReceipts implements Receipts, WriteRecorder {
 
   private final Map<String, Receipt> stored = new ConcurrentHashMap<>();
   private final List<DomainFact> facts = new CopyOnWriteArrayList<>();
@@ -38,11 +39,18 @@ public class InMemoryReceipts implements Receipts {
     return List.copyOf(facts);
   }
 
-  public void record(WorkspaceId workspace, CommandContext context,
+  public void store(WorkspaceId workspace, CommandContext context,
       Outcome outcome, Object result, List<DomainFact> recorded) {
     stored.put(key(workspace, context.actor(), context.idempotencyKey()),
         new Receipt(context.requestHash(), outcome, result));
     facts.addAll(recorded);
+  }
+
+  @Override
+  public void commit(WorkspaceId workspace, CommandContext context,
+      Effect effect, Object result, List<DomainFact> recorded) {
+    store(workspace, context, Outcome.valueOf(effect.name()), result,
+        recorded);
   }
 
   @Override

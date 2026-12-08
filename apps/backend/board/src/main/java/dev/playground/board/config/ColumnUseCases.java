@@ -1,0 +1,96 @@
+package dev.playground.board.config;
+
+import dev.playground.board.core.application.service.AddColumn;
+import dev.playground.board.core.application.service.EditColumn;
+import dev.playground.board.core.application.service.HideColumn;
+import dev.playground.board.core.application.service.LockColumn;
+import dev.playground.board.core.application.service.RemoveColumn;
+import dev.playground.board.core.application.service.RemoveWipLimit;
+import dev.playground.board.core.application.service.RepositionColumn;
+import dev.playground.board.core.application.service.SetWipLimit;
+import dev.playground.board.core.application.service.ShowColumn;
+import dev.playground.board.core.application.service.UnlockColumn;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+import java.time.Clock;
+
+/** Os casos de uso das colunas do quadro. */
+@ApplicationScoped
+public class ColumnUseCases {
+
+  @Produces
+  @ApplicationScoped
+  AddColumn addColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new AddColumn(grants, boards, columns,
+        () -> new ColumnId(Ids.newId()),
+        clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  EditColumn editColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new EditColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RepositionColumn repositionColumn(Grants grants, Boards boards,
+      Columns columns, Clock clock) {
+    return new RepositionColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SetWipLimit setWipLimit(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new SetWipLimit(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveWipLimit removeWipLimit(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new RemoveWipLimit(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  LockColumn lockColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new LockColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  UnlockColumn unlockColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new UnlockColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  HideColumn hideColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new HideColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ShowColumn showColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new ShowColumn(grants, boards, columns, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveColumn removeColumn(Grants grants, Boards boards, Columns columns,
+      Clock clock) {
+    return new RemoveColumn(grants, boards, columns, clock);
+  }
+}

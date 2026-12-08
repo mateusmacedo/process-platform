@@ -62,12 +62,10 @@ public record Slot(Column column, Position position, List<Card> shifted) {
   }
 
   /**
-   * Logo antes de {@code next}, redistribuindo o trecho em volta da fenda.
-   * {@code preceding} e {@code following} são os cartões antes e depois de
-   * {@code next}, do mais próximo ao mais distante, lidos até
-   * {@link #PRECEDING_READ} e {@link #FOLLOWING_READ}; {@code moving} sai deles
-   * quando é da mesma coluna. Recusa com {@code conflict} quando nem o trecho
-   * inteiro tem chaves livres.
+   * Logo antes de {@code next}, redistribuindo o trecho em volta da fenda;
+   * {@code preceding} e {@code following} vêm do mais próximo ao mais
+   * distante, lidos até {@link #PRECEDING_READ} e {@link #FOLLOWING_READ}.
+   * Recusa com {@code conflict} quando nem o trecho tem chaves livres.
    */
   public static Slot spreading(Column column, Card moving, Card next,
       List<Card> preceding, List<Card> following) {

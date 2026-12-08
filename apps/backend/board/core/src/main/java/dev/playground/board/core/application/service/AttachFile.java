@@ -56,11 +56,12 @@ public final class AttachFile {
       return writes.requireRoom(target, attachment, by)
           .flatMap(card -> files.store(target.workspace(), attachment,
               command.content()))
-          .flatMap(stored -> record(target, attachment, by, context));
+          .flatMap(stored -> addStoredFile(target, attachment, by, context));
     });
   }
 
-  private Uni<Attachment> record(CardTarget target, Attachment attachment,
+  private Uni<Attachment> addStoredFile(CardTarget target,
+      Attachment attachment,
       Authorship by, CommandContext context) {
     WorkspaceId workspace = target.workspace();
     return writes.add(target, attachment, by, context).onFailure()

@@ -216,16 +216,18 @@ class BoardTest {
   void rejectsCountersOutOfRange() {
     CodePrefix prefix = CodePrefix.standard();
     BoardRules rules = BoardRules.none();
+    Optional<ColumnId> noDoneColumn = Optional.empty();
+    BoardLabels labels = BoardLabels.none();
+    Revision unsaved = Revision.unsaved();
 
     assertThrows(IllegalArgumentException.class,
-        () -> new Board(ID, WORKSPACE, "Compras", prefix, rules,
-            Optional.empty(), BoardLabels.none(), 0, 0, Revision.unsaved()));
+        () -> new Board(ID, WORKSPACE, "Compras", prefix, rules, noDoneColumn,
+            labels, 0, 0, unsaved));
     assertThrows(IllegalArgumentException.class,
-        () -> new Board(ID, WORKSPACE, "Compras", prefix, rules,
-            Optional.empty(), BoardLabels.none(), 1, -1, Revision.unsaved()));
+        () -> new Board(ID, WORKSPACE, "Compras", prefix, rules, noDoneColumn,
+            labels, 1, -1, unsaved));
     assertThrows(NullPointerException.class,
-        () -> new Board(ID, WORKSPACE, "Compras", prefix, rules, null,
-            BoardLabels.none(), 1, 0,
-            Revision.unsaved()));
+        () -> new Board(ID, WORKSPACE, "Compras", prefix, rules, null, labels,
+            1, 0, unsaved));
   }
 }

@@ -82,7 +82,7 @@ public class CardItem {
   static CardItem of(WorkspaceId workspace, Card card, Revision stored) {
     CardItem item = new CardItem();
     item.pk = BoardTable.card(workspace, card.id());
-    item.sk = BoardTable.CARD;
+    item.sk = BoardTable.CARD_SORT_KEY;
     item.placeInIndex(workspace, card);
     item.cardId = card.id().value();
     item.boardId = card.board().value();
@@ -115,7 +115,9 @@ public class CardItem {
     item.relatedTo = card.relations().isEmpty()
         ? null
         : card.relations().stream().map(CardId::value).toList();
-    item.children = childrenOf(card.children());
+    item.children = card.children().byColumn().isEmpty()
+        ? null
+        : childrenOf(card.children());
     item.attachments = card.attachments() == 0 ? null : card.attachments();
     item.archivedAt = card.archival().map(archival -> archival.at().toString())
         .orElse(null);
@@ -176,9 +178,6 @@ public class CardItem {
   }
 
   private static Map<String, Integer> childrenOf(ChildCounts counts) {
-    if (counts.byColumn().isEmpty()) {
-      return null;
-    }
     Map<String, Integer> stored = new HashMap<>();
     for (Map.Entry<ColumnId, Integer> entry : counts.byColumn().entrySet()) {
       stored.put(entry.getKey().value(), entry.getValue());

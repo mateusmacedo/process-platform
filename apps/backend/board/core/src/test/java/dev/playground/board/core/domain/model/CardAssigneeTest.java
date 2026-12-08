@@ -29,8 +29,8 @@ class CardAssigneeTest {
 
   @Test
   void assignsTheMemberWithTheNameOfTheMomentInTheFact() {
-    Change<Card> change = cardWith(Optional.empty())
-        .assignTo(new WorkspaceMember(LEGAL, BRUNO, "Bruno Lima"), BY);
+    Change<Card> change = CardAssignment.assignTo(cardWith(Optional.empty()),
+        new WorkspaceMember(LEGAL, BRUNO, "Bruno Lima"), BY);
 
     assertEquals(Optional.of(BRUNO), change.state().assignee());
     assertEquals(List.of(new CardAssigned(BY.occurrence("card-1"), "p-bruno",
@@ -39,8 +39,8 @@ class CardAssigneeTest {
 
   @Test
   void replacesTheAssignee() {
-    Change<Card> change = cardWith(Optional.of(BRUNO))
-        .assignTo(new WorkspaceMember(LEGAL, CARLA, "Carla"), BY);
+    Change<Card> change = CardAssignment.assignTo(cardWith(Optional.of(BRUNO)),
+        new WorkspaceMember(LEGAL, CARLA, "Carla"), BY);
 
     assertEquals(Optional.of(CARLA), change.state().assignee());
     assertEquals(
@@ -52,8 +52,8 @@ class CardAssigneeTest {
   void keepsTheSameAssigneeWithoutFact() {
     Card card = cardWith(Optional.of(BRUNO));
 
-    Change<Card> change = card
-        .assignTo(new WorkspaceMember(LEGAL, BRUNO, "Bruno"), BY);
+    Change<Card> change = CardAssignment.assignTo(card,
+        new WorkspaceMember(LEGAL, BRUNO, "Bruno"), BY);
 
     assertTrue(change.isEmpty());
     assertSame(card, change.state());
@@ -63,14 +63,16 @@ class CardAssigneeTest {
   void refusesAMemberOfAnotherWorkspace() {
     WorkspaceMember elsewhere = new WorkspaceMember(new WorkspaceId("w-2"),
         BRUNO, "Bruno");
+    Card unassigned = cardWith(Optional.empty());
 
     assertThrows(IllegalArgumentException.class,
-        () -> cardWith(Optional.empty()).assignTo(elsewhere, BY));
+        () -> CardAssignment.assignTo(unassigned, elsewhere, BY));
   }
 
   @Test
   void unassignsWithWhoWasTheAssigneeInTheFact() {
-    Change<Card> change = cardWith(Optional.of(BRUNO)).unassign(BY);
+    Change<Card> change = CardAssignment.unassign(cardWith(Optional.of(BRUNO)),
+        BY);
 
     assertEquals(Optional.empty(), change.state().assignee());
     assertEquals(
@@ -80,7 +82,8 @@ class CardAssigneeTest {
 
   @Test
   void unassignsNothingWithoutAssignee() {
-    Change<Card> change = cardWith(Optional.empty()).unassign(BY);
+    Change<Card> change = CardAssignment.unassign(cardWith(Optional.empty()),
+        BY);
 
     assertTrue(change.isEmpty());
   }

@@ -66,7 +66,7 @@ final class BoardConfigurationUpdate {
         .key(Map.of("pk",
             AttributeValue
                 .fromS(BoardTable.board(read.workspace(), read.id())),
-            "sk", AttributeValue.fromS(BoardTable.BOARD)))
+            "sk", AttributeValue.fromS(BoardTable.BOARD_SORT_KEY)))
         .updateExpression(update.expression())
         .conditionExpression("#revision = :expected")
         .expressionAttributeNames(update.names)

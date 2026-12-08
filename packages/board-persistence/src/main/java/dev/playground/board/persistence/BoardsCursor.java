@@ -6,6 +6,7 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
@@ -36,10 +37,10 @@ final class BoardsCursor {
         lastKey.get(GSI2SK).s().getBytes(StandardCharsets.UTF_8));
   }
 
-  static Map<String, AttributeValue> decode(WorkspaceId workspace,
+  static Optional<Map<String, AttributeValue>> decode(WorkspaceId workspace,
       String cursor) {
     if (cursor == null || cursor.isBlank()) {
-      return null;
+      return Optional.empty();
     }
     String byName = text(cursor);
     int idStart = byName.lastIndexOf(SEPARATOR) + 1;
@@ -50,10 +51,10 @@ final class BoardsCursor {
       throw invalid();
     }
     String partition = BoardTable.board(workspace, new BoardId(id));
-    return Map.of(GSI2PK, AttributeValue.fromS(BoardTable.boards(workspace)),
-        GSI2SK, AttributeValue.fromS(byName), PK,
-        AttributeValue.fromS(partition), SK,
-        AttributeValue.fromS(BoardTable.BOARD));
+    return Optional.of(Map.of(GSI2PK,
+        AttributeValue.fromS(BoardTable.boards(workspace)), GSI2SK,
+        AttributeValue.fromS(byName), PK, AttributeValue.fromS(partition), SK,
+        AttributeValue.fromS(BoardTable.BOARD_SORT_KEY)));
   }
 
   private static String text(String cursor) {

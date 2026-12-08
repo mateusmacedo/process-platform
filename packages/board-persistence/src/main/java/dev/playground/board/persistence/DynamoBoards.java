@@ -180,7 +180,7 @@ public class DynamoBoards implements Boards {
     List<TransactWriteItem> actions = new ArrayList<>();
     actions.add(BoardTable.delete(table,
         BoardTable.keyOf(BoardTable.board(board.workspace(), board.id()),
-            BoardTable.BOARD),
+            BoardTable.BOARD_SORT_KEY),
         BoardTable.unchangedAndEmpty(board.revision().value())));
     actions.add(nameRelease(board));
     for (ItemKey item : stored) {
@@ -195,21 +195,22 @@ public class DynamoBoards implements Boards {
   private Uni<Page<BoardItem>> firstPage(WorkspaceId workspace,
       Listing listing) {
     return Uni.createFrom().completionStage(() -> {
-      QueryEnhancedRequest request = QueryEnhancedRequest.builder()
+      QueryEnhancedRequest.Builder request = QueryEnhancedRequest.builder()
           .queryConditional(QueryConditional.keyEqualTo(
               BoardTable.partition(BoardTable.boards(workspace))))
-          .limit(listing.limit())
-          .exclusiveStartKey(
-              BoardsCursor.decode(workspace, listing.cursor()))
-          .build();
+          .limit(listing.limit());
+      BoardsCursor.decode(workspace, listing.cursor())
+          .ifPresent(request::exclusiveStartKey);
       List<Page<BoardItem>> pages = new ArrayList<>(1);
-      return boards.index(BoardTable.BY_NAME_INDEX).query(request).limit(1)
+      return boards.index(BoardTable.BY_NAME_INDEX).query(request.build())
+          .limit(1)
           .subscribe(pages::add).thenApply(done -> pages.get(0));
     });
   }
 
   private static Key boardKey(WorkspaceId workspace, BoardId id) {
-    return BoardTable.key(BoardTable.board(workspace, id), BoardTable.BOARD);
+    return BoardTable.key(BoardTable.board(workspace, id),
+        BoardTable.BOARD_SORT_KEY);
   }
 
   private static Map<String, AttributeValue> nameKeyOf(Board board) {

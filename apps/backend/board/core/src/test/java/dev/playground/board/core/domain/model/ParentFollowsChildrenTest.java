@@ -108,10 +108,11 @@ class ParentFollowsChildrenTest {
   @Test
   void requiresTheBoardAndTheParent() {
     Card parent = parent(DOING, Map.of(DONE, 1));
+    Board board = following();
 
     assertThrows(NullPointerException.class,
         () -> new ParentFollowsChildren(null, parent));
     assertThrows(NullPointerException.class,
-        () -> new ParentFollowsChildren(following(), null));
+        () -> new ParentFollowsChildren(board, null));
   }
 }

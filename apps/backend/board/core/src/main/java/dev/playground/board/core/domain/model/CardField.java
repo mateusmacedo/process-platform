@@ -26,7 +26,7 @@ public record CardField(String name, String title, CardFieldKind kind,
   public static final int TEXT_MAX_LENGTH = 1_000;
   public static final int OPTIONS_MAX = 50;
   public static final int OPTION_MAX_LENGTH = 80;
-  static final Pattern NAME = Pattern
+  static final Pattern NAME_FORMAT = Pattern
       .compile("[A-Za-z][A-Za-z0-9_]{0," + (NAME_MAX_LENGTH - 1) + "}");
 
   public CardField {
@@ -36,7 +36,7 @@ public record CardField(String name, String title, CardFieldKind kind,
     Objects.requireNonNull(defaultValue, "defaultValue");
     options = List.copyOf(options);
     defaultValue = defaultValue.map(FieldValue::normalized);
-    if (!NAME.matcher(name).matches()) {
+    if (!NAME_FORMAT.matcher(name).matches()) {
       throw new IllegalArgumentException("nome de campo inválido: " + name);
     }
     if (title.isBlank() || title.length() > TITLE_MAX_LENGTH) {

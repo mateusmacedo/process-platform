@@ -104,7 +104,7 @@ class CardActivityResourceTest {
 
   private void recordRetitles(int count) {
     for (int index = 0; index < count; index++) {
-      activities.record(LEGAL, COFFEE_ID, new CardActivity("e-" + (100 + index),
+      activities.add(LEGAL, COFFEE_ID, new CardActivity("e-" + (100 + index),
           "card.retitled.v1", "p-ana", START.plusSeconds(index), "req-" + index,
           Optional.of("key-" + index), "{\"title\":\"Título " + index + "\"}"));
     }
@@ -112,7 +112,7 @@ class CardActivityResourceTest {
 
   @Test
   void answersEachRecordWithTheAuthorTheInstantTheCorrelationAndTheFact() {
-    activities.record(LEGAL, COFFEE_ID, new CardActivity("e-1",
+    activities.add(LEGAL, COFFEE_ID, new CardActivity("e-1",
         "card.moved.v1", "system", START, "req-1", Optional.of("e-0"),
         "{\"fromColumnId\":\"c-todo\",\"toColumnId\":\"c-done\","
             + "\"position\":\"a0\"}"));
@@ -145,9 +145,9 @@ class CardActivityResourceTest {
 
   @Test
   void ordersTheRecordsOfTheSameInstantByTheEventId() {
-    activities.record(LEGAL, COFFEE_ID, new CardActivity("e-a", "card.moved.v1",
+    activities.add(LEGAL, COFFEE_ID, new CardActivity("e-a", "card.moved.v1",
         "p-ana", START, "req-1", Optional.of("key-1"), "{}"));
-    activities.record(LEGAL, COFFEE_ID, new CardActivity("e-b",
+    activities.add(LEGAL, COFFEE_ID, new CardActivity("e-b",
         "card.wip-limit-exceeded.v1", "p-ana", START, "req-1",
         Optional.of("key-1"), "{\"occupancy\":4,\"limit\":3}"));
 
@@ -157,7 +157,7 @@ class CardActivityResourceTest {
 
   @Test
   void answersTheHistoryWrittenBeforeTheCauseWithoutIt() {
-    activities.record(LEGAL, COFFEE_ID, new CardActivity("e-1",
+    activities.add(LEGAL, COFFEE_ID, new CardActivity("e-1",
         "card.created.v1", "p-ana", START, "req-1", Optional.empty(),
         "{\"title\":\"Comprar café\"}"));
 

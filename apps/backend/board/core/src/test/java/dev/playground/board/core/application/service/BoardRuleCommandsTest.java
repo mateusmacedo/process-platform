@@ -20,6 +20,7 @@ import dev.playground.board.core.domain.model.BoardFact.BoardRuleEnabled;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.Revision;
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,9 +99,9 @@ class BoardRuleCommandsTest {
     purchases.boards.interfere(() -> {
       throw new IllegalStateException("tabela fora do ar");
     });
+    Uni<Board> enabling = enableRule.execute(enable(Optional.empty()));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(enableRule.execute(enable(Optional.empty()))));
+    assertThrows(IllegalStateException.class, () -> await(enabling));
     assertEquals(1, purchases.boards.saves());
   }
 

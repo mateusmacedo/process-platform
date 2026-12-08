@@ -58,7 +58,7 @@ public record BoardColumns(List<Column> ordered) {
         others.add(column);
       }
     }
-    int target = Math.min(Math.max(index, 0), others.size());
+    int target = Math.clamp(index, 0, others.size());
     if (others.isEmpty()) {
       return Position.first();
     }

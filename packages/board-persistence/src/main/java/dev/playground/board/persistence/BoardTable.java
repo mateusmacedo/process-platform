@@ -19,9 +19,6 @@ import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
-import software.amazon.awssdk.services.dynamodb.model.ConditionCheck;
-import software.amazon.awssdk.services.dynamodb.model.Delete;
-import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
@@ -48,13 +45,13 @@ final class BoardTable {
 
   static final String BY_NAME_INDEX = "gsi2";
   static final String BY_COLUMN_INDEX = "gsi1";
-  static final String BOARD = "BOARD";
+  static final String BOARD_SORT_KEY = "BOARD";
   static final String NAME = "NAME";
   static final String NAME_PREFIX = "NAME#";
   static final String COLUMN_PREFIX = "COLUMN#";
   static final String TYPE_PREFIX = "TYPE#";
-  static final String CARD = "CARD";
-  static final String RECEIPT = "RECEIPT";
+  static final String CARD_SORT_KEY = "CARD";
+  static final String RECEIPT_SORT_KEY = "RECEIPT";
   static final String EVENT = "EVENT";
   static final String ACTIVITY_PREFIX = "ACTIVITY#";
   static final String COMMENT_PREFIX = "COMMENT#";
@@ -183,33 +180,33 @@ final class BoardTable {
   }
 
   static Expression revisionIs(long revision) {
-    return Expression.builder().expression("#revision = :revision")
-        .putExpressionName("#revision", "revision")
-        .putExpressionValue(":revision",
-            AttributeValue.fromN(Long.toString(revision)))
-        .build();
+    return revisionCondition("#revision = :revision", revision).build();
   }
 
   static Expression unchangedAndEmpty(long revision) {
-    return Expression.builder()
-        .expression("#revision = :revision AND #cardCount = :none")
-        .putExpressionName("#revision", "revision")
-        .putExpressionName("#cardCount", "cardCount")
-        .putExpressionValue(":revision",
-            AttributeValue.fromN(Long.toString(revision)))
+    return revisionCondition("#revision = :revision AND #cardCount = :none",
+        revision).putExpressionName("#cardCount", "cardCount")
         .putExpressionValue(":none", AttributeValue.fromN("0"))
         .build();
   }
 
   static Expression unchangedAndUnoccupied(long revision) {
-    return Expression.builder()
-        .expression("#revision = :revision AND #occupancy = :none")
-        .putExpressionName("#revision", "revision")
-        .putExpressionName("#occupancy", "occupancy")
-        .putExpressionValue(":revision",
-            AttributeValue.fromN(Long.toString(revision)))
+    return revisionCondition("#revision = :revision AND #occupancy = :none",
+        revision).putExpressionName("#occupancy", "occupancy")
         .putExpressionValue(":none", AttributeValue.fromN("0"))
         .build();
+  }
+
+  /**
+   * Uma condição sobre a revisão do item, com o nome {@code #revision} e o
+   * valor {@code :revision} já ligados; quem chama acrescenta o resto.
+   */
+  static Expression.Builder revisionCondition(String expression,
+      long revision) {
+    return Expression.builder().expression(expression)
+        .putExpressionName("#revision", "revision")
+        .putExpressionValue(":revision",
+            AttributeValue.fromN(Long.toString(revision)));
   }
 
   /**
@@ -219,33 +216,36 @@ final class BoardTable {
    */
   static TransactWriteItem put(String table, Map<String, AttributeValue> item,
       Expression condition) {
-    Put.Builder put = Put.builder().tableName(table).item(item);
-    if (condition != null) {
-      put.conditionExpression(condition.expression())
-          .expressionAttributeNames(condition.expressionNames())
-          .expressionAttributeValues(condition.expressionValues());
-    }
-    return TransactWriteItem.builder().put(put.build()).build();
+    return TransactWriteItem.builder().put(put -> {
+      put.tableName(table).item(item);
+      if (condition != null) {
+        put.conditionExpression(condition.expression())
+            .expressionAttributeNames(condition.expressionNames())
+            .expressionAttributeValues(condition.expressionValues());
+      }
+    }).build();
   }
 
   static TransactWriteItem delete(String table, Map<String, AttributeValue> key,
       Expression condition) {
-    Delete.Builder delete = Delete.builder().tableName(table).key(key);
-    if (condition != null) {
-      delete.conditionExpression(condition.expression())
-          .expressionAttributeNames(condition.expressionNames())
-          .expressionAttributeValues(condition.expressionValues());
-    }
-    return TransactWriteItem.builder().delete(delete.build()).build();
+    return TransactWriteItem.builder().delete(delete -> {
+      delete.tableName(table).key(key);
+      if (condition != null) {
+        delete.conditionExpression(condition.expression())
+            .expressionAttributeNames(condition.expressionNames())
+            .expressionAttributeValues(condition.expressionValues());
+      }
+    }).build();
   }
 
   /** Confere a condição no item, sem gravá-lo. */
   static TransactWriteItem check(String table, Map<String, AttributeValue> key,
       Expression condition) {
-    return TransactWriteItem.builder().conditionCheck(ConditionCheck.builder()
-        .tableName(table).key(key).conditionExpression(condition.expression())
-        .expressionAttributeNames(condition.expressionNames())
-        .expressionAttributeValues(condition.expressionValues()).build())
+    return TransactWriteItem.builder()
+        .conditionCheck(check -> check.tableName(table).key(key)
+            .conditionExpression(condition.expression())
+            .expressionAttributeNames(condition.expressionNames())
+            .expressionAttributeValues(condition.expressionValues()))
         .build();
   }
 

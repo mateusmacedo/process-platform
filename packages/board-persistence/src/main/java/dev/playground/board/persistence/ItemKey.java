@@ -16,7 +16,7 @@ public class ItemKey {
   private String sk;
 
   boolean isBoard() {
-    return BoardTable.BOARD.equals(sk);
+    return BoardTable.BOARD_SORT_KEY.equals(sk);
   }
 
   Key toKey() {
