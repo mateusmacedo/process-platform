@@ -172,7 +172,11 @@ function openPullRequest(values, plan, deps) {
   });
 }
 
-export function main(argv, deps = { ...defaultDeps(), writeBodyFile }) {
+function productionDeps() {
+  return { ...defaultDeps(), writeBodyFile };
+}
+
+export function main(argv, deps = productionDeps()) {
   const { values, usageError } = parseCli(argv, OPTIONS);
   if (usageError) {
     deps.error(`${usageError}\n\n${USAGE}`);
