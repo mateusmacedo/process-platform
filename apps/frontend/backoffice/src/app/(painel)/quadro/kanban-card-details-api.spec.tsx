@@ -1,11 +1,11 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { salesService, section } from './card-details-api-test-data';
 import {
+  boardOnScreen,
   openServiceCard,
   renderServiceWorkspace,
   serviceWith,
-  settle,
   WORKSPACE_ID,
 } from './service-screen-test-kit';
 import type { BoardSeed } from './store/board-service-test-kit';
@@ -48,14 +48,20 @@ describe('detalhes do card com a API ligada', () => {
 
   it('mostra o histórico em frases, na ordem do serviço, com quem agiu', async () => {
     const service = salesService();
-    service.pageSize = 1;
-    service.seedActivity('x', [
-      { type: 'card.retitled.v1', body: { title: 'Contrato' }, actor: 'p-2' },
-      { type: 'card.description-changed.v1' },
-    ]);
-    renderServiceWorkspace(service);
-    await settle();
-    const history = section(await openServiceCard('Contrato'), /Histórico/);
+    service.setPageSize(1);
+    service.seedActivity({
+      cardId: 'x',
+      entries: [
+        { type: 'card.retitled.v1', body: { title: 'Contrato' }, actor: 'p-2' },
+        { type: 'card.description-changed.v1' },
+      ],
+    });
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
+    const history = section({
+      dialog: await openServiceCard('Contrato'),
+      name: /Histórico/,
+    });
 
     expect(
       within(history).getByText('Título alterado para "Contrato".'),
@@ -66,70 +72,77 @@ describe('detalhes do card com a API ligada', () => {
         name: 'Carregar registros mais antigos',
       }),
     );
-    await settle();
 
-    const lines = within(history).getAllByRole('listitem');
-    expect(
-      lines.map((line) => line.querySelector('span')?.textContent),
-    ).toEqual(['Título alterado para "Contrato".', 'Descrição alterada.']);
+    await waitFor(() => {
+      const lines = within(history).getAllByRole('listitem');
+      expect(
+        lines.map((line) => line.querySelector('span')?.textContent),
+      ).toEqual(['Título alterado para "Contrato".', 'Descrição alterada.']);
+    });
   });
 
   it('relaciona o card a um card de outro quadro e mostra as duas pontas', async () => {
-    renderServiceWorkspace(salesService());
-    await settle();
-    const relations = section(
-      await openServiceCard('Contrato'),
-      /Relações com outros quadros/,
-    );
+    renderServiceWorkspace({ service: salesService() });
+    await boardOnScreen();
+    const relations = section({
+      dialog: await openServiceCard('Contrato'),
+      name: /Relações com outros quadros/,
+    });
 
     fireEvent.change(within(relations).getByLabelText('Outro quadro'), {
       target: { value: 'b-2' },
     });
-    await settle();
-    fireEvent.change(within(relations).getByLabelText('Card'), {
+    fireEvent.change(await within(relations).findByLabelText('Card'), {
       target: { value: 'n' },
     });
     fireEvent.click(
       within(relations).getByRole('button', { name: 'Relacionar' }),
     );
-    await settle();
 
-    const link = within(relations).getByRole('link', { name: /Notebooks/ });
+    const link = await within(relations).findByRole('link', {
+      name: /Notebooks/,
+    });
     expect(link.textContent).toContain('Compras');
     expect(link.getAttribute('href')).toBe('/quadro?quadro=b-2&card=CP-2');
   });
 
   it('marca a etiqueta do quadro no card pelo serviço', async () => {
-    renderServiceWorkspace(salesService());
-    await settle();
+    const service = salesService();
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
     const dialog = await openServiceCard('Contrato');
 
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /Urgente/ }));
-    await settle();
 
-    expect(
-      (
-        within(dialog).getByRole('checkbox', {
-          name: /Urgente/,
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+    await waitFor(() => {
+      expect(service.calls.map((call) => call.method)).toContain(
+        'chooseCardLabel',
+      );
+      expect(
+        (
+          within(dialog).getByRole('checkbox', {
+            name: /Urgente/,
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true);
+    });
   });
 
   it('oferece como responsáveis os membros do espaço', async () => {
-    renderServiceWorkspace(salesService());
-    await settle();
+    renderServiceWorkspace({ service: salesService() });
+    await boardOnScreen();
     const dialog = await openServiceCard('Contrato');
 
-    const options = within(
-      within(dialog).getByLabelText('Responsável'),
-    ).getAllByRole('option');
-
-    expect(options.map((option) => option.textContent)).toEqual([
-      'Ninguém',
-      'Ana',
-      'Bruno',
-    ]);
+    await waitFor(() => {
+      const options = within(
+        within(dialog).getByLabelText('Responsável'),
+      ).getAllByRole('option');
+      expect(options.map((option) => option.textContent)).toEqual([
+        'Ninguém',
+        'Ana',
+        'Bruno',
+      ]);
+    });
   });
 
   it('mostra no card da coluna as iniciais do responsável, pelo nome do membro do espaço', async () => {
@@ -146,10 +159,10 @@ describe('detalhes do card com a API ligada', () => {
     });
     service.seedMembers([{ personId: 'p-2', name: 'Bruno Lima' }]);
 
-    renderServiceWorkspace(service);
-    await settle();
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
 
-    const badge = screen.getByTitle('Bruno Lima');
+    const badge = await screen.findByTitle('Bruno Lima');
     expect(badge.textContent).toContain('BL');
     expect(within(badge).getByText('Responsável: Bruno Lima')).toBeTruthy();
   });
@@ -180,42 +193,52 @@ describe('detalhes do card com a API ligada', () => {
       columnId: 'c-2',
       idempotencyKey: 'k-done',
     });
-    service.pageSize = 1;
-    renderServiceWorkspace(service);
-    await settle();
+    service.setPageSize(1);
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
 
-    const children = section(
-      await openServiceCard('Implantação'),
-      /Cards filhos/,
-    );
+    const children = section({
+      dialog: await openServiceCard('Implantação'),
+      name: /Cards filhos/,
+    });
 
-    expect(within(children).getByRole('heading').textContent).toContain(
-      '1 de 2 filhos concluídos',
+    await waitFor(() =>
+      expect(within(children).getByRole('heading').textContent).toContain(
+        '1 de 2 filhos concluídos',
+      ),
     );
   });
 
   it('mostra no histórico o rótulo dos campos alterados, e não o nome interno', async () => {
     const service = serviceWith(TYPED);
-    service.seedActivity('x', [
-      {
-        type: 'card.fields-changed.v1',
-        body: { fields: ['nota', 'urgente'] },
-      },
-    ]);
-    renderServiceWorkspace(service);
-    await settle();
+    service.seedActivity({
+      cardId: 'x',
+      entries: [
+        {
+          type: 'card.fields-changed.v1',
+          body: { fields: ['nota', 'urgente'] },
+        },
+      ],
+    });
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
 
-    const history = section(await openServiceCard('Notebooks'), /Histórico/);
+    const history = section({
+      dialog: await openServiceCard('Notebooks'),
+      name: /Histórico/,
+    });
 
     expect(
-      within(history).getByText('Campos alterados: Nota fiscal, Urgente.'),
+      await within(history).findByText(
+        'Campos alterados: Nota fiscal, Urgente.',
+      ),
     ).toBeTruthy();
   });
 
   it('mostra os campos do tipo e marca o campo que o serviço recusou', async () => {
     const service = serviceWith(TYPED);
-    renderServiceWorkspace(service);
-    await settle();
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
     const dialog = await openServiceCard('Notebooks');
     const fields = within(dialog).getByRole('group', {
       name: 'Campos de Pedido',
@@ -224,9 +247,8 @@ describe('detalhes do card com a API ligada', () => {
 
     fireEvent.change(note, { target: { value: '' } });
     fireEvent.blur(note);
-    await settle();
 
-    expect(within(fields).getByText('campo obrigatório')).toBeTruthy();
+    expect(await within(fields).findByText('campo obrigatório')).toBeTruthy();
     expect(
       within(fields)
         .getByLabelText('Nota fiscal (obrigatório)')
@@ -236,8 +258,8 @@ describe('detalhes do card com a API ligada', () => {
 
   it('tira a marca quando a pessoa grava de novo o campo recusado', async () => {
     const service = serviceWith(TYPED);
-    renderServiceWorkspace(service);
-    await settle();
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
     const dialog = await openServiceCard('Notebooks');
     const fields = within(dialog).getByRole('group', {
       name: 'Campos de Pedido',
@@ -246,22 +268,25 @@ describe('detalhes do card com a API ligada', () => {
       within(fields).getByLabelText('Nota fiscal (obrigatório)');
     fireEvent.change(note(), { target: { value: '' } });
     fireEvent.blur(note());
-    await settle();
+    await within(fields).findByText('campo obrigatório');
 
     fireEvent.change(note(), { target: { value: 'NF-9' } });
     fireEvent.blur(note());
-    await settle();
+    await waitFor(() =>
+      expect(within(fields).queryByText('campo obrigatório')).toBeNull(),
+    );
     fireEvent.click(within(fields).getByRole('checkbox', { name: 'Urgente' }));
-    await settle();
 
-    expect(within(fields).queryByText('campo obrigatório')).toBeNull();
-    expect((note() as HTMLInputElement).value).toBe('NF-9');
-    expect(
-      (
-        within(fields).getByRole('checkbox', {
-          name: 'Urgente',
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+    await waitFor(() => {
+      expect(within(fields).queryByText('campo obrigatório')).toBeNull();
+      expect((note() as HTMLInputElement).value).toBe('NF-9');
+      expect(
+        (
+          within(fields).getByRole('checkbox', {
+            name: 'Urgente',
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true);
+    });
   });
 });

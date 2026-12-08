@@ -13,7 +13,6 @@ import {
   releaseClock,
   renderRunning,
 } from './process-test-kit';
-import { settle } from './service-screen-test-kit';
 
 function heading(): HTMLElement {
   return within(processSection()).getByRole('heading', { name: 'Processo' });
@@ -35,13 +34,12 @@ describe('ServiceKanbanBoard: cancelar o processo de um card', () => {
   }
 
   it('pede confirmação e, quando a pessoa desiste, mantém o processo e devolve o foco ao botão', async () => {
-    await renderRunning(linearPlan);
+    await renderRunning({ plan: linearPlan });
     const dialog = await openCancelDialog();
 
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Manter o processo' }),
     );
-    await settle();
 
     await waitFor(() =>
       expect(document.activeElement).toBe(button('Cancelar processo')),
@@ -50,17 +48,18 @@ describe('ServiceKanbanBoard: cancelar o processo de um card', () => {
   });
 
   it('cancela com a confirmação: encerra como cancelado, anuncia e leva o foco ao título', async () => {
-    const section = await renderRunning(linearPlan);
+    const section = await renderRunning({ plan: linearPlan });
     const dialog = await openCancelDialog();
 
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Cancelar processo' }),
     );
-    await settle();
 
+    await waitFor(() =>
+      expect(announcement()).toBe('Processo Processo cancelado.'),
+    );
     expect(within(section).getByText('Cancelado')).toBeTruthy();
     expect(activeStepNames()).toEqual([]);
-    expect(announcement()).toBe('Processo Processo cancelado.');
     expect(
       within(section).getByText('Processo cancelado. Etapas pendentes: a.'),
     ).toBeTruthy();
@@ -68,16 +67,17 @@ describe('ServiceKanbanBoard: cancelar o processo de um card', () => {
   });
 
   it('mostra no card do quadro que o processo foi cancelado e deixa removê-lo ou iniciar outro', async () => {
-    await renderRunning(linearPlan);
+    await renderRunning({ plan: linearPlan });
     const dialog = await openCancelDialog();
 
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Cancelar processo' }),
     );
-    await settle();
 
     expect(
-      within(cardItem('Card c1')).getByText('Processo Processo: cancelado'),
+      await within(cardItem('Card c1')).findByText(
+        'Processo Processo: cancelado',
+      ),
     ).toBeTruthy();
     expect(button('Remover processo')).toBeTruthy();
     expect(button('Iniciar outro processo')).toBeTruthy();
@@ -91,7 +91,9 @@ describe('ServiceKanbanBoard: processo sem o roteiro no quadro', () => {
 
   /** Quadro sem os roteiros: a execução do card fica sem ter como andar. */
   async function renderWithoutPlan(): Promise<HTMLElement> {
-    await renderBoard(processBoard({ todo: [runningCard({ id: 'c1' })] }));
+    await renderBoard({
+      board: processBoard({ todo: [runningCard({ id: 'c1' })] }),
+    });
     return openProcessOf('Card c1');
   }
 
@@ -117,10 +119,9 @@ describe('ServiceKanbanBoard: processo sem o roteiro no quadro', () => {
     ).toBeNull();
 
     fireEvent.click(button('Remover processo'));
-    await settle();
 
     expect(
-      within(section).getByText('Este card não segue nenhum processo.'),
+      await within(section).findByText('Este card não segue nenhum processo.'),
     ).toBeTruthy();
     expect(button('Escolher processo')).toBeTruthy();
   });

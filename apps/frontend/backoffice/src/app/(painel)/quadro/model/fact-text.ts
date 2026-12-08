@@ -28,11 +28,22 @@ const REMOVED_LANE = 'uma coluna removida';
 const REMOVED_TYPE = 'um tipo removido';
 const UNKNOWN_FACT = 'Mudança registrada.';
 
-function text(body: UnknownRecord, key: string): string {
+interface BodyField {
+  readonly body: UnknownRecord;
+  readonly key: string;
+}
+
+/** O fato como o serviço gravou e os nomes que a tela conhece agora. */
+interface FactContext {
+  readonly body: UnknownRecord;
+  readonly names: FactNames;
+}
+
+function text({ body, key }: BodyField): string {
   return optionalText(body[key]) ?? '';
 }
 
-function count(body: UnknownRecord, key: string): number {
+function count({ body, key }: BodyField): number {
   const value = body[key];
   return typeof value === 'number' ? value : 0;
 }
@@ -55,7 +66,13 @@ function namesOf(value: unknown): string[] {
   return names;
 }
 
-function plural(count: number, one: string, many: string): string {
+interface PluralParams {
+  readonly count: number;
+  readonly one: string;
+  readonly many: string;
+}
+
+function plural({ count, one, many }: PluralParams): string {
   return count === 1 ? one : many;
 }
 
@@ -64,19 +81,19 @@ function labelsText(body: UnknownRecord): string {
   const removed = namesOf(body.removed);
   const parts: string[] = [];
   if (added.length > 0) {
-    const what = plural(
-      added.length,
-      'Etiqueta incluída',
-      'Etiquetas incluídas',
-    );
+    const what = plural({
+      count: added.length,
+      one: 'Etiqueta incluída',
+      many: 'Etiquetas incluídas',
+    });
     parts.push(`${what}: ${added.join(', ')}`);
   }
   if (removed.length > 0) {
-    const what = plural(
-      removed.length,
-      'Etiqueta removida',
-      'Etiquetas removidas',
-    );
+    const what = plural({
+      count: removed.length,
+      one: 'Etiqueta removida',
+      many: 'Etiquetas removidas',
+    });
     parts.push(`${what}: ${removed.join(', ')}`);
   }
   if (parts.length === 0) {
@@ -99,26 +116,31 @@ function parentText(body: UnknownRecord): string {
 
 function relationText(body: UnknownRecord): string {
   const related = isRecord(body.related) ? body.related : {};
-  const card = `${text(related, 'code')} ${text(related, 'title')}`.trim();
-  const board = text(related, 'boardName');
+  const card =
+    `${text({ body: related, key: 'code' })} ${text({ body: related, key: 'title' })}`.trim();
+  const board = text({ body: related, key: 'boardName' });
   return board === '' ? card : `${card} (${board})`;
 }
 
 function checklistText(body: UnknownRecord): string {
-  const total = count(body, 'total');
+  const total = count({ body, key: 'total' });
   if (total === 0) {
     return 'Checklist esvaziado.';
   }
-  return `Checklist com ${count(body, 'done')} de ${total} itens feitos.`;
+  return `Checklist com ${count({ body, key: 'done' })} de ${total} itens feitos.`;
 }
 
-function fieldsText(body: UnknownRecord, names: FactNames): string {
+function fieldsText({ body, names }: FactContext): string {
   const fields = namesOf(body.fields);
   const titles: string[] = [];
   for (const name of fields) {
     titles.push(names.field(name) ?? name);
   }
-  const what = plural(fields.length, 'Campo alterado', 'Campos alterados');
+  const what = plural({
+    count: fields.length,
+    one: 'Campo alterado',
+    many: 'Campos alterados',
+  });
   return fields.length === 0
     ? 'Campos alterados.'
     : `${what}: ${titles.join(', ')}.`;
@@ -132,12 +154,14 @@ interface LaneParams {
 
 function laneName(params: LaneParams): string {
   const { body, key, names } = params;
-  return names.lane(text(body, key)) ?? REMOVED_LANE;
+  return names.lane(text({ body, key })) ?? REMOVED_LANE;
 }
 
-function movedText(body: UnknownRecord, names: FactNames): string {
+function movedText({ body, names }: FactContext): string {
   const to = laneName({ body, key: 'toColumnId', names });
-  if (text(body, 'fromColumnId') === text(body, 'toColumnId')) {
+  if (
+    text({ body, key: 'fromColumnId' }) === text({ body, key: 'toColumnId' })
+  ) {
     return `Mudou de lugar em ${to}.`;
   }
   return `Movido de ${laneName({ body, key: 'fromColumnId', names })} para ${to}.`;
@@ -148,7 +172,7 @@ function archiveText(body: UnknownRecord): string {
   return root ? `Arquivado junto com ${root}.` : 'Arquivado.';
 }
 
-function restoreText(body: UnknownRecord, names: FactNames): string {
+function restoreText({ body, names }: FactContext): string {
   const lane = laneName({ body, key: 'columnId', names });
   const root = titleOf(body.with);
   return root
@@ -156,64 +180,72 @@ function restoreText(body: UnknownRecord, names: FactNames): string {
     : `Restaurado em ${lane}.`;
 }
 
-function assignedText(body: UnknownRecord, names: FactNames): string {
-  const name = text(body, 'name') || names.person(text(body, 'personId'));
+function assignedText({ body, names }: FactContext): string {
+  const name =
+    text({ body, key: 'name' }) ||
+    names.person(text({ body, key: 'personId' }));
   return name ? `Responsável: ${name}.` : 'Responsável definido.';
 }
 
-function typeText(body: UnknownRecord, names: FactNames): string {
-  const name = names.cardType(text(body, 'typeId')) ?? REMOVED_TYPE;
+function typeText({ body, names }: FactContext): string {
+  const name = names.cardType(text({ body, key: 'typeId' })) ?? REMOVED_TYPE;
   return `Tipo alterado para ${name}.`;
 }
 
 function copiedText(body: UnknownRecord): string {
-  const original = `${text(body, 'fromCode')} ${titleOf(body.from) ?? ''}`;
+  const original = `${text({ body, key: 'fromCode' })} ${titleOf(body.from) ?? ''}`;
   const name = original.trim();
   return name === '' ? 'Duplicado de outro card.' : `Duplicado de ${name}.`;
 }
 
-type FactWriter = (body: UnknownRecord, names: FactNames) => string;
+function wipExceededText({ body, names }: FactContext): string {
+  const lane = laneName({ body, key: 'columnId', names });
+  const occupancy = count({ body, key: 'occupancy' });
+  const limit = count({ body, key: 'limit' });
+  return `Entrou em ${lane} acima do limite da coluna (${occupancy} de ${limit}).`;
+}
+
+type FactWriter = (fact: FactContext) => string;
 
 /** A frase de cada tipo de fato do histórico do card, pelo nome do contrato. */
 const FACT_WRITERS: Readonly<Record<string, FactWriter>> = {
-  'card.created.v1': (body, names) =>
+  'card.created.v1': ({ body, names }) =>
     `Criado em ${laneName({ body, key: 'columnId', names })}.`,
-  'card.retitled.v1': (body) =>
-    `Título alterado para "${text(body, 'title')}".`,
+  'card.retitled.v1': ({ body }) =>
+    `Título alterado para "${text({ body, key: 'title' })}".`,
   'card.description-changed.v1': () => 'Descrição alterada.',
   'card.moved.v1': movedText,
-  'card.wip-limit-exceeded.v1': (body, names) =>
-    `Entrou em ${laneName({ body, key: 'columnId', names })} acima do limite da coluna (${count(body, 'occupancy')} de ${count(body, 'limit')}).`,
+  'card.wip-limit-exceeded.v1': wipExceededText,
   'card.type-changed.v1': typeText,
   'card.type-cleared.v1': () => `Tipo alterado para ${DEFAULT_TYPE_NAME}.`,
   'card.fields-changed.v1': fieldsText,
-  'card.labels-changed.v1': labelsText,
-  'card.due-changed.v1': (body) =>
-    `Prazo definido para ${formatFullDate(text(body, 'due'))}.`,
+  'card.labels-changed.v1': ({ body }) => labelsText(body),
+  'card.due-changed.v1': ({ body }) =>
+    `Prazo definido para ${formatFullDate(text({ body, key: 'due' }))}.`,
   'card.due-cleared.v1': () => 'Prazo retirado.',
   'card.due-completed.v1': () => 'Prazo marcado como cumprido.',
   'card.due-reopened.v1': () => 'Prazo marcado como não cumprido.',
   'card.assigned.v1': assignedText,
   'card.unassigned.v1': () => 'Responsável retirado.',
-  'card.checklist-changed.v1': checklistText,
-  'card.checklist-item-converted.v1': (body) =>
-    `Item "${text(body, 'text')}" do checklist convertido em card filho.`,
-  'card.attachment-added.v1': (body) =>
-    `Anexo ${text(body, 'name')} adicionado.`,
-  'card.attachment-removed.v1': (body) =>
-    `Anexo ${text(body, 'name')} removido.`,
-  'card.parent-changed.v1': parentText,
-  'card.blocker-added.v1': (body) =>
+  'card.checklist-changed.v1': ({ body }) => checklistText(body),
+  'card.checklist-item-converted.v1': ({ body }) =>
+    `Item "${text({ body, key: 'text' })}" do checklist convertido em card filho.`,
+  'card.attachment-added.v1': ({ body }) =>
+    `Anexo ${text({ body, key: 'name' })} adicionado.`,
+  'card.attachment-removed.v1': ({ body }) =>
+    `Anexo ${text({ body, key: 'name' })} removido.`,
+  'card.parent-changed.v1': ({ body }) => parentText(body),
+  'card.blocker-added.v1': ({ body }) =>
     `Passou a ser bloqueado por ${titleOf(body.blocker) ?? 'um card'}.`,
-  'card.blocker-removed.v1': (body) =>
+  'card.blocker-removed.v1': ({ body }) =>
     `Deixou de ser bloqueado por ${titleOf(body.blocker) ?? 'um card'}.`,
-  'card.relation-added.v1': (body) =>
+  'card.relation-added.v1': ({ body }) =>
     `Passou a se relacionar com ${relationText(body)}.`,
-  'card.relation-removed.v1': (body) =>
+  'card.relation-removed.v1': ({ body }) =>
     `Deixou de se relacionar com ${relationText(body)}.`,
-  'card.archived.v1': archiveText,
+  'card.archived.v1': ({ body }) => archiveText(body),
   'card.restored.v1': restoreText,
-  'card.copied.v1': copiedText,
+  'card.copied.v1': ({ body }) => copiedText(body),
 };
 
 /**
@@ -225,5 +257,5 @@ export function factText(params: FactTextParams): string {
   if (!Object.hasOwn(FACT_WRITERS, type)) {
     return UNKNOWN_FACT;
   }
-  return FACT_WRITERS[type](body, names);
+  return FACT_WRITERS[type]({ body, names });
 }

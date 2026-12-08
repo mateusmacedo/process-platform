@@ -12,14 +12,23 @@ interface MovedItem {
   readonly index: number;
 }
 
-function withoutItem(ids: readonly string[], id: string): readonly string[] {
+type MoveCardIntent = Extract<BoardIntent, { kind: 'move-card' }>;
+
+interface WithoutItemParams {
+  readonly ids: readonly string[];
+  readonly id: string;
+}
+
+function withoutItem({ ids, id }: WithoutItemParams): readonly string[] {
   return ids.filter((other) => other !== id);
 }
 
-function sameOrder(
-  first: readonly string[],
-  second: readonly string[],
-): boolean {
+interface SameOrderParams {
+  readonly first: readonly string[];
+  readonly second: readonly string[];
+}
+
+function sameOrder({ first, second }: SameOrderParams): boolean {
   if (first.length !== second.length) {
     return false;
   }
@@ -31,17 +40,24 @@ function sameOrder(
   return true;
 }
 
+interface OrderChange {
+  readonly before: readonly string[];
+  readonly after: readonly string[];
+}
+
 /** O item que mudou de lugar entre duas ordens dos mesmos itens: tirado dele, o resto fica igual. */
-function movedItem(
-  before: readonly string[],
-  after: readonly string[],
-): MovedItem | null {
-  if (before.length !== after.length || sameOrder(before, after)) {
+function movedItem({ before, after }: OrderChange): MovedItem | null {
+  if (
+    before.length !== after.length ||
+    sameOrder({ first: before, second: after })
+  ) {
     return null;
   }
   for (let index = 0; index < after.length; index += 1) {
     const id = after[index];
-    if (sameOrder(withoutItem(before, id), withoutItem(after, id))) {
+    const restBefore = withoutItem({ ids: before, id });
+    const restAfter = withoutItem({ ids: after, id });
+    if (sameOrder({ first: restBefore, second: restAfter })) {
       return { id, index };
     }
   }
@@ -52,10 +68,12 @@ function cardIds(lane: BoardLane): readonly string[] {
   return lane.cards.map((card) => card.id);
 }
 
-function laneOfCard(
-  lanes: readonly BoardLane[],
-  cardId: string,
-): string | null {
+interface LaneOfCardParams {
+  readonly lanes: readonly BoardLane[];
+  readonly cardId: string;
+}
+
+function laneOfCard({ lanes, cardId }: LaneOfCardParams): string | null {
   for (const lane of lanes) {
     if (lane.cards.some((card) => card.id === cardId)) {
       return lane.id;
@@ -64,10 +82,12 @@ function laneOfCard(
   return null;
 }
 
-function cardMoveIn(
-  lane: BoardLane,
-  cardId: string,
-): Extract<BoardIntent, { kind: 'move-card' }> {
+interface CardMoveInParams {
+  readonly lane: BoardLane;
+  readonly cardId: string;
+}
+
+function cardMoveIn({ lane, cardId }: CardMoveInParams): MoveCardIntent {
   const ids = cardIds(lane);
   const index = ids.indexOf(cardId);
   const beforeCardId = ids[index + 1];
@@ -78,9 +98,12 @@ function cardMoveIn(
 function cardChangingLane(arrangement: LanesArrangement): BoardIntent | null {
   for (const lane of arrangement.after) {
     for (const card of lane.cards) {
-      const previousLane = laneOfCard(arrangement.before, card.id);
+      const previousLane = laneOfCard({
+        lanes: arrangement.before,
+        cardId: card.id,
+      });
       if (previousLane !== null && previousLane !== lane.id) {
-        return cardMoveIn(lane, card.id);
+        return cardMoveIn({ lane, cardId: card.id });
       }
     }
   }
@@ -94,9 +117,12 @@ function cardReordered(arrangement: LanesArrangement): BoardIntent | null {
     if (!previous) {
       continue;
     }
-    const moved = movedItem(cardIds(previous), cardIds(lane));
+    const moved = movedItem({
+      before: cardIds(previous),
+      after: cardIds(lane),
+    });
     if (moved !== null) {
-      return cardMoveIn(lane, moved.id);
+      return cardMoveIn({ lane, cardId: moved.id });
     }
   }
   return null;
@@ -110,10 +136,10 @@ function cardReordered(arrangement: LanesArrangement): BoardIntent | null {
 export function moveIntentOf(
   arrangement: LanesArrangement,
 ): BoardIntent | null {
-  const laneOrder = movedItem(
-    arrangement.before.map((lane) => lane.id),
-    arrangement.after.map((lane) => lane.id),
-  );
+  const laneOrder = movedItem({
+    before: arrangement.before.map((lane) => lane.id),
+    after: arrangement.after.map((lane) => lane.id),
+  });
   if (laneOrder !== null) {
     return {
       kind: 'move-column',

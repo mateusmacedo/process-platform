@@ -126,7 +126,7 @@ export function ProcessSection({
 
   function cancel(processName: string) {
     setCancelling(false);
-    process.actions.advance({
+    void process.actions.advance({
       action: { kind: 'cancel' },
       announcement: `Processo ${processName} cancelado.`,
     });

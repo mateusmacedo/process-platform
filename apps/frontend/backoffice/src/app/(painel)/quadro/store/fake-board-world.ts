@@ -5,12 +5,8 @@ import {
 } from '@/shared/api/api-result';
 import type { ActivityEntryData } from '@/shared/api/card-extras-contract';
 
-import {
-  type FakeBoard,
-  type FoundCard,
-  type FoundColumn,
-  refusal,
-} from './fake-board-records';
+import { refusal } from './fake-board-records';
+import { createFakeBoards, type FakeBoards } from './fake-board-state';
 
 /** O que o serviço simulado recebeu: a rota (pelo nome do método), a chave da intenção e a revisão do `If-Match`. */
 export interface ReceivedCall {
@@ -30,39 +26,43 @@ export interface FakePerson {
   readonly name: string;
 }
 
-/** O estado compartilhado pelas rotas simuladas e o que todas elas fazem: registrar a chamada, falhar e repetir o recibo. */
-export interface FakeWorld {
-  readonly boards: Map<string, FakeBoard>;
-  readonly calls: ReceivedCall[];
-  readonly members: FakePerson[];
-  /** O histórico de cada card, do registro mais recente ao mais antigo, como o teste semeou. */
-  readonly activity: Map<string, ActivityEntryData[]>;
+export interface FailNextParams {
+  readonly method: string;
+  readonly failure: SimulatedFailure;
+}
+
+export interface HandleParams<T> {
+  readonly call: ReceivedCall;
+  readonly run: () => ApiResult<T>;
+}
+
+export interface ActivityOfCard {
+  readonly cardId: string;
+  /** Do registro mais recente ao mais antigo, como o teste semeou. */
+  readonly entries: readonly ActivityEntryData[];
+}
+
+/** O registro das chamadas e o que todas as rotas simuladas fazem: registrar a chamada, falhar e repetir o recibo. */
+interface FakeCalls {
+  readonly calls: readonly ReceivedCall[];
+  readonly failNext: (params: FailNextParams) => void;
+  readonly handle: <T>(params: HandleParams<T>) => Promise<ApiResult<T>>;
+}
+
+/** O estado compartilhado pelas rotas simuladas: os quadros, as chamadas, os membros, o histórico e a sequência. */
+export interface FakeWorld extends FakeBoards, FakeCalls {
+  readonly members: () => readonly FakePerson[];
+  readonly setMembers: (members: readonly FakePerson[]) => void;
+  readonly activity: (cardId: string) => readonly ActivityEntryData[];
+  readonly setActivity: (params: ActivityOfCard) => void;
   /** Itens por página nas leituras paginadas. */
-  readonly settings: { pageSize: number };
+  readonly pageSize: () => number;
+  readonly setPageSize: (size: number) => void;
   /** O próximo número da sequência, que dá o id e o número de cada coisa criada. */
   readonly sequence: () => number;
   readonly nextId: (prefix: string) => string;
   /** O instante de cada registro, que avança um segundo a cada chamada. */
   readonly now: () => string;
-  readonly failNext: (method: string, failure: SimulatedFailure) => void;
-  readonly handle: <T>(
-    call: ReceivedCall,
-    run: () => ApiResult<T>,
-  ) => Promise<ApiResult<T>>;
-  readonly findColumn: (columnId: string) => FoundColumn | undefined;
-  readonly findCard: (cardId: string) => FoundCard | undefined;
-  readonly onBoard: <T>(
-    boardId: string,
-    run: (board: FakeBoard) => ApiResult<T>,
-  ) => ApiResult<T>;
-  readonly onColumn: <T>(
-    columnId: string,
-    run: (found: FoundColumn) => ApiResult<T>,
-  ) => ApiResult<T>;
-  readonly onCard: <T>(
-    cardId: string,
-    run: (found: FoundCard) => ApiResult<T>,
-  ) => ApiResult<T>;
 }
 
 interface Receipt {
@@ -72,65 +72,26 @@ interface Receipt {
 
 const FIRST_INSTANT = Date.UTC(2026, 11, 1, 12, 0, 0);
 const ONE_SECOND = 1000;
+const DEFAULT_PAGE_SIZE = 20;
 
-export function createFakeWorld(): FakeWorld {
-  const boards = new Map<string, FakeBoard>();
+function simulatedFailure<T>(failure: SimulatedFailure): ApiResult<T> {
+  if (failure.code === undefined) {
+    return failed({ kind: failure.kind, status: failure.status });
+  }
+  return refusal({ status: failure.status ?? 500, code: failure.code });
+}
+
+function createFakeCalls(): FakeCalls {
   const calls: ReceivedCall[] = [];
   const failures = new Map<string, SimulatedFailure>();
   const receipts = new Map<string, Receipt>();
-  let counter = 0;
-  let ticks = 0;
-
-  function sequence(): number {
-    counter += 1;
-    return counter;
-  }
-
-  function findColumn(columnId: string): FoundColumn | undefined {
-    for (const board of boards.values()) {
-      const column = board.columns.find((item) => item.id === columnId);
-      if (column) {
-        return { board, column };
-      }
-    }
-    return undefined;
-  }
-
-  function findCard(cardId: string): FoundCard | undefined {
-    for (const board of boards.values()) {
-      for (const column of board.columns) {
-        const card = column.cards.find((item) => item.id === cardId);
-        if (card) {
-          return { board, column, card };
-        }
-      }
-    }
-    return undefined;
-  }
-
-  function simulatedFailure<T>(failure: SimulatedFailure): ApiResult<T> {
-    if (failure.code === undefined) {
-      return failed({ kind: failure.kind, status: failure.status });
-    }
-    return refusal(failure.status ?? 500, failure.code);
-  }
 
   return {
-    boards,
     calls,
-    members: [],
-    activity: new Map(),
-    settings: { pageSize: 20 },
-    sequence,
-    nextId: (prefix) => `${prefix}-${sequence()}`,
-    now() {
-      ticks += 1;
-      return new Date(FIRST_INSTANT + ticks * ONE_SECOND).toISOString();
-    },
-    failNext: (method, failure) => {
+    failNext: ({ method, failure }) => {
       failures.set(method, failure);
     },
-    async handle(call, run) {
+    async handle({ call, run }) {
       calls.push({
         method: call.method,
         idempotencyKey: call.idempotencyKey,
@@ -146,7 +107,7 @@ export function createFakeWorld(): FakeWorld {
       if (receipt) {
         return receipt.method === call.method
           ? (receipt.result as ApiResult<never>)
-          : refusal(409, 'idempotency_key_reused');
+          : refusal({ status: 409, code: 'idempotency_key_reused' });
       }
       const result = run();
       if (key !== undefined && result.ok) {
@@ -154,19 +115,41 @@ export function createFakeWorld(): FakeWorld {
       }
       return result;
     },
-    findColumn,
-    findCard,
-    onBoard(boardId, run) {
-      const board = boards.get(boardId);
-      return board ? run(board) : refusal(404, 'not_found');
+  };
+}
+
+export function createFakeWorld(): FakeWorld {
+  const activity = new Map<string, readonly ActivityEntryData[]>();
+  let members: readonly FakePerson[] = [];
+  let pageSize = DEFAULT_PAGE_SIZE;
+  let counter = 0;
+  let ticks = 0;
+
+  function sequence(): number {
+    counter += 1;
+    return counter;
+  }
+
+  return {
+    ...createFakeBoards(),
+    ...createFakeCalls(),
+    members: () => members,
+    setMembers: (next) => {
+      members = next;
     },
-    onColumn(columnId, run) {
-      const found = findColumn(columnId);
-      return found ? run(found) : refusal(404, 'not_found');
+    activity: (cardId) => activity.get(cardId) ?? [],
+    setActivity: ({ cardId, entries }) => {
+      activity.set(cardId, entries);
     },
-    onCard(cardId, run) {
-      const found = findCard(cardId);
-      return found ? run(found) : refusal(404, 'not_found');
+    pageSize: () => pageSize,
+    setPageSize: (size) => {
+      pageSize = size;
+    },
+    sequence,
+    nextId: (prefix) => `${prefix}-${sequence()}`,
+    now() {
+      ticks += 1;
+      return new Date(FIRST_INSTANT + ticks * ONE_SECOND).toISOString();
     },
   };
 }

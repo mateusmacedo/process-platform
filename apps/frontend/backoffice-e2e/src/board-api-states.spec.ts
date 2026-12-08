@@ -20,17 +20,21 @@ function notice(page: Page, text: string): Locator {
   return page.getByRole('alert').filter({ hasText: text });
 }
 
+interface ElsewhereEdit {
+  readonly board: BoardWorld;
+  readonly title: string;
+}
+
 /**
  * A edição de outra pessoa, feita direto no serviço com a tela aberta: o card passa a uma revisão que a página não
  * leu, e a próxima edição dela leva a revisão antiga em `If-Match`.
  */
-function retitleElsewhere(board: BoardWorld, title: string): void {
-  const changed = board.cardByTitle('Item 4');
-  if (changed === undefined) {
+function retitleElsewhere({ board, title }: ElsewhereEdit): void {
+  const original = board.cardByTitle('Item 4');
+  if (original === undefined) {
     throw new Error('A base do e2e não tem o Item 4.');
   }
-  changed.title = title;
-  changed.revision += 1;
+  board.saveCard({ ...original, title, revision: original.revision + 1 });
 }
 
 test.describe('quadro kanban: leitura pela API', () => {
@@ -102,7 +106,7 @@ test.describe('quadro kanban: edição sobre uma revisão velha', () => {
   }) => {
     await openBoard(page);
     const details = await openCard(page, 'Item 4');
-    retitleElsewhere(board, 'Item 4 de outra pessoa');
+    retitleElsewhere({ board, title: 'Item 4 de outra pessoa' });
 
     await details.getByLabel('Descrição').fill('Minha descrição');
 

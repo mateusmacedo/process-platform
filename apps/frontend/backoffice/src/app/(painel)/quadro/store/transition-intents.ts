@@ -31,7 +31,12 @@ function cardSpots(board: Board): ReadonlyMap<string, CardSpot> {
   return spots;
 }
 
-function withRules(board: Board, rules: Board['config']['rules']): Board {
+interface WithRulesParams {
+  readonly board: Board;
+  readonly rules: Board['config']['rules'];
+}
+
+function withRules({ board, rules }: WithRulesParams): Board {
   return { ...board, config: { ...board.config, rules } };
 }
 
@@ -44,11 +49,11 @@ export function settleTransition(params: SettleParams): Board {
   const rules = params.after.config.rules;
   const browserRules = { ...rules, parentFollowsChildren: false };
   const settled = settleBoard({
-    before: withRules(params.before, browserRules),
-    after: withRules(params.after, browserRules),
+    before: withRules({ board: params.before, rules: browserRules }),
+    after: withRules({ board: params.after, rules: browserRules }),
     at: params.at,
   });
-  return pruneProcesses(withRules(settled, rules));
+  return pruneProcesses(withRules({ board: settled, rules }));
 }
 
 /**
@@ -62,8 +67,8 @@ export function transitionRefusal(pair: BoardPair): string | undefined {
   return (
     guardRefusal(pair) ??
     doneRefusal({
-      before: withRules(pair.before, processRule),
-      after: withRules(pair.after, processRule),
+      before: withRules({ board: pair.before, rules: processRule }),
+      after: withRules({ board: pair.after, rules: processRule }),
     })
   );
 }
@@ -91,7 +96,15 @@ function cardMove(spot: CardSpot): BoardIntent {
   };
 }
 
-function knownCardIntents(spot: CardSpot, previous: CardSpot): BoardIntent[] {
+interface KnownCardIntentsParams {
+  readonly spot: CardSpot;
+  readonly previous: CardSpot;
+}
+
+function knownCardIntents({
+  spot,
+  previous,
+}: KnownCardIntentsParams): BoardIntent[] {
   const { card } = spot;
   const intents: BoardIntent[] = [];
   if (card.process !== previous.card.process) {
@@ -152,7 +165,7 @@ export function transitionIntents(
   for (const spot of cardSpots(params.after).values()) {
     const previous = previousSpots.get(spot.card.id);
     if (previous) {
-      intents.push(...knownCardIntents(spot, previous));
+      intents.push(...knownCardIntents({ spot, previous }));
       continue;
     }
     if (params.createdIds?.has(spot.card.id)) {

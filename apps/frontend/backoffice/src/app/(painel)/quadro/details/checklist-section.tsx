@@ -1,7 +1,7 @@
 import { cilSitemap, cilX } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton, CProgress } from '@coreui/react';
-import { useId, useRef } from 'react';
+import { type RefObject, useId, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { CheckField } from '@/shared/ui/check-field';
 import type { BoardCommands } from '../board-commands';
@@ -23,6 +23,29 @@ export interface ChecklistSectionProps {
   readonly onAnnounce?: Announce;
 }
 
+interface ConvertAndRefocusParams {
+  readonly item: ChecklistItem;
+  readonly cardId: string;
+  readonly commands: Pick<BoardCommands, 'convertChecklistItem'>;
+  readonly onAnnounce?: Announce;
+  readonly focusTarget: RefObject<HTMLHeadingElement | null>;
+}
+
+// WHY: o item convertido sai da lista com o botão que estava em foco; o título da seção recebe o foco depois que a
+// lista é redesenhada, para ele não se perder.
+async function convertAndRefocus(params: ConvertAndRefocusParams) {
+  const { item, cardId, commands, onAnnounce, focusTarget } = params;
+  const pending = flushSync(() =>
+    commands.convertChecklistItem({ cardId, itemId: item.id }),
+  );
+  const childId = await pending;
+  if (childId === undefined) {
+    return;
+  }
+  onAnnounce?.(`Item ${item.text} convertido em card filho.`);
+  focusTarget.current?.focus();
+}
+
 /** Checklist do card: progresso, itens para marcar, remover ou converter em card filho, e a inclusão de itens. */
 export function ChecklistSection({
   card,
@@ -33,20 +56,6 @@ export function ChecklistSection({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const items = card.checklist ?? [];
   const { done, total } = checklistProgress(card);
-
-  // WHY: o item convertido sai da lista com o botão que estava em foco; o título da seção recebe o foco depois que a
-  // lista é redesenhada, para ele não se perder.
-  async function convert(item: ChecklistItem) {
-    const pending = flushSync(() =>
-      commands.convertChecklistItem({ cardId: card.id, itemId: item.id }),
-    );
-    const childId = await pending;
-    if (childId === undefined) {
-      return;
-    }
-    onAnnounce?.(`Item ${item.text} convertido em card filho.`);
-    titleRef.current?.focus();
-  }
 
   return (
     <section aria-labelledby={`${id}-title`}>
@@ -94,7 +103,15 @@ export function ChecklistSection({
                     size="sm"
                     title="Converter em card filho"
                     aria-label={`Converter o item ${item.text} em card filho`}
-                    onClick={() => convert(item)}
+                    onClick={() =>
+                      convertAndRefocus({
+                        item,
+                        cardId: card.id,
+                        commands,
+                        onAnnounce,
+                        focusTarget: titleRef,
+                      })
+                    }
                   >
                     <CIcon icon={cilSitemap} aria-hidden="true" />
                   </CButton>

@@ -9,27 +9,16 @@ import type {
   CommentRecord,
   JsonObject,
 } from './records';
+import { notFound } from './refusal';
+import { replaceById } from './replace-by-id';
 import {
   type BoardSeed,
-  cardOfSeed,
+  cardsOfSeed,
   cardTypeOfSeed,
   columnOfSeed,
 } from './seeds';
 
-const NOT_FOUND = 404;
 const DEFAULT_CODE_PREFIX = 'QD';
-
-/** A recusa do `board`, que o fake devolve no corpo de erro do contrato (`{"error":{"code","message"}}`). */
-export class BoardRefusal extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
 
 /** A pessoa do workspace, como `GET /access/workspaces/{id}` a devolve. */
 export interface WorkspaceMember {
@@ -39,10 +28,35 @@ export interface WorkspaceMember {
   readonly roles: readonly string[];
 }
 
-export interface RecordActivityParams {
-  readonly card: CardRecord;
+export interface BoardWorldParams {
+  readonly workspaceId: string;
+  /** As pessoas do workspace ativo; a primeira é a pessoa logada, que faz os comandos. */
+  readonly members: readonly WorkspaceMember[];
+}
+
+export interface BoardKey {
+  readonly workspaceId: string;
+  readonly boardId: string;
+}
+
+export interface CardKey {
+  readonly workspaceId: string;
+  readonly cardId: string;
+}
+
+export interface ColumnKey {
+  readonly board: BoardRecord;
+  readonly columnId: string;
+}
+
+/** Um evento do histórico do card: o tipo, como `card.moved.v1`, e o corpo. */
+export interface ActivityEntry {
   readonly type: string;
   readonly body?: JsonObject;
+}
+
+export interface RecordActivityParams extends ActivityEntry {
+  readonly card: CardRecord;
 }
 
 export interface CardTitlesParams {
@@ -52,29 +66,55 @@ export interface CardTitlesParams {
 
 /**
  * O estado do `board` simulado num teste: quadros, cards, comentários, anexos e histórico, no formato que o serviço
- * guarda. Cada teste começa com o seu, e os specs semeiam e leem por aqui, no lugar do mock.
+ * guarda. Cada teste começa com o seu, e os specs semeiam e leem por aqui, no lugar do mock. Os registros não mudam:
+ * cada comando grava a versão nova no lugar da anterior.
  */
 export class BoardWorld {
   readonly workspaceId: string;
-  readonly boards: BoardRecord[] = [];
-  readonly cards: CardRecord[] = [];
-  readonly comments: CommentRecord[] = [];
-  readonly attachments: AttachmentRecord[] = [];
-  readonly activity = new Map<string, ActivityRecord[]>();
   /** As pessoas do workspace ativo, que o painel lê do `access` para o responsável e os autores. */
-  readonly members: WorkspaceMember[];
+  readonly members: readonly WorkspaceMember[];
   /** Quem faz os comandos: a pessoa logada no e2e. */
   readonly actor: string;
+  private boardList: readonly BoardRecord[] = [];
+  private cardList: readonly CardRecord[] = [];
+  private commentList: readonly CommentRecord[] = [];
+  private attachmentList: readonly AttachmentRecord[] = [];
+  private readonly activityByCard = new Map<
+    string,
+    readonly ActivityRecord[]
+  >();
 
-  constructor(workspaceId: string, members: readonly WorkspaceMember[]) {
+  constructor({ workspaceId, members }: BoardWorldParams) {
     this.workspaceId = workspaceId;
     this.members = [...members];
     this.actor = members[0]?.personId ?? 'person-unknown';
   }
 
+  get boards(): readonly BoardRecord[] {
+    return this.boardList;
+  }
+
+  get cards(): readonly CardRecord[] {
+    return this.cardList;
+  }
+
+  get comments(): readonly CommentRecord[] {
+    return this.commentList;
+  }
+
+  get attachments(): readonly AttachmentRecord[] {
+    return this.attachmentList;
+  }
+
+  /** O histórico do card, o mais recente primeiro. */
+  activityOf(cardId: string): readonly ActivityRecord[] {
+    return this.activityByCard.get(cardId) ?? [];
+  }
+
   /** Cria o quadro ou troca o que tem o mesmo `id`, com os cards numerados na ordem em que aparecem. */
   seedBoard(seed: BoardSeed): BoardRecord {
     this.dropBoard(seed.id);
+    const cards = cardsOfSeed(seed);
     const board: BoardRecord = {
       id: seed.id,
       workspaceId: seed.workspaceId ?? this.workspaceId,
@@ -87,48 +127,82 @@ export class BoardWorld {
       revision: 1,
       columns: seed.columns.map(columnOfSeed),
       cardTypes: (seed.cardTypes ?? []).map(cardTypeOfSeed),
-      nextNumber: 1,
+      nextNumber: cards.length + 1,
     };
-    this.boards.push(board);
-    for (const column of seed.columns) {
-      for (const entry of column.cards ?? []) {
-        const cardSeed = typeof entry === 'string' ? { title: entry } : entry;
-        const number = board.nextNumber;
-        board.nextNumber += 1;
-        this.cards.push(
-          cardOfSeed({
-            seed: cardSeed,
-            boardId: board.id,
-            columnId: column.id,
-            number,
-          }),
-        );
-      }
-    }
+    this.boardList = [...this.boardList, board];
+    this.cardList = [...this.cardList, ...cards];
     return board;
   }
 
   dropBoard(boardId: string): void {
-    const index = this.boards.findIndex((board) => board.id === boardId);
-    if (index >= 0) {
-      this.boards.splice(index, 1);
-    }
-    const kept = this.cards.filter((card) => card.boardId !== boardId);
-    this.cards.splice(0, this.cards.length, ...kept);
+    this.boardList = this.boardList.filter((board) => board.id !== boardId);
+    this.cardList = this.cardList.filter((card) => card.boardId !== boardId);
   }
 
-  board(workspaceId: string, boardId: string): BoardRecord {
-    const found = this.boards.find(
+  /** Grava a versão nova do quadro no lugar da que tem o mesmo `id`. */
+  saveBoard(board: BoardRecord): BoardRecord {
+    this.boardList = replaceById({ list: this.boardList, next: board });
+    return board;
+  }
+
+  /** O número do próximo card do quadro, já reservado: o seguinte fica para o card depois deste. */
+  reserveCardNumber(boardId: string): number {
+    const board = this.boardList.find((candidate) => candidate.id === boardId);
+    if (board === undefined) {
+      throw new Error(`O quadro ${boardId} não existe.`);
+    }
+    this.saveBoard({ ...board, nextNumber: board.nextNumber + 1 });
+    return board.nextNumber;
+  }
+
+  addCard(card: CardRecord): CardRecord {
+    this.cardList = [...this.cardList, card];
+    return card;
+  }
+
+  /**
+   * Grava a versão nova do card no lugar da que tem o mesmo `id`. Gravar direto, com a tela aberta, é a mudança de
+   * outra pessoa: a próxima edição do painel sobre o card recebe o `412`.
+   */
+  saveCard(card: CardRecord): CardRecord {
+    this.cardList = replaceById({ list: this.cardList, next: card });
+    return card;
+  }
+
+  addComment(comment: CommentRecord): CommentRecord {
+    this.commentList = [...this.commentList, comment];
+    return comment;
+  }
+
+  removeComment(commentId: string): void {
+    this.commentList = this.commentList.filter(
+      (comment) => comment.id !== commentId,
+    );
+  }
+
+  addAttachment(attachment: AttachmentRecord): AttachmentRecord {
+    this.attachmentList = [...this.attachmentList, attachment];
+    return attachment;
+  }
+
+  removeAttachment(attachmentId: string): void {
+    this.attachmentList = this.attachmentList.filter(
+      (attachment) => attachment.id !== attachmentId,
+    );
+  }
+
+  board({ workspaceId, boardId }: BoardKey): BoardRecord {
+    const found = this.boardList.find(
       (board) => board.id === boardId && board.workspaceId === workspaceId,
     );
     if (found === undefined) {
-      throw new BoardRefusal(NOT_FOUND, 'not_found', 'Quadro não encontrado.');
+      throw notFound('Quadro não encontrado.');
     }
     return found;
   }
 
   boardOf(card: CardRecord): BoardRecord {
-    const found = this.boards.find((board) => board.id === card.boardId);
+    const found = this.boardList.find((board) => board.id === card.boardId);
     if (found === undefined) {
       throw new Error(
         `O card ${card.id} aponta para um quadro que não existe.`,
@@ -137,28 +211,28 @@ export class BoardWorld {
     return found;
   }
 
-  card(workspaceId: string, cardId: string): CardRecord {
-    const found = this.cards.find((card) => card.id === cardId);
+  card({ workspaceId, cardId }: CardKey): CardRecord {
+    const found = this.cardList.find((card) => card.id === cardId);
     if (
       found === undefined ||
       this.boardOf(found).workspaceId !== workspaceId
     ) {
-      throw new BoardRefusal(NOT_FOUND, 'not_found', 'Card não encontrado.');
+      throw notFound('Card não encontrado.');
     }
     return found;
   }
 
-  column(board: BoardRecord, columnId: string): ColumnRecord {
+  column({ board, columnId }: ColumnKey): ColumnRecord {
     const found = board.columns.find((column) => column.id === columnId);
     if (found === undefined) {
-      throw new BoardRefusal(NOT_FOUND, 'not_found', 'Coluna não encontrada.');
+      throw notFound('Coluna não encontrada.');
     }
     return found;
   }
 
   /** Os cards vivos da coluna, na ordem da tela. */
-  columnCards(board: BoardRecord, columnId: string): CardRecord[] {
-    const inColumn = this.cards.filter(
+  columnCards({ board, columnId }: ColumnKey): CardRecord[] {
+    const inColumn = this.cardList.filter(
       (card) =>
         card.boardId === board.id &&
         card.columnId === columnId &&
@@ -168,7 +242,7 @@ export class BoardWorld {
   }
 
   childrenOf(cardId: string): CardRecord[] {
-    return this.cards.filter((card) => card.parentId === cardId);
+    return this.cardList.filter((card) => card.parentId === cardId);
   }
 
   /** O card e todos os descendentes, o card primeiro. */
@@ -181,8 +255,7 @@ export class BoardWorld {
   }
 
   recordActivity({ card, type, body = {} }: RecordActivityParams): void {
-    const entries = this.activity.get(card.id) ?? [];
-    entries.unshift({
+    const entry: ActivityRecord = {
       eventId: randomUUID(),
       type,
       occurredAt: new Date().toISOString(),
@@ -190,27 +263,29 @@ export class BoardWorld {
       correlationId: randomUUID(),
       causationId: null,
       body,
-    });
-    this.activity.set(card.id, entries);
+    };
+    this.activityByCard.set(card.id, [entry, ...this.activityOf(card.id)]);
   }
 
   /** Os títulos dos cards vivos de uma coluna, como o serviço guardou; sem `boardId`, o primeiro quadro. */
   cardTitles({ columnName, boardId }: CardTitlesParams): string[] {
     const board =
       boardId === undefined
-        ? this.boards[0]
-        : this.board(this.workspaceId, boardId);
+        ? this.boardList[0]
+        : this.board({ workspaceId: this.workspaceId, boardId });
     const column = board?.columns.find(
       (candidate) => candidate.name === columnName,
     );
     if (board === undefined || column === undefined) {
       return [];
     }
-    return this.columnCards(board, column.id).map((card) => card.title);
+    return this.columnCards({ board, columnId: column.id }).map(
+      (card) => card.title,
+    );
   }
 
   /** O card pelo título exato, em qualquer quadro; `undefined` sem ele. */
   cardByTitle(title: string): CardRecord | undefined {
-    return this.cards.find((card) => card.title === title);
+    return this.cardList.find((card) => card.title === title);
   }
 }

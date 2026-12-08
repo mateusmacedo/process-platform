@@ -1,5 +1,6 @@
-import type { JsonObject } from './records';
-import { BoardRefusal, type BoardWorld } from './world';
+import type { BoardRecord, CardRecord, JsonObject } from './records';
+import { BoardRefusal, type RefusalReason } from './refusal';
+import type { BoardWorld } from './world';
 
 const PRECONDITION_FAILED = 412;
 const BAD_REQUEST = 400;
@@ -35,48 +36,100 @@ export type BoardHandler = (request: BoardRequest) => BoardAnswer;
 /** Os handlers pelo método e pelo caminho do contrato depois de `/v1/workspaces/{workspaceId}`. */
 export type HandlerTable = Readonly<Record<string, BoardHandler>>;
 
+export interface RevisionCheck {
+  readonly request: BoardRequest;
+  /** A revisão que o recurso tem agora. */
+  readonly current: number;
+}
+
 /** Recusa a edição que leva uma revisão diferente da que o recurso tem agora, como o `board` faz. */
-export function expectRevision(request: BoardRequest, current: number): void {
+export function expectRevision({ request, current }: RevisionCheck): void {
   if (request.ifMatch !== null && request.ifMatch !== current) {
-    throw new BoardRefusal(
-      PRECONDITION_FAILED,
-      'precondition_failed',
-      'O recurso mudou desde a leitura.',
-    );
+    throw new BoardRefusal({
+      status: PRECONDITION_FAILED,
+      code: 'precondition_failed',
+      message: 'O recurso mudou desde a leitura.',
+    });
   }
 }
 
 export function refuseInput(message: string): never {
-  throw new BoardRefusal(BAD_REQUEST, 'invalid_input', message);
+  throw new BoardRefusal({
+    status: BAD_REQUEST,
+    code: 'invalid_input',
+    message,
+  });
 }
 
-export function refuseConflict(code: string, message: string): never {
-  throw new BoardRefusal(CONFLICT, code, message);
+/** Recusa com `409`, como o `board` faz quando o estado não deixa o comando passar. */
+export function refuseConflict({ code, message }: RefusalReason): never {
+  throw new BoardRefusal({ status: CONFLICT, code, message });
 }
 
-export function bodyOf(request: BoardRequest): JsonObject {
+/** O corpo JSON do pedido, com a leitura dos campos que o `board` recusa quando faltam. */
+export class RequestBody {
+  readonly json: JsonObject;
+
+  constructor(json: JsonObject) {
+    this.json = json;
+  }
+
+  text(key: string): string | undefined {
+    const value = this.json[key];
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  requiredText(key: string): string {
+    const value = this.text(key);
+    if (value === undefined || value.trim() === '') {
+      refuseInput(`O campo ${key} é obrigatório.`);
+    }
+    return value;
+  }
+
+  /** O campo que é um objeto JSON, ou `undefined` quando falta ou é `null` ou um valor simples. */
+  object(key: string): JsonObject | undefined {
+    const value = this.json[key];
+    if (typeof value !== 'object' || value === null) {
+      return undefined;
+    }
+    return value as JsonObject;
+  }
+}
+
+export function bodyOf(request: BoardRequest): RequestBody {
   const { body } = request;
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     refuseInput('O corpo precisa ser um objeto JSON.');
   }
-  return body as JsonObject;
-}
-
-export function textOf(body: JsonObject, key: string): string | undefined {
-  const value = body[key];
-  return typeof value === 'string' ? value : undefined;
-}
-
-export function requiredText(body: JsonObject, key: string): string {
-  const value = textOf(body, key);
-  if (value === undefined || value.trim() === '') {
-    refuseInput(`O campo ${key} é obrigatório.`);
-  }
-  return value;
+  return new RequestBody(body as JsonObject);
 }
 
 export function workspaceOf(request: BoardRequest): string {
   return request.params.workspaceId;
+}
+
+/** O quadro do caminho (`{boardId}`), no workspace do pedido. */
+export function boardOfPath(request: BoardRequest): BoardRecord {
+  return request.world.board({
+    workspaceId: workspaceOf(request),
+    boardId: request.params.boardId,
+  });
+}
+
+export interface CardLookup {
+  readonly request: BoardRequest;
+  readonly cardId: string;
+}
+
+/** Um card do workspace do pedido, como o pai, o bloqueador ou o card relacionado. */
+export function cardInWorkspace({ request, cardId }: CardLookup): CardRecord {
+  return request.world.card({ workspaceId: workspaceOf(request), cardId });
+}
+
+/** O card do caminho (`{cardId}`), só para leitura: sem conferir o `If-Match`. */
+export function cardOfPath(request: BoardRequest): CardRecord {
+  return cardInWorkspace({ request, cardId: request.params.cardId });
 }
 
 let sequence = 0;

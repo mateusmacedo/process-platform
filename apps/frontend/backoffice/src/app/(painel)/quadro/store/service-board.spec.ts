@@ -47,7 +47,12 @@ const DETAILS: BoardDetails = {
   ],
 };
 
-function card(id: string, columnId = 'a'): CardData {
+interface CardParams {
+  readonly id: string;
+  readonly columnId?: string;
+}
+
+function card({ id, columnId = 'a' }: CardParams): CardData {
   return {
     id,
     boardId: 'b-1',
@@ -76,9 +81,10 @@ function card(id: string, columnId = 'a'): CardData {
 }
 
 function loaded(): Board {
-  return withLanePage(boardFromService(DETAILS), {
+  return withLanePage({
+    board: boardFromService(DETAILS),
     columnId: 'a',
-    cards: [card('k-1'), card('k-2')],
+    cards: [card({ id: 'k-1' }), card({ id: 'k-2' })],
     page: { kind: 'ready', hasMore: false },
   });
 }
@@ -107,7 +113,7 @@ describe('boardFromService', () => {
 
 describe('cardFromService', () => {
   it('deixa de fora a descrição vazia e o que veio nulo', () => {
-    expect(cardFromService(card('k-1'))).toMatchObject({
+    expect(cardFromService(card({ id: 'k-1' }))).toMatchObject({
       description: undefined,
       assigneeId: undefined,
       typeId: 't-1',
@@ -119,9 +125,10 @@ describe('cardFromService', () => {
 
 describe('withLanePage', () => {
   it('soma a página sem repetir o card que a coluna já mostra', () => {
-    const board = withLanePage(loaded(), {
+    const board = withLanePage({
+      board: loaded(),
       columnId: 'a',
-      cards: [card('k-2'), card('k-3')],
+      cards: [card({ id: 'k-2' }), card({ id: 'k-3' })],
       page: { kind: 'ready', hasMore: false },
     });
 
@@ -135,20 +142,23 @@ describe('withLanePage', () => {
 
 describe('withLayout', () => {
   it('mantém os cards lidos, acrescenta a coluna nova por ler e tira a que saiu', () => {
-    const next = withLayout(loaded(), {
-      ...DETAILS,
-      columns: [
-        { ...DETAILS.columns[0], name: 'A2' },
-        {
-          id: 'c',
-          name: 'C',
-          wip: null,
-          hidden: false,
-          locked: false,
-          cardCount: 0,
-          revision: 1,
-        },
-      ],
+    const next = withLayout({
+      board: loaded(),
+      details: {
+        ...DETAILS,
+        columns: [
+          { ...DETAILS.columns[0], name: 'A2' },
+          {
+            id: 'c',
+            name: 'C',
+            wip: null,
+            hidden: false,
+            locked: false,
+            cardCount: 0,
+            revision: 1,
+          },
+        ],
+      },
     });
 
     expect(next.lanes.map((lane) => lane.title)).toEqual(['A2', 'C']);
@@ -161,12 +171,13 @@ describe('withColumnAt e withCardPlaced', () => {
   it('não muda o quadro para a coluna que não existe', () => {
     const board = loaded();
 
-    expect(withColumnAt(board, 'nenhuma', 0)).toBe(board);
+    expect(withColumnAt({ board, columnId: 'nenhuma', index: 0 })).toBe(board);
   });
 
   it('põe no fim o card pedido antes de um card que não está na coluna', () => {
-    const board = withCardPlaced(loaded(), {
-      card: cardFromService(card('k-1')),
+    const board = withCardPlaced({
+      board: loaded(),
+      card: cardFromService(card({ id: 'k-1' })),
       laneId: 'b',
       placement: { kind: 'before', cardId: 'outro' },
     });
@@ -178,14 +189,12 @@ describe('withColumnAt e withCardPlaced', () => {
 
   it('não conta o card na coluna sem contagem', () => {
     const base = loaded();
-    const board = withCardPlaced(
-      { ...base, lanes: [{ ...base.lanes[0], cardCount: undefined }] },
-      {
-        card: cardFromService(card('k-9')),
-        laneId: 'a',
-        placement: { kind: 'end' },
-      },
-    );
+    const board = withCardPlaced({
+      board: { ...base, lanes: [{ ...base.lanes[0], cardCount: undefined }] },
+      card: cardFromService(card({ id: 'k-9' })),
+      laneId: 'a',
+      placement: { kind: 'end' },
+    });
 
     expect(board.lanes[0].cardCount).toBeUndefined();
   });
@@ -195,37 +204,57 @@ describe('previewIntent', () => {
   it('não muda o quadro na criação, na remoção nem para card que não está na tela', () => {
     const board = loaded();
 
-    expect(previewIntent(board, { kind: 'add-column', name: 'X' })).toBe(board);
-    expect(previewIntent(board, { kind: 'remove-column', columnId: 'a' })).toBe(
-      board,
-    );
     expect(
-      previewIntent(board, { kind: 'move-card', cardId: 'x', columnId: 'b' }),
+      previewIntent({ board, intent: { kind: 'add-column', name: 'X' } }),
     ).toBe(board);
-    expect(previewIntent(board, { kind: 'edit-card', cardId: 'x' })).toBe(
-      board,
-    );
+    expect(
+      previewIntent({
+        board,
+        intent: { kind: 'remove-column', columnId: 'a' },
+      }),
+    ).toBe(board);
+    expect(
+      previewIntent({
+        board,
+        intent: { kind: 'move-card', cardId: 'x', columnId: 'b' },
+      }),
+    ).toBe(board);
+    expect(
+      previewIntent({ board, intent: { kind: 'edit-card', cardId: 'x' } }),
+    ).toBe(board);
   });
 
   it('mostra na hora a edição, o nome da coluna e o limite tirado', () => {
     let board = loaded();
-    board = previewIntent(board, {
-      kind: 'edit-card',
-      cardId: 'k-1',
-      description: 'Nova',
+    board = previewIntent({
+      board,
+      intent: {
+        kind: 'edit-card',
+        cardId: 'k-1',
+        description: 'Nova',
+      },
     });
-    board = previewIntent(board, {
-      kind: 'rename-column',
-      columnId: 'a',
-      name: 'Fila',
+    board = previewIntent({
+      board,
+      intent: {
+        kind: 'rename-column',
+        columnId: 'a',
+        name: 'Fila',
+      },
     });
-    board = previewIntent(board, {
-      kind: 'wip-limit',
-      columnId: 'b',
-      limit: null,
-      strict: true,
+    board = previewIntent({
+      board,
+      intent: {
+        kind: 'wip-limit',
+        columnId: 'b',
+        limit: null,
+        strict: true,
+      },
     });
-    board = previewIntent(board, { kind: 'done-column', columnId: null });
+    board = previewIntent({
+      board,
+      intent: { kind: 'done-column', columnId: null },
+    });
 
     expect(board.lanes[0]).toMatchObject({ title: 'Fila' });
     expect(board.lanes[0].cards[0]).toMatchObject({
@@ -240,11 +269,14 @@ describe('previewIntent', () => {
   });
 
   it('tira a descrição com null e mantém o título sem um novo', () => {
-    const board = previewIntent(loaded(), {
-      kind: 'edit-card',
-      cardId: 'k-1',
-      description: null,
-      title: 'Outro',
+    const board = previewIntent({
+      board: loaded(),
+      intent: {
+        kind: 'edit-card',
+        cardId: 'k-1',
+        description: null,
+        title: 'Outro',
+      },
     });
 
     expect(board.lanes[0].cards[0]).toMatchObject({

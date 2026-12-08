@@ -3,23 +3,17 @@ import type { CardApi } from '@/shared/api/card-api';
 
 import { createFakeBoardApi } from './fake-board-api';
 import { createFakeBoardCatalog } from './fake-board-catalog';
-import { CURRENT_PERSON_ID } from './fake-board-records';
 import {
   type ActivitySeed,
-  type AttachmentSeed,
   activityFrom,
   type BoardSeed,
   boardFrom,
-  type CardSeed,
-  type CardTypeSeed,
-  type ColumnSeed,
-  type CommentSeed,
 } from './fake-board-seeds';
 import {
   createFakeWorld,
+  type FailNextParams,
   type FakePerson,
   type ReceivedCall,
-  type SimulatedFailure,
 } from './fake-board-world';
 import { createFakeCardCore } from './fake-card-core';
 import { createFakeCardDetails } from './fake-card-details';
@@ -27,18 +21,27 @@ import { createFakeCardExtras } from './fake-card-extras';
 import { createFakeCardTree } from './fake-card-tree';
 import type { BoardServiceApi } from './intent-acceptance';
 
-export {
-  type ActivitySeed,
-  type AttachmentSeed,
-  type BoardSeed,
-  type CardSeed,
-  type CardTypeSeed,
-  type ColumnSeed,
-  type CommentSeed,
-  CURRENT_PERSON_ID,
-  type ReceivedCall,
-  type SimulatedFailure,
-};
+export { CURRENT_PERSON_ID } from './fake-board-records';
+export type {
+  AttachmentSeed,
+  CardSeed,
+  CardTypeSeed,
+  ColumnSeed,
+  CommentSeed,
+} from './fake-board-seeds';
+export type { SimulatedFailure } from './fake-board-world';
+export type { ActivitySeed, BoardSeed, FailNextParams, ReceivedCall };
+
+export interface SeedActivityParams {
+  readonly cardId: string;
+  /** Do registro mais recente ao mais antigo. */
+  readonly entries: readonly ActivitySeed[];
+}
+
+export interface EditElsewhereParams {
+  readonly cardId: string;
+  readonly title: string;
+}
 
 /**
  * O serviço `board` simulado em memória, na porta do quadro: guarda quadros, colunas e cards, e reproduz o que os
@@ -50,17 +53,15 @@ export interface FakeBoardService extends BoardServiceApi {
   readonly seed: (board: BoardSeed) => void;
   /** Os membros do espaço, que podem ser responsáveis e dão o nome de quem agiu. */
   readonly seedMembers: (members: readonly FakePerson[]) => void;
-  /** O histórico do card, do registro mais recente ao mais antigo. */
-  readonly seedActivity: (
-    cardId: string,
-    entries: readonly ActivitySeed[],
-  ) => void;
+  /** O histórico do card. */
+  readonly seedActivity: (params: SeedActivityParams) => void;
   /** A próxima chamada do método falha assim; a falha não consome a chave. */
-  readonly failNext: (method: string, failure: SimulatedFailure) => void;
+  readonly failNext: (params: FailNextParams) => void;
   /** Muda o card por fora, como outra pessoa, subindo a revisão dele. */
-  readonly editElsewhere: (cardId: string, title: string) => void;
+  readonly editElsewhere: (params: EditElsewhereParams) => void;
   /** Itens por página nas leituras paginadas. */
-  pageSize: number;
+  readonly pageSize: () => number;
+  readonly setPageSize: (size: number) => void;
 }
 
 export function createFakeBoardService(): FakeBoardService {
@@ -76,36 +77,30 @@ export function createFakeBoardService(): FakeBoardService {
     cards,
     people: {
       workspace: () =>
-        world.handle({ method: 'workspace' }, () =>
-          succeeded({ members: world.members }),
-        ),
+        world.handle({
+          call: { method: 'workspace' },
+          run: () => succeeded({ members: world.members() }),
+        }),
     },
     calls: world.calls,
-    get pageSize() {
-      return world.settings.pageSize;
-    },
-    set pageSize(size: number) {
-      world.settings.pageSize = size;
-    },
+    pageSize: world.pageSize,
+    setPageSize: world.setPageSize,
     seed(seed) {
-      world.boards.set(seed.id, boardFrom(world, seed));
+      world.saveBoard(boardFrom({ world, seed }));
     },
-    seedMembers(members) {
-      world.members.splice(0, world.members.length, ...members);
-    },
-    seedActivity(cardId, entries) {
-      world.activity.set(
+    seedMembers: world.setMembers,
+    seedActivity({ cardId, entries }) {
+      world.setActivity({
         cardId,
-        entries.map((entry) => activityFrom(world, entry)),
-      );
+        entries: entries.map((entry) => activityFrom({ world, seed: entry })),
+      });
     },
     failNext: world.failNext,
-    editElsewhere(cardId, title) {
-      const found = world.findCard(cardId);
-      if (found) {
-        found.card.title = title;
-        found.card.revision += 1;
-      }
+    editElsewhere({ cardId, title }) {
+      world.changeCard({
+        cardId,
+        change: (card) => ({ ...card, title, revision: card.revision + 1 }),
+      });
     },
   };
 }

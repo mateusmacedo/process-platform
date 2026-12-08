@@ -1,188 +1,87 @@
-import { cardAnswer, cardOf } from './card-handlers';
+import { cardOf, commitCard } from './card-handlers';
 import {
   type BoardAnswer,
   type BoardHandler,
   type BoardRequest,
   bodyOf,
+  cardInWorkspace,
   type HandlerTable,
-  newId,
   refuseInput,
-  requiredText,
-  workspaceOf,
 } from './handler';
-import type { CardRecord, JsonObject } from './records';
-import { cardView } from './views';
-
-const CREATED = 201;
-const COPY_MARK = ' (cópia)';
-
-function archiveCard(request: BoardRequest): BoardAnswer {
-  const card = cardOf(request);
-  const archived = { at: new Date().toISOString(), rootId: card.id };
-  for (const member of request.world.treeOf(card)) {
-    if (member.archived === null) {
-      member.archived = { ...archived };
-      request.world.recordActivity({ card: member, type: 'card.archived.v1' });
-      if (member !== card) {
-        member.revision += 1;
-      }
-    }
-  }
-  return cardAnswer(request, card);
-}
-
-function restoreCard(request: BoardRequest): BoardAnswer {
-  const card = cardOf(request);
-  const rootId = card.archived?.rootId ?? card.id;
-  for (const member of request.world.treeOf(card)) {
-    if (member.archived?.rootId === rootId) {
-      member.archived = null;
-      request.world.recordActivity({
-        card: member,
-        type: 'card.restored.v1',
-        body: { columnId: member.columnId },
-      });
-      if (member !== card) {
-        member.revision += 1;
-      }
-    }
-  }
-  return cardAnswer(request, card);
-}
-
-interface CopyParams {
-  readonly request: BoardRequest;
-  readonly original: CardRecord;
-  readonly parentId: string | null;
-  /** A cópia do card escolhido, a única com a marca de cópia no título. */
-  readonly root: boolean;
-}
-
-/** Copia o card e os descendentes vivos, como o `board`: bloqueadores, relações e anexos ficam no original. */
-function copyTree({
-  request,
-  original,
-  parentId,
-  root,
-}: CopyParams): CardRecord {
-  const board = request.world.boardOf(original);
-  const number = board.nextNumber;
-  board.nextNumber += 1;
-  const copy: CardRecord = {
-    ...structuredClone(original),
-    id: newId('card'),
-    number,
-    title: root ? `${original.title}${COPY_MARK}` : original.title,
-    parentId,
-    blockedBy: [],
-    relatedCardIds: [],
-    archived: null,
-    revision: 1,
-    position: original.position + 0.5,
-  };
-  request.world.cards.push(copy);
-  request.world.recordActivity({
-    card: copy,
-    type: 'card.copied.v1',
-    body: {
-      fromCode: `${board.codePrefix}-${original.number}`,
-      from: { title: original.title },
-    },
-  });
-  for (const child of request.world.childrenOf(original.id)) {
-    if (child.archived === null && child !== copy) {
-      copyTree({ request, original: child, parentId: copy.id, root: false });
-    }
-  }
-  return copy;
-}
-
-function copyCard(request: BoardRequest): BoardAnswer {
-  const original = cardOf(request);
-  const copy = copyTree({
-    request,
-    original,
-    parentId: original.parentId,
-    root: true,
-  });
-  return {
-    status: CREATED,
-    body: cardView(request.world, copy),
-    revision: copy.revision,
-  };
-}
+import type { CardRecord } from './records';
 
 function chooseType(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
   const body = bodyOf(request);
-  const typeId = requiredText(body, 'typeId');
+  const typeId = body.requiredText('typeId');
   const known = request.world
     .boardOf(card)
     .cardTypes.some((type) => type.id === typeId);
   if (!known) {
     refuseInput(`Tipo desconhecido: ${typeId}.`);
   }
-  card.typeId = typeId;
-  card.fields =
-    typeof body.fields === 'object' && body.fields !== null
-      ? { ...(body.fields as JsonObject) }
-      : {};
+  const typed: CardRecord = {
+    ...card,
+    typeId,
+    fields: { ...body.object('fields') },
+  };
   request.world.recordActivity({
-    card,
+    card: typed,
     type: 'card.type-changed.v1',
     body: { typeId },
   });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: typed });
 }
 
 function clearType(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  card.typeId = null;
-  card.fields = {};
+  const untyped: CardRecord = { ...card, typeId: null, fields: {} };
   request.world.recordActivity({ card, type: 'card.type-cleared.v1' });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: untyped });
 }
 
 function assign(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  const personId = requiredText(bodyOf(request), 'personId');
-  card.assigneeId = personId;
+  const personId = bodyOf(request).requiredText('personId');
   request.world.recordActivity({
     card,
     type: 'card.assigned.v1',
     body: { personId },
   });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, assigneeId: personId } });
 }
 
 function unassign(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  card.assigneeId = null;
   request.world.recordActivity({ card, type: 'card.unassigned.v1' });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, assigneeId: null } });
 }
 
 function setParent(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  const parentId = requiredText(bodyOf(request), 'parentId');
-  request.world.card(workspaceOf(request), parentId);
-  card.parentId = parentId;
+  const parentId = bodyOf(request).requiredText('parentId');
+  cardInWorkspace({ request, cardId: parentId });
   request.world.recordActivity({
     card,
     type: 'card.parent-changed.v1',
     body: { parentId },
   });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, parentId } });
 }
 
 function clearParent(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  card.parentId = null;
   request.world.recordActivity({ card, type: 'card.parent-changed.v1' });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, parentId: null } });
 }
 
-function labelName(request: BoardRequest, card: CardRecord): string {
+interface CardInRequest {
+  readonly request: BoardRequest;
+  readonly card: CardRecord;
+}
+
+/** O nome da etiqueta do caminho (`{labelId}`), que precisa existir no quadro do card. */
+function labelName({ request, card }: CardInRequest): string {
   const { labelId } = request.params;
   const label = request.world
     .boardOf(card)
@@ -195,71 +94,76 @@ function labelName(request: BoardRequest, card: CardRecord): string {
 
 function addLabel(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  const name = labelName(request, card);
-  if (!card.labelIds.includes(request.params.labelId)) {
-    card.labelIds.push(request.params.labelId);
-  }
+  const name = labelName({ request, card });
+  const { labelId } = request.params;
+  const labelIds = card.labelIds.includes(labelId)
+    ? card.labelIds
+    : [...card.labelIds, labelId];
   request.world.recordActivity({
     card,
     type: 'card.labels-changed.v1',
     body: { added: [name] },
   });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, labelIds } });
 }
 
 function removeLabel(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  const name = labelName(request, card);
-  card.labelIds = card.labelIds.filter((id) => id !== request.params.labelId);
+  const name = labelName({ request, card });
+  const labelIds = card.labelIds.filter((id) => id !== request.params.labelId);
   request.world.recordActivity({
     card,
     type: 'card.labels-changed.v1',
     body: { removed: [name] },
   });
-  return cardAnswer(request, card);
+  return commitCard({ request, card: { ...card, labelIds } });
 }
 
 function setDue(request: BoardRequest): BoardAnswer {
   const card = cardOf(request);
-  const date = requiredText(bodyOf(request), 'date');
-  card.dueDate = date;
-  card.dueDone = false;
+  const date = bodyOf(request).requiredText('date');
   request.world.recordActivity({
     card,
     type: 'card.due-changed.v1',
     body: { due: date },
   });
-  return cardAnswer(request, card);
+  return commitCard({
+    request,
+    card: { ...card, dueDate: date, dueDone: false },
+  });
 }
 
-function dueCommand(
-  change: (card: CardRecord) => void,
-  type: string,
-): BoardHandler {
+interface DueCommand {
+  /** O card com o prazo mudado. */
+  readonly change: (card: CardRecord) => CardRecord;
+  /** O tipo do evento no histórico. */
+  readonly type: string;
+}
+
+function dueCommand({ change, type }: DueCommand): BoardHandler {
   return (request) => {
     const card = cardOf(request);
-    change(card);
     request.world.recordActivity({ card, type });
-    return cardAnswer(request, card);
+    return commitCard({ request, card: change(card) });
   };
 }
 
-function legacyField(
-  field: 'legacyProcess' | 'legacyStepOf',
-  clear: boolean,
-): BoardHandler {
+interface LegacyField {
+  readonly field: 'legacyProcess' | 'legacyStepOf';
+  /** Limpa o campo; sem ele, grava o corpo do pedido. */
+  readonly clear: boolean;
+}
+
+function legacyField({ field, clear }: LegacyField): BoardHandler {
   return (request) => {
     const card = cardOf(request);
-    card[field] = clear ? null : bodyOf(request);
-    return cardAnswer(request, card);
+    const value = clear ? null : bodyOf(request).json;
+    return commitCard({ request, card: { ...card, [field]: value } });
   };
 }
 
-/** Os handlers do que o card carrega: arquivo, cópia, tipo, responsável, pai, etiquetas, prazo e transição. */
+/** Os handlers do que o card carrega: tipo, responsável, pai, etiquetas, prazo e transição. */
 export const CARD_DETAIL_HANDLERS: HandlerTable = {
-  'post /cards/{cardId}/archive': archiveCard,
-  'post /cards/{cardId}/restore': restoreCard,
-  'post /cards/{cardId}/copies': copyCard,
   'put /cards/{cardId}/type': chooseType,
   'delete /cards/{cardId}/type': clearType,
   'put /cards/{cardId}/assignee': assign,
@@ -269,18 +173,32 @@ export const CARD_DETAIL_HANDLERS: HandlerTable = {
   'put /cards/{cardId}/labels/{labelId}': addLabel,
   'delete /cards/{cardId}/labels/{labelId}': removeLabel,
   'put /cards/{cardId}/due': setDue,
-  'delete /cards/{cardId}/due': dueCommand((card) => {
-    card.dueDate = null;
-    card.dueDone = false;
-  }, 'card.due-cleared.v1'),
-  'post /cards/{cardId}/due/complete': dueCommand((card) => {
-    card.dueDone = true;
-  }, 'card.due-completed.v1'),
-  'post /cards/{cardId}/due/reopen': dueCommand((card) => {
-    card.dueDone = false;
-  }, 'card.due-reopened.v1'),
-  'put /cards/{cardId}/legacy-process': legacyField('legacyProcess', false),
-  'delete /cards/{cardId}/legacy-process': legacyField('legacyProcess', true),
-  'put /cards/{cardId}/legacy-step-of': legacyField('legacyStepOf', false),
-  'delete /cards/{cardId}/legacy-step-of': legacyField('legacyStepOf', true),
+  'delete /cards/{cardId}/due': dueCommand({
+    change: (card) => ({ ...card, dueDate: null, dueDone: false }),
+    type: 'card.due-cleared.v1',
+  }),
+  'post /cards/{cardId}/due/complete': dueCommand({
+    change: (card) => ({ ...card, dueDone: true }),
+    type: 'card.due-completed.v1',
+  }),
+  'post /cards/{cardId}/due/reopen': dueCommand({
+    change: (card) => ({ ...card, dueDone: false }),
+    type: 'card.due-reopened.v1',
+  }),
+  'put /cards/{cardId}/legacy-process': legacyField({
+    field: 'legacyProcess',
+    clear: false,
+  }),
+  'delete /cards/{cardId}/legacy-process': legacyField({
+    field: 'legacyProcess',
+    clear: true,
+  }),
+  'put /cards/{cardId}/legacy-step-of': legacyField({
+    field: 'legacyStepOf',
+    clear: false,
+  }),
+  'delete /cards/{cardId}/legacy-step-of': legacyField({
+    field: 'legacyStepOf',
+    clear: true,
+  }),
 };

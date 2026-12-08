@@ -106,10 +106,12 @@ export function stubWorkspaceMembers(
   };
   vi.stubGlobal(
     'fetch',
-    vi.fn<typeof fetch>(async (...call) =>
-      sentRequest(call).url === MEMBERS_PATH
-        ? apiResponse({ body })
-        : apiResponse({ status: NOT_FOUND }),
-    ),
+    vi.fn<typeof fetch>((...call) => {
+      const response =
+        sentRequest(call).url === MEMBERS_PATH
+          ? apiResponse({ body })
+          : apiResponse({ status: NOT_FOUND });
+      return Promise.resolve(response);
+    }),
   );
 }

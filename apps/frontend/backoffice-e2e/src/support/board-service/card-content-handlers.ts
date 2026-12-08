@@ -2,28 +2,21 @@ import {
   type BoardAnswer,
   type BoardRequest,
   bodyOf,
+  cardOfPath,
   type HandlerTable,
   newId,
-  requiredText,
-  textOf,
-  workspaceOf,
 } from './handler';
-import type { AttachmentRecord, CardRecord } from './records';
+import type { AttachmentRecord, CommentRecord } from './records';
+import { notFound } from './refusal';
 import { attachmentView } from './views';
-import { BoardRefusal } from './world';
 
 const OK = 200;
 const CREATED = 201;
 const NO_CONTENT = 204;
-const NOT_FOUND = 404;
 const OCTET_STREAM = 'application/octet-stream';
 
-function readCard(request: BoardRequest): CardRecord {
-  return request.world.card(workspaceOf(request), request.params.cardId);
-}
-
 function listComments(request: BoardRequest): BoardAnswer {
-  const card = readCard(request);
+  const card = cardOfPath(request);
   const items = request.world.comments.filter(
     (comment) => comment.cardId === card.id,
   );
@@ -34,52 +27,47 @@ function listComments(request: BoardRequest): BoardAnswer {
 }
 
 function addComment(request: BoardRequest): BoardAnswer {
-  const card = readCard(request);
-  const comment = {
+  const card = cardOfPath(request);
+  const comment: CommentRecord = {
     id: newId('comment'),
     cardId: card.id,
     authorId: request.world.actor,
-    text: requiredText(bodyOf(request), 'text'),
+    text: bodyOf(request).requiredText('text'),
     createdAt: new Date().toISOString(),
   };
-  request.world.comments.push(comment);
+  request.world.addComment(comment);
   return { status: CREATED, body: { ...comment } };
 }
 
 function removeComment(request: BoardRequest): BoardAnswer {
-  readCard(request);
-  const kept = request.world.comments.filter(
-    (comment) => comment.id !== request.params.commentId,
-  );
-  request.world.comments.splice(0, request.world.comments.length, ...kept);
+  cardOfPath(request);
+  request.world.removeComment(request.params.commentId);
   return { status: NO_CONTENT };
 }
 
-function attachmentsOf(
-  request: BoardRequest,
-  card: CardRecord,
-): AttachmentRecord[] {
+function attachmentsOfCard(request: BoardRequest): AttachmentRecord[] {
+  const card = cardOfPath(request);
   return request.world.attachments.filter(
     (attachment) => attachment.cardId === card.id,
   );
 }
 
 function listAttachments(request: BoardRequest): BoardAnswer {
-  const card = readCard(request);
   return {
     status: OK,
-    body: { items: attachmentsOf(request, card).map(attachmentView) },
+    body: { items: attachmentsOfCard(request).map(attachmentView) },
   };
 }
 
-function attach(
-  request: BoardRequest,
-  attachment: AttachmentRecord,
-): BoardAnswer {
-  request.world.attachments.push(attachment);
-  const card = readCard(request);
+interface NewAttachment {
+  readonly request: BoardRequest;
+  readonly attachment: AttachmentRecord;
+}
+
+function attach({ request, attachment }: NewAttachment): BoardAnswer {
+  request.world.addAttachment(attachment);
   request.world.recordActivity({
-    card,
+    card: cardOfPath(request),
     type: 'card.attachment-added.v1',
     body: { name: attachment.name },
   });
@@ -87,43 +75,48 @@ function attach(
 }
 
 function attachFile(request: BoardRequest): BoardAnswer {
-  const card = readCard(request);
+  const card = cardOfPath(request);
   const body = bodyOf(request);
-  const content = Buffer.from(requiredText(body, 'content'), 'base64');
-  return attach(request, {
-    id: newId('attachment'),
-    cardId: card.id,
-    name: requiredText(body, 'name'),
-    kind: 'file',
-    mediaType: textOf(body, 'mediaType') ?? OCTET_STREAM,
-    size: content.length,
-    url: null,
-    addedBy: request.world.actor,
-    addedAt: new Date().toISOString(),
-    content,
+  const content = Buffer.from(body.requiredText('content'), 'base64');
+  return attach({
+    request,
+    attachment: {
+      id: newId('attachment'),
+      cardId: card.id,
+      name: body.requiredText('name'),
+      kind: 'file',
+      mediaType: body.text('mediaType') ?? OCTET_STREAM,
+      size: content.length,
+      url: null,
+      addedBy: request.world.actor,
+      addedAt: new Date().toISOString(),
+      content,
+    },
   });
 }
 
 function attachLink(request: BoardRequest): BoardAnswer {
-  const card = readCard(request);
+  const card = cardOfPath(request);
   const body = bodyOf(request);
-  return attach(request, {
-    id: newId('attachment'),
-    cardId: card.id,
-    name: requiredText(body, 'name'),
-    kind: 'link',
-    mediaType: null,
-    size: null,
-    url: requiredText(body, 'url'),
-    addedBy: request.world.actor,
-    addedAt: new Date().toISOString(),
-    content: null,
+  return attach({
+    request,
+    attachment: {
+      id: newId('attachment'),
+      cardId: card.id,
+      name: body.requiredText('name'),
+      kind: 'link',
+      mediaType: null,
+      size: null,
+      url: body.requiredText('url'),
+      addedBy: request.world.actor,
+      addedAt: new Date().toISOString(),
+      content: null,
+    },
   });
 }
 
 function attachmentOf(request: BoardRequest): AttachmentRecord | undefined {
-  const card = readCard(request);
-  return attachmentsOf(request, card).find(
+  return attachmentsOfCard(request).find(
     (item) => item.id === request.params.attachmentId,
   );
 }
@@ -131,16 +124,9 @@ function attachmentOf(request: BoardRequest): AttachmentRecord | undefined {
 function detach(request: BoardRequest): BoardAnswer {
   const attachment = attachmentOf(request);
   if (attachment !== undefined) {
-    const kept = request.world.attachments.filter(
-      (item) => item !== attachment,
-    );
-    request.world.attachments.splice(
-      0,
-      request.world.attachments.length,
-      ...kept,
-    );
+    request.world.removeAttachment(attachment.id);
     request.world.recordActivity({
-      card: readCard(request),
+      card: cardOfPath(request),
       type: 'card.attachment-removed.v1',
       body: { name: attachment.name },
     });
@@ -151,7 +137,7 @@ function detach(request: BoardRequest): BoardAnswer {
 function download(request: BoardRequest): BoardAnswer {
   const attachment = attachmentOf(request);
   if (attachment === undefined || attachment.content === null) {
-    throw new BoardRefusal(NOT_FOUND, 'not_found', 'Anexo não encontrado.');
+    throw notFound('Anexo não encontrado.');
   }
   const binary = {
     content: attachment.content,
@@ -162,8 +148,8 @@ function download(request: BoardRequest): BoardAnswer {
 }
 
 function listActivity(request: BoardRequest): BoardAnswer {
-  const card = readCard(request);
-  const items = request.world.activity.get(card.id) ?? [];
+  const card = cardOfPath(request);
+  const items = request.world.activityOf(card.id);
   return {
     status: OK,
     body: { items: items.map((item) => ({ ...item })), nextCursor: null },

@@ -6,9 +6,9 @@ import { fakeDefinitionsApi } from '@/shared/process/definitions-api-fake';
 
 import type { Board } from './model/board';
 import {
+  boardOnScreen,
   renderServiceWorkspace,
   serviceWith,
-  settle,
 } from './service-screen-test-kit';
 import { boardMembersOf, boardSeedOf } from './store/board-seed-test-data';
 import type {
@@ -32,20 +32,25 @@ export interface BoardScreenOptions {
  * Monta a tela dos quadros com a API ligada, sobre o serviço simulado semeado com este quadro (e os outros quadros pedidos), e espera a leitura.
  * Devolve o serviço, para o teste conferir as chamadas, pedir falhas ou mudar o quadro por fora.
  */
+export interface RenderBoardParams extends BoardScreenOptions {
+  readonly board: Board;
+}
+
 export async function renderBoard(
-  board: Board,
-  options: BoardScreenOptions = {},
+  params: RenderBoardParams,
 ): Promise<FakeBoardService> {
+  const { board, ...options } = params;
   const service = serviceWith(
     boardSeedOf(board),
     ...(options.otherBoards ?? []),
   );
   service.seedMembers(options.members ?? boardMembersOf(board));
-  renderServiceWorkspace(service, {
+  renderServiceWorkspace({
+    service,
     processDefinitions: fakeDefinitionsApi(options.catalog),
     session: options.session,
   });
-  await settle();
+  await boardOnScreen();
   return service;
 }
 

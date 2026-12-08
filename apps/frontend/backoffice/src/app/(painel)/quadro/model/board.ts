@@ -1,7 +1,9 @@
 import type { ProcessPlan } from '@/shared/process/plan';
 import type { ProcessRun } from '@/shared/process/run';
 
-import type { LinkActivity } from './link-activity';
+import type { CardActivity } from './card-activity';
+import type { CardAttachment, CardComment, CardRelation } from './card-extras';
+import type { CardFieldDefinition, CardFieldValue } from './card-field-types';
 
 /** Item do checklist de um card; o id só precisa ser único dentro do card. */
 export interface ChecklistItem {
@@ -10,118 +12,10 @@ export interface ChecklistItem {
   readonly done: boolean;
 }
 
-/** Registro do processo do card no histórico dele. */
-export type ProcessActivity =
-  | {
-      readonly at: string;
-      readonly kind: 'process-started';
-      readonly name: string;
-    }
-  | {
-      readonly at: string;
-      readonly kind: 'process-step';
-      readonly step: string;
-      /** Ramo escolhido, desfecho da aprovação, exceção ou observação do motor. */
-      readonly detail?: string;
-    }
-  | {
-      readonly at: string;
-      readonly kind: 'process-finished';
-      readonly name: string;
-      readonly outcome?: string;
-    }
-  | {
-      readonly at: string;
-      readonly kind: 'process-cancelled';
-      readonly name: string;
-    }
-  | {
-      readonly at: string;
-      readonly kind: 'process-removed';
-      readonly name: string;
-    };
-
-/** Registro do histórico do card, com o que mudou na hora em que mudou (`at`, ISO 8601). */
-export type CardActivity =
-  | ProcessActivity
-  | LinkActivity
-  | { readonly at: string; readonly kind: 'created'; readonly lane: string }
-  | {
-      readonly at: string;
-      readonly kind: 'moved';
-      readonly from: string;
-      readonly to: string;
-    }
-  | {
-      readonly at: string;
-      readonly kind: 'renamed';
-      readonly from: string;
-      readonly to: string;
-    }
-  | { readonly at: string; readonly kind: 'description' }
-  | {
-      readonly at: string;
-      readonly kind: 'parent';
-      readonly from?: string;
-      readonly to?: string;
-    }
-  | {
-      readonly at: string;
-      readonly kind: 'labels';
-      readonly added: readonly string[];
-      readonly removed: readonly string[];
-    }
-  | { readonly at: string; readonly kind: 'due'; readonly to?: string }
-  | { readonly at: string; readonly kind: 'due-done'; readonly done: boolean }
-  | {
-      readonly at: string;
-      readonly kind: 'checklist';
-      readonly done: number;
-      readonly total: number;
-    }
-  | { readonly at: string; readonly kind: 'archived' }
-  | { readonly at: string; readonly kind: 'restored'; readonly lane: string }
-  | { readonly at: string; readonly kind: 'duplicated'; readonly from: string }
-  | { readonly at: string; readonly kind: 'assignee'; readonly to?: string }
-  | { readonly at: string; readonly kind: 'type'; readonly to: string }
-  | {
-      readonly at: string;
-      readonly kind: 'wip-exceeded';
-      readonly lane: string;
-    }
-  | {
-      readonly at: string;
-      readonly kind: 'attachment';
-      readonly added?: string;
-      readonly removed?: string;
-    };
-
 /** Pessoa que pode ser responsável pelos cards do quadro. */
 export interface BoardPerson {
   readonly id: string;
   readonly name: string;
-}
-
-/** Comentário do card; o id só precisa ser único dentro do card. */
-export interface CardComment {
-  readonly id: string;
-  /** Data e hora, ISO 8601. */
-  readonly at: string;
-  readonly author: string;
-  readonly text: string;
-  /** Id interno de quem escreveu, que é quem pode remover; só o comentário lido do serviço tem. */
-  readonly authorId?: string;
-}
-
-/** Anexo do card: um link, ou um arquivo pequeno guardado como `data:` URL. */
-export interface CardAttachment {
-  readonly id: string;
-  readonly name: string;
-  readonly url: string;
-  /** Data e hora, ISO 8601. */
-  readonly at: string;
-  /** Tamanho do arquivo, em bytes; link não tem. */
-  readonly size?: number;
 }
 
 /** Etapa do processo de outro card que este card executa. */
@@ -130,18 +24,6 @@ export interface CardStepLink {
   /** Ficha parada na etapa; a ligação só vale enquanto a ficha existe. */
   readonly tokenId: string;
 }
-
-/** Card de outro quadro, gravado nos dois cards; código, título e quadro são cópias, para mostrar sem ler o outro. */
-export interface CardRelation {
-  readonly boardId: string;
-  readonly boardName: string;
-  readonly cardId: string;
-  readonly key: string;
-  readonly title: string;
-}
-
-/** Valor de um campo do tipo do card: texto (também a data `AAAA-MM-DD` e a opção da lista), número ou sim e não. */
-export type CardFieldValue = string | number | boolean;
 
 /** Filhos diretos do card e quantos deles estão na coluna de conclusão, como o serviço conta. */
 export interface ChildCount {
@@ -232,25 +114,6 @@ export interface BoardLabel {
   readonly id: string;
   readonly name: string;
   readonly color: LabelColor;
-}
-
-/** Tipo do valor de um campo; a data e a lista de opções são campos de texto. */
-export type CardFieldType = 'string' | 'number' | 'boolean';
-
-/** Campo de um tipo de card, como "Valor" ou "Nota fiscal". */
-export interface CardFieldDefinition {
-  /** Nome do campo nos valores do card: começa por letra e tem só letras, números e `_`. */
-  readonly name: string;
-  /** Rótulo na tela. */
-  readonly title: string;
-  readonly type: CardFieldType;
-  /** O texto é uma data `AAAA-MM-DD`. */
-  readonly date?: boolean;
-  /** Lista de opções; o valor precisa ser uma delas. */
-  readonly options?: readonly CardFieldValue[];
-  /** Valor inicial que a tela mostra; o serviço não o grava sozinho. */
-  readonly defaultValue?: CardFieldValue;
-  readonly required: boolean;
 }
 
 /** Tipo de card do catálogo do quadro, como "Pedido" ou "Patrimônio"; os cards guardam só o id. */

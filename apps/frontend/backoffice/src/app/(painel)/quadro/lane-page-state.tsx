@@ -17,13 +17,10 @@ export function LanePageState({
 }: Readonly<LanePageStateProps>) {
   if (page.kind === 'loading') {
     return (
-      <div
-        className="d-flex justify-content-center align-items-center gap-2 small text-body-secondary py-2"
-        role="status"
-      >
+      <output className="d-flex justify-content-center align-items-center gap-2 small text-body-secondary py-2">
         <CSpinner size="sm" aria-hidden="true" />
         {`Carregando os cards de ${laneTitle}…`}
-      </div>
+      </output>
     );
   }
   if (page.kind === 'failed') {

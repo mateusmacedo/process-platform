@@ -31,7 +31,7 @@ describe('createCommandWorkspaceStore', () => {
     const { service, store } = setup();
     service.seed({ id: 'b-1', name: 'Compras' });
     service.seed({ id: 'b-2', name: 'Vendas' });
-    service.pageSize = 1;
+    service.setPageSize(1);
 
     const result = await store.loadList();
 
@@ -50,10 +50,13 @@ describe('createCommandWorkspaceStore', () => {
 
   it('devolve a falha da leitura da lista com o texto do code', async () => {
     const { service, store } = setup();
-    service.failNext('listBoards', {
-      kind: 'server',
-      status: 502,
-      code: 'board_unavailable',
+    service.failNext({
+      method: 'listBoards',
+      failure: {
+        kind: 'server',
+        status: 502,
+        code: 'board_unavailable',
+      },
     });
 
     const result = await store.loadList();
@@ -85,10 +88,13 @@ describe('createCommandWorkspaceStore', () => {
 
   it('recusa a criação com o texto do code', async () => {
     const { service, store } = setup();
-    service.failNext('createBoard', {
-      kind: 'unexpected',
-      status: 403,
-      code: 'forbidden',
+    service.failNext({
+      method: 'createBoard',
+      failure: {
+        kind: 'unexpected',
+        status: 403,
+        code: 'forbidden',
+      },
     });
 
     const outcome = await store.create({ name: 'Vendas', codePrefix: 'VD' });

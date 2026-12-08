@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import type { Announce } from './board-notices';
 import { BoardViews } from './board-views';
+import { readingsDone } from './service-screen-test-kit';
 import type {
   BoardSeed,
   FakeBoardService,
@@ -12,7 +13,6 @@ import type { SimulatedFailure } from './store/fake-board-world';
 import { useBoard } from './use-board';
 import { useBoardFeedback } from './use-board-feedback';
 import { useBoardScreen } from './use-board-screen';
-import { settle } from './use-board-test-kit';
 
 const BOARD: BoardSeed = {
   id: 'b-1',
@@ -77,9 +77,10 @@ async function renderRefusing(
   params: RefusingParams,
 ): Promise<FakeBoardService> {
   const { service, store } = setupStore(BOARD);
-  service.failNext(params.method, FORBIDDEN);
+  service.failNext({ method: params.method, failure: FORBIDDEN });
   render(<ServiceBoardViews store={store} announce={params.announce} />);
-  await settle();
+  await screen.findByRole('heading', { name: 'Card A' });
+  await readingsDone();
   return service;
 }
 
@@ -93,9 +94,8 @@ describe('BoardViews', () => {
       field: 'Título do novo card em A fazer',
       text: 'Card novo',
     });
-    await settle();
 
-    expect(methods(service)).toContain('createCard');
+    await waitFor(() => expect(methods(service)).toContain('createCard'));
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -108,9 +108,8 @@ describe('BoardViews', () => {
       field: 'Nome da nova coluna',
       text: 'Coluna nova',
     });
-    await settle();
 
-    expect(methods(service)).toContain('addColumn');
+    await waitFor(() => expect(methods(service)).toContain('addColumn'));
     expect(announce).not.toHaveBeenCalled();
   });
 });

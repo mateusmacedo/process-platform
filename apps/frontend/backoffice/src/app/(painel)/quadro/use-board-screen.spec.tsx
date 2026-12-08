@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 
 import type { BoardCommandStore } from './store/board-store';
@@ -6,7 +6,6 @@ import { setupStore } from './store/command-store-test-kit';
 import { useBoard } from './use-board';
 import { useBoardFeedback } from './use-board-feedback';
 import { useBoardScreen } from './use-board-screen';
-import { settle } from './use-board-test-kit';
 
 interface ProbeProps {
   readonly store: BoardCommandStore;
@@ -35,8 +34,9 @@ describe('useBoardScreen', () => {
     const { store } = setupStore();
 
     render(<Probe store={store} />);
-    await settle();
 
-    expect(screen.getByRole('status').textContent).toBe('2026-11-26');
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('2026-11-26'),
+    );
   });
 });

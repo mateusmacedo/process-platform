@@ -1,17 +1,17 @@
 import {
   type BoardAnswer,
   type BoardRequest,
+  boardOfPath,
   bodyOf,
   expectRevision,
   type HandlerTable,
   newId,
   refuseConflict,
   refuseInput,
-  requiredText,
-  textOf,
   workspaceOf,
 } from './handler';
-import type { BoardRecord, JsonObject, LabelRecord } from './records';
+import type { BoardRecord, LabelRecord } from './records';
+import { replaceById } from './replace-by-id';
 import { boardDetailsView, boardView, cardView } from './views';
 
 const OK = 200;
@@ -27,28 +27,44 @@ const RULES = new Set([
   'childInherits',
 ]);
 
-function boardOf(request: BoardRequest): BoardRecord {
-  return request.world.board(workspaceOf(request), request.params.boardId);
+/** O quadro do caminho, já conferida a revisão de `If-Match`. */
+function editableBoard(request: BoardRequest): BoardRecord {
+  const board = boardOfPath(request);
+  expectRevision({ request, current: board.revision });
+  return board;
 }
 
-function changed(board: BoardRecord): number {
-  board.revision += 1;
-  return board.revision;
+interface BoardChange {
+  readonly request: BoardRequest;
+  /** O quadro já com a mudança do comando, ainda na revisão lida. */
+  readonly board: BoardRecord;
 }
 
-function boardAnswer(request: BoardRequest, board: BoardRecord): BoardAnswer {
+/** Grava o quadro na revisão seguinte. */
+function commitBoard({ request, board }: BoardChange): BoardRecord {
+  return request.world.saveBoard({ ...board, revision: board.revision + 1 });
+}
+
+function boardAnswer({ request, board }: BoardChange): BoardAnswer {
   return {
     status: OK,
-    body: boardView(request.world, board),
+    body: boardView({ world: request.world, board }),
     revision: board.revision,
   };
 }
 
+/** Grava o quadro na revisão seguinte e responde com ele. */
+function commitBoardAnswer(change: BoardChange): BoardAnswer {
+  const saved = commitBoard(change);
+  return boardAnswer({ request: change.request, board: saved });
+}
+
 function listBoards(request: BoardRequest): BoardAnswer {
+  const { world } = request;
   const workspaceId = workspaceOf(request);
-  const items = request.world.boards
+  const items = world.boards
     .filter((board) => board.workspaceId === workspaceId)
-    .map((board) => boardView(request.world, board));
+    .map((board) => boardView({ world, board }));
   return { status: OK, body: { items, nextCursor: null } };
 }
 
@@ -56,70 +72,74 @@ function createBoard(request: BoardRequest): BoardAnswer {
   const body = bodyOf(request);
   const board = request.world.seedBoard({
     id: newId('board'),
-    name: requiredText(body, 'name'),
+    name: body.requiredText('name'),
     workspaceId: workspaceOf(request),
-    codePrefix: textOf(body, 'codePrefix') ?? DEFAULT_CODE_PREFIX,
+    codePrefix: body.text('codePrefix') ?? DEFAULT_CODE_PREFIX,
     columns: [],
   });
-  return { ...boardAnswer(request, board), status: CREATED };
+  return { ...boardAnswer({ request, board }), status: CREATED };
 }
 
 function viewBoard(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
+  const board = boardOfPath(request);
   return {
     status: OK,
-    body: boardDetailsView(request.world, board),
+    body: boardDetailsView({ world: request.world, board }),
     revision: board.revision,
   };
 }
 
 function changeBoard(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
+  const board = editableBoard(request);
   const body = bodyOf(request);
-  board.name = textOf(body, 'name') ?? board.name;
-  board.codePrefix = textOf(body, 'codePrefix') ?? board.codePrefix;
-  changed(board);
-  return boardAnswer(request, board);
+  const changed: BoardRecord = {
+    ...board,
+    name: body.text('name') ?? board.name,
+    codePrefix: body.text('codePrefix') ?? board.codePrefix,
+  };
+  return commitBoardAnswer({ request, board: changed });
 }
 
 function deleteBoard(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
+  const board = editableBoard(request);
   const hasCards = request.world.cards.some(
     (card) => card.boardId === board.id,
   );
   if (hasCards) {
-    refuseConflict('board_has_cards', 'O quadro ainda tem cards.');
+    refuseConflict({
+      code: 'board_has_cards',
+      message: 'O quadro ainda tem cards.',
+    });
   }
   request.world.dropBoard(board.id);
   return { status: NO_CONTENT };
 }
 
 function listArchive(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  const items = request.world.cards
+  const { world } = request;
+  const board = boardOfPath(request);
+  const items = world.cards
     .filter((card) => card.boardId === board.id && card.archived !== null)
-    .map((card) => cardView(request.world, card));
+    .map((card) => cardView({ world, card }));
   return { status: OK, body: { items, nextCursor: null } };
 }
 
 function chooseDoneColumn(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
-  const columnId = requiredText(bodyOf(request), 'columnId');
-  request.world.column(board, columnId);
-  board.doneColumnId = columnId;
-  changed(board);
-  return boardAnswer(request, board);
+  const board = editableBoard(request);
+  const columnId = bodyOf(request).requiredText('columnId');
+  request.world.column({ board, columnId });
+  return commitBoardAnswer({
+    request,
+    board: { ...board, doneColumnId: columnId },
+  });
 }
 
 function clearDoneColumn(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
-  board.doneColumnId = null;
-  changed(board);
-  return boardAnswer(request, board);
+  const board = editableBoard(request);
+  return commitBoardAnswer({
+    request,
+    board: { ...board, doneColumnId: null },
+  });
 }
 
 function ruleOf(request: BoardRequest): string {
@@ -131,62 +151,65 @@ function ruleOf(request: BoardRequest): string {
 }
 
 function turnRuleOn(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
+  const board = editableBoard(request);
   const rule = ruleOf(request);
-  if (!board.rules.includes(rule)) {
-    board.rules.push(rule);
-  }
-  changed(board);
-  return boardAnswer(request, board);
+  const rules = board.rules.includes(rule)
+    ? board.rules
+    : [...board.rules, rule];
+  return commitBoardAnswer({ request, board: { ...board, rules } });
 }
 
 function turnRuleOff(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
+  const board = editableBoard(request);
   const rule = ruleOf(request);
-  board.rules = board.rules.filter((candidate) => candidate !== rule);
-  changed(board);
-  return boardAnswer(request, board);
+  const rules = board.rules.filter((candidate) => candidate !== rule);
+  return commitBoardAnswer({ request, board: { ...board, rules } });
 }
 
 function bindLegacy(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
-  board.legacyBindings = bodyOf(request);
-  changed(board);
-  return boardAnswer(request, board);
+  const board = editableBoard(request);
+  const legacyBindings = bodyOf(request).json;
+  return commitBoardAnswer({ request, board: { ...board, legacyBindings } });
 }
 
 function unbindLegacy(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
-  board.legacyBindings = null;
-  changed(board);
-  return boardAnswer(request, board);
+  const board = editableBoard(request);
+  return commitBoardAnswer({
+    request,
+    board: { ...board, legacyBindings: null },
+  });
 }
 
-function labelAnswer(board: BoardRecord, labelId: string): BoardAnswer {
+interface LabelPick {
+  readonly board: BoardRecord;
+  readonly labelId: string;
+}
+
+function labelAnswer({ board, labelId }: LabelPick): BoardAnswer {
   const label = board.labels.find((candidate) => candidate.id === labelId);
-  const body: JsonObject = { ...label, revision: board.revision };
+  const body = { ...label, revision: board.revision };
   return { status: OK, body, revision: board.revision };
 }
 
 function createLabel(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
+  const board = editableBoard(request);
   const body = bodyOf(request);
-  const id = newId('label');
-  board.labels.push({
-    id,
-    name: requiredText(body, 'name'),
-    color: requiredText(body, 'color'),
+  const label: LabelRecord = {
+    id: newId('label'),
+    name: body.requiredText('name'),
+    color: body.requiredText('color'),
+  };
+  const saved = commitBoard({
+    request,
+    board: { ...board, labels: [...board.labels, label] },
   });
-  changed(board);
-  return { ...labelAnswer(board, id), status: CREATED };
+  return {
+    ...labelAnswer({ board: saved, labelId: label.id }),
+    status: CREATED,
+  };
 }
 
-function labelOf(board: BoardRecord, labelId: string): LabelRecord {
+function labelOf({ board, labelId }: LabelPick): LabelRecord {
   const label = board.labels.find((candidate) => candidate.id === labelId);
   if (label === undefined) {
     refuseInput(`Etiqueta desconhecida: ${labelId}.`);
@@ -195,25 +218,33 @@ function labelOf(board: BoardRecord, labelId: string): LabelRecord {
 }
 
 function changeLabel(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
-  const label = labelOf(board, request.params.labelId);
+  const board = editableBoard(request);
+  const label = labelOf({ board, labelId: request.params.labelId });
   const body = bodyOf(request);
-  label.name = textOf(body, 'name') ?? label.name;
-  label.color = textOf(body, 'color') ?? label.color;
-  changed(board);
-  return labelAnswer(board, label.id);
+  const changed: LabelRecord = {
+    ...label,
+    name: body.text('name') ?? label.name,
+    color: body.text('color') ?? label.color,
+  };
+  const labels = replaceById({ list: board.labels, next: changed });
+  const saved = commitBoard({ request, board: { ...board, labels } });
+  return labelAnswer({ board: saved, labelId: label.id });
 }
 
+/** Tira a etiqueta do quadro e dos cards que a usam; os cards ficam na mesma revisão, como no `board`. */
 function deleteLabel(request: BoardRequest): BoardAnswer {
-  const board = boardOf(request);
-  expectRevision(request, board.revision);
-  const label = labelOf(board, request.params.labelId);
-  board.labels = board.labels.filter((candidate) => candidate !== label);
-  for (const card of request.world.cards) {
-    card.labelIds = card.labelIds.filter((id) => id !== label.id);
+  const { world } = request;
+  const board = editableBoard(request);
+  const label = labelOf({ board, labelId: request.params.labelId });
+  const labels = board.labels.filter((candidate) => candidate.id !== label.id);
+  for (const card of world.cards) {
+    if (card.labelIds.includes(label.id)) {
+      const labelIds = card.labelIds.filter((id) => id !== label.id);
+      world.saveCard({ ...card, labelIds });
+    }
   }
-  return { status: NO_CONTENT, revision: changed(board) };
+  const saved = commitBoard({ request, board: { ...board, labels } });
+  return { status: NO_CONTENT, revision: saved.revision };
 }
 
 /** Os handlers do quadro: lista, criação, leitura, renomeação, arquivo, conclusão, regras, etiquetas e vínculos. */

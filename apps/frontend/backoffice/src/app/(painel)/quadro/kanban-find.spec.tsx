@@ -5,7 +5,6 @@ import { fireDrag } from './drag-test-utils';
 import { lane } from './lane-screen-test-kit';
 import type { Board, BoardLabel, BoardLane } from './model/board';
 import { createBoard } from './model/board-state';
-import { settle } from './service-screen-test-kit';
 
 const labels: readonly BoardLabel[] = [
   { id: 'l1', name: 'Urgente', color: 'danger' },
@@ -71,7 +70,6 @@ async function collapseLane(laneName: string): Promise<void> {
   fireEvent.click(
     within(lane(laneName)).getByRole('button', { name: 'Recolher coluna' }),
   );
-  await settle();
   await waitFor(() =>
     expect(document.activeElement).toBe(laneHeading(laneName)),
   );
@@ -81,10 +79,9 @@ describe('ServiceKanbanBoard: encontrar cards', () => {
   afterEach(() => localStorage.clear());
 
   it('esmaece os cards fora da busca, sem acento nem maiúscula, e mostra a contagem', async () => {
-    await renderBoard(labeledBoard());
+    await renderBoard({ board: labeledBoard() });
     const search = screen.getByRole('searchbox', { name: 'Buscar cards' });
     fireEvent.change(search, { target: { value: 'ACAO' } });
-    await settle();
 
     expect(dimmed('Outro')).toBe(false);
     expect(dimmed('Revisão do contrato')).toBe(true);
@@ -92,18 +89,16 @@ describe('ServiceKanbanBoard: encontrar cards', () => {
     expect(within(cardItem('Item C')).getByText('Fora da busca.')).toBeTruthy();
 
     fireEvent.change(search, { target: { value: 'urgente' } });
-    await settle();
     expect(dimmed('Revisão do contrato')).toBe(false);
 
     fireEvent.keyDown(search, { key: 'Escape' });
-    await settle();
     expect((search as HTMLInputElement).value).toBe('');
     expect(screen.queryByText(/de 3 cards/)).toBeNull();
     fireEvent.keyDown(search, { key: 'Escape' });
   });
 
   it('vai para a busca com a barra, mas não dentro de um campo', async () => {
-    await renderBoard(labeledBoard());
+    await renderBoard({ board: labeledBoard() });
     const search = screen.getByRole('searchbox', { name: 'Buscar cards' });
     fireEvent.keyDown(document.body, { key: '/' });
     expect(document.activeElement).toBe(search);
@@ -119,12 +114,11 @@ describe('ServiceKanbanBoard: encontrar cards', () => {
   });
 
   it('filtra por etiqueta, limpa o filtro e leva ao catálogo', async () => {
-    await renderBoard(labeledBoard());
+    await renderBoard({ board: labeledBoard() });
     fireEvent.click(labelsButton());
     fireEvent.click(
       within(filterMenu()).getByRole('checkbox', { name: 'Ideia' }),
     );
-    await settle();
 
     expect(dimmed('Item C')).toBe(false);
     expect(dimmed('Outro')).toBe(true);
@@ -133,18 +127,15 @@ describe('ServiceKanbanBoard: encontrar cards', () => {
     fireEvent.click(
       within(filterMenu()).getByRole('checkbox', { name: 'Urgente' }),
     );
-    await settle();
     expect(dimmed('Revisão do contrato')).toBe(false);
     fireEvent.click(
       within(filterMenu()).getByRole('checkbox', { name: 'Urgente' }),
     );
-    await settle();
     expect(dimmed('Revisão do contrato')).toBe(true);
 
     fireEvent.click(
       within(filterMenu()).getByRole('button', { name: 'Limpar filtro' }),
     );
-    await settle();
     expect(dimmed('Outro')).toBe(false);
 
     fireEvent.click(
@@ -156,7 +147,7 @@ describe('ServiceKanbanBoard: encontrar cards', () => {
   });
 
   it('avisa quando o quadro não tem etiquetas', async () => {
-    await renderBoard(createBoard({ lanes }));
+    await renderBoard({ board: createBoard({ lanes }) });
 
     expect(
       within(filterMenu()).getByText('Nenhuma etiqueta no quadro.'),
@@ -164,7 +155,7 @@ describe('ServiceKanbanBoard: encontrar cards', () => {
   });
 
   it('recolhe e expande a coluna, com o foco no título dela', async () => {
-    await renderBoard(labeledBoard());
+    await renderBoard({ board: labeledBoard() });
     await collapseLane('Concluído');
 
     expect(isCollapsed('Concluído')).toBe(true);
@@ -179,41 +170,42 @@ describe('ServiceKanbanBoard: encontrar cards', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Expandir a coluna Concluído' }),
     );
-    await settle();
+    await waitFor(() =>
+      expect(announcement()).toBe('Coluna Concluído expandida.'),
+    );
     expect(isCollapsed('Concluído')).toBe(false);
-    expect(announcement()).toBe('Coluna Concluído expandida.');
   });
 
   it('expande a coluna recolhida que recebe um card pelo teclado', async () => {
-    await renderBoard(labeledBoard());
+    await renderBoard({ board: labeledBoard() });
     await collapseLane('Concluído');
 
     const handle = screen.getByRole('button', { name: 'Mover Item C' });
     fireEvent.click(handle);
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
-    await settle();
 
-    expect(isCollapsed('Concluído')).toBe(false);
-    expect(
-      within(lane('Concluído')).getAllByRole('heading', { level: 3 })[0]
-        ?.textContent,
-    ).toBe('Item C');
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Mover Item C' }),
-    );
+    await waitFor(() => {
+      expect(isCollapsed('Concluído')).toBe(false);
+      expect(
+        within(lane('Concluído')).getAllByRole('heading', { level: 3 })[0]
+          ?.textContent,
+      ).toBe('Item C');
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Mover Item C' }),
+      );
+    });
   });
 
   it('aceita card arrastado para a coluna recolhida e destaca a faixa', async () => {
-    await renderBoard(labeledBoard());
+    await renderBoard({ board: labeledBoard() });
     await collapseLane('Concluído');
 
     fireDrag({ kind: 'dragStart', element: cardItem('Outro') });
     fireDrag({ kind: 'dragOver', element: lane('Concluído') });
     expect(isDropTarget('Concluído')).toBe(true);
     fireDrag({ kind: 'drop', element: lane('Concluído') });
-    await settle();
 
-    expect(lane('Concluído').textContent).toContain('1');
+    await waitFor(() => expect(lane('Concluído').textContent).toContain('1'));
     expect(
       within(lane('A fazer')).queryByRole('heading', { name: 'Outro' }),
     ).toBeNull();

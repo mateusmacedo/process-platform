@@ -1,11 +1,8 @@
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
 import type { ApiResult } from './api-result';
-import {
-  type BoardColor,
-  type CardTypeData,
-  toCardType,
-} from './board-contract';
+import type { BoardColor, CardTypeData } from './board-contract';
+import { toCardType } from './board-contract-readers';
 import {
   boardPath,
   type Command,
@@ -92,8 +89,12 @@ function labelPath(on: OnLabel): string {
   return `${boardPath(on)}/labels/${segment(on.labelId)}`;
 }
 
-/** O cliente dos catálogos do quadro sobre o cliente da API do painel. */
-export function createBoardCatalogApi(client: HttpClient): BoardCatalogApi {
+type CardTypeRoutes = Pick<
+  BoardCatalogApi,
+  'addCardType' | 'changeCardType' | 'defineCardTypeFields' | 'removeCardType'
+>;
+
+function createCardTypeRoutes(client: HttpClient): CardTypeRoutes {
   return {
     addCardType: (creation) =>
       call({
@@ -142,6 +143,13 @@ export function createBoardCatalogApi(client: HttpClient): BoardCatalogApi {
         },
         read: nothing,
       }),
+  };
+}
+
+/** O cliente dos catálogos do quadro sobre o cliente da API do painel. */
+export function createBoardCatalogApi(client: HttpClient): BoardCatalogApi {
+  return {
+    ...createCardTypeRoutes(client),
     addLabel: (creation) =>
       call({
         client,
@@ -165,10 +173,13 @@ export function createBoardCatalogApi(client: HttpClient): BoardCatalogApi {
         read: toRevisedLabel,
       }),
     removeLabel: (removal) =>
-      callRevision(client, {
-        method: 'DELETE',
-        path: labelPath(removal),
-        ...commandHeaders(removal),
+      callRevision({
+        client,
+        request: {
+          method: 'DELETE',
+          path: labelPath(removal),
+          ...commandHeaders(removal),
+        },
       }),
   };
 }

@@ -51,12 +51,12 @@ describe('serviceBoardCommands, configuração', () => {
     });
 
     commands.configure({ keyPrefix: 'VD' });
-    await Promise.resolve();
-    await Promise.resolve();
 
-    expect(sent).toEqual([{ kind: 'code-prefix', codePrefix: 'VD' }]);
-    expect(refuse).toHaveBeenCalledWith(
-      'Não foi possível salvar o prefixo do código: Sem permissão.',
+    await vi.waitFor(() =>
+      expect(refuse).toHaveBeenCalledWith(
+        'Não foi possível salvar o prefixo do código: Sem permissão.',
+      ),
     );
+    expect(sent).toEqual([{ kind: 'code-prefix', codePrefix: 'VD' }]);
   });
 });

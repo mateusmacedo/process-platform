@@ -168,16 +168,19 @@ describe('toItems', () => {
   const readText = (item: unknown) => (typeof item === 'string' ? item : null);
 
   it('lê a lista sem página', () => {
-    expect(toItems({ items: ['a', 'b'] }, readText)).toEqual(['a', 'b']);
+    expect(toItems({ value: { items: ['a', 'b'] }, read: readText })).toEqual([
+      'a',
+      'b',
+    ]);
   });
 
   it('lê como vazia a lista que não veio', () => {
-    expect(toItems({}, readText)).toEqual([]);
+    expect(toItems({ value: {}, read: readText })).toEqual([]);
   });
 
   it('devolve nulo quando algum item não é lido ou o corpo não é objeto', () => {
-    expect(toItems({ items: ['a', 1] }, readText)).toBeNull();
-    expect(toItems(['a'], readText)).toBeNull();
+    expect(toItems({ value: { items: ['a', 1] }, read: readText })).toBeNull();
+    expect(toItems({ value: ['a'], read: readText })).toBeNull();
   });
 });
 

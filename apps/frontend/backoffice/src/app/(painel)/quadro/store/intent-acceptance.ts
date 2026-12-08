@@ -14,8 +14,16 @@ import {
   columnRevisionKey,
   type RevisionBook,
 } from './revision-book';
-import { withColumn, withSummary } from './service-board';
-import { type CardPlacement, withCard } from './service-cards';
+import {
+  type WithColumnParams,
+  withColumn,
+  withSummary,
+} from './service-board';
+import {
+  type CardPlacement,
+  type ServiceCardParams,
+  withCard,
+} from './service-cards';
 
 /** Os membros do espaço, lidos do `access`, para mostrar o nome de quem agiu e escolher o responsável. */
 export interface WorkspacePeopleApi {
@@ -75,31 +83,44 @@ export interface IntentRequest<T> {
   readonly idempotencyKey: string;
 }
 
+export interface ParentOnScreenParams {
+  readonly board: Board;
+  readonly cardId: string;
+}
+
 /** O pai do card na tela, cuja contagem de filhos muda com o que acontece com o card. */
-export function parentOnScreen(
-  board: Board,
-  cardId: string,
-): string | undefined {
+export function parentOnScreen({
+  board,
+  cardId,
+}: ParentOnScreenParams): string | undefined {
   return findCard({ lanes: board.lanes, cardId })?.card.parentId;
 }
 
-export async function acceptSummary(
-  scope: BoardScope,
-  sent: Promise<ApiResult<BoardSummary>>,
-): Outcome {
+export interface SummaryAcceptance {
+  readonly scope: BoardScope;
+  readonly sent: Promise<ApiResult<BoardSummary>>;
+}
+
+export async function acceptSummary({
+  scope,
+  sent,
+}: SummaryAcceptance): Outcome {
   const result = await sent;
   if (!result.ok) {
     return result;
   }
   const summary = result.value;
-  scope.revisions.note(boardRevisionKey(summary.id), summary.revision);
-  return succeeded({ apply: (board) => withSummary(board, summary) });
+  scope.revisions.note({
+    key: boardRevisionKey(summary.id),
+    revision: summary.revision,
+  });
+  return succeeded({ apply: (board) => withSummary({ board, summary }) });
 }
 
 export interface ColumnAcceptance {
   readonly scope: BoardScope;
   readonly sent: Promise<ApiResult<ColumnData>>;
-  readonly apply?: (board: Board, column: ColumnData) => Board;
+  readonly apply?: (params: WithColumnParams) => Board;
   readonly created?: boolean;
 }
 
@@ -110,17 +131,25 @@ export async function acceptColumn(params: ColumnAcceptance): Outcome {
     return result;
   }
   const column = result.value;
-  scope.revisions.note(columnRevisionKey(column.id), column.revision);
+  scope.revisions.note({
+    key: columnRevisionKey(column.id),
+    revision: column.revision,
+  });
   return succeeded({
-    apply: (board) => apply(board, column),
+    apply: (board) => apply({ board, column }),
     createdId: created ? column.id : undefined,
   });
 }
 
-export async function acceptRemoval(
-  sent: Promise<ApiResult<void>>,
-  apply: (board: Board) => Board,
-): Outcome {
+export interface RemovalAcceptance {
+  readonly sent: Promise<ApiResult<void>>;
+  readonly apply: (board: Board) => Board;
+}
+
+export async function acceptRemoval({
+  sent,
+  apply,
+}: RemovalAcceptance): Outcome {
   const result = await sent;
   return result.ok ? succeeded({ apply }) : result;
 }
@@ -133,8 +162,14 @@ export interface CardAcceptance {
   /** A intenção criou o card que voltou. */
   readonly created?: boolean;
   /** Como o quadro fica com o card; sem ele, o card no lugar pedido. */
-  readonly apply?: (board: Board, card: CardData) => Board;
-  readonly followUp?: (before: Board, card: CardData) => FollowUp;
+  readonly apply?: (params: ServiceCardParams) => Board;
+  readonly followUp?: (params: CardFollowUpParams) => FollowUp;
+}
+
+/** O quadro de antes da resposta e o card que voltou, para decidir o que reler. */
+export interface CardFollowUpParams {
+  readonly before: Board;
+  readonly card: CardData;
 }
 
 /** O card que voltou do comando, com a revisão anotada para a próxima edição. */
@@ -145,19 +180,31 @@ export async function acceptCard(params: CardAcceptance): Outcome {
     return result;
   }
   const card = result.value;
-  scope.revisions.note(cardRevisionKey(card.id), card.revision);
+  scope.revisions.note({
+    key: cardRevisionKey(card.id),
+    revision: card.revision,
+  });
   const apply =
-    params.apply ?? ((board, data) => withCard(board, data, placement));
+    params.apply ??
+    ((change: ServiceCardParams) => withCard({ ...change, placement }));
   const followUp = params.followUp;
   return succeeded({
-    apply: (board) => apply(board, card),
+    apply: (board) => apply({ board, card }),
     createdId: created ? card.id : undefined,
-    followUp: followUp ? (before) => followUp(before, card) : undefined,
+    followUp: followUp ? (before) => followUp({ before, card }) : undefined,
   });
 }
 
+export interface LocalRefusalParams {
+  readonly status: number;
+  readonly code: string;
+}
+
 /** A recusa que o painel dá sem chamar o serviço, com o mesmo `code` que o serviço daria. */
-export function localRefusal(status: number, code: string): ApiResult<never> {
+export function localRefusal({
+  status,
+  code,
+}: LocalRefusalParams): ApiResult<never> {
   return failed({
     kind: 'unexpected',
     status,

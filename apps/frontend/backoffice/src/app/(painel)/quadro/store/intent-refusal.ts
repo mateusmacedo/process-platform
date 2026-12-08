@@ -24,11 +24,13 @@ export interface RefusalParams {
 
 type MoveIntent = Extract<BoardIntent, { readonly kind: 'move-card' }>;
 
+interface MovedColumnsParams {
+  readonly intent: MoveIntent;
+  readonly origin: BoardLane | undefined;
+}
+
 /** As colunas do movimento recusado: a de destino, que outra pessoa encheu, e a de origem, de onde o card dela pode ter saído. */
-function movedColumns(
-  intent: MoveIntent,
-  origin: BoardLane | undefined,
-): string[] {
+function movedColumns({ intent, origin }: MovedColumnsParams): string[] {
   const columns = [intent.columnId];
   if (origin && origin.id !== intent.columnId) {
     columns.push(origin.id);
@@ -36,15 +38,17 @@ function movedColumns(
   return columns;
 }
 
-async function wipRefusal(
-  params: RefusalParams & { readonly intent: MoveIntent },
-): Promise<string> {
+interface WipRefusalParams extends RefusalParams {
+  readonly intent: MoveIntent;
+}
+
+async function wipRefusal(params: WipRefusalParams): Promise<string> {
   const { intent, error, board, reads } = params;
   const lanes = board?.lanes ?? [];
   const origin = findCard({ lanes, cardId: intent.cardId })?.lane;
   const known = lanes.find((lane) => lane.id === intent.columnId);
   const details = await reads.readLayout();
-  await reads.rereadColumns(movedColumns(intent, origin));
+  await reads.rereadColumns(movedColumns({ intent, origin }));
   const column = details?.columns.find((item) => item.id === intent.columnId);
   const limit = column?.wip?.limit ?? known?.wipLimit;
   const columnName = column?.name ?? known?.title;

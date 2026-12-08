@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import type { Board } from '../model/board';
 import { cardOf, processBoard } from '../model/process-test-data';
@@ -102,9 +108,8 @@ describe('DependenciesSection', () => {
     const { onOpenCard } = setup();
 
     fireEvent.click(within(section()).getByRole('button', { name: 'B' }));
-    await act(() => Promise.resolve());
 
-    expect(onOpenCard).toHaveBeenCalledWith('b');
+    await waitFor(() => expect(onOpenCard).toHaveBeenCalledWith('b'));
   });
 
   it('oferece só os cards que podem bloquear: sem o próprio card, os que já bloqueiam e o que fecharia um ciclo', async () => {
@@ -123,10 +128,9 @@ describe('DependenciesSection', () => {
     expect(addButton().disabled).toBe(true);
 
     fireEvent.change(newBlocker(), { target: { value: 'd' } });
-    await act(() => Promise.resolve());
     fireEvent.click(addButton());
-    await act(() => Promise.resolve());
 
+    await waitFor(() => expect(newBlocker().value).toBe(''));
     expect(commands.addBlocker).toHaveBeenCalledWith({
       cardId: 'c',
       blockerId: 'd',
@@ -143,24 +147,23 @@ describe('DependenciesSection', () => {
     const { onAnnounce } = setup({ refusal });
 
     fireEvent.change(newBlocker(), { target: { value: 'd' } });
-    await act(() => Promise.resolve());
     fireEvent.click(addButton());
-    await act(() => Promise.resolve());
 
-    expect(within(section()).getByRole('alert').textContent).toBe(refusal);
+    const alert = await within(section()).findByRole('alert');
+    expect(alert.textContent).toBe(refusal);
     expect(newBlocker().value).toBe('d');
     expect(onAnnounce).not.toHaveBeenCalled();
 
     fireEvent.change(newBlocker(), { target: { value: 'a' } });
-    await act(() => Promise.resolve());
-    expect(within(section()).queryByRole('alert')).toBeNull();
+    await waitFor(() =>
+      expect(within(section()).queryByRole('alert')).toBeNull(),
+    );
   });
 
   it('não adiciona nada sem um card escolhido', async () => {
     const { commands } = setup();
 
     fireEvent.submit(newBlocker());
-    await act(() => Promise.resolve());
 
     expect(commands.addBlocker).not.toHaveBeenCalled();
   });
@@ -173,8 +176,8 @@ describe('DependenciesSection', () => {
         name: 'Remover o bloqueador B',
       }),
     );
-    await act(() => Promise.resolve());
 
+    await waitFor(() => expect(document.activeElement).toBe(newBlocker()));
     expect(commands.removeBlocker).toHaveBeenCalledWith({
       cardId: 'c',
       blockerId: 'b',
@@ -187,15 +190,13 @@ describe('DependenciesSection', () => {
     const { commands } = setup({ silent: true });
 
     fireEvent.change(newBlocker(), { target: { value: 'd' } });
-    await act(() => Promise.resolve());
     fireEvent.click(addButton());
-    await act(() => Promise.resolve());
+    await waitFor(() => expect(newBlocker().value).toBe(''));
     fireEvent.click(
       within(section()).getByRole('button', {
         name: 'Remover o bloqueador E',
       }),
     );
-    await act(() => Promise.resolve());
 
     expect(commands.addBlocker).toHaveBeenCalledTimes(1);
     expect(commands.removeBlocker).toHaveBeenCalledTimes(1);
@@ -209,8 +210,7 @@ describe('DependenciesSection', () => {
     expect(within(blocked).getAllByRole('button')).toHaveLength(1);
 
     fireEvent.click(within(blocked).getByRole('button', { name: 'C' }));
-    await act(() => Promise.resolve());
-    expect(onOpenCard).toHaveBeenCalledWith('c');
+    await waitFor(() => expect(onOpenCard).toHaveBeenCalledWith('c'));
   });
 
   it('diz quando o card não tem bloqueador nem bloqueia outro', async () => {

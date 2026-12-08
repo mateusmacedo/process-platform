@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react';
 
 import { BoardReadingsProvider } from '../board-readings-context';
-import type { CardRelation } from '../model/board';
+import type { CardRelation } from '../model/card-extras';
 import { cardOf, processBoard } from '../model/process-test-data';
 import { FIRST_READINGS } from '../reading-versions';
 import type { RelationsScope } from '../relations-scope';
@@ -40,10 +40,15 @@ interface Setup {
 }
 
 /** As leituras do quadro com só as relações do card, como o serviço as devolve. */
-function readingsWith(
-  relations: readonly CardRelation[],
-  archived: boolean,
-): BoardReadings {
+interface ReadingsWithParams {
+  readonly relations: readonly CardRelation[];
+  readonly archived: boolean;
+}
+
+function readingsWith({
+  relations,
+  archived,
+}: ReadingsWithParams): BoardReadings {
   const views = relations.map((relation) => ({ ...relation, archived }));
   const partial: Pick<BoardReadings, 'relations'> = {
     relations: async () => ({ ok: true, value: views }),
@@ -82,10 +87,10 @@ async function setup(params: SetupParams = {}): Promise<Setup> {
   };
   const commands = { addRelation: vi.fn(), removeRelation: vi.fn() };
   const onAnnounce = vi.fn();
-  const readings = readingsWith(
-    params.relations ?? [],
-    params.archived ?? false,
-  );
+  const readings = readingsWith({
+    relations: params.relations ?? [],
+    archived: params.archived ?? false,
+  });
   render(
     <BoardReadingsProvider scope={{ readings, versions: FIRST_READINGS }}>
       <RelationsSection

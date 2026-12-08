@@ -59,6 +59,11 @@ export function salesService(): FakeBoardService {
 }
 
 /** A seção dos detalhes do card pelo nome do título dela. */
-export function section(dialog: HTMLElement, name: RegExp): HTMLElement {
+export interface SectionParams {
+  readonly dialog: HTMLElement;
+  readonly name: RegExp;
+}
+
+export function section({ dialog, name }: SectionParams): HTMLElement {
   return within(dialog).getByRole('region', { name });
 }

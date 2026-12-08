@@ -1,7 +1,12 @@
 import type { BoardLane } from '../model/board';
 import { moveIntentOf } from './lanes-move';
 
-function laneOf(id: string, cardIds: readonly string[]): BoardLane {
+interface LaneOfParams {
+  readonly id: string;
+  readonly cardIds: readonly string[];
+}
+
+function laneOf({ id, cardIds }: LaneOfParams): BoardLane {
   return {
     id,
     title: id,
@@ -10,9 +15,9 @@ function laneOf(id: string, cardIds: readonly string[]): BoardLane {
 }
 
 const before: readonly BoardLane[] = [
-  laneOf('todo', ['a', 'b', 'c']),
-  laneOf('doing', ['d']),
-  laneOf('done', []),
+  laneOf({ id: 'todo', cardIds: ['a', 'b', 'c'] }),
+  laneOf({ id: 'doing', cardIds: ['d'] }),
+  laneOf({ id: 'done', cardIds: [] }),
 ];
 
 describe('moveIntentOf', () => {
@@ -32,9 +37,9 @@ describe('moveIntentOf', () => {
 
   it('pede o card na outra coluna, antes do card que ficou depois dele', () => {
     const after = [
-      laneOf('todo', ['b', 'c']),
-      laneOf('doing', ['a', 'd']),
-      laneOf('done', []),
+      laneOf({ id: 'todo', cardIds: ['b', 'c'] }),
+      laneOf({ id: 'doing', cardIds: ['a', 'd'] }),
+      laneOf({ id: 'done', cardIds: [] }),
     ];
 
     expect(moveIntentOf({ before, after })).toEqual({
@@ -47,9 +52,9 @@ describe('moveIntentOf', () => {
 
   it('pede o card no fim da coluna vazia', () => {
     const after = [
-      laneOf('todo', ['a', 'b']),
-      laneOf('doing', ['d']),
-      laneOf('done', ['c']),
+      laneOf({ id: 'todo', cardIds: ['a', 'b'] }),
+      laneOf({ id: 'doing', cardIds: ['d'] }),
+      laneOf({ id: 'done', cardIds: ['c'] }),
     ];
 
     expect(moveIntentOf({ before, after })).toEqual({
@@ -62,9 +67,9 @@ describe('moveIntentOf', () => {
 
   it('pede o card reordenado dentro da própria coluna', () => {
     const after = [
-      laneOf('todo', ['c', 'a', 'b']),
-      laneOf('doing', ['d']),
-      laneOf('done', []),
+      laneOf({ id: 'todo', cardIds: ['c', 'a', 'b'] }),
+      laneOf({ id: 'doing', cardIds: ['d'] }),
+      laneOf({ id: 'done', cardIds: [] }),
     ];
 
     expect(moveIntentOf({ before, after })).toEqual({
@@ -76,7 +81,7 @@ describe('moveIntentOf', () => {
   });
 
   it('ignora a coluna nova, que não estava antes', () => {
-    const after = [...before, laneOf('extra', ['x'])];
+    const after = [...before, laneOf({ id: 'extra', cardIds: ['x'] })];
 
     expect(moveIntentOf({ before, after })).toBeNull();
   });

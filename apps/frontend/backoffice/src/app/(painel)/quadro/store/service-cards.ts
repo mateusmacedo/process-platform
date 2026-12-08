@@ -48,7 +48,12 @@ interface CardSpot {
   readonly index: number;
 }
 
-function spotOf(board: Board, cardId: string): CardSpot | undefined {
+interface CardOnBoardParams {
+  readonly board: Board;
+  readonly cardId: string;
+}
+
+function spotOf({ board, cardId }: CardOnBoardParams): CardSpot | undefined {
   for (const lane of board.lanes) {
     const index = lane.cards.findIndex((card) => card.id === cardId);
     if (index >= 0) {
@@ -83,7 +88,12 @@ function insertCard(params: InsertParams): readonly BoardCard[] {
   return [...cards.slice(0, at), card, ...cards.slice(at)];
 }
 
-function countChange(lane: BoardLane, delta: number): number | undefined {
+interface CountChangeParams {
+  readonly lane: BoardLane;
+  readonly delta: number;
+}
+
+function countChange({ lane, delta }: CountChangeParams): number | undefined {
   if (lane.cardCount === undefined) {
     return undefined;
   }
@@ -91,6 +101,7 @@ function countChange(lane: BoardLane, delta: number): number | undefined {
 }
 
 export interface PlaceCardParams {
+  readonly board: Board;
   readonly card: BoardCard;
   /** Coluna em que o card fica. */
   readonly laneId: string;
@@ -101,43 +112,54 @@ export interface PlaceCardParams {
  * O quadro com o card na coluna dele, no lugar pedido. O card que troca de coluna, ou que chega ao quadro, muda a
  * contagem das colunas, que o serviço mantém e a tela mostra sem ter todos os cards.
  */
-export function withCardPlaced(board: Board, params: PlaceCardParams): Board {
-  const { card, laneId, placement } = params;
-  const spot = spotOf(board, card.id);
+export function withCardPlaced(params: PlaceCardParams): Board {
+  const { board, card, laneId, placement } = params;
+  const spot = spotOf({ board, cardId: card.id });
   const sameLane = spot?.laneId === laneId;
-  return mapLanes(board, (lane) => {
-    if (lane.id === laneId) {
-      const rest = lane.cards.filter((other) => other.id !== card.id);
-      const cards = insertCard({
-        cards: rest,
-        card,
-        placement,
-        previousIndex: sameLane ? spot?.index : undefined,
-      });
-      return {
-        ...lane,
-        cards,
-        cardCount: sameLane ? lane.cardCount : countChange(lane, 1),
-      };
-    }
-    if (lane.id === spot?.laneId) {
-      return {
-        ...lane,
-        cards: lane.cards.filter((other) => other.id !== card.id),
-        cardCount: countChange(lane, -1),
-      };
-    }
-    return lane;
+  return mapLanes({
+    board,
+    update: (lane) => {
+      if (lane.id === laneId) {
+        const rest = lane.cards.filter((other) => other.id !== card.id);
+        const cards = insertCard({
+          cards: rest,
+          card,
+          placement,
+          previousIndex: sameLane ? spot?.index : undefined,
+        });
+        return {
+          ...lane,
+          cards,
+          cardCount: sameLane
+            ? lane.cardCount
+            : countChange({ lane, delta: 1 }),
+        };
+      }
+      if (lane.id === spot?.laneId) {
+        return {
+          ...lane,
+          cards: lane.cards.filter((other) => other.id !== card.id),
+          cardCount: countChange({ lane, delta: -1 }),
+        };
+      }
+      return lane;
+    },
   });
 }
 
+export interface ServiceCardParams {
+  readonly board: Board;
+  readonly card: CardData;
+}
+
+export interface WithCardParams extends ServiceCardParams {
+  readonly placement: CardPlacement;
+}
+
 /** O quadro com o card como o serviço o devolveu, na coluna que ele diz. */
-export function withCard(
-  board: Board,
-  card: CardData,
-  placement: CardPlacement,
-): Board {
-  return withCardPlaced(board, {
+export function withCard({ board, card, placement }: WithCardParams): Board {
+  return withCardPlaced({
+    board,
     card: cardFromService(card),
     laneId: card.columnId,
     placement,
@@ -145,15 +167,20 @@ export function withCard(
 }
 
 /** O quadro com o card relido, só se ele já está na tela; o card de uma página ainda não lida fica de fora. */
-export function withKnownCard(board: Board, card: CardData): Board {
-  if (spotOf(board, card.id) === undefined) {
+export function withKnownCard({ board, card }: ServiceCardParams): Board {
+  if (spotOf({ board, cardId: card.id }) === undefined) {
     return board;
   }
-  return withCard(board, card, { kind: 'keep' });
+  return withCard({ board, card, placement: { kind: 'keep' } });
 }
 
+export type CardTreeParams = CardOnBoardParams;
+
 /** Os ids do card e dos descendentes dele que estão na tela, pelo pai de cada card lido. */
-export function cardTreeIds(board: Board, cardId: string): ReadonlySet<string> {
+export function cardTreeIds({
+  board,
+  cardId,
+}: CardTreeParams): ReadonlySet<string> {
   const ids = new Set([cardId]);
   let grew = true;
   while (grew) {
@@ -170,19 +197,32 @@ export function cardTreeIds(board: Board, cardId: string): ReadonlySet<string> {
   return ids;
 }
 
+export interface WithoutCardsParams {
+  readonly board: Board;
+  readonly ids: ReadonlySet<string>;
+}
+
 /** O quadro sem os cards, que saem da tela e da contagem das colunas deles. */
-export function withoutCards(board: Board, ids: ReadonlySet<string>): Board {
-  return mapLanes(board, (lane) => {
-    const cards = lane.cards.filter((card) => !ids.has(card.id));
-    const removed = lane.cards.length - cards.length;
-    if (removed === 0) {
-      return lane;
-    }
-    return { ...lane, cards, cardCount: countChange(lane, -removed) };
+export function withoutCards({ board, ids }: WithoutCardsParams): Board {
+  return mapLanes({
+    board,
+    update: (lane) => {
+      const cards = lane.cards.filter((card) => !ids.has(card.id));
+      const removed = lane.cards.length - cards.length;
+      if (removed === 0) {
+        return lane;
+      }
+      return {
+        ...lane,
+        cards,
+        cardCount: countChange({ lane, delta: -removed }),
+      };
+    },
   });
 }
 
 export interface LanePageParams {
+  readonly board: Board;
   readonly columnId: string;
   /** Cards lidos; somados aos que a coluna já mostra, sem repetir. */
   readonly cards: readonly CardData[];
@@ -190,34 +230,40 @@ export interface LanePageParams {
 }
 
 /** O quadro com mais uma página lida da coluna, ou só com a situação nova da leitura dela. */
-export function withLanePage(board: Board, params: LanePageParams): Board {
-  const { columnId, cards, page } = params;
-  return mapLanes(board, (lane) => {
-    if (lane.id !== columnId) {
-      return lane;
-    }
-    const known = new Set(lane.cards.map((card) => card.id));
-    const added: BoardCard[] = [];
-    for (const card of cards) {
-      if (!known.has(card.id)) {
-        added.push(cardFromService(card));
+export function withLanePage(params: LanePageParams): Board {
+  const { board, columnId, cards, page } = params;
+  return mapLanes({
+    board,
+    update: (lane) => {
+      if (lane.id !== columnId) {
+        return lane;
       }
-    }
-    return { ...lane, cards: [...lane.cards, ...added], page };
+      const known = new Set(lane.cards.map((card) => card.id));
+      const added: BoardCard[] = [];
+      for (const card of cards) {
+        if (!known.has(card.id)) {
+          added.push(cardFromService(card));
+        }
+      }
+      return { ...lane, cards: [...lane.cards, ...added], page };
+    },
   });
 }
 
 /** O quadro com a primeira página da coluna lida de novo no lugar dos cards que ela mostrava. */
-export function withRereadLane(board: Board, params: LanePageParams): Board {
-  const { columnId, cards, page } = params;
-  return mapLanes(board, (lane) => {
-    if (lane.id !== columnId) {
-      return lane;
-    }
-    const read: BoardCard[] = [];
-    for (const card of cards) {
-      read.push(cardFromService(card));
-    }
-    return { ...lane, cards: read, page };
+export function withRereadLane(params: LanePageParams): Board {
+  const { board, columnId, cards, page } = params;
+  return mapLanes({
+    board,
+    update: (lane) => {
+      if (lane.id !== columnId) {
+        return lane;
+      }
+      const read: BoardCard[] = [];
+      for (const card of cards) {
+        read.push(cardFromService(card));
+      }
+      return { ...lane, cards: read, page };
+    },
   });
 }

@@ -1,9 +1,9 @@
 import {
-  act,
   fireEvent,
   type RenderResult,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 
 import type { Session } from '@/core/session/session';
@@ -52,10 +52,14 @@ export interface ServiceWorkspaceOptions {
 }
 
 /** A tela dos quadros com a API ligada, sobre o serviço simulado. */
+export interface RenderServiceWorkspaceParams extends ServiceWorkspaceOptions {
+  readonly service: FakeBoardService;
+}
+
 export function renderServiceWorkspace(
-  service: FakeBoardService,
-  options: ServiceWorkspaceOptions = {},
+  params: RenderServiceWorkspaceParams,
 ): RenderResult {
+  const { service, ...options } = params;
   const panelApi: PanelApi = {
     board: service.board,
     cards: service.cards,
@@ -71,16 +75,28 @@ export function renderServiceWorkspace(
   );
 }
 
-/** Deixa o React aplicar o que as respostas do serviço simulado mudaram. */
-export async function settle(): Promise<void> {
-  for (let round = 0; round < 8; round += 1) {
-    await act(() => Promise.resolve());
-  }
+/** O texto que a tela mostra enquanto uma leitura não chega: o quadro, os cards de uma coluna, os detalhes, os processos. */
+const STILL_READING = /^Carregando/;
+
+/** Espera a tela não mostrar mais nenhuma leitura em andamento. */
+export async function readingsDone(): Promise<void> {
+  await waitFor(() => {
+    expect(screen.queryAllByText(STILL_READING)).toEqual([]);
+  });
+}
+
+/** Espera o quadro aberto na tela, com todas as leituras dele terminadas. */
+export async function boardOnScreen(): Promise<void> {
+  await waitFor(() => {
+    screen.getByRole('status', { name: 'Avisos do quadro' });
+    expect(screen.queryAllByText(STILL_READING)).toEqual([]);
+  });
 }
 
 /** Abre o painel de detalhes do card pelo título e espera as leituras dele. */
 export async function openServiceCard(title: string): Promise<HTMLElement> {
   fireEvent.click(screen.getByRole('button', { name: title }));
-  await settle();
-  return screen.getByRole('dialog', { name: 'Detalhes do card' });
+  const panel = await screen.findByRole('dialog', { name: 'Detalhes do card' });
+  await readingsDone();
+  return panel;
 }

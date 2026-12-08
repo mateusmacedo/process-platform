@@ -36,9 +36,12 @@ async function acceptCardType(params: Acceptance<CardTypeData>): Outcome {
     return result;
   }
   const type = result.value;
-  scope.revisions.note(cardTypeRevisionKey(type.id), type.revision);
+  scope.revisions.note({
+    key: cardTypeRevisionKey(type.id),
+    revision: type.revision,
+  });
   return succeeded({
-    apply: (board) => withCardType(board, type),
+    apply: (board) => withCardType({ board, type }),
     createdId: created ? type.id : undefined,
   });
 }
@@ -50,9 +53,12 @@ async function acceptLabel(params: Acceptance<RevisedLabelData>): Outcome {
     return result;
   }
   const label = result.value;
-  scope.revisions.note(boardRevisionKey(scope.boardId), label.revision);
+  scope.revisions.note({
+    key: boardRevisionKey(scope.boardId),
+    revision: label.revision,
+  });
   return succeeded({
-    apply: (board) => withLabel(board, label),
+    apply: (board) => withLabel({ board, label }),
     createdId: created ? label.id : undefined,
   });
 }
@@ -68,18 +74,31 @@ async function acceptLabelRemoval(params: LabelRemovalAcceptance): Outcome {
     return result;
   }
   if (result.value !== null) {
-    scope.revisions.note(boardRevisionKey(scope.boardId), result.value);
+    scope.revisions.note({
+      key: boardRevisionKey(scope.boardId),
+      revision: result.value,
+    });
   }
-  return succeeded({ apply: (board) => withoutLabel(board, labelId) });
+  return succeeded({ apply: (board) => withoutLabel({ board, labelId }) });
 }
 
-/**
- * Envia a intenção sobre os catálogos do quadro ou os vínculos de processo dele. Mudar e remover um tipo levam a
- * revisão do tipo; mudar e remover uma etiqueta, a do quadro, que o catálogo de etiquetas muda.
- */
-export function sendCatalogIntent(
-  params: IntentRequest<CatalogIntent>,
-): Outcome {
+type CardTypeIntent = Extract<
+  CatalogIntent,
+  {
+    readonly kind:
+      | 'add-card-type'
+      | 'edit-card-type'
+      | 'card-type-fields'
+      | 'remove-card-type';
+  }
+>;
+
+type LabelIntent = Extract<
+  CatalogIntent,
+  { readonly kind: 'add-label' | 'edit-label' | 'remove-label' }
+>;
+
+function sendCardTypeIntent(params: IntentRequest<CardTypeIntent>): Outcome {
   const { scope, intent, idempotencyKey } = params;
   const { api, workspaceId, boardId, revisions } = scope;
   const onBoard = { workspaceId, boardId, idempotencyKey };
@@ -116,14 +135,22 @@ export function sendCatalogIntent(
         }),
       });
     case 'remove-card-type':
-      return acceptRemoval(
-        api.board.removeCardType({
+      return acceptRemoval({
+        sent: api.board.removeCardType({
           ...onBoard,
           typeId: intent.typeId,
           revision: revisions.of(cardTypeRevisionKey(intent.typeId)),
         }),
-        (board) => withoutCardType(board, intent.typeId),
-      );
+        apply: (board) => withoutCardType({ board, typeId: intent.typeId }),
+      });
+  }
+}
+
+function sendLabelIntent(params: IntentRequest<LabelIntent>): Outcome {
+  const { scope, intent, idempotencyKey } = params;
+  const { api, workspaceId, boardId, revisions } = scope;
+  const onBoard = { workspaceId, boardId, idempotencyKey };
+  switch (intent.kind) {
     case 'add-label':
       return acceptLabel({
         scope,
@@ -155,13 +182,52 @@ export function sendCatalogIntent(
         }),
         labelId: intent.labelId,
       });
-    case 'legacy-bindings':
-      return acceptSummary(
-        scope,
-        api.board.storeLegacyBindings({
-          ...onBoard,
-          value: legacyBindingsValue(intent),
-        }),
-      );
   }
+}
+
+const CARD_TYPE_KINDS: ReadonlySet<string> = new Set<CardTypeIntent['kind']>([
+  'add-card-type',
+  'edit-card-type',
+  'card-type-fields',
+  'remove-card-type',
+]);
+
+const LABEL_KINDS: ReadonlySet<string> = new Set<LabelIntent['kind']>([
+  'add-label',
+  'edit-label',
+  'remove-label',
+]);
+
+function isCardTypeIntent(intent: CatalogIntent): intent is CardTypeIntent {
+  return CARD_TYPE_KINDS.has(intent.kind);
+}
+
+function isLabelIntent(intent: CatalogIntent): intent is LabelIntent {
+  return LABEL_KINDS.has(intent.kind);
+}
+
+/**
+ * Envia a intenção sobre os catálogos do quadro ou os vínculos de processo dele. Mudar e remover um tipo levam a
+ * revisão do tipo; mudar e remover uma etiqueta, a do quadro, que o catálogo de etiquetas muda.
+ */
+export function sendCatalogIntent(
+  params: IntentRequest<CatalogIntent>,
+): Outcome {
+  const { scope, intent, idempotencyKey } = params;
+  if (isCardTypeIntent(intent)) {
+    return sendCardTypeIntent({ scope, intent, idempotencyKey });
+  }
+  if (isLabelIntent(intent)) {
+    return sendLabelIntent({ scope, intent, idempotencyKey });
+  }
+  const { api, workspaceId, boardId } = scope;
+  return acceptSummary({
+    scope,
+    sent: api.board.storeLegacyBindings({
+      workspaceId,
+      boardId,
+      idempotencyKey,
+      value: legacyBindingsValue(intent),
+    }),
+  });
 }

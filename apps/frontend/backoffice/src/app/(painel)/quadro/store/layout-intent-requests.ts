@@ -32,8 +32,15 @@ export type LayoutIntent = Extract<
   }
 >;
 
-/** Envia a intenção sobre as colunas e a configuração do quadro. */
-export function sendLayoutIntent(params: IntentRequest<LayoutIntent>): Outcome {
+/** As intenções sobre a configuração do quadro, que o serviço responde com o resumo dele. */
+type BoardSettingIntent = Extract<
+  LayoutIntent,
+  { readonly kind: 'done-column' | 'rule' | 'code-prefix' }
+>;
+
+type ColumnIntent = Exclude<LayoutIntent, BoardSettingIntent>;
+
+function sendColumnIntent(params: IntentRequest<ColumnIntent>): Outcome {
   const { scope, intent, idempotencyKey } = params;
   const { api, workspaceId, boardId, revisions } = scope;
   const onBoard = { workspaceId, boardId, idempotencyKey };
@@ -56,14 +63,14 @@ export function sendLayoutIntent(params: IntentRequest<LayoutIntent>): Outcome {
         }),
       });
     case 'remove-column':
-      return acceptRemoval(
-        api.board.removeColumn({
+      return acceptRemoval({
+        sent: api.board.removeColumn({
           ...onBoard,
           columnId: intent.columnId,
           revision: revisions.of(columnRevisionKey(intent.columnId)),
         }),
-        (board) => withoutColumn(board, intent.columnId),
-      );
+        apply: (board) => withoutColumn({ board, columnId: intent.columnId }),
+      });
     case 'move-column':
       return acceptColumn({
         scope,
@@ -72,8 +79,15 @@ export function sendLayoutIntent(params: IntentRequest<LayoutIntent>): Outcome {
           columnId: intent.columnId,
           index: intent.index,
         }),
-        apply: (board, column) =>
-          withColumn(withColumnAt(board, column.id, intent.index), column),
+        apply: ({ board, column }) =>
+          withColumn({
+            board: withColumnAt({
+              board,
+              columnId: column.id,
+              index: intent.index,
+            }),
+            column,
+          }),
       });
     case 'show-column':
       return acceptColumn({
@@ -103,28 +117,60 @@ export function sendLayoutIntent(params: IntentRequest<LayoutIntent>): Outcome {
           strict: intent.strict,
         }),
       });
+  }
+}
+
+function sendBoardSettingIntent(
+  params: IntentRequest<BoardSettingIntent>,
+): Outcome {
+  const { scope, intent, idempotencyKey } = params;
+  const { api, workspaceId, boardId, revisions } = scope;
+  const onBoard = { workspaceId, boardId, idempotencyKey };
+  switch (intent.kind) {
     case 'done-column':
-      return acceptSummary(
+      return acceptSummary({
         scope,
-        api.board.chooseDoneColumn({ ...onBoard, columnId: intent.columnId }),
-      );
+        sent: api.board.chooseDoneColumn({
+          ...onBoard,
+          columnId: intent.columnId,
+        }),
+      });
     case 'rule':
-      return acceptSummary(
+      return acceptSummary({
         scope,
-        api.board.chooseRule({
+        sent: api.board.chooseRule({
           ...onBoard,
           rule: intent.rule,
           enabled: intent.enabled,
         }),
-      );
+      });
     case 'code-prefix':
-      return acceptSummary(
+      return acceptSummary({
         scope,
-        api.board.changeBoard({
+        sent: api.board.changeBoard({
           ...onBoard,
           codePrefix: intent.codePrefix,
           revision: revisions.of(boardRevisionKey(boardId)),
         }),
-      );
+      });
   }
+}
+
+const BOARD_SETTING_KINDS: ReadonlySet<string> = new Set<
+  BoardSettingIntent['kind']
+>(['done-column', 'rule', 'code-prefix']);
+
+function isBoardSettingIntent(
+  intent: LayoutIntent,
+): intent is BoardSettingIntent {
+  return BOARD_SETTING_KINDS.has(intent.kind);
+}
+
+/** Envia a intenção sobre as colunas e a configuração do quadro. */
+export function sendLayoutIntent(params: IntentRequest<LayoutIntent>): Outcome {
+  const { scope, intent, idempotencyKey } = params;
+  if (isBoardSettingIntent(intent)) {
+    return sendBoardSettingIntent({ scope, intent, idempotencyKey });
+  }
+  return sendColumnIntent({ scope, intent, idempotencyKey });
 }

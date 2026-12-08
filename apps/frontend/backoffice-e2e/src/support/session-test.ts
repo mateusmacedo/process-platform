@@ -139,10 +139,10 @@ export const test = base.extend<SessionFixtures>({
   ],
   board: [
     async ({ page }, use) => {
-      const world = new BoardWorld(E2E_WORKSPACE.id, [
-        E2E_PERSON,
-        OTHER_PERSON,
-      ]);
+      const world = new BoardWorld({
+        workspaceId: E2E_WORKSPACE.id,
+        members: [E2E_PERSON, OTHER_PERSON],
+      });
       world.seedBoard(baselineBoard());
       await installWorkspaceDetails({
         page,

@@ -1,8 +1,9 @@
 import { ACTIVITY_LIMIT, appendActivity, withActivity } from './activity';
 import { activityText } from './activity-text';
 import { archiveCard, restoreArchived } from './archive';
-import type { Board, BoardCard, CardActivity } from './board';
+import type { Board, BoardCard } from './board';
 import { createBoard } from './board-state';
+import type { CardActivity } from './card-activity';
 
 const at = '2026-11-24T10:00:00Z';
 

@@ -1,7 +1,8 @@
 import type { ProblemField } from '@/shared/api/problem';
 
 import type { BoardCommands } from './board-commands';
-import type { BoardCardType, CardFieldValue } from './model/board';
+import type { BoardCardType } from './model/board';
+import type { CardFieldValue } from './model/card-field-types';
 import { cardTypesOf } from './model/card-types';
 import { cardOf, type ServiceCommandKit } from './service-command-kit';
 import type { FieldChanges } from './store/board-intents';

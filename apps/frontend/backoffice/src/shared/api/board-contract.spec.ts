@@ -6,7 +6,7 @@ import {
   toColumn,
   toLabel,
   toPage,
-} from './board-contract';
+} from './board-contract-readers';
 
 describe('toBoardSummary', () => {
   it('lê o quadro com o padrão no que falta e deixa de fora a etiqueta sem cor conhecida', () => {
@@ -118,14 +118,17 @@ describe('toCard', () => {
 
 describe('toPage', () => {
   it('lê a página sem itens e sem cursor', () => {
-    expect(toPage({}, toColumn)).toEqual({ items: [], nextCursor: null });
+    expect(toPage({ value: {}, read: toColumn })).toEqual({
+      items: [],
+      nextCursor: null,
+    });
   });
 
   it.each([
     ['que não é objeto', []],
     ['com um item fora do contrato', { items: [{ name: 'sem id' }] }],
   ])('não lê a página %s', (_caso, body) => {
-    expect(toPage(body, toColumn)).toBeNull();
+    expect(toPage({ value: body, read: toColumn })).toBeNull();
   });
 });
 

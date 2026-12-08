@@ -12,7 +12,12 @@ import {
 
 const AT = '2026-12-06T10:00:00.000Z';
 
-function withCards(board: Board, todo: readonly BoardCard[]): Board {
+interface WithCardsParams {
+  readonly board: Board;
+  readonly todo: readonly BoardCard[];
+}
+
+function withCards({ board, todo }: WithCardsParams): Board {
   return {
     ...board,
     lanes: board.lanes.map((lane) =>
@@ -68,7 +73,10 @@ describe('transitionIntents', () => {
       stepOf: { cardId: 'owner', tokenId: 'token-1' },
     };
     const before = processBoard({ todo: [running] });
-    const after = withCards(before, [{ id: 'a', title: 'Card a' }]);
+    const after = withCards({
+      board: before,
+      todo: [{ id: 'a', title: 'Card a' }],
+    });
 
     expect(transitionIntents({ before, after })).toEqual([
       { kind: 'card-process', cardId: 'a', process: null },
@@ -82,7 +90,10 @@ describe('transitionIntents', () => {
       ...runningCard({ id: 'created' }),
       stepOf: { cardId: 'owner', tokenId: 'token-1' },
     };
-    const after = withCards(before, [child, { id: 'local', title: 'Local' }]);
+    const after = withCards({
+      board: before,
+      todo: [child, { id: 'local', title: 'Local' }],
+    });
 
     expect(
       transitionIntents({ before, after, createdIds: new Set(['created']) }),

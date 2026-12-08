@@ -1,5 +1,6 @@
 import type { ApiResult } from './api-result';
-import { type Page, toPage } from './board-contract';
+import type { Page } from './board-contract';
+import { toPage } from './board-contract-readers';
 import {
   type Command,
   call,
@@ -88,12 +89,18 @@ export interface CardExtrasApi {
   ) => Promise<ApiResult<Page<ActivityEntryData>>>;
 }
 
-function pagePath(listing: CardPageListing, resource: string): string {
+interface PagePathParams {
+  readonly listing: CardPageListing;
+  /** A coleção do cartão, como `comments`. */
+  readonly resource: string;
+}
+
+function pagePath({ listing, resource }: PagePathParams): string {
   const query = new URLSearchParams();
   if (listing.cursor) {
     query.set('cursor', listing.cursor);
   }
-  return withQuery(`${cardPath(listing)}/${resource}`, query);
+  return withQuery({ path: `${cardPath(listing)}/${resource}`, query });
 }
 
 function attachmentPath(attachment: AttachmentRef): string {
@@ -101,20 +108,27 @@ function attachmentPath(attachment: AttachmentRef): string {
 }
 
 function readComments(body: unknown): Page<CommentData> | null {
-  return toPage(body, toComment);
+  return toPage({ value: body, read: toComment });
 }
 
 function readActivity(body: unknown): Page<ActivityEntryData> | null {
-  return toPage(body, toActivityEntry);
+  return toPage({ value: body, read: toActivityEntry });
 }
 
-/** O cliente dos comentários, dos anexos e do histórico do cartão sobre o cliente da API do painel. */
-export function createCardExtrasApi(client: HttpClient): CardExtrasApi {
+type CommentRoutes = Pick<
+  CardExtrasApi,
+  'listComments' | 'addComment' | 'removeComment'
+>;
+
+function createCommentRoutes(client: HttpClient): CommentRoutes {
   return {
     listComments: (listing) =>
       call({
         client,
-        request: { method: 'GET', path: pagePath(listing, 'comments') },
+        request: {
+          method: 'GET',
+          path: pagePath({ listing, resource: 'comments' }),
+        },
         read: readComments,
       }),
     addComment: (addition) =>
@@ -138,6 +152,13 @@ export function createCardExtrasApi(client: HttpClient): CardExtrasApi {
         },
         read: nothing,
       }),
+  };
+}
+
+/** O cliente dos comentários, dos anexos e do histórico do cartão sobre o cliente da API do painel. */
+export function createCardExtrasApi(client: HttpClient): CardExtrasApi {
+  return {
+    ...createCommentRoutes(client),
     listAttachments: (card) =>
       call({
         client,
@@ -185,7 +206,10 @@ export function createCardExtrasApi(client: HttpClient): CardExtrasApi {
     listActivity: (listing) =>
       call({
         client,
-        request: { method: 'GET', path: pagePath(listing, 'activity') },
+        request: {
+          method: 'GET',
+          path: pagePath({ listing, resource: 'activity' }),
+        },
         read: readActivity,
       }),
   };

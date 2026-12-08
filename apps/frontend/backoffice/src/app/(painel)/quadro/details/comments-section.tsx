@@ -2,6 +2,7 @@ import { CButton, CFormTextarea } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
 import type { BoardCommands } from '../board-commands';
 import type { BoardCard } from '../model/board';
+import type { CardComment } from '../model/card-extras';
 import { MAX_COMMENT_LENGTH } from '../model/comments';
 import { ReadMore } from '../read-more';
 import { useCardComments } from './use-card-readings';
@@ -14,6 +15,44 @@ const moment = new Intl.DateTimeFormat('pt-BR', {
 export interface CommentsSectionProps {
   readonly card: BoardCard;
   readonly commands: Pick<BoardCommands, 'addComment' | 'removeComment'>;
+}
+
+interface CommentItemProps {
+  readonly comment: CardComment;
+  /** Só quem escreveu vê "Excluir". */
+  readonly removable: boolean;
+  readonly onRemove: () => void;
+}
+
+function CommentItem({
+  comment,
+  removable,
+  onRemove,
+}: Readonly<CommentItemProps>) {
+  return (
+    <li className="border rounded p-2">
+      <div className="d-flex align-items-baseline gap-2">
+        <strong className="small">{comment.author}</strong>
+        <span className="small text-body-secondary">
+          {moment.format(new Date(comment.at))}
+        </span>
+        {removable ? (
+          <CButton
+            type="button"
+            color="danger"
+            variant="ghost"
+            size="sm"
+            className="ms-auto py-0"
+            aria-label={`Excluir o comentário de ${comment.author}`}
+            onClick={onRemove}
+          >
+            Excluir
+          </CButton>
+        ) : null}
+      </div>
+      <p className="mb-0 kanban-comment__text">{comment.text}</p>
+    </li>
+  );
 }
 
 /**
@@ -47,33 +86,17 @@ export function CommentsSection({
       {comments.length > 0 ? (
         <ul className="list-unstyled d-grid gap-2 mb-2">
           {comments.map((comment) => (
-            <li key={comment.id} className="border rounded p-2">
-              <div className="d-flex align-items-baseline gap-2">
-                <strong className="small">{comment.author}</strong>
-                <span className="small text-body-secondary">
-                  {moment.format(new Date(comment.at))}
-                </span>
-                {canRemove(comment) ? (
-                  <CButton
-                    type="button"
-                    color="danger"
-                    variant="ghost"
-                    size="sm"
-                    className="ms-auto py-0"
-                    aria-label={`Excluir o comentário de ${comment.author}`}
-                    onClick={() =>
-                      commands.removeComment({
-                        cardId: card.id,
-                        commentId: comment.id,
-                      })
-                    }
-                  >
-                    Excluir
-                  </CButton>
-                ) : null}
-              </div>
-              <p className="mb-0 kanban-comment__text">{comment.text}</p>
-            </li>
+            <CommentItem
+              key={comment.id}
+              comment={comment}
+              removable={canRemove(comment)}
+              onRemove={() =>
+                commands.removeComment({
+                  cardId: card.id,
+                  commentId: comment.id,
+                })
+              }
+            />
           ))}
         </ul>
       ) : null}

@@ -1,11 +1,16 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { linearPlan } from '@/shared/process/engine-test-plans';
 import type { ProcessRun } from '@/shared/process/run';
 
-import { openCard, renderBoard } from './board-screen-test-kit';
-import { activeStep, boardRunning, processSection } from './process-test-kit';
-import { settle, WORKSPACE_ID } from './service-screen-test-kit';
+import { announcement, renderBoard } from './board-screen-test-kit';
+import {
+  activeStep,
+  boardRunning,
+  openProcessOf,
+  processSection,
+} from './process-test-kit';
+import { WORKSPACE_ID } from './service-screen-test-kit';
 import type { FakeBoardService } from './store/board-service-test-kit';
 import { RUN_NOT_SAVED } from './use-run-diagram';
 
@@ -29,17 +34,33 @@ function recordLinkClick(event: MouseEvent): void {
  * lida.
  */
 async function openRunningCard(): Promise<FakeBoardService> {
-  const service = await renderBoard(boardRunning(linearPlan));
-  openCard('Card c1');
-  await settle();
+  const service = await renderBoard({ board: boardRunning(linearPlan) });
+  await openProcessOf('Card c1');
   return service;
 }
 
-async function completeStepA(): Promise<void> {
+function clickCompleteStepA(): void {
   fireEvent.click(
     within(activeStep('a')).getByRole('button', { name: 'Concluir etapa' }),
   );
-  await settle();
+}
+
+async function completeStepA(): Promise<void> {
+  clickCompleteStepA();
+  await waitFor(() => expect(announcement()).toBe('Etapa a concluída.'));
+}
+
+async function completeStepAWithoutSaving(): Promise<void> {
+  clickCompleteStepA();
+  await screen.findByText(NOT_SAVED_NOTICE);
+}
+
+async function notSavedAlert(): Promise<HTMLElement> {
+  return within(processSection()).findByRole('alert');
+}
+
+async function followedLinks(expected: boolean[]): Promise<void> {
+  await waitFor(() => expect(followed).toEqual(expected));
 }
 
 function diagramLink(): HTMLElement {
@@ -93,13 +114,12 @@ describe('ServiceKanbanBoard: processo no card e diagrama', () => {
 
     await completeStepA();
     fireEvent.click(diagramLink());
-    await settle();
 
+    await followedLinks([false, true]);
     expect(service.calls.map((call) => call.method)).toContain(
       'storeCardLegacy',
     );
     await expect(serviceStepsDone(service)).resolves.toEqual(['a']);
-    expect(followed).toEqual([false, true]);
   });
 
   it('abre o diagrama sem chamar o serviço quando não há nada por enviar', async () => {
@@ -107,42 +127,47 @@ describe('ServiceKanbanBoard: processo no card e diagrama', () => {
     const callsBefore = service.calls.length;
 
     fireEvent.click(diagramLink());
-    await settle();
 
-    expect(followed).toEqual([false, true]);
+    await followedLinks([false, true]);
     expect(service.calls).toHaveLength(callsBefore);
   });
 
   it('não abre o diagrama quando o envio falha, e o link aponta o aviso do quadro', async () => {
     const service = await openRunningCard();
-    service.failNext('storeCardLegacy', { kind: 'network' });
-    await completeStepA();
+    service.failNext({
+      method: 'storeCardLegacy',
+      failure: { kind: 'network' },
+    });
+    await completeStepAWithoutSaving();
 
     fireEvent.click(diagramLink());
-    await settle();
 
+    expect((await notSavedAlert()).textContent).toBe(RUN_NOT_SAVED);
     expect(followed).toEqual([false]);
-    expect(within(processSection()).getByRole('alert').textContent).toBe(
-      RUN_NOT_SAVED,
-    );
     expect(screen.getByText(NOT_SAVED_NOTICE)).toBeTruthy();
     expect(leavePage()).toBe(true);
   });
 
   it('depois da nova tentativa dar certo, abre o diagrama e deixa sair da página', async () => {
     const service = await openRunningCard();
-    service.failNext('storeCardLegacy', { kind: 'network' });
-    await completeStepA();
+    service.failNext({
+      method: 'storeCardLegacy',
+      failure: { kind: 'network' },
+    });
+    await completeStepAWithoutSaving();
     fireEvent.click(diagramLink());
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    await settle();
+    await notSavedAlert();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tentar de novo' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(NOT_SAVED_NOTICE)).toBeNull(),
+    );
 
     fireEvent.click(diagramLink());
-    await settle();
 
+    await followedLinks([false, false, true]);
     await expect(serviceStepsDone(service)).resolves.toEqual(['a']);
-    expect(followed).toEqual([false, false, true]);
     expect(within(processSection()).queryByRole('alert')).toBeNull();
     expect(leavePage()).toBe(false);
   });

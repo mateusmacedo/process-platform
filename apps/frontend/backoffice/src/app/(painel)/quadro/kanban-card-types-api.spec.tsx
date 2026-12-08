@@ -1,10 +1,10 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import {
+  boardOnScreen,
   openServiceCard,
   renderServiceWorkspace,
   serviceWith,
-  settle,
 } from './service-screen-test-kit';
 import type { BoardSeed } from './store/board-service-test-kit';
 
@@ -34,14 +34,13 @@ const TYPED: BoardSeed = {
 async function openTypeFields(): Promise<HTMLElement> {
   fireEvent.click(screen.getByRole('button', { name: /^Tipos/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Gerenciar tipos' }));
-  await settle();
-  const dialog = screen.getByRole('dialog', {
+  const dialog = await screen.findByRole('dialog', {
     name: 'Tipos de card do quadro',
   });
   fireEvent.click(
     within(dialog).getByRole('button', { name: 'Campos do tipo Pedido (1)' }),
   );
-  await settle();
+  await within(dialog).findByRole('group', { name: 'Campos de Pedido' });
   return dialog;
 }
 
@@ -51,7 +50,7 @@ interface NewFieldParams {
   readonly format: string;
 }
 
-async function addField({ dialog, title, format }: NewFieldParams) {
+function addField({ dialog, title, format }: NewFieldParams): void {
   const form = within(within(dialog).getByRole('form', { name: 'Novo campo' }));
   fireEvent.change(form.getByLabelText('Rótulo'), {
     target: { value: title },
@@ -60,28 +59,33 @@ async function addField({ dialog, title, format }: NewFieldParams) {
     target: { value: format },
   });
   fireEvent.click(form.getByRole('button', { name: 'Adicionar campo' }));
-  await settle();
 }
 
 describe('campos do tipo de card com a API ligada', () => {
   it('define os campos do tipo pela janela de tipos, e o card passa a mostrá-los', async () => {
     const service = serviceWith(TYPED);
-    renderServiceWorkspace(service);
-    await settle();
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
 
     const dialog = await openTypeFields();
-    await addField({ dialog, title: 'Prazo de entrega', format: 'date' });
+    addField({ dialog, title: 'Prazo de entrega', format: 'date' });
 
-    expect(
-      service.calls.filter((call) => call.method === 'defineCardTypeFields'),
-    ).toHaveLength(1);
-    expect(
-      within(dialog).getByRole('group', { name: 'Campos de Pedido' })
-        .textContent,
-    ).toContain('Prazo de entrega (Data)');
+    await waitFor(() => {
+      expect(
+        service.calls.filter((call) => call.method === 'defineCardTypeFields'),
+      ).toHaveLength(1);
+      expect(
+        within(dialog).getByRole('group', { name: 'Campos de Pedido' })
+          .textContent,
+      ).toContain('Prazo de entrega (Data)');
+    });
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar' }));
-    await settle();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Tipos de card do quadro' }),
+      ).toBeNull(),
+    );
     const details = await openServiceCard('Notebooks');
 
     expect(within(details).getByLabelText('Nota fiscal')).toBeTruthy();
@@ -90,13 +94,13 @@ describe('campos do tipo de card com a API ligada', () => {
 
   it('marca a parte que o serviço recusou, com o motivo dele', async () => {
     const service = serviceWith(TYPED);
-    renderServiceWorkspace(service);
-    await settle();
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
 
     const dialog = await openTypeFields();
-    await addField({ dialog, title: 'R'.repeat(81), format: 'text' });
+    addField({ dialog, title: 'R'.repeat(81), format: 'text' });
 
-    expect(within(dialog).getByRole('alert').textContent).toContain(
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(
       'O quadro recusou os dados enviados. Confira e tente de novo.',
     );
     expect(
@@ -112,13 +116,16 @@ describe('campos do tipo de card com a API ligada', () => {
 
   it('mostra a recusa do serviço pelo texto do code, sem mudar os campos', async () => {
     const service = serviceWith(TYPED);
-    service.failNext('defineCardTypeFields', {
-      kind: 'invalid',
-      status: 403,
-      code: 'forbidden',
+    service.failNext({
+      method: 'defineCardTypeFields',
+      failure: {
+        kind: 'invalid',
+        status: 403,
+        code: 'forbidden',
+      },
     });
-    renderServiceWorkspace(service);
-    await settle();
+    renderServiceWorkspace({ service });
+    await boardOnScreen();
 
     const dialog = await openTypeFields();
     fireEvent.click(
@@ -126,9 +133,8 @@ describe('campos do tipo de card com a API ligada', () => {
         name: 'Remover o campo Nota fiscal',
       }),
     );
-    await settle();
 
-    expect(within(dialog).getByRole('alert').textContent).toBe(
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
       'Você não tem permissão para fazer isso neste espaço.',
     );
     expect(

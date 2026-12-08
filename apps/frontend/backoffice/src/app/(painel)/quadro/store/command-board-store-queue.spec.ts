@@ -1,10 +1,5 @@
-import type { Board } from '../model/board';
-import {
-  type BoardSeed,
-  createFakeBoardService,
-  type FakeBoardService,
-} from './board-service-test-kit';
-import { createCommandBoardStore } from './command-board-store';
+import type { BoardSeed, FakeBoardService } from './board-service-test-kit';
+import { setupStore, titlesIn } from './command-store-test-kit';
 
 const SEED: BoardSeed = {
   id: 'b-1',
@@ -24,27 +19,6 @@ const SEED: BoardSeed = {
   ],
 };
 
-function setup() {
-  const service = createFakeBoardService();
-  service.seed(SEED);
-  let keys = 0;
-  const store = createCommandBoardStore({
-    api: service,
-    workspaceId: 'w-1',
-    boardId: SEED.id,
-    newKey: () => {
-      keys += 1;
-      return `key-${keys}`;
-    },
-  });
-  return { service, store };
-}
-
-function titlesIn(board: Board | null, laneId: string): string[] {
-  const lane = board?.lanes.find((candidate) => candidate.id === laneId);
-  return lane?.cards.map((card) => card.title) ?? [];
-}
-
 describe('createCommandBoardStore: edições seguidas', () => {
   function editKeys(service: FakeBoardService) {
     return service.calls
@@ -53,7 +27,7 @@ describe('createCommandBoardStore: edições seguidas', () => {
   }
 
   it('junta as edições do mesmo card que esperam a vez num comando só', async () => {
-    const { service, store } = setup();
+    const { service, store } = setupStore(SEED);
     await store.load();
 
     const move = store.send({
@@ -74,16 +48,15 @@ describe('createCommandBoardStore: edições seguidas', () => {
     ]);
     expect(editKeys(service)).toEqual(['key-2']);
     await store.refresh();
-    expect(titlesIn(store.snapshot().board, 'todo')).toEqual([
-      'Papelaria',
-      'Caneta',
-    ]);
+    expect(titlesIn({ board: store.snapshot().board, laneId: 'todo' })).toEqual(
+      ['Papelaria', 'Caneta'],
+    );
   });
 
   it('não junta à edição já enviada, que a nova tentativa repete igual', async () => {
-    const { service, store } = setup();
+    const { service, store } = setupStore(SEED);
     await store.load();
-    service.failNext('editCard', { kind: 'network' });
+    service.failNext({ method: 'editCard', failure: { kind: 'network' } });
 
     const first = store.send({ kind: 'edit-card', cardId: 'k-a', title: 'A' });
     await store.flush();
@@ -97,6 +70,8 @@ describe('createCommandBoardStore: edições seguidas', () => {
 
     expect(editKeys(service)).toEqual(['key-1', 'key-1', 'key-2']);
     await store.refresh();
-    expect(titlesIn(store.snapshot().board, 'todo')[0]).toBe('AB');
+    expect(titlesIn({ board: store.snapshot().board, laneId: 'todo' })[0]).toBe(
+      'AB',
+    );
   });
 });

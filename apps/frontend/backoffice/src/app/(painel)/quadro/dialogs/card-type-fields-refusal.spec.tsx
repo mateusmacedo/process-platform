@@ -1,12 +1,14 @@
-import { act, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 
 import {
   type Answer,
   change,
   click,
   form,
+  lastReply,
   renderEditor,
   STATE,
+  save,
   VALUE,
 } from './card-type-fields-test-kit';
 
@@ -18,7 +20,7 @@ describe('CardTypeFieldsEditor ao gravar', () => {
     });
     renderEditor({ initial: [VALUE, STATE], hold });
 
-    await click('Remover o campo Estado');
+    click('Remover o campo Estado');
 
     expect(screen.getByRole('status').textContent).toContain(
       'Salvando os campos…',
@@ -38,10 +40,8 @@ describe('CardTypeFieldsEditor ao gravar', () => {
       ).disabled,
     ).toBe(true);
 
-    await act(async () => {
-      release();
-      await hold;
-    });
+    release();
+    await lastReply();
 
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByText('Estado')).toBeNull();
@@ -56,7 +56,7 @@ describe('CardTypeFieldsEditor ao gravar', () => {
       hold: new Promise<void>(() => undefined),
     });
 
-    await click('Remover o campo Estado');
+    click('Remover o campo Estado');
 
     const notice = screen.getByRole('status');
     expect(notice.textContent).toContain('Salvando os campos…');
@@ -80,10 +80,10 @@ describe('CardTypeFieldsEditor ao gravar', () => {
     });
     renderEditor({ initial: [VALUE], answer });
 
-    await change({ label: 'Rótulo', value: 'Prioridade' });
-    await change({ label: 'Formato', value: 'options' });
-    await change({ label: 'Opções, uma por linha', value: 'Alta' });
-    await click('Adicionar campo');
+    change({ label: 'Rótulo', value: 'Prioridade' });
+    change({ label: 'Formato', value: 'options' });
+    change({ label: 'Opções, uma por linha', value: 'Alta' });
+    await save('Adicionar campo');
 
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain(
@@ -118,14 +118,14 @@ describe('CardTypeFieldsEditor ao gravar', () => {
     });
     renderEditor({ initial: [VALUE, STATE], answer });
 
-    await click('Descer o campo Valor');
+    await save('Descer o campo Valor');
 
     expect(screen.getByRole('alert').textContent).toBe(
       'Você não tem permissão para fazer isso neste espaço.',
     );
     expect(screen.getByText('Valor')).toBeTruthy();
 
-    await click('Editar o campo Estado');
+    click('Editar o campo Estado');
 
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -137,7 +137,7 @@ describe('CardTypeFieldsEditor ao gravar', () => {
     });
     renderEditor({ initial: [VALUE, STATE], answer });
 
-    await click('Remover o campo Valor');
+    await save('Remover o campo Valor');
 
     expect(
       within(screen.getByRole('alert')).getByRole('listitem').textContent,

@@ -50,11 +50,13 @@ export async function call<T>(params: CallParams<T>): Promise<ApiResult<T>> {
   return succeeded(value);
 }
 
+export type RevisionCallParams = Omit<CallParams<unknown>, 'read'>;
+
 /** Faz a chamada sem corpo de resposta e devolve a revisão nova do `ETag`; `null` sem ele. */
-export async function callRevision(
-  client: HttpClient,
-  request: HttpRequest,
-): Promise<ApiResult<number | null>> {
+export async function callRevision({
+  client,
+  request,
+}: RevisionCallParams): Promise<ApiResult<number | null>> {
   const result = await client.request(request);
   return result.ok ? succeeded(result.value.revision) : result;
 }
@@ -79,7 +81,12 @@ export function cardPath(on: OnCard): string {
   return `${workspacePath(on)}/cards/${segment(on.cardId)}`;
 }
 
-export function withQuery(path: string, query: URLSearchParams): string {
+export interface WithQueryParams {
+  readonly path: string;
+  readonly query: URLSearchParams;
+}
+
+export function withQuery({ path, query }: WithQueryParams): string {
   const text = query.toString();
   return text === '' ? path : `${path}?${text}`;
 }

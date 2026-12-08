@@ -1,20 +1,23 @@
 import type { ProblemField } from '@/shared/api/problem';
-import type { RunAction } from '@/shared/process/engine';
 
 import type {
-  BoardCardType,
-  BoardLabel,
-  BoardLane,
-  BoardProcess,
-  BoardRules,
-  BoardStartBinding,
-  CardAttachment,
-  CardFieldDefinition,
-  CardFieldValue,
-  CardRelation,
-} from './model/board';
+  CardTypeFieldsRefusal,
+  CreateCardTypeInput,
+  CreateLabelInput,
+  DefineCardTypeFieldsChange,
+  UpdateCardTypeChange,
+  UpdateLabelChange,
+} from './catalog-changes';
+import type { BoardLane, BoardRules, BoardStartBinding } from './model/board';
+import type { CardAttachment, CardRelation } from './model/card-extras';
+import type { CardFieldValue } from './model/card-field-types';
 import type { CardPatch } from './model/cards';
 import type { RelationTarget } from './model/relations';
+import type {
+  AdvanceProcessChange,
+  DelegateStepChange,
+  StartProcessChange,
+} from './process-changes';
 
 export interface SetLanesChange {
   readonly lanes: readonly BoardLane[];
@@ -118,18 +121,6 @@ export interface ToggleLabelChange {
   readonly labelId: string;
 }
 
-export interface CreateLabelInput {
-  readonly name: string;
-  readonly color: BoardLabel['color'];
-  /** Card que já recebe a etiqueta criada. */
-  readonly cardId?: string;
-}
-
-export interface UpdateLabelChange {
-  readonly labelId: string;
-  readonly patch: Partial<Pick<BoardLabel, 'name' | 'color'>>;
-}
-
 export interface SetCardTypeChange {
   readonly cardId: string;
   /** Tipo do catálogo; `undefined` volta o card ao tipo padrão. */
@@ -142,28 +133,6 @@ export interface SetCardFieldsChange {
   readonly fields: Readonly<Record<string, CardFieldValue | null>>;
 }
 
-export interface CreateCardTypeInput {
-  readonly name: string;
-  readonly color: BoardCardType['color'];
-}
-
-export interface UpdateCardTypeChange {
-  readonly typeId: string;
-  readonly patch: Partial<Pick<BoardCardType, 'name' | 'color'>>;
-}
-
-/** Todos os campos do tipo, na ordem da tela: o campo que não vier sai do tipo. */
-export interface DefineCardTypeFieldsChange {
-  readonly typeId: string;
-  readonly fields: readonly CardFieldDefinition[];
-}
-
-/** A recusa dos campos do tipo: a frase para a tela e cada ponto recusado, pelo caminho no esquema. */
-export interface CardTypeFieldsRefusal {
-  readonly message: string;
-  readonly fields: readonly ProblemField[];
-}
-
 export interface ConfigureSettings {
   /** Prefixo do código dos cards; inválido não muda nada. */
   readonly keyPrefix?: string;
@@ -173,30 +142,6 @@ export interface ConfigureSettings {
   readonly rules?: BoardRules;
   /** O conjunto inteiro dos inícios automáticos de processo. */
   readonly startBindings?: readonly BoardStartBinding[];
-}
-
-export interface StartProcessChange {
-  readonly cardId: string;
-  /** Versão publicada que o card vai seguir, com o roteiro dela. */
-  readonly process: BoardProcess;
-  /** Quem iniciou, para a trilha da execução. */
-  readonly by?: string;
-}
-
-export interface AdvanceProcessChange {
-  readonly cardId: string;
-  readonly action: RunAction;
-  /** Quem agiu, para a trilha da execução. */
-  readonly by?: string;
-}
-
-export interface DelegateStepChange {
-  /** Card dono do processo. */
-  readonly cardId: string;
-  /** Ficha parada na etapa que o card filho vai executar. */
-  readonly tokenId: string;
-  /** Quem entregou a etapa, para a trilha da execução. */
-  readonly by?: string;
 }
 
 export interface BlockerChange {

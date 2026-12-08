@@ -1,8 +1,15 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
-import type { CardTypeFieldsRefusal } from '../board-commands';
-import type { Board, CardFieldDefinition } from '../model/board';
+import type { CardTypeFieldsRefusal } from '../catalog-changes';
+import type { Board } from '../model/board';
 import { createBoard } from '../model/board-state';
+import type { CardFieldDefinition } from '../model/card-field-types';
 import { CardTypesDialog } from './card-types-dialog';
 
 function boardWithTypes(): Board {
@@ -67,9 +74,10 @@ describe('CardTypesDialog', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Excluir o tipo Patrimônio' }),
     );
-    await act(() => Promise.resolve());
 
-    expect(commands.removeCardType).toHaveBeenCalledWith('asset');
+    await waitFor(() =>
+      expect(commands.removeCardType).toHaveBeenCalledWith('asset'),
+    );
   });
 
   it('renomeia e troca a cor do tipo', async () => {
@@ -78,12 +86,13 @@ describe('CardTypesDialog', () => {
     fireEvent.change(screen.getByLabelText('Nome do tipo Pedido'), {
       target: { value: 'Pedido de compra' },
     });
-    await act(() => Promise.resolve());
     fireEvent.change(screen.getByLabelText('Cor do tipo Pedido'), {
       target: { value: 'warning' },
     });
-    await act(() => Promise.resolve());
 
+    await waitFor(() =>
+      expect(commands.updateCardType).toHaveBeenCalledTimes(2),
+    );
     expect(commands.updateCardType.mock.calls).toEqual([
       [{ typeId: 'order', patch: { name: 'Pedido de compra' } }],
       [{ typeId: 'order', patch: { color: 'warning' } }],
@@ -95,20 +104,19 @@ describe('CardTypesDialog', () => {
     const name = screen.getByLabelText('Nome do novo tipo');
 
     fireEvent.change(name, { target: { value: 'Serviço' } });
-    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
-    await act(() => Promise.resolve());
     expect(commands.createCardType).toHaveBeenCalledWith({
       name: 'Serviço',
       color: 'primary',
     });
+    await waitFor(() => expect((name as HTMLInputElement).value).toBe(''));
 
     commands.createCardType.mockReturnValueOnce(Promise.resolve(undefined));
     fireEvent.change(name, { target: { value: 'Pedido' } });
-    await act(() => Promise.resolve());
     fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
-    await act(() => Promise.resolve());
-    expect(screen.getByText('Já existe um tipo com esse nome.')).toBeTruthy();
+    expect(
+      await screen.findByText('Já existe um tipo com esse nome.'),
+    ).toBeTruthy();
   });
 
   it('no quadro guardado no navegador, não oferece os campos do tipo', () => {
@@ -137,9 +145,10 @@ describe('CardTypesDialog', () => {
     });
 
     fireEvent.click(orderFields);
-    await act(() => Promise.resolve());
 
-    expect(orderFields.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() =>
+      expect(orderFields.getAttribute('aria-expanded')).toBe('true'),
+    );
     expect(
       screen.getByRole('group', { name: 'Campos de Pedido' }).textContent,
     ).toContain('Valor');
@@ -147,11 +156,12 @@ describe('CardTypesDialog', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Campos do tipo Patrimônio (0)' }),
     );
-    await act(() => Promise.resolve());
 
-    expect(
-      screen.queryByRole('group', { name: 'Campos de Pedido' }),
-    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: 'Campos de Pedido' }),
+      ).toBeNull(),
+    );
     expect(
       screen.getByRole('group', { name: 'Campos de Patrimônio' }).textContent,
     ).toContain('Este tipo ainda não tem campos.');
@@ -159,11 +169,12 @@ describe('CardTypesDialog', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Campos do tipo Patrimônio (0)' }),
     );
-    await act(() => Promise.resolve());
 
-    expect(
-      screen.queryByRole('group', { name: 'Campos de Patrimônio' }),
-    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: 'Campos de Patrimônio' }),
+      ).toBeNull(),
+    );
   });
 
   it('volta o nome ao do tipo ao sair do campo, segue o nome mudado fora e fecha pelo cabeçalho', async () => {
@@ -185,9 +196,8 @@ describe('CardTypesDialog', () => {
 
     fireEvent.change(name, { target: { value: '' } });
     fireEvent.blur(name);
-    await act(() => Promise.resolve());
 
-    expect(name.value).toBe('Pedido');
+    await waitFor(() => expect(name.value).toBe('Pedido'));
 
     view.rerender(
       dialogOf({
@@ -198,17 +208,13 @@ describe('CardTypesDialog', () => {
         },
       }),
     );
-    await act(() => Promise.resolve());
 
-    expect(
-      (screen.getByLabelText('Nome do tipo Encomenda') as HTMLInputElement)
-        .value,
-    ).toBe('Encomenda');
+    const renamed = await screen.findByLabelText('Nome do tipo Encomenda');
+    expect((renamed as HTMLInputElement).value).toBe('Encomenda');
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await act(() => Promise.resolve());
 
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it('mostra o catálogo vazio', async () => {

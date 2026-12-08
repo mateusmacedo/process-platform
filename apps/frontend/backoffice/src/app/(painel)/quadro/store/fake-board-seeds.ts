@@ -100,7 +100,15 @@ export interface ActivitySeed {
 
 const FILE_CONTENT = 'YWJj';
 
-function attachmentFrom(seed: AttachmentSeed, addedAt: string): FakeAttachment {
+interface AttachmentFromParams {
+  readonly seed: AttachmentSeed;
+  readonly addedAt: string;
+}
+
+function attachmentFrom({
+  seed,
+  addedAt,
+}: AttachmentFromParams): FakeAttachment {
   const isLink = seed.url !== undefined;
   return {
     id: seed.id,
@@ -116,7 +124,7 @@ function attachmentFrom(seed: AttachmentSeed, addedAt: string): FakeAttachment {
 
 /** O que o card semeado guarda além do texto e da coluna, com o padrão do serviço no que o teste não pediu. */
 function cardExtrasFrom(seed: CardSeed): Partial<FakeCard> {
-  const extras: Partial<FakeCard> = {
+  return {
     description: seed.description ?? '',
     parentId: seed.parentId ?? null,
     typeId: seed.typeId ?? null,
@@ -131,37 +139,42 @@ function cardExtrasFrom(seed: CardSeed): Partial<FakeCard> {
     archived: seed.archived ?? null,
     legacyProcess: seed.legacyProcess ?? null,
     legacyStepOf: seed.legacyStepOf ?? null,
+    ...(seed.number === undefined ? {} : { number: seed.number }),
   };
-  if (seed.number !== undefined) {
-    extras.number = seed.number;
-  }
-  return extras;
 }
 
-function cardFrom(
-  world: FakeWorld,
-  seed: CardSeed,
-  columnId: string,
-): FakeCard {
+export interface SeedParams<T> {
+  readonly world: FakeWorld;
+  readonly seed: T;
+}
+
+interface CardFromParams extends SeedParams<CardSeed> {
+  readonly columnId: string;
+}
+
+function cardFrom({ world, seed, columnId }: CardFromParams): FakeCard {
   const createdAt = world.now();
   const comments: FakeComment[] = (seed.comments ?? []).map((comment) => ({
     ...comment,
     createdAt,
   }));
-  const card: FakeCard = blankCard(world, {
-    ...cardExtrasFrom(seed),
-    id: seed.id,
-    columnId,
-    title: seed.title,
-    comments,
-    attachments: (seed.attachments ?? []).map((attachment) =>
-      attachmentFrom(attachment, createdAt),
-    ),
+  const attachments = (seed.attachments ?? []).map((attachment) =>
+    attachmentFrom({ seed: attachment, addedAt: createdAt }),
+  );
+  return blankCard({
+    world,
+    draft: {
+      ...cardExtrasFrom(seed),
+      id: seed.id,
+      columnId,
+      title: seed.title,
+      comments,
+      attachments,
+    },
   });
-  return card;
 }
 
-function columnFrom(world: FakeWorld, seed: ColumnSeed): FakeColumn {
+function columnFrom({ world, seed }: SeedParams<ColumnSeed>): FakeColumn {
   return {
     id: seed.id,
     name: seed.name,
@@ -169,7 +182,9 @@ function columnFrom(world: FakeWorld, seed: ColumnSeed): FakeColumn {
     hidden: seed.hidden ?? false,
     locked: seed.locked ?? false,
     revision: 1,
-    cards: (seed.cards ?? []).map((card) => cardFrom(world, card, seed.id)),
+    cards: (seed.cards ?? []).map((card) =>
+      cardFrom({ world, seed: card, columnId: seed.id }),
+    ),
   };
 }
 
@@ -184,7 +199,7 @@ function cardTypeFrom(seed: CardTypeSeed): FakeCardType {
 }
 
 /** O quadro semeado, com o padrão do serviço no que o teste não pediu. */
-export function boardFrom(world: FakeWorld, seed: BoardSeed): FakeBoard {
+export function boardFrom({ world, seed }: SeedParams<BoardSeed>): FakeBoard {
   return {
     id: seed.id,
     name: seed.name,
@@ -195,14 +210,16 @@ export function boardFrom(world: FakeWorld, seed: BoardSeed): FakeBoard {
     cardTypes: (seed.cardTypes ?? []).map(cardTypeFrom),
     legacyBindings: seed.legacyBindings ?? null,
     revision: 1,
-    columns: (seed.columns ?? []).map((column) => columnFrom(world, column)),
+    columns: (seed.columns ?? []).map((column) =>
+      columnFrom({ world, seed: column }),
+    ),
   };
 }
 
-export function activityFrom(
-  world: FakeWorld,
-  seed: ActivitySeed,
-): ActivityEntryData {
+export function activityFrom({
+  world,
+  seed,
+}: SeedParams<ActivitySeed>): ActivityEntryData {
   const number = world.sequence();
   return {
     eventId: `e-${number}`,

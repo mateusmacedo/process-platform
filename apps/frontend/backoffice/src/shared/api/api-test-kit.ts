@@ -71,7 +71,7 @@ export interface AnsweringClient {
 }
 
 export function clientAnswering(answer: () => Response): AnsweringClient {
-  const fetchMock = vi.fn<typeof fetch>(async () => answer());
+  const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(answer()));
   const client = createHttpClient({ baseUrl: '/panel-api', fetch: fetchMock });
   return {
     client,
@@ -79,14 +79,4 @@ export function clientAnswering(answer: () => Response): AnsweringClient {
     lastSent: () =>
       sentRequest(fetchMock.mock.calls.at(-1) as Parameters<typeof fetch>),
   };
-}
-
-/** O texto de um arquivo baixado; o `Blob` do jsdom não tem `text()`. */
-export function blobText(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(blob);
-  });
 }

@@ -5,11 +5,13 @@ import type { ProcessRun } from '@/shared/process/run';
 import type {
   BoardProcess,
   BoardStartBinding,
-  CardFieldDefinition,
-  CardFieldValue,
   CardStepLink,
   LabelColor,
 } from '../model/board';
+import type {
+  CardFieldDefinition,
+  CardFieldValue,
+} from '../model/card-field-types';
 
 /** Valores dos campos do tipo do card pelo nome; `null` tira o valor do campo. */
 export type FieldChanges = Readonly<Record<string, CardFieldValue | null>>;

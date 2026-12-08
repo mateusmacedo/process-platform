@@ -1,7 +1,8 @@
 import type { ProcessRun, RunEvent } from '@/shared/process/run';
 
-import type { BoardCard, CardActivity, ProcessActivity } from './board';
+import type { BoardCard } from './board';
 import { sameRun } from './board-processes';
+import type { CardActivity, ProcessActivity } from './card-activity';
 
 /** Diz se o registro é do processo do card. */
 export function isProcessActivity(

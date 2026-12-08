@@ -3,12 +3,11 @@ import { useId, useState } from 'react';
 import type { ProblemField } from '@/shared/api/problem';
 
 import type { BoardCommands } from '../board-commands';
+import type { BoardCard, BoardCardType } from '../model/board';
 import type {
-  BoardCard,
-  BoardCardType,
   CardFieldDefinition,
   CardFieldValue,
-} from '../model/board';
+} from '../model/card-field-types';
 import { CardFieldInput } from './card-field-input';
 
 export interface CardFieldsSectionProps {

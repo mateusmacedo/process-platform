@@ -1,11 +1,11 @@
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 
 import type { Board } from './model/board';
 import type { BoardSeed } from './store/board-service-test-kit';
 import { cardOnScreen } from './store/command-store-test-kit';
-import { renderServiceBoard, settle } from './use-board-test-kit';
+import { renderServiceBoard } from './use-board-test-kit';
 
 const BOARD: BoardSeed = {
   id: 'b-1',
@@ -33,7 +33,10 @@ interface BlockersParams {
 }
 
 function blockersOf(params: BlockersParams): readonly string[] {
-  return cardOnScreen(params.board, params.cardId)?.blockedBy ?? [];
+  return (
+    cardOnScreen({ board: params.board, cardId: params.cardId })?.blockedBy ??
+    []
+  );
 }
 
 interface ChildrenParams {
@@ -75,19 +78,23 @@ describe('useBoard e as dependências entre cards', () => {
         blockerId: 'b',
       });
     });
-    await settle();
 
-    expect(
-      blockersOf({ board: hook.result.current.board, cardId: 'a' }),
-    ).toEqual([]);
+    await waitFor(() =>
+      expect(
+        blockersOf({ board: hook.result.current.board, cardId: 'a' }),
+      ).toEqual([]),
+    );
   });
 
   it('devolve a recusa do serviço sem mudar o quadro', async () => {
     const { hook, service } = await renderServiceBoard(BOARD);
-    service.failNext('chooseBlocker', {
-      kind: 'conflict',
-      status: 409,
-      code: 'conflict',
+    service.failNext({
+      method: 'chooseBlocker',
+      failure: {
+        kind: 'conflict',
+        status: 409,
+        code: 'conflict',
+      },
     });
     let refusal: string | undefined;
 
@@ -116,14 +123,15 @@ describe('useBoard e a hierarquia', () => {
         itemId: 'item-1',
       });
     });
-    await settle();
 
-    const { board } = hook.result.current;
-    expect(cardOnScreen(board, childId ?? '')).toMatchObject({
-      title: 'Assinar',
-      parentId: 'a',
+    await waitFor(() => {
+      const { board } = hook.result.current;
+      expect(cardOnScreen({ board, cardId: childId ?? '' })).toMatchObject({
+        title: 'Assinar',
+        parentId: 'a',
+      });
+      expect(cardOnScreen({ board, cardId: 'a' })?.checklist ?? []).toEqual([]);
     });
-    expect(cardOnScreen(board, 'a')?.checklist ?? []).toEqual([]);
   });
 
   it('avisa a recusa da conversão', async () => {
@@ -146,17 +154,25 @@ describe('useBoard e a hierarquia', () => {
     act(() => {
       hook.result.current.commands.setParent({ cardId: 'b', parentId: 'a' });
     });
-    await settle();
+    await waitFor(() =>
+      expect(
+        cardOnScreen({ board: hook.result.current.board, cardId: 'b' })
+          ?.parentId,
+      ).toBe('a'),
+    );
     let copyId: string | undefined;
 
     await act(async () => {
       copyId = await hook.result.current.commands.duplicateCardTree('a');
     });
-    await settle();
 
-    const { board } = hook.result.current;
-    expect(cardOnScreen(board, copyId ?? '')?.title).toBe('Contrato (cópia)');
-    expect(childTitles({ board, parentId: copyId })).toEqual(['Revisão']);
+    await waitFor(() => {
+      const { board } = hook.result.current;
+      expect(cardOnScreen({ board, cardId: copyId ?? '' })?.title).toBe(
+        'Contrato (cópia)',
+      );
+      expect(childTitles({ board, parentId: copyId })).toEqual(['Revisão']);
+    });
 
     await act(async () => {
       copyId = await hook.result.current.commands.duplicateCardTree('sumiu');

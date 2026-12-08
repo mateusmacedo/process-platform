@@ -10,7 +10,7 @@ describe('rotas do quadro e das colunas do serviço simulado', () => {
   it('lista os quadros em páginas', async () => {
     const { service } = setupFake();
     service.seed(OTHER_BOARD_SEED);
-    service.pageSize = 1;
+    service.setPageSize(1);
 
     const first = await service.board.listBoards({ workspaceId: WORKSPACE_ID });
     const second = await service.board.listBoards({
@@ -18,7 +18,7 @@ describe('rotas do quadro e das colunas do serviço simulado', () => {
       cursor: '1',
     });
 
-    expect(service.pageSize).toBe(1);
+    expect(service.pageSize()).toBe(1);
     expect(first.ok && first.value.items.map((board) => board.id)).toEqual([
       'b-1',
     ]);

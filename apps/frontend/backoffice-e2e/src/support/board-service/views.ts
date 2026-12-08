@@ -8,24 +8,9 @@ import type {
 } from './records';
 import type { BoardWorld } from './world';
 
-function liveCards(world: BoardWorld, boardId: string): CardRecord[] {
-  return world.cards.filter(
-    (card) => card.boardId === boardId && card.archived === null,
-  );
-}
-
-export function boardView(world: BoardWorld, board: BoardRecord): JsonObject {
-  return {
-    id: board.id,
-    name: board.name,
-    codePrefix: board.codePrefix,
-    rules: [...board.rules],
-    doneColumnId: board.doneColumnId,
-    labels: board.labels.map((label) => ({ ...label })),
-    cardCount: liveCards(world, board.id).length,
-    legacyBindings: board.legacyBindings,
-    revision: board.revision,
-  };
+export interface BoardViewParams {
+  readonly world: BoardWorld;
+  readonly board: BoardRecord;
 }
 
 export interface ColumnViewParams {
@@ -34,12 +19,42 @@ export interface ColumnViewParams {
   readonly column: ColumnRecord;
 }
 
+export interface CardTypeViewParams {
+  readonly world: BoardWorld;
+  readonly cardType: CardTypeRecord;
+}
+
+export interface CardViewParams {
+  readonly world: BoardWorld;
+  readonly card: CardRecord;
+}
+
+function liveCards({ world, board }: BoardViewParams): CardRecord[] {
+  return world.cards.filter(
+    (card) => card.boardId === board.id && card.archived === null,
+  );
+}
+
+export function boardView({ world, board }: BoardViewParams): JsonObject {
+  return {
+    id: board.id,
+    name: board.name,
+    codePrefix: board.codePrefix,
+    rules: [...board.rules],
+    doneColumnId: board.doneColumnId,
+    labels: board.labels.map((label) => ({ ...label })),
+    cardCount: liveCards({ world, board }).length,
+    legacyBindings: board.legacyBindings,
+    revision: board.revision,
+  };
+}
+
 export function columnView({
   world,
   board,
   column,
 }: ColumnViewParams): JsonObject {
-  const inColumn = liveCards(world, board.id).filter(
+  const inColumn = liveCards({ world, board }).filter(
     (card) => card.columnId === column.id,
   );
   return {
@@ -51,11 +66,6 @@ export function columnView({
     cardCount: inColumn.length,
     revision: column.revision,
   };
-}
-
-export interface CardTypeViewParams {
-  readonly world: BoardWorld;
-  readonly cardType: CardTypeRecord;
 }
 
 export function cardTypeView({
@@ -75,20 +85,20 @@ export function cardTypeView({
   };
 }
 
-export function boardDetailsView(
-  world: BoardWorld,
-  board: BoardRecord,
-): JsonObject {
+export function boardDetailsView({
+  world,
+  board,
+}: BoardViewParams): JsonObject {
   const columns = board.columns.map((column) =>
     columnView({ world, board, column }),
   );
   const cardTypes = board.cardTypes.map((cardType) =>
     cardTypeView({ world, cardType }),
   );
-  return { ...boardView(world, board), columns, cardTypes };
+  return { ...boardView({ world, board }), columns, cardTypes };
 }
 
-function childrenOf(world: BoardWorld, card: CardRecord): JsonObject {
+function childrenSummary({ world, card }: CardViewParams): JsonObject {
   const board = world.boardOf(card);
   const children = world.cards.filter(
     (candidate) =>
@@ -101,7 +111,7 @@ function childrenOf(world: BoardWorld, card: CardRecord): JsonObject {
   return { total: children.length, done: done.length };
 }
 
-export function cardView(world: BoardWorld, card: CardRecord): JsonObject {
+export function cardView({ world, card }: CardViewParams): JsonObject {
   const board = world.boardOf(card);
   const attachments = world.attachments.filter(
     (attachment) => attachment.cardId === card.id,
@@ -125,7 +135,7 @@ export function cardView(world: BoardWorld, card: CardRecord): JsonObject {
     parentId: card.parentId,
     blockedBy: [...card.blockedBy],
     relatedCardIds: [...card.relatedCardIds],
-    children: childrenOf(world, card),
+    children: childrenSummary({ world, card }),
     archived: card.archived === null ? null : { ...card.archived },
     legacyProcess: card.legacyProcess,
     legacyStepOf: card.legacyStepOf,
@@ -147,17 +157,15 @@ export function attachmentView(attachment: AttachmentRecord): JsonObject {
   };
 }
 
-export function relationView(
-  world: BoardWorld,
-  related: CardRecord,
-): JsonObject {
-  const board = world.boardOf(related);
+/** O card do outro lado de uma relação, com o quadro em que ele mora. */
+export function relationView({ world, card }: CardViewParams): JsonObject {
+  const board = world.boardOf(card);
   return {
-    cardId: related.id,
-    code: `${board.codePrefix}-${related.number}`,
-    title: related.title,
+    cardId: card.id,
+    code: `${board.codePrefix}-${card.number}`,
+    title: card.title,
     boardId: board.id,
     boardName: board.name,
-    archived: related.archived !== null,
+    archived: card.archived !== null,
   };
 }

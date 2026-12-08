@@ -1,4 +1,4 @@
-import type { CardActivity } from './board';
+import type { CardActivity } from './card-activity';
 import { formatFullDate } from './due';
 
 type LabelsActivity = Extract<CardActivity, { kind: 'labels' }>;

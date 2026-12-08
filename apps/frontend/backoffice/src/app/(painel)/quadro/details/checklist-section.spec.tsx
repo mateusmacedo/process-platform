@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import type { BoardCard } from '../model/board';
 import { ChecklistSection } from './checklist-section';
@@ -66,8 +72,11 @@ describe('ChecklistSection', () => {
     const { commands, onAnnounce } = setup({ childId: 'card-9' });
 
     fireEvent.click(convertButton('Publicar'));
-    await act(() => Promise.resolve());
 
+    const heading = within(section()).getByRole('heading', {
+      name: 'Checklist',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(commands.convertChecklistItem).toHaveBeenCalledWith({
       cardId: 'card',
       itemId: 'i2',
@@ -75,18 +84,15 @@ describe('ChecklistSection', () => {
     expect(onAnnounce).toHaveBeenCalledWith(
       'Item Publicar convertido em card filho.',
     );
-    expect(document.activeElement).toBe(
-      within(section()).getByRole('heading', { name: 'Checklist' }),
-    );
   });
 
   it('não anuncia nem tira o foco do botão quando o quadro recusa a conversão', async () => {
-    const { onAnnounce } = setup();
+    const { commands, onAnnounce } = setup();
     const button = convertButton('Publicar');
     button.focus();
 
     fireEvent.click(button);
-    await act(() => Promise.resolve());
+    await commands.convertChecklistItem.mock.results[0]?.value;
 
     expect(onAnnounce).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(button);
@@ -96,7 +102,7 @@ describe('ChecklistSection', () => {
     const { commands } = setup({ childId: 'card-9', silent: true });
 
     fireEvent.click(convertButton('Revisar o texto'));
-    await act(() => Promise.resolve());
+    await commands.convertChecklistItem.mock.results[0]?.value;
 
     expect(commands.convertChecklistItem).toHaveBeenCalledTimes(1);
   });
@@ -105,13 +111,11 @@ describe('ChecklistSection', () => {
     const { commands } = setup();
 
     fireEvent.click(within(section()).getByLabelText('Publicar'));
-    await act(() => Promise.resolve());
     fireEvent.click(
       within(section()).getByRole('button', {
         name: 'Remover o item Publicar',
       }),
     );
-    await act(() => Promise.resolve());
 
     expect(commands.toggleChecklistItem).toHaveBeenCalledWith({
       cardId: 'card',
@@ -137,7 +141,6 @@ describe('ChecklistSection', () => {
     box.focus();
 
     fireEvent.click(box);
-    await act(() => Promise.resolve());
     const doneCard: BoardCard = {
       ...card,
       checklist: card.checklist?.map((item) => ({ ...item, done: true })),

@@ -64,17 +64,38 @@ interface FailedRemoval extends RestoredBoardParams {
 
 const LOADING_LIST: ListState = { phase: LOADING, boards: [], activeId: '' };
 
-/**
- * Lista de quadros do workspace ativo no serviço `board`, o quadro aberto e os comandos de criar, renomear, excluir e
- * escolher quadro. A lista pode vir vazia; criar espera o id do serviço, e a recusa aparece em `failure`.
- */
-export function useServiceWorkspace(
-  params: UseServiceWorkspaceParams,
-): WorkspaceState {
+type BoardsUpdate = (
+  current: readonly WorkspaceBoard[],
+) => readonly WorkspaceBoard[];
+
+interface RestoreRemovedParams {
+  readonly failed: FailedRemoval;
+  readonly updateBoards: (update: BoardsUpdate) => void;
+  readonly setFailure: (message: string) => void;
+}
+
+// WHY: o quadro que o serviço não excluiu continua lá; fora da lista, ele só voltaria a aparecer na próxima leitura.
+function restoreRemoved(params: RestoreRemovedParams) {
+  const { failed, updateBoards, setFailure } = params;
+  const { board, index, reason } = failed;
+  updateBoards((current) =>
+    withRestoredBoard({ boards: current, board, index }),
+  );
+  setFailure(`Não foi possível excluir o quadro ${board.name}. ${reason}`);
+}
+
+interface BoardListHandle {
+  readonly list: ListState;
+  readonly updateBoards: (update: BoardsUpdate) => void;
+  readonly setActiveId: (boardId: string) => void;
+  readonly retryLoad: () => void;
+}
+
+/** A lista de quadros lida do serviço, relida quando a janela volta ao foco, e o quadro aberto nela. */
+function useBoardList(params: UseServiceWorkspaceParams): BoardListHandle {
   const { store } = params;
   const [list, setList] = useState<ListState>(LOADING_LIST);
-  const [failure, setFailure] = useState<string | null>(null);
-  const { boards, activeId, phase } = list;
+  const { activeId, phase } = list;
   const loading = phase.kind === 'loading';
 
   function receive({ result, wanted }: ListReceipt) {
@@ -119,88 +140,131 @@ export function useServiceWorkspace(
     },
   });
 
-  function updateBoards(
-    update: (current: readonly WorkspaceBoard[]) => readonly WorkspaceBoard[],
-  ) {
-    setList((current) => ({ ...current, boards: update(current.boards) }));
-  }
+  return {
+    list,
+    updateBoards: (update) =>
+      setList((current) => ({ ...current, boards: update(current.boards) })),
+    setActiveId: (boardId) =>
+      setList((current) => ({ ...current, activeId: boardId })),
+    retryLoad: () => setList(LOADING_LIST),
+  };
+}
 
-  function setActiveId(boardId: string) {
-    setList((current) => ({ ...current, activeId: boardId }));
-  }
+/** O que os comandos da lista usam: o serviço, a lista na tela e o aviso da recusa. */
+interface WorkspaceActions
+  extends Omit<BoardListHandle, 'retryLoad'>,
+    Pick<RestoreRemovedParams, 'setFailure'> {
+  readonly store: WorkspaceCommandStore;
+}
 
-  async function create(board: NewBoard): Promise<string | undefined> {
-    const name = board.name.trim();
-    if (!name) {
-      return undefined;
-    }
-    const outcome = await store.create({ name, codePrefix: board.keyPrefix });
-    if (outcome.kind === 'refused') {
-      setFailure(`Não foi possível criar o quadro ${name}. ${outcome.message}`);
-      return undefined;
-    }
-    const created = outcome.board;
-    updateBoards((current) => [...current, created]);
-    setActiveId(created.id);
-    return created.id;
-  }
+interface CreateBoardParams {
+  readonly actions: WorkspaceActions;
+  readonly board: NewBoard;
+}
 
-  function rename(change: BoardRename) {
-    const previous = boards.find((board) => board.id === change.boardId);
-    const name = change.name.trim();
-    if (!previous || !name || name === previous.name) {
+async function createBoard({
+  actions,
+  board,
+}: CreateBoardParams): Promise<string | undefined> {
+  const { store, updateBoards, setActiveId, setFailure } = actions;
+  const name = board.name.trim();
+  if (!name) {
+    return undefined;
+  }
+  const outcome = await store.create({ name, codePrefix: board.keyPrefix });
+  if (outcome.kind === 'refused') {
+    setFailure(`Não foi possível criar o quadro ${name}. ${outcome.message}`);
+    return undefined;
+  }
+  const created = outcome.board;
+  updateBoards((current) => [...current, created]);
+  setActiveId(created.id);
+  return created.id;
+}
+
+interface RenameBoardParams {
+  readonly actions: WorkspaceActions;
+  readonly change: BoardRename;
+}
+
+/** Renomeia na hora e volta o nome anterior quando o serviço recusa. */
+function renameBoard({ actions, change }: RenameBoardParams): void {
+  const { store, list, updateBoards, setFailure } = actions;
+  const previous = list.boards.find((board) => board.id === change.boardId);
+  const name = change.name.trim();
+  if (!previous || !name || name === previous.name) {
+    return;
+  }
+  updateBoards((current) =>
+    current.map((board) =>
+      board.id === change.boardId ? { ...board, name } : board,
+    ),
+  );
+  void store.rename({ boardId: change.boardId, name }).then((reason) => {
+    if (reason === null) {
       return;
     }
     updateBoards((current) =>
-      current.map((board) =>
-        board.id === change.boardId ? { ...board, name } : board,
-      ),
+      current.map((board) => (board.id === change.boardId ? previous : board)),
     );
-    void store.rename({ boardId: change.boardId, name }).then((reason) => {
-      if (reason === null) {
-        return;
-      }
-      updateBoards((current) =>
-        current.map((board) =>
-          board.id === change.boardId ? previous : board,
-        ),
-      );
-      setFailure(
-        `Não foi possível renomear o quadro ${previous.name}. ${reason}`,
-      );
-    });
-  }
+    setFailure(
+      `Não foi possível renomear o quadro ${previous.name}. ${reason}`,
+    );
+  });
+}
 
-  function remove(boardId: string) {
-    const index = boards.findIndex((board) => board.id === boardId);
-    const removed = boards[index];
-    if (!removed) {
-      return;
+interface RemoveBoardParams {
+  readonly actions: WorkspaceActions;
+  readonly boardId: string;
+}
+
+/** Tira o quadro da lista na hora, abre o vizinho e devolve o quadro ao lugar quando o serviço recusa. */
+function removeBoard({ actions, boardId }: RemoveBoardParams): void {
+  const { store, list, updateBoards, setActiveId, setFailure } = actions;
+  const { boards, activeId } = list;
+  const index = boards.findIndex((board) => board.id === boardId);
+  const removed = boards[index];
+  if (!removed) {
+    return;
+  }
+  const next = boards.filter((board) => board.id !== boardId);
+  eraseBoardPreferences(boardId);
+  updateBoards(() => next);
+  const stillOpen = neighborBoard({
+    before: boards,
+    after: next,
+    boardId: activeId,
+  });
+  setActiveId(stillOpen ?? activeOf({ boards: next, wanted: activeId }));
+  void store.remove({ boardId }).then((reason) => {
+    if (reason !== null) {
+      restoreRemoved({
+        failed: { boards, board: removed, index, reason },
+        updateBoards,
+        setFailure,
+      });
     }
-    const next = boards.filter((board) => board.id !== boardId);
-    eraseBoardPreferences(boardId);
-    updateBoards(() => next);
-    const stillOpen = neighborBoard({
-      before: boards,
-      after: next,
-      boardId: activeId,
-    });
-    setActiveId(stillOpen ?? activeOf({ boards: next, wanted: activeId }));
-    void store.remove({ boardId }).then((reason) => {
-      if (reason !== null) {
-        restoreRemoved({ boards, board: removed, index, reason });
-      }
-    });
-  }
+  });
+}
 
-  // WHY: o quadro que o serviço não excluiu continua lá; fora da lista, ele só voltaria a aparecer na próxima leitura.
-  function restoreRemoved(failed: FailedRemoval) {
-    const { board, index, reason } = failed;
-    updateBoards((current) =>
-      withRestoredBoard({ boards: current, board, index }),
-    );
-    setFailure(`Não foi possível excluir o quadro ${board.name}. ${reason}`);
-  }
+/**
+ * Lista de quadros do workspace ativo no serviço `board`, o quadro aberto e os comandos de criar, renomear, excluir e
+ * escolher quadro. A lista pode vir vazia; criar espera o id do serviço, e a recusa aparece em `failure`.
+ */
+export function useServiceWorkspace(
+  params: UseServiceWorkspaceParams,
+): WorkspaceState {
+  const { store } = params;
+  const [failure, setFailure] = useState<string | null>(null);
+  const { list, updateBoards, setActiveId, retryLoad } = useBoardList(params);
+  const { boards, activeId, phase } = list;
+  const actions: WorkspaceActions = {
+    store,
+    list,
+    updateBoards,
+    setActiveId,
+    setFailure,
+  };
 
   function select(boardId: string) {
     if (boards.some((board) => board.id === boardId)) {
@@ -213,9 +277,14 @@ export function useServiceWorkspace(
     activeId,
     loaded: phase.kind === 'ready',
     phase,
-    retryLoad: () => setList(LOADING_LIST),
+    retryLoad,
     failure,
     dismissFailure: () => setFailure(null),
-    commands: { create, rename, remove, select },
+    commands: {
+      create: (board) => createBoard({ actions, board }),
+      rename: (change) => renameBoard({ actions, change }),
+      remove: (boardId) => removeBoard({ actions, boardId }),
+      select,
+    },
   };
 }

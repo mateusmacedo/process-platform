@@ -1,5 +1,3 @@
-import type { CardData } from '@/shared/api/board-contract';
-
 import { type Board, findCard } from '../model/board';
 import type { CardDetailIntent, CardTreeIntent } from './board-intents';
 import {
@@ -8,12 +6,18 @@ import {
   type Outcome,
   parentOnScreen,
 } from './intent-acceptance';
+import type { ServiceCardParams } from './service-cards';
 import { cardTreeIds, withCard, withoutCards } from './service-cards';
 
 /** As intenções sobre o conteúdo do card e a posição dele entre os outros. */
 export type CardChangeIntent = CardDetailIntent | CardTreeIntent;
 
-function hasChildrenOnBoard(board: Board, cardId: string): boolean {
+interface CardOnBoardParams {
+  readonly board: Board;
+  readonly cardId: string;
+}
+
+function hasChildrenOnBoard({ board, cardId }: CardOnBoardParams): boolean {
   const card = findCard({ lanes: board.lanes, cardId })?.card;
   return (card?.children?.total ?? 0) > 0;
 }
@@ -90,12 +94,20 @@ function sendDetailIntent(params: IntentRequest<CardDetailIntent>): Outcome {
   }
 }
 
+interface ApplyCopyParams extends ServiceCardParams {
+  readonly originalId: string;
+}
+
 /** A cópia logo abaixo do original; a cópia com descendentes relê o quadro, porque só a do card escolhido volta. */
-function applyCopy(board: Board, copy: CardData, originalId: string): Board {
-  if (hasChildrenOnBoard(board, originalId)) {
+function applyCopy({ board, card, originalId }: ApplyCopyParams): Board {
+  if (hasChildrenOnBoard({ board, cardId: originalId })) {
     return board;
   }
-  return withCard(board, copy, { kind: 'after', cardId: originalId });
+  return withCard({
+    board,
+    card,
+    placement: { kind: 'after', cardId: originalId },
+  });
 }
 
 function sendTreeIntent(params: IntentRequest<CardTreeIntent>): Outcome {
@@ -111,9 +123,9 @@ function sendTreeIntent(params: IntentRequest<CardTreeIntent>): Outcome {
       return acceptCard({
         scope,
         sent: cards.chooseParent({ ...onCard, parentId: intent.parentId }),
-        followUp: (before, card) => ({
+        followUp: ({ before, card }) => ({
           cards: [
-            parentOnScreen(before, intent.cardId),
+            parentOnScreen({ board: before, cardId: intent.cardId }),
             card.parentId ?? undefined,
           ],
         }),
@@ -131,18 +143,21 @@ function sendTreeIntent(params: IntentRequest<CardTreeIntent>): Outcome {
       return acceptCard({
         scope,
         sent: cards.archiveCard(onCard),
-        apply: (board) =>
-          withoutCards(board, cardTreeIds(board, intent.cardId)),
-        followUp: (before) => ({
+        apply: ({ board }) =>
+          withoutCards({
+            board,
+            ids: cardTreeIds({ board, cardId: intent.cardId }),
+          }),
+        followUp: ({ before }) => ({
           layout: true,
-          cards: [parentOnScreen(before, intent.cardId)],
+          cards: [parentOnScreen({ board: before, cardId: intent.cardId })],
         }),
       });
     case 'restore-card':
       return acceptCard({
         scope,
         sent: cards.restoreCard(onCard),
-        apply: (board) => board,
+        apply: ({ board }) => board,
         followUp: () => ({ board: true }),
       });
     case 'copy-card':
@@ -150,11 +165,16 @@ function sendTreeIntent(params: IntentRequest<CardTreeIntent>): Outcome {
         scope,
         sent: cards.copyCard(onCard),
         created: true,
-        apply: (board, copy) => applyCopy(board, copy, intent.cardId),
-        followUp: (before) =>
-          hasChildrenOnBoard(before, intent.cardId)
+        apply: ({ board, card }) =>
+          applyCopy({ board, card, originalId: intent.cardId }),
+        followUp: ({ before }) =>
+          hasChildrenOnBoard({ board: before, cardId: intent.cardId })
             ? { board: true }
-            : { cards: [parentOnScreen(before, intent.cardId)] },
+            : {
+                cards: [
+                  parentOnScreen({ board: before, cardId: intent.cardId }),
+                ],
+              },
       });
     case 'relation':
       return acceptCard({

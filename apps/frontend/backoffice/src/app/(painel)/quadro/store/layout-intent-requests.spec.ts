@@ -24,11 +24,16 @@ describe('sendLayoutIntent: colunas', () => {
     const { service, store } = await loadedStore();
 
     await store.send({ kind: 'show-column', columnId: 'doing', hidden: true });
-    const hidden = laneOf(store.snapshot().board, 'doing')?.hidden;
+    const hidden = laneOf({
+      board: store.snapshot().board,
+      laneId: 'doing',
+    })?.hidden;
     await store.send({ kind: 'show-column', columnId: 'doing', hidden: false });
 
     expect(hidden).toBe(true);
-    expect(laneOf(store.snapshot().board, 'doing')?.hidden).toBe(false);
+    expect(
+      laneOf({ board: store.snapshot().board, laneId: 'doing' })?.hidden,
+    ).toBe(false);
     expect(service.calls.at(-1)?.method).toBe('showColumn');
   });
 
@@ -36,11 +41,16 @@ describe('sendLayoutIntent: colunas', () => {
     const { store } = await loadedStore();
 
     await store.send({ kind: 'lock-column', columnId: 'doing', locked: true });
-    const locked = laneOf(store.snapshot().board, 'doing')?.locked;
+    const locked = laneOf({
+      board: store.snapshot().board,
+      laneId: 'doing',
+    })?.locked;
     await store.send({ kind: 'lock-column', columnId: 'doing', locked: false });
 
     expect(locked).toBe(true);
-    expect(laneOf(store.snapshot().board, 'doing')?.locked).toBe(false);
+    expect(
+      laneOf({ board: store.snapshot().board, laneId: 'doing' })?.locked,
+    ).toBe(false);
   });
 
   it('põe o limite rígido na coluna e o tira', async () => {
@@ -52,7 +62,7 @@ describe('sendLayoutIntent: colunas', () => {
       limit: 5,
       strict: true,
     });
-    const limited = laneOf(store.snapshot().board, 'todo');
+    const limited = laneOf({ board: store.snapshot().board, laneId: 'todo' });
     await store.send({
       kind: 'wip-limit',
       columnId: 'todo',
@@ -61,7 +71,9 @@ describe('sendLayoutIntent: colunas', () => {
     });
 
     expect(limited).toMatchObject({ wipLimit: 5, wipStrict: true });
-    expect(laneOf(store.snapshot().board, 'todo')).toMatchObject({
+    expect(
+      laneOf({ board: store.snapshot().board, laneId: 'todo' }),
+    ).toMatchObject({
       wipLimit: undefined,
       wipStrict: undefined,
     });
@@ -81,7 +93,9 @@ describe('sendLayoutIntent: colunas', () => {
       kind: 'refused',
       message: BOARD_ERROR_MESSAGES.column_wip_below_occupancy,
     });
-    expect(laneOf(store.snapshot().board, 'todo')?.wipLimit).toBeUndefined();
+    expect(
+      laneOf({ board: store.snapshot().board, laneId: 'todo' })?.wipLimit,
+    ).toBeUndefined();
   });
 
   it('move a coluna para a posição pedida', async () => {
@@ -112,7 +126,10 @@ describe('sendLayoutIntent: colunas', () => {
       columnId: 'todo',
       name: 'Fila',
     });
-    const reread = laneOf(store.snapshot().board, 'todo')?.title;
+    const reread = laneOf({
+      board: store.snapshot().board,
+      laneId: 'todo',
+    })?.title;
     const retried = await store.send({
       kind: 'rename-column',
       columnId: 'todo',
@@ -125,7 +142,9 @@ describe('sendLayoutIntent: colunas', () => {
     });
     expect(reread).toBe('Por fora');
     expect(retried.kind).toBe('done');
-    expect(laneOf(store.snapshot().board, 'todo')?.title).toBe('Fila');
+    expect(
+      laneOf({ board: store.snapshot().board, laneId: 'todo' })?.title,
+    ).toBe('Fila');
   });
 
   it('recusa renomear a coluna que não existe', async () => {
@@ -142,7 +161,7 @@ describe('sendLayoutIntent: colunas', () => {
       kind: 'refused',
       message: BOARD_ERROR_MESSAGES.not_found,
     });
-    expect(methodsSince(service, before)).toEqual(['renameColumn']);
+    expect(methodsSince({ service, after: before })).toEqual(['renameColumn']);
   });
 });
 

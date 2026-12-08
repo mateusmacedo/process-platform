@@ -3,12 +3,8 @@ import {
   isRecord,
   keepValid,
 } from '@/shared/process/stored-values';
-import {
-  type BoardCard,
-  type BoardLane,
-  type CardRelation,
-  updateCardIn,
-} from './board';
+import { type BoardCard, type BoardLane, updateCardIn } from './board';
+import type { CardRelation } from './card-extras';
 
 /** A relação aponta o card `cardId` do quadro `boardId`. */
 export interface RelationTarget {

@@ -1,9 +1,5 @@
-import {
-  type BoardCard,
-  type BoardLane,
-  type CardComment,
-  updateCardIn,
-} from './board';
+import { type BoardCard, type BoardLane, updateCardIn } from './board';
+import type { CardComment } from './card-extras';
 import { nextId } from './ids';
 
 /** Tamanho máximo do texto de um comentário. */

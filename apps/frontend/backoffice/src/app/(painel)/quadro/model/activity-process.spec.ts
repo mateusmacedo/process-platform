@@ -14,7 +14,8 @@ import type { ProcessRun } from '@/shared/process/run';
 import { appendActivity } from './activity';
 import { isProcessActivity, processChanges } from './activity-process';
 import { activityText } from './activity-text';
-import type { BoardCard, CardActivity } from './board';
+import type { BoardCard } from './board';
+import type { CardActivity } from './card-activity';
 import { CHANGED_AT } from './process-test-data';
 
 const card: BoardCard = { id: 'a', title: 'A' };

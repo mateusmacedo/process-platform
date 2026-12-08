@@ -1,113 +1,113 @@
 /** Valor JSON livre, como os campos de transição e os valores dos campos do tipo. */
-export type JsonObject = Record<string, unknown>;
+export type JsonObject = Readonly<Record<string, unknown>>;
 
 export interface WipRecord {
-  limit: number;
-  strict: boolean;
+  readonly limit: number;
+  readonly strict: boolean;
 }
 
 export interface ColumnRecord {
-  id: string;
-  name: string;
-  wip: WipRecord | null;
-  hidden: boolean;
-  locked: boolean;
-  revision: number;
+  readonly id: string;
+  readonly name: string;
+  readonly wip: WipRecord | null;
+  readonly hidden: boolean;
+  readonly locked: boolean;
+  readonly revision: number;
 }
 
 export interface CardTypeRecord {
-  id: string;
-  name: string;
-  color: string;
-  fields: JsonObject;
-  revision: number;
+  readonly id: string;
+  readonly name: string;
+  readonly color: string;
+  readonly fields: JsonObject;
+  readonly revision: number;
 }
 
 export interface LabelRecord {
-  id: string;
-  name: string;
-  color: string;
+  readonly id: string;
+  readonly name: string;
+  readonly color: string;
 }
 
 export interface BoardRecord {
-  id: string;
-  workspaceId: string;
-  name: string;
-  codePrefix: string;
-  rules: string[];
-  doneColumnId: string | null;
-  labels: LabelRecord[];
-  legacyBindings: JsonObject | null;
-  revision: number;
-  columns: ColumnRecord[];
-  cardTypes: CardTypeRecord[];
-  nextNumber: number;
+  readonly id: string;
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly codePrefix: string;
+  readonly rules: readonly string[];
+  readonly doneColumnId: string | null;
+  readonly labels: readonly LabelRecord[];
+  readonly legacyBindings: JsonObject | null;
+  readonly revision: number;
+  readonly columns: readonly ColumnRecord[];
+  readonly cardTypes: readonly CardTypeRecord[];
+  readonly nextNumber: number;
 }
 
 export interface ChecklistItemRecord {
-  id: string;
-  text: string;
-  done: boolean;
+  readonly id: string;
+  readonly text: string;
+  readonly done: boolean;
 }
 
 export interface ArchivedRecord {
-  at: string;
-  rootId: string;
+  readonly at: string;
+  readonly rootId: string;
 }
 
 export interface CardRecord {
-  id: string;
-  boardId: string;
-  columnId: string;
-  number: number;
-  title: string;
-  description: string;
-  typeId: string | null;
-  fields: JsonObject;
-  labelIds: string[];
-  dueDate: string | null;
-  dueDone: boolean;
-  checklist: ChecklistItemRecord[];
-  assigneeId: string | null;
-  parentId: string | null;
-  blockedBy: string[];
-  relatedCardIds: string[];
-  archived: ArchivedRecord | null;
-  legacyProcess: JsonObject | null;
-  legacyStepOf: JsonObject | null;
-  revision: number;
+  readonly id: string;
+  readonly boardId: string;
+  readonly columnId: string;
+  readonly number: number;
+  readonly title: string;
+  readonly description: string;
+  readonly typeId: string | null;
+  readonly fields: JsonObject;
+  readonly labelIds: readonly string[];
+  readonly dueDate: string | null;
+  readonly dueDone: boolean;
+  readonly checklist: readonly ChecklistItemRecord[];
+  readonly assigneeId: string | null;
+  readonly parentId: string | null;
+  readonly blockedBy: readonly string[];
+  readonly relatedCardIds: readonly string[];
+  readonly archived: ArchivedRecord | null;
+  readonly legacyProcess: JsonObject | null;
+  readonly legacyStepOf: JsonObject | null;
+  readonly revision: number;
   /** A ordem do card na coluna; menor vem antes. */
-  position: number;
+  readonly position: number;
 }
 
 export interface CommentRecord {
-  id: string;
-  cardId: string;
-  authorId: string;
-  text: string;
-  createdAt: string;
+  readonly id: string;
+  readonly cardId: string;
+  readonly authorId: string;
+  readonly text: string;
+  readonly createdAt: string;
 }
 
 export interface AttachmentRecord {
-  id: string;
-  cardId: string;
-  name: string;
-  kind: 'file' | 'link';
-  mediaType: string | null;
-  size: number | null;
-  url: string | null;
-  addedBy: string;
-  addedAt: string;
+  readonly id: string;
+  readonly cardId: string;
+  readonly name: string;
+  readonly kind: 'file' | 'link';
+  readonly mediaType: string | null;
+  readonly size: number | null;
+  readonly url: string | null;
+  readonly addedBy: string;
+  readonly addedAt: string;
   /** O conteúdo do arquivo, para o download; `null` no link. */
-  content: Buffer | null;
+  readonly content: Buffer | null;
 }
 
 export interface ActivityRecord {
-  eventId: string;
-  type: string;
-  occurredAt: string;
-  actor: string;
-  correlationId: string;
-  causationId: string | null;
-  body: JsonObject;
+  readonly eventId: string;
+  readonly type: string;
+  readonly occurredAt: string;
+  readonly actor: string;
+  readonly correlationId: string;
+  readonly causationId: string | null;
+  readonly body: JsonObject;
 }

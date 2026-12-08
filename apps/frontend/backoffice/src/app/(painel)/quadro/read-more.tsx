@@ -28,9 +28,9 @@ export function ReadMore({
   const { phase } = pages;
   if (phase.kind === 'loading') {
     return (
-      <p className="small text-body-secondary mb-2" role="status">
+      <output className="d-block small text-body-secondary mb-2">
         {loadingLabel}
-      </p>
+      </output>
     );
   }
   return (

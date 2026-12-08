@@ -67,6 +67,20 @@ function sourceOf<L>(params: SourceParams<L>): BoardsSource<L> {
   });
 }
 
+interface FocusReloadParams<L extends { readonly kind: 'loaded' }> {
+  readonly api: PanelApi | null;
+  readonly reading: BoardsState<L>;
+}
+
+// NOTE: sem a API, não há quadro para reler. Com uma leitura a caminho, a volta do foco não pede outra: a
+// silenciosa que falhasse deixaria a tela no carregamento para sempre.
+function reloadsOnFocus<L extends { readonly kind: 'loaded' }>(
+  params: FocusReloadParams<L>,
+): boolean {
+  const { api, reading } = params;
+  return api !== null && reading.kind !== 'pending';
+}
+
 /**
  * O que `collect` junta de todos os quadros. Os quadros vêm do serviço `board`, pela API do painel, no workspace
  * ativo, e são relidos quando a pessoa volta para a aba ou troca de workspace; sem a API, a leitura falha com
@@ -115,9 +129,7 @@ export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
     reload: () => {
       void load({ silent: true });
     },
-    // NOTE: sem a API, não há quadro para reler. Com uma leitura a caminho, a volta do foco não pede outra: a
-    // silenciosa que falhasse deixaria a tela no carregamento para sempre.
-    enabled: api !== null && reading.kind !== 'pending',
+    enabled: reloadsOnFocus({ api, reading }),
   });
 
   return {

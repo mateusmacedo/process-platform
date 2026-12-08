@@ -1,7 +1,10 @@
 import type { ProblemField } from '@/shared/api/problem';
 import { suggestDataKey, uniqueDataKey } from '@/shared/process/data-keys';
 
-import type { CardFieldDefinition, CardFieldValue } from '../model/board';
+import type {
+  CardFieldDefinition,
+  CardFieldValue,
+} from '../model/card-field-types';
 
 /** O formato do campo como a pessoa escolhe; a data e a lista de opções são textos no esquema. */
 export type FieldFormat = 'text' | 'number' | 'date' | 'boolean' | 'options';

@@ -156,6 +156,36 @@ function useFocusAfterRemoval(params: FocusAfterRemovalParams): () => void {
   };
 }
 
+/** O envio da ação e o aviso para quem usa leitor de tela quando ela é aceita. */
+interface AttemptParams {
+  readonly send: () => Promise<string | undefined>;
+  readonly announcement: string;
+}
+
+interface AttemptActionParams extends AttemptParams {
+  readonly acted: RefObject<boolean>;
+  readonly endNotice: ProcessEndNotice;
+  readonly accepted: (announcement: string) => void;
+}
+
+// WHY: o quadro do navegador muda a tela antes de a resposta chegar; marcar a ação antes deixa o foco ir para o
+// título no mesmo desenho em que o botão acionado sai da tela.
+async function attemptAction(
+  params: AttemptActionParams,
+): Promise<string | undefined> {
+  const { send, announcement, acted, endNotice, accepted } = params;
+  acted.current = true;
+  endNotice.hold();
+  const refusal = await send();
+  if (refusal === undefined) {
+    accepted(announcement);
+  } else {
+    acted.current = false;
+  }
+  endNotice.release(refusal === undefined);
+  return refusal;
+}
+
 /**
  * Liga a seção do processo aos comandos do quadro: cada ação leva quem agiu, é anunciada ao leitor de tela e, quando o
  * botão acionado sai da tela (a etapa foi resolvida, o processo começou ou saiu do card), o foco vai para o título da
@@ -192,22 +222,11 @@ export function useCardProcess(params: UseCardProcessParams): CardProcess {
     announce?.(announcement);
   }
 
-  // WHY: o quadro do navegador muda a tela antes de a resposta chegar; marcar a ação antes deixa o foco ir para o
-  // título no mesmo desenho em que o botão acionado sai da tela.
-  async function attempt(
-    send: () => Promise<string | undefined>,
-    announcement: string,
-  ): Promise<string | undefined> {
-    acted.current = true;
-    endNotice.hold();
-    const refusal = await send();
-    if (refusal === undefined) {
-      accepted(announcement);
-    } else {
-      acted.current = false;
-    }
-    endNotice.release(refusal === undefined);
-    return refusal;
+  function attempt({
+    send,
+    announcement,
+  }: AttemptParams): Promise<string | undefined> {
+    return attemptAction({ send, announcement, acted, endNotice, accepted });
   }
 
   return {
@@ -216,15 +235,15 @@ export function useCardProcess(params: UseCardProcessParams): CardProcess {
     focusHeading,
     actions: {
       start: (process) =>
-        attempt(
-          () => commands.startProcess({ cardId, process, by }),
-          `Processo ${process.name} iniciado no card ${card.title}.`,
-        ),
+        attempt({
+          send: () => commands.startProcess({ cardId, process, by }),
+          announcement: `Processo ${process.name} iniciado no card ${card.title}.`,
+        }),
       advance: ({ action, announcement }) =>
-        attempt(
-          () => commands.advanceProcess({ cardId, action, by }),
+        attempt({
+          send: () => commands.advanceProcess({ cardId, action, by }),
           announcement,
-        ),
+        }),
       remove(processName) {
         markRemoving();
         commands.removeProcess(cardId);
