@@ -13,24 +13,17 @@ milestone e assignee. Sai com 1 e lista o que falta. PR aberto por bot (o
 Renovate, por exemplo) fica de fora: ele não nasce de uma issue.`;
 
 export function readPullRequest(github, number) {
-  const pr = JSON.parse(
-    github.gh([
-      'pr',
-      'view',
-      String(number),
-      '-R',
-      REPO,
-      '--json',
-      'title,body,labels,milestone,assignees,author',
-    ]),
-  );
+  const pr = github.readPullRequest(number);
   return {
-    author: pr.author,
+    author: {
+      login: pr.author?.login ?? '',
+      isBot: pr.author?.__typename === 'Bot',
+    },
     title: pr.title,
     body: pr.body,
-    labels: pr.labels.map((label) => label.name),
+    labels: pr.labels.nodes.map((label) => label.name),
     milestone: pr.milestone?.title ?? null,
-    assignees: pr.assignees.map((assignee) => assignee.login),
+    assignees: pr.assignees.nodes.map((assignee) => assignee.login),
   };
 }
 
@@ -42,7 +35,7 @@ export function main(argv, deps = defaultDeps()) {
   }
   const number = Number(values.pr);
   const pr = readPullRequest(deps.github, number);
-  if (pr.author?.is_bot) {
+  if (pr.author.isBot) {
     deps.log(`PR #${number} é do bot ${pr.author.login}: fica fora da rule.`);
     return 0;
   }
