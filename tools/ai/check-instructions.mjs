@@ -98,6 +98,20 @@ const GIT_CANDIDATES = [
 const systemGit = () =>
   GIT_CANDIDATES.find((candidate) => fs.existsSync(candidate));
 
+// WHY: o git exporta `GIT_DIR`, `GIT_WORK_TREE` e as demais variáveis de
+// `git rev-parse --local-env-vars` para os hooks (githooks(5)). Herdadas, elas
+// fazem o git chamado numa pasta ler o repositório do hook, e um `git init`
+// gravar na configuração dele.
+export function envWithoutRepositoryVars(git = systemGit()) {
+  const listed = spawnSync(git, ['rev-parse', '--local-env-vars'], {
+    encoding: 'utf8',
+  });
+  const repositoryVars = new Set((listed.stdout ?? '').split('\n'));
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !repositoryVars.has(name)),
+  );
+}
+
 // WHY: o que o git ignora não é instrução do repositório. As worktrees
 // internas (`.claude/worktrees/`) são cópias do checkout, e lê-las repetiria
 // cada rule, skill e agente. Fora de um repositório git, nada é ignorado.
@@ -113,7 +127,12 @@ function gitIgnoredDirs(root, git = systemGit()) {
       '--directory',
       '-z',
     ],
-    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: envWithoutRepositoryVars(git),
+    },
   );
   if (result.status !== 0) return new Set();
   return new Set(
