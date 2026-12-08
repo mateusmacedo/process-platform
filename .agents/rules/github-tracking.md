@@ -45,6 +45,8 @@ Definição do mantenedor (07/12/2026): issues e PRs usam labels de tipo e de á
 
 No GitHub, o check `PR rules` confere título, `Closes #<n>`, labels, milestone e assignee do PR; o labeler põe as áreas pelos caminhos e, se falta, o tipo pelo prefixo da branch; o workflow `Issue rules` comenta na issue o que falta. O que cada um faz e as automações nativas do Project estão em `docs/guides/github.md`.
 
+A resposta da pesquisa de experiência (label `survey`, aberta pelo formulário `.github/ISSUE_TEMPLATE/4-pesquisa-experiencia.yml`) não é trabalho: fica fora das regras desta seção (sem milestone, fora do Project) e o `Issue rules` e as métricas de engenharia a ignoram.
+
 O mapa que vale é o `.github/labeler.yml`; a tabela o resume.
 
 | Label de área         | Caminhos                                                                                                                                                       |
@@ -84,3 +86,4 @@ Lida pela skill de sincronização com o GitHub do plugin global:
 | `github.issue_types`    | `Feature` (label `Feature`), `Bug` (label `Bug`), `Task` (as demais labels de tipo) |
 | `github.area_labels`    | `area:board`, `area:process`, `area:run`, `area:task`, `area:access`, `area:backoffice-bff`, `area:backoffice`, `area:e2e`, `area:mock`, `area:shared`, `area:infra`, `area:tooling`, `area:ci`, `area:docs` |
 | `github.milestones`     | Uma por entrega do roadmap, título `NN Nome` (ex.: `01 Quadro e cartões`), fechada quando a entrega termina |
+| `github.other_labels`   | `survey`: resposta da pesquisa de experiência; fora do Project, sem milestone, ignorada pelo `Issue rules` e pelas métricas |

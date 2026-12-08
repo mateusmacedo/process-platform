@@ -39,7 +39,7 @@ Os demais assistentes leem as rules pelo `AGENTS.md`, e os workflows abaixo pega
 | --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pr-rules.yml` (check `PR rules`) | Abertura, edição, push, label, milestone, assignee e saída de rascunho | Chama o `pr-labels.yml` e depois confere: título `tipo(scope): [GH-<n>] descrição` no commitlint do repositório, `Closes #<n>` da mesma issue, uma label de tipo, ao menos uma label de área, milestone e assignee. PR aberto por bot (Renovate) fica de fora |
 | `pr-labels.yml`                   | Chamado pelo `pr-rules.yml`                                            | Labels de área pelos caminhos (`actions/labeler` com o `.github/labeler.yml`) e, se o PR não tem label de tipo, a do prefixo da branch (`feat` vira `Feature`, `fix` vira `Bug`, `chore` vira `Chore`...)                                                     |
-| `issue-rules.yml`                 | Abertura, edição, label, issue type, milestone e responsável           | Confere label de tipo, issue type coerente, label de área, milestone e responsável, e mantém um comentário só na issue com o que falta                                                                                                                        |
+| `issue-rules.yml`                 | Abertura, edição, label, issue type, milestone e responsável           | Confere label de tipo, issue type coerente, label de área, milestone e responsável, e mantém um comentário só na issue com o que falta; issue com a label `survey` fica de fora                                                                               |
 
 O labeler fica dentro do run do `PR rules` porque label posta com o `GITHUB_TOKEN` não dispara outro workflow: num workflow separado, o check ficaria reprovado até a próxima mudança no PR.
 
@@ -62,7 +62,7 @@ O Project 6 (de usuário) usa só as automações nativas, sem workflow nem toke
 | Auto-close issue               | Fecha a issue quando o item vai para `Done`                 |
 | Auto-add sub-issues to project | Traz para o Project a sub-issue de um item que já está nele |
 
-A API do GitHub não liga automação de Project. O "Auto-add to project", que traz para o Project as issues e PRs novos do repositório, se liga na interface: no Project, menu **...** > **Workflows** > **Auto-add to project** > **Edit**, repositório `process-platform`, filtro `is:issue,pr`, **Save and turn on workflow**. Ele vale para itens criados ou alterados depois de ligado.
+A API do GitHub não liga automação de Project. O "Auto-add to project", que traz para o Project as issues e PRs novos do repositório, se liga na interface: no Project, menu **...** > **Workflows** > **Auto-add to project** > **Edit**, repositório `process-platform`, filtro `is:issue,pr -label:survey`, **Save and turn on workflow**. Ele vale para itens criados ou alterados depois de ligado. O `-label:survey` mantém a resposta da pesquisa de experiência fora do Project (veja "Pesquisa de experiência"); o filtro só se edita na interface, por quem mantém o Project.
 
 Não há token no repositório para sincronizar o Project porque o `GITHUB_TOKEN` dos workflows não acessa Project de usuário, e um token pessoal (PAT) ficaria exposto a todo workflow que rodasse com ele.
 
@@ -78,6 +78,103 @@ node tools/ai/github/status-update.mjs --status AT_RISK --start 2026-12-01 \
 O README do Project descreve o modelo de trabalho e muda junto com a rule `github-tracking`.
 
 As views são `Backlog` (tabela com `Status`, `Priority`, `Estimate`, labels, milestone, PRs ligados e progresso das sub-issues), `Quadro` (colunas por `Status`) e `Roadmap`. Agrupamento e ordenação de view só se configuram na interface.
+
+## Métricas de engenharia
+
+O repositório mede o próprio fluxo de trabalho com as três referências mais usadas, DORA, DevEx e SPACE, a partir dos dados do GitHub e da API pública do SonarCloud. Não existe deploy na AWS: a **entrega é o merge na `main`** (e a release, quando houver).
+
+### O que cada referência mede aqui
+
+| Referência | O que olha                                                                   | Métricas no relatório                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DORA       | Velocidade e estabilidade com que a mudança chega à `main`                   | Frequência de entrega, lead time de mudança, taxa de falha de mudança e tempo de restauração                                                                                       |
+| DevEx      | Quão rápido é o retorno do trabalho e quão leve ele é para quem trabalha     | Duração do CI, tempo até a primeira revisão e a pesquisa de percepção (satisfação, carga cognitiva e fluxo)                                                                        |
+| SPACE      | Cinco dimensões: satisfação, desempenho, atividade, comunicação e eficiência | S: pesquisa de percepção. P: taxa de falha, quality gate e cobertura do SonarCloud. A: PRs e issues por semana. C: tempo até a primeira revisão. E: cycle time e WIP (PRs abertos) |
+
+As equivalências com o DORA clássico, sem deploy:
+
+| Métrica DORA              | No DORA                      | Aqui                                                                                                                                           |
+| ------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frequência de implantação | Deploys em produção          | Merges na `main` e releases por semana                                                                                                         |
+| Lead time para mudanças   | Commit até a produção        | Primeiro commit do PR até o merge na `main`                                                                                                    |
+| Taxa de falha de mudança  | Deploys que causam incidente | Merges cujo CI na `main` terminou em falha, ou seguidos, em até 7 dias, de um PR de correção (label `Bug`, branch ou título `fix` ou `revert`) |
+| Tempo de restauração      | Incidente até a restauração  | Issue `Bug` aberta até fechada, e `main` vermelha até a próxima verde                                                                          |
+
+### Relatório semanal
+
+O workflow `engineering-metrics.yml` roda toda segunda-feira, às 9h UTC, e sob demanda (`workflow_dispatch`, com as entradas `weeks` e `dry_run`). Usa só o `GITHUB_TOKEN` (`contents: read`, `issues: write`, `pull-requests: read`, `checks: read` e `actions: read`) e grava o relatório no corpo da issue fixada **Métricas de engenharia**, sempre a mesma; cada execução substitui o texto. Na primeira execução o script cria a issue completa: responsável, labels `Docs` e `area:ci`, issue type `Task` e a milestone aberta de prazo mais próximo.
+
+Como ler o relatório:
+
+- **Resumo**: um número por indicador na janela (12 semanas por padrão; a última semana é parcial, e a semana vai de segunda a domingo, em UTC).
+- **DORA, DevEx e SPACE**: cada métrica traz a **fonte** (campo e consulta do GitHub) e a **fórmula**, um gráfico e os números da janela. O mesmo cálculo está em `tools/ai/github/metrics-calculate.mjs`.
+- **Dados por semana**: a tabela com os mesmos valores dos gráficos. Semana sem ocorrência aparece como `-` na tabela e como 0 no gráfico.
+- **Limites**: o que o relatório não cobre.
+
+Rode o cálculo na máquina, sem gravar nada, com o `gh` autenticado:
+
+```bash
+node tools/ai/github/engineering-metrics.mjs --dry-run
+node tools/ai/github/engineering-metrics.mjs --weeks 4 --dry-run
+```
+
+Pontos de atenção:
+
+- O `GITHUB_TOKEN` não acessa o Project de usuário: o relatório não traz `Status`, `Priority` nem `Estimate`. A issue criada pelo workflow entra no Project pelo "Auto-add", e `Priority` e `Estimate` são preenchidos uma vez, à mão.
+- A issue é fixada pela API (`pinIssue`). Se o token do workflow não tiver essa permissão, o log do run avisa e a issue se fixa pela interface (menu da issue, **Pin issue**).
+- Um workflow novo só aceita `workflow_dispatch` depois de estar na `main`. O agendamento também só vale para a branch padrão.
+- A pesquisa de percepção entra no relatório quando existem respostas na janela (veja abaixo). O relatório da issue fixada tem no máximo 60 mil caracteres; acima disso o script recusa e pede uma janela menor.
+
+#### Gráficos do relatório
+
+Os gráficos são `xychart-beta` do Mermaid (barras e linhas), em blocos `mermaid` do próprio corpo da issue. A sintaxe vem da [documentação do Mermaid](https://mermaid.js.org/syntax/xyChart.html), onde `xychart-beta` é o nome usado nos exemplos. A [documentação do GitHub sobre diagramas](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams) diz que o GitHub renderiza Mermaid em issues, mas não lista os tipos de diagrama: manda conferir a versão em uso com um bloco `mermaid` contendo só a palavra `info`. A confirmação de que o `xychart-beta` renderiza na issue só vem com a primeira publicação; se não renderizar, a tabela "Dados por semana" tem os mesmos números, e o tipo de gráfico muda em `tools/ai/github/metrics-markdown.mjs`, num lugar só.
+
+### Campos numéricos do Project
+
+O script local grava, nos itens de **issue** do Project 6 (a resposta da pesquisa, com a label `survey`, não é trabalho e fica de fora), três campos numéricos que o `GITHUB_TOKEN` do workflow não alcança. Os valores vêm do próprio GitHub (a issue e o PR que a fechou) e entram em horas, com uma casa:
+
+| Campo                     | Intervalo                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `Cycle time (h)`          | Do primeiro commit do PR que fechou a issue (ou da criação da issue, se ela veio depois) até o fechamento |
+| `Lead time (h)`           | Da criação da issue até o fechamento                                                                      |
+| `Tempo até a revisão (h)` | Da criação do PR que fechou a issue até a primeira revisão (de conta que não seja bot)                    |
+
+O campo só recebe valor quando o fim do intervalo já existe: issue aberta fica em branco, e issue sem revisão fica sem o terceiro campo. O script cria os campos que faltarem (tipo número), só grava o que mudou e roda quantas vezes for preciso sem alterar o que já está certo:
+
+```bash
+node tools/ai/github/project-metrics.mjs --dry-run
+node tools/ai/github/project-metrics.mjs
+```
+
+Ele usa o `gh` autenticado de quem mantém o Project, com o escopo `project` (`gh auth refresh -s project`); não há token no repositório. Rode depois de fechar uma entrega, antes de olhar os Insights.
+
+### Gráficos dos Insights
+
+Os gráficos do Project só se criam pela interface, e só agregam campos dos itens: contagem de itens e soma, média, mínimo ou máximo de um campo numérico. Eles não calculam duração, e por isso o script acima grava as durações em campos. Para cada gráfico, abra o Project, clique em **Insights** (ícone de gráfico no canto superior direito), em **New chart**, dê o nome, aplique o filtro, clique em **Configure** e ajuste **Layout**, **X-axis**, **Group by** (só gráficos atuais) e **Y-axis**; ao fim, **Save changes** ([Creating charts](https://docs.github.com/en/issues/planning-and-tracking-with-projects/viewing-insights-from-your-project/creating-charts) e [Configuring charts](https://docs.github.com/en/issues/planning-and-tracking-with-projects/viewing-insights-from-your-project/configuring-charts)).
+
+| Gráfico                            | Layout              | X-axis      | Y-axis                               | Filtro               |
+| ---------------------------------- | ------------------- | ----------- | ------------------------------------ | -------------------- |
+| Cycle time médio por milestone     | Column              | `Milestone` | Average de `Cycle time (h)`          | `is:issue is:closed` |
+| Lead time médio por tipo           | Column              | `Labels`    | Average de `Lead time (h)`           | `is:issue is:closed` |
+| Soma de Estimate por milestone     | Column (ou Stacked) | `Milestone` | Sum de `Estimate`                    | `is:issue`           |
+| Itens por Status ao longo do tempo | Stacked area        | `Time`      | Contagem de itens, Group by `Status` | `is:issue`           |
+
+Notas sobre os gráficos:
+
+- Tipo: a issue tem uma label de tipo (`Feature`, `Bug`, `Chore`...). Se o seletor de X-axis do seu Project não oferecer `Labels`, adicione ao Project o campo `Type` (issue type) e use-o.
+- Status ao longo do tempo: um gráfico histórico usa `Time` no X-axis. A documentação diz que o **Group by** é para gráficos atuais; relatos da comunidade ([discussão 153922](https://github.com/orgs/community/discussions/153922)) dizem que `Group by` com `Status` aparece nos layouts empilhados (Stacked area ou Stacked bar) e não no `Burn up`. Teste os dois: com `Group by` em `Status`, o gráfico mostra Todo, In Progress e Done ao longo do tempo; sem ele, o `Burn up` mostra itens abertos e concluídos. Para a foto de hoje, um gráfico atual com X-axis `Status` conta os itens por coluna.
+- Cycle time e lead time só têm valor nas issues concluídas, e a média ignora itens sem valor.
+
+### Pesquisa de experiência
+
+O formulário **Pesquisa de experiência** (`.github/ISSUE_TEMPLATE/4-pesquisa-experiencia.yml`) abre uma issue `Task` com a label `survey` e três notas de 1 a 5: satisfação, carga cognitiva (aqui, menos é melhor) e fluxo (foco sem interrupções), mais um comentário livre. Sugestão de ritmo: uma a cada entrega fechada.
+
+A resposta **não é trabalho**, e a label `survey` a tira de tudo o que mede ou cobra trabalho:
+
+- **Sem milestone e fora do Project**: o formulário não põe a issue no Project, e o filtro do Auto-add leva `-label:survey` (veja a seção "Project"; a edição é feita na interface, por quem mantém o Project).
+- **Fora do `Issue rules`**: o check de `tools/ai/github/check-issue.mjs` registra no log que a issue é uma resposta da pesquisa e não comenta nada nela.
+- **Fora das contas de trabalho**: atividade, lead time do pedido, cycle time, restauração e os campos numéricos do Project ignoram a issue.
+- **Dentro do relatório só como pesquisa**: o relatório busca as issues com a label `survey` da janela e mostra a média de cada pergunta e os comentários mais recentes (resumidos em uma linha e sem marcação).
 
 ## Repositório
 
