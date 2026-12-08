@@ -33,7 +33,7 @@ Definição do mantenedor (07/12/2026): issues e PRs usam labels de tipo e de á
 
 - **OBRIGATÓRIO**: issue e PR nascem pelos scripts `node tools/ai/github/issue-create.mjs` e `node tools/ai/github/pr-create.mjs` (veja `--help`; `--dry-run` confere sem criar). Eles aplicam tudo o que esta seção exige e recusam, sem criar nada, quando falta campo. Issue aberta pela interface usa os formulários de `.github/ISSUE_TEMPLATE/`, e PR aberto pela interface segue o `.github/pull_request_template.md`.
 - **PROIBIDO**: criar issue ou PR por `gh issue create`, `gh pr create`, `gh api` ou pelo MCP do GitHub. No Claude Code, o hook do projeto (`tools/ai/hooks/bash-guard.mjs`) nega esses comandos.
-- **OBRIGATÓRIO**: issue e PR levam uma label de tipo e ao menos uma label de área (`area:<área>`, tabela abaixo). Na issue, a área vem do escopo; no PR, das áreas da issue (o `pr-create` herda) e dos caminhos alterados (o labeler acrescenta).
+- **OBRIGATÓRIO**: issue e PR levam uma label de tipo e ao menos uma label de área (`area:<área>`, lista na Configuração). Na issue, a área vem do escopo; no PR, das áreas da issue (o `pr-create` herda) e dos caminhos alterados (o labeler acrescenta).
 - **OBRIGATÓRIO**: a issue leva também o issue type do GitHub, pela label de tipo: `Feature` vira `Feature`, `Bug` vira `Bug`, e as demais (`Chore`, `Refactor`, `Tests`, `CI`, `Tooling`, `Docs`, `Improvement` e `Spike`) viram `Task`.
 - **OBRIGATÓRIO**: a milestone da issue é a entrega do roadmap em que o trabalho nasceu, com título `NN Nome`. Trabalho transversal entra na milestone da entrega em andamento quando a issue é aberta. A milestone fecha quando a issue da entrega fecha.
 - **OBRIGATÓRIO**: as relações entre issues seguem o roadmap. A dependência entre entregas vira "bloqueada por" (`--blocked-by`), tirada do "Depende de" do plano da entrega e mantida em dia quando o plano muda. O trabalho que faz parte do escopo de uma entrega vira sub-issue dela (`--parent`). O trabalho transversal fica só com a milestone, sem issue mãe.
@@ -47,24 +47,7 @@ No GitHub, o check `PR rules` confere título, `Closes #<n>`, labels, milestone 
 
 A resposta da pesquisa de experiência (label `survey`, aberta pelo formulário `.github/ISSUE_TEMPLATE/4-pesquisa-experiencia.yml`) não é trabalho: fica fora das regras desta seção (sem milestone, fora do Project) e o `Issue rules` e as métricas de engenharia a ignoram.
 
-O mapa que vale é o `.github/labeler.yml`; a tabela o resume.
-
-| Label de área         | Caminhos                                                                                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `area:board`          | `apps/backend/board` e as libs do quadro em `packages/` (`packages/board-*`)                                                                                   |
-| `area:process`        | `apps/backend/process`                                                                                                                                         |
-| `area:run`            | `apps/backend/run`                                                                                                                                             |
-| `area:task`           | `apps/backend/task`                                                                                                                                            |
-| `area:access`         | `apps/backend/access`                                                                                                                                          |
-| `area:backoffice-bff` | `apps/backend/backoffice-bff`                                                                                                                                  |
-| `area:backoffice`     | `apps/frontend/backoffice`                                                                                                                                     |
-| `area:e2e`            | `apps/frontend/backoffice-e2e`                                                                                                                                 |
-| `area:mock`           | `apps/frontend/backoffice-mock`                                                                                                                                |
-| `area:shared`         | as demais libs de `packages/`, compartilhadas entre serviços                                                                                                   |
-| `area:infra`          | `infra/`                                                                                                                                                       |
-| `area:tooling`        | `tools/`, `.agents/`, `.claude/`, os `AGENTS.md`, os modelos de issue e de PR e o `CODEOWNERS` em `.github/`, e os arquivos de build e de configuração da raiz |
-| `area:ci`             | `.github/workflows/`, `.github/actions/`, `.github/labeler.yml` e `renovate.json`                                                                              |
-| `area:docs`           | `docs/`, os `README.md` e o `SECURITY.md`                                                                                                                      |
+O mapa das áreas por caminho é o `.github/labeler.yml`.
 
 ## Configuração
 
