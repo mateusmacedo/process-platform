@@ -32,7 +32,6 @@ function axisTop(series, ceiling) {
  * Gráfico `xychart-beta` do Mermaid em um bloco `mermaid`.
  * NOTE: valor ausente vira 0 (o gráfico não tem lacuna) e, com uma semana só,
  * a linha vira barra, porque o Mermaid não desenha linha de um ponto.
- *
  * @param {{title: string, yTitle: string, labels: string[], series: {kind: 'bar' | 'line', values: (number | null)[]}[], ceiling?: number}} chart
  */
 export function xyChart({ title, yTitle, labels, series, ceiling }) {

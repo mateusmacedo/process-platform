@@ -64,11 +64,10 @@ const SET_VALUE =
 const MAX_PAGES = 50;
 
 /**
- * Os três tempos de uma issue concluída, em horas com uma casa; `null` onde o
- * fim do intervalo ainda não existe. Lead time: pedido (`createdAt`) até o
- * fechamento. Cycle time: primeiro commit do PR que a fechou (ou a criação da
- * issue, se ela veio depois) até o fechamento. Tempo até a revisão: criação
- * desse PR até a primeira revisão.
+ * Os três tempos da issue concluída, em horas com uma casa (`null` sem o fim do
+ * intervalo): lead time, do pedido ao fechamento; cycle time, do primeiro commit
+ * do PR que a fechou (ou da issue, se veio depois) ao fechamento; tempo até a
+ * revisão, da criação desse PR à primeira revisão.
  */
 export function issueTimings(issue) {
   if (!issue.closedAt) return { cycle: null, lead: null, review: null };
@@ -233,10 +232,13 @@ function execute(github, dryRun) {
   return { problems, missing, writes, unchanged, pending };
 }
 
+function describeChanges(changes) {
+  return changes.map(({ name, value }) => `${name} = ${value}`).join('; ');
+}
+
 function summarizeRun({ missing, writes, unchanged, pending }, dryRun) {
   const lines = writes.map(
-    ({ number, changes }) =>
-      `  #${number}: ${changes.map(({ name, value }) => `${name} = ${value}`).join('; ')}`,
+    ({ number, changes }) => `  #${number}: ${describeChanges(changes)}`,
   );
   return [
     `Project ${PROJECT.number}: ${dryRun ? 'simulação, nada foi gravado' : 'gravado'}.`,
