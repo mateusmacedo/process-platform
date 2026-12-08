@@ -43,6 +43,23 @@ O progresso fica **só nos planos**: checkbox por passo e o "Registro" de cada a
 
 **Nomes e fronteira.** A P01 e a P02 foram decididas em 02/12/2026: quatro serviços separados, `board`, `process`, `run` e `task` (projetos Nx `<serviço>` e `<serviço>-core`), e o worker Go `activity-worker`. Os planos 01 a 11 foram escritos para um serviço só, o `workflow`, com transação comum entre quadro e execução; cada entrega revê no primeiro passo a divisão em quatro serviços (o que era transação entre contextos vira mensagem, pelo ADR 0024) e troca `workflow` pelo serviço dono de cada parte, como já faz com a P48.
 
+**Cronograma até 31/12/2026** (decisão do mantenedor em 07/12/2026: concluir tudo até 31/12, com linha de corte). O ritmo medido nas entregas 00 e 01 foi de cerca de 3,3 pontos de estimativa por dia; as 10 entregas restantes somam 105 pontos, e caber até 31/12 pede cerca de 4,8 pontos por dia. Uma entrega por vez, na ordem das dependências; para a linha de corte ficar no fim da fila, a 07 e a 09 vêm antes da 11 (a 11 depende só de 03, 05 e 06, e nada depende dela). Se o cronograma atrasar, passam para janeiro, nesta ordem, a 08, a 10 e a 11. As datas ficam nos campos "Start date" e "Target date" do Project e no prazo de cada milestone; a cada entrega fechada, o desvio é medido e as datas seguintes são revistas.
+
+| Entrega    | Início | Fim previsto      | Estimativa |
+| ---------- | ------ | ----------------- | ---------- |
+| 00         | 01/12  | 04/12 (concluída) | 13         |
+| 01         | 04/12  | 09/12             | 13         |
+| 02         | 10/12  | 12/12             | 13         |
+| 03         | 13/12  | 15/12             | 13         |
+| 04         | 16/12  | 17/12             | 8          |
+| 05         | 18/12  | 19/12             | 8          |
+| 06         | 20/12  | 21/12             | 8          |
+| 07         | 22/12  | 23/12             | 8          |
+| 09         | 24/12  | 24/12             | 8          |
+| 11 (corte) | 25/12  | 26/12             | 13         |
+| 10 (corte) | 27/12  | 28/12             | 13         |
+| 08 (corte) | 29/12  | 31/12             | 13         |
+
 ## Decisões tomadas
 
 - **D1 (01/12/2026)**: Java com Quarkus em todo o domínio do backend, inclusive modelagem e publicação, validação do grafo, simulação, comparação de revisões, compilador para Amazon States Language, projeções e notificações. Go só nos workers de atividades automáticas e conectores. TypeScript só no painel. Motivo: objetivo enterprise e escala, e o repositório já tem Quarkus com Mutiny, hexagonal, Gradle, JaCoCo e Spotless no `access`. Consequência aceita: o editor não reaproveita validador nem compilador; a validação no painel passa a chamar o backend.

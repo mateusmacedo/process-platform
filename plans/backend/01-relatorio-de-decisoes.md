@@ -1806,6 +1806,32 @@ Escrito em 07/12/2026, ao fim da entrega. A entrega 01 está pronta na branch `f
 - **`personId` fora do escopo** (`7ed0c32`, 01.26): o escopo dado ao agente era só o painel, mas sem o `personId` na sessão não havia como mostrar "Excluir" só no comentário da própria pessoa. O orquestrador manteve a mudança, com o campo opcional e a decisão registrada.
 - **Retornos conferidos antes de cada commit**: árvore e índice, buscas pelos arquivos retirados, checagem de tipos dos specs, formatação, tamanho dos arquivos, portas e dados descartáveis no Floci.
 
+### Fase do PR #20 (07 e 08/12/2026)
+
+**Decisões do mantenedor nesta fase**, todas registradas nas rules do projeto:
+
+- Todo achado das verificações do PR é corrigido na causa raiz antes do merge, sem marcar, suprimir nem contornar (`github-tracking`; a parte do SonarCloud já estava na `ci-quality`). O alcance é o que a branch introduziu.
+- Specs de teste têm limite de tamanho; documentos de spec e plano não; o bloco `describe` não conta no limite de função (`file-size-limits`).
+- O repositório não tem bot de revisão: a revisão do PR é do mantenedor (`github-tracking`).
+- Trabalho com vários agentes segue a rule nova `agent-orchestration`: até 3 agentes, arquivos exclusivos, validação só por quem orquestra, espelhando os alvos do CI e com o cache do Nx, espera sem `pgrep -f`, Gradle sem daemon, retorno em arquivo e o limite de memória do `heavy-run` intocado.
+- O Nx subiu para 24.1.1 (só o Nx e os `@nx/*`; o ESLint 10 que o `nx migrate` oferecia ficou fora).
+
+**O que mudou no código**, todo validado e commitado:
+
+- SonarCloud: 162 issues da primeira análise e 21 trazidos pelas refatorações, todos corrigidos; quality gate verde.
+- Verificação mecânica: os avisos desta branch corrigidos em Java (Card, raiz de composição, `DynamoCards`, recursos, fakes em `testFixtures`), no painel (funções e arquivos grandes, parâmetros nomeados, estado imutável, esperas pela condição real), no e2e, no mock e no `contracts`.
+- CI: o `contracts` passou a emitir JavaScript para o `validate`; o Ultracache ficou desligado nas tarefas do Gradle, cujo hash não acompanhava as fontes e restaurava resultados antigos (GH-24).
+
+**Falhas do orquestrador nesta fase**, corrigidas ou registradas:
+
+- Ofereci marcar 15 achados do Sonar como aceitos, o que a rule `ci-quality` já proibia; o mantenedor recusou.
+- Ofereci acompanhar a revisão do CodeRabbit sem conferir que o repositório não o usa; desfeito, e registrado na `github-tracking`.
+- Escolhi a divisão do verificador de contratos sem conferir que o build só emitia declarações, e a minha validação consolidada não rodava o `validate` nem o `fmt` do CI; o CI pegou, e a validação passou a espelhar os alvos dele.
+- Aceitei a saída 130 do Nx como sucesso por ter vindo depois de "Successfully"; era o sinal do lote do Gradle sem resultado.
+- Deixei agentes validarem cada um o próprio pedaço, sem cache e com daemons ociosos, até a fila parar por memória; o mantenedor apontou, e a rule `agent-orchestration` nasceu disso.
+
+**Pendências anteriores resolvidas nesta fase:** os arquivos acima de 300 linhas e as funções longas, a duplicação dos fakes e os parâmetros posicionais. Continuam: o erro de tipo antigo em `use-bff-session.spec.tsx:55` (já na `main`), o painel sem alvo de checagem de tipos dos specs, a menção a `prevent_destroy` na rule `security` e no guia de ordem de implantação, e os demais itens de "Pendências e limites".
+
 ### Melhorias vistas e não feitas (fora do escopo, à espera de decisão)
 
 - O `settle()` está repetido em três kits de teste do painel: `service-screen-test-kit.tsx`, `use-board.spec.ts` e `use-board-test-kit.ts`.

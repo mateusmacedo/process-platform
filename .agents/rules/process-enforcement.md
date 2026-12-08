@@ -45,3 +45,5 @@ Além do que o `AGENTS.md` da raiz exige ao fim de toda tarefa:
 - Um target por chamada do Nx: `pnpm nx affected -t test`, depois `-t lint`, depois `-t build`. Nada de `-t lint typecheck test build` numa chamada só, porque o Nx roda os targets juntos.
 
 Motivo: com o build rodando junto, os testes de interface do painel estouram o limite de 5 s por disputa de CPU. A falha não é do teste nem do código.
+
+Com vários agentes, a validação segue a rule `agent-orchestration`.

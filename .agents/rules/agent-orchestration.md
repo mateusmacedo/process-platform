@@ -1,0 +1,31 @@
+# Orquestração de agentes
+
+Definição do mantenedor (07/12/2026): o trabalho com vários agentes precisa ser eficiente em tempo e em recursos da máquina, e as falhas de orquestração vistas nesse dia não podem se repetir.
+
+Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qualquer escopo do repositório, sempre que um agente abrir outro (subagente, agente em segundo plano ou equipe).
+
+## Quantos e quem
+
+- **OBRIGATÓRIO**: no máximo 3 agentes trabalhando ao mesmo tempo. Agente não abre subagente sem a aprovação de quem o orquestra.
+- **OBRIGATÓRIO**: cada agente recebe uma lista exclusiva de arquivos e projetos. Antes de abrir um agente, confira que a lista dele não cruza com a de nenhum agente em andamento (`git status` e os briefings). Quando um agente encerra, o que ele deixou sem commit passa por escrito a outro, com a lista de arquivos.
+- [PROIBIÇÃO]: dois agentes no mesmo arquivo, ou um agente dividindo um arquivo que outro ainda edita.
+- **MOTIVO**: em 07/12/2026, dois agentes mexeram nos mesmos recursos e na mesma persistência do `board`, e um deixou o núcleo sem compilar para o outro; um agente abriu 4 subagentes por conta própria, e a máquina passou a ter 8 agentes disputando a mesma fila.
+
+## Validação
+
+- **OBRIGATÓRIO**: cada agente edita e roda, uma única vez no fim, só os testes dos arquivos que mudou, num comando só. Os alvos do CI (`lint`, `typecheck`, `test`, `build`, `fmt` e `validate`, mais o `sync:check`) e o e2e são de quem orquestra, uma vez por lote, com `pnpm nx affected` e o cache do Nx (o Nx Cloud, compartilhado entre o checkout principal e as worktrees), devolvendo ao agente só o que falhar. O e2e roda só no fim de todos os lotes, com nenhum agente editando.
+- Toda validação pesada passa por uma trava única (`flock` sobre um arquivo no scratchpad da sessão) e pelo `heavy-run`, uma por vez, com o limite de memória padrão dele. [PROIBIÇÃO]: mudar `HEAVY_RUN_MIN_AVAIL_MB` ou outro limite do `heavy-run`; sem memória livre, espera-se a vez ou quem orquestra libera (daemon ocioso) ou pede ao mantenedor. **MOTIVO**: o limite protege a máquina, que já esgotou a memória com validações em paralelo.
+- [PROIBIÇÃO]: `--skip-nx-cache`, validação repetida a cada arquivo editado e daemon deixado no ar (Gradle direto com `--no-daemon`; comando `nx` com `GRADLE_OPTS=-Dorg.gradle.daemon=false`, porque o plugin `@nx/gradle` chama o Gradle para montar o grafo e o daemon fica até 15 minutos ocioso; o daemon do Nx de uma worktree é parado quando ela deixa de ser usada).
+- **MOTIVO**: em 07/12/2026, cada agente validava o próprio pedaço, muitas vezes sem cache; a suíte do painel rodava de novo a cada ajuste, os daemons ociosos do Gradle e do Nx seguravam mais de 1 GB cada, e a fila de validações parou três vezes por falta de memória.
+
+## Espera
+
+- **OBRIGATÓRIO**: o agente espera uma tarefa pela notificação da própria tarefa em segundo plano, ou por uma linha conhecida num arquivo de log, com tempo limite.
+- [PROIBIÇÃO]: esperar processo com `pgrep -f` num laço.
+- **MOTIVO**: o `pgrep -f` acha a linha de comando do próprio laço, que contém o padrão procurado, e o laço nunca termina; em 07/12/2026, um agente ficou 24 minutos parado assim.
+
+## Mensagens, retorno e encerramento
+
+- **OBRIGATÓRIO**: a mensagem a um agente ocupado só chega quando o turno dele acaba. Quem orquestra não pede o encerramento enquanto ainda pode mandar instrução nova ao agente; o encerramento vem depois do retorno final conferido.
+- **OBRIGATÓRIO**: o agente grava o retorno completo num arquivo do scratchpad da sessão (ou, quando o ambiente não deixa o subagente gravar o arquivo, no resultado final da própria tarefa) e manda na mensagem só um resumo curto (até 40 linhas) com o caminho do arquivo e a lista de arquivos alterados por projeto.
+- **MOTIVO**: em 07/12/2026, um pedido de encerramento chegou antes de uma instrução nova e o agente parou no meio de uma divisão de classes; e quase todo retorno longo chegou cortado, exigindo nova mensagem para o resto.
