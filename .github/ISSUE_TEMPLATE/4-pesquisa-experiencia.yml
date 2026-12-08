@@ -1,0 +1,57 @@
+name: Pesquisa de experiência
+description: Pesquisa periódica sobre o fluxo de trabalho (satisfação, carga cognitiva e fluxo), resumida no relatório de métricas de engenharia.
+title: 'Pesquisa de experiência: '
+type: Task
+labels: ['survey']
+assignees: ['mateusmacedo']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Responda sobre as últimas semanas de trabalho. A resposta recebe a label `survey`: não é trabalho, então fica fora do Project, não leva milestone e é ignorada pelo `Issue rules` e pelas contas do relatório. As notas entram na média do relatório da issue fixada "Métricas de engenharia" (seção DevEx).
+  - type: dropdown
+    id: satisfaction
+    attributes:
+      label: Satisfação com o fluxo de trabalho
+      description: Quão satisfeito você está com o fluxo de trabalho das últimas semanas?
+      options:
+        - 1 - Muito insatisfeito
+        - 2 - Insatisfeito
+        - 3 - Neutro
+        - 4 - Satisfeito
+        - 5 - Muito satisfeito
+    validations:
+      required: true
+  - type: dropdown
+    id: cognitive-load
+    attributes:
+      label: Carga cognitiva
+      description: Quanto esforço mental o trabalho exigiu (regras, ferramentas e contexto a manter na cabeça)? Aqui, menos é melhor.
+      options:
+        - 1 - Muito baixa
+        - 2 - Baixa
+        - 3 - Média
+        - 4 - Alta
+        - 5 - Muito alta
+    validations:
+      required: true
+  - type: dropdown
+    id: flow
+    attributes:
+      label: Fluxo (foco sem interrupções)
+      description: Com que frequência você conseguiu trabalhar concentrado, sem esperas nem interrupções?
+      options:
+        - 1 - Quase nunca
+        - 2 - Raramente
+        - 3 - Às vezes
+        - 4 - Quase sempre
+        - 5 - Sempre
+    validations:
+      required: true
+  - type: textarea
+    id: comment
+    attributes:
+      label: Comentário
+      description: O que mais ajudou ou atrapalhou nas últimas semanas? Texto livre, resumido em uma linha no relatório.
+    validations:
+      required: false
