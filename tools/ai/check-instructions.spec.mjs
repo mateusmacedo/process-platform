@@ -13,7 +13,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { checkInstructions, runCli } from './check-instructions.mjs';
+import {
+  checkInstructions,
+  envWithoutRepositoryVars,
+  runCli,
+} from './check-instructions.mjs';
 
 const SCRIPT = fileURLToPath(
   new URL('./check-instructions.mjs', import.meta.url),
@@ -37,6 +41,13 @@ function write(root, rel, content = '') {
 function link(root, rel, target) {
   mkdirSync(dirname(join(root, rel)), { recursive: true });
   symlinkSync(target, join(root, rel));
+}
+
+function gitInit(dir) {
+  spawnSync('git', ['init', '-q'], {
+    cwd: dir,
+    env: envWithoutRepositoryVars('git'),
+  });
 }
 
 function frontmatter(name, extra = '') {
@@ -953,7 +964,7 @@ describe('checkInstructions', () => {
       const worktree = '.claude/worktrees/gh-1';
       write(root, `${worktree}/AGENTS.md`, '# Cópia sem CLAUDE.md\n');
       addAgent(root, 'architecture.md', frontmatter('architecture'), worktree);
-      spawnSync('git', ['init', '-q'], { cwd: root });
+      gitInit(root);
 
       const { errors, counts } = checkInstructions({
         root,
@@ -966,6 +977,23 @@ describe('checkInstructions', () => {
     });
 
     it('fora de um repositório git, lê a pasta que o .gitignore cita', () => {
+      const root = baseRoot();
+      write(root, '.gitignore', '.claude/worktrees\n');
+      write(
+        root,
+        '.claude/worktrees/gh-1/AGENTS.md',
+        '# Cópia sem CLAUDE.md\n',
+      );
+
+      expect(errorsOf(root)).toEqual([
+        '.claude/worktrees/gh-1/AGENTS.md: falta o CLAUDE.md irmão com `@AGENTS.md`',
+      ]);
+    });
+
+    it('não lê o repositório do GIT_DIR herdado de um hook', () => {
+      const hookRepository = newDir('repositorio-do-hook');
+      gitInit(hookRepository);
+      vi.stubEnv('GIT_DIR', join(hookRepository, '.git'));
       const root = baseRoot();
       write(root, '.gitignore', '.claude/worktrees\n');
       write(
