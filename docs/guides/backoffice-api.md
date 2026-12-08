@@ -120,13 +120,13 @@ pnpm nx e2e backoffice-e2e
 - Um servidor do painel já aberto na porta 3000 é reaproveitado. Ele precisa ter sido iniciado com `NEXT_PUBLIC_PANEL_API=on`; se não foi, pare-o antes de rodar o e2e.
 - Quem muda `BACKOFFICE_MOCK_PORT` ou `BACKOFFICE_MOCK_ADMIN_TOKEN` no `.env` do mock exporta os mesmos valores para o e2e.
 
-Todo teste começa com o quadro `board-1`, "Quadro principal", no workspace ativo `ws-e2e` (`src/support/board-service/baseline.ts`). O spec semeia e lê o quadro pelo `board`, no lugar do mock; o que muda direto nele com a tela aberta é a mudança de outra pessoa, e a próxima edição do painel sobre aquele card recebe o `412`. O spec que depende das definições de processo importa o `test` de `src/support/mock-test.ts`, que, antes de cada teste, devolve o mock à **base do e2e** (`src/support/baseline`: o processo `process-1`, "Processo de exemplo"), e não aos dados iniciais do mock, que são um conjunto de demonstração e podem mudar.
+Todo teste começa com o quadro `board-1`, "Quadro principal", no workspace ativo `ws-e2e` (`src/support/board-service/baseline.ts`). O spec semeia e lê o quadro pelo `board`, no lugar do mock. Os registros dele não mudam no lugar: o card gravado direto (`board.saveCard`) com a tela aberta é a mudança de outra pessoa, e a próxima edição do painel sobre aquele card recebe o `412`. O spec que depende das definições de processo importa o `test` de `src/support/mock-test.ts`, que, antes de cada teste, devolve o mock à **base do e2e** (`src/support/baseline`: o processo `process-1`, "Processo de exemplo"), e não aos dados iniciais do mock, que são um conjunto de demonstração e podem mudar.
 
-| Apoio          | O que faz                                                                                                                                            |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `board`        | `seedBoard` cria ou troca um quadro com colunas e cards; `cardTitles`, `cardByTitle` e os registros (`boards`, `cards`) leem o que o serviço guardou |
-| `mock`         | `seedDefinition` grava uma definição pelos endpoints do contrato; `readDefinition` e `listDefinitions` leem o que está gravado                       |
-| `mockScenario` | `start('slow' \| 'error' \| 'unavailable')` liga o cenário só nas chamadas da página a `/panel-api/*` (mock e `board` simulado); `stop()` desliga    |
+| Apoio          | O que faz                                                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `board`        | `seedBoard` cria ou troca um quadro com colunas e cards; `cardTitles`, `cardByTitle` e os registros (`boards`, `cards`) leem o que o serviço guardou; `saveCard` grava a versão nova de um card |
+| `mock`         | `seedDefinition` grava uma definição pelos endpoints do contrato; `readDefinition` e `listDefinitions` leem o que está gravado                                                                  |
+| `mockScenario` | `start('slow' \| 'error' \| 'unavailable')` liga o cenário só nas chamadas da página a `/panel-api/*` (mock e `board` simulado); `stop()` desliga                                               |
 
 ```ts
 import { expect } from '@playwright/test';
