@@ -25,7 +25,7 @@ O progresso fica **só nos planos**: checkbox por passo e o "Registro" de cada a
 | #   | Arquivo                                                                                        | Objetivo                                                                                               | Depende de     | Estado       |
 | --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- | ------------ |
 | 00  | [00-fundacao.md](./00-fundacao.md)                                                             | Escolher o motor por prova comparativa, provar o Floci, ADRs, serviços vazios e contrato `/v1`         | -              | concluída    |
-| 01  | [01-quadro-e-cartoes.md](./01-quadro-e-cartoes.md)                                             | Quadros, colunas, cartões, tipos, movimentos com WIP atômico e histórico no backend                    | 00             | em andamento |
+| 01  | [01-quadro-e-cartoes.md](./01-quadro-e-cartoes.md)                                             | Quadros, colunas, cartões, tipos, movimentos com WIP atômico e histórico no backend                    | 00             | concluída    |
 | 02  | [02-modelagem-e-publicacao.md](./02-modelagem-e-publicacao.md)                                 | Rascunho, catálogo de nós, validação, simulação, comparação e publicação no backend (destino pela P48) | 00             | não iniciada |
 | 03  | [03-execucao-e-vinculo.md](./03-execucao-e-vinculo.md)                                         | Vínculo versionado, início transacional, outbox, motor (P48) e marcos: percurso completo               | 01, 02         | não iniciada |
 | 04  | [04-tarefas-humanas.md](./04-tarefas-humanas.md)                                               | Caixa de tarefas da pessoa logada, assumir, atribuir por pessoa ou papel, prazo e expiração            | 03             | não iniciada |
@@ -48,7 +48,7 @@ O progresso fica **só nos planos**: checkbox por passo e o "Registro" de cada a
 | Entrega    | Início | Fim previsto      | Estimativa |
 | ---------- | ------ | ----------------- | ---------- |
 | 00         | 01/12  | 04/12 (concluída) | 13         |
-| 01         | 04/12  | 09/12             | 13         |
+| 01         | 04/12  | 08/12 (concluída) | 13         |
 | 02         | 10/12  | 12/12             | 13         |
 | 03         | 13/12  | 15/12             | 13         |
 | 04         | 16/12  | 17/12             | 8          |
@@ -179,3 +179,4 @@ Cada uma com a recomendação e a entrega que ela bloqueia. O detalhe e os trade
 - 05/12/2026: 01.12b com as cinco decisões do mantenedor, todas pela recomendação (comando por intenção para política e `PATCH` só para texto; exceção limitada de transação com mais de um agregado; fatos internos e só `card.created.v1` e `card.moved.v1` como eventos de integração; barreiras no comando e reações como políticas assíncronas, com o consumidor do stream do `board` já na 01; histórico como projeção síncrona). ADR 0037 aceito pelo mantenedor; 01.12b concluído; entrega 01 com 33 passos (01.18b novo). Próximo: 01.12c.
 - 05/12/2026: 01.12c concluído: o `board` segue o ADR 0037 (comandos por intenção, fatos com autor e instante, outbox, idempotência e histórico na mesma transação). Próximo: 01.13 (movimento).
 - 05/12/2026: 01.13 concluído (movimento do cartão, com o ADR 0037 ganhando o caso dos vizinhos reposicionados); barreiras do quadro passaram ao 01.18. Próximo: 01.14 (concorrência real no Floci).
+- 08/12/2026: entrega 01 concluída, um dia antes do previsto: PR #20 integrado na `main` por rebase (`dae1619`), e #4 e #24 em `Done`. Próxima: 02 (Modelagem e publicação, #5).
