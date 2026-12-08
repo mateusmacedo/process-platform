@@ -1,0 +1,56 @@
+name: Engineering metrics
+
+# WHY: publica toda segunda-feira, na issue fixada "Métricas de engenharia", o
+# relatório DORA, DevEx e SPACE; só o `GITHUB_TOKEN`, sem segredo e sem acesso
+# ao Project de usuário (os campos do Project vêm do script local).
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      weeks:
+        description: Janela do relatório, em semanas (1 a 52)
+        required: false
+        default: '12'
+        type: string
+      dry_run:
+        description: Só imprime o relatório no resumo do run, sem criar nem alterar a issue
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: engineering-metrics
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  engineering-metrics:
+    name: Engineering metrics
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      checks: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Calcular e publicar o relatório
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEKS: ${{ inputs.weeks || '12' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          args=(--weeks "$WEEKS")
+          if [ "$DRY_RUN" = 'true' ]; then
+            args+=(--dry-run)
+          fi
+          node tools/ai/github/engineering-metrics.mjs "${args[@]}"
