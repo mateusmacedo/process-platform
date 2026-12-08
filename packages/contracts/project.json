@@ -8,11 +8,12 @@
     "validate": {
       "executor": "nx:run-commands",
       "cache": true,
+      "dependsOn": ["build"],
       "inputs": ["default", { "externalDependencies": ["ajv"] }],
       "outputs": [],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "node src/check-contracts.ts"
+        "command": "node dist/check-contracts.js"
       }
     }
   }

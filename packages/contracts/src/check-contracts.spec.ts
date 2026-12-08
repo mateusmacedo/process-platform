@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { ContractFile, ContractSources } from './check-contracts.js';
+import { checkContracts, main } from './check-contracts.js';
 import {
-  checkContracts,
-  main,
+  type ContractFile,
+  type ContractSources,
   readContractSources,
-} from './check-contracts.js';
+} from './contract-sources.js';
 
 interface SchemaOverrides {
   readonly message?: string;
@@ -35,16 +35,22 @@ function schemaFor(overrides: SchemaOverrides = {}): Record<string, unknown> {
   };
 }
 
-function file(path: string, value: unknown): ContractFile {
+interface JsonFile {
+  readonly path: string;
+  /** O valor que vira o texto JSON do arquivo. */
+  readonly value: unknown;
+}
+
+function file({ path, value }: JsonFile): ContractFile {
   return { path, text: JSON.stringify(value) };
 }
 
 function sources(changes: Partial<ContractSources> = {}): ContractSources {
   return {
-    schemas: [file(SCHEMA_PATH, schemaFor())],
+    schemas: [file({ path: SCHEMA_PATH, value: schemaFor() })],
     examples: [
-      file(VALID_PATH, { type: MESSAGE, name: 'ok' }),
-      file(INVALID_PATH, { type: MESSAGE }),
+      file({ path: VALID_PATH, value: { type: MESSAGE, name: 'ok' } }),
+      file({ path: INVALID_PATH, value: { type: MESSAGE } }),
     ],
     ...changes,
   };
@@ -89,7 +95,7 @@ describe('contratos do projeto', () => {
   });
 });
 
-describe('checkContracts', () => {
+describe('checkContracts: esquemas', () => {
   it('aceita um esquema com exemplos que se comportam como esperado', () => {
     expect(messagesOf(sources())).toEqual([]);
   });
@@ -101,7 +107,9 @@ describe('checkContracts', () => {
   });
 
   it('acusa o nome fora do padrão <nome>.v<n>.json', () => {
-    const schemas = [file('schemas/thing-happened.json', schemaFor())];
+    const schemas = [
+      file({ path: 'schemas/thing-happened.json', value: schemaFor() }),
+    ];
 
     expect(messagesOf(sources({ schemas, examples: [] }))).toEqual([
       'schemas/thing-happened.json: nome fora do padrão schemas/<nome>.v<n>.json',
@@ -117,7 +125,7 @@ describe('checkContracts', () => {
   });
 
   it('acusa o esquema que não é um objeto', () => {
-    const schemas = [file(SCHEMA_PATH, [schemaFor()])];
+    const schemas = [file({ path: SCHEMA_PATH, value: [schemaFor()] })];
 
     expect(messagesOf(sources({ schemas }))).toEqual([
       `${SCHEMA_PATH}: o esquema não é um objeto JSON`,
@@ -129,7 +137,7 @@ describe('checkContracts', () => {
       message: 'other.happened.v2',
       schema: { $schema: 'http://json-schema.org/draft-07/schema#' },
     });
-    const schemas = [file(SCHEMA_PATH, other)];
+    const schemas = [file({ path: SCHEMA_PATH, value: other })];
 
     expect(messagesOf(sources({ schemas }))).toEqual([
       `${SCHEMA_PATH}: $schema precisa ser https://json-schema.org/draft/2020-12/schema`,
@@ -143,10 +151,12 @@ describe('checkContracts', () => {
     const withoutProperties = schemaFor({ schema: { properties: undefined } });
 
     const typeMissing = messagesOf(
-      sources({ schemas: [file(SCHEMA_PATH, withoutType)] }),
+      sources({ schemas: [file({ path: SCHEMA_PATH, value: withoutType })] }),
     );
     const propertiesMissing = messagesOf(
-      sources({ schemas: [file(SCHEMA_PATH, withoutProperties)] }),
+      sources({
+        schemas: [file({ path: SCHEMA_PATH, value: withoutProperties })],
+      }),
     );
 
     const expected = `${SCHEMA_PATH}: properties.type.const precisa ser ${MESSAGE}`;
@@ -158,12 +168,14 @@ describe('checkContracts', () => {
     const misspelled = schemaFor({ schema: { requird: ['name'] } });
 
     const [message] = messagesOf(
-      sources({ schemas: [file(SCHEMA_PATH, misspelled)] }),
+      sources({ schemas: [file({ path: SCHEMA_PATH, value: misspelled })] }),
     );
 
     expect(message).toMatch(`${SCHEMA_PATH}: esquema inválido`);
   });
+});
 
+describe('checkContracts: exemplos', () => {
   it('exige ao menos um exemplo válido e um inválido', () => {
     expect(messagesOf(sources({ examples: [] }))).toEqual([
       `${SCHEMA_PATH}: falta ao menos um exemplo em examples/${MESSAGE}/valid/`,
@@ -173,8 +185,8 @@ describe('checkContracts', () => {
 
   it('acusa o exemplo válido que o esquema recusa, com o motivo', () => {
     const examples = [
-      file(VALID_PATH, { type: MESSAGE, name: '' }),
-      file(INVALID_PATH, { type: MESSAGE }),
+      file({ path: VALID_PATH, value: { type: MESSAGE, name: '' } }),
+      file({ path: INVALID_PATH, value: { type: MESSAGE } }),
     ];
 
     expect(messagesOf(sources({ examples }))).toEqual([
@@ -184,8 +196,8 @@ describe('checkContracts', () => {
 
   it('aponta a raiz quando o exemplo recusado falha nela', () => {
     const examples = [
-      file(VALID_PATH, { name: 'sem tipo' }),
-      file(INVALID_PATH, { type: MESSAGE }),
+      file({ path: VALID_PATH, value: { name: 'sem tipo' } }),
+      file({ path: INVALID_PATH, value: { type: MESSAGE } }),
     ];
 
     expect(messagesOf(sources({ examples }))).toEqual([
@@ -195,8 +207,8 @@ describe('checkContracts', () => {
 
   it('acusa o exemplo inválido que o esquema aceita', () => {
     const examples = [
-      file(VALID_PATH, { type: MESSAGE, name: 'ok' }),
-      file(INVALID_PATH, { type: MESSAGE, name: 'também ok' }),
+      file({ path: VALID_PATH, value: { type: MESSAGE, name: 'ok' } }),
+      file({ path: INVALID_PATH, value: { type: MESSAGE, name: 'também ok' } }),
     ];
 
     expect(messagesOf(sources({ examples }))).toEqual([
@@ -207,7 +219,7 @@ describe('checkContracts', () => {
   it('acusa o exemplo que não é JSON', () => {
     const examples = [
       { path: VALID_PATH, text: 'não é JSON' },
-      file(INVALID_PATH, { type: MESSAGE }),
+      file({ path: INVALID_PATH, value: { type: MESSAGE } }),
     ];
 
     const [message] = messagesOf(sources({ examples }));
@@ -217,7 +229,10 @@ describe('checkContracts', () => {
 
   it('acusa o exemplo fora de examples/<nome>/valid ou invalid', () => {
     const misplaced = `examples/${MESSAGE}/maybe/ok.json`;
-    const examples = [...sources().examples, file(misplaced, {})];
+    const examples = [
+      ...sources().examples,
+      file({ path: misplaced, value: {} }),
+    ];
 
     expect(messagesOf(sources({ examples }))).toEqual([
       `${misplaced}: exemplo fora de examples/<nome>.v<n>/valid|invalid/`,
@@ -226,7 +241,7 @@ describe('checkContracts', () => {
 
   it('acusa os exemplos de um esquema que não existe', () => {
     const orphan = 'examples/gone.away.v1/valid/ok.json';
-    const examples = [...sources().examples, file(orphan, {})];
+    const examples = [...sources().examples, file({ path: orphan, value: {} })];
 
     expect(messagesOf(sources({ examples }))).toEqual([
       'examples/gone.away.v1: exemplos sem o esquema schemas/gone.away.v1.json',

@@ -2,7 +2,7 @@
 
 Os esquemas das mensagens entre os serviços (comandos, eventos e atividades), em JSON Schema 2020-12, com os exemplos válidos e inválidos de cada um ([ADR 0031](../../docs/adr/0031-contratos-entre-linguagens.md)). O contrato HTTP de cada serviço não mora aqui: é o OpenAPI gerado e versionado na pasta do serviço (`apps/backend/<serviço>/openapi/openapi.yaml`).
 
-Projeto Nx `contracts` (tags `type:lib` e `scope:shared`), criado pelo gerador `@nx/js:library`, sem build próprio: o que ele entrega são os arquivos JSON.
+Projeto Nx `contracts` (tags `type:lib` e `scope:shared`), criado pelo gerador `@nx/js:library`. O que ele entrega são os arquivos JSON; o `build` (`tsc`) só compila a conferência em `dist/`, que o `validate` roda.
 
 ## Mensagens
 
@@ -20,7 +20,10 @@ packages/contracts/
   schemas/<nome>.v<n>.json                 um arquivo por mensagem e versão
   examples/<nome>.v<n>/valid/<caso>.json   exemplos que o esquema aceita
   examples/<nome>.v<n>/invalid/<caso>.json exemplos que o esquema recusa
-  src/check-contracts.ts                   a conferência do target validate
+  src/check-contracts.ts                   a conferência do target validate: o relatório e a entrada
+  src/contract-sources.ts                  a leitura dos esquemas e dos exemplos
+  src/schema-check.ts                      o nome, a identidade e a compilação de cada esquema
+  src/example-check.ts                     os exemplos válidos e inválidos de cada esquema
 ```
 
 Cada esquema:
@@ -53,4 +56,4 @@ pnpm nx lint contracts
 pnpm nx typecheck contracts
 ```
 
-O `validate` roda no CI pelo `nx affected -t validate`. Ele confere o nome de cada arquivo, o `$schema`, o `$id` e o `type`, compila o esquema no Ajv 8 (`Ajv2020`, modo estrito) e exige que cada exemplo válido passe e cada inválido falhe.
+O `validate` roda no CI pelo `nx affected -t validate`, depois do `build`, com o compilado (`node dist/check-contracts.js`): o Node não troca o `.js` dos imports pelo `.ts` do fonte. Ele confere o nome de cada arquivo, o `$schema`, o `$id` e o `type`, compila o esquema no Ajv 8 (`Ajv2020`, modo estrito) e exige que cada exemplo válido passe e cada inválido falhe.
