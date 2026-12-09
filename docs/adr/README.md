@@ -54,7 +54,7 @@ Definição do mantenedor (02/12/2026): um ADR reflete a decisão **em vigor** e
 | [0015](./0015-metas-de-qualidade-e-gate-obrigatorio.md)                      | Metas de qualidade e gate obrigatório do SonarQube             | Aceito                                                      |
 | [0016](./0016-react-flow-no-editor-de-processos.md)                          | React Flow no editor de processos                              | Aceito                                                      |
 | [0017](./0017-diagrama-da-execucao-em-processos-execucao.md)                 | Diagrama da execução em `/processos/execucao`                  | Aceito                                                      |
-| [0018](./0018-contrato-openapi-e-mock-da-api-do-backoffice.md)               | Contrato OpenAPI por documento inteiro e mock Mockoon da API   | Aceito, em parte substituído pelos 0023, 0028, 0030 e 0037  |
+| [0018](./0018-contrato-openapi-e-mock-da-api-do-backoffice.md)               | Contrato OpenAPI por documento inteiro e mock Mockoon da API   | Substituído pelos 0023, 0028, 0030, 0031 e 0037             |
 | [0019](./0019-dados-entre-etapas-e-expressoes-em-cel.md)                     | Dados entre etapas e expressões em CEL                         | Aceito                                                      |
 | [0020](./0020-relacao-entre-cards-de-quadros-diferentes.md)                  | Relação entre cards de quadros diferentes, gravada nos dois    | Aceito, gravação substituída pelo 0038                      |
 | [0021](./0021-identidade-com-cognito-e-servico-access.md)                    | Identidade com Cognito, BFF em Go e serviço access             | Aceito                                                      |
@@ -75,3 +75,4 @@ Definição do mantenedor (02/12/2026): um ADR reflete a decisão **em vigor** e
 | [0036](./0036-anexos-do-cartao-no-s3-pelo-bff.md)                            | Anexos do cartão no S3, pelo BFF                               | Aceito                                                      |
 | [0037](./0037-modelo-de-dominio-do-board.md)                                 | Modelo de domínio do board: comandos, fatos e políticas        | Aceito                                                      |
 | [0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md)       | Relação entre cartões gravada nas duas pontas numa transação   | Aceito                                                      |
+| [0039](./0039-modelagem-simulacao-e-publicacao-de-processos.md)              | Modelagem, simulação e publicação de processos no `process`    | Aceito                                                      |

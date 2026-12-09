@@ -27,7 +27,7 @@ O ciclo de vida de versão fica **todo no GitHub** e integrado ao **`nx release`
 | ------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | `services-git-tag` | `tag:platform:serverless` (hoje, o `access`, o `backoffice-bff`, o `board`, o `process`, o `run` e o `task`) | Só na tag git. Projetos sem manifesto usam `tools/release/git-tag-version-actions.cjs`. |
 
-**Nenhum grupo publica em registry hoje.** Os demais projetos (o painel, o e2e e o mock dele, o núcleo de cada serviço Java (`<serviço>-core`), o `nx-serverless` e os projetos de infraestrutura e de ferramentas) não entram no release. Sem tag anterior, o Nx parte da versão em disco (`0.0.0`) ou de `0.0.0` quando não há manifesto, e não é preciso `--first-release`.
+**Nenhum grupo publica em registry hoje.** Os demais projetos (o painel, o e2e dele, o núcleo de cada serviço Java (`<serviço>-core`), o `nx-serverless` e os projetos de infraestrutura e de ferramentas) não entram no release. Sem tag anterior, o Nx parte da versão em disco (`0.0.0`) ou de `0.0.0` quando não há manifesto, e não é preciso `--first-release`.
 
 Todo serviço de backend é Java ou Go ([ADR 0027](./0027-linguagens-do-backend-de-processos.md)), sem manifesto npm, e por isso não há grupo de serviços com a versão no `package.json`. O Nx 24 **exige que todo grupo case ao menos um projeto**: os grupos de libs npm e de imagens (abaixo) só entram no `nx.json` junto com o primeiro projeto de cada tipo, e hoje o `nx.json` tem só o `services-git-tag`.
 

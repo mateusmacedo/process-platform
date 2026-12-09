@@ -1,0 +1,35 @@
+# ADR 0039: Modelagem, simulação e publicação de processos no `process`
+
+- **Status**: Aceito
+- **Data**: 2026-12-08
+
+## Contexto
+
+O serviço `process` recebeu as definições de processo: rascunho com revisão, catálogo de nós, validação do grafo, simulação e versões publicadas ([ADR 0030](./0030-fronteira-dos-servicos-de-quadros-e-processos.md)). Até esta decisão, tudo isso rodava no navegador: a validação no editor do painel, a simulação com o motor do painel e o catálogo gravado como documento inteiro com `If-Match` ([ADR 0018](./0018-contrato-openapi-e-mock-da-api-do-backoffice.md), hoje substituído) ou no `localStorage`; esse código saiu do painel ([ADR 0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)).
+
+O motor é o Temporal, com um workflow interpretador genérico que lê o grafo publicado e o executa; o produto não gera uma definição por processo, e o worker do interpretador mora no `run` ([ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)). Três perguntas ficavam abertas:
+
+- **Onde mora a semântica da simulação.** Um simulador separado do interpretador cria duas semânticas para os 18 tipos de nó, que podem divergir.
+- **O que é publicar.** Sem compilação para o motor, a operação assíncrona que esperava a criação de uma máquina de estado não tem mais o que esperar.
+- **Como o rascunho guarda as revisões.** O editor salva o grafo inteiro, e dois editores podem salvar ao mesmo tempo.
+
+## Decisão
+
+- **Interpretador puro do grafo.** A semântica de execução dos tipos de nó é uma função pura em Java: dado o estado da execução e um acontecimento (início, tarefa concluída, resultado de atividade, prazo vencido, mensagem recebida), devolve o estado seguinte e os efeitos (tarefas abertas, decisão tomada com a regra que a escolheu, espera, fim, erro por nó). Não faz I/O e não lê relógio nem número aleatório, porque o workflow do Temporal exige determinismo. As expressões CEL são avaliadas por uma porta do núcleo.
+- **A simulação usa o interpretador.** Nesta entrega o grafo e o interpretador moram no `process-core`, e a simulação o percorre com respostas controladas (dados de exemplo e resultados de atividade dados no pedido). Quando o `run` hospedar o workflow, o grafo e o interpretador saem para uma lib em `packages/` (o que dois serviços compartilham vira lib, `apps/backend/AGENTS.md`), e o workflow move o mesmo interpretador com atividades e sinais reais. O teste de equivalência entre a simulação e o workflow roda no `TestWorkflowEnvironment` do Temporal, na mesma entrega.
+- **Publicar é gravar a versão imutável.** A versão guarda o grafo exato, o hash SHA-256 do JSON canônico, a revisão do rascunho de origem, o autor e o instante, com número sequencial por processo. A publicação é síncrona: `201` com `Location` da versão, `Idempotency-Key` obrigatório ([ADR 0032](./0032-outbox-eventos-e-idempotencia.md)) e `If-Match` com a revisão corrente do rascunho. Grafo inválido responde `422 invalid_graph` com os erros por nó; revisão já publicada responde `409 revision_already_published`. Desativar tira a versão de novos inícios e a mantém legível. A publicação não toca o motor e não emite evento de integração enquanto não houver consumidor: o `board` e o `run` consultam o `process` (ADR 0030).
+- **Rascunho com revisões imutáveis.** Cada gravação do rascunho cria um objeto imutável no S3 por revisão, e o ponteiro da revisão corrente, no DynamoDB, só muda com a condição de que a revisão anterior seja a informada no `If-Match`: revisão velha responde `412` com a corrente, e falta de `If-Match` responde `428`. O histórico de revisões é lido do DynamoDB.
+- **Workspace em todas as rotas** ([ADR 0033](./0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)), inclusive o catálogo de nós: `/v1/workspaces/{workspaceId}/processes/...` e `/v1/workspaces/{workspaceId}/node-types`.
+
+Alternativas que ficaram de fora:
+
+- Simular rodando o workflow no `TestWorkflowEnvironment` dentro do `process`: semântica do motor, mas o SDK e o servidor de teste do Temporal entrariam no caminho de cada pedido, e o workflow só existe na entrega de execução.
+- Um interpretador no `run` e um simulador próprio no `process`, ligados só por um teste de equivalência: duas semânticas para manter.
+- Publicação assíncrona (`202` com operação): só fazia sentido com a criação de uma definição no motor.
+- Grafo do rascunho num item do DynamoDB: o item tem teto de 400 KB, e as revisões se acumulam.
+
+## Consequências
+
+- **Ganhos**: uma semântica só para a simulação e a execução; a simulação é rápida, sem custo de motor e testável sem I/O; a publicação é uma gravação condicional no próprio serviço, sem dependência do motor no `process`.
+- **Custos e riscos**: o interpretador não pode usar relógio, aleatório nem I/O, e isso precisa de teste; a extração para a lib, na entrega de execução, mexe também no `process`; a versão guarda o grafo inteiro, e o hash depende de uma serialização canônica estável.
+- **Gatilho de revisão**: um tipo de nó cuja semântica peça I/O durante a interpretação; o grafo passar dos limites do S3 ou do DynamoDB; o primeiro consumidor da publicação (aí entra o evento pela outbox do ADR 0032).
