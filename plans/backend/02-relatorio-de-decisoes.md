@@ -1938,3 +1938,12 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Por quê**: depois da análise do code-guardian, só mudaram documentos de planos e a rule nova, que o `check-instructions` conferiu; as mensagens passaram pelo commitlint uma a uma.
 - **Fonte**: relatório do code-guardian de 09/12/2026 e as saídas dos hooks na mesma sessão.
 - **Registro**: no momento da escolha, antes de abrir o PR.
+
+### Fechamento (09/12/2026): a label `area:mock` herdada pelo PR
+
+- **Fato**: a simulação do `pr-create.mjs` mostrou que o PR herdaria da #5 a label `area:mock`, que esta entrega tirou do `.github/labeler.yml` e da lista de áreas da rule `github-tracking`, junto com o projeto `backoffice-mock`.
+- **Opções**: 1) tirar a `area:mock` da #5 antes de abrir o PR, para que ele nasça só com as áreas válidas; a label continua existindo no repositório. 2) abrir o PR com a label herdada: perde, porque a rule proíbe label fora das listas da configuração. 3) também apagar a label do repositório: é uma mudança fora da entrega, que ninguém pediu.
+- **Escolhida**: 1, pelo orquestrador.
+- **Por quê**: a rule `github-tracking` proíbe label fora da lista de áreas, e a remoção na #5 só acompanha o que a própria entrega mudou.
+- **Fonte**: saída do `pr-create.mjs --dry-run` de 09/12/2026 e a rule `github-tracking`.
+- **Registro**: no momento da escolha, antes de mexer na #5.
