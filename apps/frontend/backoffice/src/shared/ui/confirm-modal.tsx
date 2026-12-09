@@ -30,7 +30,15 @@ export interface ConfirmModalProps {
   readonly onCancel: () => void;
 }
 
-/** Modal de confirmação do template, com "Cancelar" secundário e a ação principal à direita. */
+/**
+ * Modal de confirmação do template, com "Cancelar" secundário e a ação principal à direita.
+ *
+ * WHY: `busy` só chega depois da próxima renderização; um segundo clique no mesmo instante passaria pelo `disabled`,
+ * então `inFlight` o barra.
+ *
+ * WHY: o CoreUI chama `onClose` em todo fechamento, inclusive quando a tela fecha o modal depois de confirmar; só conta
+ * como cancelamento quando quem fechou foi o usuário, com o modal ainda aberto para a tela.
+ */
 export function ConfirmModal({
   visible,
   title,
@@ -44,7 +52,6 @@ export function ConfirmModal({
   onCancel,
 }: Readonly<ConfirmModalProps>) {
   const titleId = useId();
-  // WHY: `busy` só chega depois da próxima renderização; um segundo clique no mesmo instante passaria pelo `disabled`.
   const inFlight = useRef(false);
 
   const handleConfirm = async () => {
@@ -64,8 +71,6 @@ export function ConfirmModal({
       aria-labelledby={titleId}
       backdrop={busy ? 'static' : true}
       keyboard={!busy}
-      // WHY: o CoreUI chama `onClose` em todo fechamento, inclusive quando a tela fecha o modal depois de confirmar;
-      // só conta como cancelamento quando quem fechou foi o usuário, com o modal ainda aberto para a tela.
       onClose={() => {
         if (visible) {
           onCancel();

@@ -42,6 +42,13 @@ function renderProvider() {
   );
 }
 
+// WHY: a saída é animada; o aviso só sai da lista depois da transição, que começa no render do passo anterior.
+function finishExitTransition() {
+  act(() => {
+    vi.advanceTimersByTime(1000);
+  });
+}
+
 describe('ToastProvider', () => {
   it('mostra os dois avisos disparados no mesmo instante', async () => {
     renderProvider();
@@ -119,10 +126,7 @@ describe('ToastProvider, tipos e fechamento', () => {
     act(() => {
       vi.advanceTimersByTime(TOAST_DELAY_MS);
     });
-    // WHY: a saída é animada; o aviso só sai da lista depois da transição, que começa no render do passo anterior.
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
+    finishExitTransition();
 
     expect(screen.queryByText('Sincronizado.')).toBeNull();
   });

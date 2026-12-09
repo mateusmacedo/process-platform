@@ -4,9 +4,9 @@ import { CFooter } from '@coreui/react';
 
 import { appConfig } from '@/core/config/app-config';
 
+// WHY: o CFooter renderiza uma div sem landmark; o role dá ao rodapé a semântica de <footer> para leitores de tela.
 export function AppFooter() {
   return (
-    // WHY: o CFooter renderiza uma div sem landmark; o role dá ao rodapé a semântica de <footer> para leitores de tela.
     <CFooter className="px-4 d-print-none" role="contentinfo">
       <div>
         {appConfig.appName}{' '}

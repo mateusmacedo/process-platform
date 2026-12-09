@@ -101,6 +101,21 @@ describe('allowsRoute', () => {
       platformAdmin: route.platformAdmin ?? false,
     });
 
+  it('abre o editor de processos só a quem tem processes:read', () => {
+    expect(
+      allows({ pathname: '/processos', permissions: ['processes:read'] }),
+    ).toBe(true);
+    expect(
+      allows({ pathname: '/processos', permissions: ['boards:read'] }),
+    ).toBe(false);
+    expect(allows({ pathname: '/processos', platformAdmin: true })).toBe(true);
+  });
+
+  it('não exige processes:read nas execuções e nas tarefas, que leem os quadros', () => {
+    expect(allows({ pathname: '/processos/execucao' })).toBe(true);
+    expect(allows({ pathname: '/processos/tarefas' })).toBe(true);
+  });
+
   it('abre o quadro a quem tem boards:read, também abaixo da rota', () => {
     expect(allows({ pathname: '/quadro', permissions: ['boards:read'] })).toBe(
       true,

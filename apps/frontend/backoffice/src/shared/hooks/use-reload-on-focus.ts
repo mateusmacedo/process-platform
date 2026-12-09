@@ -11,9 +11,12 @@ export interface UseReloadOnFocusParams {
  * Chama `reload` quando a pessoa volta para a aba, depois de ter saído dela (trocou de aba, de janela ou minimizou o
  * navegador). É como a tela alcança o que foi gravado em outro lugar enquanto ela estava fora. Cada volta chama uma
  * vez só, mesmo quando o navegador avisa a visibilidade e o foco juntos.
+ *
+ * NOTE: `away` marca que a pessoa saiu da aba e ainda não voltou.
+ *
+ * NOTE: a tela pode abrir numa aba de fundo; a primeira vez que ela aparece já é uma volta.
  */
 export function useReloadOnFocus(params: UseReloadOnFocusParams): void {
-  /** A pessoa saiu da aba e ainda não voltou. */
   const away = useRef(false);
 
   const comeBack = useEffectEvent(() => {
@@ -38,7 +41,6 @@ export function useReloadOnFocus(params: UseReloadOnFocusParams): void {
       }
       comeBack();
     };
-    // NOTE: a tela pode abrir numa aba de fundo; a primeira vez que ela aparece já é uma volta.
     if (document.visibilityState === 'hidden') {
       leave();
     }
