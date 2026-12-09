@@ -1913,3 +1913,12 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Por quê**: respostas do mantenedor às perguntas de 09/12/2026.
 - **Fonte**: perguntas e respostas na sessão de 09/12/2026, depois dos 27 commits.
 - **Registro**: no momento da decisão, antes do push.
+
+### Fechamento (09/12/2026): falha intermitente do `pre-push` no Gradle do `process`
+
+- **Fato**: no primeiro push, o hook `pre-push` (`nx affected -t lint typecheck test`) falhou num lote do Gradle montado pelo Nx: `:process:quarkusGenerateCode` não resolveu o `io.quarkiverse.amazonservices:quarkus-amazon-netty-client-internal:3.22.1` da configuração `quarkusProdBaseRuntimeClasspathConfiguration`, que o lockfile exige ("Did not resolve ... which is part of the dependency lock state"). Na segunda rodada do mesmo comando, o erro apareceu de novo num lote, mas o Nx terminou com os 163 alvos ok. Sozinhas, `:process:quarkusGenerateCode`, `:process:processTestResources` e `:board:processTestResources` passam, e o lockfile do `process` traz o pacote nas mesmas configurações do `board`. A causa não foi achada em duas tentativas de reproduzir.
+- **Opções**: 1) repetir o push, abrir o PR, registrar a falha numa issue e, se o CI a repetir, corrigir a causa antes do merge: ganha o CI como outra rodada num ambiente limpo; perde, porque o PR abre com a dúvida em aberto. 2) investigar antes do push, reproduzindo o lote do Nx e lendo como o plugin do Quarkus resolve as dependências condicionais: perde um tempo indeterminado, com o PR parado. 3) parar, com os commits só locais.
+- **Escolhida**: 1, **decidida pelo mantenedor** (a opção 1 foi apresentada como recomendada na pergunta).
+- **Por quê**: resposta do mantenedor à pergunta de 09/12/2026.
+- **Fonte**: saídas do hook e das rodadas de reprodução na sessão de 09/12/2026; pergunta e resposta na mesma sessão.
+- **Registro**: no momento da decisão, antes do segundo push.
