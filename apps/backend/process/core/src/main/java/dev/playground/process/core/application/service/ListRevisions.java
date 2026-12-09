@@ -1,0 +1,40 @@
+package dev.playground.process.core.application.service;
+
+import dev.playground.process.core.domain.model.DraftRevision;
+import dev.playground.process.core.domain.model.ProcessId;
+import dev.playground.process.core.domain.model.ProcessPermission;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import dev.playground.process.core.domain.port.out.Definitions;
+import dev.playground.process.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.util.List;
+import java.util.Objects;
+
+/** O histórico de revisões do rascunho, da mais nova para a mais antiga. */
+public final class ListRevisions {
+
+  public record Command(WorkspaceId workspace, ProcessId process) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(process, "process");
+    }
+  }
+
+  private final Grants grants;
+  private final Definitions definitions;
+
+  public ListRevisions(Grants grants, Definitions definitions) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.definitions = Objects.requireNonNull(definitions, "definitions");
+  }
+
+  public Uni<List<DraftRevision>> execute(Command command) {
+    return grants.in(command.workspace())
+        .invoke(granted -> granted.require(ProcessPermission.READ))
+        .flatMap(granted -> ProcessLookup.require(definitions,
+            command.workspace(), command.process()))
+        .flatMap(summary -> definitions.revisions(command.workspace(),
+            command.process()));
+  }
+}

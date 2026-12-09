@@ -1,0 +1,46 @@
+package dev.playground.process.core.application.service;
+
+import dev.playground.process.core.domain.model.ProcessId;
+import dev.playground.process.core.domain.model.ProcessPermission;
+import dev.playground.process.core.domain.model.StoredDraft;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import dev.playground.process.core.domain.port.out.Definitions;
+import dev.playground.process.core.domain.port.out.DraftDocuments;
+import dev.playground.process.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.util.Objects;
+
+/** A revisão corrente do rascunho e o documento dela. */
+public final class ReadDraft {
+
+  public record Command(WorkspaceId workspace, ProcessId process) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(process, "process");
+    }
+  }
+
+  private final Grants grants;
+  private final Definitions definitions;
+  private final DraftDocuments drafts;
+
+  public ReadDraft(Grants grants, Definitions definitions,
+      DraftDocuments drafts) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.definitions = Objects.requireNonNull(definitions, "definitions");
+    this.drafts = Objects.requireNonNull(drafts, "drafts");
+  }
+
+  public Uni<StoredDraft> execute(Command command) {
+    return grants.in(command.workspace())
+        .invoke(granted -> granted.require(ProcessPermission.READ))
+        .flatMap(granted -> ProcessLookup.require(definitions,
+            command.workspace(), command.process()))
+        .flatMap(summary -> drafts
+            .find(command.workspace(), command.process(),
+                summary.draftRevision().id())
+            .map(document -> new StoredDraft(summary.draftRevision(),
+                document)));
+  }
+}

@@ -1,0 +1,54 @@
+package dev.playground.process.core.application.service;
+
+import dev.playground.process.core.domain.model.ProcessDefinition;
+import dev.playground.process.core.domain.model.ProcessId;
+import dev.playground.process.core.domain.model.ProcessPermission;
+import dev.playground.process.core.domain.model.ProcessSummary;
+import dev.playground.process.core.domain.model.Revision;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import dev.playground.process.core.domain.port.out.Definitions;
+import dev.playground.process.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/** Restaura o processo arquivado, sobre a revisão da definição que quem pede leu. */
+public final class RestoreProcess {
+
+  public record Command(WorkspaceId workspace, ProcessId process,
+      Revision expected) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(process, "process");
+      Objects.requireNonNull(expected, "expected");
+    }
+  }
+
+  private final Grants grants;
+  private final Definitions definitions;
+  private final Clock clock;
+
+  public RestoreProcess(Grants grants, Definitions definitions, Clock clock) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.definitions = Objects.requireNonNull(definitions, "definitions");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  public Uni<ProcessSummary> execute(Command command) {
+    return grants.in(command.workspace())
+        .invoke(granted -> granted.require(ProcessPermission.UPDATE))
+        .flatMap(granted -> ProcessLookup.require(definitions,
+            command.workspace(), command.process()))
+        .invoke(read -> read.definition().requireRevision(command.expected()))
+        .flatMap(this::save);
+  }
+
+  private Uni<ProcessSummary> save(ProcessSummary read) {
+    ProcessDefinition changed = read.definition().restore();
+    if (changed.equals(read.definition())) {
+      return Uni.createFrom().item(read);
+    }
+    return definitions.save(read, changed, clock.instant());
+  }
+}

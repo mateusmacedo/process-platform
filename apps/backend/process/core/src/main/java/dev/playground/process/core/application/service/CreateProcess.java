@@ -1,0 +1,75 @@
+package dev.playground.process.core.application.service;
+
+import dev.playground.process.core.domain.model.DraftRevisionId;
+import dev.playground.process.core.domain.model.ProcessDefinition;
+import dev.playground.process.core.domain.model.ProcessDocument;
+import dev.playground.process.core.domain.model.ProcessId;
+import dev.playground.process.core.domain.model.ProcessNames;
+import dev.playground.process.core.domain.model.ProcessPermission;
+import dev.playground.process.core.domain.model.ProcessSummary;
+import dev.playground.process.core.domain.model.WorkspaceGrants;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import dev.playground.process.core.domain.port.out.Definitions;
+import dev.playground.process.core.domain.port.out.DraftDocuments;
+import dev.playground.process.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/**
+ * O processo novo, já com a primeira revisão do rascunho (o documento do
+ * pedido): todo processo tem um rascunho desde a criação.
+ */
+public final class CreateProcess {
+
+  public record Command(WorkspaceId workspace, String name,
+      String description, ProcessDocument document) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(document, "document");
+    }
+  }
+
+  private final Grants grants;
+  private final Definitions definitions;
+  private final DraftDocuments drafts;
+  private final Clock clock;
+  private final Supplier<ProcessId> processIds;
+  private final Supplier<DraftRevisionId> revisionIds;
+
+  public CreateProcess(Grants grants, Definitions definitions,
+      DraftDocuments drafts, Clock clock, Supplier<ProcessId> processIds,
+      Supplier<DraftRevisionId> revisionIds) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.definitions = Objects.requireNonNull(definitions, "definitions");
+    this.drafts = Objects.requireNonNull(drafts, "drafts");
+    this.clock = Objects.requireNonNull(clock, "clock");
+    this.processIds = Objects.requireNonNull(processIds, "processIds");
+    this.revisionIds = Objects.requireNonNull(revisionIds, "revisionIds");
+  }
+
+  public Uni<ProcessSummary> execute(Command command) {
+    return grants.in(command.workspace())
+        .invoke(granted -> granted.require(ProcessPermission.CREATE))
+        .flatMap(granted -> definitions.names(command.workspace())
+            .flatMap(names -> create(command, granted, names)));
+  }
+
+  private Uni<ProcessSummary> create(Command command, WorkspaceGrants granted,
+      ProcessNames names) {
+    ProcessDefinition definition = ProcessDefinition.create(processIds.get(),
+        command.workspace(), command.name(), command.description(), names);
+    Instant now = clock.instant();
+    ProcessDefinition.DraftSaved saved = definition.saveDraft(0,
+        revisionIds.get(), command.document().graph(), granted.person(), now);
+    ProcessSummary created = new ProcessSummary(saved.definition(),
+        saved.revision(), now);
+    return drafts
+        .put(command.workspace(), created.id(), saved.revision().id(),
+            command.document())
+        .chain(() -> definitions.create(created));
+  }
+}
