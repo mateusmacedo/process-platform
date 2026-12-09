@@ -2376,3 +2376,26 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Por quê**: fecha o `switch` sem bloco vazio e sem comentário no corpo, e deixa explícito o que não lê dado.
 - **Fonte**: busca de achados do SonarCloud no PR 31 (09/12/2026), o retorno do agente da aplicação (decisão D8) e o `javap` do enum `Kind` da `dev.cel:common:0.13.1`.
 - **Registro**: no momento da escolha, antes da correção.
+
+### Fechamento (09/12/2026): a #30 trava o push da correção do java:S131
+
+- **Fato**: o push do commit que fecha o `switch` do `DataReferences` falhou duas vezes seguidas no `pre-push`, agora de forma determinística, porque a mudança no `process` tirou do cache as tarefas dele. A causa da #30 foi reproduzida sem o Nx: `./gradlew :<serviço>:quarkusGenerateCode -x :<serviço>:quarkusGenerateAppModel` falha no `process` (`quarkus-amazon-netty-client-internal`) e no `board` (`quarkus-amazon-apache5-client-internal`) com "Did not resolve ... which is part of the dependency lock state". É o mecanismo descrito na rule `services-java`: sem a tarefa que monta o modelo da aplicação, o plugin do Quarkus não acrescenta as dependências condicionais. O `nx.json` já tem `excludeDependsOn: false` no `quarkusGenerateCode` e no `quarkusGenerateCodeTests`, e mesmo assim o lote do `@nx/gradle` deixa o `quarkusGenerateAppModel` de fora.
+- **Opções**: 1) corrigir a #30 no PR #31: ganha o push sem contorno, com o `board` corrigido junto; perde, porque o PR passa a mudar a configuração do Nx de todos os serviços Java. 2) PR próprio da #30 antes, a partir da `main`, com o `board` como reprodução: ganha uma issue por PR; perde mais um ciclo de CI e de revisão antes do merge do #31. 3) aquecer o cache do Nx e repetir o push: é contorno, e a #30 volta a cada mudança no `process` ou no `board`.
+- **Escolhida**: 1, **decidida pelo mantenedor** (a opção 1 foi apresentada como recomendada na pergunta).
+- **Fonte**: logs dos lotes do Gradle e das reproduções na sessão de 09/12/2026; pergunta e resposta na mesma sessão.
+- **Registro**: no momento da decisão, antes da investigação.
+
+### Fechamento (09/12/2026): como corrigir a #30
+
+- **Causa**: o `@nx/gradle` 24.1.1 infere no `compileJava` de cada aplicação Quarkus `includeDependsOnTasks: [":<projeto>:quarkusGenerateCode"]` e, no `compileTestJava`, também o `quarkusGenerateCodeTests`. Essa opção faz o lote rodar a geração de código mesmo quando ela está no cache do Nx. As tarefas que montam o modelo da aplicação (`quarkusGenerateAppModel` e `quarkusGenerateTestAppModel`) ficam fora da lista e, quando estão no cache, saem do Gradle por `--exclude-task` (`getExcludeTasksFromTaskGraph`, em `get-exclude-task.js`). Quando só o código-fonte muda, o `compileJava` sai do cache e a geração de código não, e ela roda sem o modelo, como na reprodução com `-x`. É o mesmo padrão nas seis aplicações Quarkus.
+- **Opções**:
+  1. `targetDefaults` do `compileJava` e do `compileTestJava`, filtrados pelo executor `@nx/gradle:gradle`, com o `includeDependsOnTasks` inferido mais as tarefas do modelo da aplicação, com `{projectName}`, que o Nx resolve nas opções: ganha uma correção só, no mesmo lugar e no mesmo formato das entradas do `quarkusGenerateCode`; perde, porque repete a lista que o plugin infere, que precisa ser revista quando ele mudar.
+  2. `excludeDependsOn: false` no `compileJava` e no `compileTestJava`: perde, porque o Gradle passaria a rodar a cadeia inteira de dependências em cada compilação, sem o ganho do cache.
+  3. desligar o modo em lote do `@nx/gradle`: perde o ganho do lote em todos os projetos Java.
+  4. a mesma lista no `project.json` de cada uma das seis aplicações: perde, porque duplica a correção em seis lugares.
+- **Escolhida**: 1, pelo orquestrador.
+- **Por quê**: a opção existe no executor para este caso ("dependências baseadas em provider que o Gradle precisa resolver", segundo o `schema.json`), não muda o que o Gradle executa quando nada está no cache, e segue o formato que o `nx.json` já usa. A rule `services-java` passa a descrever as duas partes.
+- **Validação planejada**: repetir, com a correção, o cenário que falhou (a geração de código no cache e o `compileJava` fora dele, depois de mudar só um arquivo-fonte do `process`), e rodar o `pre-push`.
+- **Fonte**: `gradle-batch.impl.js`, `get-exclude-task.js` e `schema.json` do `@nx/gradle` 24.1.1; `nx show project` das seis aplicações; `target-merging.js` do Nx (`resolveNxTokensInOptions`).
+- **Registro**: no momento da escolha, antes da mudança.
+- **Resultado** (09/12/2026, 20:2x): com a correção, o comando do `pre-push` passou nas seis aplicações. Depois, com uma linha em branco acrescentada só ao `DataReferences.java` (e desfeita em seguida), o cenário que falhava se repetiu: `process:quarkusGenerateAppModel` e `process:quarkusGenerateCode` vieram do cache, e o `compileJava` e o `compileTestJava` rodaram. O comando passou, sem nenhuma falha de resolução. A rule `services-java` ganhou a descrição desta parte, e o PR #31 passa a fechar também a #30.
