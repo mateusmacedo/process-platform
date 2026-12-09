@@ -2364,3 +2364,15 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Por quê**: corrige a causa, que é o localizador ambíguo, e não o sintoma; o teste passa a conferir o título que a pessoa vê.
 - **Fonte**: log do job E2E do CI (run 48338033290) e os dois specs.
 - **Registro**: no momento da escolha, antes da correção.
+
+### Fechamento (09/12/2026): o achado java:S131 que a correção do S108 criou no `DataReferences`
+
+- **Fato**: na terceira rodada do CI do PR #31, todos os checks passaram e o quality gate ficou verde, mas o SonarCloud abriu um achado novo: java:S131 em `DataReferences.java:43` ("complete os casos com as constantes que faltam ou ponha um `default`"). O agente da aplicação tinha tirado o `default -> {}` vazio (java:S108) e avisado do risco. O `switch` trata 7 das 9 constantes do `CelExpr.ExprKind.Kind` da `dev.cel` 0.13.1; faltam `CONSTANT` e `NOT_SET`, que não leem dado.
+- **Opções**:
+  1. sair antes do `switch` para os tipos que não leem dado (um `EnumSet` com nome, `CONSTANT` e `NOT_SET`) e pôr `default` que lança erro para um tipo que uma versão futura da CEL venha a criar. O comportamento fica igual para os 9 tipos de hoje, e um tipo novo falha nos testes em vez de esconder um dado lido.
+  2. `case CONSTANT, NOT_SET -> {}`: o bloco vazio traz de volta o java:S108.
+  3. `default` com comentário dentro do bloco: o `AGENTS.md` da raiz proíbe comentário dentro do corpo.
+- **Escolhida**: 1, pelo orquestrador.
+- **Por quê**: fecha o `switch` sem bloco vazio e sem comentário no corpo, e deixa explícito o que não lê dado.
+- **Fonte**: busca de achados do SonarCloud no PR 31 (09/12/2026), o retorno do agente da aplicação (decisão D8) e o `javap` do enum `Kind` da `dev.cel:common:0.13.1`.
+- **Registro**: no momento da escolha, antes da correção.
