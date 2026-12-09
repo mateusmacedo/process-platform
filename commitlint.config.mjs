@@ -42,6 +42,10 @@ const isImperative = (subject) => {
   return !/[^su]s$/.test(first);
 };
 
+// NOTE: proxy para "descrição em inglês": acentos e demais caracteres fora do
+// ASCII imprimível indicam texto em português.
+const isPrintableAscii = (subject) => /^[\x20-\x7E]+$/.test(subject);
+
 export default {
   extends: ['@commitlint/config-conventional'],
   plugins: [
@@ -51,10 +55,8 @@ export default {
           !subject || isImperative(subject),
           'subject must start with an imperative verb (add, not added/adds/adding)',
         ],
-        // NOTE: proxy para "descrição em inglês": acentos e demais caracteres
-        // fora do ASCII imprimível indicam texto em português.
         'subject-ascii-only': ({ subject }) => [
-          !subject || /^[\x20-\x7E]+$/.test(subject),
+          !subject || isPrintableAscii(subject),
           'subject must be English (printable ASCII only)',
         ],
       },
