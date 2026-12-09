@@ -1,0 +1,27 @@
+import {
+  isFilledText,
+  isRecord,
+  type UnknownRecord,
+} from '@/shared/process/stored-values';
+import type { SimulationOutcome } from './process-simulation-contract';
+
+export function textOrNull(value: unknown): string | null {
+  return isFilledText(value) ? value : null;
+}
+
+/** O nome da tela; sem ele, o endereço ou o id que o identifica. */
+export function nameOf(value: UnknownRecord, fallback: string): string {
+  return isFilledText(value.name) ? value.name : fallback;
+}
+
+export function recordOrEmpty(value: unknown): UnknownRecord {
+  return isRecord(value) ? value : {};
+}
+
+export function toOutcome(value: unknown): SimulationOutcome | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { kind, label } = value;
+  return isFilledText(kind) && isFilledText(label) ? { kind, label } : null;
+}

@@ -19,6 +19,8 @@ export interface Problem {
   readonly instance?: string;
   /** Campos recusados, quando o serviço os lista (`invalid_input` e `invalid_card_fields`). */
   readonly fields?: readonly ProblemField[];
+  /** Os problemas do grafo de um `422 invalid_graph`, como vieram; quem os lê é o cliente de processos. */
+  readonly issues?: readonly unknown[];
 }
 
 export interface ProblemSource {
@@ -71,6 +73,7 @@ function serviceErrorAsProblem(source: ProblemSource): Problem | null {
     title: body.message,
     status,
     ...(fields.length > 0 ? { fields } : {}),
+    ...(Array.isArray(body.issues) ? { issues: body.issues } : {}),
   };
 }
 
