@@ -1,0 +1,81 @@
+package dev.playground.process.core.application.service;
+
+import dev.playground.process.core.ProcessError;
+import dev.playground.process.core.domain.model.DraftRevisionId;
+import dev.playground.process.core.domain.model.ProcessDefinition;
+import dev.playground.process.core.domain.model.ProcessDocument;
+import dev.playground.process.core.domain.model.ProcessId;
+import dev.playground.process.core.domain.model.ProcessPermission;
+import dev.playground.process.core.domain.model.ProcessSummary;
+import dev.playground.process.core.domain.model.StoredDraft;
+import dev.playground.process.core.domain.model.WorkspaceGrants;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import dev.playground.process.core.domain.port.out.Definitions;
+import dev.playground.process.core.domain.port.out.DraftDocuments;
+import dev.playground.process.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/**
+ * Grava o documento como a revisão seguinte do rascunho, sobre a revisão que
+ * quem pede leu; outra recusa com {@code precondition_failed}, com a corrente
+ * para o editor reler (ADR 0039).
+ */
+public final class SaveDraft {
+
+  private static final String STALE_DRAFT = "O rascunho mudou desde a última "
+      + "leitura. Recarregue e tente de novo.";
+
+  public record Command(WorkspaceId workspace, ProcessId process,
+      DraftRevisionId expected, ProcessDocument document) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(process, "process");
+      Objects.requireNonNull(expected, "expected");
+      Objects.requireNonNull(document, "document");
+    }
+  }
+
+  private final Grants grants;
+  private final Definitions definitions;
+  private final DraftDocuments drafts;
+  private final Clock clock;
+  private final Supplier<DraftRevisionId> revisionIds;
+
+  public SaveDraft(Grants grants, Definitions definitions,
+      DraftDocuments drafts, Clock clock,
+      Supplier<DraftRevisionId> revisionIds) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.definitions = Objects.requireNonNull(definitions, "definitions");
+    this.drafts = Objects.requireNonNull(drafts, "drafts");
+    this.clock = Objects.requireNonNull(clock, "clock");
+    this.revisionIds = Objects.requireNonNull(revisionIds, "revisionIds");
+  }
+
+  public Uni<StoredDraft> execute(Command command) {
+    return grants.in(command.workspace())
+        .invoke(granted -> granted.require(ProcessPermission.UPDATE))
+        .flatMap(granted -> ProcessLookup
+            .require(definitions, command.workspace(), command.process())
+            .flatMap(read -> save(command, granted, read)));
+  }
+
+  private Uni<StoredDraft> save(Command command, WorkspaceGrants granted,
+      ProcessSummary read) {
+    if (!read.draftRevision().id().equals(command.expected())) {
+      throw ProcessError.preconditionFailed(STALE_DRAFT);
+    }
+    ProcessDefinition.DraftSaved saved = read.definition().saveDraft(
+        read.draftRevision().number(), revisionIds.get(),
+        command.document().graph(), granted.person(), clock.instant());
+    return drafts
+        .put(command.workspace(), command.process(), saved.revision().id(),
+            command.document())
+        .chain(() -> definitions.saveDraft(read, saved))
+        .map(written -> new StoredDraft(saved.revision(),
+            command.document()));
+  }
+}

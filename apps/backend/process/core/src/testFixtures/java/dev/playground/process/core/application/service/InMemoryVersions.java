@@ -1,0 +1,110 @@
+package dev.playground.process.core.application.service;
+
+import dev.playground.process.core.ProcessError;
+import dev.playground.process.core.domain.model.CommandContext;
+import dev.playground.process.core.domain.model.DraftRevisionId;
+import dev.playground.process.core.domain.model.ProcessDefinition;
+import dev.playground.process.core.domain.model.ProcessId;
+import dev.playground.process.core.domain.model.ProcessSummary;
+import dev.playground.process.core.domain.model.StoredVersion;
+import dev.playground.process.core.domain.model.VersionSummary;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import dev.playground.process.core.domain.port.out.Versions;
+import io.smallrye.mutiny.Uni;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * As versões em memória, com as mesmas recusas do adaptador: a revisão já
+ * publicada e a definição que mudou.
+ */
+public class InMemoryVersions implements Versions {
+
+  private final Map<String, StoredVersion> versions = new HashMap<>();
+  private final Set<String> publishedRevisions = new HashSet<>();
+  private final InMemoryDefinitions definitions;
+  private final InMemoryDraftDocuments documents;
+  private final InMemoryReceipts receipts;
+
+  public InMemoryVersions(InMemoryDefinitions definitions,
+      InMemoryDraftDocuments documents, InMemoryReceipts receipts) {
+    this.definitions = definitions;
+    this.documents = documents;
+    this.receipts = receipts;
+  }
+
+  public void clear() {
+    versions.clear();
+    publishedRevisions.clear();
+  }
+
+  public void put(WorkspaceId workspace, ProcessId id, StoredVersion version) {
+    versions.put(key(workspace, id, version.version().number()), version);
+  }
+
+  @Override
+  public Uni<StoredVersion> find(WorkspaceId workspace, ProcessId id,
+      int number) {
+    return Uni.createFrom()
+        .item(() -> versions.get(key(workspace, id, number)));
+  }
+
+  @Override
+  public Uni<List<VersionSummary>> list(WorkspaceId workspace, ProcessId id) {
+    return Uni.createFrom().item(() -> {
+      List<VersionSummary> all = new ArrayList<>();
+      versions.forEach((key, stored) -> {
+        if (key.startsWith(workspace.value() + "/" + id.value() + "/")) {
+          all.add(stored.summary());
+        }
+      });
+      all.sort(Comparator.comparingInt(VersionSummary::number).reversed());
+      return all;
+    });
+  }
+
+  @Override
+  public Uni<VersionSummary> publish(ProcessSummary read,
+      ProcessDefinition.Published published, DraftRevisionId source,
+      CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      WorkspaceId workspace = read.workspace();
+      if (!publishedRevisions.add(workspace.value() + "/" + read.id().value()
+          + "/" + source.value())) {
+        throw ProcessError.revisionAlreadyPublished("revisão já publicada");
+      }
+      ProcessSummary stored = definitions.get(workspace, read.id());
+      if (stored.definition().latestVersion() != read.definition()
+          .latestVersion()) {
+        throw ProcessError.preconditionFailed("a definição mudou");
+      }
+      String json = documents.get(workspace, read.id(), source).json();
+      StoredVersion version = new StoredVersion(published.version(), source,
+          json);
+      put(workspace, read.id(), version);
+      definitions.withLatestVersion(stored, published.version().number());
+      receipts.store(workspace, context, version.summary());
+      return version.summary();
+    });
+  }
+
+  @Override
+  public Uni<Void> deactivate(WorkspaceId workspace, ProcessId id,
+      int number) {
+    return Uni.createFrom().voidItem().invoke(() -> {
+      StoredVersion stored = versions.get(key(workspace, id, number));
+      versions.put(key(workspace, id, number), new StoredVersion(
+          stored.version().deactivate(), stored.sourceRevision(),
+          stored.document()));
+    });
+  }
+
+  private static String key(WorkspaceId workspace, ProcessId id, int number) {
+    return workspace.value() + "/" + id.value() + "/" + number;
+  }
+}
