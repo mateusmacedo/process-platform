@@ -1922,3 +1922,19 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Por quê**: resposta do mantenedor à pergunta de 09/12/2026.
 - **Fonte**: saídas do hook e das rodadas de reprodução na sessão de 09/12/2026; pergunta e resposta na mesma sessão.
 - **Registro**: no momento da decisão, antes do segundo push.
+
+### Fechamento (09/12/2026): campos da issue da falha intermitente do `pre-push`
+
+- **Opções**: tipo `Bug` (o build falha sem mudança de código) ou `Tooling` (a suspeita está no modo em lote do `@nx/gradle`); sub-issue da #5 (a falha nasceu das dependências que a 02 deu ao `process`) ou só com a milestone, como trabalho transversal (o `board` pode ter o mesmo risco); prioridade `P1` (pode travar o CI e o merge) ou `P2`; estimativa 3 (causa desconhecida, com reprodução a montar) ou 2.
+- **Escolhida**: `Bug`, área `area:process`, milestone "02 Modelagem e publicação", sub-issue da #5, `P1`, estimativa 3 e `Status` `Todo`, pelo orquestrador.
+- **Por quê**: o mantenedor mandou registrar a falha numa issue e corrigir a causa antes do merge se o CI a repetir; ela nasceu das dependências novas do `process` nesta entrega, e o `P1` reflete que pode travar o merge.
+- **Fonte**: a decisão do mantenedor sobre o `pre-push` (entrada anterior) e as saídas do hook na sessão de 09/12/2026.
+- **Registro**: no momento da escolha, antes de criar a issue. A issue criada é a [#30](https://github.com/mateusmacedo/process-platform/issues/30).
+
+### Fechamento (09/12/2026): conferência antes de abrir o PR
+
+- **Opções**: 1) rodar de novo o `pr-guardian` inteiro, que repete a análise do code-guardian sobre o mesmo diff: ganha uma segunda leitura; perde uns 8 minutos e cerca de 230 mil tokens para um conteúdo que não mudou desde a análise da manhã. 2) usar o que já rodou hoje sobre o mesmo conteúdo: o code-guardian (1 achado real, decidido acima), o scanner de credenciais e de submódulos da divisão em commits, o commitlint em cada um dos commits e o `pre-push`: perde a segunda leitura.
+- **Escolhida**: 2, pelo orquestrador.
+- **Por quê**: depois da análise do code-guardian, só mudaram documentos de planos e a rule nova, que o `check-instructions` conferiu; as mensagens passaram pelo commitlint uma a uma.
+- **Fonte**: relatório do code-guardian de 09/12/2026 e as saídas dos hooks na mesma sessão.
+- **Registro**: no momento da escolha, antes de abrir o PR.
