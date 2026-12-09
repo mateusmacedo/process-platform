@@ -24,19 +24,18 @@ pnpm nx show project backoffice --json
 
 Quadro atual dos principais targets:
 
-| Projeto           | Targets                                                                                                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backoffice`      | `dev`, `build`, `start`, `serve-static`, `lint`, `test`, `test-ci`                                                                                                                                                      |
-| `backoffice-e2e`  | `e2e`, `e2e-ci`, `lint`, `typecheck`                                                                                                                                                                                    |
-| `backoffice-mock` | `up`, `down`, `reset`, `logs`, `status`, `smoke`, `validate`, `test`, `generate-environment`, `lint`                                                                                                                    |
-| `infra-local`     | `up`, `down`, `reset`, `logs`, `status`, `validate`                                                                                                                                                                     |
-| `backoffice-bff`  | `test`, `lint`, `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`, `invoke-local`, `serve`, `smoke`                                                                                                    |
-| `access`          | `test`, `spotlessCheck`, `quarkusDev` e as demais tasks do Gradle (**124 targets** no total), mais `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove` e `invoke-local` do plugin serverless e o `smoke` |
-| `access-core`     | Tasks do Gradle (`test`, `spotlessCheck`, `build`...); o `build` é o do Gradle e roda o `check`                                                                                                                         |
-| `playground`      | Raiz do build Gradle, sem targets úteis                                                                                                                                                                                 |
-| `nx-serverless`   | `test`, `typecheck`, `lint`                                                                                                                                                                                             |
+| Projeto          | Targets                                                                                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backoffice`     | `dev`, `build`, `start`, `serve-static`, `lint`, `test`, `test-ci`                                                                                                                                                      |
+| `backoffice-e2e` | `e2e`, `e2e-ci`, `lint`, `typecheck`                                                                                                                                                                                    |
+| `infra-local`    | `up`, `down`, `reset`, `logs`, `status`, `validate`                                                                                                                                                                     |
+| `backoffice-bff` | `test`, `lint`, `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`, `invoke-local`, `serve`, `smoke`                                                                                                    |
+| `access`         | `test`, `spotlessCheck`, `quarkusDev` e as demais tasks do Gradle (**124 targets** no total), mais `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove` e `invoke-local` do plugin serverless e o `smoke` |
+| `access-core`    | Tasks do Gradle (`test`, `spotlessCheck`, `build`...); o `build` é o do Gradle e roda o `check`                                                                                                                         |
+| `playground`     | Raiz do build Gradle, sem targets úteis                                                                                                                                                                                 |
+| `nx-serverless`  | `test`, `typecheck`, `lint`                                                                                                                                                                                             |
 
-`build-deps` e `watch-deps` também existem para os projetos com dependências construíveis. O `backoffice` não tem `typecheck`: o `next build` faz a checagem de tipos. Os targets de serviço (`pre-deploy`, `deploy`...) vêm do plugin local `tools/serverless`; veja o [guia de serviço serverless](./servico-serverless.md). Os do `backoffice-mock` (o mock da API do painel) estão no [guia da API do backoffice](./backoffice-api.md); rode-os sempre como `pnpm nx run backoffice-mock:<target>`, porque `nx reset` e `nx generate` são comandos do próprio Nx.
+`build-deps` e `watch-deps` também existem para os projetos com dependências construíveis. O `backoffice` não tem `typecheck`: o `next build` faz a checagem de tipos. Os targets de serviço (`pre-deploy`, `deploy`...) vêm do plugin local `tools/serverless`; veja o [guia de serviço serverless](./servico-serverless.md). Rode o `reset` do `infra-local` como `pnpm nx run infra-local:reset`, porque `nx reset` é comando do próprio Nx.
 
 ## Rodar tarefas
 
@@ -73,21 +72,21 @@ pnpm nx build backoffice --skip-nx-cache   # ignora o cache nesta execução
 pnpm nx reset                              # limpa cache local e o daemon
 ```
 
-Targets com efeito colateral (`dev`, `up`, `down`) não são cacheados. O `e2e` é: o resultado é reaproveitado enquanto os specs, o código do painel e do mock e as variáveis `CI` e `E2E_ALL_BROWSERS` não mudam. Para rodar de novo assim mesmo, use `--skip-nx-cache`.
+Targets com efeito colateral (`dev`, `up`, `down`) não são cacheados. O `e2e` é: o resultado é reaproveitado enquanto os specs, o código do painel e dos serviços `board` e `process` (dependências do `backoffice-e2e`) e as variáveis `CI` e `E2E_ALL_BROWSERS` não mudam. Para rodar de novo assim mesmo, use `--skip-nx-cache`.
 
 ## targetDefaults
 
 O `nx.json` define padrões por target. Cada entrada pode ter um `filter.plugin`, que restringe o padrão aos targets **inferidos por aquele plugin**, ou um `filter.executor`, que o restringe aos targets **daquele executor**. Isso importa porque o repositório mistura plugins (`@nx/next`, `@nx/vitest`, `@nx/gradle`, o plugin serverless...) e um padrão sem filtro vale para todos.
 
-| Target                                | Entrada                                                                                                            | Configuração                                                                                                                    | Efeito                                                                                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `build`                               | sem filtro                                                                                                         | `dependsOn: ["^build"]`, `cache: true`                                                                                          | Antes de construir, constrói as dependências; vale para todos os projetos.                                                                                         |
-| `build`                               | `@nx/next/plugin` e `@nx/js/typescript` (uma entrada cada)                                                         | `inputs: ["production", "^production"]`                                                                                         | O cache do build do Next e do TypeScript ignora arquivos de teste e de configuração de lint.                                                                       |
-| `build`                               | `@nx/next/plugin`                                                                                                  | as variáveis `NEXT_PUBLIC_PANEL_API`, `NEXT_PUBLIC_APP_NAME` e `NEXT_PUBLIC_STAGE` nas entradas                                 | As três entram no bundle no build; mudar qualquer uma gera outro hash, e o cache não devolve o build de outro ambiente nem o build sem a API do painel para o e2e. |
-| `*` e `build`                         | executor `@nx/gradle:gradle`                                                                                       | `inputs`: o que já valia, mais `{workspaceRoot}/settings.gradle`, `{workspaceRoot}/build.gradle` e `{projectRoot}/build.gradle` | Mudar o build do Gradle invalida o cache dos targets do Gradle. O `sharedGlobals` **não** alcança esses targets (testado), por isso as entradas ficam aqui.        |
-| `*`, `build` e `quarkusGenerateCode*` | executor `@nx/gradle:gradle`; no `build`, também o plugin `./tools/serverless` nos projetos com a tag `stack:java` | `ultracache: { mode: "off" }`                                                                                                   | O hash desses targets vem das `inputs` declaradas, e não da leitura gravada pelo Ultracache do Nx Cloud (veja abaixo).                                             |
-| `test`                                | `@nx/vitest`                                                                                                       | `dependsOn: ["^build"]` e a variável `VITEST_COVERAGE` nas entradas                                                             | Só os testes do Vitest rodam depois do build das dependências. Com `VITEST_COVERAGE=1` o hash muda e o cache sem coverage não é reaproveitado.                     |
-| `e2e`                                 | sem filtro                                                                                                         | a variável `E2E_ALL_BROWSERS` nas entradas                                                                                      | Rodar com todos os browsers também gera outro hash.                                                                                                                |
+| Target                                | Entrada                                                                                                            | Configuração                                                                                                                    | Efeito                                                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`                               | sem filtro                                                                                                         | `dependsOn: ["^build"]`, `cache: true`                                                                                          | Antes de construir, constrói as dependências; vale para todos os projetos.                                                                                  |
+| `build`                               | `@nx/next/plugin` e `@nx/js/typescript` (uma entrada cada)                                                         | `inputs: ["production", "^production"]`                                                                                         | O cache do build do Next e do TypeScript ignora arquivos de teste e de configuração de lint.                                                                |
+| `build`                               | `@nx/next/plugin`                                                                                                  | as variáveis `NEXT_PUBLIC_APP_NAME` e `NEXT_PUBLIC_STAGE` nas entradas                                                          | As duas entram no bundle no build; mudar qualquer uma gera outro hash, e o cache não devolve o build de outro ambiente.                                     |
+| `*` e `build`                         | executor `@nx/gradle:gradle`                                                                                       | `inputs`: o que já valia, mais `{workspaceRoot}/settings.gradle`, `{workspaceRoot}/build.gradle` e `{projectRoot}/build.gradle` | Mudar o build do Gradle invalida o cache dos targets do Gradle. O `sharedGlobals` **não** alcança esses targets (testado), por isso as entradas ficam aqui. |
+| `*`, `build` e `quarkusGenerateCode*` | executor `@nx/gradle:gradle`; no `build`, também o plugin `./tools/serverless` nos projetos com a tag `stack:java` | `ultracache: { mode: "off" }`                                                                                                   | O hash desses targets vem das `inputs` declaradas, e não da leitura gravada pelo Ultracache do Nx Cloud (veja abaixo).                                      |
+| `test`                                | `@nx/vitest`                                                                                                       | `dependsOn: ["^build"]` e a variável `VITEST_COVERAGE` nas entradas                                                             | Só os testes do Vitest rodam depois do build das dependências. Com `VITEST_COVERAGE=1` o hash muda e o cache sem coverage não é reaproveitado.              |
+| `e2e`                                 | sem filtro                                                                                                         | a variável `E2E_ALL_BROWSERS` nas entradas                                                                                      | Rodar com todos os browsers também gera outro hash.                                                                                                         |
 
 O `^` em `^build` significa "o target `build` dos projetos de que este depende". Sem `^`, seria o próprio projeto.
 
@@ -116,15 +115,14 @@ O `nx.json` tem `sync.applyChanges: true`: ao rodar um target, o Nx aplica as co
 
 Cada projeto declara tags:
 
-| Projeto           | Tags                                                              | Onde estão                        |
-| ----------------- | ----------------------------------------------------------------- | --------------------------------- |
-| `backoffice`      | `scope:backoffice`, `type:app`                                    | campo `nx.tags` do `package.json` |
-| `backoffice-mock` | `scope:backoffice`, `type:tool`                                   | `project.json`                    |
-| `infra-local`     | `scope:infra`, `type:tool`                                        | `project.json`                    |
-| `backoffice-bff`  | `type:app`, `stack:go`, `platform:serverless`, `scope:backoffice` | `project.json`                    |
-| `access`          | `type:app`, `stack:java`, `platform:serverless`, `scope:access`   | `project.json`                    |
-| `access-core`     | `type:lib`, `stack:java`                                          | `project.json`                    |
-| `nx-serverless`   | `type:tool`, `scope:shared`                                       | `project.json`                    |
+| Projeto          | Tags                                                              | Onde estão                        |
+| ---------------- | ----------------------------------------------------------------- | --------------------------------- |
+| `backoffice`     | `scope:backoffice`, `type:app`                                    | campo `nx.tags` do `package.json` |
+| `infra-local`    | `scope:infra`, `type:tool`                                        | `project.json`                    |
+| `backoffice-bff` | `type:app`, `stack:go`, `platform:serverless`, `scope:backoffice` | `project.json`                    |
+| `access`         | `type:app`, `stack:java`, `platform:serverless`, `scope:access`   | `project.json`                    |
+| `access-core`    | `type:lib`, `stack:java`                                          | `project.json`                    |
+| `nx-serverless`  | `type:tool`, `scope:shared`                                       | `project.json`                    |
 
 O `playground`, a raiz do Gradle, vem do `@nx/gradle` e não declara tags. Use as tags para filtrar:
 
@@ -202,12 +200,12 @@ A política é **rápida por padrão, completa só no release**.
 
 O `.github/workflows/ci.yml` (PR e push na `main`) tem três jobs:
 
-| Job      | O que roda                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------- |
-| `Format` | `biome ci`: só nos arquivos alterados no PR; no repositório inteiro no push para a `main`.                    |
-| `Checks` | `nx sync:check`, depois `nx affected -t lint typecheck test build --parallel=3` e `nx fix-ci`.                |
-| `E2E`    | Só se algum projeto de e2e foi afetado: sobe o mock da API do painel e roda `nx affected -t e2e` no Chromium. |
+| Job      | O que roda                                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Format` | `biome ci`: só nos arquivos alterados no PR; no repositório inteiro no push para a `main`.                                                                 |
+| `Checks` | `nx sync:check`, depois `nx affected -t lint typecheck test build --parallel=3` e `nx fix-ci`.                                                             |
+| `E2E`    | Só se algum projeto de e2e foi afetado: roda `nx affected -t e2e` no Chromium, com o BFF e os serviços simulados no navegador, sem Floci e sem mock no ar. |
 
-O `.github/workflows/release.yml` (só disparo manual, com a opção `dry-run`) roda o nível completo, com `biome ci .`, `nx run-many -t lint typecheck test build spotlessCheck` com coverage e `nx run-many -t e2e` em todos os browsers, com o mock da API do painel no ar, e **depois** o `nx release` (veja o [guia de release](./release.md)).
+O `.github/workflows/release.yml` (só disparo manual, com a opção `dry-run`) roda o nível completo, com `biome ci .`, `nx run-many -t lint typecheck test build spotlessCheck` com coverage e `nx run-many -t e2e` em todos os browsers, e **depois** o `nx release` (veja o [guia de release](./release.md)).
 
 O job `Checks` usa o `nrwl/nx-set-shas`, que define `NX_BASE` e `NX_HEAD` para o `affected` comparar com o último CI verde. O `nx fix-ci` aciona o self-healing do Nx Cloud, que propõe correções para falhas; o acompanhamento de uma execução é feito pela skill `monitor-ci`. O cache de tarefas é o remoto do Nx Cloud: o CI não guarda `.nx/cache` entre execuções.

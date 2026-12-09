@@ -51,7 +51,6 @@ flowchart TB
   subgraph existentes["Existe"]
     backoffice["backoffice<br/>Next.js 16, React 19 e CoreUI 5<br/>apps/frontend/backoffice"]
     e2e["backoffice-e2e<br/>Playwright<br/>apps/frontend/backoffice-e2e"]
-    mock["backoffice-mock<br/>contrato OpenAPI e Mockoon<br/>apps/frontend/backoffice-mock"]
     infralocal["infra-local<br/>Floci e bootstrap idempotente<br/>infra/local"]
     plugin["Plugin Nx de Serverless<br/>tools/serverless"]
     servicos["Serviços<br/>backoffice-bff (Go); access, board, process, run e task (Java, Quarkus)<br/>apps/backend"]
@@ -67,8 +66,7 @@ flowchart TB
   floci[("Floci<br/>localhost:4566")]
 
   e2e -->|testa| backoffice
-  backoffice -->|lê e grava as definições de processo, um documento por vez| mock
-  e2e -->|semeia a base dos testes em| mock
+  backoffice -->|fala com os serviços só pelo BFF| servicos
   infralocal -->|provisiona| floci
   servicos -->|sobem em| floci
   plugin -->|infere targets de| servicos
@@ -85,8 +83,7 @@ flowchart TB
 | Container                   | Pasta                                        | Tecnologia                                               | Responsabilidade                                                                                                                                                                                                                                                                                                                                  |
 | --------------------------- | -------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **backoffice**              | `apps/frontend/backoffice`                   | Next.js 16.4, React 19, CoreUI Free 5.x                  | Painel administrativo: shell com menu por permissão, tema, breadcrumb, estados, toast e modal; quadros kanban com relações entre cards de quadros diferentes, editor de processos e execução dos processos nos cards. Build `standalone`.                                                                                                         |
-| **backoffice-e2e**          | `apps/frontend/backoffice-e2e`               | Playwright                                               | Testes de ponta a ponta do painel, com o serviço `board` simulado no navegador (conferido contra o OpenAPI dele) e as definições de processo no mock, cada teste a partir da base própria. Por padrão roda só o Chromium.                                                                                                                         |
-| **backoffice-mock**         | `apps/frontend/backoffice-mock`              | OpenAPI 3.1, Mockoon CLI em container                    | Contrato das definições de processo da API do painel e o mock dela em `127.0.0.1:4010`, com os processos de demonstração gerados pelo código do painel ([ADR 0018](../adr/0018-contrato-openapi-e-mock-da-api-do-backoffice.md)).                                                                                                                 |
+| **backoffice-e2e**          | `apps/frontend/backoffice-e2e`               | Playwright                                               | Testes de ponta a ponta do painel, com o BFF e os serviços `board` e `process` simulados no navegador, em memória e sem Floci (cada pedido e cada resposta conferidos contra o OpenAPI do serviço dono), cada teste a partir da base própria. Por padrão roda só o Chromium.                                                                      |
 | **infra-local**             | `infra/local`                                | Docker Compose, Floci, AWS CLI                           | Sobe o ambiente AWS local e provisiona buckets, filas, tabelas e parâmetros SSM de forma idempotente.                                                                                                                                                                                                                                             |
 | **Terraform local**         | `infra/terraform`                            | Terraform 1.11 ou mais novo                              | Provisiona no Floci a plataforma (rede, ECR, ALB, cluster ECS e EKS opcional) e os serviços de container em EC2, ECS ou EKS, com o contrato no SSM. Veja o [README](../../infra/terraform/README.md).                                                                                                                                             |
 | **Plugin Nx de Serverless** | `tools/serverless` (projeto `nx-serverless`) | TypeScript, `@nx/devkit`                                 | Infere os targets de cada serviço (`pre-deploy`, `package`, `deploy`, `remove`, `invoke-local` e, em Go e Java, `build`), com uma configuration por stage (`floci`, `dev`, `homolog`, `prod`). Traz os executors `validate` e `go-build` e os generators `service-go` e `service-java` (eventos `http`, `sqs` e `scheduled`; em Java, só `http`). |
