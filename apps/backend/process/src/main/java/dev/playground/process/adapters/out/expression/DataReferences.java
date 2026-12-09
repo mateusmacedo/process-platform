@@ -6,6 +6,7 @@ import dev.cel.common.ast.CelExpr.CelComprehension;
 import dev.cel.common.ast.CelExpr.ExprKind.Kind;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,13 +35,22 @@ final class DataReferences {
     return List.copyOf(found);
   }
 
+  /** A constante e a expressão vazia não leem dado nenhum. */
+  private static final Set<Kind> READS_NO_DATA = EnumSet.of(Kind.CONSTANT,
+      Kind.NOT_SET);
+
   /**
-   * NOTE: a constante e a expressão vazia ({@code CONSTANT} e
-   * {@code NOT_SET}) não leem dado nenhum e por isso não têm caso.
+   * NOTE: um tipo de expressão que uma versão nova da CEL venha a criar cai
+   * no {@code default} e falha, em vez de esconder um dado que a expressão
+   * lê.
    */
   private static void collect(CelExpr expression, Set<String> locals,
       Set<List<String>> found) {
-    switch (expression.getKind()) {
+    Kind kind = expression.getKind();
+    if (READS_NO_DATA.contains(kind)) {
+      return;
+    }
+    switch (kind) {
       case IDENT, SELECT -> collectSelection(expression, locals, found);
       case CALL -> collectCall(expression.call(), locals, found);
       case LIST -> collectAll(expression.list().elements(), locals, found);
@@ -48,6 +58,8 @@ final class DataReferences {
       case STRUCT -> collectStruct(expression.struct(), locals, found);
       case COMPREHENSION -> collectLoop(expression.comprehension(), locals,
           found);
+      default -> throw new IllegalStateException(
+          "Tipo de expressão CEL sem tratamento: " + kind);
     }
   }
 
