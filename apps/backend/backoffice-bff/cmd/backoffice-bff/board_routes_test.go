@@ -1,13 +1,10 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -18,64 +15,12 @@ import (
 
 const boardContractPath = "../../../board/openapi/openapi.yaml"
 
-var (
-	contractPathLine   = regexp.MustCompile(`^  (/\S+):$`)
-	contractMethodLine = regexp.MustCompile(`^    (get|post|put|patch|delete):$`)
-	routeParameter     = regexp.MustCompile(`\{([^}]+)\}`)
-)
-
 func boardThrough(service *stubRelay, request *http.Request) *http.Response {
 	return serveThrough(boardRelay, service, &stubProvider{}, request)
 }
 
-func samplePath(pattern string) (method, path string) {
-	method, path, _ = strings.Cut(pattern, " ")
-	return method, routeParameter.ReplaceAllString(path, "$1-1")
-}
-
-func boardContractOperations(t *testing.T) []string {
-	t.Helper()
-	file, err := os.Open(boardContractPath)
-	if err != nil {
-		t.Fatalf("contrato do board ilegível: %v", err)
-	}
-	t.Cleanup(func() { _ = file.Close() })
-
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, 64<<10), 1<<20)
-	var operations []string
-	inPaths, path := false, ""
-	for scanner.Scan() {
-		line := scanner.Text()
-		if line == "paths:" {
-			inPaths = true
-			continue
-		}
-		if !inPaths {
-			continue
-		}
-		if isTopLevelKey(line) {
-			break
-		}
-		if match := contractPathLine.FindStringSubmatch(line); match != nil {
-			path = match[1]
-		}
-		if match := contractMethodLine.FindStringSubmatch(line); match != nil {
-			operations = append(operations, strings.ToUpper(match[1])+" "+panelAPIPrefix+path)
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		t.Fatalf("contrato do board ilegível: %v", err)
-	}
-	return operations
-}
-
-func isTopLevelKey(line string) bool {
-	return line != "" && line[0] != ' '
-}
-
 func TestBoardRoutesSeguemOContratoDoBoard(t *testing.T) {
-	contract := boardContractOperations(t)
+	contract := contractOperations(t, boardContractPath)
 	if len(contract) == 0 {
 		t.Fatal("nenhuma operação lida do contrato do board: o formato do arquivo mudou")
 	}

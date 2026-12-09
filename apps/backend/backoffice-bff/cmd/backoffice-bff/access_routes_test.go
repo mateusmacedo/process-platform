@@ -61,6 +61,11 @@ func signedIn(request *http.Request) *http.Request {
 	return withCookie(withCookie(request, accessCookie, "token-da-ana"), refreshCookie, "refresh-da-ana")
 }
 
+func writingFromPanel(request *http.Request) *http.Request {
+	request.Header.Set("Origin", panelURL)
+	return signedIn(request)
+}
+
 func TestAccessRoutesRepassamAChamadaComOBearerDeQuemEstaLogado(t *testing.T) {
 	service := &stubRelay{reply: relay.Reply{Status: http.StatusCreated, Header: jsonHeader(), Body: []byte(`{"id":"w-9"}`)}}
 	request := signedIn(httptest.NewRequest(http.MethodPost, "/access/workspaces/w-1/roles?x=1", strings.NewReader(`{"name":"Leitor"}`)))

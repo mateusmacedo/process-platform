@@ -22,6 +22,4 @@ export OIDC_LOGOUT_URL="${oauth_base_url}/logout"
 export OIDC_REVOCATION_URL="${oauth_base_url}/oauth2/revoke"
 export ACCESS_BASE_URL="$(contract_value access/api/base-url)"
 export BOARD_BASE_URL="$(contract_value board/api/base-url)"
-# NOTE: o mock da API do painel (apps/frontend/backoffice-mock) no loopback do host;
-# PANEL_API_BASE_URL vazia desliga as rotas /panel-api.
-export PANEL_API_BASE_URL="${PANEL_API_BASE_URL-http://127.0.0.1:${BACKOFFICE_MOCK_PORT:-4010}}"
+export PROCESS_BASE_URL="$(contract_value process/api/base-url)"

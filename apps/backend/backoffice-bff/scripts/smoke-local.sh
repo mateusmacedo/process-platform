@@ -25,6 +25,8 @@ readonly pool_id="$(contract_value platform/cognito-user-pool/id)"
 readonly board_table="$(contract_value board/table/name)"
 readonly bucket="$(contract_value board/attachments-bucket/name)"
 readonly access_table="$(contract_value access/table/name)"
+readonly process_table="$(contract_value process/table/name)"
+readonly drafts_bucket="$(contract_value process/drafts-bucket/name)"
 # NOTE: o teto do anexo no board; no teto, o envio em base64 e a resposta
 # binária são os maiores que o repasse leva.
 readonly attachment_bytes=512000
@@ -64,13 +66,20 @@ delete_board_items() {
     --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${board_table}"
 }
 
+delete_process_items() {
+  aws dynamodb scan --table-name "${process_table}" --consistent-read --projection-expression 'pk, sk' \
+    --filter-expression 'begins_with(pk, :prefix)' --output json \
+    --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${process_table}"
+}
+
 # WHY: o bucket é versionado; a remoção pela rota deixa a versão antiga e o
 # marcador de exclusão, que só saem apagando cada versão.
 delete_object_versions() {
-  aws s3api list-object-versions --bucket "${bucket}" --prefix "${workspace_id}/" --output json |
+  local target_bucket="$1"
+  aws s3api list-object-versions --bucket "${target_bucket}" --prefix "${workspace_id}/" --output json |
     jq -c '((.Versions // []) + (.DeleteMarkers // []))[] | {Key, VersionId}' |
     while read -r version; do
-      aws s3api delete-object --bucket "${bucket}" --key "$(jq -r .Key <<<"${version}")" \
+      aws s3api delete-object --bucket "${target_bucket}" --key "$(jq -r .Key <<<"${version}")" \
         --version-id "$(jq -r .VersionId <<<"${version}")" >/dev/null
     done
 }
@@ -85,7 +94,9 @@ cleanup() {
   aws cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true
   if [[ -n "${workspace_id}" && "${workspace_id}" != null ]]; then
     delete_board_items || true
-    delete_object_versions || true
+    delete_process_items || true
+    delete_object_versions "${bucket}" || true
+    delete_object_versions "${drafts_bucket}" || true
     delete_workspace || true
   fi
   [[ "${failed}" == 0 ]] || cat "${work_dir}/bff.log"
@@ -177,6 +188,7 @@ sign_in_at_provider() {
 }
 
 [[ -n "${BOARD_BASE_URL}" ]] || { fail "o board não está implantado no Floci (pnpm nx deploy board)"; exit 1; }
+[[ -n "${PROCESS_BASE_URL}" ]] || { fail "o process não está implantado no Floci (pnpm nx deploy process)"; exit 1; }
 lambda_api_id="$(aws apigatewayv2 get-apis --query "Items[?Name=='local-backoffice-bff'].ApiId | [0]" --output text)"
 [[ -n "${lambda_api_id}" && "${lambda_api_id}" != None ]] ||
   { fail "o BFF não está implantado no Floci (pnpm nx deploy backoffice-bff)"; exit 1; }
@@ -263,10 +275,31 @@ expect "rota fora da lista responde 404 do BFF" \
   "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/outra") $(jq -r .error.code "${work_dir}/body")" "404 not_found"
 expect "a rota antiga dos quadros não passa mais" "$(call_panel GET "${bff}/panel-api/boards")" 404
 
+readonly process_document='{"version":2,"lanes":[],"graph":{"nodes":[{"id":"start","type":"start","position":{"x":0,"y":0},"data":{"label":"Início","trigger":"manual"}}],"edges":[]}}'
+readonly processes_url="${bff}/panel-api/v1/workspaces/${workspace_id}/processes"
+expect "o process responde a lista de processos pelo BFF" "$(call_panel GET "${processes_url}")" 200
+expect "a lista de processos do workspace novo vem vazia" "$(jq -c .items "${work_dir}/body")" "[]"
+expect "o process responde o catálogo de nós pelo BFF" \
+  "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/node-types")" 200
+expect "o catálogo traz os 18 tipos de nó" "$(jq -r '.items | length' "${work_dir}/body")" 18
+expect "criar o processo pelo BFF responde 201" \
+  "$(write_panel_json POST "${processes_url}" process \
+    "$(jq -cn --argjson document "${process_document}" '{name: "Processo smoke", document: $document}')")" 201
+process_id="$(jq -r .id "${work_dir}/body")"
+expect "o processo volta com a revisão no ETag" "$(header_value etag)" "\"$(jq -r .revision "${work_dir}/body")\""
+expect "ler o rascunho do processo pelo BFF responde 200" "$(call_panel GET "${processes_url}/${process_id}/draft")" 200
+expect "salvar o rascunho sem If-Match responde o 428 do process" \
+  "$(write_panel_json PUT "${processes_url}/${process_id}/draft" draft \
+    "$(jq -cn --argjson document "${process_document}" '{document: $document}')")" 428
+expect "o 428 volta com o código do process" "$(jq -r .error.code "${work_dir}/body")" precondition_required
+
 readonly lambda_cards_url="${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/cards"
 expect "na Lambda, a lista de quadros responde 200" \
   "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/boards")" 200
 expect "na Lambda, a lista traz o quadro criado" "$(jq -r '.items[0].id' "${work_dir}/body")" "${board_id}"
+expect "na Lambda, a lista de processos responde 200" \
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/processes")" 200
+expect "na Lambda, a lista traz o processo criado" "$(jq -r '.items[0].id' "${work_dir}/body")" "${process_id}"
 expect "na Lambda, anexar 500 KB responde 201" \
   "$(write_panel POST "${lambda_cards_url}/${card_id}/attachments" lambda-attachment -H "${json_content_type}" \
     --data-binary "@${upload_json}")" 201
