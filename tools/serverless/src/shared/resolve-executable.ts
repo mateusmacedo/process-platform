@@ -50,6 +50,17 @@ function executableFileNames({
   return extensions.map((extension) => `${name}${extension.toLowerCase()}`);
 }
 
+// NOTE: no Windows os bits de permissão do Node não refletem as ACLs, então só
+// a exigência de caminho absoluto vale lá.
+function isNotWritableByOthers(
+  mode: number,
+  platform: NodeJS.Platform,
+): boolean {
+  return platform === 'win32' || (mode & OTHERS_WRITE_BIT) === 0;
+}
+
+// WHY: pasta do PATH que não existe só não tem o binário; seguir para a
+// próxima é o comportamento da busca do próprio sistema.
 function isTrustedDirectory({
   directory,
   platform,
@@ -64,18 +75,12 @@ function isTrustedDirectory({
   try {
     mode = statSync(directory).mode;
   } catch {
-    // WHY: pasta do PATH que não existe só não tem o binário; seguir para a
-    // próxima é o comportamento da busca do próprio sistema.
     return false;
   }
-  // NOTE: no Windows os bits de permissão do Node não refletem as ACLs, então
-  // só a exigência de caminho absoluto vale lá.
-  if (platform === 'win32') {
-    return true;
-  }
-  return (mode & OTHERS_WRITE_BIT) === 0;
+  return isNotWritableByOthers(mode, platform);
 }
 
+// WHY: arquivo ausente ou sem permissão de execução não é candidato.
 function isExecutableFile(path: string): boolean {
   try {
     if (!statSync(path).isFile()) {
@@ -84,7 +89,6 @@ function isExecutableFile(path: string): boolean {
     accessSync(path, constants.X_OK);
     return true;
   } catch {
-    // WHY: arquivo ausente ou sem permissão de execução não é candidato.
     return false;
   }
 }

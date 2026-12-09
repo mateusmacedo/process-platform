@@ -30,10 +30,10 @@ export const isPlainObject = (
 ): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+// WHY: parseDocument separa erros de sintaxe de avisos; tags do CloudFormation
+// (`!Ref`, `!GetAtt`) geram só aviso e são legítimas aqui.
 export function parseYamlObject(raw: string): Record<string, unknown> | null {
   yamlModule ??= loadYaml();
-  // WHY: parseDocument separa erros de sintaxe de avisos; tags do
-  // CloudFormation (`!Ref`, `!GetAtt`) geram só aviso e são legítimas aqui.
   const document = yamlModule.parseDocument(raw);
   if (document.errors.length > 0) {
     return null;
