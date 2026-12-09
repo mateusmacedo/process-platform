@@ -153,6 +153,32 @@
         "ultracache": { "mode": "off" }
       }
     ],
+    "compileJava": [
+      {
+        "filter": { "executor": "@nx/gradle:gradle" },
+        "options": {
+          "includeDependsOnTasks": [
+            ":{projectName}:quarkusGenerateCode",
+            ":{projectName}:quarkusGenerateAppModel"
+          ]
+        },
+        "ultracache": { "mode": "off" }
+      }
+    ],
+    "compileTestJava": [
+      {
+        "filter": { "executor": "@nx/gradle:gradle" },
+        "options": {
+          "includeDependsOnTasks": [
+            ":{projectName}:quarkusGenerateCode",
+            ":{projectName}:quarkusGenerateCodeTests",
+            ":{projectName}:quarkusGenerateAppModel",
+            ":{projectName}:quarkusGenerateTestAppModel"
+          ]
+        },
+        "ultracache": { "mode": "off" }
+      }
+    ],
     "build": [
       {
         "dependsOn": ["^build"],
