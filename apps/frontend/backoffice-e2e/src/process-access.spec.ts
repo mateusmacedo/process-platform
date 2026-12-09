@@ -37,7 +37,9 @@ test.describe('editor de processos: permissões', () => {
 
     await expect(page).toHaveURL(/\/sem-acesso/);
     await expect(
-      page.getByText('Esta área não está liberada para você'),
+      page.getByRole('heading', {
+        name: 'Esta área não está liberada para você',
+      }),
     ).toBeVisible();
   });
 

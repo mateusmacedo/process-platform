@@ -25,7 +25,9 @@ test.describe('quadro kanban: permissão de leitura', () => {
 
     await expect(page).toHaveURL(/\/sem-acesso/);
     await expect(
-      page.getByText('Esta área não está liberada para você'),
+      page.getByRole('heading', {
+        name: 'Esta área não está liberada para você',
+      }),
     ).toBeVisible();
     await expect(sideMenu(page)).toBeVisible();
     await expect(menuLink(page, 'Quadro')).toHaveCount(0);
