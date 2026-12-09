@@ -1,0 +1,129 @@
+package dev.playground.process.core.domain.model;
+
+import static dev.playground.process.core.domain.model.TestGraphs.around;
+import static dev.playground.process.core.domain.model.TestGraphs.graph;
+import static dev.playground.process.core.domain.model.TestGraphs.link;
+import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class RevisionDiffTest {
+
+  private static final Graph BEFORE = around(node("t", NodeKind.TASK));
+
+  @Test
+  void findsNoChangeBetweenEqualRevisions() {
+    RevisionDiff diff = RevisionDiff.between(BEFORE, BEFORE);
+
+    assertTrue(diff.isEmpty());
+  }
+
+  @Test
+  void findsAnAddedNode() {
+    Node added = Node.of("n", NodeKind.HUMAN_TASK, "Revisar");
+    Graph after = graph(append(BEFORE.nodes(), added), BEFORE.edges());
+
+    RevisionDiff diff = RevisionDiff.between(BEFORE, after);
+
+    assertEquals(List.of(new NodeChange("n", "Revisar", "Tarefa humana",
+        RevisionChange.ADDED, List.of())), diff.nodes());
+    assertFalse(diff.isEmpty());
+  }
+
+  @Test
+  void findsARemovedNodeByItsOldName() {
+    Graph after = graph(List.of(BEFORE.nodes().get(0),
+        BEFORE.nodes().get(2)), BEFORE.edges());
+
+    RevisionDiff diff = RevisionDiff.between(BEFORE, after);
+
+    assertEquals(List.of(new NodeChange("t", "t", "Etapa",
+        RevisionChange.REMOVED, List.of())), diff.nodes());
+  }
+
+  @Test
+  void listsTheFieldsThatChangedInANode() {
+    Node changed = new Node("t", NodeKind.HUMAN_TASK, "Revisar", "l1", "p",
+        NodeData.empty().with(NodeField.ROLE, "Analista")
+            .with(NodeField.DUE_IN, new Duration(2, "days")));
+    Graph after = graph(List.of(BEFORE.nodes().get(0), changed,
+        BEFORE.nodes().get(2)), BEFORE.edges());
+
+    RevisionDiff diff = RevisionDiff.between(BEFORE, after);
+
+    NodeChange change = diff.nodes().get(0);
+    assertEquals(RevisionChange.CHANGED, change.change());
+    assertEquals("Revisar", change.name());
+    assertEquals(List.of("tipo", "etapa a que está presa", "título", "raia",
+        "papel", "prazo"), change.fields());
+  }
+
+  @Test
+  void ignoresTheSamePortWrittenOrLeftDefault() {
+    Edge withoutPorts = new Edge("s-out-t", "s", null, "t", null, null);
+    Graph after = graph(BEFORE.nodes(), List.of(withoutPorts,
+        BEFORE.edges().get(1)));
+
+    assertTrue(RevisionDiff.between(BEFORE, after).isEmpty());
+  }
+
+  @Test
+  void findsAnAddedRemovedAndSwappedEdge() {
+    Edge swapped = new Edge("s-out-t", "s", null, "e", null, "atalho");
+    Edge removed = link("t", "e");
+    Graph after = graph(BEFORE.nodes(), List.of(swapped,
+        new Edge("new", "t", null, "ghost", null, null)));
+
+    RevisionDiff diff = RevisionDiff.between(BEFORE, after);
+
+    assertEquals(List.of(
+        new EdgeChange("s-out-t", "Conexão de s para e, atalho",
+            RevisionChange.CHANGED),
+        new EdgeChange("new", "Conexão de t para ghost",
+            RevisionChange.ADDED),
+        new EdgeChange(removed.id(), "Conexão de t para e",
+            RevisionChange.REMOVED)),
+        diff.edges());
+  }
+
+  @Test
+  void findsAnAddedRenamedAndRemovedLane() {
+    Graph before = BEFORE.withLanes(List.of(new Lane("l1", "Compras"),
+        new Lane("l2", "Fiscal")));
+    Graph after = BEFORE.withLanes(List.of(new Lane("l1", "Suprimentos"),
+        new Lane("l3", "Jurídico")));
+
+    RevisionDiff diff = RevisionDiff.between(before, after);
+
+    assertEquals(List.of(
+        new LaneChange("l1", "Suprimentos", RevisionChange.CHANGED,
+            "Compras"),
+        new LaneChange("l3", "Jurídico", RevisionChange.ADDED, null),
+        new LaneChange("l2", "Fiscal", RevisionChange.REMOVED, null)),
+        diff.lanes());
+    assertNull(diff.lanes().get(1).previousName());
+  }
+
+  @Test
+  void countsAChangedEdgeLabelAndIgnoresAnEmptyOne() {
+    Edge blankLabel = new Edge("s-out-t", "s", "out", "t", "in", " ");
+    Graph after = graph(BEFORE.nodes(), List.of(blankLabel,
+        BEFORE.edges().get(1)));
+
+    RevisionDiff diff = RevisionDiff.between(BEFORE, after);
+
+    assertEquals("Conexão de s para t", diff.edges().get(0).description());
+  }
+
+  private static List<Node> append(List<Node> nodes, Node extra) {
+    List<Node> all = new ArrayList<>(nodes);
+    all.add(extra);
+    return all;
+  }
+}

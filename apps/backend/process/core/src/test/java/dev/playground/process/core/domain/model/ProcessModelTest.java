@@ -1,0 +1,84 @@
+package dev.playground.process.core.domain.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.process.core.ProcessError;
+import dev.playground.process.core.domain.port.out.Receipt;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class ProcessModelTest {
+
+  private static final WorkspaceId WS = new WorkspaceId("w-1");
+
+  @Test
+  void findsAPermissionByItsCode() {
+    assertEquals(Optional.of(ProcessPermission.PUBLISH),
+        ProcessPermission.of("processes:publish"));
+    assertEquals(Optional.empty(), ProcessPermission.of("boards:read"));
+  }
+
+  @Test
+  void requiresTheGrantedPermissions() {
+    WorkspaceGrants grants = new WorkspaceGrants(WS, new PersonId("p-ana"),
+        Set.of(ProcessPermission.READ));
+
+    grants.require(ProcessPermission.READ);
+
+    assertTrue(grants.allows(ProcessPermission.READ));
+    assertFalse(grants.allows(ProcessPermission.CREATE));
+    assertEquals(ProcessError.Code.FORBIDDEN, assertThrows(
+        ProcessError.class, () -> grants.require(ProcessPermission.CREATE))
+        .code());
+  }
+
+  @Test
+  void acceptsOnlyVisibleCharactersInTheIdempotencyKey() {
+    assertEquals("k-1", new IdempotencyKey("k-1").value());
+    for (String key : new String[]{"", "com espaço", "a".repeat(129)}) {
+      assertEquals(ProcessError.Code.INVALID_INPUT, assertThrows(
+          ProcessError.class, () -> new IdempotencyKey(key)).code());
+    }
+  }
+
+  @Test
+  void answersTheSameRequestOfAReceipt() {
+    Receipt receipt = new Receipt("hash-1", "result");
+
+    assertTrue(receipt.answers("hash-1"));
+    assertFalse(receipt.answers("hash-2"));
+    assertEquals("result", receipt.result(String.class));
+  }
+
+  @Test
+  void copiesThePageItems() {
+    List<String> items = new java.util.ArrayList<>(List.of("a"));
+
+    Page<String> page = new Page<>(items, "next");
+    items.add("b");
+
+    assertEquals(List.of("a"), page.items());
+  }
+
+  @Test
+  void refusesAVersionBelowTheFirst() {
+    assertThrows(IllegalArgumentException.class,
+        () -> new VersionSummary(0,
+            GraphHash.of(Graph.empty()), new DraftRevisionId("r"),
+            new PersonId("p"), Instant.EPOCH, VersionState.ACTIVE));
+  }
+
+  @Test
+  void comparesTheNameWithoutCaseOrOuterSpaces() {
+    ProcessDefinition definition = new ProcessDefinition(new ProcessId("p-1"),
+        WS, "  Admissão ", null, false, 0, 0, Revision.unsaved());
+
+    assertEquals("admissão", definition.nameKey());
+  }
+}
