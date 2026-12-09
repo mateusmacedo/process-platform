@@ -189,6 +189,14 @@ function checkSize(ctx, file, kind) {
 const LINE_TERMINATOR = /[\n\r\u2028\u2029]/;
 const FRONTMATTER_KEY = /^[A-Za-z_][\w-]*$/;
 
+// NOTE: com só espaços depois do traço, o `.+` da regex original ficava com o
+// último espaço, desde que houvesse dois ou mais e ele não fosse terminador de
+// linha; o item vale, com valor em branco.
+function blankListItemValue(afterDash, gap) {
+  const last = afterDash.at(-1);
+  return gap >= 2 && !LINE_TERMINATOR.test(last) ? last : null;
+}
+
 // WHY: equivale a `/^\s+-\s+(.+)$/` e devolve o texto capturado ou null. Com o
 // `\s+` colado no `.+`, uma linha longa de espaços que falha no fim fazia o
 // motor testar cada ponto de corte (tempo quadrático). Aqui cada trecho de
@@ -201,13 +209,7 @@ function parseListItem(line) {
   const value = afterDash.trimStart();
   const gap = afterDash.length - value.length;
   if (gap === 0) return null;
-  if (value === '') {
-    // NOTE: com só espaços depois do traço, o `.+` da regex original ficava com
-    // o último espaço, desde que houvesse dois ou mais e ele não fosse
-    // terminador de linha; o item vale, com valor em branco.
-    const last = afterDash.at(-1);
-    return gap >= 2 && !LINE_TERMINATOR.test(last) ? last : null;
-  }
+  if (value === '') return blankListItemValue(afterDash, gap);
   return LINE_TERMINATOR.test(value) ? null : value;
 }
 
@@ -489,6 +491,12 @@ function checkAgents(ctx, scope) {
   }
 }
 
+// NOTE: as skills do Nx (sem o prefixo `skill-`) são geradas pelo
+// `nx configure-ai-agents`, só existem na raiz e chegam pelo plugin do Nx.
+function isNxGeneratedSkill(name) {
+  return !name.startsWith('skill-');
+}
+
 function checkSkill(ctx, scope, skillDir) {
   const name = path.basename(skillDir);
   const file = path.join(skillDir, 'SKILL.md');
@@ -497,7 +505,6 @@ function checkSkill(ctx, scope, skillDir) {
     return;
   }
   ctx.counts.skills += 1;
-  const generated = !name.startsWith('skill-');
   const text = checkSize(ctx, file, 'skill');
   const front = parseFrontmatter(ctx, file, text) ?? {};
   if (!front.name || !front.description)
@@ -505,9 +512,7 @@ function checkSkill(ctx, scope, skillDir) {
   if (front.name && front.name !== name)
     fail(ctx, file, `name \`${front.name}\` difere da pasta \`${name}\``);
   ctx.skillOwners.set(name, [...(ctx.skillOwners.get(name) ?? []), file]);
-  // NOTE: as skills do Nx (sem o prefixo `skill-`) são geradas pelo
-  // `nx configure-ai-agents`, só existem na raiz e chegam pelo plugin do Nx.
-  if (generated) {
+  if (isNxGeneratedSkill(name)) {
     if (!scope.isRoot)
       fail(ctx, skillDir, 'skill de repositório usa o prefixo `skill-`');
     return;

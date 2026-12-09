@@ -125,6 +125,20 @@ function skillErrors(frontBody) {
 
 const SKILL_FILE = '.agents/skills/skill-core-base/SKILL.md';
 
+const LONG_LINE_LENGTH = 100_000;
+
+// WHY: o teste espera o resultado em até 2 segundos. As regex antigas levavam
+// mais de 10 segundos já com 40000 espaços, então um retorno ao tempo
+// quadrático faz o teste estourar o tempo.
+const LINEAR_TIME_LIMIT_MS = 2000;
+
+// WHY: a linha passa de 40000 caracteres, então o tamanho do arquivo também é
+// apontado; o que se confere aqui é o frontmatter.
+function oversized(frontBody) {
+  const size = `---\n${frontBody}---\n`.length;
+  return `${SKILL_FILE}: ${size} caracteres (máximo 40000)`;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -522,22 +536,10 @@ describe('checkInstructions', () => {
     });
 
     describe('linhas longas', () => {
-      const LONG = 100_000;
-
-      // WHY: a linha passa de 40000 caracteres, então o tamanho do arquivo
-      // também é apontado; o que se confere aqui é o frontmatter.
-      function oversized(frontBody) {
-        const size = `---\n${frontBody}---\n`.length;
-        return `${SKILL_FILE}: ${size} caracteres (máximo 40000)`;
-      }
-
-      // WHY: o teste espera o resultado em até 2 segundos. As regex antigas
-      // levavam mais de 10 segundos já com 40000 espaços, então um retorno ao
-      // tempo quadrático faz o teste estourar o tempo.
       it('recusa em tempo linear a chave com espaços e retorno de carro no fim', {
-        timeout: 2000,
+        timeout: LINEAR_TIME_LIMIT_MS,
       }, () => {
-        const body = `${BASE_FRONT}extra:${' '.repeat(LONG)}x\r\n`;
+        const body = `${BASE_FRONT}extra:${' '.repeat(LONG_LINE_LENGTH)}x\r\n`;
 
         expect(skillErrors(body)).toEqual([
           oversized(body),
@@ -546,9 +548,9 @@ describe('checkInstructions', () => {
       });
 
       it('recusa em tempo linear o item com espaços e retorno de carro no fim', {
-        timeout: 2000,
+        timeout: LINEAR_TIME_LIMIT_MS,
       }, () => {
-        const body = `${BASE_FRONT}extra:\n  -${' '.repeat(LONG)}x\r\n`;
+        const body = `${BASE_FRONT}extra:\n  -${' '.repeat(LONG_LINE_LENGTH)}x\r\n`;
 
         expect(skillErrors(body)).toEqual([
           oversized(body),
@@ -556,16 +558,18 @@ describe('checkInstructions', () => {
         ]);
       });
 
-      it('aceita a chave com valor longo', { timeout: 2000 }, () => {
-        const body = `${BASE_FRONT}extra: ${'a'.repeat(LONG)}\n`;
+      it('aceita a chave com valor longo', {
+        timeout: LINEAR_TIME_LIMIT_MS,
+      }, () => {
+        const body = `${BASE_FRONT}extra: ${'a'.repeat(LONG_LINE_LENGTH)}\n`;
 
         expect(skillErrors(body)).toEqual([oversized(body)]);
       });
 
       it('aceita o item com traços e espaços alternados', {
-        timeout: 2000,
+        timeout: LINEAR_TIME_LIMIT_MS,
       }, () => {
-        const body = `${BASE_FRONT}extra:\n  -${' -'.repeat(LONG / 2)}\n`;
+        const body = `${BASE_FRONT}extra:\n  -${' -'.repeat(LONG_LINE_LENGTH / 2)}\n`;
 
         expect(skillErrors(body)).toEqual([oversized(body)]);
       });
@@ -1125,16 +1129,16 @@ describe('runCli', () => {
   });
 });
 
-describe('entrada de linha de comando', () => {
-  // WHY: o script calcula a raiz a partir do próprio caminho (`../..`), então o
-  // teste copia o arquivo para `<raiz>/tools/ai` de uma árvore temporária.
-  function installScript(root) {
-    const target = join(root, 'tools/ai/check-instructions.mjs');
-    mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(SCRIPT, target);
-    return target;
-  }
+// WHY: o script calcula a raiz a partir do próprio caminho (`../..`), então o
+// teste copia o arquivo para `<raiz>/tools/ai` de uma árvore temporária.
+function installScript(root) {
+  const target = join(root, 'tools/ai/check-instructions.mjs');
+  mkdirSync(dirname(target), { recursive: true });
+  copyFileSync(SCRIPT, target);
+  return target;
+}
 
+describe('entrada de linha de comando', () => {
   function runScript(script) {
     vi.stubEnv('HOME', EMPTY_HOME);
     return spawnSync(process.execPath, [script], { encoding: 'utf8' });
