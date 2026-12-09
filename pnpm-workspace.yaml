@@ -42,7 +42,6 @@ catalog:
   '@nx/playwright': 24.1.1
   '@nx/vitest': 24.1.1
   '@playwright/test': ^1.37.0
-  '@seriousme/openapi-schema-validator': 2.12.0
   '@swc-node/register': 1.11.1
   '@swc/cli': ~0.8.1
   '@swc/core': 1.15.8
