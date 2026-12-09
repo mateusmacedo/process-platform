@@ -17,6 +17,12 @@ function setup(isClient: boolean) {
   );
 }
 
+// NOTE: só o relógio é simulado; três dias depois do início, as duas etapas com prazo já venceram.
+function setClockPastTheDeadlines() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-29T10:00:00.000Z'));
+}
+
 describe('PendingStepsView', () => {
   afterEach(() => vi.useRealTimers());
 
@@ -28,10 +34,7 @@ describe('PendingStepsView', () => {
   });
 
   it('conta no plural as etapas atrasadas', () => {
-    // NOTE: só o relógio é simulado; três dias depois do início, as duas etapas com prazo já venceram.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-29T10:00:00.000Z'));
-
+    setClockPastTheDeadlines();
     setup(true);
 
     expect(screen.getByText('4 etapas pendentes, 2 atrasadas')).toBeTruthy();

@@ -25,7 +25,11 @@ export interface LaneMenuProps {
   readonly onRequestRemove: () => void;
 }
 
-/** Menu de ações da coluna: renomear, limitar, recolher, ocultar, bloquear e excluir. */
+/**
+ * Menu de ações da coluna: renomear, limitar, recolher, ocultar, bloquear e excluir.
+ *
+ * NOTE: a coluna bloqueada não pode ser excluída, porque excluir tiraria os cards dela.
+ */
 export function LaneMenu({
   lane,
   canRemove,
@@ -38,7 +42,6 @@ export function LaneMenu({
   onToggleLock,
   onRequestRemove,
 }: Readonly<LaneMenuProps>) {
-  // NOTE: a coluna bloqueada não pode ser excluída, porque excluir tiraria os cards dela.
   const removeDisabled = !canRemove || Boolean(lane.locked);
 
   return (

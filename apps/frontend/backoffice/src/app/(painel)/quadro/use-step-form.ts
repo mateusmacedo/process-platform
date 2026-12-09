@@ -42,6 +42,8 @@ export interface UseStepFormParams {
 /**
  * O formulário de uma etapa ativa: os campos, a observação e os caminhos marcados ficam aqui até a ação, e a recusa do
  * processo volta como texto, para aparecer junto da etapa.
+ *
+ * NOTE: a exceção que não interrompe deixa a etapa na tela; a observação dela já foi para a trilha.
  */
 export function useStepForm(params: UseStepFormParams): StepForm {
   const { active, actions, initial } = params;
@@ -56,7 +58,6 @@ export function useStepForm(params: UseStepFormParams): StepForm {
     const message = await actions.advance(request);
     setRefusal(message);
     if (message === undefined) {
-      // NOTE: a exceção que não interrompe deixa a etapa na tela; a observação dela já foi para a trilha.
       setNote('');
     }
   }

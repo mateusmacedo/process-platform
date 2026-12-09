@@ -26,7 +26,11 @@ export interface SwimlaneDrop {
   readonly onDrop: (event: DragEvent<HTMLElement>, target: CellTarget) => void;
 }
 
-/** Nas linhas por card pai, soltar o card arrastado numa célula leva o card para o fim daquela coluna. */
+/**
+ * Nas linhas por card pai, soltar o card arrastado numa célula leva o card para o fim daquela coluna.
+ *
+ * WHY: o arraste do card só permite `move`; com outro efeito, o Chromium recusa o drop.
+ */
 export function useSwimlaneDrop(params: UseSwimlaneDropParams): SwimlaneDrop {
   const { lanes, drag, blockedByLock, moveCardToLane, announce } = params;
   const [target, setTarget] = useState<string | null>(null);
@@ -36,7 +40,6 @@ export function useSwimlaneDrop(params: UseSwimlaneDropParams): SwimlaneDrop {
       return;
     }
     event.preventDefault();
-    // WHY: o arraste do card só permite `move`; com outro efeito, o Chromium recusa o drop.
     event.dataTransfer.dropEffect = 'move';
     setTarget(cellId(cell));
   }

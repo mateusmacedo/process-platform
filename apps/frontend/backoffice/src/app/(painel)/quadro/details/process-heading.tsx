@@ -37,20 +37,24 @@ export interface ProcessProgressProps {
   readonly progress: RunProgress;
 }
 
-/** Barra do andamento do processo, com o mesmo número escrito ao lado. */
+/**
+ * Barra do andamento do processo, com o mesmo número escrito ao lado.
+ *
+ * NOTE: a barra nativa já tem o papel e os valores; o `CProgress` não deixa nomear o elemento que tem o papel.
+ *
+ * NOTE: o processo sem etapa que espere alguém tem total zero, que a barra não aceita como máximo.
+ */
 export function ProcessProgress({ progress }: Readonly<ProcessProgressProps>) {
   const { done, total } = progress;
   const label = progressLabel(progress);
 
   return (
     <div className="d-flex align-items-center gap-2 mb-2">
-      {/* NOTE: a barra nativa já tem o papel e os valores; o `CProgress` não deixa nomear o elemento que tem o papel. */}
       <progress
         className="kanban-process__progress flex-grow-1"
         aria-label="Andamento do processo"
         aria-valuetext={label}
         value={done}
-        // NOTE: o processo sem etapa que espere alguém tem total zero, que a barra não aceita como máximo.
         max={Math.max(total, 1)}
       />
       <span className="small text-nowrap">{label}</span>

@@ -106,6 +106,8 @@ function compareDue(a: PendingStep, b: PendingStep): number {
  * Etapas dos processos dos cards das colunas que esperam uma ação, da que vence primeiro para a última; as sem prazo
  * vão para o fim, e o empate fica com a que espera há mais tempo e, depois, com a ordem do quadro. A ficha à espera
  * numa junção e o subprocesso aberto não entram: não há o que fazer neles.
+ *
+ * NOTE: a ordenação é estável, então o empate completo fica na ordem do quadro.
  */
 export function pendingSteps(
   params: PendingStepsParams,
@@ -126,7 +128,6 @@ export function pendingSteps(
       }
     }
   }
-  // NOTE: a ordenação é estável, então o empate completo fica na ordem do quadro.
   steps.sort((a, b) => {
     const byDue = compareDue(a, b);
     if (byDue !== 0) {

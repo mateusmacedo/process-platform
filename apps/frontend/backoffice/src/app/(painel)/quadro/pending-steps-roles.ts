@@ -22,6 +22,8 @@ export function stepRole(step: Pick<PendingStep, 'role'>): string | undefined {
 /**
  * Opções do filtro por papel: todos, cada papel que aparece nas etapas, em ordem alfabética, e "Sem papel" quando
  * alguma etapa não tem papel.
+ *
+ * NOTE: o prefixo separa o papel escrito no processo dos dois valores fixos do filtro.
  */
 export function roleOptions(
   steps: readonly Pick<PendingStep, 'role'>[],
@@ -40,7 +42,6 @@ export function roleOptions(
     { value: ALL_ROLES, label: 'Todos os papéis' },
   ];
   for (const role of [...roles].sort(collator.compare)) {
-    // NOTE: o prefixo separa o papel escrito no processo dos dois valores fixos do filtro.
     options.push({ value: `${ROLE_PREFIX}${role}`, label: role });
   }
   if (withoutRole) {

@@ -40,19 +40,33 @@ export interface RunDiagram {
 /**
  * O link "Ver diagrama" de uma execução. A página do diagrama lê a situação da execução no servidor: o link espera a
  * gravação pendente do quadro terminar e só segue quando ela deu certo, para o diagrama não mostrar a etapa anterior.
+ *
+ * NOTE: `flushing` marca que a gravação pedida por um clique ainda não terminou.
+ *
+ * NOTE: `cleared` marca que a gravação terminou bem: o próximo clique, feito por aqui mesmo, é o que segue para o
+ * diagrama.
+ *
+ * NOTE: o quadro aberto está no endereço da página (`?quadro=<id>`); o painel do card só existe depois de montar no
+ * navegador, então o endereço já está lá quando o link é desenhado.
+ *
+ * NOTE: a outra aba abre sem esperar; o envio já sai, para a situação chegar ao servidor o quanto antes.
+ *
+ * WHY: o link só pode seguir depois da resposta do servidor, que chega fora do clique; por isso o clique é segurado e
+ * refeito quando a gravação termina.
+ *
+ * NOTE: o diagrama mostraria a situação antiga. O motivo e as saídas estão no aviso de gravação do quadro;
+ * `RUN_NOT_SAVED` diz só por que o link não abriu.
+ *
+ * NOTE: quem fechou o card enquanto esperava desistiu do diagrama; o link já não está na tela.
  */
 export function useRunDiagram(params: UseRunDiagramParams): RunDiagram {
   const { card } = params;
   const { flush } = useProcessBoard();
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<string>();
-  /** A gravação pedida por um clique ainda não terminou. */
   const flushing = useRef(false);
-  /** A gravação terminou bem: o próximo clique, feito por aqui mesmo, é o que segue para o diagrama. */
   const cleared = useRef(false);
 
-  // NOTE: o quadro aberto está no endereço da página (`?quadro=<id>`); o painel do card só existe depois de montar no
-  // navegador, então o endereço já está lá quando o link é desenhado.
   const boardId = readRequestedBoard() ?? DEFAULT_BOARD_ID;
   const ref = runViewRef({ boardId, cardId: card.id });
   const query = new URLSearchParams({ [REF_PARAM]: ref });
@@ -67,12 +81,9 @@ export function useRunDiagram(params: UseRunDiagramParams): RunDiagram {
       return;
     }
     if (opensElsewhere(event)) {
-      // NOTE: a outra aba abre sem esperar; o envio já sai, para a situação chegar ao servidor o quanto antes.
       void flush();
       return;
     }
-    // WHY: o link só pode seguir depois da resposta do servidor, que chega fora deste clique; por isso o clique é
-    // segurado aqui e refeito quando a gravação termina.
     event.preventDefault();
     if (flushing.current) {
       return;
@@ -85,12 +96,9 @@ export function useRunDiagram(params: UseRunDiagramParams): RunDiagram {
       flushing.current = false;
       setWaiting(false);
       if (status.kind !== 'saved') {
-        // NOTE: o diagrama mostraria a situação antiga. O motivo e as saídas estão no aviso de gravação do quadro; aqui
-        // fica só por que o link não abriu.
         setFailure(RUN_NOT_SAVED);
         return;
       }
-      // NOTE: quem fechou o card enquanto esperava desistiu do diagrama; o link já não está na tela.
       if (link.isConnected) {
         cleared.current = true;
         link.click();

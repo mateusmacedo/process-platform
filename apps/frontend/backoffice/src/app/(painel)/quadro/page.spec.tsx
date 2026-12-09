@@ -1,23 +1,30 @@
 import { render, screen } from '@testing-library/react';
 
-import { PANEL_API_OFF_MESSAGE } from '@/shared/api/panel-api';
-import { PanelApiProvider } from '@/shared/api/panel-api-context';
-
+import {
+  ServiceProviders,
+  serviceServer,
+  workspaceSession,
+} from '../processos/service-test-kit';
 import BoardPage, { metadata } from './page';
 
 describe('BoardPage', () => {
-  it('mostra o título e, com a API do painel desligada, diz que os quadros precisam dela', () => {
+  it('mostra o título e, sem espaço de trabalho ativo, pede para escolher um', () => {
     render(
-      <PanelApiProvider value={null}>
+      <ServiceProviders
+        api={serviceServer({}).api}
+        session={workspaceSession(null)}
+      >
         <BoardPage />
-      </PanelApiProvider>,
+      </ServiceProviders>,
     );
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Quadro' }),
     ).toBeTruthy();
     expect(screen.getByText('Beta')).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toBe(PANEL_API_OFF_MESSAGE);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Escolha um espaço de trabalho para ver os quadros.',
+    );
     expect(screen.queryByRole('region')).toBeNull();
   });
 

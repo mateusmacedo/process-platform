@@ -130,7 +130,11 @@ export interface ChangesOfParams {
   readonly at: string;
 }
 
-/** O que mudou num card que existia antes, na ordem em que entra no histórico. */
+/**
+ * O que mudou num card que existia antes, na ordem em que entra no histórico.
+ *
+ * WHY: a pessoa não consegue pôr o card numa coluna cheia; se ele entrou acima do limite, foi regra ou processo.
+ */
 export function changesOf(params: ChangesOfParams): readonly CardActivity[] {
   const { at, titles, boards } = params;
   const before = params.before.card;
@@ -141,7 +145,6 @@ export function changesOf(params: ChangesOfParams): readonly CardActivity[] {
   if (place) {
     changes.push(place);
   }
-  // WHY: a pessoa não consegue pôr o card numa coluna cheia; se ele entrou acima do limite, foi regra ou processo.
   if (place && params.after.overStrictLimit && params.after.laneTitle) {
     changes.push({ at, kind: 'wip-exceeded', lane: params.after.laneTitle });
   }

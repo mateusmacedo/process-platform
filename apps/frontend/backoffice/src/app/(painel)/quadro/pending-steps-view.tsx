@@ -46,6 +46,8 @@ export interface PendingStepsViewProps {
 /**
  * Visão "Etapas": as etapas dos processos dos cards que esperam uma ação, da que vence primeiro para a última, com o
  * filtro por papel. A busca e os filtros da barra do quadro valem aqui pelo card dono da etapa.
+ *
+ * NOTE: o papel escolhido some do filtro quando a última etapa dele é resolvida.
  */
 export function PendingStepsView({
   board,
@@ -70,7 +72,6 @@ export function PendingStepsView({
   }
 
   const roles = roleOptions(all);
-  // NOTE: o papel escolhido some do filtro quando a última etapa dele é resolvida.
   const chosen = roles.some((option) => option.value === role)
     ? role
     : ALL_ROLES;

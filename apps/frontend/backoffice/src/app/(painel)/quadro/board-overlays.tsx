@@ -18,7 +18,12 @@ export interface BoardOverlaysProps {
   readonly author: string;
 }
 
-/** O que abre por cima das colunas: o painel de detalhes do card e as janelas do quadro. */
+/**
+ * O que abre por cima das colunas: o painel de detalhes do card e as janelas do quadro.
+ *
+ * NOTE: o painel muda o card de coluna por um campo de seleção (`panelCommands`); a coluna bloqueada precisa barrar
+ * também esse caminho.
+ */
 export function BoardOverlays({
   screen,
   settings,
@@ -38,7 +43,6 @@ export function BoardOverlays({
     }
   }
 
-  // NOTE: o painel muda o card de coluna por um campo de seleção; a coluna bloqueada precisa barrar também esse caminho.
   const panelCommands: BoardCommands = {
     ...commands,
     moveCardToLane: (change) => {

@@ -52,7 +52,13 @@ function sentence(params: SentenceParams): string {
   return detail ? `${text}: ${detail}.` : `${text}.`;
 }
 
-/** A entrada da trilha da execução em uma frase. */
+/**
+ * A entrada da trilha da execução em uma frase.
+ *
+ * NOTE: no cancelamento, o motor registra no detalhe as etapas que ficaram pendentes, já como uma frase própria.
+ *
+ * NOTE: na regra, o motor registra no detalhe o que ela não conseguiu fazer, já em frases completas.
+ */
 export function runEventText(event: RunEvent): string {
   const { detail } = event;
   const name = stepName(event.label);
@@ -72,7 +78,6 @@ export function runEventText(event: RunEvent): string {
     case 'finished':
       return sentence({ text: 'Fim do processo', detail });
     case 'cancelled':
-      // NOTE: o motor registra aqui as etapas que ficaram pendentes, já como uma frase própria.
       return detail ? `Processo cancelado. ${detail}.` : 'Processo cancelado.';
     case 'delegated':
       return `Etapa ${name} entregue a um card filho.`;
@@ -83,7 +88,6 @@ export function runEventText(event: RunEvent): string {
     case 'milestone':
       return sentence({ text: `Marco alcançado em ${name}`, detail });
     case 'rule':
-      // NOTE: o motor registra aqui o que uma regra não conseguiu fazer, já em frases completas.
       return detail
         ? `Regra da etapa ${name}. ${detail}`
         : `Regra da etapa ${name}.`;

@@ -59,7 +59,12 @@ interface StepDelegationProps {
   readonly onOpenCard: (cardId: string) => void;
 }
 
-/** O card filho que executa a etapa, com a coluna em que ele está, ou o botão que cria esse card. */
+/**
+ * O card filho que executa a etapa, com a coluna em que ele está, ou o botão que cria esse card.
+ *
+ * WHY: o quadro gravado antes de a etapa passar a ser resolvida no filho pode ter o filho já concluído com a etapa
+ * aberta; sem este aviso parece que o processo travou.
+ */
 function StepDelegation({
   active,
   lanes,
@@ -73,8 +78,6 @@ function StepDelegation({
     : undefined;
 
   if (child) {
-    // WHY: o quadro gravado antes de a etapa passar a ser resolvida no filho pode ter o filho já concluído com a
-    // etapa aberta; sem este aviso parece que o processo travou.
     const alreadyDone = child.lane.id === doneLaneId;
     return (
       <p className="small mb-0">
@@ -129,6 +132,8 @@ export interface ProcessStepProps {
 /**
  * Uma etapa em que o processo está parado. A que espera uma ação mostra tudo o que traz e o que dá para fazer nela; a
  * que chegou a uma junção só espera os outros caminhos; o subprocesso aberto só recebe as exceções presas a ele.
+ *
+ * WHY: a etapa entregue a um card filho é resolvida só nele, para os dados não terem dois lugares.
  */
 export function ProcessStep({
   step,
@@ -144,7 +149,6 @@ export function ProcessStep({
   const planStep = active.step;
   const where = trail.map((outer) => stepName(outer.label)).join(' › ');
   const { delegateId } = active.token;
-  // WHY: a etapa entregue a um card filho é resolvida só nele, para os dados não terem dois lugares.
   const handedOver =
     delegateId !== undefined &&
     findCard({ lanes, cardId: delegateId }) !== undefined;

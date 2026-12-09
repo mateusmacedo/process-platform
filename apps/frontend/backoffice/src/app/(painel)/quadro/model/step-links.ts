@@ -55,7 +55,11 @@ interface RunCheck extends CardCheck {
   readonly board: Board;
 }
 
-/** A execução do card sem as delegações órfãs; sem nenhuma, a própria execução. */
+/**
+ * A execução do card sem as delegações órfãs; sem nenhuma, a própria execução.
+ *
+ * NOTE: desfazer a delegação não gera registro; o instante vai porque o motor o pede em toda ação.
+ */
 function withoutOrphans(params: RunCheck): ProcessRun | undefined {
   const { board, card, cards } = params;
   const run = card.process;
@@ -75,7 +79,6 @@ function withoutOrphans(params: RunCheck): ProcessRun | undefined {
       plan,
       run: current,
       action: { kind: 'undelegate', tokenId: token.id },
-      // NOTE: desfazer a delegação não gera registro; o instante vai porque o motor o pede em toda ação.
       at: token.since,
     });
     if (result.ok) {

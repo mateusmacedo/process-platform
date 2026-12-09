@@ -2,12 +2,16 @@ import { CButton, CFormSelect } from '@coreui/react';
 import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 
-import type { CatalogStore } from '@/shared/process/catalog-store';
-import { useProcessCatalog } from '@/shared/process/use-process-catalog';
+import { usePlanOfDocument } from '@/shared/process/plan-of-document-context';
+import {
+  type ProcessCatalogAccess,
+  useProcessCatalog,
+} from '@/shared/process/use-process-catalog';
+import { readVersionPlan } from '@/shared/process/version-plan';
 
-import type { BoardProcess } from '../model/board';
-import { startableProcesses } from '../model/process-versions';
+import type { StartableProcess } from '../model/process-versions';
 import type { CardProcessActions } from '../use-card-process';
+import { useStartableProcesses } from '../use-startable-processes';
 
 /** Endereço do editor de processos, onde os processos são desenhados e publicados. */
 const PROCESS_EDITOR_HREF = '/processos';
@@ -16,17 +20,18 @@ interface ProcessPickerProps {
   readonly actions: Pick<CardProcessActions, 'start'>;
   /** Leva o foco ao botão que abriu a escolha. */
   readonly onFocusOpener: () => void;
-  readonly catalogStore?: CatalogStore;
 }
 
 interface StartFormProps {
   readonly actions: Pick<CardProcessActions, 'start'>;
   /** Os processos publicados, cada um na última versão; nunca vazio. */
-  readonly processes: readonly BoardProcess[];
+  readonly processes: readonly StartableProcess[];
+  /** De onde o roteiro da versão é lido quando o card começa. */
+  readonly source: NonNullable<ReturnType<typeof useProcessCatalog>['source']>;
 }
 
 interface ChosenProcessParams {
-  readonly processes: readonly BoardProcess[];
+  readonly processes: readonly StartableProcess[];
   readonly chosenId: string;
 }
 
@@ -34,7 +39,7 @@ interface ChosenProcessParams {
 function chosenProcess({
   processes,
   chosenId,
-}: ChosenProcessParams): BoardProcess | undefined {
+}: ChosenProcessParams): StartableProcess | undefined {
   return (
     processes.find((process) => process.definitionId === chosenId) ??
     processes.at(0)
@@ -42,13 +47,29 @@ function chosenProcess({
 }
 
 /** O campo com os processos publicados e o botão de iniciar, com a recusa do serviço logo abaixo. */
-function StartForm({ actions, processes }: Readonly<StartFormProps>) {
+function StartForm({ actions, processes, source }: Readonly<StartFormProps>) {
   const selectId = useId();
+  const planOf = usePlanOfDocument();
   const [chosenId, setChosenId] = useState('');
   const [refusal, setRefusal] = useState<string>();
   const chosen = chosenProcess({ processes, chosenId });
   if (!chosen) {
     return null;
+  }
+
+  async function start(process: StartableProcess) {
+    setRefusal(undefined);
+    const reading = await readVersionPlan({
+      ...source,
+      processId: process.definitionId,
+      version: process.version,
+      planOf,
+    });
+    if (reading.kind === 'failed') {
+      setRefusal(reading.message);
+      return;
+    }
+    setRefusal(await actions.start({ ...process, plan: reading.plan }));
   }
 
   return (
@@ -77,7 +98,7 @@ function StartForm({ actions, processes }: Readonly<StartFormProps>) {
           color="primary"
           size="sm"
           onClick={() => {
-            void actions.start(chosen).then(setRefusal);
+            void start(chosen);
           }}
         >
           Iniciar processo
@@ -87,19 +108,85 @@ function StartForm({ actions, processes }: Readonly<StartFormProps>) {
   );
 }
 
+/** O catálogo sem processo que um card possa seguir, com o caminho para o editor. */
+function NoPublishedProcess() {
+  return (
+    <p className="small mb-0">
+      Nenhum processo publicado ainda. Desenhe e publique um processo para os
+      cards poderem segui-lo.{' '}
+      <Link href={PROCESS_EDITOR_HREF}>Abrir o editor de processos</Link>
+    </p>
+  );
+}
+
+interface StartablePickerProps extends ProcessPickerProps {
+  readonly processes: ProcessCatalogAccess['processes'];
+  readonly source: StartFormProps['source'];
+}
+
+/** Lê as versões dos processos publicados e oferece cada um na última versão ativa; a desativada não inicia. */
+function StartablePicker({
+  actions,
+  processes,
+  source,
+  onFocusOpener,
+}: Readonly<StartablePickerProps>) {
+  const { reading, retry } = useStartableProcesses({ processes, source });
+
+  if (reading.kind === 'loading') {
+    return (
+      <output className="d-block small text-body-secondary">
+        Carregando os processos…
+      </output>
+    );
+  }
+  if (reading.kind === 'failed') {
+    return (
+      <div role="alert" className="small">
+        <p className="mb-1">
+          Não foi possível ler as versões dos processos. {reading.message}
+        </p>
+        <CButton
+          type="button"
+          color="primary"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            onFocusOpener();
+            retry();
+          }}
+        >
+          Tentar de novo
+        </CButton>
+      </div>
+    );
+  }
+  if (reading.processes.length === 0) {
+    return <NoPublishedProcess />;
+  }
+  return (
+    <StartForm
+      actions={actions}
+      processes={reading.processes}
+      source={source}
+    />
+  );
+}
+
 /**
- * A escolha do processo a seguir, entre os publicados do catálogo, cada um na última versão. Mostra a espera da
+ * A escolha do processo a seguir, entre os publicados do catálogo, cada um na última versão ativa. Mostra a espera da
  * leitura, a falha dela com nova tentativa e o catálogo sem processo publicado, com o caminho para o editor.
+ *
+ * WHY: o botão da nova tentativa sai da tela enquanto a leitura corre; por isso `retry` devolve o foco antes
+ * (`onFocusOpener`), ou ele se perderia.
  */
 function ProcessPicker({
   actions,
   onFocusOpener,
-  catalogStore,
 }: Readonly<ProcessPickerProps>) {
-  const catalog = useProcessCatalog(catalogStore);
+  const catalog = useProcessCatalog();
 
   function retry() {
-    // WHY: o botão da nova tentativa sai da tela enquanto a leitura corre; sem isto o foco se perderia.
     onFocusOpener();
     void catalog.reload();
   }
@@ -130,26 +217,23 @@ function ProcessPicker({
       </output>
     );
   }
-
-  const processes = startableProcesses(catalog.catalog);
-  if (processes.length === 0) {
-    return (
-      <p className="small mb-0">
-        Nenhum processo publicado ainda. Desenhe e publique um processo para os
-        cards poderem segui-lo.{' '}
-        <Link href={PROCESS_EDITOR_HREF}>Abrir o editor de processos</Link>
-      </p>
-    );
+  if (catalog.source === null) {
+    return <NoPublishedProcess />;
   }
-  return <StartForm actions={actions} processes={processes} />;
+  return (
+    <StartablePicker
+      actions={actions}
+      processes={catalog.processes}
+      source={catalog.source}
+      onFocusOpener={onFocusOpener}
+    />
+  );
 }
 
 export interface ProcessStartProps {
   readonly actions: Pick<CardProcessActions, 'start'>;
   /** O que o botão que abre a escolha diz. */
   readonly openLabel: string;
-  /** Onde o catálogo de processos é lido; sem ele, o do painel. */
-  readonly catalogStore?: CatalogStore;
 }
 
 /**
@@ -159,7 +243,6 @@ export interface ProcessStartProps {
 export function ProcessStart({
   actions,
   openLabel,
-  catalogStore,
 }: Readonly<ProcessStartProps>) {
   const panelId = useId();
   const openerRef = useRef<HTMLButtonElement>(null);
@@ -186,7 +269,6 @@ export function ProcessStart({
           <ProcessPicker
             actions={actions}
             onFocusOpener={() => openerRef.current?.focus()}
-            catalogStore={catalogStore}
           />
         ) : null}
       </div>

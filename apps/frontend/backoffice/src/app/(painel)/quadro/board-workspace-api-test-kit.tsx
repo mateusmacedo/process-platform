@@ -5,7 +5,9 @@ import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
+import { PlanOfDocumentProvider } from '@/shared/process/plan-of-document-context';
 
+import { planOfDocument } from '../processos/version-plan';
 import { BoardWorkspace } from './board-workspace';
 import type {
   BoardSeed,
@@ -50,14 +52,16 @@ export function workspaceTree(params: TreeParams): ReactElement {
   const panelApi: PanelApi = {
     board: service.board,
     cards: service.cards,
-    processDefinitions: {} as PanelApi['processDefinitions'],
+    processes: {} as PanelApi['processes'],
   };
   return (
     <SessionProvider value={session}>
       <PanelApiProvider value={panelApi}>
-        <Activity mode={params.visible === false ? 'hidden' : 'visible'}>
-          <BoardWorkspace people={withPeople ? service.people : undefined} />
-        </Activity>
+        <PlanOfDocumentProvider value={planOfDocument}>
+          <Activity mode={params.visible === false ? 'hidden' : 'visible'}>
+            <BoardWorkspace people={withPeople ? service.people : undefined} />
+          </Activity>
+        </PlanOfDocumentProvider>
       </PanelApiProvider>
     </SessionProvider>
   );

@@ -93,7 +93,11 @@ export interface KeyboardMoves {
   readonly onLaneHandleClick: (laneId: string) => void;
 }
 
-/** Movimento de cards e de colunas pelo teclado, gravado no quadro com as colunas ocultas nos lugares delas. */
+/**
+ * Movimento de cards e de colunas pelo teclado, gravado no quadro com as colunas ocultas nos lugares delas.
+ *
+ * WHY: o card levado pelo teclado para uma coluna recolhida precisa da alça na tela para continuar com o foco.
+ */
 export function useKeyboardMoves(
   params: UseKeyboardMovesParams,
 ): KeyboardMoves {
@@ -108,7 +112,6 @@ export function useKeyboardMoves(
   const card = useKeyboardMove({
     lanes: shown,
     setLanes: (next) => {
-      // WHY: o card levado pelo teclado para uma coluna recolhida precisa da alça na tela para continuar com o foco.
       const receiving = lanesReceiving({
         before: shown,
         after: next,

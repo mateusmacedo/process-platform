@@ -110,6 +110,10 @@ function BlockedList({ blocked, onOpenCard }: Readonly<BlockedListProps>) {
 /**
  * Dependências do card: os cards que o bloqueiam, com a coluna e a situação de cada um, o campo para adicionar mais
  * um e, só para leitura, os cards que ele bloqueia.
+ *
+ * WHY: depois de uma mudança (`focusAfterChange`), o controle em foco pode sair da tela: o botão do bloqueador
+ * removido, ou o campo quando o último card possível vira bloqueador. O foco vai para o campo e, sem ele, para o título
+ * da lista; só depois que a seção é redesenhada dá para saber qual dos dois está na tela.
  */
 export function DependenciesSection({
   card,
@@ -126,9 +130,6 @@ export function DependenciesSection({
 
   const { blockers, candidates, blocked } = dependencyViews({ board, cardId });
 
-  // WHY: o controle em foco pode sair da tela com a mudança: o botão do bloqueador removido, ou o campo quando o
-  // último card possível vira bloqueador. O foco vai para o campo e, sem ele, para o título da lista; só depois que a
-  // seção é redesenhada dá para saber qual dos dois está na tela.
   function focusAfterChange() {
     const target = selectRef.current ?? blockersRef.current;
     target?.focus();

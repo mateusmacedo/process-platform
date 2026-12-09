@@ -24,6 +24,10 @@ export interface CardDetailsPanelProps {
 /**
  * Painel lateral com os detalhes do card. Não tem fundo escuro nem prende o foco: o quadro continua utilizável, e
  * clicar em outro card troca o conteúdo. O painel recebe o foco ao abrir e a cada troca de card.
+ *
+ * NOTE: na troca de card com o painel aberto, o conteúdo remonta e o foco que estava nele se perderia.
+ *
+ * WHY: o painel entra com transição e só aceita o foco depois de ficar visível, no quadro seguinte ao início.
  */
 export function CardDetailsPanel({
   visible,
@@ -40,7 +44,6 @@ export function CardDetailsPanel({
   const cardId = visible ? location?.card.id : undefined;
 
   useEffect(() => {
-    // NOTE: na troca de card com o painel aberto, o conteúdo remonta e o foco que estava nele se perderia.
     if (cardId && shownCardId.current && shownCardId.current !== cardId) {
       panelRef.current?.focus();
     }
@@ -50,7 +53,6 @@ export function CardDetailsPanel({
   return (
     <COffcanvas
       ref={panelRef}
-      // WHY: o painel entra com transição e só aceita o foco depois de ficar visível, no quadro seguinte ao início.
       onShow={() => requestAnimationFrame(() => panelRef.current?.focus())}
       placement="end"
       backdrop={false}

@@ -37,8 +37,7 @@ export function useArchiveView(params: UseArchiveViewParams): ArchiveViewState {
     return board.archive.find((entry) => entry.id === entryId);
   }
 
-  /** Título do card principal do arquivamento, para o anúncio. */
-  function entryTitle(entryId: string): string {
+  function entryTitleForAnnouncement(entryId: string): string {
     return findEntry(entryId)?.cards[0]?.card.title ?? '';
   }
 
@@ -75,7 +74,7 @@ export function useArchiveView(params: UseArchiveViewParams): ArchiveViewState {
       });
       return false;
     }
-    const title = entryTitle(entryId);
+    const title = entryTitleForAnnouncement(entryId);
     commands.restoreArchived(entryId);
     announce(`Card ${title} restaurado.`);
     return true;

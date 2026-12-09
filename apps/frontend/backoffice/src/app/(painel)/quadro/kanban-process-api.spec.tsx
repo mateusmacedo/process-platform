@@ -20,12 +20,12 @@ const NOT_SAVED_NOTICE =
 /** O que o navegador faria com cada clique num link, na ordem: `true` quando seguiria o endereço. */
 let followed: boolean[] = [];
 
+// NOTE: o jsdom não navega e reclama quando tentam; o clique é segurado aqui, depois de a tela já ter decidido.
 function recordLinkClick(event: MouseEvent): void {
   if (!(event.target instanceof Element) || !event.target.closest('a')) {
     return;
   }
   followed.push(!event.defaultPrevented);
-  // NOTE: o jsdom não navega e reclama quando tentam; o clique é segurado aqui, depois de a tela já ter decidido.
   event.preventDefault();
 }
 

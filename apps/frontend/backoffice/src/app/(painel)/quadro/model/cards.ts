@@ -80,13 +80,16 @@ function editedTitle(edit: CardEdit): string {
   return typed;
 }
 
-/** Descrição depois da edição; a que só tem espaços some. */
+/**
+ * Descrição depois da edição; a que só tem espaços some.
+ *
+ * NOTE: a descrição não é aparada, para não comer o espaço que a pessoa acabou de digitar; só a vazia some.
+ */
 function editedDescription(edit: CardEdit): string | undefined {
   const { description } = edit.patch;
   if (description === undefined) {
     return edit.card.description;
   }
-  // NOTE: a descrição não é aparada, para não comer o espaço que a pessoa acabou de digitar; só a vazia some.
   if (description.trim() === '') {
     return undefined;
   }
@@ -172,6 +175,8 @@ export interface DuplicateCardParams {
  * Duplica o card logo abaixo do original, com o título marcado como cópia, os mesmos dados e o mesmo pai, mas sem os
  * filhos nem o histórico, que começa registrando de onde a cópia veio. A execução do processo, a etapa que o card
  * executa e os bloqueadores ficam só no original: são andamento, não dado do card.
+ *
+ * WHY: a relação mora nos dois cards; a cópia que a levasse ficaria com uma ponta que o outro quadro não tem.
  */
 export function duplicateCard(params: DuplicateCardParams): Board {
   const { board, cardId, newId, at } = params;
@@ -188,7 +193,6 @@ export function duplicateCard(params: DuplicateCardParams): Board {
     process: undefined,
     stepOf: undefined,
     blockedBy: undefined,
-    // WHY: a relação mora nos dois cards; a cópia que a levasse ficaria com uma ponta que o outro quadro não tem.
     relations: undefined,
     activity: [
       {

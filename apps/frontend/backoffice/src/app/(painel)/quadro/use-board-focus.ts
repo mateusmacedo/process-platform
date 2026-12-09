@@ -35,7 +35,12 @@ export interface BoardFocus {
   readonly focusLaneLater: (laneId: string | undefined) => void;
 }
 
-/** Devolve o foco a um elemento do quadro depois de uma ação que tirou da tela quem estava focado. */
+/**
+ * Devolve o foco a um elemento do quadro depois de uma ação que tirou da tela quem estava focado.
+ *
+ * WHY: a lista e a visão de etapas não mostram as colunas. Nelas o foco vai para o botão da visão aberta, que está
+ * sempre na tela, em vez de se perder.
+ */
 export function useBoardFocus(): BoardFocus {
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -66,8 +71,6 @@ export function useBoardFocus(): BoardFocus {
     }
     requestAnimationFrame(() => {
       const found = focusMarked({ attribute: 'data-lane-title', id: laneId });
-      // WHY: a lista e a visão de etapas não mostram as colunas. Nelas o foco vai para o botão da visão aberta, que
-      // está sempre na tela, em vez de se perder.
       if (!found) {
         focusOpenView();
       }

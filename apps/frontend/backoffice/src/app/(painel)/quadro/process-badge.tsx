@@ -23,8 +23,8 @@ interface BadgeText {
   readonly spoken: string;
 }
 
+// NOTE: sem resumo, o quadro não tem o roteiro da execução, e não há como contar as etapas.
 function badgeText(summary: ProcessSummary | undefined): BadgeText {
-  // NOTE: sem resumo, o quadro não tem o roteiro da execução, e não há como contar as etapas.
   if (!summary) {
     return { shown: '', spoken: 'sem roteiro no quadro' };
   }

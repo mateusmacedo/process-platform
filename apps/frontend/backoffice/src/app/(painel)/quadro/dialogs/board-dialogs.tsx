@@ -40,7 +40,11 @@ export interface BoardDialogsProps {
   readonly handlers: BoardDialogHandlers;
 }
 
-/** As janelas de confirmação do quadro; só uma fica aberta por vez. */
+/**
+ * As janelas de confirmação do quadro; só uma fica aberta por vez.
+ *
+ * NOTE: o conteúdo da janela também desmonta uma vez ao abrir, quando vai para o portal; só vale o fim do fechamento.
+ */
 export function BoardDialogs({
   dialog,
   lanes,
@@ -50,7 +54,6 @@ export function BoardDialogs({
     return null;
   }
   const { key, open, request } = dialog;
-  // NOTE: o conteúdo da janela também desmonta uma vez ao abrir, quando vai para o portal; só vale o fim do fechamento.
   const closed = (
     <OnClosed
       onClosed={() => {

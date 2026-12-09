@@ -15,7 +15,11 @@ interface StepFieldInputProps {
   readonly onChange: (value: string | boolean) => void;
 }
 
-/** O controle de um campo, conforme o tipo dele: caixa, lista, texto longo, número, data ou texto. */
+/**
+ * O controle de um campo, conforme o tipo dele: caixa, lista, texto longo, número, data ou texto.
+ *
+ * NOTE: os tipos `text`, `number` e `date` do campo têm o mesmo nome do tipo do controle.
+ */
 function StepFieldInput({
   field,
   value,
@@ -81,7 +85,6 @@ function StepFieldInput({
   return (
     <CFormInput
       {...common}
-      // NOTE: os tipos `text`, `number` e `date` do campo têm o mesmo nome do tipo do controle.
       type={field.type}
       text={help}
       value={text}
@@ -96,7 +99,11 @@ export interface ProcessStepFieldsProps {
   readonly onChange: (change: FieldChange) => void;
 }
 
-/** Campos que a etapa pede a quem a resolve; os obrigatórios vêm marcados, e quem confere o valor é o processo. */
+/**
+ * Campos que a etapa pede a quem a resolve; os obrigatórios vêm marcados, e quem confere o valor é o processo.
+ *
+ * WHY: `hasOwn` evita ler `constructor` e afins do protótipo quando o id do campo coincide com eles.
+ */
 export function ProcessStepFields({
   fields,
   values,
@@ -108,7 +115,6 @@ export function ProcessStepFields({
         <StepFieldInput
           key={field.id}
           field={field}
-          // WHY: `hasOwn` evita ler `constructor` e afins do protótipo quando o id do campo coincide com eles.
           value={Object.hasOwn(values, field.id) ? values[field.id] : undefined}
           onChange={(value) => onChange({ fieldId: field.id, value })}
         />

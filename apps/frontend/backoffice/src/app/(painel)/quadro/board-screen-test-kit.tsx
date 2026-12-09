@@ -1,8 +1,10 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 
 import type { Session } from '@/core/session/session';
-import type { ProcessDefinition } from '@/shared/process/catalog';
-import { fakeDefinitionsApi } from '@/shared/process/definitions-api-fake';
+import {
+  type FakeProcessSeed,
+  fakeProcessApi,
+} from '@/shared/api/process-api-fake';
 
 import type { Board } from './model/board';
 import {
@@ -18,8 +20,8 @@ import type {
 import type { FakePerson } from './store/fake-board-world';
 
 export interface BoardScreenOptions {
-  /** Os processos publicados no catálogo; sem eles, o catálogo está vazio. */
-  readonly catalog?: readonly ProcessDefinition[];
+  /** Os processos do serviço de processos; sem eles, o catálogo está vazio. */
+  readonly catalog?: readonly FakeProcessSeed[];
   /** Os membros do espaço, que podem ser responsáveis; sem eles, as pessoas do quadro. */
   readonly members?: readonly FakePerson[];
   /** Sem ela, a sessão de quem usa o quadro no workspace ativo. */
@@ -47,7 +49,7 @@ export async function renderBoard(
   service.seedMembers(options.members ?? boardMembersOf(board));
   renderServiceWorkspace({
     service,
-    processDefinitions: fakeDefinitionsApi(options.catalog),
+    processes: fakeProcessApi(options.catalog),
     session: options.session,
   });
   await boardOnScreen();

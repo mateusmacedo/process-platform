@@ -54,7 +54,11 @@ export interface WorkspaceDialogsProps {
   readonly onClosed: () => void;
 }
 
-/** As janelas da lista de quadros: "Novo quadro" e a confirmação de exclusão. */
+/**
+ * As janelas da lista de quadros: "Novo quadro" e a confirmação de exclusão.
+ *
+ * NOTE: o conteúdo da janela também desmonta uma vez ao abrir, quando vai para o portal; só vale o fim do fechamento.
+ */
 export function WorkspaceDialogs({
   dialog,
   validateNewName,
@@ -66,7 +70,6 @@ export function WorkspaceDialogs({
   if (!dialog) {
     return null;
   }
-  // NOTE: o conteúdo da janela também desmonta uma vez ao abrir, quando vai para o portal; só vale o fim do fechamento.
   const closed = (
     <OnClosed
       onClosed={() => {

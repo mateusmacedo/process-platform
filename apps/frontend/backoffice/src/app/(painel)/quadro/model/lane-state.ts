@@ -1,12 +1,15 @@
 import { type BoardLane, findCard } from './board';
 
-/** Colunas na tela, sem as ocultas. */
+/**
+ * Colunas na tela, sem as ocultas.
+ *
+ * NOTE: devolve a mesma lista, para quem compara por referência não ver mudança onde não houve.
+ */
 export function visibleLanes(
   lanes: readonly BoardLane[],
 ): readonly BoardLane[] {
   const hasHidden = lanes.some((lane) => lane.hidden);
   if (!hasHidden) {
-    // NOTE: devolve a mesma lista, para quem compara por referência não ver mudança onde não houve.
     return lanes;
   }
   return lanes.filter((lane) => !lane.hidden);

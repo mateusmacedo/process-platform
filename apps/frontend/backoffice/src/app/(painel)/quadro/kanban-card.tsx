@@ -100,6 +100,7 @@ function cardClassName(state: CardVisualState): string {
   return classes.join(' ');
 }
 
+// NOTE: o `stretched-link` estende o clique ao card inteiro; a alça fica por cima dele no CSS.
 export function KanbanCard({
   card,
   keyPrefix,
@@ -149,7 +150,6 @@ export function KanbanCard({
             {cardKey({ card, prefix: keyPrefix })}
           </span>
           <h3 className="h6 mb-0">
-            {/* NOTE: o `stretched-link` estende o clique ao card inteiro; a alça fica por cima dele no CSS. */}
             <button
               type="button"
               className="btn btn-link p-0 border-0 text-start text-reset text-decoration-none stretched-link kanban-card__open"

@@ -89,7 +89,6 @@ describe('ServiceKanbanBoard: processo sem o roteiro no quadro', () => {
   beforeEach(freezeClock);
   afterEach(releaseClock);
 
-  /** Quadro sem os roteiros: a execução do card fica sem ter como andar. */
   async function renderWithoutPlan(): Promise<HTMLElement> {
     await renderBoard({
       board: processBoard({ todo: [runningCard({ id: 'c1' })] }),

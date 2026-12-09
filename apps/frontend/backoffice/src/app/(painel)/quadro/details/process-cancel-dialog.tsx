@@ -12,7 +12,12 @@ export interface ProcessCancelDialogProps {
   readonly onClosed: () => void;
 }
 
-/** Confirmação de "Cancelar processo": o cancelamento encerra a execução com as etapas pendentes sem resolver. */
+/**
+ * Confirmação de "Cancelar processo": o cancelamento encerra a execução com as etapas pendentes sem resolver.
+ *
+ * NOTE: o conteúdo da janela também desmonta uma vez ao abrir, quando vai para o portal; por isso o `OnClosed` só vale
+ * no fim do fechamento.
+ */
 export function ProcessCancelDialog({
   visible,
   processName,
@@ -35,7 +40,6 @@ export function ProcessCancelDialog({
         ação ficam sem ser resolvidas. A trilha da execução e o histórico do
         card continuam no card.
       </p>
-      {/* NOTE: o conteúdo da janela também desmonta uma vez ao abrir, quando vai para o portal; só vale o fim do fechamento. */}
       <OnClosed
         onClosed={() => {
           if (!visible) {

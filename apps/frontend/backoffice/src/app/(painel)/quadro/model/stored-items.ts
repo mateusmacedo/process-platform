@@ -75,6 +75,7 @@ function toComment(value: unknown): CardComment | null {
     : null;
 }
 
+// SAFETY: o endereço vira `href`; só link web ou arquivo guardado, nunca `javascript:` vindo do armazenamento.
 function toAttachment(value: unknown): CardAttachment | null {
   if (
     !isRecord(value) ||
@@ -82,7 +83,6 @@ function toAttachment(value: unknown): CardAttachment | null {
     typeof value.name !== 'string' ||
     typeof value.url !== 'string' ||
     typeof value.at !== 'string' ||
-    // SAFETY: o endereço vira `href`; só link web ou arquivo guardado, nunca `javascript:` vindo do armazenamento.
     !(isWebLink(value.url) || value.url.startsWith('data:'))
   ) {
     return null;
@@ -105,8 +105,8 @@ function toPerson(value: unknown): BoardPerson | null {
     : null;
 }
 
+// NOTE: o histórico só é lido para exibir; basta ter data e tipo de texto.
 function toActivity(value: unknown): CardActivity | null {
-  // NOTE: o histórico só é lido para exibir; basta ter data e tipo de texto.
   return isRecord(value) &&
     typeof value.at === 'string' &&
     typeof value.kind === 'string'

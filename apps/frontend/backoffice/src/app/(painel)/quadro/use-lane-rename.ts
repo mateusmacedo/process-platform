@@ -20,18 +20,23 @@ export interface LaneRenameState {
   readonly onBlur: () => void;
 }
 
-/** Edição do nome da coluna no próprio cabeçalho: Enter ou sair do campo salva, Esc cancela. */
+/**
+ * Edição do nome da coluna no próprio cabeçalho: Enter ou sair do campo salva, Esc cancela.
+ *
+ * WHY: o campo sai da tela no Esc; se o navegador disparar o blur nessa saída, ele não pode salvar o rascunho
+ * (`cancelled`).
+ *
+ * WHY: o campo precisa estar na tela antes de receber o foco, então a mudança de estado é aplicada na hora.
+ */
 export function useLaneRename(params: UseLaneRenameParams): LaneRenameState {
   const { title, onRename } = params;
   const [draft, setDraft] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  // WHY: o campo sai da tela no Esc; se o navegador disparar o blur nessa saída, ele não pode salvar o rascunho.
   const cancelled = useRef(false);
 
   function start() {
     cancelled.current = false;
-    // WHY: o campo precisa estar na tela antes de receber o foco, então a mudança de estado é aplicada na hora.
     flushSync(() => setDraft(title));
     inputRef.current?.focus();
     inputRef.current?.select();

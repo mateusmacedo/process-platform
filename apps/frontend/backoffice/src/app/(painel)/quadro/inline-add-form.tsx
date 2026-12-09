@@ -14,7 +14,11 @@ export interface InlineAddFormProps {
   readonly onAdd: (title: string) => void;
 }
 
-/** Botão que vira um campo de texto para incluir um item: Enter inclui e Esc ou "Cancelar" fecham. */
+/**
+ * Botão que vira um campo de texto para incluir um item: Enter inclui e Esc ou "Cancelar" fecham.
+ *
+ * NOTE: dentro do painel de detalhes, o Esc fecha só o campo, não o painel.
+ */
 export function InlineAddForm({
   buttonLabel,
   inputLabel,
@@ -56,7 +60,6 @@ export function InlineAddForm({
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Escape') {
-      // NOTE: dentro do painel de detalhes, o Esc fecha só o campo, não o painel.
       event.preventDefault();
       event.stopPropagation();
       hide();
