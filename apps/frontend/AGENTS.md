@@ -1,6 +1,6 @@
 # apps/frontend: instruções para agentes
 
-Apps de frontend, todos no mesmo nível ([ADR 0026](../../docs/adr/0026-apps-agrupados-em-backend-e-frontend.md)): o painel `backoffice` (Next.js 16 com CoreUI), o e2e dele `backoffice-e2e` (Playwright) e o contrato e o mock da API do painel `backoffice-mock` (OpenAPI e Mockoon). Um app mobile está previsto e ainda não existe. Este arquivo vale para todo app daqui; o que é só de um app fica no `AGENTS.md` dele. As convenções gerais estão no [`AGENTS.md`](../../AGENTS.md) da raiz e não se repetem aqui.
+Apps de frontend, todos no mesmo nível ([ADR 0026](../../docs/adr/0026-apps-agrupados-em-backend-e-frontend.md)): o painel `backoffice` (Next.js 16 com CoreUI) e o e2e dele `backoffice-e2e` (Playwright). Um app mobile está previsto e ainda não existe. Este arquivo vale para todo app daqui; o que é só de um app fica no `AGENTS.md` dele. As convenções gerais estão no [`AGENTS.md`](../../AGENTS.md) da raiz e não se repetem aqui.
 
 ## Assets de IA deste escopo
 

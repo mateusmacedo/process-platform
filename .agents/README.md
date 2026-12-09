@@ -40,6 +40,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | `instruction-scope`   | O que o mantenedor define vale só no projeto, salvo pedido explícito de global; sem `paths:`, vale sempre |
 | `agent-orchestration` | Até 3 agentes, arquivos exclusivos, validação só por quem orquestra com o cache do Nx, espera sem `pgrep`, retorno em arquivo; sem `paths:`, vale sempre |
 | `github-tracking`     | Todo trabalho nasce de uma issue no Project do GitHub, com a chave `GH-<n>` na branch e no PR; sem `paths:`, vale sempre |
+| `decision-report`     | Escolha feita no lugar do mantenedor vai para o relatório de decisões da entrega no exato momento da escolha, com as opções e a fonte; sem `paths:`, vale sempre |
 | `performance`         | Medir antes; dados e chamadas externas                                   |
 | `process-enforcement` | Antes de escrever, mudança que cruza fronteira, validação conforme o que mudou |
 | `security`            | Segredos, autorização, entrada e saída, IAM, CI                          |
@@ -58,7 +59,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | `apps/frontend/backoffice` | `nextjs-16`                                     | (nenhuma)                                                                                                                                                     |
 | `apps/backend`   | `services-go`, `services-java`, `services-errors`, `services-bff` | `skill-go`, `skill-go-http-patterns`, `skill-go-db-patterns`, `skill-go-queue-patterns`, `skill-go-testing`, `skill-ddd`, `skill-error-handling` |
 
-Os demais escopos (`apps/frontend/backoffice-e2e`, `apps/frontend/backoffice-mock`, `apps/backend/access`, `apps/backend/board`, `apps/backend/process`, `apps/backend/run`, `apps/backend/task`, `tools/serverless`, `infra/local`, `infra/terraform`) têm só `AGENTS.md` e `CLAUDE.md`.
+Os demais escopos (`apps/frontend/backoffice-e2e`, `apps/backend/access`, `apps/backend/board`, `apps/backend/process`, `apps/backend/run`, `apps/backend/task`, `tools/serverless`, `infra/local`, `infra/terraform`) têm só `AGENTS.md` e `CLAUDE.md`.
 
 ## Regras de anticolisão
 

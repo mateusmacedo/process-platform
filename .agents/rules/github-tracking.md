@@ -67,6 +67,6 @@ Lida pela skill de sincronização com o GitHub do plugin global:
 | `github.priority_field` | `Priority` (`P0`, `P1`, `P2`)                                                |
 | `github.type_labels`    | `Feature`, `Bug`, `Improvement`, `Refactor`, `Tests`, `CI`, `Tooling`, `Docs`, `Chore`, `Spike` |
 | `github.issue_types`    | `Feature` (label `Feature`), `Bug` (label `Bug`), `Task` (as demais labels de tipo) |
-| `github.area_labels`    | `area:board`, `area:process`, `area:run`, `area:task`, `area:access`, `area:backoffice-bff`, `area:backoffice`, `area:e2e`, `area:mock`, `area:shared`, `area:infra`, `area:tooling`, `area:ci`, `area:docs` |
+| `github.area_labels`    | `area:board`, `area:process`, `area:run`, `area:task`, `area:access`, `area:backoffice-bff`, `area:backoffice`, `area:e2e`, `area:shared`, `area:infra`, `area:tooling`, `area:ci`, `area:docs` |
 | `github.milestones`     | Uma por entrega do roadmap, título `NN Nome` (ex.: `01 Quadro e cartões`), fechada quando a entrega termina |
 | `github.other_labels`   | `survey`: resposta da pesquisa de experiência; fora do Project, sem milestone, ignorada pelo `Issue rules` e pelas métricas |

@@ -38,6 +38,7 @@ access/core  (dev.playground.access.core, Java puro)
 access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
   adapters/in/rest/         recursos JAX-RS, corpos de requisição e resposta, tradução de erro
   adapters/in/stream/       handler de lote do DynamoDB Streams e tradução do registro no caso de uso (na aplicação de gatilhos não HTTP)
+  adapters/out/expression/  adaptador da linguagem de expressão (o CEL, atrás da porta `ExpressionEngine`)
   adapters/out/persistence/ adaptadores das portas de dados (DynamoDB e S3) e os itens da tabela
   adapters/out/rest/        adaptadores que consultam outro serviço por HTTP (REST Client do Quarkus)
   adapters/out/validation/  adaptadores de biblioteca de validação (o validador de JSON Schema)
