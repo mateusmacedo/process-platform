@@ -29,7 +29,7 @@ export interface ProcessSwitcherProps {
   readonly live: readonly ProcessSummary[];
   readonly active: ProcessSummary | undefined;
   /** A última versão publicada do processo aberto, já lida; sem ela, o selo não sabe das alterações não publicadas. */
-  readonly latest?: ProcessStatusParams['latest'];
+  readonly latest: ProcessStatusParams['latest'];
   readonly archivedCount: number;
   readonly permissions: ProcessPermissions;
   readonly onSelect: (processId: string) => void;

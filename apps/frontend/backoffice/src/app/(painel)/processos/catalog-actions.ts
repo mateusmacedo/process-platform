@@ -132,7 +132,7 @@ export function createCatalogActions(
     }
   }
 
-  async function guardedCreate(name: string): Promise<ActionRefusal> {
+  function guardedCreate(name: string): Promise<ActionRefusal> {
     let immediate = true;
     let started: Promise<ActionRefusal> | null = null;
     requestGuarded(() => {
@@ -143,7 +143,7 @@ export function createCatalogActions(
       }
     });
     immediate = false;
-    return started ?? null;
+    return started ?? Promise.resolve(null);
   }
 
   function duplicate() {

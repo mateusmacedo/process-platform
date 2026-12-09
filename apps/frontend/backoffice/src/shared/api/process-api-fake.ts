@@ -183,7 +183,9 @@ function seeded(seed: FakeProcessSeed, index: number): StoredProcess {
 export function fakeProcessApi(
   seeds: readonly FakeProcessSeed[] = [],
 ): FakeProcessApi {
-  const store: StoredProcess[] = seeds.map(seeded);
+  const store: StoredProcess[] = seeds.map((seed, index) =>
+    seeded(seed, index),
+  );
   const failures = new Map<Operation, ApiFailure>();
   const calls: string[] = [];
   let created = seeds.length;

@@ -42,6 +42,7 @@ function conditionDetails(exits: readonly TakenExit[]): string[] {
   return details;
 }
 
+/** NOTE: os valores vêm do JSON da simulação ou dos campos: texto, número, booleano, vazio, lista ou objeto. */
 export function shown(value: unknown): string {
   if (typeof value === 'string') {
     return value;
@@ -49,7 +50,10 @@ export function shown(value: unknown): string {
   if (value === null || value === undefined) {
     return 'vazio';
   }
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return JSON.stringify(value);
 }
 
 function valueDetails(values: UnknownRecord): string[] {

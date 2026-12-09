@@ -187,9 +187,11 @@ describe('ProcessWorkspace: volta para a aba', () => {
       name: 'Meu processo',
       document: documentOf(sampleProcess),
     });
+    expect(screen.getByText(/Nenhum processo neste espaço\./)).toBeTruthy();
 
     await leaveAndComeBack();
 
+    await waitFor(() => expect(processSelect().value).toBe('p-1'));
     await findCanvasText('Primeira etapa');
   });
 
