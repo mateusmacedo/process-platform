@@ -1947,3 +1947,411 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Por quê**: a rule `github-tracking` proíbe label fora da lista de áreas, e a remoção na #5 só acompanha o que a própria entrega mudou.
 - **Fonte**: saída do `pr-create.mjs --dry-run` de 09/12/2026 e a rule `github-tracking`.
 - **Registro**: no momento da escolha, antes de mexer na #5.
+
+### Fechamento (09/12/2026): merge do PR #31 e preparação da próxima entrega
+
+- **Decisão do mantenedor**: "quando CI ok, pode fazer o merge, trocar para main, atualizar local e se preparar para a próxima execução".
+- **Como será feito**: espera dos checks do PR #31 até o fim. Antes do merge, a conferência dos achados do SonarCloud no PR, porque a rule `github-tracking` exige corrigir na causa todo achado das verificações. Depois, o merge por rebase, o único que o repositório habilita. Por fim, a troca para a `main` atualizada, a remoção da branch local depois de conferir que os commits estão na `main`, e o status update no Project.
+- **Fonte**: mensagem do mantenedor de 09/12/2026, 11:56.
+- **Registro**: no momento da decisão, na cópia de trabalho; vai para o repositório no primeiro commit da próxima entrega, porque a branch do PR não recebe mais commits enquanto o CI roda.
+- **Acréscimo do mantenedor** (09/12/2026, 11:57): "também apagar branches e worktrees concluídas localmente". Hoje só existem a `main` e a `feat/GH-5-process-modeling`, sem outra worktree além da cópia principal. Depois do merge, a branch local da 02 é apagada com `git branch -D`, anotando o SHA, depois de o `git cherry` confirmar que todos os commits dela estão na `main`, como manda a rule `github-tracking`. As referências remotas que já não existem saem com `git fetch --prune`.
+
+### Depois da entrega (09/12/2026): onde guardar a análise de viabilidade
+
+- **Fato**: a análise de viabilidade e competitividade pedida em 08/12/2026 foi entregue só no chat (transcrição da sessão, 09/12/2026 04:14:07 UTC, mensagem f966a9ce), e a pesquisa de mercado que a sustenta ficou numa pasta temporária, fora do repositório.
+- **Opções**: 1) uma pasta do mantenedor, fora do repositório: privada e permanente, sem histórico de versões. 2) página privada no claude.ai: legível em outro aparelho, mas o conteúdo sai da máquina. 3) `docs/` do repositório: histórico no git, mas pública, porque o repositório `mateusmacedo/process-platform` é público.
+- **Escolhida**: 3, **decidida pelo mantenedor** (a recomendação apresentada era a 1).
+- **Como foi feito, pelo orquestrador**:
+  - `docs/proposals/analise-de-viabilidade-comercial.md` traz o texto entregue, recuperado da transcrição, sem mudança de conteúdo. Mudaram só três coisas: o título virou cabeçalho, as seções subiram um nível e as duas referências a arquivos fora da documentação durável foram trocadas (a pesquisa agora aponta para o anexo e o índice dos planos é citado sem caminho). Uma nota no topo diz isso.
+  - `docs/proposals/analise-de-viabilidade-comercial-pesquisa.md` traz a pesquisa de mercado sem alteração de conteúdo; o Biome só ajustou a forma (alinhamento das tabelas e itálico com `_`), conferido por comparação que ignora espaços.
+  - Os dois arquivos ficam fora do git: às 12:01 o mantenedor avisou que o relatório não vai ser commitado e que ele vai movê-lo depois. A entrada no `docs/README.md`, que só valia se ele fosse commitado, foi desfeita.
+- **Fonte**: pergunta e resposta na sessão de 09/12/2026, 12:0x.
+- **Registro**: no momento da decisão, antes de gravar os arquivos.
+
+### Fechamento (09/12/2026): quality gate do SonarCloud reprovado no PR #31
+
+- **Fato**: todos os checks do PR #31 passaram, menos a "Análise": o quality gate do SonarCloud reprovou pela confiabilidade do código novo (nota 3, limite 1). Segurança, manutenibilidade, cobertura (95,8%), duplicação (0,1%) e hotspots revisados (100%) passaram. Há 98 achados abertos no PR: 46 no `process-core`, 38 no Java do `process`, 7 no `smoke-local.sh` e 7 no painel. Os 13 da regra java:S1135 ("complete o TODO") não são TODO: o Sonar lê como TODO a palavra portuguesa "todo" nos comentários (por exemplo, "todo processo tem um rascunho desde a criação").
+- **Opções**: 1) corrigir os 98 na causa antes do merge, com três agentes em arquivos exclusivos (núcleo `process-core`; aplicação `process` com o smoke; painel), e o merge só depois do gate verde. 2) corrigir só o que derruba a nota de confiabilidade e deixar o resto para depois: proibido pela rule `github-tracking`, que exige corrigir todo achado antes do merge. 3) marcar como falso positivo ou aceito: proibido pela rule `ci-quality`.
+- **Escolhida**: 1, pelo orquestrador, porque é o único caminho que as rules admitem antes do merge que o mantenedor autorizou.
+- **Para os 13 da java:S1135, opções**: a) reescrever o comentário com outra palavra ("cada", "qualquer"), sem mudar o sentido. b) marcar como falso positivo: proibido. c) desligar a regra: proibido. **Escolhida**: a, pelo orquestrador. O `board` já segue assim: nenhum comentário dele usa a palavra.
+- **Fonte**: `gh run view` do check "Análise" (run 48329721362), o quality gate e a busca de achados do SonarCloud no PR 31, em 09/12/2026.
+- **Registro**: no momento da escolha, antes de abrir os agentes.
+
+### Fechamento (09/12/2026): as entradas do relatório entram no PR #31
+
+- **Decisão do mantenedor** (09/12/2026, 12:09): "como vai haver correções, commitar o relatório de decisões, já que a esteira vai rodar novamente".
+- **Efeito**: as entradas do fechamento que estavam só na cópia de trabalho entram num commit de documentação no PR #31, junto com as correções do SonarCloud e antes do próximo push. Isso inclui as decisões dos três agentes das correções, registradas quando cada retorno for lido. Deixa de ser preciso guardar o arquivo com `git stash` na troca para a `main`. A análise de viabilidade em `docs/proposals/` continua fora do git.
+- **Registro**: no momento da decisão.
+
+### Correções do SonarCloud no PR #31, painel: S7503 em `catalog-actions.ts:135` (`guardedCreate` async sem await)
+
+- **Questão**: `guardedCreate` só escolhe qual promessa devolver (a de `create`, quando a troca não espera confirmação, ou nenhuma); o `async` não espera nada.
+- **Opções**:
+  1. Tirar o `async` e devolver `started ?? Promise.resolve(null)`. Ganha: a assinatura diz o que a função faz (compõe uma promessa, não espera nada) e a promessa de `create` volta sem embrulho extra. Perde: uma exceção síncrona dentro de `requestGuarded` subiria síncrona em vez de virar promessa rejeitada; na prática não acontece, porque `requestGuarded` (`use-process-workspace.ts:205`) só chama `setPending` ou o `run`, e `create` é `async` (não lança síncrono).
+  2. Manter o `async` e escrever `return (await started) ?? null`. Ganha: mantém a conversão de exceção síncrona em rejeição. Perde: o `await` entra só para satisfazer a regra; e, como o TypeScript estreita `started` para `null` depois da atribuição (a atribuição dentro do callback não é vista), o Sonar passaria a apontar S4123 (`await` em valor que não é promessa): troca um achado por outro.
+  3. Reescrever com `new Promise` e resolver dentro do callback. Ganha: nada de variável mutada no closure. Perde: mais código e mais mudança para o mesmo comportamento.
+- **Escolhida**: 1.
+- **Por quê**: corrige a causa (o `async` sem motivo), com a menor mudança e sem comportamento novo; a 2 só cala a regra e abre outra. Fonte: `catalog-actions.ts:135-146`, `use-process-workspace.ts:205-211`.
+- **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 1.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:19, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, painel: S4782 em `process-switcher.tsx:32` (`?` e `undefined` redundantes)
+
+- **Questão**: `readonly latest?: ProcessStatusParams['latest']`; o tipo indexado de uma propriedade opcional já inclui `undefined`, e o `exactOptionalPropertyTypes` não está ligado (`tsconfig.base.json` só tem `strict`), então a redundância é real.
+- **Opções**:
+  1. Tirar o `?`: `readonly latest: ProcessStatusParams['latest']` (prop obrigatória cujo valor pode faltar). Ganha: segue o padrão da mesma interface (`readonly active: ProcessSummary | undefined`, linha 30) e o uso real (o único chamador, `process-workspace.tsx:219`, sempre passa `latest`, com `undefined` quando não há versão lida). Perde: quem renderizar o componente passa a ter de informar `latest`; hoje não há outro chamador nem spec que o renderize direto.
+  2. Manter o `?` e tirar o `undefined`: `latest?: NonNullable<ProcessStatusParams['latest']>`. Ganha: a prop continua opcional. Perde: tipo utilitário que se lê pior e diverge do padrão do arquivo.
+  3. Dar nome ao tipo da versão em `process-status.ts` e usar `latest?: <Nome>` nos dois lugares. Ganha: tipo nomeado. Perde: mexe num tipo que o achado não aponta (escopo maior que a correção).
+- **Escolhida**: 1.
+- **Por quê**: corrige a redundância com a menor mudança e no padrão que o arquivo já usa para a outra prop que pode faltar ("problema igual, solução igual", rule `typescript`). Fonte: `process-switcher.tsx:30-32`, `process-workspace.tsx:216-219`, busca por `<ProcessSwitcher` (um só chamador).
+- **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 3.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:19, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, painel: S2699 em `process-workspace-conflict.spec.tsx:182` (teste sem asserção)
+
+- **Questão**: o teste "relê também quando não há processo aberto" só termina com `await findCanvasText('Primeira etapa')`, que falha por exceção quando não acha o texto, mas não declara o que confere. O nome promete duas coisas: (a) não há processo aberto antes; (b) a volta à janela relê o catálogo e o processo criado fora aparece.
+- **Opções**:
+  1. Embrulhar a espera atual: `expect(await findCanvasText('Primeira etapa')).toBeTruthy()`. Ganha: uma linha. Perde: asserção quase vazia (o elemento achado nunca é falso) e não confere nem o "sem processo aberto" nem a releitura do catálogo.
+  2. Conferir a promessa do nome no padrão do teste vizinho ("abre outro processo quando o aberto saiu do serviço"): antes de sair da janela, a tela ainda mostra "Nenhum processo neste espaço." (criar no serviço sozinho não muda nada); depois de voltar, o seletor fica no processo criado (`processSelect().value` igual a `p-1`, o primeiro id do serviço simulado vazio, `process-api-fake.ts:222-226`) e o canvas mostra a etapa dele. Ganha: confere as duas metades do nome, com o mesmo padrão do arquivo. Perde: depende do id gerado pelo serviço simulado, como o teste vizinho já depende (`'p-2'`).
+  3. Ler o id do resultado de `createProcess` em vez de `p-1`. Ganha: sem depender do esquema de ids do simulado. Perde: precisa estreitar o `ApiResult` no teste (mais linhas) e foge do padrão do arquivo.
+- **Escolhida**: 2.
+- **Por quê**: é a única que confere o que o nome promete (estado sem processo antes, releitura depois); "problema igual, solução igual" com o teste vizinho. Fonte: `process-workspace-conflict.spec.tsx:182-206`, `process-workspace.tsx:136-142` (texto do vazio), `process-api-fake.ts:186,222-226` (ids).
+- **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 4.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:19, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, painel: S3516 em `workspace-test-kit.tsx:102` (`renderWorkspace` sempre devolve o mesmo valor)
+
+- **Questão**: as duas saídas de `renderWorkspace` devolvem o mesmo `result`; o retorno antecipado só serve para pular as esperas.
+- **Opções**:
+  1. Extrair as esperas para uma função própria (`waitForWorkspace(setup)`, sem retorno, com os retornos antecipados dela), e `renderWorkspace` renderiza, espera e devolve uma vez. Ganha: uma saída só; cada função faz uma coisa (montar e esperar); mantém as guard clauses. Perde: uma função a mais no kit.
+  2. Inverter as condições e aninhar as esperas num `if (setup.waitReady !== false) { ... }`. Ganha: nenhuma função nova. Perde: aninhamento, contra as guard clauses da `skill-clean-code`.
+- **Escolhida**: 1.
+- **Por quê**: corrige a causa (a função misturava montar e esperar, daí as duas saídas iguais) sem aninhar; comportamento igual (a função `lastActive` lê a variável na hora da chamada, então criar o objeto depois das esperas não muda nada). Fonte: `workspace-test-kit.tsx:101-133`.
+- **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 5.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:19, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, painel: S7727 em `process-api-fake.ts:186` (`seeded` passada direto ao `.map`)
+
+- **Questão**: `seeds.map(seeded)` depende de o `.map` passar o índice como segundo argumento; `seeded(seed, index)` usa o índice para o id (`p-${index + 1}`).
+- **Opções**:
+  1. `seeds.map((seed, index) => seeded(seed, index))`. Ganha: deixa explícito que o índice é usado e protege contra mudança de assinatura de `seeded` (um terceiro parâmetro receberia o array sem ninguém perceber). Perde: nada relevante.
+  2. Trocar `seeded` para receber um objeto (`{ seed, position }`). Ganha: segue a rule `typescript` (duas entradas, objeto nomeado). Perde: mexe na assinatura além do achado.
+  3. Laço `for` explícito. Ganha: nenhum callback. Perde: mais linhas para o mesmo mapeamento.
+- **Escolhida**: 1.
+- **Por quê**: é a correção direta da causa (passagem implícita de argumentos do `.map`), com a menor mudança; a 2 fica como achado do Escoteiro. Fonte: `process-api-fake.ts:157-186`.
+- **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 6.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:19, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, painel: S6551 em `simulation-trail-text.ts:52` (`String(value)` que pode virar "[object Object]")
+
+- **Questão**: `shown` termina com `typeof value === 'object' ? JSON.stringify(value) : String(value)`. No ramo falso, o `value` continua `unknown` (o TypeScript não estreita `unknown` no ramo falso de `typeof === 'object'`), então nada prova que o `String` não recebe um objeto. Valores que chegam: os de `inputs` e `outputs` do efeito de subprocesso (`UnknownRecord`, lidos por `JSON.parse` em `http-client.ts:154`) e os de `FieldValues` (`string | boolean`, `fields.ts:49`), pelos dois chamadores (`simulation-trail-text.ts:57` e `simulation-step-details.ts:119`). Ou seja, só texto, número, booleano, nulo, lista e objeto. O spec fixa a saída de cada tipo: `valor: 1500`, `aprovado: true`, `nota: vazio`, `texto: a`, `lista: [1]` (`simulation-trail-text.spec.ts:161-191`); hoje nenhum caso real mostra "[object Object]".
+- **Opções**:
+  1. Estreitar pelos tipos do JSON: texto como está; nulo e indefinido como "vazio"; número e booleano com `String`; o resto (lista e objeto) com `JSON.stringify`, e uma `NOTE:` acima da função dizendo de onde vêm os valores. Ganha: cada `String` recebe só número ou booleano (a causa do achado sai); a saída de cada tipo fica igual à de hoje. Perde: um tipo que não vem de JSON (função, símbolo, bigint) cairia no `JSON.stringify`; não chega por nenhum dos dois caminhos.
+  2. Tratar também `bigint`, `symbol` e `function` com ramos próprios. Ganha: função total para qualquer `unknown`. Perde: código para valores que o `JSON.parse` não produz.
+  3. Mudar a formatação para a pessoa (booleano como "sim"/"não", número no formato PT-BR, como "1.500"). Ganha: leitura mais natural. Perde: muda o comportamento fixado pelo spec, contra o briefing ("o comportamento não muda"); é decisão de produto do mantenedor.
+- **Escolhida**: 1.
+- **Por quê**: corrige a causa (o `String` sobre valor não estreitado) e mantém a saída de cada tipo que chega; a 3 fica registrada como possibilidade para o mantenedor, fora desta correção. Fonte: `simulation-trail-text.ts:45-53`, `http-client.ts:154`, `fields.ts:49`, `process-simulation-contract.ts:147-155`, `simulation-trail-text.spec.ts:161-191`.
+- **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 7.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:19, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, painel: Escolha da validação
+
+- **Questão**: quais specs rodam, já que `process-api-fake.ts` é importado por 26 specs e `workspace-test-kit.tsx` por 8, e o projeto não tem target de typecheck (o `next build` checa os tipos, e o briefing não permite typecheck do workspace).
+- **Opções**:
+  1. Rodar os specs de cada arquivo alterado e os que importam diretamente o kit de teste e os módulos de produção alterados: `catalog-actions.spec.ts`, `process-status.spec.ts`, `process-workspace-conflict.spec.tsx`, `simulation-trail-text.spec.ts`, `simulation-step-details.spec.ts` (o outro chamador de `shown`), os 7 outros specs que usam o `workspace-test-kit` (`process-workspace.spec.tsx`, `-catalog`, `-versions`, `-permissions`, `page.spec.tsx`, `version-plan.spec.ts`, `use-block-catalog.spec.tsx`, que também cobrem `process-workspace.tsx`, o único que renderiza o `ProcessSwitcher`) e `process-api-fake.spec.ts`. Ganha: cobre cada mudança pelo teste que a exercita. Perde: os outros 18 specs que só usam o serviço simulado ficam de fora; a mudança nele é o `.map` com a função explícita, exercitado por todos os specs acima que passam sementes (`twoProcesses`).
+  2. Rodar os 26 importadores do serviço simulado também. Ganha: cobertura total do fake. Perde: o dobro de specs de interface pesados para uma mudança equivalente, contra o "só os specs dos arquivos que mudou".
+  3. Tipos: ler os diagnósticos do language server (Serena, projeto `playground` já ativo) nos arquivos alterados, sem typecheck do projeto. Complementa a 1.
+- **Escolhida**: 1 com 3.
+- **Por quê**: segue o briefing (uma rodada, só os specs afetados) e cobre o que mudou. Diagnósticos: os 7 arquivos que não são spec voltaram sem erro; o spec de conflito só tem os códigos 2304, 2593 e 2307 (globals do Vitest e alias `@/` que o language server não resolve, porque o spec fica fora do `tsconfig` que ele lê), em todas as linhas do arquivo, não só nas alteradas. Fonte: `get_diagnostics_for_file` do Serena.
+- **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 8.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:19, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, painel: Como obter a contagem de testes da rodada
+
+- **Questão**: a rodada passou (`exit=0`, "2 tasks: 2 succeeded, 1 cached"), mas o Nx, no modo de saída dinâmico, não imprimiu a saída do Vitest, e a saída não fica em disco no cache local (o cache é o do Nx Cloud).
+- **Opções**:
+  1. Repetir o mesmo comando com `--output-style=static`: com as mesmas entradas, o Nx reproduz a saída do cache sem executar os testes. Ganha: a contagem real da rodada, sem custo de execução. Perde: uma chamada a mais pelo `heavy-run` (curta).
+  2. Consultar a execução no Nx Cloud (`https://cloud.nx.app/runs/FPhzFo0ghJ`) pela API. Ganha: nenhuma chamada local. Perde: mais passos e depende de credencial do Nx Cloud.
+  3. Relatar só o `exit=0`. Ganha: nada a mais. Perde: retorno sem a contagem dos testes.
+- **Escolhida**: 1.
+- **Por quê**: dá a evidência da mesma rodada sem rodar os testes de novo (cache, não validação repetida). Fonte: um arquivo de trabalho fora do repositório.
+- **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 9.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:19, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: shell:S7679 no `smoke-local.sh`
+
+- **Opções**: (a) uma variável local com nome por parâmetro, como o `board` faz (`local name="$1"`); (b) trocar as funções por chamadas diretas ao `jq` no corpo do script.
+- **Escolhida**: (a).
+- **Por quê**: é o padrão do `apps/backend/board/scripts/smoke-local.sh` (linhas 37, 49, 126 e seguintes) e não muda o que cada função faz. Nomes: `filter` (`field`), `document` (`document_body`), `name` e `document` (`create_body`), `document` e `answers` (`simulation_body`) e `username` (`login`, o mesmo nome do `create_person`). As funções `ok` e `fail`, que também usam `$1`, não estão nos achados (o `board` tem as mesmas, também sem achado) e ficaram como estavam.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D1.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S1845 no `IfMatch` (campo `ETAG` x métodos `etag`)
+
+- **Opções**: (a) renomear os métodos `etag(long)` e `etag(DraftRevisionId)` para `toEtag`, o nome que o `board` usa para o mesmo papel (`Revisions.toEtag`, `apps/backend/board/src/main/java/dev/playground/board/adapters/in/rest/Revisions.java:33`); (b) renomear o campo `ETAG` (ex.: `ETAG_HEADER`), que aparece em 9 anotações `@Header(ref = IfMatch.ETAG)` do OpenAPI do `DraftResource` e do `ProcessesResource`.
+- **Escolhida**: (a).
+- **Por quê**: segue o nome já usado no `board`, deixa o campo do cabeçalho igual ao do `board` (`Revisions.ETAG`) e não toca nenhuma anotação do OpenAPI. Usos trocados: `DraftResource:132`, `ProcessReplies:20` e `:30` e o `IfMatchTest:44-45` (só o nome do método chamado; o teste não muda de comportamento).
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D2.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S1845 no `ProcessItems` (campo `REVISION` x método `revision`)
+
+- **Opções**: (a) renomear o método que monta o item da revisão do rascunho para `draftRevision(WorkspaceId, ProcessId, DraftRevision)`, sobrecarga do leitor `draftRevision(Map)` do mesmo arquivo, como o `VersionItems` faz com `version(WorkspaceId, ...)` (monta) e `version(Map, ...)` (lê); (b) renomear o método para `revisionItem`; (c) renomear o campo `REVISION` (o atributo `revision` do item da definição), usado no `DynamoDefinitions:222-224`.
+- **Escolhida**: (a).
+- **Por quê**: o nome passa a ser o tipo que o item guarda (`DraftRevision`), no mesmo padrão de escrita e leitura com o mesmo nome do `VersionItems` (`apps/backend/process/src/main/java/dev/playground/process/adapters/out/persistence/VersionItems.java:30` e `:62`); (b) criaria um sufixo que nenhum outro construtor de item usa (`definition`, `listing`, `reservation`, `version`); (c) quebraria a simetria com os outros nomes de atributo (`LATEST_VERSION`, `UPDATED_AT`). Usos trocados: `DynamoDefinitions:179` e `:209` e `DynamoDefinitionsTest:156` (só o nome do método).
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D3.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S1192 do literal `"label"` (`DocumentReader`, `DocumentValues`, `DocumentWriter`)
+
+- **Opções**: (a) uma constante `private static final String LABEL = "label"` em cada classe, como o pacote já faz (`SimulationReader.INPUT`/`ANSWERS`; `LAST_DAY_OF_MONTH` repetido no `DocumentValues` e no `DocumentValueWriter`); (b) uma constante única num lugar compartilhado pelas três; (c) um método no `DocumentPath` que leia o membro pelo nome (`path.text(objeto, "label")`), tirando a repetição `path.member(x).text(obj.get(x))` de todos os campos.
+- **Escolhida**: (a).
+- **Por quê**: `"label"` é o nome de campos diferentes (rótulo do nó, da aresta, do ramo e do campo da etapa) e cada classe lê ou escreve o seu; (b) criaria um acoplamento entre leitor e escritor que hoje não existe; (c) muda todas as leituras do documento, bem além do achado. Fica a sugestão de (c) como melhoria, fora desta entrega.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D4.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S1168 no `DocumentValues.options` (devolvia `null`)
+
+- **Opções**: (a) devolver `Optional<List<String>>` e converter para o `null` do domínio na montagem do `StepField` (`.orElse(null)`), mantendo a ordem de leitura dos campos; (b) devolver a lista vazia quando o campo falta; (c) montar o `StepField` sem opções e chamar `withOptions` só quando o campo existe.
+- **Escolhida**: (a).
+- **Por quê**: no núcleo (`StepField`, fora da minha lista), `options` nulo é o campo que não é lista e é diferente de lista vazia: o `CanonicalGraph:167` só põe `options` no hash quando não é nulo, e o `DocumentValueWriter:111-114` remove o campo no nulo e escreve `[]` na lista vazia; (b) mudaria o hash do grafo e o JSON gravado. (c) muda a ordem das leituras (as opções passariam a ser lidas depois de `key` e `initial`, ou antes de `id`), e com dois campos inválidos o trecho citado no `invalid_input` mudaria. (a) mantém a ordem e a saída idênticas.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D5.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S9398 no `SimulationEffectResponse` (classe `Types` dentro da interface)
+
+- **Opções**: (a) levar a classe para um arquivo próprio do pacote, `SimulationEffectTypes` (package-private, final, construtor privado), com as mesmas constantes; (b) declarar as constantes direto na interface; (c) trocar por um `enum`.
+- **Escolhida**: (a).
+- **Por quê**: as anotações (`@JsonSubTypes.Type(name = ...)` e `@SchemaProperty(constValue = ...)`) pedem constantes `String` de tempo de compilação, o que descarta (c); (b) tornaria as constantes públicas (a interface é `public`) e cai no antipadrão de constante em interface (java:S1214). Com (a), os valores e as anotações ficam idênticos: só o nome qualificado muda (`SimulationEffectTypes.X` no lugar de `SimulationEffectResponse.Types.X` e de `Types.X`), e o JSON e o OpenAPI não mudam.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D6.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S6878 no `SimulationEffectResponse.of` (12 casos do `switch`)
+
+- **Opções**: (a) record pattern com os tipos explícitos de cada componente, como o `board` faz (`instanceof StoredFile(String fileMediaType, long fileSize)`, `apps/backend/board/src/main/java/dev/playground/board/adapters/in/rest/AttachmentResponse.java:27`); (b) record pattern com `var` nos componentes.
+- **Escolhida**: (a).
+- **Por quê**: segue o único exemplo do repositório, e o código de produção dos serviços não usa `var` (só alguns testes). Custa três imports (`NodeKind`, `RunStep`, e os tipos aninhados `RunEffect.ResolvedBy`, `RunEffect.ExitTaken` e `RunEffect.Entry` qualificados) e acopla o caso à ordem dos componentes dos registros do núcleo, o que o compilador confere. O que cada caso monta é o mesmo de antes, campo a campo. Custo visível depois do `spotlessApply`: o formatador Eclipse 4.41 do projeto não quebra o record pattern no rótulo do `case` e junta o padrão numa linha só (até ~160 colunas); a alternativa que manteria as linhas curtas seria um `of(RunEffect.X)` em cada variante (como o `ExitTaken.of` do mesmo arquivo), que não usa record pattern e não foi o pedido.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D7.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S108 no `DataReferences.collect` (`default -> {}` vazio)
+
+- **Opções**: (a) tirar o `default` vazio, com um `NOTE:` acima do método dizendo que `CONSTANT` e `NOT_SET` não leem dado; (b) comentário dentro do bloco vazio (a exceção da regra); (c) caso explícito `case CONSTANT, NOT_SET` com um método que não faz nada (ou `collectAll(List.of(), ...)`); (d) reescrever a visita para devolver as subexpressões de cada tipo (`children`), com `List.of()` nas folhas.
+- **Escolhida**: (a).
+- **Por quê**: é a primeira correção que a regra pede ("Remove this block of code") e o comportamento fica idêntico: num `switch` de instrução com setas sobre um `enum`, o valor sem caso não faz nada, como o `default` vazio fazia (as constantes do `enum` `Kind` do CEL 0.13.1, conferidas com `javap` no jar `common-0.13.1`, são `NOT_SET`, `CONSTANT`, `IDENT`, `SELECT`, `CALL`, `LIST`, `STRUCT`, `MAP` e `COMPREHENSION`). (b) fere a regra do `AGENTS.md` da raiz (comentário nunca dentro do corpo); (c) só cala a ferramenta; (d) reescreve a visita inteira, além do achado. **Risco**: se o perfil de qualidade tiver a java:S131 ("switch sem default") ativa, ela pode apontar este `switch`, que não cobre todas as constantes. Não consegui conferir pelo MCP do Sonar se a S131 está ativa no perfil (não há ferramenta de perfil); o código do repositório não tinha nenhum outro `switch` não exaustivo sem `default` para servir de prova.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D8.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S6244 (builder aninhado) no `ProcessTable:101`, `ReceiptItems:50` e `DynamoDefinitions:238`
+
+- **Opções**: (a) o consumer builder do SDK (`TransactWriteItem.builder().put(put -> put...)` e `.delete(delete -> delete...)`), como o `packages/board-persistence/src/main/java/dev/playground/board/persistence/BoardTable.java:219` e `:231` já fazem; (b) manter o `Put`/`Delete` montado numa variável.
+- **Escolhida**: (a).
+- **Por quê**: é a forma que a regra pede e a que a persistência do `board` usa; o pedido ao DynamoDB fica igual (mesma tabela, item, chave, condição, nomes e valores). Os imports de `Put` (`ProcessTable`, `ReceiptItems`) e de `Delete` (`DynamoDefinitions`) ficaram sem uso e saíram.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D9.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S1905 no `DynamoTransactions:46` e `:63` (cast desnecessário)
+
+- **Opções**: (a) tirar o cast e usar o tipo que o Mutiny já entrega; (b) manter o cast.
+- **Escolhida**: (a).
+- **Por quê**: no Mutiny 3.3.0 do projeto, `onFailure(Class<E>)` devolve `UniOnFailure<T, E>`, e `transform` e `recoverWithUni` recebem `Function<E, ...>` (conferido com `javap` no jar `mutiny-3.3.0`); o parâmetro da lambda já é `TransactionCanceledException`. O parâmetro passou a se chamar `canceled`, o nome do tipo no resto da classe.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D10.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S1192 no `VersionItems` (`"number"`, `"sourceRevisionId"`, `"author"`, `"publishedAt"`)
+
+- **Opções**: (a) constantes privadas só para os quatro nomes apontados, ao lado do `STATE` que já existe; (b) constantes para todos os atributos do item da versão, inclusive `"hash"` e `"sourceRevisionNumber"`, que a regra não aponta (`"hash"` tem menos de 5 letras e `"sourceRevisionNumber"` aparece 2 vezes).
+- **Escolhida**: (a).
+- **Por quê**: corrige os achados sem passar do escopo pedido, no mesmo padrão misto do `ProcessItems` (constantes para alguns atributos, literal para outros). (b) fica como sugestão de melhoria.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D11.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S9068 nos fakes `InMemoryDefinitions`, `InMemoryDraftDocuments` e `InMemoryVersions` (`@Singleton`)
+
+- **Questão**: o `@Singleton` é necessário (estado compartilhado entre testes, proxy) ou cabe o `@ApplicationScoped`?
+- **Apuração**: o estado compartilhado entre testes não pede `@Singleton`: o `@ApplicationScoped` também é uma instância por aplicação, e os testes usam os fakes só por métodos públicos (`ResourceTestBase:41`, `InMemoryVersions:14`). O que decide é o proxy: o guia de CDI do Quarkus (Context7, `/websites/quarkus_io_guides`) diz que o construtor sem argumentos de um bean de escopo normal é gerado, "no no-args constructor is generated if the bean class extends a class without a no-args constructor". Os fakes do núcleo (`core/src/testFixtures/.../InMemoryDefinitions.java:33` e `InMemoryVersions.java:34`) só têm construtor com parâmetros; o `InMemoryDraftDocuments` do núcleo não declara construtor (tem o implícito sem argumentos) e só tem métodos públicos, que o proxy repassa.
+- **Opções**: (a) `@ApplicationScoped` onde dá (`InMemoryDraftDocuments`) e `@Singleton` com um `WHY:` acima da classe onde é necessário (`InMemoryDefinitions` e `InMemoryVersions`); (b) `WHY:` nos três; (c) `@ApplicationScoped` nos três.
+- **Escolhida**: (a).
+- **Por quê**: é o que é verdade em cada classe. (b) escreveria um porquê falso no `InMemoryDraftDocuments`; (c) não sobe nos dois fakes cujo pai não tem construtor sem argumentos. O texto do `WHY:` segue o do `board` (`apps/backend/board/src/test/java/dev/playground/board/adapters/out/persistence/InMemoryCards.java`, que usa `NOTE:`; aqui usei `WHY:`, como o pedido manda) e cita a palavra `Singleton`, como o `InMemoryReceipts` do `process`, que já tinha o comentário e não recebeu achado.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D12.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, aplicação process: java:S5778 no `S3DraftDocumentsTest:80` (duas chamadas que podem lançar dentro do `assertThrows`)
+
+- **Opções**: (a) montar o `Uni` antes (`Uni<ProcessDocument> reading = drafts.find(...)`) e deixar só o `await(reading)` na lambda, como `apps/backend/board/src/test/java/dev/playground/board/adapters/out/persistence/S3AttachmentFilesTest.java:108-110` e `apps/backend/access/src/test/java/dev/playground/access/adapters/out/persistence/DynamoPeopleTest.java:102-104` fazem; (b) manter as duas chamadas e trocar o `assertThrows` por outro estilo.
+- **Escolhida**: (a).
+- **Por quê**: é o padrão dos outros serviços e o teste confere o mesmo comportamento: o `find` do `S3DraftDocuments` só monta o `Uni` (a leitura e o parse acontecem na inscrição, `S3DraftDocuments.java:60-67`), então a `IllegalStateException` continua nascendo dentro do `await`. A mudança é no próprio código do teste apontado pelo achado, e não na asserção.
+- **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D13.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S1948 em `ProcessError.issues` (campo não serializável numa exceção)
+
+- **Opções**:
+  1. `transient` no campo, com `WHY:` acima: ganha consistência com o `BoardError` do `board-core` (mesmo achado, já corrigido assim no commit 750d996) e não toca o modelo de domínio; perde as `issues` se a exceção um dia for serializada (hoje nunca é: o entrypoint a traduz dentro do processo).
+  2. `ValidationIssue implements Serializable`: ganha a serialização completa da exceção; perde a consistência com o `board` e acopla um value object do domínio a `java.io.Serializable` só por causa de uma exceção que não é serializada.
+- **Escolhida**: 1.
+- **Por quê**: convenção existente no repositório para o mesmo caso (`apps/backend/board/core/src/main/java/dev/playground/board/core/BoardError.java:56-63`), e a regra S1948 aceita `transient` como solução quando o campo não precisa ir na serialização.
+- **Fonte**: `BoardError.java`, `mcp__sonarqube__show_rule java:S1948`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D1.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S2201 em `CalendarText.isRealDate` (`LocalDate.of` chamado só para ver se lança)
+
+- **Opções**:
+  1. Conferir a data sem exceção: mês entre `Month.JANUARY` e `Month.DECEMBER` e `YearMonth.of(year, month).isValidDay(day)`: ganha uma regra legível, sem exceção como fluxo de controle, e usa o valor de retorno de cada chamada; perde nada de comportamento (as mesmas datas são aceitas e recusadas que com o `LocalDate.of`).
+  2. Manter o `try`/`catch` e usar o retorno (`return LocalDate.of(...) != null`): ganha uma mudança mínima; perde porque só cala a ferramenta, com uma comparação que nunca é falsa.
+  3. Fazer o parse com `DateTimeFormatter` em `ResolverStyle.STRICT`: ganha a validação pela biblioteca padrão; perde por refazer o parse que a regex e o `isDate` já fazem, e continua usando exceção como fluxo.
+- **Escolhida**: 1.
+- **Por quê**: corrige a causa (o resultado descartado era o sinal de que a exceção fazia o papel de um booleano) com a API do `java.time` que já devolve o booleano; a opção 2 é um contorno proibido pela rule `ci-quality`.
+- **Fonte**: `CalendarText.java:35-67`; javadoc de `java.time.YearMonth.isValidDay`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D2.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S1192 em `DataRules` (literal `"a chave \""` 6 vezes)
+
+- **Opções**:
+  1. Função `keyText(key)` que devolve `a chave "<key>"`, usada nas 6 mensagens: ganha um nome para o trecho repetido inteiro (abre aspas, chave, fecha aspas) e mensagens idênticas às de hoje; perde nada.
+  2. Constante `KEY_PREFIX = "a chave \""`: ganha a mudança mínima; perde porque o fecho `"\""` continua repetido ao lado de cada uso e a frase fica partida em três pedaços.
+- **Escolhida**: 1.
+- **Por quê**: a causa é a montagem repetida do mesmo trecho de mensagem; a função dá nome à montagem (AGENTS.md da raiz, "O código se explica pelos nomes") e mantém o texto exibido ao usuário igual.
+- **Fonte**: `DataRules.java:84-112,215`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D3.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S1192 em `Ports.java:19` (o valor de `DEFAULT_EXCEPTION_TRIGGER` repetido no mapa de rótulos)
+
+- **Opções**:
+  1. Dar nome aos dois gatilhos (`ERROR_TRIGGER`, `TIMEOUT_TRIGGER`), usar os nomes no mapa `EXCEPTION_LABEL` e definir `DEFAULT_EXCEPTION_TRIGGER = ERROR_TRIGGER`: ganha mapa e padrão ligados ao mesmo nome, e o leitor vê que o padrão é o gatilho de erro; perde nada.
+  2. Só reordenar e usar `DEFAULT_EXCEPTION_TRIGGER` como chave do mapa: ganha a mudança mínima; perde clareza, porque a chave do rótulo "Erro técnico" passa a se chamar "padrão", e o `"timeout"` fica literal ao lado.
+  3. Unificar os gatilhos num lugar só do núcleo (o `"error"` também está em `RunCompiler.DEFAULT_TRIGGER` e o `"timeout"` em `RunStep.Boundary`): ganha uma fonte única; perde escopo, porque mexe em classes que o achado não cita.
+- **Escolhida**: 1.
+- **Por quê**: corrige a duplicação na causa dentro do arquivo do achado, com nomes que dizem o que é cada valor; a unificação (3) fica como achado do Escoteiro, fora do escopo pedido.
+- **Fonte**: `Ports.java:19-21`, `RunCompiler.java:26`, `RunStep.java:288`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D4.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S1845 em `RunStep.Boundary.TIMEOUT` (constante colide com o componente `timeout`)
+
+- **Opções**:
+  1. `TIMEOUT_TRIGGER`: ganha o nome do papel do valor (o javadoc do record diz que `trigger` é `error` ou `timeout`) e combina com o `TIMEOUT_TRIGGER` do `Ports` (D4); perde nada.
+  2. `BY_TIME`: ganha o paralelo com o método `byTime()`; perde a ligação com o campo `trigger`, que é onde o valor é comparado.
+- **Escolhida**: 1.
+- **Por quê**: diz o que a constante é (um valor de `trigger`) e some a colisão com `timeout`. Usos: só `RunStep.java:297` e `RunCompiler.java:160`, os dois no core; nenhum fora da pasta (`grep` em `apps/` e `packages/`).
+- **Fonte**: `RunStep.java:280-299`, `grep -rn "Boundary.TIMEOUT"`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D5.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: javabugs:S2259 em `RunRules.java:97` (`place.step()` com `place` nulo)
+
+- **Caminho até o `null`**: `RunSettle.finishedScope` só devolve a ficha de escopo quando `RunPlace.locate(plan, ref) != null`, mas descarta o lugar achado; `RunSettle.leaveScope` chama `RunPlace.locate` de novo, e esse segundo resultado, que pode ser `null` pelo contrato do `locate`, vai direto para `RunRules.leaveWithOutputs`, que faz `place.step()` na linha 97.
+- **Opções**:
+  1. `finishedScope` devolve a ficha junto com o lugar já achado (record privado `FinishedScope(token, place)`), e `leaveScope` usa esse lugar: ganha uma busca só, e o lugar que chega ao `leaveWithOutputs` é exatamente o que foi conferido como não nulo; perde nada (o `locate` é puro, depende só do plano e da referência).
+  2. Conferir `place == null` de novo no `leaveScope` ou no `leaveWithOutputs`: ganha a mudança mínima; perde porque cria um ramo que nunca roda (o `finishedScope` já garantiu o lugar) e só cala a ferramenta.
+  3. `Objects.requireNonNull(place)` no `leaveWithOutputs`: troca o NPE por outro NPE; não corrige nada.
+- **Escolhida**: 1.
+- **Por quê**: a causa é a busca repetida que joga fora o resultado já conferido; devolver o lugar elimina o caminho com `null` sem ramo morto.
+- **Fonte**: `RunSettle.java:41-60,133-160`, `RunPlace.java:25-32`, `RunRules.java:96-97`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D6.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: javabugs:S2259 em `RunExpressions.java:93` e java:S6878 nas linhas 65 e 78
+
+- **Caminho até o `null`**: em `rule` e `value`, `!(evaluation instanceof Evaluated evaluated)` também é verdadeiro quando `evaluation` é `null`; o ramo chama `problemOf(evaluation)`, que faz o cast para `NotEvaluated` e chama `.message()` (linha 93). O `else` do `instanceof` trata "não é `Evaluated`" como se fosse "é `NotEvaluated`".
+- **Opções**:
+  1. `switch` exaustivo sobre a interface selada `Evaluation`, com padrões de record (`Evaluated(Object value)`, `NotEvaluated(String message)`), sem o `problemOf` e seu cast: ganha a correção das duas regras na causa (cada caso tem o tipo certo, sem cast, e o compilador cobra um caso novo da interface selada); perde nada de comportamento (o contrato da porta não devolve `null`; se devolvesse, o `switch` lançaria o NPE na hora, como hoje, só que na entrada).
+  2. Manter o `instanceof` e trocar o cast por `instanceof NotEvaluated notEvaluated` no `problemOf`, com um `else` para o `null`: ganha a mudança mínima; perde porque inventa um terceiro caso que a porta não tem e mantém o padrão de variável que a S6878 aponta.
+- **Escolhida**: 1.
+- **Por quê**: o `Evaluation` é `sealed` com dois records; o `switch` com padrões de record é a forma do Java 21 para isso e fecha as três ocorrências (S2259 e as duas S6878) sem ramo morto.
+- **Fonte**: `RunExpressions.java:61-94`, `ExpressionEngine.java` (`sealed interface Evaluation permits Evaluated, NotEvaluated`).
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D7.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S2201 em `RunFieldValues.java:188` (`LocalDate.of` chamado só para ver se lança)
+
+- **Opções**:
+  1. Reaproveitar a conferência do D2: o `CalendarText.isRealDate(year, month, day)` passa de `private` a pacote, e o `calendarDate` a usa: ganha uma regra só para "data real" no pacote `domain.model`, sem exceção como fluxo; perde nada (o `CalendarText.isDate` não serve, porque recusa anos abaixo de 100 e o `RunFieldValues` os aceita hoje; por isso o reuso é do `isRealDate`, sem o limite de ano).
+  2. Repetir no `RunFieldValues` a mesma conferência com `YearMonth`: ganha independência entre as classes; perde por duplicar a regra no mesmo pacote.
+  3. Manter o `try`/`catch` e usar o retorno: só cala a ferramenta.
+- **Escolhida**: 1.
+- **Por quê**: mesma causa do D2, e o repositório já tem a regra (rule `process-enforcement`: o que o repositório já tem vem primeiro); o comportamento de cada chamador fica igual.
+- **Fonte**: `RunFieldValues.java:181-194`, `CalendarText.java` (após D2).
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D8.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S5411 em `RunFieldValues.java:144` (`Boolean` em caixa como condição do `if`)
+
+- **Opções**:
+  1. `Boolean.TRUE.equals(value)` depois do `instanceof Boolean`, sem a variável de padrão: ganha uma condição sem desencaixotar e sem variável que só serve para o `if`; perde nada.
+  2. `checked.booleanValue()`: ganha a mudança mínima; perde porque é só o desencaixotamento escrito à mão, a mesma expressão que a regra aponta.
+- **Escolhida**: 1.
+- **Por quê**: é a forma que a própria regra indica para um `Boolean` em caixa, e mantém as três saídas (vazio, inválido, preenchido) iguais.
+- **Fonte**: `RunFieldValues.java:136-150`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D9.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S6213 em `RunFlow.record(RunEffect)` (nome igual ao identificador restrito `record`)
+
+- **Opções**:
+  1. `addEffect`: ganha o nome do que o método faz (acrescenta à lista `effects`, lida por `effects()`); perde nada.
+  2. `emit`: ganha um nome curto; perde a ligação explícita com a lista `effects` e sugere publicação para fora, que não existe.
+- **Escolhida**: 1.
+- **Por quê**: o `RunFlow` é `final class` de pacote; os 8 usos ficam no core (`Interpreter`, `RunRules`, `RunActions`), nenhum fora da pasta.
+- **Fonte**: `RunFlow.java:68-74`, `grep -rn "\.record("` em `apps/backend/process`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D10.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S1168 em `RunOpenSteps.trailOf` (devolve `null` para "fora do processo")
+
+- **Opções**:
+  1. Lista vazia para "fora do processo", e o chamador confere `isEmpty()`: ganha o contrato sem `null`; perde nada, porque um caminho válido nunca é vazio (o `split` da referência tem ao menos um id, e cada id achado entra na lista).
+  2. `Optional<List<RunPlace>>`: ganha um "ausente" explícito; perde simplicidade, com um embrulho a mais para o mesmo significado que a lista vazia já tem.
+- **Escolhida**: 1.
+- **Por quê**: é a correção que a regra pede, e a lista vazia já significa "nenhum caminho até a etapa".
+- **Fonte**: `RunOpenSteps.java:21-49`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D11.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: java:S1192 em `Graphs.java:20` (testFixtures; `"Início"` 3 vezes)
+
+- **Opções**:
+  1. Função `start()` que monta o nó de Início, no mesmo molde do `end(id)` que o arquivo já tem: ganha o nome para o nó repetido inteiro (id, tipo e título); perde nada.
+  2. Constante `START_TITLE = "Início"`: ganha a mudança mínima; perde porque a montagem `Node.of("s", NodeKind.START, ...)` continua repetida 3 vezes.
+- **Escolhida**: 1.
+- **Por quê**: a repetição é do nó, não só do texto; o arquivo já resolve o Fim assim (`end`).
+- **Fonte**: `Graphs.java:17-42`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D12.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: Layout dos padrões de record no `Simulation` depois do Spotless
+
+- **Contexto**: o formatador (Eclipse, `tools/java/eclipse-formatter.xml`, 80 colunas, `join_wrapped_lines=false`) não quebra um padrão de record: depois do `spotlessApply`, os padrões dos `case` e dos `instanceof` do `Simulation` ficaram numa linha só, de 92 a 117 colunas.
+- **Opções**:
+  1. Tipos explícitos nos padrões e o layout que o formatador produz, só juntando à mão o corpo de cada `case` numa linha (que cabe em 80): ganha a convenção do repositório (o código de produção usa tipos explícitos nos padrões, como o `SimulationEffectResponse` da aplicação; o `var` só aparece em testes) e passa no `spotlessCheck`; perde as linhas longas dos padrões, que o formatador não sabe quebrar.
+  2. `var` nos componentes (`case RunEvent.Choose(var step, ...)`): ganha linhas mais curtas (74 a 92 colunas); perde a convenção do código de produção e ainda passa de 80 em dois lugares.
+  3. Voltar ao padrão de variável e passar o record inteiro a uma função auxiliar: só desvia a S6878 sem mudar a causa (o record continua só desmontado); é contorno.
+- **Escolhida**: 1.
+- **Por quê**: segue a convenção do código de produção e o formatador, que é a autoridade do layout do Java (rule `services-java`, "Formatação (Spotless)"); a opção 3 é contorno proibido.
+- **Fonte**: `tools/java/eclipse-formatter.xml:9,18`, saída do `spotlessApply`, `apps/backend/process/src/main/java/.../SimulationEffectResponse.java:188-200`.
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D13.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Correções do SonarCloud no PR #31, process-core: Falha da primeira validação: chamadas internas de `record(...)` no `RunFlow`
+
+- **O que houve**: a primeira rodada falhou na compilação (`RunFlow.java:104,122,128,160: cannot find symbol`). O D10 trocou as chamadas `flow.record(` dos outros arquivos, mas a busca (`\.record\(`) não pegou as 4 chamadas sem prefixo dentro do próprio `RunFlow`.
+- **Opções**:
+  1. Trocar as 4 chamadas internas por `addEffect(` e rodar a validação de novo, uma vez: ganha a correção da causa (rename incompleto); perde uma segunda rodada da validação.
+  2. Voltar o nome `record`: desfaz a correção do S6213.
+- **Escolhida**: 1.
+- **Por quê**: a falha é do meu rename incompleto, não da abordagem; a segunda rodada é a única forma de validar depois da correção.
+- **Fonte**: um arquivo de trabalho fora do repositório (1.ª rodada).
+- **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D14.
+- **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
+
+### Fechamento (09/12/2026): validação e commits das correções do SonarCloud
+
+- **Validação do orquestrador**, com as três partes juntas, um alvo por vez: `pnpm nx affected -t lint`, `-t test`, `-t typecheck` e `-t build` contra a `origin/main`, `pnpm format:check` e o `spotlessCheck` do `process-core` e do `process`; todos com saída 0. No `test`, a falha da #30 apareceu de novo num lote do Gradle (`:process:quarkusGenerateCode`, "Did not resolve ... quarkus-amazon-netty-client-internal"), e o Nx terminou com sucesso, como na segunda rodada do `pre-push`.
+- **Opções para os commits**: 1) um commit por parte, no padrão do PR #20 ("clear the pull request findings"): núcleo, aplicação com o smoke e painel, mais um de documentação com este relatório. 2) um commit só com tudo: mistura projetos e temas. 3) um commit por regra do Sonar: são 28 regras, e vários arquivos teriam mudanças em mais de um commit.
+- **Escolhida**: 1, pelo orquestrador.
+- **Por quê**: segue o que o PR #20 fez na mesma fase e mantém cada commit dentro de um projeto do Nx.
+- **Fonte**: log da validação de 09/12/2026, 12:21 a 12:28, e o histórico do PR #20 (`refactor(board): clear the pull request findings ...`).
+- **Registro**: no momento da escolha, antes dos commits.
