@@ -29,7 +29,7 @@ Codex, Cursor e Copilot leem `AGENTS.md` aninhado nativamente.
 1. **Escopos.** Cada escopo tem um `AGENTS.md`, a fonte única do contexto dele, e um `CLAUDE.md` irmão com só `@AGENTS.md`. Os escopos são:
    - a raiz, só com o que vale para todo o repositório e o índice dos escopos;
    - os grupos `apps/backend`, com o que vale para todo serviço, e `apps/frontend`, com o que vale para todo app de frontend ([ADR 0026](./0026-apps-agrupados-em-backend-e-frontend.md));
-   - os projetos `apps/frontend/backoffice`, `apps/frontend/backoffice-e2e`, `apps/frontend/backoffice-mock`, `apps/backend/access` (o `core/` herda dele), `tools/serverless`, `infra/local` e `infra/terraform` (o Terraform local, [ADR 0011](./0011-estrutura-profissional-do-terraform.md)).
+   - os projetos `apps/frontend/backoffice`, `apps/frontend/backoffice-e2e`, `apps/backend/access` (o `core/` herda dele), `tools/serverless`, `infra/local` e `infra/terraform` (o Terraform local, [ADR 0011](./0011-estrutura-profissional-do-terraform.md)).
 2. **Assets.** Rules e skills de um escopo ficam em `<escopo>/.agents/{rules,skills}`. O Claude Code os lê por symlinks relativos: `<escopo>/.claude/rules -> ../.agents/rules` e um `<escopo>/.claude/skills/<nome> -> ../../.agents/skills/<nome>` por skill.
    - As skills de Go, DDD e erros ficam em `apps/backend`.
    - As de React ficam em `apps/frontend`.

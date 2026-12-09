@@ -11,7 +11,7 @@ O `access` já gera o OpenAPI das rotas no build e o versiona em `openapi/openap
 
 ## Decisão
 
-- **HTTP (`/v1`)**: o OpenAPI de cada serviço é **gerado do código** no build e versionado em `apps/backend/<serviço>/openapi/openapi.yaml`, como no `access`. Uma mudança de rota aparece no diff do PR. O contrato do painel passa a ser esse, e o mock do [ADR 0018](./0018-contrato-openapi-e-mock-da-api-do-backoffice.md) sai por etapas, como o [ADR 0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md) prevê.
+- **HTTP (`/v1`)**: o OpenAPI de cada serviço é **gerado do código** no build e versionado em `apps/backend/<serviço>/openapi/openapi.yaml`, como no `access`. Uma mudança de rota aparece no diff do PR. O contrato do painel é esse, e o mock do [ADR 0018](./0018-contrato-openapi-e-mock-da-api-do-backoffice.md) saiu por etapas, como o [ADR 0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md) definiu.
 - **Mensagens**: comandos, eventos e atividades são descritos em **JSON Schema 2020-12**, um arquivo por mensagem e versão, com o nome `<nome>.v<n>.json`.
   - Compatível: acrescentar campo opcional na mesma versão.
   - Incompatível (tirar ou renomear campo, mudar tipo, tornar obrigatório): versão nova (`v<n+1>`), e as duas convivem enquanto houver produtor ou consumidor da antiga.
