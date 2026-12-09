@@ -1,20 +1,853 @@
 ---
 openapi: 3.1.0
 components:
+  headers:
+    ETag:
+      description: "A revisão do recurso, entre aspas (como \"3\" na definição, ou\
+        \ o id da revisão no rascunho), que volta no If-Match do próximo comando."
+      schema:
+        type: string
+    Location:
+      description: O caminho do recurso criado.
+      schema:
+        type: string
   schemas:
+    Boundary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        trigger:
+          type: string
+        interrupting:
+          type: boolean
+        timeout:
+          anyOf:
+          - $ref: "#/components/schemas/Span"
+          - type: "null"
+    ChangeProcessRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+    Choice:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ComparisonResponse:
+      type: object
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        nodes:
+          $ref: "#/components/schemas/GroupNodeEntry"
+        edges:
+          $ref: "#/components/schemas/GroupEdgeEntry"
+        lanes:
+          $ref: "#/components/schemas/GroupLaneEntry"
+    CreateProcessRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        document:
+          $ref: "#/components/schemas/JsonObject"
+      required:
+      - document
+    DecisionLeftToPerson:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: decision-left-to-person
+        step:
+          type: string
+        name:
+          type: string
+        reason:
+          type: string
+      type: object
+    DecisionTaken:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: decision-taken
+        step:
+          type: string
+        name:
+          type: string
+        exits:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitTaken"
+        byDefault:
+          type: boolean
+      type: object
+    Detail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field"
+    Detail1:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssueResponse"
+    DocumentRequest:
+      type: object
+      required:
+      - document
+      properties:
+        document:
+          $ref: "#/components/schemas/JsonObject"
+    DraftResponse:
+      type: object
+      properties:
+        revision:
+          $ref: "#/components/schemas/RevisionResponse"
+        document:
+          $ref: "#/components/schemas/JsonObject"
+    EdgeEntry:
+      type: object
+      properties:
+        edgeId:
+          type: string
+        description:
+          type: string
+    Entry:
+      type: object
+      properties:
+        label:
+          type: string
+        text:
+          type: string
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/Detail"
+    ExceptionRaised:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: exception-raised
+        step:
+          type: string
+        name:
+          type: string
+        exception:
+          type: string
+        exceptionName:
+          type: string
+        interrupting:
+          type: boolean
+        note:
+          type:
+          - string
+          - "null"
+      type: object
+    ExitTaken:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        condition:
+          type:
+          - string
+          - "null"
+    Field:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+    Field1:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        required:
+          type: boolean
+        requirement:
+          type: string
+    Field2:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+        required:
+          type: boolean
+        key:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+    GroupEdgeEntry:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: "#/components/schemas/EdgeEntry"
+        removed:
+          type: array
+          items:
+            $ref: "#/components/schemas/EdgeEntry"
+        changed:
+          type: array
+          items:
+            $ref: "#/components/schemas/EdgeEntry"
+    GroupLaneEntry:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: "#/components/schemas/LaneEntry"
+        removed:
+          type: array
+          items:
+            $ref: "#/components/schemas/LaneEntry"
+        changed:
+          type: array
+          items:
+            $ref: "#/components/schemas/LaneEntry"
+    GroupNodeEntry:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: "#/components/schemas/NodeEntry"
+        removed:
+          type: array
+          items:
+            $ref: "#/components/schemas/NodeEntry"
+        changed:
+          type: array
+          items:
+            $ref: "#/components/schemas/NodeEntry"
+    InvalidGraphResponse:
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/Detail1"
+    Issue:
+      type: object
+      properties:
+        code:
+          type: string
+        step:
+          type:
+          - string
+          - "null"
+        nodeId:
+          type:
+          - string
+          - "null"
+        answer:
+          type:
+          - integer
+          - "null"
+          format: int32
+        message:
+          type: string
+    IssueResponse:
+      type: object
+      properties:
+        key:
+          type: string
+        code:
+          type: string
+        severity:
+          type: string
+        nodeId:
+          type: string
+        edgeId:
+          type: string
+        laneId:
+          type: string
+        itemId:
+          type: string
+        field:
+          type: string
+        message:
+          type: string
+    Item:
+      type: object
+      properties:
+        kind:
+          type: string
+        inputLimit:
+          type:
+          - integer
+          - "null"
+          format: int32
+        outputMode:
+          type: string
+        ports:
+          type: array
+          items:
+            $ref: "#/components/schemas/Port"
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field1"
+    JsonObject:
+      type: object
+      additionalProperties: true
+    LaneEntry:
+      type: object
+      properties:
+        laneId:
+          type: string
+        name:
+          type: string
+        previousName:
+          type: string
+    Level:
+      type: object
+      properties:
+        path:
+          type: array
+          items:
+            type: string
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssueResponse"
+    MilestoneReached:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: milestone-reached
+        step:
+          type: string
+        name:
+          type: string
+        milestone:
+          type: string
+      type: object
+    NodeEntry:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        name:
+          type: string
+        kindLabel:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+    NodeProblem:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: node-problem
+        step:
+          type: string
+        name:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+      type: object
+    NodeTypesResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+    Outcome:
+      type: object
+      properties:
+        kind:
+          type: string
+        label:
+          type: string
+    PathEnded:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: path-ended
+        step:
+          type: string
+        name:
+          type: string
+        outcome:
+          $ref: "#/components/schemas/Outcome"
+      type: object
+    Port:
+      type: object
+      properties:
+        id:
+          type: string
+        direction:
+          type: string
+    ProcessFinished:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: process-finished
+        outcome:
+          $ref: "#/components/schemas/Outcome"
+      type: object
+    ProcessStarted:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: process-started
+      type: object
+    ProcessSummaryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - "null"
+        archived:
+          type: boolean
+        draftRevision:
+          $ref: "#/components/schemas/RevisionRef"
+        lastVersion:
+          type:
+          - integer
+          - "null"
+          format: int32
+        updatedAt:
+          type: string
+        revision:
+          type: integer
+          format: int64
     ProcessesResponse:
       type: object
       properties:
         items:
           type: array
-          items: {}
+          items:
+            $ref: "#/components/schemas/ProcessSummaryResponse"
         nextCursor:
+          type:
+          - string
+          - "null"
+    RevisionRef:
+      type: object
+      properties:
+        id:
           type: string
+        number:
+          type: integer
+          format: int64
+    RevisionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        number:
+          type: integer
+          format: int64
+        author:
+          type: string
+        at:
+          type: string
+        hash:
+          type: string
+    RevisionsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RevisionResponse"
+    SimulationEffectResponse:
+      oneOf:
+      - $ref: "#/components/schemas/ProcessStarted"
+      - $ref: "#/components/schemas/StepOpened"
+      - $ref: "#/components/schemas/StepResolved"
+      - $ref: "#/components/schemas/DecisionTaken"
+      - $ref: "#/components/schemas/DecisionLeftToPerson"
+      - $ref: "#/components/schemas/ExceptionRaised"
+      - $ref: "#/components/schemas/SubprocessEntered"
+      - $ref: "#/components/schemas/SubprocessFinished"
+      - $ref: "#/components/schemas/MilestoneReached"
+      - $ref: "#/components/schemas/PathEnded"
+      - $ref: "#/components/schemas/ProcessFinished"
+      - $ref: "#/components/schemas/NodeProblem"
+      type: object
+    SimulationOpenStepResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        step:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+        within:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+        waiting:
+          type:
+          - string
+          - "null"
+        resolution:
+          type:
+          - string
+          - "null"
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Choice"
+        multiple:
+          type: boolean
+        exceptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Boundary"
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field2"
+        initialValues:
+          type: object
+          additionalProperties: {}
+        role:
+          type:
+          - string
+          - "null"
+        times:
+          $ref: "#/components/schemas/Times"
+    SimulationRequest:
+      type: object
+      required:
+      - document
+      properties:
+        document:
+          $ref: "#/components/schemas/JsonObject"
+        input:
+          $ref: "#/components/schemas/JsonObject"
+        answers:
+          description: "Todas as respostas já dadas, em ordem"
+          type: array
+          items:
+            $ref: "#/components/schemas/JsonObject"
+    SimulationResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        finished:
+          type: boolean
+        outcome:
+          anyOf:
+          - $ref: "#/components/schemas/Outcome"
+          - type: "null"
+        applied:
+          type: integer
+          format: int32
+        trail:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimulationEffectResponse"
+        open:
+          type: array
+          items:
+            $ref: "#/components/schemas/SimulationOpenStepResponse"
+        states:
+          type: object
+          additionalProperties:
+            type: string
+        takenExits:
+          type: array
+          items:
+            type: string
+        data:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/StepData"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/Issue"
+    Span:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+        unit:
+          type: string
+    StepData:
+      type: object
+      properties:
+        values:
+          type: object
+          additionalProperties: {}
+        exit:
+          type:
+          - string
+          - "null"
+        note:
+          type:
+          - string
+          - "null"
+        inputs:
+          type: object
+          additionalProperties: {}
+    StepOpened:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: step-opened
+        step:
+          type: string
+        token:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+        waiting:
+          type:
+          - string
+          - "null"
+      type: object
+    StepResolved:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: step-resolved
+        step:
+          type: string
+        name:
+          type: string
+        by:
+          type: string
+        exits:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitTaken"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entry"
+        note:
+          type:
+          - string
+          - "null"
+      type: object
+    SubprocessEntered:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: subprocess-entered
+        step:
+          type: string
+        name:
+          type: string
+        inputs:
+          type: object
+          additionalProperties: {}
+      type: object
+    SubprocessFinished:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: subprocess-finished
+        step:
+          type: string
+        name:
+          type: string
+        outputs:
+          type: object
+          additionalProperties: {}
+      type: object
+    Times:
+      type: object
+      properties:
+        dueIn:
+          anyOf:
+          - $ref: "#/components/schemas/Span"
+          - type: "null"
+        deadline:
+          anyOf:
+          - $ref: "#/components/schemas/Span"
+          - type: "null"
+        duration:
+          anyOf:
+          - $ref: "#/components/schemas/Span"
+          - type: "null"
+        until:
+          type:
+          - string
+          - "null"
+    ValidationResponse:
+      type: object
+      properties:
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssueResponse"
+        levels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Level"
+    VersionResponse:
+      type: object
+      properties:
+        number:
+          type: integer
+          format: int32
+        hash:
+          type: string
+        sourceRevision:
+          type: string
+        author:
+          type: string
+        at:
+          type: string
+        active:
+          type: boolean
+        document:
+          $ref: "#/components/schemas/JsonObject"
+    VersionSummaryResponse:
+      type: object
+      properties:
+        number:
+          type: integer
+          format: int32
+        hash:
+          type: string
+        sourceRevision:
+          type: string
+        author:
+          type: string
+        at:
+          type: string
+        active:
+          type: boolean
+    VersionsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VersionSummaryResponse"
   securitySchemes:
     SecurityScheme:
-      type: openIdConnect
       description: Authentication
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
 paths:
+  /v1/workspaces/{workspaceId}/node-types:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O catálogo dos tipos de nó, com portas e campos"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NodeTypesResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Node Types Resource
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/processes:
     get:
       parameters:
@@ -23,20 +856,1090 @@ paths:
         required: true
         schema:
           type: string
+          pattern: \S
+      - name: archived
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - name: cursor
+        in: query
+        schema:
+          type: string
       responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: "Página dos processos por nome, com o cursor da seguinte"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProcessesResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       summary: List
       tags:
       - Processes Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProcessRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Processo criado com a revisão 1 do rascunho
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessSummaryResponse"
+        "409":
+          description: Outro processo do workspace já tem o nome (name_taken)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      tags:
+      - Processes Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}:
+    get:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O processo, com a revisão da definição no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessSummaryResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View
+      tags:
+      - Processes Resource
+      security:
+      - SecurityScheme: []
+    patch:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeProcessRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Processo alterado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessSummaryResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Outro processo do workspace já tem o nome (name_taken)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A definição mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Change
+      tags:
+      - Processes Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/archive:
+    post:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Processo arquivado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessSummaryResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A definição mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Archive
+      tags:
+      - Processes Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/comparisons:
+    get:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: from
+        in: query
+        schema:
+          type: string
+      - name: to
+        in: query
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O que mudou entre os dois lados, por nó, ligação e raia"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComparisonResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Compare
+      tags:
+      - Analysis Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/draft:
+    put:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Revisão gravada, com o id dela no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O rascunho mudou desde a leitura do If-Match; o ETag da resposta
+            é o da revisão corrente
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Save
+      tags:
+      - Draft Resource
+      security:
+      - SecurityScheme: []
+    get:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O rascunho corrente, com o id da revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Read
+      tags:
+      - Draft Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/draft/revisions:
+    get:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O histórico de revisões, da mais nova para a mais antiga"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevisionsResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Revisions
+      tags:
+      - Draft Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/duplicates:
+    post:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "Cópia criada, com o rascunho copiado; a repetição da mesma\
+            \ Idempotency-Key devolve a mesma cópia"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessSummaryResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A Idempotency-Key já foi usada em outro pedido (idempotency_key_reused),\
+            \ ou o nome da cópia já existe"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Duplicate
+      tags:
+      - Processes Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/restore:
+    post:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Processo restaurado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessSummaryResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A definição mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Restore
+      tags:
+      - Processes Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/simulations:
+    post:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulationRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "A trilha da simulação, a próxima etapa aberta e os problemas"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Simulate
+      tags:
+      - Simulation Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/validations:
+    post:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: Os problemas do grafo e os níveis; lista vazia quando válido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Validate
+      tags:
+      - Analysis Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/versions:
+    post:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Versão publicada; a repetição da mesma Idempotency-Key devolve
+            a mesma versão
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionSummaryResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A revisão já virou versão (revision_already_published), ou\
+            \ a Idempotency-Key já foi usada em outro pedido (idempotency_key_reused)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O rascunho mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: O grafo tem erros que impedem a publicação (invalid_graph);
+            os problemas vêm em error.issues
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvalidGraphResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Publish
+      tags:
+      - Versions Resource
+      security:
+      - SecurityScheme: []
+    get:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "As versões, da mais nova para a mais antiga"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionsResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Versions Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/versions/{number}:
+    get:
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "A versão, com o grafo exato e o documento do editor da revisã\
+            o de origem"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResponse"
+        "404":
+          description: O processo ou a versão não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Read
+      tags:
+      - Versions Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/versions/{number}/deactivation:
+    post:
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Versão fora de novos inícios; ela continua legível e a repetição
+            não muda nada
+        "404":
+          description: O processo ou a versão não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Deactivate
+      tags:
+      - Versions Resource
       security:
       - SecurityScheme: []
 info:

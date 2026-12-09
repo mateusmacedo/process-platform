@@ -1,0 +1,381 @@
+{
+  "name": "sample-definition-published",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Início",
+            "trigger": "manual"
+          }
+        },
+        {
+          "id": "request",
+          "type": "human-task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Preencher o pedido",
+            "description": "Reúne os dados da compra.",
+            "role": "Solicitante",
+            "instructions": "Informe o item, o valor e a data desejada.",
+            "expectedResult": "Pedido completo.",
+            "dueIn": {
+              "amount": 2,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "item",
+                "label": "Item",
+                "type": "text",
+                "required": true
+              },
+              {
+                "id": "reason",
+                "label": "Justificativa",
+                "type": "long-text",
+                "required": false
+              },
+              {
+                "id": "amount",
+                "label": "Valor",
+                "type": "number",
+                "required": true
+              },
+              {
+                "id": "wanted",
+                "label": "Data desejada",
+                "type": "date",
+                "required": false
+              },
+              {
+                "id": "origin",
+                "label": "Origem",
+                "type": "choice",
+                "required": true,
+                "options": ["Loja", "Site"]
+              },
+              {
+                "id": "urgent",
+                "label": "Urgente",
+                "type": "checkbox",
+                "required": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "approve",
+          "type": "approval",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Aprovar a compra",
+            "description": "Decide se a compra segue.",
+            "role": "Diretoria",
+            "instructions": "Confira o orçamento do mês.",
+            "dueIn": {
+              "amount": 1,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "opinion",
+                "label": "Parecer",
+                "type": "long-text",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "high",
+          "type": "decision",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Valor alto?",
+            "branches": [
+              {
+                "id": "yes",
+                "label": "Sim",
+                "condition": "valor > 1000"
+              },
+              {
+                "id": "no",
+                "label": "Não",
+                "description": "Segue direto para o pagamento."
+              }
+            ],
+            "defaultBranchId": "no"
+          }
+        },
+        {
+          "id": "split",
+          "type": "parallel-split",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Em paralelo",
+            "branches": [
+              {
+                "id": "quotes",
+                "label": "Cotações"
+              },
+              {
+                "id": "budget",
+                "label": "Orçamento"
+              }
+            ]
+          }
+        },
+        {
+          "id": "quote",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Pedir cotações"
+          }
+        },
+        {
+          "id": "reserve",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Reservar o orçamento"
+          }
+        },
+        {
+          "id": "join",
+          "type": "parallel-join",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Juntar",
+            "pairId": "split"
+          }
+        },
+        {
+          "id": "merge",
+          "type": "merge",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Seguir para o pagamento"
+          }
+        },
+        {
+          "id": "payment",
+          "type": "subprocess",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Pagamento",
+            "goal": "Pagar o fornecedor",
+            "process": {
+              "nodes": [
+                {
+                  "id": "pay-start",
+                  "type": "start",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "Início"
+                  }
+                },
+                {
+                  "id": "pay-check",
+                  "type": "task",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "Conferir os dados"
+                  }
+                },
+                {
+                  "id": "pay-end",
+                  "type": "end",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "Fim",
+                    "outcome": "completed"
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "pay-start-out-pay-check",
+                  "source": "pay-start",
+                  "target": "pay-check",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                },
+                {
+                  "id": "pay-check-out-pay-end",
+                  "source": "pay-check",
+                  "target": "pay-end",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "end",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Compra feita",
+            "outcome": "completed"
+          }
+        },
+        {
+          "id": "refused",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Compra recusada",
+            "outcome": "rejected"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "start-out-request",
+          "source": "start",
+          "target": "request",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "request-out-approve",
+          "source": "request",
+          "target": "approve",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "approve-approved-high",
+          "source": "approve",
+          "target": "high",
+          "sourceHandle": "approved",
+          "targetHandle": "in"
+        },
+        {
+          "id": "approve-rejected-refused",
+          "source": "approve",
+          "target": "refused",
+          "sourceHandle": "rejected",
+          "targetHandle": "in"
+        },
+        {
+          "id": "high-yes-split",
+          "source": "high",
+          "target": "split",
+          "sourceHandle": "yes",
+          "targetHandle": "in"
+        },
+        {
+          "id": "high-no-merge",
+          "source": "high",
+          "target": "merge",
+          "sourceHandle": "no",
+          "targetHandle": "in"
+        },
+        {
+          "id": "split-quotes-quote",
+          "source": "split",
+          "target": "quote",
+          "sourceHandle": "quotes",
+          "targetHandle": "in"
+        },
+        {
+          "id": "split-budget-reserve",
+          "source": "split",
+          "target": "reserve",
+          "sourceHandle": "budget",
+          "targetHandle": "in"
+        },
+        {
+          "id": "quote-out-join",
+          "source": "quote",
+          "target": "join",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "reserve-out-join",
+          "source": "reserve",
+          "target": "join",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "join-out-merge",
+          "source": "join",
+          "target": "merge",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "merge-out-payment",
+          "source": "merge",
+          "target": "payment",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "payment-out-end",
+          "source": "payment",
+          "target": "end",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": []
+}

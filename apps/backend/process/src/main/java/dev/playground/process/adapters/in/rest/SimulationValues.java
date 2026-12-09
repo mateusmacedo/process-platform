@@ -1,0 +1,46 @@
+package dev.playground.process.adapters.in.rest;
+
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * A forma dos valores no JSON da simulação: os enums em minúsculas com hífen
+ * e os números sem a parte decimal quando são inteiros.
+ *
+ * <p>
+ * NOTE: o núcleo guarda todo número como {@code double}; sem o ajuste,
+ * {@code 1500} sairia como {@code 1500.0}, que o painel mostraria assim.
+ */
+final class SimulationValues {
+
+  private static final double MAX_SAFE_INTEGER = 9_007_199_254_740_991d;
+
+  private SimulationValues() {
+  }
+
+  /** {@code NOT_STARTED} vira {@code not-started}; sem valor, {@code null}. */
+  static String name(Enum<?> value) {
+    if (value == null) {
+      return null;
+    }
+    return value.name().toLowerCase(Locale.ROOT).replace('_', '-');
+  }
+
+  static Map<String, Object> values(Map<String, Object> values) {
+    Map<String, Object> shown = new LinkedHashMap<>();
+    values.forEach((key, value) -> shown.put(key, value(value)));
+    return shown;
+  }
+
+  static Object value(Object value) {
+    if (value instanceof Double number && isWhole(number)) {
+      return number.longValue();
+    }
+    return value;
+  }
+
+  private static boolean isWhole(double number) {
+    return Math.abs(number) <= MAX_SAFE_INTEGER && number == Math.rint(number);
+  }
+}

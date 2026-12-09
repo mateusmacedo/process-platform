@@ -1,0 +1,87 @@
+package dev.playground.process.adapters.in.rest;
+
+import dev.playground.process.core.domain.model.RunStep;
+import dev.playground.process.core.domain.model.RunStepData;
+import dev.playground.process.core.domain.model.RunStepStates;
+import dev.playground.process.core.domain.model.SimulationResult;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+/**
+ * Onde a simulação parou: a trilha, as etapas abertas que pedem ação, o
+ * estado de cada etapa e as saídas percorridas para o diagrama, os dados
+ * produzidos, o desfecho e os problemas.
+ *
+ * <p>
+ * NOTE: o que pode faltar sai como {@code null}, e não ausente. A resposta
+ * recusada não falha a requisição: vira um problema com o índice dela em
+ * {@code answer}, e {@code applied} diz quantas entraram.
+ */
+public record SimulationResponse(String status, boolean finished,
+    @Schema(nullable = true) Outcome outcome, int applied,
+    List<SimulationEffectResponse> trail,
+    List<SimulationOpenStepResponse> open, Map<String, String> states,
+    List<String> takenExits, Map<String, StepData> data, List<Issue> issues) {
+
+  /** O desfecho da execução ou de um caminho. */
+  public record Outcome(String kind, String label) {
+
+    static Outcome of(RunStep.Outcome outcome) {
+      return outcome == null
+          ? null
+          : new Outcome(outcome.kind(), outcome.label());
+    }
+  }
+
+  /** O que uma etapa deixou para as seguintes lerem. */
+  public record StepData(Map<String, Object> values,
+      @Schema(nullable = true) String exit,
+      @Schema(nullable = true) String note, Map<String, Object> inputs) {
+
+    static StepData of(RunStepData data) {
+      return new StepData(SimulationValues.values(data.values()), data.exit(),
+          data.note(), SimulationValues.values(data.inputs()));
+    }
+  }
+
+  /**
+   * Um problema: a resposta recusada, a regra que não decidiu ou o dado que
+   * não pôde ser calculado.
+   */
+  public record Issue(String code, @Schema(nullable = true) String step,
+      @Schema(nullable = true) String nodeId,
+      @Schema(nullable = true) Integer answer, String message) {
+
+    static Issue of(SimulationResult.Issue issue) {
+      return new Issue(issue.code(), issue.step(), issue.nodeId(),
+          issue.answer(), issue.message());
+    }
+  }
+
+  static SimulationResponse of(SimulationResult result) {
+    return new SimulationResponse(SimulationValues.name(result.status()),
+        result.finished(), Outcome.of(result.outcome()), result.applied(),
+        result.trail().stream().map(SimulationEffectResponse::of).toList(),
+        result.open().stream().map(SimulationOpenStepResponse::of).toList(),
+        statesOf(result.states()), result.takenExits(),
+        dataOf(result.data()),
+        result.issues().stream().map(Issue::of).toList());
+  }
+
+  private static Map<String, String> statesOf(
+      Map<String, RunStepStates.State> states) {
+    Map<String, String> shown = new LinkedHashMap<>();
+    states.forEach((step, state) -> shown.put(step,
+        SimulationValues.name(state)));
+    return shown;
+  }
+
+  private static Map<String, StepData> dataOf(
+      Map<String, RunStepData> data) {
+    Map<String, StepData> shown = new LinkedHashMap<>();
+    data.forEach((step, stepData) -> shown.put(step, StepData.of(stepData)));
+    return shown;
+  }
+}

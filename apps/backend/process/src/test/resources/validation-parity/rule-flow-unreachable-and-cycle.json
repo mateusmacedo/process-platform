@@ -1,0 +1,157 @@
+{
+  "name": "rule-flow-unreachable-and-cycle",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "m",
+          "type": "merge",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "m"
+          }
+        },
+        {
+          "id": "a",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "a"
+          }
+        },
+        {
+          "id": "x",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x"
+          }
+        },
+        {
+          "id": "y",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "y"
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        },
+        {
+          "id": "note",
+          "type": "annotation",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "note"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-m",
+          "source": "s",
+          "target": "m",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "m-out-a",
+          "source": "m",
+          "target": "a",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "a-out-m",
+          "source": "a",
+          "target": "m",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "x-out-y",
+          "source": "x",
+          "target": "y",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "no-input:x",
+      "nodeId": "x",
+      "message": "x não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:y",
+      "nodeId": "y",
+      "message": "y não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "no-input:e",
+      "nodeId": "e",
+      "message": "e não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "no-exit:m",
+      "nodeId": "m",
+      "severity": "error",
+      "message": "m está num ciclo sem saída para um Fim."
+    },
+    {
+      "key": "no-exit:a",
+      "nodeId": "a",
+      "severity": "error",
+      "message": "a está num ciclo sem saída para um Fim."
+    },
+    {
+      "key": "unreachable:y",
+      "nodeId": "y",
+      "severity": "error",
+      "message": "y não é alcançado a partir do Início."
+    }
+  ]
+}

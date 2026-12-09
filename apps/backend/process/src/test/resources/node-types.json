@@ -1,0 +1,764 @@
+{
+  "items": [
+    {
+      "kind": "start",
+      "inputLimit": 0,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "trigger",
+          "type": "choice",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "schedule",
+          "type": "schedule",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
+          "name": "triggerMessage",
+          "type": "text",
+          "required": false,
+          "requirement": "conditional"
+        }
+      ]
+    },
+    {
+      "kind": "wait-event",
+      "inputLimit": 1,
+      "outputMode": "events",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "received",
+          "direction": "out"
+        },
+        {
+          "id": "expired",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventName",
+          "type": "text",
+          "required": false,
+          "requirement": "expected"
+        },
+        {
+          "name": "deadline",
+          "type": "duration",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "timer",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "timerMode",
+          "type": "choice",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "duration",
+          "type": "duration",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
+          "name": "until",
+          "type": "date-time",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "exception",
+      "inputLimit": 0,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "exceptionTrigger",
+          "type": "choice",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "timeout",
+          "type": "duration",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
+          "name": "interrupting",
+          "type": "boolean",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "end",
+      "inputLimit": null,
+      "outputMode": "none",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        }
+      ],
+      "fields": [
+        {
+          "name": "outcome",
+          "type": "choice",
+          "required": false,
+          "requirement": "expected"
+        },
+        {
+          "name": "outcomeLabel",
+          "type": "text",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "task",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "fields",
+          "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "human-task",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "required": false,
+          "requirement": "expected"
+        },
+        {
+          "name": "instructions",
+          "type": "long-text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "expectedResult",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "dueIn",
+          "type": "duration",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "fields",
+          "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "approval",
+      "inputLimit": 1,
+      "outputMode": "verdicts",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "approved",
+          "direction": "out"
+        },
+        {
+          "id": "rejected",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "required": false,
+          "requirement": "expected"
+        },
+        {
+          "name": "instructions",
+          "type": "long-text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "dueIn",
+          "type": "duration",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "fields",
+          "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "automated-task",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "system",
+          "type": "text",
+          "required": false,
+          "requirement": "expected"
+        },
+        {
+          "name": "operation",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "inputs",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "outputs",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "fields",
+          "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "send-message",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "recipient",
+          "type": "text",
+          "required": false,
+          "requirement": "expected"
+        },
+        {
+          "name": "channel",
+          "type": "choice",
+          "required": false,
+          "requirement": "expected"
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "fields",
+          "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "subprocess",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "goal",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "inputs",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "outputs",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "dataInputs",
+          "type": "data-mappings",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "dataOutputs",
+          "type": "data-mappings",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "process",
+          "type": "graph",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "called",
+          "type": "called-process",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "decision",
+      "inputLimit": 1,
+      "outputMode": "branches",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "automatic",
+          "type": "boolean",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "branches",
+          "type": "branches",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "defaultBranchId",
+          "type": "branch-reference",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "merge",
+      "inputLimit": null,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "inclusive-split",
+      "inputLimit": 1,
+      "outputMode": "branches",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "automatic",
+          "type": "boolean",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "branches",
+          "type": "branches",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "defaultBranchId",
+          "type": "branch-reference",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
+      "kind": "inclusive-join",
+      "inputLimit": null,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "pairId",
+          "type": "node-reference",
+          "required": true,
+          "requirement": "required"
+        }
+      ]
+    },
+    {
+      "kind": "parallel-split",
+      "inputLimit": 1,
+      "outputMode": "branches",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "branches",
+          "type": "branches",
+          "required": true,
+          "requirement": "required"
+        }
+      ]
+    },
+    {
+      "kind": "parallel-join",
+      "inputLimit": null,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "pairId",
+          "type": "node-reference",
+          "required": true,
+          "requirement": "required"
+        }
+      ]
+    },
+    {
+      "kind": "annotation",
+      "inputLimit": 0,
+      "outputMode": "none",
+      "ports": [],
+      "fields": []
+    }
+  ]
+}

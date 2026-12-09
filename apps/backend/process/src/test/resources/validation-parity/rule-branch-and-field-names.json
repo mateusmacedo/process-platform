@@ -1,0 +1,172 @@
+{
+  "name": "rule-branch-and-field-names",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "d",
+          "type": "decision",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "d",
+            "branches": [
+              {
+                "id": "b1",
+                "label": ""
+              },
+              {
+                "id": "b2",
+                "label": "Sim",
+                "condition": "true"
+              },
+              {
+                "id": "b3",
+                "label": " sim "
+              }
+            ],
+            "defaultBranchId": "b2"
+          }
+        },
+        {
+          "id": "h",
+          "type": "human-task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "h",
+            "role": "Analista",
+            "fields": [
+              {
+                "id": "f1",
+                "label": "",
+                "type": "text",
+                "required": false
+              },
+              {
+                "id": "f2",
+                "label": "Nome",
+                "type": "text",
+                "required": true
+              },
+              {
+                "id": "f3",
+                "label": " nome ",
+                "type": "choice",
+                "required": false,
+                "options": ["", " "]
+              }
+            ]
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-d",
+          "source": "s",
+          "target": "d",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "d-b1-h",
+          "source": "d",
+          "target": "h",
+          "sourceHandle": "b1",
+          "targetHandle": "in"
+        },
+        {
+          "id": "d-b2-e",
+          "source": "d",
+          "target": "e",
+          "sourceHandle": "b2",
+          "targetHandle": "in"
+        },
+        {
+          "id": "h-out-e",
+          "source": "h",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "branch-unlinked:d:b3",
+      "nodeId": "d",
+      "message": "d: o ramo \" sim \" não está conectado.",
+      "severity": "error",
+      "branchId": "b3"
+    },
+    {
+      "key": "unnamed-branch:d:b1",
+      "nodeId": "d",
+      "message": "d: há um ramo sem nome.",
+      "severity": "error",
+      "branchId": "b1"
+    },
+    {
+      "key": "default-with-condition:d:b2",
+      "nodeId": "d",
+      "message": "d: o caminho padrão \"Sim\" não pode ter condição.",
+      "severity": "error",
+      "branchId": "b2"
+    },
+    {
+      "key": "duplicate-branch:d:b3",
+      "nodeId": "d",
+      "message": "d: há mais de um ramo chamado \"sim\".",
+      "severity": "error",
+      "branchId": "b3"
+    },
+    {
+      "key": "unnamed-field:f1:h",
+      "nodeId": "h",
+      "message": "h: o campo 1 de \"Campos a preencher\" está sem nome.",
+      "severity": "error"
+    },
+    {
+      "key": "duplicate-field:f3:h",
+      "nodeId": "h",
+      "message": "h: há mais de um campo chamado \"nome\".",
+      "severity": "error"
+    },
+    {
+      "key": "field-without-options:f3:h",
+      "nodeId": "h",
+      "message": "h: a lista \"nome\" não tem opções.",
+      "severity": "error"
+    }
+  ]
+}

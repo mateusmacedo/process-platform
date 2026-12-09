@@ -1,0 +1,16 @@
+# NOTE: o Quarkus junta este arquivo ao OpenAPI gerado das anotações; aqui fica
+# só o que as anotações referenciam e não sabem declarar uma vez para todas as
+# rotas.
+openapi: 3.1.0
+components:
+  headers:
+    ETag:
+      description: >-
+        A revisão do recurso, entre aspas (como "3" na definição, ou o id da
+        revisão no rascunho), que volta no If-Match do próximo comando.
+      schema:
+        type: string
+    Location:
+      description: O caminho do recurso criado.
+      schema:
+        type: string

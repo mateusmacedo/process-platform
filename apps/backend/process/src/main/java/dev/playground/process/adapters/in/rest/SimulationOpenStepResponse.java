@@ -1,0 +1,93 @@
+package dev.playground.process.adapters.in.rest;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.playground.process.core.domain.model.Duration;
+import dev.playground.process.core.domain.model.RunOpenStep;
+import dev.playground.process.core.domain.model.RunStep;
+import dev.playground.process.core.domain.model.StepField;
+import java.util.List;
+import java.util.Map;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+/**
+ * Uma ficha da execução em andamento, com a etapa em que ela está e o que dá
+ * para fazer ali: é o que o painel mostra para a pessoa agir.
+ *
+ * <p>
+ * NOTE: {@code within} são os nomes dos subprocessos que contêm a etapa, do
+ * mais externo ao mais próximo. A ficha em espera numa junção ({@code state}
+ * {@code waiting}) não tem ação, e a de escopo ({@code scope}) só aceita
+ * exceção; nelas {@code waiting} e {@code resolution} ficam {@code null}.
+ * Os prazos são relativos à chegada da ficha.
+ */
+public record SimulationOpenStepResponse(String token, String step,
+    String kind, String name, List<String> within, String state,
+    @Schema(nullable = true) String waiting,
+    @Schema(nullable = true) String resolution, List<Choice> choices,
+    boolean multiple, List<Boundary> exceptions, List<Field> fields,
+    Map<String, Object> initialValues, @Schema(nullable = true) String role,
+    Times times) {
+
+  /** Uma saída que a escolha aceita, com o nome da tela. */
+  public record Choice(String id, String name) {
+  }
+
+  /** Uma exceção presa à etapa. */
+  public record Boundary(String id, String name, String trigger,
+      boolean interrupting, @Schema(nullable = true) Span timeout) {
+  }
+
+  /** Um campo a preencher; {@code options} só existe na lista. */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record Field(String id, String label, String type, boolean required,
+      String key, List<String> options) {
+  }
+
+  public record Span(long amount, String unit) {
+
+    static Span of(Duration duration) {
+      return duration == null
+          ? null
+          : new Span(Math.round(duration.amount()), duration.unit());
+    }
+  }
+
+  /** Os prazos da etapa; os que ela não tem ficam {@code null}. */
+  public record Times(@Schema(nullable = true) Span dueIn,
+      @Schema(nullable = true) Span deadline,
+      @Schema(nullable = true) Span duration,
+      @Schema(nullable = true) String until) {
+
+    static Times of(RunOpenStep.Times times) {
+      return new Times(Span.of(times.dueIn()), Span.of(times.deadline()),
+          Span.of(times.duration()), times.until());
+    }
+  }
+
+  static SimulationOpenStepResponse of(RunOpenStep step) {
+    return new SimulationOpenStepResponse(step.token(), step.step(),
+        step.kind().value(), step.name(), step.within(),
+        SimulationValues.name(step.state()),
+        SimulationValues.name(step.waiting()),
+        SimulationValues.name(step.resolution()),
+        step.choices().stream()
+            .map(choice -> new Choice(choice.id(), choice.name())).toList(),
+        step.multiple(),
+        step.exceptions().stream().map(SimulationOpenStepResponse::boundary)
+            .toList(),
+        step.fields().stream().map(SimulationOpenStepResponse::field)
+            .toList(),
+        SimulationValues.values(step.initialValues()), step.role(),
+        Times.of(step.times()));
+  }
+
+  private static Boundary boundary(RunStep.Boundary boundary) {
+    return new Boundary(boundary.id(), boundary.name(), boundary.trigger(),
+        boundary.interrupting(), Span.of(boundary.timeout()));
+  }
+
+  private static Field field(StepField field) {
+    return new Field(field.id(), field.label(), field.type(),
+        field.required(), field.key(), field.options());
+  }
+}

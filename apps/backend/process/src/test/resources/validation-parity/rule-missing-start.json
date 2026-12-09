@@ -1,0 +1,42 @@
+{
+  "name": "rule-missing-start",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "a",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "a"
+          }
+        }
+      ],
+      "edges": []
+    }
+  },
+  "issues": [
+    {
+      "key": "missing-start",
+      "severity": "error",
+      "message": "O processo não tem um bloco Início."
+    },
+    {
+      "key": "no-input:a",
+      "nodeId": "a",
+      "message": "a não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:a",
+      "nodeId": "a",
+      "message": "a não tem conexão de saída.",
+      "severity": "error"
+    }
+  ]
+}

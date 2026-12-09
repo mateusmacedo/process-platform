@@ -1,0 +1,376 @@
+{
+  "name": "rule-node-ports-and-operation",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "m",
+          "type": "merge",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "m"
+          }
+        },
+        {
+          "id": "ap",
+          "type": "approval",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "ap",
+            "role": ""
+          }
+        },
+        {
+          "id": "w",
+          "type": "wait-event",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "w",
+            "deadline": {
+              "amount": 1,
+              "unit": "hours"
+            }
+          }
+        },
+        {
+          "id": "d",
+          "type": "decision",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "d",
+            "branches": [
+              {
+                "id": "only",
+                "label": "Único"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "t"
+          }
+        },
+        {
+          "id": "x1",
+          "type": "exception",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x1"
+          }
+        },
+        {
+          "id": "x2",
+          "type": "exception",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x2"
+          },
+          "parentId": "t"
+        },
+        {
+          "id": "x3",
+          "type": "exception",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x3",
+            "exceptionTrigger": "timeout"
+          },
+          "parentId": "ap"
+        },
+        {
+          "id": "at",
+          "type": "automated-task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "at"
+          }
+        },
+        {
+          "id": "sm",
+          "type": "send-message",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "sm",
+            "recipient": "  "
+          }
+        },
+        {
+          "id": "e2",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e2"
+          }
+        },
+        {
+          "id": "e1",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e1",
+            "outcome": "other",
+            "outcomeLabel": " "
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-m",
+          "source": "s",
+          "target": "m",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "m-out-ap",
+          "source": "m",
+          "target": "ap",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "ap-approved-e1",
+          "source": "ap",
+          "target": "e1",
+          "sourceHandle": "approved",
+          "targetHandle": "in"
+        },
+        {
+          "id": "w-received-e1",
+          "source": "w",
+          "target": "e1",
+          "sourceHandle": "received",
+          "targetHandle": "in"
+        },
+        {
+          "id": "x1-out-e1",
+          "source": "x1",
+          "target": "e1",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "x2-out-e1",
+          "source": "x2",
+          "target": "e1",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "at-out-sm",
+          "source": "at",
+          "target": "sm",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "sm-out-e2",
+          "source": "sm",
+          "target": "e2",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "few-inputs:m",
+      "nodeId": "m",
+      "message": "m precisa reunir pelo menos dois caminhos.",
+      "severity": "error"
+    },
+    {
+      "key": "port-unlinked:rejected:ap",
+      "nodeId": "ap",
+      "message": "ap: a saída \"Rejeitado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "incomplete-role:ap",
+      "nodeId": "ap",
+      "message": "ap não tem papel aprovador.",
+      "severity": "warning"
+    },
+    {
+      "key": "no-input:w",
+      "nodeId": "w",
+      "message": "w não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "port-unlinked:expired:w",
+      "nodeId": "w",
+      "message": "w: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "incomplete-eventName:w",
+      "nodeId": "w",
+      "message": "w não indica o evento aguardado.",
+      "severity": "warning"
+    },
+    {
+      "key": "no-input:d",
+      "nodeId": "d",
+      "message": "d não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "branch-unlinked:d:only",
+      "nodeId": "d",
+      "message": "d: o ramo \"Único\" não está conectado.",
+      "severity": "error",
+      "branchId": "only"
+    },
+    {
+      "key": "few-branches:d",
+      "nodeId": "d",
+      "message": "d precisa de pelo menos dois ramos.",
+      "severity": "error"
+    },
+    {
+      "key": "no-input:t",
+      "nodeId": "t",
+      "message": "t não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:t",
+      "nodeId": "t",
+      "message": "t não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "detached-exception:x1",
+      "nodeId": "x1",
+      "message": "x1 precisa estar preso a uma tarefa humana, aprovação, tarefa automatizada ou subprocesso.",
+      "severity": "error"
+    },
+    {
+      "key": "detached-exception:x2",
+      "nodeId": "x2",
+      "message": "x2 precisa estar preso a uma tarefa humana, aprovação, tarefa automatizada ou subprocesso.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:x3",
+      "nodeId": "x3",
+      "message": "x3 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "missing-timeout:x3",
+      "nodeId": "x3",
+      "message": "x3: indique o tempo limite.",
+      "severity": "error"
+    },
+    {
+      "key": "no-input:at",
+      "nodeId": "at",
+      "message": "at não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "incomplete-system:at",
+      "nodeId": "at",
+      "message": "at não indica o sistema que executa a operação.",
+      "severity": "warning"
+    },
+    {
+      "key": "incomplete-recipient:sm",
+      "nodeId": "sm",
+      "message": "sm não tem destinatário.",
+      "severity": "warning"
+    },
+    {
+      "key": "incomplete-channel:sm",
+      "nodeId": "sm",
+      "message": "sm não indica o canal.",
+      "severity": "warning"
+    },
+    {
+      "key": "incomplete-outcome:e2",
+      "nodeId": "e2",
+      "message": "e2 não tem desfecho definido.",
+      "severity": "warning"
+    },
+    {
+      "key": "missing-outcome-label:e1",
+      "nodeId": "e1",
+      "message": "e1: dê um nome ao desfecho.",
+      "severity": "error"
+    },
+    {
+      "key": "unreachable:x2",
+      "nodeId": "x2",
+      "severity": "error",
+      "message": "x2 não é alcançado a partir do Início."
+    },
+    {
+      "key": "unreachable:sm",
+      "nodeId": "sm",
+      "severity": "error",
+      "message": "sm não é alcançado a partir do Início."
+    },
+    {
+      "key": "unreachable:e2",
+      "nodeId": "e2",
+      "severity": "error",
+      "message": "e2 não é alcançado a partir do Início."
+    }
+  ]
+}

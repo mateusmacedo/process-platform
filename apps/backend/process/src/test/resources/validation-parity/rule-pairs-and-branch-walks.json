@@ -1,0 +1,375 @@
+{
+  "name": "rule-pairs-and-branch-walks",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "m0",
+          "type": "merge",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "m0"
+          }
+        },
+        {
+          "id": "p",
+          "type": "parallel-split",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p",
+            "branches": [
+              {
+                "id": "A",
+                "label": "Caminho A"
+              },
+              {
+                "id": "B",
+                "label": "Caminho B"
+              },
+              {
+                "id": "C",
+                "label": "Caminho C"
+              },
+              {
+                "id": "D",
+                "label": "Caminho D"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ta",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "ta"
+          }
+        },
+        {
+          "id": "tb",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tb"
+          }
+        },
+        {
+          "id": "tc",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tc"
+          }
+        },
+        {
+          "id": "td",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "td"
+          }
+        },
+        {
+          "id": "eb",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "eb",
+            "outcome": "cancelled"
+          }
+        },
+        {
+          "id": "j4",
+          "type": "parallel-join",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "j4",
+            "pairId": "p"
+          }
+        },
+        {
+          "id": "j5",
+          "type": "parallel-join",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "j5",
+            "pairId": "p"
+          }
+        },
+        {
+          "id": "j1",
+          "type": "parallel-join",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "j1"
+          }
+        },
+        {
+          "id": "j2",
+          "type": "inclusive-join",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "j2",
+            "pairId": "nope"
+          }
+        },
+        {
+          "id": "j3",
+          "type": "inclusive-join",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "j3",
+            "pairId": "p"
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-m0",
+          "source": "s",
+          "target": "m0",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "m0-out-p",
+          "source": "m0",
+          "target": "p",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p-A-ta",
+          "source": "p",
+          "target": "ta",
+          "sourceHandle": "A",
+          "targetHandle": "in"
+        },
+        {
+          "id": "ta-out-j4",
+          "source": "ta",
+          "target": "j4",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p-B-tb",
+          "source": "p",
+          "target": "tb",
+          "sourceHandle": "B",
+          "targetHandle": "in"
+        },
+        {
+          "id": "tb-out-eb",
+          "source": "tb",
+          "target": "eb",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p-C-tc",
+          "source": "p",
+          "target": "tc",
+          "sourceHandle": "C",
+          "targetHandle": "in"
+        },
+        {
+          "id": "tc-out-m0",
+          "source": "tc",
+          "target": "m0",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p-D-td",
+          "source": "p",
+          "target": "td",
+          "sourceHandle": "D",
+          "targetHandle": "in"
+        },
+        {
+          "id": "j4-out-e",
+          "source": "j4",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "no-output:td",
+      "nodeId": "td",
+      "message": "td não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "few-inputs:j4",
+      "nodeId": "j4",
+      "message": "j4 precisa reunir pelo menos dois caminhos.",
+      "severity": "error"
+    },
+    {
+      "key": "no-input:j5",
+      "nodeId": "j5",
+      "message": "j5 não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:j5",
+      "nodeId": "j5",
+      "message": "j5 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "no-input:j1",
+      "nodeId": "j1",
+      "message": "j1 não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:j1",
+      "nodeId": "j1",
+      "message": "j1 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "no-input:j2",
+      "nodeId": "j2",
+      "message": "j2 não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:j2",
+      "nodeId": "j2",
+      "message": "j2 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "no-input:j3",
+      "nodeId": "j3",
+      "message": "j3 não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:j3",
+      "nodeId": "j3",
+      "message": "j3 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "duplicate-pair:j5",
+      "nodeId": "j5",
+      "severity": "error",
+      "message": "p já está associada a outra sincronização."
+    },
+    {
+      "key": "missing-pair:j1",
+      "nodeId": "j1",
+      "severity": "error",
+      "message": "j1 não indica a abertura correspondente."
+    },
+    {
+      "key": "invalid-pair:j2",
+      "nodeId": "j2",
+      "severity": "error",
+      "message": "j2 aponta uma abertura que não existe mais ou é de outro tipo."
+    },
+    {
+      "key": "invalid-pair:j3",
+      "nodeId": "j3",
+      "severity": "error",
+      "message": "j3 aponta uma abertura que não existe mais ou é de outro tipo."
+    },
+    {
+      "key": "ends-early:p:B",
+      "nodeId": "p",
+      "branchId": "B",
+      "severity": "error",
+      "message": "p: o ramo \"Caminho B\" encerra o processo antes de j4."
+    },
+    {
+      "key": "loops-back:p:C",
+      "nodeId": "p",
+      "branchId": "C",
+      "severity": "error",
+      "message": "p: o ramo \"Caminho C\" volta à abertura antes de sincronizar."
+    },
+    {
+      "key": "ends-early:p:C",
+      "nodeId": "p",
+      "branchId": "C",
+      "severity": "error",
+      "message": "p: o ramo \"Caminho C\" encerra o processo antes de j4."
+    },
+    {
+      "key": "misses-sync:p:D",
+      "nodeId": "p",
+      "branchId": "D",
+      "severity": "error",
+      "message": "p: o ramo \"Caminho D\" não chega a j4."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+package dev.playground.process.adapters.in.rest;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.oidc.Claim;
+import io.quarkus.test.security.oidc.OidcSecurity;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+@QuarkusTest
+@TestSecurity(user = "sub-ana")
+@OidcSecurity(claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
+    @Claim(key = "sub", value = "sub-ana")})
+class NodeTypesResourceTest extends ResourceTestBase {
+
+  private static final String NODE_TYPES = WS + "/node-types";
+
+  @Test
+  void answersTheEighteenKindsWithTheirPortsAndFields() {
+    given().header("Connection", "close").get(NODE_TYPES).then()
+        .statusCode(200).body("items", hasSize(18))
+        .body("items.kind", hasItem("human-task"))
+        .body("items.find { it.kind == 'decision' }.outputMode",
+            equalTo("branches"))
+        .body("items.find { it.kind == 'start' }.ports.id",
+            equalTo(List.of("out")))
+        .body("items.find { it.kind == 'approval' }.ports.id",
+            equalTo(List.of("in", "approved", "rejected")));
+  }
+
+  @Test
+  void refusesAPersonWithoutThePermissionToRead() {
+    grant(List.of());
+
+    given().get(NODE_TYPES).then().statusCode(403);
+  }
+}

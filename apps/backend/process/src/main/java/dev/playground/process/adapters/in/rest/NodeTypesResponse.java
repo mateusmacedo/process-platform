@@ -1,0 +1,73 @@
+package dev.playground.process.adapters.in.rest;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.playground.process.core.domain.model.FieldSpec;
+import dev.playground.process.core.domain.model.InputLimit;
+import dev.playground.process.core.domain.model.NodeType;
+import dev.playground.process.core.domain.model.Ports;
+import dev.playground.process.core.domain.model.PortSpec;
+import dev.playground.process.core.domain.model.Requirement;
+import java.util.ArrayList;
+import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+/**
+ * O catálogo dos tipos de nó: as portas fixas (a entrada, quando o tipo a
+ * aceita, e as saídas do catálogo; nos tipos de ramos, as saídas vêm dos
+ * ramos de cada nó) e os campos de configuração.
+ *
+ * <p>
+ * NOTE: {@code inputLimit} é o número de ligações que a entrada aceita, e
+ * {@code null} quando não há limite; {@code requirement} diz se o campo é
+ * obrigatório, esperado (aviso), condicional ou opcional.
+ */
+@JsonInclude(JsonInclude.Include.ALWAYS)
+public record NodeTypesResponse(List<Item> items) {
+
+  public record Item(String kind, @Schema(nullable = true) Integer inputLimit,
+      String outputMode, List<Port> ports, List<Field> fields) {
+  }
+
+  public record Port(String id, String direction) {
+  }
+
+  public record Field(String name, String type, boolean required,
+      String requirement) {
+  }
+
+  static NodeTypesResponse of(List<NodeType> types) {
+    return new NodeTypesResponse(types.stream().map(NodeTypesResponse::item)
+        .toList());
+  }
+
+  private static Item item(NodeType type) {
+    return new Item(type.kind().value(), limitOf(type.input()),
+        type.output().value(), portsOf(type),
+        type.fields().stream().map(NodeTypesResponse::field).toList());
+  }
+
+  private static Integer limitOf(InputLimit input) {
+    return switch (input) {
+      case NONE -> 0;
+      case ONE -> 1;
+      case MANY -> null;
+    };
+  }
+
+  private static List<Port> portsOf(NodeType type) {
+    List<Port> ports = new ArrayList<>();
+    if (type.input() != InputLimit.NONE) {
+      ports.add(new Port(Ports.INPUT, "in"));
+    }
+    for (PortSpec spec : type.outputPorts()) {
+      ports.add(new Port(spec.id(), "out"));
+    }
+    return ports;
+  }
+
+  private static Field field(FieldSpec spec) {
+    return new Field(spec.field().jsonName(), spec.field().type().value(),
+        spec.requirement() == Requirement.REQUIRED,
+        spec.requirement().value());
+  }
+}
