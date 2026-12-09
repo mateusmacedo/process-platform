@@ -24,11 +24,18 @@ if (runtime == 'container') {
 dependencies {
   implementation enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   implementation project(':process-core')
   implementation project(':rest-errors')
+  implementation 'dev.cel:cel:0.13.1'
   implementation 'io.quarkus:quarkus-oidc'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-s3'
+  implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-arc'
   implementation 'io.quarkus:quarkus-rest-jackson'
+  implementation 'io.quarkus:quarkus-rest-client-jackson'
   implementation 'io.quarkus:quarkus-hibernate-validator'
   implementation 'io.quarkus:quarkus-smallrye-openapi'
   implementation 'io.quarkus:quarkus-smallrye-health'
@@ -37,12 +44,60 @@ dependencies {
     implementation 'io.quarkus:quarkus-amazon-lambda-http'
   }
 
+  testImplementation testFixtures(project(':process-core'))
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
   testImplementation 'io.rest-assured:rest-assured'
 }
 
+// WHY: os casos de conformidade do dialeto CEL moram em packages/contracts,
+// a fonte única que o Vitest do painel também lê; a cópia para o classpath de
+// teste faz o Gradle tratar o JSON como entrada do teste, sem caminho absoluto
+// em propriedade de sistema.
+tasks.named('processTestResources') {
+  from(rootProject.file('packages/contracts/conformance')) {
+    into 'conformance'
+  }
+}
+
+// WHY: o teste marcado com a tag floci grava na tabela e no bucket do Floci e
+// fica fora do test, que o CI roda sem o Floci (ADR 0028); o flociTest roda só
+// ele, sempre de novo, porque o resultado depende do estado do Floci, e não dos
+// arquivos. Ele exige o runtime container: no lambda, o servidor de teste
+// entrega um evento por vez, como um ambiente da Lambda, e os pedidos
+// simultâneos não chegam juntos ao DynamoDB.
+def flociTag = 'floci'
+
 tasks.named('test') {
   systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  useJUnitPlatform {
+    excludeTags flociTag
+  }
+}
+
+tasks.register('flociTest', Test) {
+  description = 'Roda os testes de integração contra o Floci.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform {
+    includeTags flociTag
+  }
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  systemProperty 'quarkus.jacoco.enabled', 'false'
+  jacoco {
+    enabled = false
+  }
+  outputs.upToDateWhen { false }
+  testLogging {
+    showStandardStreams = true
+  }
+  shouldRunAfter 'test'
+}
+
+gradle.taskGraph.whenReady { graph ->
+  if (runtime != 'container' && graph.hasTask("${project.path}:flociTest")) {
+    throw new GradleException('Rode o flociTest com -Pruntime=container.')
+  }
 }
