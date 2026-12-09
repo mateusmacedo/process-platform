@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
 /**
@@ -40,14 +39,14 @@ final class ReceiptItems {
     item.put(RESULT, AttributeValue.fromM(image));
     item.put(EXPIRES_AT,
         Attributes.number(now.plus(LIFETIME).getEpochSecond()));
-    Put put = Put.builder().tableName(table).item(item)
-        .conditionExpression(
-            "attribute_not_exists(pk) OR #expiresAt <= :now")
-        .expressionAttributeNames(Map.of("#expiresAt", EXPIRES_AT))
-        .expressionAttributeValues(
-            Map.of(":now", Attributes.number(now.getEpochSecond())))
+    return TransactWriteItem.builder()
+        .put(put -> put.tableName(table).item(item)
+            .conditionExpression(
+                "attribute_not_exists(pk) OR #expiresAt <= :now")
+            .expressionAttributeNames(Map.of("#expiresAt", EXPIRES_AT))
+            .expressionAttributeValues(
+                Map.of(":now", Attributes.number(now.getEpochSecond()))))
         .build();
-    return TransactWriteItem.builder().put(put).build();
   }
 
   static boolean expired(Map<String, AttributeValue> item, Instant now) {

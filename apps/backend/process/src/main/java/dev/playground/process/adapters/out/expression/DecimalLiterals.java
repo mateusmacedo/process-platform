@@ -9,7 +9,7 @@ import dev.cel.common.navigation.CelNavigableMutableAst;
 import dev.cel.common.navigation.CelNavigableMutableExpr;
 
 /**
- * Trata todo número inteiro escrito na expressão como decimal.
+ * Trata cada número inteiro escrito na expressão como decimal.
  *
  * <p>
  * WHY: os números dos campos são decimais, e o CEL não mistura inteiro com

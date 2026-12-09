@@ -17,7 +17,7 @@ final class ProcessReplies {
       ProcessSummary summary) {
     return ResponseBuilder.ok(ProcessSummaryResponse.of(summary))
         .header(IfMatch.ETAG,
-            IfMatch.etag(summary.definition().revision().value()))
+            IfMatch.toEtag(summary.definition().revision().value()))
         .build();
   }
 
@@ -27,7 +27,7 @@ final class ProcessReplies {
         .create(RestResponse.Status.CREATED,
             ProcessSummaryResponse.of(summary))
         .header(IfMatch.ETAG,
-            IfMatch.etag(summary.definition().revision().value()))
+            IfMatch.toEtag(summary.definition().revision().value()))
         .header(LOCATION, processPath(summary.workspace(), summary.id()
             .value()))
         .build();

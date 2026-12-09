@@ -42,8 +42,7 @@ class DynamoTransactions {
   Uni<Void> write(List<TransactWriteItem> actions,
       Function<TransactionCanceledException, Throwable> refusal) {
     return send(actions).onFailure(TransactionCanceledException.class)
-        .transform(failure -> disputedOr(
-            (TransactionCanceledException) failure, refusal));
+        .transform(canceled -> disputedOr(canceled, refusal));
   }
 
   /**
@@ -59,8 +58,7 @@ class DynamoTransactions {
     actions.add(receipt);
     return send(actions).<Receipt>map(done -> null)
         .onFailure(TransactionCanceledException.class)
-        .recoverWithUni(failure -> settle(
-            (TransactionCanceledException) failure, receiptAction, workspace,
+        .recoverWithUni(canceled -> settle(canceled, receiptAction, workspace,
             context, refusal));
   }
 

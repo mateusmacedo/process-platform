@@ -19,8 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.Delete;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -176,7 +174,7 @@ public class DynamoDefinitions implements Definitions {
                 ProcessTable.definitionKey(read.workspace(), read.id())))
             .build(),
         ProcessTable.putAbsent(table, ProcessItems
-            .revision(read.workspace(), read.id(), revision)));
+            .draftRevision(read.workspace(), read.id(), revision)));
     return transactions
         .write(actions, canceled -> ProcessTable.refusedAt(canceled,
             DEFINITION_ACTION)
@@ -206,8 +204,9 @@ public class DynamoDefinitions implements Definitions {
             ProcessItems.definition(stored, stored.definition().revision())),
         ProcessTable.putAbsent(table,
             ProcessItems.reservation(stored.definition())),
-        ProcessTable.putAbsent(table, ProcessItems.revision(stored.workspace(),
-            stored.id(), stored.draftRevision())));
+        ProcessTable.putAbsent(table,
+            ProcessItems.draftRevision(stored.workspace(),
+                stored.id(), stored.draftRevision())));
   }
 
   private List<TransactWriteItem> edition(ProcessSummary read,
@@ -235,12 +234,11 @@ public class DynamoDefinitions implements Definitions {
       actions.add(ProcessTable.putAbsent(table,
           ProcessItems.reservation(definition)));
       actions.add(TransactWriteItem.builder()
-          .delete(Delete.builder().tableName(table)
+          .delete(delete -> delete.tableName(table)
               .key(ProcessTable.keyOf(
                   ProcessTable.nameReservation(read.workspace(),
                       read.definition().nameKey()),
-                  ProcessTable.NAME_SORT_KEY))
-              .build())
+                  ProcessTable.NAME_SORT_KEY)))
           .build());
     }
     return actions;

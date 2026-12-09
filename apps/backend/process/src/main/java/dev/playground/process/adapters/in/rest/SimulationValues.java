@@ -9,7 +9,7 @@ import java.util.Map;
  * e os números sem a parte decimal quando são inteiros.
  *
  * <p>
- * NOTE: o núcleo guarda todo número como {@code double}; sem o ajuste,
+ * NOTE: o núcleo guarda cada número como {@code double}; sem o ajuste,
  * {@code 1500} sairia como {@code 1500.0}, que o painel mostraria assim.
  */
 final class SimulationValues {

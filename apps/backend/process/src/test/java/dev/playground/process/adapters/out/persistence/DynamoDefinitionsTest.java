@@ -153,7 +153,7 @@ class DynamoDefinitionsTest {
   void listsTheRevisionsNewestFirstOnAStrongRead() {
     DraftRevision second = new DraftRevision(new DraftRevisionId("r-2"), 2,
         ANA, NOW, GraphHash.of(Graph.empty()));
-    dynamo.queryPages(page(List.of(ProcessItems.revision(WS,
+    dynamo.queryPages(page(List.of(ProcessItems.draftRevision(WS,
         summary("p-1", "A", 1, 0).id(), second))));
 
     List<DraftRevision> revisions = await(

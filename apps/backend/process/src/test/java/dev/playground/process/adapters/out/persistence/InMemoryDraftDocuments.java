@@ -1,11 +1,11 @@
 package dev.playground.process.adapters.out.persistence;
 
 import io.quarkus.test.Mock;
-import jakarta.inject.Singleton;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /** O fake dos documentos de rascunho como bean dos testes do Quarkus. */
 @Mock
-@Singleton
+@ApplicationScoped
 public class InMemoryDraftDocuments
     extends
       dev.playground.process.core.application.service.InMemoryDraftDocuments {

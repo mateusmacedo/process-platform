@@ -41,7 +41,7 @@ class IfMatchTest {
   @Test
   void readsTheDraftRevisionIdAndWritesTheEtagsQuoted() {
     assertEquals(new DraftRevisionId("r-1"), IfMatch.draft("\"r-1\""));
-    assertEquals("\"r-1\"", IfMatch.etag(new DraftRevisionId("r-1")));
-    assertEquals("\"5\"", IfMatch.etag(5));
+    assertEquals("\"r-1\"", IfMatch.toEtag(new DraftRevisionId("r-1")));
+    assertEquals("\"5\"", IfMatch.toEtag(5));
   }
 }

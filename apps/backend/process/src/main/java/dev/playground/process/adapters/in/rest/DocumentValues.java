@@ -10,6 +10,7 @@ import dev.playground.process.core.domain.model.Schedule;
 import dev.playground.process.core.domain.model.StepField;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Lê o valor de um campo de configuração do nó, no formato do documento do
@@ -18,6 +19,7 @@ import java.util.List;
 final class DocumentValues {
 
   private static final String LAST_DAY_OF_MONTH = "last";
+  private static final String LABEL = "label";
 
   private DocumentValues() {
   }
@@ -65,7 +67,7 @@ final class DocumentValues {
       DocumentPath at = path.item(index);
       JsonNode branch = at.object(items.get(index));
       branches.add(new Branch(at.member("id").text(branch.get("id")),
-          at.member("label").text(branch.get("label")),
+          at.member(LABEL).text(branch.get(LABEL)),
           at.member("condition").optionalText(branch.get("condition")),
           at.member("description").optionalText(branch.get("description"))));
     }
@@ -87,23 +89,29 @@ final class DocumentValues {
     boolean isRequired = !DocumentPath.isAbsent(required)
         && path.member("required").bool(required);
     return new StepField(path.member("id").text(field.get("id")),
-        path.member("label").text(field.get("label")),
+        path.member(LABEL).text(field.get(LABEL)),
         path.member("type").text(field.get("type")), isRequired,
-        options(field.get("options"), path.member("options")),
+        options(field.get("options"), path.member("options")).orElse(null),
         path.member("key").optionalText(field.get("key")),
         path.member("initial").optionalText(field.get("initial")));
   }
 
-  private static List<String> options(JsonNode json, DocumentPath path) {
+  /**
+   * NOTE: a ausência fica explícita no tipo até a montagem do
+   * {@link StepField}, que representa o campo sem lista com {@code options}
+   * nulo.
+   */
+  private static Optional<List<String>> options(JsonNode json,
+      DocumentPath path) {
     if (DocumentPath.isAbsent(json)) {
-      return null;
+      return Optional.empty();
     }
     JsonNode items = path.array(json);
     List<String> options = new ArrayList<>();
     for (int index = 0; index < items.size(); index++) {
       options.add(path.item(index).text(items.get(index)));
     }
-    return options;
+    return Optional.of(options);
   }
 
   private static List<DataMapping> mappings(JsonNode json, DocumentPath path) {

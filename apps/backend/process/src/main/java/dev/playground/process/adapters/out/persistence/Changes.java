@@ -10,7 +10,7 @@ import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 /**
  * Uma atualização condicional de um item: o que muda, o que sai e as
- * condições, com todo atributo por apelido (evita as palavras reservadas do
+ * condições, com cada atributo por apelido (evita as palavras reservadas do
  * DynamoDB).
  */
 final class Changes {

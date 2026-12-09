@@ -13,7 +13,6 @@ import java.util.function.Function;
 import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
-import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
@@ -96,9 +95,10 @@ final class ProcessTable {
   /** A gravação de um item que ainda não existe. */
   static TransactWriteItem putAbsent(String table,
       Map<String, AttributeValue> item) {
-    Put put = Put.builder().tableName(table).item(item)
-        .conditionExpression("attribute_not_exists(pk)").build();
-    return TransactWriteItem.builder().put(put).build();
+    return TransactWriteItem.builder()
+        .put(put -> put.tableName(table).item(item)
+            .conditionExpression("attribute_not_exists(pk)"))
+        .build();
   }
 
   /** Todas as linhas de todas as páginas da consulta, já no domínio. */

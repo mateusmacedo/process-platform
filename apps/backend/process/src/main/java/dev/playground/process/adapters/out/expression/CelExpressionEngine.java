@@ -19,7 +19,7 @@ import java.util.Map;
 /**
  * Adaptador do {@link ExpressionEngine} com a biblioteca CEL do Java
  * ({@code dev.cel:cel}), no dialeto do ADR 0019: os grupos {@code etapas} e
- * {@code entrada}, todo inteiro escrito tratado como decimal e a data como
+ * {@code entrada}, cada inteiro escrito tratado como decimal e a data como
  * texto.
  *
  * <p>

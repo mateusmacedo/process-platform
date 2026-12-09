@@ -184,19 +184,23 @@ header_value() {
 }
 
 field() {
-  jq -r "$1" "${body}"
+  local filter="$1"
+  jq -r "${filter}" "${body}"
 }
 
 document_body() {
-  jq -cn --argjson document "$1" '{document: $document}'
+  local document="$1"
+  jq -cn --argjson document "${document}" '{document: $document}'
 }
 
 create_body() {
-  jq -cn --arg name "$1" --argjson document "$2" '{name: $name, description: "Smoke test", document: $document}'
+  local name="$1" document="$2"
+  jq -cn --arg name "${name}" --argjson document "${document}" '{name: $name, description: "Smoke test", document: $document}'
 }
 
 simulation_body() {
-  jq -cn --argjson document "$1" --argjson answers "$2" '{document: $document, input: {}, answers: $answers}'
+  local document="$1" answers="$2"
+  jq -cn --argjson document "${document}" --argjson answers "${answers}" '{document: $document, input: {}, answers: $answers}'
 }
 
 create_person() {
@@ -208,7 +212,8 @@ create_person() {
 }
 
 login() {
-  bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "$1" "${password}" | jq -r .access_token
+  local username="$1"
+  bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${username}" "${password}" | jq -r .access_token
 }
 
 create_person "${email}"

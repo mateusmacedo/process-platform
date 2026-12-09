@@ -35,11 +35,11 @@ final class IfMatch {
     return new DraftRevisionId(unquote(header));
   }
 
-  static String etag(long revision) {
+  static String toEtag(long revision) {
     return quote(Long.toString(revision));
   }
 
-  static String etag(DraftRevisionId revision) {
+  static String toEtag(DraftRevisionId revision) {
     return quote(revision.value());
   }
 

@@ -83,7 +83,7 @@ final class ProcessItems {
         Attributes.text(definition.id().value()));
   }
 
-  static Map<String, AttributeValue> revision(WorkspaceId workspace,
+  static Map<String, AttributeValue> draftRevision(WorkspaceId workspace,
       ProcessId id, DraftRevision revision) {
     Map<String, AttributeValue> item = new HashMap<>(ProcessTable.keyOf(
         ProcessTable.partition(workspace, id),
