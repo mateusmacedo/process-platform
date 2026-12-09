@@ -22,6 +22,7 @@ class PermissionsResourceTest {
   void listsTheWholeCatalog() {
     given().when().get("/permissions").then().statusCode(200)
         .body("$", hasSize(Permission.all().size()))
-        .body("$", hasItems("workspace:manage", "tasks:complete"));
+        .body("$", hasItems("workspace:manage", "processes:publish",
+            "executions:manage", "tasks:complete"));
   }
 }
