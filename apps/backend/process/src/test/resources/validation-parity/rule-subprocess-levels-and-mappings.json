@@ -1,0 +1,367 @@
+{
+  "name": "rule-subprocess-levels-and-mappings",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "p1",
+          "type": "subprocess",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p1",
+            "key": "sub",
+            "process": {
+              "nodes": [
+                {
+                  "id": "in1",
+                  "type": "task",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "in1"
+                  }
+                }
+              ],
+              "edges": []
+            }
+          }
+        },
+        {
+          "id": "p2",
+          "type": "subprocess",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p2",
+            "key": "sub_dois",
+            "process": {
+              "nodes": [
+                {
+                  "id": "is",
+                  "type": "start",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "is"
+                  }
+                },
+                {
+                  "id": "ih",
+                  "type": "human-task",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "ih"
+                  }
+                },
+                {
+                  "id": "ie",
+                  "type": "end",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "ie",
+                    "outcome": "completed"
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "is-out-ih",
+                  "source": "is",
+                  "target": "ih",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                },
+                {
+                  "id": "ih-out-ie",
+                  "source": "ih",
+                  "target": "ie",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "p3",
+          "type": "subprocess",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p3",
+            "key": "sub_tres",
+            "process": {
+              "nodes": [
+                {
+                  "id": "rs",
+                  "type": "start",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "rs"
+                  }
+                },
+                {
+                  "id": "rh",
+                  "type": "human-task",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "rh",
+                    "role": "Analista",
+                    "key": "revisao",
+                    "fields": [
+                      {
+                        "id": "r1",
+                        "label": "Valor",
+                        "type": "number",
+                        "required": false,
+                        "initial": "entrada.valor"
+                      },
+                      {
+                        "id": "r2",
+                        "label": "Bruto",
+                        "type": "text",
+                        "required": false,
+                        "initial": "entrada"
+                      },
+                      {
+                        "id": "r3",
+                        "label": "Outra",
+                        "type": "text",
+                        "required": false,
+                        "initial": "entrada.outra"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "re",
+                  "type": "end",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "re",
+                    "outcome": "completed"
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "rs-out-rh",
+                  "source": "rs",
+                  "target": "rh",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                },
+                {
+                  "id": "rh-out-re",
+                  "source": "rh",
+                  "target": "re",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                }
+              ]
+            },
+            "dataInputs": [
+              {
+                "id": "m1",
+                "key": "",
+                "expression": ""
+              },
+              {
+                "id": "m2",
+                "key": "valor",
+                "expression": "etapas.sub.saida"
+              },
+              {
+                "id": "m3",
+                "key": "valor",
+                "expression": "etapas.sub_dois.x +"
+              }
+            ],
+            "dataOutputs": [
+              {
+                "id": "o1",
+                "key": "resultado",
+                "expression": "etapas.revisao.valor"
+              },
+              {
+                "id": "o2",
+                "key": "Bad Key",
+                "expression": "entrada.valor"
+              },
+              {
+                "id": "o3",
+                "key": "r2",
+                "expression": "entrada.naoexiste"
+              },
+              {
+                "id": "o4",
+                "key": "r3",
+                "expression": ""
+              },
+              {
+                "id": "o5",
+                "key": "r2",
+                "expression": "etapas.revisao.valor"
+              }
+            ]
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-p1",
+          "source": "s",
+          "target": "p1",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p1-out-p2",
+          "source": "p1",
+          "target": "p2",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p2-out-p3",
+          "source": "p2",
+          "target": "p3",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p3-out-e",
+          "source": "p3",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "inner-issues:p1",
+      "nodeId": "p1",
+      "severity": "error",
+      "message": "p1: o canvas interno tem 3 problemas."
+    },
+    {
+      "key": "inner-issues:p2",
+      "nodeId": "p2",
+      "severity": "warning",
+      "message": "p2: o canvas interno tem 1 problema."
+    },
+    {
+      "key": "inner-issues:p3",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: o canvas interno tem 2 problemas."
+    },
+    {
+      "key": "data-input-key:p3:m1",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a entrada 1 precisa de uma chave; use letras minúsculas, números e \"_\", começando por letra."
+    },
+    {
+      "key": "data-input-blank:p3:m1",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a entrada 1 precisa de uma expressão."
+    },
+    {
+      "key": "data-input-expression:p3:m2",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a entrada \"valor\": o bloco p1 não tem o dado \"saida\"."
+    },
+    {
+      "key": "data-input-repeated:p3:m3",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a chave \"valor\" é usada por mais de uma entrada."
+    },
+    {
+      "key": "data-input-expression:p3:m3",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a entrada \"valor\": A expressão tem um erro de escrita perto da posição 19."
+    },
+    {
+      "key": "data-output-key:p3:o2",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a saída \"Bad Key\" precisa de uma chave; use letras minúsculas, números e \"_\", começando por letra."
+    },
+    {
+      "key": "data-output-expression:p3:o3",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a saída \"r2\": o subprocesso não declara a entrada \"naoexiste\"."
+    },
+    {
+      "key": "data-output-blank:p3:o4",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a saída \"r3\" precisa de uma expressão."
+    },
+    {
+      "key": "data-output-repeated:p3:o5",
+      "nodeId": "p3",
+      "severity": "error",
+      "message": "p3: a chave \"r2\" é usada por mais de uma saída."
+    }
+  ]
+}

@@ -1,0 +1,320 @@
+{
+  "name": "demo-5-v1",
+  "document": {
+    "version": 2,
+    "lanes": [
+      {
+        "id": "people",
+        "name": "Pessoas",
+        "width": 272
+      },
+      {
+        "id": "it",
+        "name": "TI",
+        "width": 512
+      },
+      {
+        "id": "finance",
+        "name": "Financeiro",
+        "width": 272
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "position": {
+            "x": 48,
+            "y": 64
+          },
+          "data": {
+            "label": "Início",
+            "laneId": "people",
+            "trigger": "manual"
+          }
+        },
+        {
+          "id": "register",
+          "type": "human-task",
+          "position": {
+            "x": 48,
+            "y": 192
+          },
+          "data": {
+            "label": "Registrar o desligamento",
+            "laneId": "people",
+            "role": "Pessoas",
+            "dueIn": {
+              "amount": 1,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "nome",
+                "label": "Nome",
+                "type": "text",
+                "required": true,
+                "key": "nome"
+              },
+              {
+                "id": "ultimo_dia",
+                "label": "Último dia",
+                "type": "date",
+                "required": true,
+                "key": "ultimo_dia"
+              },
+              {
+                "id": "motivo",
+                "label": "Motivo",
+                "type": "choice",
+                "required": true,
+                "key": "motivo",
+                "options": [
+                  "Pedido do colaborador",
+                  "Decisão da empresa",
+                  "Fim de contrato"
+                ]
+              },
+              {
+                "id": "patrimonio",
+                "label": "Patrimônio do equipamento em uso",
+                "type": "text",
+                "required": false,
+                "key": "patrimonio"
+              }
+            ],
+            "key": "desligamento"
+          }
+        },
+        {
+          "id": "split",
+          "type": "parallel-split",
+          "position": {
+            "x": 48,
+            "y": 320
+          },
+          "data": {
+            "label": "Encerrar em paralelo",
+            "laneId": "people",
+            "branches": [
+              {
+                "id": "access",
+                "label": "Acessos"
+              },
+              {
+                "id": "equipment",
+                "label": "Equipamento"
+              },
+              {
+                "id": "pay",
+                "label": "Rescisão"
+              }
+            ]
+          }
+        },
+        {
+          "id": "revoke",
+          "type": "automated-task",
+          "position": {
+            "x": 320,
+            "y": 448
+          },
+          "data": {
+            "label": "Revogar contas e acessos",
+            "laneId": "it",
+            "system": "Diretório de usuários",
+            "operation": "Bloquear o usuário e os sistemas no último dia",
+            "inputs": "Nome e último dia",
+            "outputs": "Data do bloqueio",
+            "fields": [
+              {
+                "id": "bloqueado_em",
+                "label": "Bloqueado em",
+                "type": "date",
+                "required": true,
+                "key": "bloqueado_em",
+                "initial": "etapas.desligamento.ultimo_dia"
+              }
+            ],
+            "key": "acessos"
+          }
+        },
+        {
+          "id": "collect",
+          "type": "task",
+          "position": {
+            "x": 560,
+            "y": 448
+          },
+          "data": {
+            "label": "Recolher o equipamento",
+            "description": "Confere o equipamento devolvido contra o patrimônio registrado na compra.",
+            "laneId": "it",
+            "fields": [
+              {
+                "id": "patrimonio_devolvido",
+                "label": "Patrimônio devolvido",
+                "type": "text",
+                "required": true,
+                "key": "patrimonio_devolvido",
+                "initial": "etapas.desligamento.patrimonio"
+              },
+              {
+                "id": "estado",
+                "label": "Estado do equipamento",
+                "type": "choice",
+                "required": true,
+                "key": "estado",
+                "options": ["Bom", "Precisa de reparo", "Baixa"]
+              }
+            ],
+            "key": "devolucao"
+          }
+        },
+        {
+          "id": "settle",
+          "type": "human-task",
+          "position": {
+            "x": 832,
+            "y": 448
+          },
+          "data": {
+            "label": "Calcular a rescisão",
+            "laneId": "finance",
+            "role": "Financeiro",
+            "dueIn": {
+              "amount": 5,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "valor",
+                "label": "Valor da rescisão",
+                "type": "number",
+                "required": true,
+                "key": "valor"
+              }
+            ],
+            "key": "rescisao"
+          }
+        },
+        {
+          "id": "join",
+          "type": "parallel-join",
+          "position": {
+            "x": 48,
+            "y": 576
+          },
+          "data": {
+            "label": "Tudo encerrado",
+            "laneId": "people",
+            "pairId": "split"
+          }
+        },
+        {
+          "id": "notify",
+          "type": "send-message",
+          "position": {
+            "x": 48,
+            "y": 704
+          },
+          "data": {
+            "label": "Comunicar a equipe",
+            "laneId": "people",
+            "recipient": "Equipe do colaborador",
+            "channel": "in-app",
+            "content": "Hoje é o último dia do colega. Veja quem assume o trabalho.",
+            "key": "comunicado"
+          }
+        },
+        {
+          "id": "end",
+          "type": "end",
+          "position": {
+            "x": 48,
+            "y": 832
+          },
+          "data": {
+            "label": "Desligamento concluído",
+            "laneId": "people",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "start-out-register",
+          "source": "start",
+          "target": "register",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "register-out-split",
+          "source": "register",
+          "target": "split",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "split-access-revoke",
+          "source": "split",
+          "target": "revoke",
+          "sourceHandle": "access",
+          "targetHandle": "in"
+        },
+        {
+          "id": "split-equipment-collect",
+          "source": "split",
+          "target": "collect",
+          "sourceHandle": "equipment",
+          "targetHandle": "in"
+        },
+        {
+          "id": "split-pay-settle",
+          "source": "split",
+          "target": "settle",
+          "sourceHandle": "pay",
+          "targetHandle": "in"
+        },
+        {
+          "id": "revoke-out-join",
+          "source": "revoke",
+          "target": "join",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "collect-out-join",
+          "source": "collect",
+          "target": "join",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "settle-out-join",
+          "source": "settle",
+          "target": "join",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "join-out-notify",
+          "source": "join",
+          "target": "notify",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "notify-out-end",
+          "source": "notify",
+          "target": "end",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": []
+}

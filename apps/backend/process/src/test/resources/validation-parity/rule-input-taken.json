@@ -1,0 +1,99 @@
+{
+  "name": "rule-input-taken",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "t",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "t"
+          }
+        },
+        {
+          "id": "u",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "u"
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-t",
+          "source": "s",
+          "target": "t",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "u-out-t",
+          "source": "u",
+          "target": "t",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "t-out-e",
+          "source": "t",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "no-input:u",
+      "nodeId": "u",
+      "message": "u não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "invalid-edge:s-out-t",
+      "edgeId": "s-out-t",
+      "severity": "error",
+      "message": "Conexão inválida: o bloco de destino aceita uma só entrada; para reunir caminhos, use uma Convergência."
+    },
+    {
+      "key": "invalid-edge:u-out-t",
+      "edgeId": "u-out-t",
+      "severity": "error",
+      "message": "Conexão inválida: o bloco de destino aceita uma só entrada; para reunir caminhos, use uma Convergência."
+    }
+  ]
+}

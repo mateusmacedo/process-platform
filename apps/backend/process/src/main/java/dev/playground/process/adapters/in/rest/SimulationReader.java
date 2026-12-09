@@ -1,0 +1,158 @@
+package dev.playground.process.adapters.in.rest;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.playground.process.core.ProcessError;
+import dev.playground.process.core.domain.model.RunEvent;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Lê os dados de exemplo e as respostas do pedido de simulação, que chegam
+ * como JSON solto, para os tipos do núcleo.
+ *
+ * <p>
+ * NOTE: só a forma do pedido é recusada aqui, com {@code 400} e o trecho que
+ * não serve ({@code answers[2].exits}). O que o valor significa para o campo,
+ * inclusive o {@code null}, vai ao núcleo, que recusa a resposta com a
+ * mensagem da tela.
+ */
+final class SimulationReader {
+
+  private static final String INPUT = "input";
+  private static final String ANSWERS = "answers";
+
+  private SimulationReader() {
+  }
+
+  /** Os valores de exemplo: etapa, depois id do campo, depois o valor. */
+  static Map<String, Map<String, Object>> input(JsonNode node) {
+    Map<String, Map<String, Object>> samples = new LinkedHashMap<>();
+    if (isAbsent(node)) {
+      return samples;
+    }
+    JsonNode steps = object(node, INPUT);
+    Iterator<String> names = steps.fieldNames();
+    while (names.hasNext()) {
+      String step = names.next();
+      samples.put(step, values(steps.get(step), INPUT + "." + step));
+    }
+    return samples;
+  }
+
+  static List<RunEvent> answers(JsonNode node) {
+    List<RunEvent> answers = new ArrayList<>();
+    if (isAbsent(node)) {
+      return answers;
+    }
+    if (!node.isArray()) {
+      throw refusal(ANSWERS);
+    }
+    for (int index = 0; index < node.size(); index++) {
+      answers.add(answer(node.get(index), ANSWERS + "[" + index + "]"));
+    }
+    return answers;
+  }
+
+  private static RunEvent answer(JsonNode node, String path) {
+    JsonNode answer = object(node, path);
+    String step = text(answer, "step", path);
+    String token = optionalText(answer, "token", path);
+    String note = optionalText(answer, "note", path);
+    return switch (text(answer, "type", path)) {
+      case "complete" -> new RunEvent.Complete(step, token,
+          optionalValues(answer, path), note);
+      case "choose" -> new RunEvent.Choose(step, token,
+          texts(answer.get("exits"), path + ".exits"),
+          optionalValues(answer, path), note);
+      case "raise" -> new RunEvent.Raise(step, token,
+          text(answer, "exception", path), note);
+      case "activity-result" -> new RunEvent.ActivityResult(step, token,
+          optionalValues(answer, path));
+      case "deadline" -> new RunEvent.DeadlineReached(step, token,
+          optionalText(answer, "exception", path));
+      case "message" -> new RunEvent.MessageReceived(step, token);
+      default -> throw refusal(path + ".type");
+    };
+  }
+
+  private static Map<String, Object> optionalValues(JsonNode answer,
+      String path) {
+    JsonNode values = answer.get("values");
+    return isAbsent(values) ? Map.of() : values(values, path + ".values");
+  }
+
+  private static Map<String, Object> values(JsonNode node, String path) {
+    JsonNode object = object(node, path);
+    Map<String, Object> values = new LinkedHashMap<>();
+    Iterator<String> ids = object.fieldNames();
+    while (ids.hasNext()) {
+      String id = ids.next();
+      values.put(id, value(object.get(id), path + "." + id));
+    }
+    return values;
+  }
+
+  private static Object value(JsonNode node, String path) {
+    if (node.isNull()) {
+      return null;
+    }
+    if (node.isTextual()) {
+      return node.textValue();
+    }
+    if (node.isBoolean()) {
+      return node.booleanValue();
+    }
+    if (node.isNumber()) {
+      return node.numberValue();
+    }
+    throw refusal(path);
+  }
+
+  private static List<String> texts(JsonNode node, String path) {
+    if (isAbsent(node) || !node.isArray()) {
+      throw refusal(path);
+    }
+    List<String> texts = new ArrayList<>();
+    for (int index = 0; index < node.size(); index++) {
+      JsonNode item = node.get(index);
+      if (!item.isTextual()) {
+        throw refusal(path + "[" + index + "]");
+      }
+      texts.add(item.textValue());
+    }
+    return texts;
+  }
+
+  private static String text(JsonNode owner, String name, String path) {
+    JsonNode node = owner.get(name);
+    if (node == null || !node.isTextual()) {
+      throw refusal(path + "." + name);
+    }
+    return node.textValue();
+  }
+
+  private static String optionalText(JsonNode owner, String name,
+      String path) {
+    JsonNode node = owner.get(name);
+    return isAbsent(node) ? null : text(owner, name, path);
+  }
+
+  private static JsonNode object(JsonNode node, String path) {
+    if (isAbsent(node) || !node.isObject()) {
+      throw refusal(path);
+    }
+    return node;
+  }
+
+  private static boolean isAbsent(JsonNode node) {
+    return node == null || node.isNull() || node.isMissingNode();
+  }
+
+  private static ProcessError refusal(String path) {
+    return ProcessError.invalidInput(
+        "O pedido de simulação não tem o formato esperado em " + path + ".");
+  }
+}

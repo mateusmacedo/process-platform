@@ -1,0 +1,75 @@
+{
+  "name": "rule-multiple-starts",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s1",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s1"
+          }
+        },
+        {
+          "id": "s2",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s2"
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s1-out-e",
+          "source": "s1",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "s2-out-e",
+          "source": "s2",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "multiple-starts:s1",
+      "nodeId": "s1",
+      "severity": "error",
+      "message": "s1: o processo deve ter um só Início."
+    },
+    {
+      "key": "multiple-starts:s2",
+      "nodeId": "s2",
+      "severity": "error",
+      "message": "s2: o processo deve ter um só Início."
+    }
+  ]
+}

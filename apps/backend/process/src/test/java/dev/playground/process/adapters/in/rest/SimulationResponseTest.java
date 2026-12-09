@@ -1,0 +1,147 @@
+package dev.playground.process.adapters.in.rest;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.playground.process.core.domain.model.Duration;
+import dev.playground.process.core.domain.model.NodeKind;
+import dev.playground.process.core.domain.model.RunEffect;
+import dev.playground.process.core.domain.model.RunOpenStep;
+import dev.playground.process.core.domain.model.RunStep;
+import dev.playground.process.core.domain.model.RunToken;
+import dev.playground.process.core.domain.model.StepField;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+@QuarkusTest
+class SimulationResponseTest {
+
+  @Inject
+  ObjectMapper json;
+
+  /**
+   * WHY: o Jackson só escreve o {@code type} quando o tipo declarado da lista
+   * é a interface; por isso os efeitos passam pela resposta, como na rota, e
+   * não por uma lista solta.
+   */
+  @Test
+  void writesEachEffectWithItsTypeInKebabCase() {
+    List<RunEffect> effects = List.of(new RunEffect.ProcessStarted(),
+        new RunEffect.StepOpened("a", "token-1", NodeKind.HUMAN_TASK,
+            "Pedido", RunStep.Waiting.PERSON),
+        new RunEffect.StepResolved("a", "Pedido", RunEffect.ResolvedBy.PERSON,
+            List.of(new RunEffect.ExitTaken("out", "Seguir", null)),
+            List.of(new RunEffect.Entry("Valor", "1500")), "ok"),
+        new RunEffect.DecisionTaken("d", "Valor alto?",
+            List.of(new RunEffect.ExitTaken("sim", "Sim", "valor > 1000")),
+            false),
+        new RunEffect.DecisionLeftToPerson("d2", "Região",
+            "Nenhuma condição foi atendida."),
+        new RunEffect.ExceptionRaised("a", "Pedido", "x", "Erro", true,
+            "fora do ar"),
+        new RunEffect.SubprocessEntered("p", "Pagamento",
+            Map.of("valor", 1500.0)),
+        new RunEffect.SubprocessFinished("p", "Pagamento",
+            Map.of("aprovado", true, "total", 12.5)),
+        new RunEffect.MilestoneReached("a", "Pedido", "Em aprovação"),
+        new RunEffect.PathEnded("e", "Fim", RunStep.Outcome.COMPLETED),
+        new RunEffect.ProcessFinished(RunStep.Outcome.DEAD_END),
+        new RunEffect.NodeProblem("a", "Pedido", "invalid-value",
+            "Valor inválido."));
+
+    SimulationResponse response = new SimulationResponse("running", false,
+        null, 0, effects.stream().map(SimulationEffectResponse::of).toList(),
+        List.of(), Map.of(), List.of(), Map.of(), List.of());
+
+    JsonNode trail = json.valueToTree(response).get("trail");
+
+    assertEquals(List.of("process-started", "step-opened", "step-resolved",
+        "decision-taken", "decision-left-to-person", "exception-raised",
+        "subprocess-entered", "subprocess-finished", "milestone-reached",
+        "path-ended", "process-finished", "node-problem"),
+        trail.findValuesAsText("type"));
+    assertEquals("human-task", trail.get(1).get("kind").asText());
+    assertEquals("person", trail.get(1).get("waiting").asText());
+    assertEquals("person", trail.get(2).get("by").asText());
+    assertTrue(trail.get(2).get("exits").get(0).get("condition").isNull());
+    assertEquals("1500", trail.get(2).get("entries").get(0).get("text")
+        .asText());
+    assertFalse(trail.get(3).get("byDefault").asBoolean());
+    assertEquals("Concluído",
+        trail.get(9).get("outcome").get("label").asText());
+    assertEquals("other", trail.get(10).get("outcome").get("kind").asText());
+  }
+
+  @Test
+  void writesWholeNumbersWithoutTheDecimalPart() {
+    JsonNode entered = json.valueToTree(SimulationEffectResponse
+        .of(new RunEffect.SubprocessEntered("p", "Pagamento",
+            Map.of("valor", 1500.0, "taxa", 12.5))));
+
+    assertTrue(entered.get("inputs").get("valor").isIntegralNumber());
+    assertEquals(1500, entered.get("inputs").get("valor").asLong());
+    assertFalse(entered.get("inputs").get("taxa").isIntegralNumber());
+  }
+
+  @Test
+  void writesTheOpenStepWithTheFieldsDeadlinesAndExceptions() {
+    RunOpenStep open = new RunOpenStep("token-2", "pay/aprovacao",
+        NodeKind.APPROVAL, "Aprovação", List.of("Pagamento"),
+        RunToken.State.PENDING, RunStep.Waiting.PERSON,
+        RunStep.Resolution.CHOOSE,
+        List.of(new RunOpenStep.Choice("approved", "Aprovado")), false,
+        List.of(
+            new RunStep.Boundary("x", "Tempo esgotado", "timeout", true,
+                new Duration(2, "days"), "fim"),
+            new RunStep.Boundary("y", "Erro", "error", false, null, null)),
+        List.of(
+            new StepField("f-motivo", "Motivo", "text", false, null,
+                "motivo", null),
+            new StepField("f-tipo", "Tipo", "choice", true,
+                List.of("A", "B"), "tipo", null)),
+        Map.of("f-motivo", "Compra acima de 1000"), "Diretoria",
+        new RunOpenStep.Times(new Duration(8, "hours"), null, null, null));
+
+    JsonNode shown = json.valueToTree(SimulationOpenStepResponse.of(open));
+
+    assertEquals("pending", shown.get("state").asText());
+    assertEquals("person", shown.get("waiting").asText());
+    assertEquals("choose", shown.get("resolution").asText());
+    assertEquals("Pagamento", shown.get("within").get(0).asText());
+    assertEquals(2, shown.get("exceptions").get(0).get("timeout").get("amount")
+        .asLong());
+    assertEquals("days", shown.get("exceptions").get(0).get("timeout")
+        .get("unit").asText());
+    assertTrue(shown.get("exceptions").get(1).get("timeout").isNull());
+    assertFalse(shown.get("fields").get(0).has("options"));
+    assertEquals("B", shown.get("fields").get(1).get("options").get(1)
+        .asText());
+    assertEquals("motivo", shown.get("fields").get(0).get("key").asText());
+    assertEquals("Compra acima de 1000",
+        shown.get("initialValues").get("f-motivo").asText());
+    assertEquals(8, shown.get("times").get("dueIn").get("amount").asLong());
+    assertTrue(shown.get("times").get("deadline").isNull());
+    assertTrue(shown.get("times").has("until"));
+  }
+
+  @Test
+  void writesTheScopeAndJunctionTokensWithoutAnAction() {
+    RunOpenStep scope = new RunOpenStep("token-3", "pay", NodeKind.SUBPROCESS,
+        "Pagamento", List.of(), RunToken.State.SCOPE, null, null, List.of(),
+        false, List.of(), List.of(), Map.of(), null,
+        new RunOpenStep.Times(null, null, null, null));
+
+    JsonNode shown = json.valueToTree(SimulationOpenStepResponse.of(scope));
+
+    assertEquals("scope", shown.get("state").asText());
+    assertTrue(shown.get("waiting").isNull());
+    assertTrue(shown.get("resolution").isNull());
+    assertTrue(shown.get("role").isNull());
+  }
+}

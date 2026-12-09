@@ -1,0 +1,91 @@
+{
+  "name": "rule-lanes",
+  "document": {
+    "version": 2,
+    "lanes": [
+      {
+        "id": "l1",
+        "name": "",
+        "width": 256
+      },
+      {
+        "id": "l2",
+        "name": "Financeiro",
+        "width": 256
+      },
+      {
+        "id": "l3",
+        "name": " financeiro ",
+        "width": 320
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "h",
+          "type": "human-task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "h",
+            "role": "Financeiro",
+            "laneId": "l2"
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-h",
+          "source": "s",
+          "target": "h",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "h-out-e",
+          "source": "h",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "unnamed-lane:l1",
+      "severity": "error",
+      "message": "A raia 1 está sem nome."
+    },
+    {
+      "key": "duplicate-lane:l3",
+      "severity": "error",
+      "message": "Há mais de uma raia chamada \"financeiro\"."
+    }
+  ]
+}

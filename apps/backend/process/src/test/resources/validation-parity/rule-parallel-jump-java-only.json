@@ -1,0 +1,169 @@
+{
+  "name": "rule-parallel-jump-java-only",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "p",
+          "type": "parallel-split",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "p",
+            "branches": [
+              {
+                "id": "A",
+                "label": "Ramo A"
+              },
+              {
+                "id": "B",
+                "label": "Ramo B"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a1",
+          "type": "decision",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "a1",
+            "branches": [
+              {
+                "id": "x",
+                "label": "Segue"
+              },
+              {
+                "id": "y",
+                "label": "Salta"
+              }
+            ]
+          }
+        },
+        {
+          "id": "b1",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "b1"
+          }
+        },
+        {
+          "id": "m",
+          "type": "merge",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "m"
+          }
+        },
+        {
+          "id": "j",
+          "type": "parallel-join",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "j",
+            "pairId": "p"
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-p",
+          "source": "s",
+          "target": "p",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p-A-a1",
+          "source": "p",
+          "target": "a1",
+          "sourceHandle": "A",
+          "targetHandle": "in"
+        },
+        {
+          "id": "a1-x-j",
+          "source": "a1",
+          "target": "j",
+          "sourceHandle": "x",
+          "targetHandle": "in"
+        },
+        {
+          "id": "a1-y-m",
+          "source": "a1",
+          "target": "m",
+          "sourceHandle": "y",
+          "targetHandle": "in"
+        },
+        {
+          "id": "p-B-b1",
+          "source": "p",
+          "target": "b1",
+          "sourceHandle": "B",
+          "targetHandle": "in"
+        },
+        {
+          "id": "b1-out-m",
+          "source": "b1",
+          "target": "m",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "m-out-j",
+          "source": "m",
+          "target": "j",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "j-out-e",
+          "source": "j",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": []
+}

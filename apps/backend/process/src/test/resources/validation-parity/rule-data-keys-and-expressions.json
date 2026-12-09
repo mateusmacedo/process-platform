@@ -1,0 +1,372 @@
+{
+  "name": "rule-data-keys-and-expressions",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "h1",
+          "type": "human-task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "h1",
+            "role": "Analista",
+            "key": "pedido",
+            "fields": [
+              {
+                "id": "valor",
+                "label": "Valor",
+                "type": "number",
+                "required": true,
+                "key": "valor"
+              },
+              {
+                "id": "k1",
+                "label": "Ruim",
+                "type": "text",
+                "required": false,
+                "key": "1x"
+              },
+              {
+                "id": "k2",
+                "label": "Saída",
+                "type": "text",
+                "required": false,
+                "key": "saida"
+              },
+              {
+                "id": "k3",
+                "label": "Dup",
+                "type": "text",
+                "required": false,
+                "key": "valor"
+              },
+              {
+                "id": "w1",
+                "label": "Depois",
+                "type": "text",
+                "required": false,
+                "initial": "etapas.depois.saida"
+              }
+            ]
+          }
+        },
+        {
+          "id": "d",
+          "type": "decision",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "d",
+            "key": "decisao",
+            "automatic": true,
+            "branches": [
+              {
+                "id": "alto",
+                "label": "Alto",
+                "condition": "etapas.pedido.valor > 100.0"
+              },
+              {
+                "id": "baixo",
+                "label": "Baixo"
+              },
+              {
+                "id": "erro",
+                "label": "Erro",
+                "condition": "etapas.pedido.valor >"
+              },
+              {
+                "id": "raiz",
+                "label": "Raiz",
+                "condition": "foo.bar"
+              },
+              {
+                "id": "futuro",
+                "label": "Futuro",
+                "condition": "etapas.depois.saida == \"Aprovado\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "depois",
+          "type": "approval",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "depois",
+            "role": "Gestor",
+            "key": "depois"
+          }
+        },
+        {
+          "id": "h2",
+          "type": "human-task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "h2",
+            "role": "Analista",
+            "key": "pedido",
+            "fields": [
+              {
+                "id": "i1",
+                "label": "Ini 1",
+                "type": "text",
+                "required": false,
+                "initial": "entrada.valor"
+              },
+              {
+                "id": "i2",
+                "label": "Ini 2",
+                "type": "text",
+                "required": false,
+                "initial": "etapas.pedido"
+              },
+              {
+                "id": "i3",
+                "label": "Ini 3",
+                "type": "text",
+                "required": false,
+                "initial": "etapas.nada.x"
+              },
+              {
+                "id": "i4",
+                "label": "Ini 4",
+                "type": "text",
+                "required": false,
+                "initial": "etapas.decisao.inexistente"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h3",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "h3",
+            "key": "Bad-Key"
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-out-h1",
+          "source": "s",
+          "target": "h1",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "h1-out-d",
+          "source": "h1",
+          "target": "d",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "d-alto-depois",
+          "source": "d",
+          "target": "depois",
+          "sourceHandle": "alto",
+          "targetHandle": "in"
+        },
+        {
+          "id": "depois-approved-h2",
+          "source": "depois",
+          "target": "h2",
+          "sourceHandle": "approved",
+          "targetHandle": "in"
+        },
+        {
+          "id": "depois-rejected-e",
+          "source": "depois",
+          "target": "e",
+          "sourceHandle": "rejected",
+          "targetHandle": "in"
+        },
+        {
+          "id": "d-baixo-h3",
+          "source": "d",
+          "target": "h3",
+          "sourceHandle": "baixo",
+          "targetHandle": "in"
+        },
+        {
+          "id": "d-erro-e",
+          "source": "d",
+          "target": "e",
+          "sourceHandle": "erro",
+          "targetHandle": "in"
+        },
+        {
+          "id": "d-raiz-e",
+          "source": "d",
+          "target": "e",
+          "sourceHandle": "raiz",
+          "targetHandle": "in"
+        },
+        {
+          "id": "d-futuro-e",
+          "source": "d",
+          "target": "e",
+          "sourceHandle": "futuro",
+          "targetHandle": "in"
+        },
+        {
+          "id": "h2-out-e",
+          "source": "h2",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "h3-out-e",
+          "source": "h3",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "data-key-repeated:h1",
+      "nodeId": "h1",
+      "severity": "error",
+      "message": "h1: a chave \"pedido\" é usada por mais de um bloco."
+    },
+    {
+      "key": "field-key-format:h1:k1",
+      "nodeId": "h1",
+      "severity": "error",
+      "message": "h1: a chave \"1x\" do campo Ruim não serve; use letras minúsculas, números e \"_\", começando por letra."
+    },
+    {
+      "key": "field-key-reserved:h1:k2",
+      "nodeId": "h1",
+      "severity": "error",
+      "message": "h1: a chave \"saida\" do campo Saída é reservada."
+    },
+    {
+      "key": "field-key-repeated:h1:k3",
+      "nodeId": "h1",
+      "severity": "error",
+      "message": "h1: a chave \"valor\" é usada por mais de um campo."
+    },
+    {
+      "key": "field-initial:h1:w1",
+      "nodeId": "h1",
+      "severity": "warning",
+      "message": "h1: o valor inicial do campo Depois: o bloco depois pode não ter rodado antes."
+    },
+    {
+      "key": "rule-missing:d:baixo",
+      "nodeId": "d",
+      "severity": "error",
+      "message": "d: o ramo Baixo precisa de uma condição para a decisão seguir sozinha.",
+      "branchId": "baixo"
+    },
+    {
+      "key": "rule-condition:d:erro",
+      "nodeId": "d",
+      "severity": "error",
+      "message": "d: a condição do ramo Erro: A expressão tem um erro de escrita perto da posição 21.",
+      "branchId": "erro"
+    },
+    {
+      "key": "rule-condition:d:raiz",
+      "nodeId": "d",
+      "severity": "error",
+      "message": "d: a condição do ramo Raiz: \"foo\" não é um dado conhecido; use etapas.<bloco>.<dado>.",
+      "branchId": "raiz"
+    },
+    {
+      "key": "rule-condition:d:futuro",
+      "nodeId": "d",
+      "severity": "warning",
+      "message": "d: a condição do ramo Futuro: o bloco depois pode não ter rodado antes.",
+      "branchId": "futuro"
+    },
+    {
+      "key": "rule-no-default:d",
+      "nodeId": "d",
+      "severity": "warning",
+      "message": "d: sem caminho padrão, uma pessoa escolhe quando nenhuma condição for atendida."
+    },
+    {
+      "key": "data-key-repeated:h2",
+      "nodeId": "h2",
+      "severity": "error",
+      "message": "h2: a chave \"pedido\" é usada por mais de um bloco."
+    },
+    {
+      "key": "field-initial:h2:i1",
+      "nodeId": "h2",
+      "severity": "error",
+      "message": "h2: o valor inicial do campo Ini 1: \"entrada\" só existe dentro de um subprocesso."
+    },
+    {
+      "key": "field-initial:h2:i2",
+      "nodeId": "h2",
+      "severity": "error",
+      "message": "h2: o valor inicial do campo Ini 2: leia um dado como etapas.<bloco>.<dado>."
+    },
+    {
+      "key": "field-initial:h2:i3",
+      "nodeId": "h2",
+      "severity": "error",
+      "message": "h2: o valor inicial do campo Ini 3: não existe bloco com a chave \"nada\"."
+    },
+    {
+      "key": "field-initial:h2:i4",
+      "nodeId": "h2",
+      "severity": "error",
+      "message": "h2: o valor inicial do campo Ini 4: o bloco d não tem o dado \"inexistente\"."
+    },
+    {
+      "key": "data-key-format:h3",
+      "nodeId": "h3",
+      "severity": "error",
+      "message": "h3: a chave \"Bad-Key\" não serve; use letras minúsculas, números e \"_\", começando por letra."
+    }
+  ]
+}

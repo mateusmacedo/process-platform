@@ -1,0 +1,260 @@
+{
+  "name": "rule-invalid-edges",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s"
+          }
+        },
+        {
+          "id": "a",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "a"
+          }
+        },
+        {
+          "id": "b",
+          "type": "task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "b"
+          }
+        },
+        {
+          "id": "h",
+          "type": "human-task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "h",
+            "role": "Analista"
+          }
+        },
+        {
+          "id": "d",
+          "type": "decision",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "d",
+            "branches": [
+              {
+                "id": "yes",
+                "label": "Sim"
+              },
+              {
+                "id": "no",
+                "label": "Não"
+              }
+            ]
+          }
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s-a",
+          "source": "s",
+          "target": "a",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "a-e",
+          "source": "a",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "dup",
+          "source": "a",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "from-end",
+          "source": "e",
+          "target": "a",
+          "sourceHandle": null,
+          "targetHandle": "in"
+        },
+        {
+          "id": "self",
+          "source": "b",
+          "target": "b",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "ghost",
+          "source": "s",
+          "target": "nowhere",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "unknown-out",
+          "source": "d",
+          "target": "e",
+          "sourceHandle": "maybe",
+          "targetHandle": "in"
+        },
+        {
+          "id": "into-start",
+          "source": "b",
+          "target": "s",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "side",
+          "source": "d",
+          "target": "h",
+          "sourceHandle": "yes",
+          "targetHandle": "side"
+        },
+        {
+          "id": "taken-1",
+          "source": "d",
+          "target": "b",
+          "sourceHandle": "no",
+          "targetHandle": "in"
+        },
+        {
+          "id": "taken-2",
+          "source": "d",
+          "target": "e",
+          "sourceHandle": "no",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "no-output:h",
+      "nodeId": "h",
+      "message": "h não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "no-input:d",
+      "nodeId": "d",
+      "message": "d não tem conexão de entrada.",
+      "severity": "error"
+    },
+    {
+      "key": "unreachable:b",
+      "nodeId": "b",
+      "severity": "error",
+      "message": "b não é alcançado a partir do Início."
+    },
+    {
+      "key": "unreachable:h",
+      "nodeId": "h",
+      "severity": "error",
+      "message": "h não é alcançado a partir do Início."
+    },
+    {
+      "key": "invalid-edge:s-a",
+      "edgeId": "s-a",
+      "severity": "error",
+      "message": "Conexão inválida: o ponto de saída já está ligado a outro bloco."
+    },
+    {
+      "key": "invalid-edge:a-e",
+      "edgeId": "a-e",
+      "severity": "error",
+      "message": "Conexão inválida: já existe a mesma conexão."
+    },
+    {
+      "key": "invalid-edge:dup",
+      "edgeId": "dup",
+      "severity": "error",
+      "message": "Conexão inválida: já existe a mesma conexão."
+    },
+    {
+      "key": "invalid-edge:from-end",
+      "edgeId": "from-end",
+      "severity": "error",
+      "message": "Conexão inválida: o bloco de origem não tem saída."
+    },
+    {
+      "key": "invalid-edge:self",
+      "edgeId": "self",
+      "severity": "error",
+      "message": "Conexão inválida: o bloco não pode ligar a ele mesmo."
+    },
+    {
+      "key": "invalid-edge:ghost",
+      "edgeId": "ghost",
+      "severity": "error",
+      "message": "Conexão inválida: um dos blocos não existe mais."
+    },
+    {
+      "key": "invalid-edge:unknown-out",
+      "edgeId": "unknown-out",
+      "severity": "error",
+      "message": "Conexão inválida: o ponto de saída não existe mais."
+    },
+    {
+      "key": "invalid-edge:into-start",
+      "edgeId": "into-start",
+      "severity": "error",
+      "message": "Conexão inválida: o bloco de destino não aceita entrada."
+    },
+    {
+      "key": "invalid-edge:side",
+      "edgeId": "side",
+      "severity": "error",
+      "message": "Conexão inválida: o ponto de chegada não é uma entrada do bloco de destino."
+    },
+    {
+      "key": "invalid-edge:taken-1",
+      "edgeId": "taken-1",
+      "severity": "error",
+      "message": "Conexão inválida: o ponto de saída já está ligado a outro bloco."
+    },
+    {
+      "key": "invalid-edge:taken-2",
+      "edgeId": "taken-2",
+      "severity": "error",
+      "message": "Conexão inválida: o ponto de saída já está ligado a outro bloco."
+    }
+  ]
+}

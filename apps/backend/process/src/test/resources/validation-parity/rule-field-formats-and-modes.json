@@ -1,0 +1,376 @@
+{
+  "name": "rule-field-formats-and-modes",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "s1",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s1",
+            "trigger": "manual"
+          }
+        },
+        {
+          "id": "s2",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s2",
+            "trigger": "schedule",
+            "schedule": {
+              "recurrence": "weekly",
+              "time": "09:00"
+            }
+          }
+        },
+        {
+          "id": "s3",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s3",
+            "trigger": "message",
+            "triggerMessage": ""
+          }
+        },
+        {
+          "id": "s4",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s4",
+            "trigger": "schedule"
+          }
+        },
+        {
+          "id": "s5",
+          "type": "start",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "s5",
+            "trigger": "schedule",
+            "schedule": {
+              "recurrence": "monthly",
+              "time": "23:59",
+              "monthDay": "last"
+            }
+          }
+        },
+        {
+          "id": "ht",
+          "type": "human-task",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "ht",
+            "role": "  ",
+            "dueIn": {
+              "amount": 0,
+              "unit": "hours"
+            }
+          }
+        },
+        {
+          "id": "w",
+          "type": "wait-event",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "w",
+            "eventName": "Pagamento",
+            "deadline": {
+              "amount": 1000,
+              "unit": "days"
+            }
+          }
+        },
+        {
+          "id": "tm1",
+          "type": "timer",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tm1",
+            "timerMode": "until",
+            "until": "2026-02-31T10:00"
+          }
+        },
+        {
+          "id": "tm2",
+          "type": "timer",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tm2",
+            "timerMode": "duration"
+          }
+        },
+        {
+          "id": "tm3",
+          "type": "timer",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tm3",
+            "duration": {
+              "amount": 1.5,
+              "unit": "hours"
+            }
+          }
+        },
+        {
+          "id": "tm4",
+          "type": "timer",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "tm4",
+            "timerMode": "until",
+            "until": "2026-12-08T10:00"
+          }
+        },
+        {
+          "id": "x4",
+          "type": "exception",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "x4",
+            "exceptionTrigger": "timeout",
+            "timeout": {
+              "amount": 5,
+              "unit": "years"
+            }
+          },
+          "parentId": "ht"
+        },
+        {
+          "id": "e",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "e",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "s1-out-ht",
+          "source": "s1",
+          "target": "ht",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "ht-out-w",
+          "source": "ht",
+          "target": "w",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "w-received-tm1",
+          "source": "w",
+          "target": "tm1",
+          "sourceHandle": "received",
+          "targetHandle": "in"
+        },
+        {
+          "id": "w-expired-e",
+          "source": "w",
+          "target": "e",
+          "sourceHandle": "expired",
+          "targetHandle": "in"
+        },
+        {
+          "id": "tm1-out-tm2",
+          "source": "tm1",
+          "target": "tm2",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "tm2-out-tm3",
+          "source": "tm2",
+          "target": "tm3",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "tm3-out-tm4",
+          "source": "tm3",
+          "target": "tm4",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "tm4-out-e",
+          "source": "tm4",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "x4-out-e",
+          "source": "x4",
+          "target": "e",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "key": "multiple-starts:s1",
+      "nodeId": "s1",
+      "severity": "error",
+      "message": "s1: o processo deve ter um só Início."
+    },
+    {
+      "key": "multiple-starts:s2",
+      "nodeId": "s2",
+      "severity": "error",
+      "message": "s2: o processo deve ter um só Início."
+    },
+    {
+      "key": "multiple-starts:s3",
+      "nodeId": "s3",
+      "severity": "error",
+      "message": "s3: o processo deve ter um só Início."
+    },
+    {
+      "key": "multiple-starts:s4",
+      "nodeId": "s4",
+      "severity": "error",
+      "message": "s4: o processo deve ter um só Início."
+    },
+    {
+      "key": "multiple-starts:s5",
+      "nodeId": "s5",
+      "severity": "error",
+      "message": "s5: o processo deve ter um só Início."
+    },
+    {
+      "key": "no-output:s2",
+      "nodeId": "s2",
+      "message": "s2 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "missing-schedule:s2",
+      "nodeId": "s2",
+      "message": "s2: o agendamento está incompleto.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:s3",
+      "nodeId": "s3",
+      "message": "s3 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "missing-trigger-message:s3",
+      "nodeId": "s3",
+      "message": "s3: indique a mensagem que inicia o processo.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:s4",
+      "nodeId": "s4",
+      "message": "s4 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "missing-schedule:s4",
+      "nodeId": "s4",
+      "message": "s4: o agendamento está incompleto.",
+      "severity": "error"
+    },
+    {
+      "key": "no-output:s5",
+      "nodeId": "s5",
+      "message": "s5 não tem conexão de saída.",
+      "severity": "error"
+    },
+    {
+      "key": "invalid-dueIn:ht",
+      "nodeId": "ht",
+      "message": "ht: prazo de atendimento inválido.",
+      "severity": "error"
+    },
+    {
+      "key": "incomplete-role:ht",
+      "nodeId": "ht",
+      "message": "ht não tem papel responsável.",
+      "severity": "warning"
+    },
+    {
+      "key": "invalid-deadline:w",
+      "nodeId": "w",
+      "message": "w: prazo inválido.",
+      "severity": "error"
+    },
+    {
+      "key": "missing-until:tm1",
+      "nodeId": "tm1",
+      "message": "tm1: indique a data e o horário.",
+      "severity": "error"
+    },
+    {
+      "key": "missing-duration:tm2",
+      "nodeId": "tm2",
+      "message": "tm2: indique a duração da espera.",
+      "severity": "error"
+    },
+    {
+      "key": "invalid-duration:tm3",
+      "nodeId": "tm3",
+      "message": "tm3: duração inválido.",
+      "severity": "error"
+    },
+    {
+      "key": "invalid-timeout:x4",
+      "nodeId": "x4",
+      "message": "x4: tempo limite inválido.",
+      "severity": "error"
+    }
+  ]
+}

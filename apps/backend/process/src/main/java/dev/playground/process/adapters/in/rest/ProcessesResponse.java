@@ -1,11 +1,19 @@
 package dev.playground.process.adapters.in.rest;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.playground.process.core.domain.model.Page;
+import dev.playground.process.core.domain.model.ProcessSummary;
 import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /** Uma página da lista; {@code nextCursor} é nulo na última. */
-public record ProcessesResponse(List<Object> items, String nextCursor) {
+@JsonInclude(JsonInclude.Include.ALWAYS)
+public record ProcessesResponse(List<ProcessSummaryResponse> items,
+    @Schema(nullable = true) String nextCursor) {
 
-  static ProcessesResponse empty() {
-    return new ProcessesResponse(List.of(), null);
+  static ProcessesResponse of(Page<ProcessSummary> page) {
+    return new ProcessesResponse(
+        page.items().stream().map(ProcessSummaryResponse::of).toList(),
+        page.nextCursor());
   }
 }

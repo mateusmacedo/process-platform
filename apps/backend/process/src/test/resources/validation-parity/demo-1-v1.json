@@ -1,0 +1,530 @@
+{
+  "name": "demo-1-v1",
+  "document": {
+    "version": 2,
+    "lanes": [
+      {
+        "id": "requester",
+        "name": "Solicitante",
+        "width": 272
+      },
+      {
+        "id": "purchasing",
+        "name": "Compras",
+        "width": 272
+      },
+      {
+        "id": "board",
+        "name": "Diretoria",
+        "width": 272
+      },
+      {
+        "id": "finance",
+        "name": "Financeiro",
+        "width": 272
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "position": {
+            "x": 48,
+            "y": 64
+          },
+          "data": {
+            "label": "Início",
+            "laneId": "requester",
+            "trigger": "manual"
+          }
+        },
+        {
+          "id": "request",
+          "type": "human-task",
+          "position": {
+            "x": 48,
+            "y": 192
+          },
+          "data": {
+            "label": "Preencher o pedido",
+            "description": "Reúne os dados da compra.",
+            "laneId": "requester",
+            "role": "Solicitante",
+            "instructions": "Informe o item, o valor estimado e para quando precisa.",
+            "expectedResult": "Pedido completo, pronto para seguir.",
+            "dueIn": {
+              "amount": 1,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "item",
+                "label": "Item",
+                "type": "text",
+                "required": true,
+                "key": "item"
+              },
+              {
+                "id": "valor",
+                "label": "Valor estimado",
+                "type": "number",
+                "required": true,
+                "key": "valor"
+              },
+              {
+                "id": "tipo",
+                "label": "Tipo de compra",
+                "type": "choice",
+                "required": true,
+                "key": "tipo",
+                "options": ["Bem patrimonial", "Material de consumo", "Serviço"]
+              },
+              {
+                "id": "centro_de_custo",
+                "label": "Centro de custo",
+                "type": "choice",
+                "required": true,
+                "key": "centro_de_custo",
+                "options": ["Vendas", "Lojas", "Logística", "Administrativo"]
+              },
+              {
+                "id": "data_desejada",
+                "label": "Data desejada",
+                "type": "date",
+                "required": false,
+                "key": "data_desejada"
+              },
+              {
+                "id": "urgente",
+                "label": "Urgente",
+                "type": "checkbox",
+                "required": false,
+                "key": "urgente"
+              },
+              {
+                "id": "justificativa",
+                "label": "Justificativa",
+                "type": "long-text",
+                "required": true,
+                "key": "justificativa"
+              }
+            ],
+            "key": "pedido"
+          }
+        },
+        {
+          "id": "approve",
+          "type": "approval",
+          "position": {
+            "x": 592,
+            "y": 320
+          },
+          "data": {
+            "label": "Aprovar a compra",
+            "description": "Decide se a compra segue.",
+            "laneId": "board",
+            "role": "Diretoria",
+            "instructions": "Confira a justificativa e o orçamento do centro de custo.",
+            "dueIn": {
+              "amount": 2,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "teto",
+                "label": "Valor máximo aprovado",
+                "type": "number",
+                "required": false,
+                "key": "teto",
+                "initial": "etapas.pedido.valor"
+              }
+            ],
+            "key": "aprovacao"
+          }
+        },
+        {
+          "id": "refused",
+          "type": "end",
+          "position": {
+            "x": 592,
+            "y": 448
+          },
+          "data": {
+            "label": "Compra recusada",
+            "laneId": "board",
+            "outcome": "rejected"
+          }
+        },
+        {
+          "id": "split",
+          "type": "parallel-split",
+          "position": {
+            "x": 320,
+            "y": 448
+          },
+          "data": {
+            "label": "Cotar e reservar",
+            "laneId": "purchasing",
+            "branches": [
+              {
+                "id": "quotes",
+                "label": "Cotações"
+              },
+              {
+                "id": "budget",
+                "label": "Orçamento"
+              }
+            ]
+          }
+        },
+        {
+          "id": "quotes",
+          "type": "task",
+          "position": {
+            "x": 320,
+            "y": 576
+          },
+          "data": {
+            "label": "Pedir três cotações",
+            "description": "Pede preço a três fornecedores e fecha com o melhor.",
+            "laneId": "purchasing",
+            "fields": [
+              {
+                "id": "fornecedor",
+                "label": "Fornecedor escolhido",
+                "type": "text",
+                "required": true,
+                "key": "fornecedor"
+              },
+              {
+                "id": "valor_fechado",
+                "label": "Valor fechado",
+                "type": "number",
+                "required": true,
+                "key": "valor_fechado",
+                "initial": "etapas.pedido.valor"
+              },
+              {
+                "id": "entrega",
+                "label": "Entrega prevista",
+                "type": "date",
+                "required": false,
+                "key": "entrega"
+              }
+            ],
+            "key": "cotacoes"
+          }
+        },
+        {
+          "id": "budget",
+          "type": "task",
+          "position": {
+            "x": 864,
+            "y": 576
+          },
+          "data": {
+            "label": "Reservar o orçamento",
+            "description": "Reserva o valor no centro de custo do pedido.",
+            "laneId": "finance",
+            "fields": [
+              {
+                "id": "reserva",
+                "label": "Número da reserva",
+                "type": "text",
+                "required": true,
+                "key": "reserva"
+              }
+            ],
+            "key": "orcamento"
+          }
+        },
+        {
+          "id": "join",
+          "type": "parallel-join",
+          "position": {
+            "x": 320,
+            "y": 704
+          },
+          "data": {
+            "label": "Cotação e orçamento prontos",
+            "laneId": "purchasing",
+            "pairId": "split"
+          }
+        },
+        {
+          "id": "payment",
+          "type": "subprocess",
+          "position": {
+            "x": 864,
+            "y": 832
+          },
+          "data": {
+            "label": "Pagamento",
+            "description": "Paga o fornecedor escolhido na cotação.",
+            "laneId": "finance",
+            "goal": "Fornecedor pago e comprovante conferido.",
+            "key": "pagamento",
+            "dataInputs": [
+              {
+                "id": "in-supplier",
+                "key": "fornecedor",
+                "expression": "etapas.cotacoes.fornecedor"
+              },
+              {
+                "id": "in-amount",
+                "key": "valor",
+                "expression": "etapas.cotacoes.valor_fechado"
+              }
+            ],
+            "dataOutputs": [
+              {
+                "id": "out-order",
+                "key": "ordem",
+                "expression": "etapas.ordem.numero"
+              }
+            ],
+            "process": {
+              "nodes": [
+                {
+                  "id": "pay-start",
+                  "type": "start",
+                  "position": {
+                    "x": 48,
+                    "y": 0
+                  },
+                  "data": {
+                    "label": "Início"
+                  }
+                },
+                {
+                  "id": "pay-order",
+                  "type": "automated-task",
+                  "position": {
+                    "x": 48,
+                    "y": 128
+                  },
+                  "data": {
+                    "label": "Emitir a ordem de pagamento",
+                    "system": "Sistema financeiro",
+                    "operation": "Criar a ordem de pagamento do fornecedor",
+                    "inputs": "Fornecedor e valor fechado na cotação",
+                    "outputs": "Número da ordem e valor pago",
+                    "fields": [
+                      {
+                        "id": "numero",
+                        "label": "Número da ordem",
+                        "type": "text",
+                        "required": true,
+                        "key": "numero"
+                      },
+                      {
+                        "id": "valor_pago",
+                        "label": "Valor pago",
+                        "type": "number",
+                        "required": true,
+                        "key": "valor_pago",
+                        "initial": "entrada.valor"
+                      }
+                    ],
+                    "key": "ordem"
+                  }
+                },
+                {
+                  "id": "pay-check",
+                  "type": "human-task",
+                  "position": {
+                    "x": 48,
+                    "y": 256
+                  },
+                  "data": {
+                    "label": "Conferir o comprovante",
+                    "role": "Financeiro",
+                    "instructions": "Confira se o comprovante traz o fornecedor e o valor da ordem.",
+                    "dueIn": {
+                      "amount": 1,
+                      "unit": "days"
+                    },
+                    "fields": [
+                      {
+                        "id": "conferido",
+                        "label": "Comprovante conferido",
+                        "type": "checkbox",
+                        "required": true,
+                        "key": "conferido"
+                      }
+                    ],
+                    "key": "conferencia"
+                  }
+                },
+                {
+                  "id": "pay-end",
+                  "type": "end",
+                  "position": {
+                    "x": 48,
+                    "y": 384
+                  },
+                  "data": {
+                    "label": "Pago",
+                    "outcome": "completed"
+                  }
+                }
+              ],
+              "edges": [
+                {
+                  "id": "pay-start-out-pay-order",
+                  "source": "pay-start",
+                  "target": "pay-order",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                },
+                {
+                  "id": "pay-order-out-pay-check",
+                  "source": "pay-order",
+                  "target": "pay-check",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                },
+                {
+                  "id": "pay-check-out-pay-end",
+                  "source": "pay-check",
+                  "target": "pay-end",
+                  "sourceHandle": "out",
+                  "targetHandle": "in"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "receive",
+          "type": "human-task",
+          "position": {
+            "x": 48,
+            "y": 960
+          },
+          "data": {
+            "label": "Confirmar o recebimento",
+            "laneId": "requester",
+            "role": "Solicitante",
+            "instructions": "Confira se o que chegou é o que foi pedido.",
+            "dueIn": {
+              "amount": 2,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "recebido_em",
+                "label": "Recebido em",
+                "type": "date",
+                "required": true,
+                "key": "recebido_em"
+              },
+              {
+                "id": "conforme",
+                "label": "Chegou conforme o pedido",
+                "type": "checkbox",
+                "required": false,
+                "key": "conforme"
+              }
+            ],
+            "key": "recebimento"
+          }
+        },
+        {
+          "id": "end",
+          "type": "end",
+          "position": {
+            "x": 48,
+            "y": 1088
+          },
+          "data": {
+            "label": "Compra feita",
+            "laneId": "requester",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "start-out-request",
+          "source": "start",
+          "target": "request",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "approve-rejected-refused",
+          "source": "approve",
+          "target": "refused",
+          "sourceHandle": "rejected",
+          "targetHandle": "in"
+        },
+        {
+          "id": "split-quotes-quotes",
+          "source": "split",
+          "target": "quotes",
+          "sourceHandle": "quotes",
+          "targetHandle": "in"
+        },
+        {
+          "id": "split-budget-budget",
+          "source": "split",
+          "target": "budget",
+          "sourceHandle": "budget",
+          "targetHandle": "in"
+        },
+        {
+          "id": "quotes-out-join",
+          "source": "quotes",
+          "target": "join",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "budget-out-join",
+          "source": "budget",
+          "target": "join",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "join-out-payment",
+          "source": "join",
+          "target": "payment",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "payment-out-receive",
+          "source": "payment",
+          "target": "receive",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "request-out-approve",
+          "source": "request",
+          "target": "approve",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "approve-approved-split",
+          "source": "approve",
+          "target": "split",
+          "sourceHandle": "approved",
+          "targetHandle": "in"
+        },
+        {
+          "id": "receive-out-end",
+          "source": "receive",
+          "target": "end",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": []
+}

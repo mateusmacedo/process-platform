@@ -1,0 +1,191 @@
+{
+  "name": "demo-4-v1",
+  "document": {
+    "version": 2,
+    "lanes": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "position": {
+            "x": 160,
+            "y": 0
+          },
+          "data": {
+            "label": "Último dia do mês",
+            "trigger": "schedule",
+            "schedule": {
+              "recurrence": "monthly",
+              "time": "18:00",
+              "monthDay": "last"
+            }
+          }
+        },
+        {
+          "id": "to-consolidate",
+          "type": "merge",
+          "position": {
+            "x": 160,
+            "y": 128
+          },
+          "data": {
+            "label": "Lançamentos prontos"
+          }
+        },
+        {
+          "id": "consolidate",
+          "type": "automated-task",
+          "position": {
+            "x": 160,
+            "y": 256
+          },
+          "data": {
+            "label": "Consolidar as compras do mês",
+            "system": "Sistema financeiro",
+            "operation": "Somar os pedidos de compra pagos no mês",
+            "inputs": "Mês de referência",
+            "outputs": "Total comprado e número de pedidos",
+            "fields": [
+              {
+                "id": "total",
+                "label": "Total comprado",
+                "type": "number",
+                "required": true,
+                "key": "total"
+              },
+              {
+                "id": "pedidos",
+                "label": "Pedidos pagos",
+                "type": "number",
+                "required": true,
+                "key": "pedidos"
+              }
+            ],
+            "key": "consolidado"
+          }
+        },
+        {
+          "id": "validate",
+          "type": "approval",
+          "position": {
+            "x": 160,
+            "y": 384
+          },
+          "data": {
+            "label": "Validar o relatório",
+            "role": "Financeiro",
+            "instructions": "Compare o total com o extrato do mês.",
+            "dueIn": {
+              "amount": 2,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "total_conferido",
+                "label": "Total conferido",
+                "type": "number",
+                "required": true,
+                "key": "total_conferido",
+                "initial": "etapas.consolidado.total"
+              }
+            ],
+            "key": "validacao"
+          }
+        },
+        {
+          "id": "fix",
+          "type": "task",
+          "position": {
+            "x": 48,
+            "y": 512
+          },
+          "data": {
+            "label": "Corrigir os lançamentos",
+            "description": "Acerta os pedidos que a validação apontou.",
+            "key": "correcao"
+          }
+        },
+        {
+          "id": "send",
+          "type": "send-message",
+          "position": {
+            "x": 272,
+            "y": 512
+          },
+          "data": {
+            "label": "Enviar o relatório à diretoria",
+            "recipient": "Diretoria",
+            "channel": "email",
+            "content": "Segue o relatório de compras do mês, já validado.",
+            "key": "envio"
+          }
+        },
+        {
+          "id": "end",
+          "type": "end",
+          "position": {
+            "x": 160,
+            "y": 640
+          },
+          "data": {
+            "label": "Relatório enviado",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "start-out-to-consolidate",
+          "source": "start",
+          "target": "to-consolidate",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "to-consolidate-out-consolidate",
+          "source": "to-consolidate",
+          "target": "consolidate",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "consolidate-out-validate",
+          "source": "consolidate",
+          "target": "validate",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "validate-approved-send",
+          "source": "validate",
+          "target": "send",
+          "sourceHandle": "approved",
+          "targetHandle": "in"
+        },
+        {
+          "id": "validate-rejected-fix",
+          "source": "validate",
+          "target": "fix",
+          "sourceHandle": "rejected",
+          "targetHandle": "in"
+        },
+        {
+          "id": "fix-out-to-consolidate",
+          "source": "fix",
+          "target": "to-consolidate",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "send-out-end",
+          "source": "send",
+          "target": "end",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": []
+}

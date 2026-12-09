@@ -1,0 +1,21 @@
+package dev.playground.process.adapters.in.rest;
+
+import dev.playground.process.core.ProcessError;
+import java.util.List;
+
+/**
+ * O corpo comum de erro do {@code 422 invalid_graph}, com a lista de problemas
+ * do grafo dentro de {@code error}.
+ */
+public record InvalidGraphResponse(Detail error) {
+
+  public record Detail(String code, String message, String requestId,
+      List<IssueResponse> issues) {
+  }
+
+  static InvalidGraphResponse of(ProcessError error, String requestId) {
+    return new InvalidGraphResponse(new Detail(error.code().value(),
+        error.getMessage(), requestId,
+        error.issues().stream().map(IssueResponse::of).toList()));
+  }
+}

@@ -1,0 +1,461 @@
+{
+  "name": "demo-2-v1",
+  "document": {
+    "version": 2,
+    "lanes": [
+      {
+        "id": "people",
+        "name": "Pessoas",
+        "width": 512
+      },
+      {
+        "id": "it",
+        "name": "TI",
+        "width": 272
+      },
+      {
+        "id": "manager",
+        "name": "Gestor",
+        "width": 272
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "position": {
+            "x": 160,
+            "y": 64
+          },
+          "data": {
+            "label": "Proposta aceita",
+            "laneId": "people",
+            "trigger": "message",
+            "triggerMessage": "Proposta aceita pelo candidato"
+          }
+        },
+        {
+          "id": "register",
+          "type": "human-task",
+          "position": {
+            "x": 160,
+            "y": 192
+          },
+          "data": {
+            "label": "Registrar a admissão",
+            "laneId": "people",
+            "role": "Pessoas",
+            "instructions": "Use os dados da proposta que o candidato aceitou.",
+            "dueIn": {
+              "amount": 1,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "nome",
+                "label": "Nome",
+                "type": "text",
+                "required": true,
+                "key": "nome"
+              },
+              {
+                "id": "cargo",
+                "label": "Cargo",
+                "type": "text",
+                "required": true,
+                "key": "cargo"
+              },
+              {
+                "id": "primeiro_dia",
+                "label": "Primeiro dia",
+                "type": "date",
+                "required": true,
+                "key": "primeiro_dia"
+              },
+              {
+                "id": "regime",
+                "label": "Regime",
+                "type": "choice",
+                "required": true,
+                "key": "regime",
+                "options": ["CLT", "PJ"]
+              },
+              {
+                "id": "local",
+                "label": "Local de trabalho",
+                "type": "choice",
+                "required": true,
+                "key": "local",
+                "options": ["Loja", "Depósito", "Escritório", "Remoto"]
+              }
+            ],
+            "key": "admissao"
+          }
+        },
+        {
+          "id": "accounts",
+          "type": "automated-task",
+          "position": {
+            "x": 560,
+            "y": 320
+          },
+          "data": {
+            "label": "Criar contas e acessos",
+            "laneId": "it",
+            "system": "Diretório de usuários",
+            "operation": "Criar o usuário e liberar os sistemas do cargo",
+            "inputs": "Nome e cargo",
+            "outputs": "E-mail criado",
+            "fields": [
+              {
+                "id": "email",
+                "label": "E-mail criado",
+                "type": "text",
+                "required": true,
+                "key": "email"
+              }
+            ],
+            "key": "contas"
+          }
+        },
+        {
+          "id": "prepare",
+          "type": "inclusive-split",
+          "position": {
+            "x": 160,
+            "y": 448
+          },
+          "data": {
+            "label": "O que mais preparar?",
+            "laneId": "people",
+            "branches": [
+              {
+                "id": "ship",
+                "label": "Enviar o notebook",
+                "condition": "etapas.admissao.local == \"Remoto\""
+              },
+              {
+                "id": "uniform",
+                "label": "Separar o uniforme",
+                "condition": "etapas.admissao.local == \"Loja\" || etapas.admissao.local == \"Depósito\""
+              },
+              {
+                "id": "exam",
+                "label": "Exame admissional",
+                "condition": "etapas.admissao.regime == \"CLT\""
+              },
+              {
+                "id": "nothing",
+                "label": "Nada além do básico",
+                "description": "PJ no escritório só precisa das contas."
+              }
+            ],
+            "defaultBranchId": "nothing",
+            "key": "preparo",
+            "automatic": true
+          }
+        },
+        {
+          "id": "ship",
+          "type": "task",
+          "position": {
+            "x": 560,
+            "y": 576
+          },
+          "data": {
+            "label": "Despachar o notebook",
+            "description": "O número de patrimônio vem do registro feito no pedido de compra do equipamento.",
+            "laneId": "it",
+            "fields": [
+              {
+                "id": "patrimonio",
+                "label": "Número de patrimônio",
+                "type": "text",
+                "required": true,
+                "key": "patrimonio"
+              },
+              {
+                "id": "rastreio",
+                "label": "Código de rastreio",
+                "type": "text",
+                "required": true,
+                "key": "rastreio"
+              }
+            ],
+            "key": "envio"
+          }
+        },
+        {
+          "id": "uniform",
+          "type": "task",
+          "position": {
+            "x": 48,
+            "y": 576
+          },
+          "data": {
+            "label": "Separar o uniforme",
+            "description": "Camisa e crachá da loja ou do depósito, no tamanho informado na proposta.",
+            "laneId": "people",
+            "key": "uniforme"
+          }
+        },
+        {
+          "id": "exam",
+          "type": "human-task",
+          "position": {
+            "x": 288,
+            "y": 576
+          },
+          "data": {
+            "label": "Agendar o exame admissional",
+            "laneId": "people",
+            "role": "Pessoas",
+            "dueIn": {
+              "amount": 2,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "data_do_exame",
+                "label": "Data do exame",
+                "type": "date",
+                "required": true,
+                "key": "data_do_exame"
+              }
+            ],
+            "key": "exame"
+          }
+        },
+        {
+          "id": "ready",
+          "type": "inclusive-join",
+          "position": {
+            "x": 160,
+            "y": 704
+          },
+          "data": {
+            "label": "Tudo preparado",
+            "laneId": "people",
+            "pairId": "prepare"
+          }
+        },
+        {
+          "id": "welcome",
+          "type": "send-message",
+          "position": {
+            "x": 160,
+            "y": 832
+          },
+          "data": {
+            "label": "Enviar as boas-vindas",
+            "laneId": "people",
+            "recipient": "Novo colaborador",
+            "channel": "email",
+            "content": "Boas-vindas! Segue o horário do primeiro dia e quem vai receber você.",
+            "key": "boas_vindas"
+          }
+        },
+        {
+          "id": "first-day",
+          "type": "human-task",
+          "position": {
+            "x": 832,
+            "y": 960
+          },
+          "data": {
+            "label": "Receber no primeiro dia",
+            "laneId": "manager",
+            "role": "Gestor",
+            "instructions": "Apresente a equipe e a rotina da área e entregue o equipamento com o termo de recebimento.",
+            "fields": [
+              {
+                "id": "patrimonio_entregue",
+                "label": "Patrimônio do equipamento entregue",
+                "type": "text",
+                "required": false,
+                "key": "patrimonio_entregue"
+              },
+              {
+                "id": "termo_assinado",
+                "label": "Termo de recebimento do equipamento assinado",
+                "type": "checkbox",
+                "required": true,
+                "key": "termo_assinado"
+              }
+            ],
+            "key": "primeiro_dia"
+          }
+        },
+        {
+          "id": "first-week",
+          "type": "timer",
+          "position": {
+            "x": 832,
+            "y": 1088
+          },
+          "data": {
+            "label": "Aguardar a primeira semana",
+            "laneId": "manager",
+            "timerMode": "duration",
+            "duration": {
+              "amount": 1,
+              "unit": "weeks"
+            }
+          }
+        },
+        {
+          "id": "check-in",
+          "type": "human-task",
+          "position": {
+            "x": 832,
+            "y": 1216
+          },
+          "data": {
+            "label": "Conversar sobre a primeira semana",
+            "laneId": "manager",
+            "role": "Gestor",
+            "fields": [
+              {
+                "id": "como_foi",
+                "label": "Como foi a semana",
+                "type": "long-text",
+                "required": true,
+                "key": "como_foi"
+              },
+              {
+                "id": "precisa_de_apoio",
+                "label": "Precisa de apoio",
+                "type": "checkbox",
+                "required": false,
+                "key": "precisa_de_apoio"
+              }
+            ],
+            "key": "conversa"
+          }
+        },
+        {
+          "id": "end",
+          "type": "end",
+          "position": {
+            "x": 160,
+            "y": 1344
+          },
+          "data": {
+            "label": "Admissão concluída",
+            "laneId": "people",
+            "outcome": "completed"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "start-out-register",
+          "source": "start",
+          "target": "register",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "register-out-accounts",
+          "source": "register",
+          "target": "accounts",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "accounts-out-prepare",
+          "source": "accounts",
+          "target": "prepare",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "prepare-ship-ship",
+          "source": "prepare",
+          "target": "ship",
+          "sourceHandle": "ship",
+          "targetHandle": "in"
+        },
+        {
+          "id": "prepare-uniform-uniform",
+          "source": "prepare",
+          "target": "uniform",
+          "sourceHandle": "uniform",
+          "targetHandle": "in"
+        },
+        {
+          "id": "prepare-exam-exam",
+          "source": "prepare",
+          "target": "exam",
+          "sourceHandle": "exam",
+          "targetHandle": "in"
+        },
+        {
+          "id": "prepare-nothing-ready",
+          "source": "prepare",
+          "target": "ready",
+          "sourceHandle": "nothing",
+          "targetHandle": "in"
+        },
+        {
+          "id": "ship-out-ready",
+          "source": "ship",
+          "target": "ready",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "uniform-out-ready",
+          "source": "uniform",
+          "target": "ready",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "exam-out-ready",
+          "source": "exam",
+          "target": "ready",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "ready-out-welcome",
+          "source": "ready",
+          "target": "welcome",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "welcome-out-first-day",
+          "source": "welcome",
+          "target": "first-day",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "first-day-out-first-week",
+          "source": "first-day",
+          "target": "first-week",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "first-week-out-check-in",
+          "source": "first-week",
+          "target": "check-in",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "check-in-out-end",
+          "source": "check-in",
+          "target": "end",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": []
+}

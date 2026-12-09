@@ -1,0 +1,464 @@
+{
+  "name": "demo-3-v1",
+  "document": {
+    "version": 2,
+    "lanes": [
+      {
+        "id": "support",
+        "name": "Atendimento",
+        "width": 512
+      },
+      {
+        "id": "supervision",
+        "name": "Supervisão",
+        "width": 272
+      },
+      {
+        "id": "finance",
+        "name": "Financeiro",
+        "width": 272
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "position": {
+            "x": 160,
+            "y": 64
+          },
+          "data": {
+            "label": "Início",
+            "laneId": "support",
+            "trigger": "manual"
+          }
+        },
+        {
+          "id": "register",
+          "type": "human-task",
+          "position": {
+            "x": 160,
+            "y": 192
+          },
+          "data": {
+            "label": "Registrar a reclamação",
+            "laneId": "support",
+            "role": "Atendimento",
+            "instructions": "Anote o que o cliente contou, sem interpretar.",
+            "dueIn": {
+              "amount": 4,
+              "unit": "hours"
+            },
+            "fields": [
+              {
+                "id": "pedido",
+                "label": "Número do pedido",
+                "type": "text",
+                "required": true,
+                "key": "pedido"
+              },
+              {
+                "id": "motivo",
+                "label": "Motivo",
+                "type": "choice",
+                "required": true,
+                "key": "motivo",
+                "options": [
+                  "Produto com defeito",
+                  "Entrega atrasada",
+                  "Cobrança indevida"
+                ]
+              },
+              {
+                "id": "valor",
+                "label": "Valor do pedido",
+                "type": "number",
+                "required": true,
+                "key": "valor"
+              },
+              {
+                "id": "relato",
+                "label": "Relato",
+                "type": "long-text",
+                "required": true,
+                "key": "relato"
+              }
+            ],
+            "key": "reclamacao"
+          }
+        },
+        {
+          "id": "ask",
+          "type": "send-message",
+          "position": {
+            "x": 160,
+            "y": 320
+          },
+          "data": {
+            "label": "Pedir fotos e nota fiscal",
+            "laneId": "support",
+            "recipient": "Cliente",
+            "channel": "email",
+            "content": "Para analisar a sua reclamação, envie fotos do produto e a nota fiscal.",
+            "key": "pedido_de_provas"
+          }
+        },
+        {
+          "id": "answer",
+          "type": "wait-event",
+          "position": {
+            "x": 160,
+            "y": 448
+          },
+          "data": {
+            "label": "Aguardar a resposta do cliente",
+            "laneId": "support",
+            "eventName": "Resposta do cliente",
+            "deadline": {
+              "amount": 5,
+              "unit": "days"
+            },
+            "key": "resposta"
+          }
+        },
+        {
+          "id": "no-answer",
+          "type": "end",
+          "position": {
+            "x": 48,
+            "y": 576
+          },
+          "data": {
+            "label": "Encerrada sem resposta",
+            "laneId": "support",
+            "outcome": "expired"
+          }
+        },
+        {
+          "id": "valid",
+          "type": "decision",
+          "position": {
+            "x": 288,
+            "y": 576
+          },
+          "data": {
+            "label": "A reclamação procede?",
+            "laneId": "support",
+            "branches": [
+              {
+                "id": "yes",
+                "label": "Procede"
+              },
+              {
+                "id": "no",
+                "label": "Não procede"
+              }
+            ],
+            "key": "analise"
+          }
+        },
+        {
+          "id": "no-refund",
+          "type": "merge",
+          "position": {
+            "x": 160,
+            "y": 832
+          },
+          "data": {
+            "label": "Sem reembolso",
+            "laneId": "support"
+          }
+        },
+        {
+          "id": "explain",
+          "type": "send-message",
+          "position": {
+            "x": 160,
+            "y": 960
+          },
+          "data": {
+            "label": "Explicar a decisão ao cliente",
+            "laneId": "support",
+            "recipient": "Cliente",
+            "channel": "email",
+            "content": "Analisamos a sua reclamação e explicamos por que não cabe reembolso.",
+            "key": "explicacao"
+          }
+        },
+        {
+          "id": "unfounded",
+          "type": "end",
+          "position": {
+            "x": 160,
+            "y": 1088
+          },
+          "data": {
+            "label": "Encerrada sem reembolso",
+            "laneId": "support",
+            "outcome": "rejected"
+          }
+        },
+        {
+          "id": "approve",
+          "type": "approval",
+          "position": {
+            "x": 560,
+            "y": 704
+          },
+          "data": {
+            "label": "Aprovar o reembolso",
+            "laneId": "supervision",
+            "role": "Supervisão",
+            "instructions": "Confira as fotos e a nota fiscal antes de aprovar.",
+            "dueIn": {
+              "amount": 1,
+              "unit": "days"
+            },
+            "fields": [
+              {
+                "id": "valor",
+                "label": "Valor do reembolso",
+                "type": "number",
+                "required": true,
+                "key": "valor",
+                "initial": "etapas.reclamacao.valor"
+              }
+            ],
+            "key": "reembolso"
+          }
+        },
+        {
+          "id": "refund",
+          "type": "automated-task",
+          "position": {
+            "x": 832,
+            "y": 832
+          },
+          "data": {
+            "label": "Estornar o pagamento",
+            "laneId": "finance",
+            "system": "Gateway de pagamento",
+            "operation": "Estornar a cobrança do pedido",
+            "inputs": "Número do pedido e valor do reembolso",
+            "outputs": "Comprovante do estorno",
+            "fields": [
+              {
+                "id": "comprovante",
+                "label": "Comprovante do estorno",
+                "type": "text",
+                "required": true,
+                "key": "comprovante"
+              }
+            ],
+            "key": "estorno"
+          }
+        },
+        {
+          "id": "refund-by-hand",
+          "type": "task",
+          "position": {
+            "x": 832,
+            "y": 960
+          },
+          "data": {
+            "label": "Fazer o estorno manualmente",
+            "description": "Devolve o valor por transferência quando o gateway recusa.",
+            "laneId": "finance",
+            "fields": [
+              {
+                "id": "comprovante",
+                "label": "Comprovante da transferência",
+                "type": "text",
+                "required": true,
+                "key": "comprovante"
+              }
+            ],
+            "key": "estorno_manual"
+          }
+        },
+        {
+          "id": "refunded",
+          "type": "merge",
+          "position": {
+            "x": 832,
+            "y": 1088
+          },
+          "data": {
+            "label": "Valor devolvido",
+            "laneId": "finance"
+          }
+        },
+        {
+          "id": "notify",
+          "type": "send-message",
+          "position": {
+            "x": 160,
+            "y": 1216
+          },
+          "data": {
+            "label": "Avisar o cliente do reembolso",
+            "laneId": "support",
+            "recipient": "Cliente",
+            "channel": "messaging-app",
+            "content": "O valor do seu pedido foi devolvido. O comprovante segue anexo.",
+            "key": "aviso"
+          }
+        },
+        {
+          "id": "solved",
+          "type": "end",
+          "position": {
+            "x": 160,
+            "y": 1344
+          },
+          "data": {
+            "label": "Resolvida com reembolso",
+            "laneId": "support",
+            "outcome": "completed"
+          }
+        },
+        {
+          "id": "refund-failed",
+          "type": "exception",
+          "position": {
+            "x": 140,
+            "y": 48
+          },
+          "data": {
+            "label": "Estorno recusado",
+            "exceptionTrigger": "error",
+            "interrupting": true
+          },
+          "parentId": "refund"
+        },
+        {
+          "id": "deadline-note",
+          "type": "annotation",
+          "position": {
+            "x": 388,
+            "y": 448
+          },
+          "data": {
+            "label": "Sem resposta em cinco dias, a reclamação é encerrada. O cliente pode abrir outra."
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "start-out-register",
+          "source": "start",
+          "target": "register",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "register-out-ask",
+          "source": "register",
+          "target": "ask",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "ask-out-answer",
+          "source": "ask",
+          "target": "answer",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "answer-received-valid",
+          "source": "answer",
+          "target": "valid",
+          "sourceHandle": "received",
+          "targetHandle": "in"
+        },
+        {
+          "id": "answer-expired-no-answer",
+          "source": "answer",
+          "target": "no-answer",
+          "sourceHandle": "expired",
+          "targetHandle": "in"
+        },
+        {
+          "id": "valid-yes-approve",
+          "source": "valid",
+          "target": "approve",
+          "sourceHandle": "yes",
+          "targetHandle": "in"
+        },
+        {
+          "id": "valid-no-no-refund",
+          "source": "valid",
+          "target": "no-refund",
+          "sourceHandle": "no",
+          "targetHandle": "in"
+        },
+        {
+          "id": "approve-approved-refund",
+          "source": "approve",
+          "target": "refund",
+          "sourceHandle": "approved",
+          "targetHandle": "in"
+        },
+        {
+          "id": "approve-rejected-no-refund",
+          "source": "approve",
+          "target": "no-refund",
+          "sourceHandle": "rejected",
+          "targetHandle": "in"
+        },
+        {
+          "id": "no-refund-out-explain",
+          "source": "no-refund",
+          "target": "explain",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "explain-out-unfounded",
+          "source": "explain",
+          "target": "unfounded",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "refund-out-refunded",
+          "source": "refund",
+          "target": "refunded",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "refund-failed-out-refund-by-hand",
+          "source": "refund-failed",
+          "target": "refund-by-hand",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "refund-by-hand-out-refunded",
+          "source": "refund-by-hand",
+          "target": "refunded",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "refunded-out-notify",
+          "source": "refunded",
+          "target": "notify",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "notify-out-solved",
+          "source": "notify",
+          "target": "solved",
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  },
+  "issues": []
+}
