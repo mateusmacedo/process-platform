@@ -28,6 +28,9 @@ export interface DelegatedStepSectionProps {
  * Seção "Etapa do processo" do card filho: a etapa que ele executa para o card dono, com as instruções, os campos e
  * os botões. É o único lugar em que a etapa entregue é resolvida; resolvê-la segue o processo do dono e conclui este
  * card. Sem etapa entregue, a seção não aparece.
+ *
+ * NOTE: `resolved` é o nome da etapa que acabou de ser resolvida aqui: a seção fica, para o foco e a confirmação terem
+ * onde ficar.
  */
 export function DelegatedStepSection({
   card,
@@ -40,7 +43,6 @@ export function DelegatedStepSection({
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { now } = useProcessBoard();
-  /** Nome da etapa que acabou de ser resolvida aqui: a seção fica, para o foco e a confirmação terem onde ficar. */
   const [resolved, setResolved] = useState<string | null>(null);
   const acted = useRef(false);
 

@@ -46,7 +46,11 @@ interface CardRunParams {
   readonly result: RunResult;
 }
 
-/** Grava no card a execução que o motor devolveu, ou repassa a recusa dele. */
+/**
+ * Grava no card a execução que o motor devolveu, ou repassa a recusa dele.
+ *
+ * NOTE: a ação que não muda a execução (desfazer uma delegação que não existe) não vira passo do desfazer.
+ */
 function withRunResult(params: CardRunParams): ProcessChange {
   const { board, cardId, result } = params;
   if (!result.ok) {
@@ -56,7 +60,6 @@ function withRunResult(params: CardRunParams): ProcessChange {
   const lanes = updateCardIn({
     lanes: board.lanes,
     cardId,
-    // NOTE: a ação que não muda a execução (desfazer uma delegação que não existe) não vira passo do desfazer.
     update: (card) => (card.process === process ? card : { ...card, process }),
   });
   const changed = lanes === board.lanes ? board : { ...board, lanes };

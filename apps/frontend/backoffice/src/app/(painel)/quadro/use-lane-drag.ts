@@ -45,6 +45,10 @@ export interface UseLaneDragParams {
 /**
  * Arraste nativo das colunas pela alça do cabeçalho. Os eventos ficam no contêiner das colunas e ignoram o arraste de
  * cards, que tem estado próprio no `useDragAndDrop`.
+ *
+ * WHY: o Firefox só inicia o arraste com algum dado no `dataTransfer`.
+ *
+ * NOTE: a alça é pequena; a imagem do arraste é a coluna inteira, para ficar claro o que está se movendo.
  */
 export function useLaneDrag(params: UseLaneDragParams): LaneDrag {
   const { lanes } = params;
@@ -62,10 +66,8 @@ export function useLaneDrag(params: UseLaneDragParams): LaneDrag {
   }
 
   function onDragStart(event: DragEvent<HTMLElement>, laneId: string) {
-    // WHY: o Firefox só inicia o arraste com algum dado no `dataTransfer`.
     event.dataTransfer.setData('text/plain', laneId);
     event.dataTransfer.effectAllowed = 'move';
-    // NOTE: a alça é pequena; a imagem do arraste é a coluna inteira, para ficar claro o que está se movendo.
     const column = event.currentTarget.closest('section');
     if (column) {
       event.dataTransfer.setDragImage(column, 24, 24);

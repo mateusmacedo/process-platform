@@ -38,9 +38,12 @@ function row(card: string): HTMLElement {
   return within(table()).getByRole('row', { name: new RegExp(card) });
 }
 
-/** Coluna, etapa, tipo, papel e responsável da linha. */
+/**
+ * Coluna, etapa, tipo, papel e responsável da linha.
+ *
+ * NOTE: o nome da etapa é o cabeçalho da linha; as células são card, coluna, tipo, papel, responsável, desde e prazo.
+ */
 function facts(card: string): (string | null)[] {
-  // NOTE: o nome da etapa é o cabeçalho da linha; as células são card, coluna, tipo, papel, responsável, desde e prazo.
   const cells = within(row(card)).getAllByRole('cell');
   const step = within(row(card)).getByRole('rowheader');
   return [cells[1], step, cells[2], cells[3], cells[4]].map(

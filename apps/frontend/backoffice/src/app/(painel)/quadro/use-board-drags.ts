@@ -23,7 +23,11 @@ export interface BoardDrags {
   readonly lane: LaneDrag;
 }
 
-/** Arraste de cards e de colunas, gravado no quadro com as colunas ocultas nos lugares delas. */
+/**
+ * Arraste de cards e de colunas, gravado no quadro com as colunas ocultas nos lugares delas.
+ *
+ * NOTE: na recusa, o aviso acima do quadro já diz o motivo ao leitor de tela; "solto" contaria o contrário.
+ */
 export function useBoardDrags(params: UseBoardDragsParams): BoardDrags {
   const { lanes, shown, commands, announce, onDragStart } = params;
 
@@ -45,7 +49,6 @@ export function useBoardDrags(params: UseBoardDragsParams): BoardDrags {
         return;
       }
       const accepted = commands.setLanes({ lanes: next });
-      // NOTE: na recusa, o aviso acima do quadro já diz o motivo ao leitor de tela; "solto" contaria o contrário.
       if (!accepted) {
         return;
       }

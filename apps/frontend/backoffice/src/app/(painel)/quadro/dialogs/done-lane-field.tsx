@@ -10,14 +10,17 @@ export interface DoneLaneFieldProps {
   readonly onChange: (laneId: string) => void;
 }
 
-/** Coluna que conta como concluída no progresso dos filhos de um card. */
+/**
+ * Coluna que conta como concluída no progresso dos filhos de um card.
+ *
+ * NOTE: a coluna escolhida pode ter sido excluída do quadro (`laneExists`); nesse caso o campo volta a "Nenhuma".
+ */
 export function DoneLaneField({
   lanes,
   doneLaneId,
   onChange,
 }: Readonly<DoneLaneFieldProps>) {
   const id = useId();
-  // NOTE: a coluna escolhida pode ter sido excluída do quadro; nesse caso o campo volta a "Nenhuma".
   const laneExists = lanes.some((lane) => lane.id === doneLaneId);
 
   return (

@@ -64,7 +64,14 @@ function toggled({ current, key }: ToggledParams): ReadonlySet<string> {
   return next;
 }
 
-/** Busca por texto e filtros do quadro, por etiqueta, por tipo e por hierarquia, que se somam. */
+/**
+ * Busca por texto e filtros do quadro, por etiqueta, por tipo e por hierarquia, que se somam.
+ *
+ * NOTE: a etiqueta escolhida pode ter sido excluída do quadro; ela sai do filtro (`activeLabels`) sem mexer no que foi
+ * escolhido. O mesmo vale para o tipo excluído (`activeTypes`); o tipo padrão nunca sai.
+ *
+ * NOTE: quem é pai e quem é filho (`index`) é calculado uma vez por desenho, e só com o filtro de hierarquia em uso.
+ */
 export function useBoardFilter(params: UseBoardFilterParams): BoardFilter {
   const { labels, types, keyPrefix, lanes } = params;
   const [query, setQuery] = useState('');
@@ -76,7 +83,6 @@ export function useBoardFilter(params: UseBoardFilterParams): BoardFilter {
     () => new Set(),
   );
 
-  // NOTE: a etiqueta escolhida pode ter sido excluída do quadro; ela sai do filtro sem mexer no que foi escolhido.
   const activeLabels = new Set<string>();
   for (const label of labels) {
     if (chosenLabels.has(label.id)) {
@@ -84,7 +90,6 @@ export function useBoardFilter(params: UseBoardFilterParams): BoardFilter {
     }
   }
 
-  // NOTE: o mesmo vale para o tipo excluído; o tipo padrão nunca sai.
   const activeTypes = new Set<string>();
   if (chosenTypes.has(DEFAULT_TYPE_KEY)) {
     activeTypes.add(DEFAULT_TYPE_KEY);
@@ -103,7 +108,6 @@ export function useBoardFilter(params: UseBoardFilterParams): BoardFilter {
     setChosenTypes((current) => toggled({ current, key: typeKey }));
   }
 
-  // NOTE: quem é pai e quem é filho é calculado uma vez por desenho, e só com o filtro de hierarquia em uso.
   const index = hierarchy === 'all' ? undefined : hierarchyIndex(lanes);
 
   function matches(card: BoardCard): boolean {

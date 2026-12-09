@@ -19,9 +19,9 @@ const board = processBoard({ todo: [card] });
 /** O que o navegador faria com cada clique no link, na ordem: `true` quando seguiria o endereço. */
 let followed: boolean[] = [];
 
+// NOTE: o jsdom não navega e reclama quando tentam; o clique é segurado aqui, depois de a tela já ter decidido.
 function recordClick(event: MouseEvent): void {
   followed.push(!event.defaultPrevented);
-  // NOTE: o jsdom não navega e reclama quando tentam; o clique é segurado aqui, depois de a tela já ter decidido.
   event.preventDefault();
 }
 

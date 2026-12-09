@@ -51,6 +51,8 @@ export interface BoardFormDialogProps {
 /**
  * Nome e prefixo do código de um quadro, para criar um quadro novo ou configurar o aberto. Num quadro novo, o prefixo
  * acompanha o nome até a pessoa mexer nele.
+ *
+ * NOTE: sem botão de envio, o Enter nos campos não enviaria o formulário.
  */
 export function BoardFormDialog({
   visible,
@@ -153,7 +155,6 @@ export function BoardFormDialog({
             />
           </>
         ) : null}
-        {/* NOTE: sem botão de envio, o Enter nos campos não enviaria o formulário. */}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
       {children}

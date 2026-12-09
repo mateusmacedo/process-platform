@@ -1,7 +1,5 @@
 import { type RefObject, useId, useRef, useState } from 'react';
 
-import type { CatalogStore } from '@/shared/process/catalog-store';
-
 import type { Announce } from '../board-notices';
 import type { Board, BoardCard, CardLocation } from '../model/board';
 import { processData } from '../model/process-data';
@@ -25,10 +23,13 @@ interface ProcessStateProps {
   readonly onOpenCard: (cardId: string) => void;
   readonly onRequestCancel: () => void;
   readonly cancelRef: RefObject<HTMLButtonElement | null>;
-  readonly catalogStore?: CatalogStore;
 }
 
-/** O conteúdo da seção conforme a situação: sem processo, em andamento ou encerrado. */
+/**
+ * O conteúdo da seção conforme a situação: sem processo, em andamento ou encerrado.
+ *
+ * NOTE: em andamento e sem resumo, o quadro perdeu o roteiro da execução, e ela não tem como andar.
+ */
 function ProcessState({
   card,
   board,
@@ -36,7 +37,6 @@ function ProcessState({
   onOpenCard,
   onRequestCancel,
   cancelRef,
-  catalogStore,
 }: Readonly<ProcessStateProps>) {
   const { now } = useProcessBoard();
   const run = card.process;
@@ -46,11 +46,7 @@ function ProcessState({
         <p className="small text-body-secondary mb-0">
           Este card não segue nenhum processo.
         </p>
-        <ProcessStart
-          actions={actions}
-          openLabel="Escolher processo"
-          catalogStore={catalogStore}
-        />
+        <ProcessStart actions={actions} openLabel="Escolher processo" />
       </div>
     );
   }
@@ -69,7 +65,6 @@ function ProcessState({
         onOpenCard={onOpenCard}
         onRequestCancel={onRequestCancel}
         cancelRef={cancelRef}
-        catalogStore={catalogStore}
       />
     );
   }
@@ -78,9 +73,7 @@ function ProcessState({
       card={card}
       run={run}
       actions={actions}
-      // NOTE: em andamento e sem resumo, o quadro perdeu o roteiro da execução, e ela não tem como andar.
       stuck={run.status === 'running' ? PLAN_MISSING : undefined}
-      catalogStore={catalogStore}
       data={data}
     />
   );
@@ -95,13 +88,14 @@ export interface ProcessSectionProps {
   readonly onOpenCard: (cardId: string) => void;
   /** Diz ao leitor de tela o que uma ação mudou no processo. */
   readonly onAnnounce?: Announce;
-  /** Onde o catálogo de processos é lido; sem ele, o do painel. */
-  readonly catalogStore?: CatalogStore;
 }
 
 /**
  * Seção "Processo" do painel do card: sem processo, a escolha de um para seguir; com o processo em andamento, as
  * etapas ativas e o que fazer em cada uma; com o processo encerrado, o desfecho e a trilha.
+ *
+ * NOTE: quem desistiu volta ao botão; depois do cancelamento o botão já saiu da tela, e o foco vai para o título da
+ * seção.
  */
 export function ProcessSection({
   location,
@@ -110,7 +104,6 @@ export function ProcessSection({
   author,
   onOpenCard,
   onAnnounce,
-  catalogStore,
 }: Readonly<ProcessSectionProps>) {
   const headingId = useId();
   const { card } = location;
@@ -148,7 +141,6 @@ export function ProcessSection({
         onOpenCard={onOpenCard}
         onRequestCancel={() => setCancelling(true)}
         cancelRef={cancelRef}
-        catalogStore={catalogStore}
       />
       {run ? (
         <ProcessCancelDialog
@@ -156,8 +148,6 @@ export function ProcessSection({
           processName={run.name}
           onConfirm={() => cancel(run.name)}
           onDismiss={() => setCancelling(false)}
-          // NOTE: quem desistiu volta ao botão; depois do cancelamento o botão já saiu da tela, e o foco vai para o
-          // título da seção.
           onClosed={() =>
             (cancelRef.current ?? process.headingRef.current)?.focus()
           }

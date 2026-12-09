@@ -42,14 +42,17 @@ export interface ChangeCheckParams {
   readonly key?: string;
 }
 
-/** Diz se a mudança não tem como valer: nada mudou, ou ela mexe numa coluna bloqueada. */
+/**
+ * Diz se a mudança não tem como valer: nada mudou, ou ela mexe numa coluna bloqueada.
+ *
+ * NOTE: a coluna bloqueada barra qualquer comando que mude os cards dela, venha de onde vier.
+ */
 function isIdle(params: ChangeCheckParams): boolean {
   const { history, next } = params;
   const current = history.present;
   if (next === current || sameContent(next, current)) {
     return true;
   }
-  // NOTE: a coluna bloqueada barra qualquer comando que mude os cards dela, venha de onde vier.
   return !respectsLocks({ before: current.lanes, after: next.lanes });
 }
 
@@ -72,9 +75,10 @@ function rulesRefusal(pair: BoardPair): string | undefined {
 /**
  * Motivo, em uma frase para a tela, pelo qual as regras do quadro recusam a mudança. `undefined` quando ela pode
  * seguir e quando o que a barra é outra coisa: nada mudou, ou a coluna está bloqueada, que tem aviso próprio.
+ *
+ * WHY: voltar ao começo do passo é desistir da mudança, e desistir nunca é recusado.
  */
 export function changeRefusal(params: ChangeCheckParams): string | undefined {
-  // WHY: voltar ao começo do passo é desistir da mudança, e desistir nunca é recusado.
   if (isIdle(params) || returnsToStepStart(params)) {
     return undefined;
   }
@@ -98,6 +102,8 @@ export interface ApplyChangeParams extends ChangeCheckParams {
  * card levado à coluna de conclusão), sem os bloqueadores que saíram das colunas e sem os roteiros que ficaram sem
  * uso. Devolve o mesmo histórico quando nada
  * mudou, quando a mudança mexe numa coluna bloqueada e quando as regras do quadro a recusam.
+ *
+ * NOTE: um passo agrupado que volta ao começo (o Esc de um movimento pelo teclado) some do desfazer.
  */
 export function applyChange(params: ApplyChangeParams): History<Board> {
   const { history, key, log, at } = params;
@@ -107,7 +113,6 @@ export function applyChange(params: ApplyChangeParams): History<Board> {
   if (isIdle(params)) {
     return history;
   }
-  // NOTE: um passo agrupado que volta ao começo (o Esc de um movimento pelo teclado) some do desfazer.
   if (returnsToStepStart(params)) {
     return dropCoalesced(history);
   }

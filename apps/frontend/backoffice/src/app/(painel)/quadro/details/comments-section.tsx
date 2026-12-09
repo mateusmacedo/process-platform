@@ -58,6 +58,8 @@ function CommentItem({
 /**
  * Comentários do card, do mais antigo para o mais recente, e o campo para comentar. No quadro do serviço, os
  * comentários chegam aos poucos, com o nome de quem escreveu, e só quem escreveu vê "Excluir".
+ *
+ * NOTE: Ctrl+Enter envia, como nos campos de comentário mais comuns; Enter sozinho quebra a linha.
  */
 export function CommentsSection({
   card,
@@ -118,7 +120,6 @@ export function CommentsSection({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            // NOTE: Ctrl+Enter envia, como nos campos de comentário mais comuns; Enter sozinho quebra a linha.
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
               event.currentTarget.form?.requestSubmit();
             }

@@ -115,6 +115,8 @@ function visit(params: VisitParams): void {
 /**
  * Lista em árvore: cada linha seguida dos filhos, com recuo por nível e sem os filhos dos cards recolhidos. Quem tem o
  * pai fora das linhas (filtrado ou fora das colunas) fica no nível de topo.
+ *
+ * NOTE: num ciclo de pais gravado à mão nenhum card é raiz; eles entram no topo em vez de sumir da lista.
  */
 export function treeRows(params: TreeRowsParams): readonly TreeRow[] {
   const { rows, collapsed } = params;
@@ -135,7 +137,6 @@ export function treeRows(params: TreeRowsParams): readonly TreeRow[] {
   for (const root of roots) {
     visit({ walk, row: root, depth: 0, hidden: false });
   }
-  // NOTE: num ciclo de pais gravado à mão nenhum card é raiz; eles entram no topo em vez de sumir da lista.
   for (const row of rows) {
     visit({ walk, row, depth: 0, hidden: false });
   }

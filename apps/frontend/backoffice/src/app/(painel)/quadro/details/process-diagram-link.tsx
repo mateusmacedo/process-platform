@@ -11,6 +11,8 @@ export interface ProcessDiagramLinkProps {
 /**
  * Link "Ver diagrama": abre a página que desenha o processo com a etapa atual marcada. O diagrama mora em outra rota,
  * então aqui só fica o link; a espera pela gravação do quadro está em `useRunDiagram`.
+ *
+ * NOTE: a página do diagrama é pesada e rara; o painel do card não a busca antes do clique.
  */
 export function ProcessDiagramLink({
   card,
@@ -21,7 +23,6 @@ export function ProcessDiagramLink({
     <div>
       <Link
         href={diagram.href}
-        // NOTE: a página do diagrama é pesada e rara; o painel do card não a busca antes do clique.
         prefetch={false}
         aria-disabled={diagram.waiting ? true : undefined}
         onClick={diagram.onClick}

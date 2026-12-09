@@ -21,12 +21,14 @@ async function archiveFromTable(title: string): Promise<void> {
   );
 }
 
+// NOTE: só o relógio é simulado, para a etapa atrasada não depender do dia em que o teste roda.
+function freezeDate() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(STEPS_NOW));
+}
+
 describe('ServiceKanbanBoard: foco depois de arquivar fora da visão em colunas', () => {
-  beforeEach(() => {
-    // NOTE: só o relógio é simulado, para a etapa atrasada não depender do dia em que o teste roda.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(STEPS_NOW));
-  });
+  beforeEach(freezeDate);
 
   afterEach(() => {
     vi.useRealTimers();

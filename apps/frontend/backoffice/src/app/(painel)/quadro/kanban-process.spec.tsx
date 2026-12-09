@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
-import type { ProcessDefinition } from '@/shared/process/catalog';
+import type { FakeProcessSeed } from '@/shared/api/process-api-fake';
 import { linearPlan } from '@/shared/process/engine-test-plans';
 
 import {
@@ -32,7 +32,7 @@ function button(name: string): HTMLElement {
 
 /** Quadro com o card "Tarefa", sem processo, na coluna A fazer, e o catálogo de processos dado. */
 async function renderPlainBoard(
-  catalog: readonly ProcessDefinition[] = [],
+  catalog: readonly FakeProcessSeed[] = [],
 ): Promise<void> {
   await renderBoard({
     board: processBoard({ todo: [{ id: 't1', title: 'Tarefa', number: 1 }] }),

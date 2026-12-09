@@ -35,7 +35,11 @@ function readAsDataUrl(file: File): Promise<string> {
   });
 }
 
-/** Campo para anexar um arquivo pequeno ao card; o arquivo acima do limite é recusado com o texto do `413`. */
+/**
+ * Campo para anexar um arquivo pequeno ao card; o arquivo acima do limite é recusado com o texto do `413`.
+ *
+ * NOTE: limpar o campo deixa a pessoa escolher o mesmo arquivo de novo depois de um erro.
+ */
 export function AttachmentFileInput({
   onAdd,
 }: Readonly<AttachmentFileInputProps>) {
@@ -60,7 +64,6 @@ export function AttachmentFileInput({
   function onChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
-    // NOTE: limpar o campo deixa a pessoa escolher o mesmo arquivo de novo depois de um erro.
     input.value = '';
     if (file) {
       void attach(file);

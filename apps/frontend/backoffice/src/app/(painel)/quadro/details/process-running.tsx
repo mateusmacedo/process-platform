@@ -1,7 +1,6 @@
 import { CButton } from '@coreui/react';
 import type { RefObject } from 'react';
 
-import type { CatalogStore } from '@/shared/process/catalog-store';
 import type { ProcessRun } from '@/shared/process/run';
 
 import { RunDataList } from '@/shared/process/run-data-list';
@@ -31,7 +30,6 @@ export interface ProcessRunningProps {
   readonly onRequestCancel: () => void;
   /** O botão "Cancelar processo", para o foco voltar a ele quando a pessoa desiste. */
   readonly cancelRef: RefObject<HTMLButtonElement | null>;
-  readonly catalogStore?: CatalogStore;
 }
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
@@ -67,7 +65,6 @@ export function ProcessRunning({
   onOpenCard,
   onRequestCancel,
   cancelRef,
-  catalogStore,
 }: Readonly<ProcessRunningProps>) {
   const paused = run.pausedAt !== undefined;
   const since = run.pausedAt ? pausedSince(run.pausedAt) : '';
@@ -76,7 +73,7 @@ export function ProcessRunning({
       <div>
         <ProcessHeading run={run} />
         <ProcessProgress progress={summary.progress} />
-        <ProcessVersionNotice run={run} catalogStore={catalogStore} />
+        <ProcessVersionNotice run={run} />
       </div>
       {paused ? (
         <output className="d-block alert alert-warning small py-2 mb-0">

@@ -36,12 +36,14 @@ function chooseRole(value: string) {
   fireEvent.change(roleFilter(), { target: { value } });
 }
 
+// NOTE: só o relógio é simulado, para a etapa atrasada não depender do dia em que o teste roda.
+function freezeDate() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(STEPS_NOW));
+}
+
 describe('ServiceKanbanBoard: visão "Etapas"', () => {
-  beforeEach(() => {
-    // NOTE: só o relógio é simulado, para a etapa atrasada não depender do dia em que o teste roda.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(STEPS_NOW));
-  });
+  beforeEach(freezeDate);
 
   afterEach(() => {
     vi.useRealTimers();

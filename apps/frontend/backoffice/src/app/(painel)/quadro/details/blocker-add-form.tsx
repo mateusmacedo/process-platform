@@ -17,7 +17,12 @@ export interface BlockerAddFormProps {
   readonly onAdd: (blocker: BoardCard) => Promise<string | undefined>;
 }
 
-/** Campo que escolhe o novo bloqueador entre os cards que podem bloquear o card aberto, com a recusa do quadro. */
+/**
+ * Campo que escolhe o novo bloqueador entre os cards que podem bloquear o card aberto, com a recusa do quadro.
+ *
+ * NOTE: o card escolhido é procurado nos candidatos (`chosen`), e não guardado: ele pode sair do quadro, ou passar a
+ * fechar um ciclo, antes de ser adicionado.
+ */
 export function BlockerAddForm({
   candidates,
   selectRef,
@@ -26,7 +31,6 @@ export function BlockerAddForm({
   const selectId = useId();
   const [selected, setSelected] = useState('');
   const [refusal, setRefusal] = useState<string | null>(null);
-  // NOTE: o card escolhido pode sair do quadro, ou passar a fechar um ciclo, antes de ser adicionado.
   const chosen = candidates.find(({ card }) => card.id === selected)?.card;
 
   async function add(blocker: BoardCard) {

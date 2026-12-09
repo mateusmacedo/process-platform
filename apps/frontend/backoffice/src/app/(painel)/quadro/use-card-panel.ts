@@ -27,10 +27,13 @@ export interface CardPanel {
   readonly duplicate: (cardId: string) => void;
 }
 
-/** Painel de detalhes do card: qual card ele mostra e as ações do card que mexem no quadro. */
+/**
+ * Painel de detalhes do card: qual card ele mostra e as ações do card que mexem no quadro.
+ *
+ * NOTE: fechar mantém o id (`cardId`), para o conteúdo continuar na tela enquanto o painel sai dela.
+ */
 export function useCardPanel(params: UseCardPanelParams): CardPanel {
   const { lanes, commands, announce, focus, blockedByLock } = params;
-  // NOTE: fechar mantém o id, para o conteúdo continuar na tela enquanto o painel sai dela.
   const [cardId, setCardId] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
 

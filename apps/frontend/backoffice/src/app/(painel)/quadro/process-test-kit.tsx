@@ -1,13 +1,12 @@
 import { within } from '@testing-library/react';
 
-import type { ProcessDefinition } from '@/shared/process/catalog';
-import {
-  TEST_CREATED_AT,
-  testDefinition,
-} from '@/shared/process/catalog-test-data';
-import { linearPlan } from '@/shared/process/engine-test-plans';
+import type { FakeProcessSeed } from '@/shared/api/process-api-fake';
 import type { ProcessPlan } from '@/shared/process/plan';
 
+import { payloadOfText } from '../processos/document-payload';
+import { DOCUMENT_VERSION } from '../processos/model/document';
+import { serializeDocument } from '../processos/model/draft';
+import { block, link } from '../processos/model/test-graph';
 import {
   type BoardScreenOptions,
   detailsPanel,
@@ -40,25 +39,46 @@ export function releaseClock(): void {
 export interface PublishedParams {
   readonly id: string;
   readonly name: string;
-  readonly plan?: ProcessPlan;
   /** Quantas versões o processo tem publicadas; sem valor, uma. */
   readonly versions?: number;
 }
 
-/** Processo do catálogo com as versões publicadas, todas com o mesmo roteiro. */
-export function published(params: PublishedParams): ProcessDefinition {
-  const { id, name, plan = linearPlan, versions = 1 } = params;
-  const numbers = Array.from({ length: versions }, (_, index) => index + 1);
-  return testDefinition({
+/**
+ * O desenho publicado nos testes: início, as etapas `a` e `b` e o fim, que o motor compila no mesmo roteiro em linha
+ * (início, `a`, `b`, fim) que os testes do quadro seguem.
+ */
+const PUBLISHED_DOCUMENT =
+  payloadOfText(
+    serializeDocument({
+      version: DOCUMENT_VERSION,
+      lanes: [],
+      graph: {
+        nodes: [
+          block({ id: 'start', type: 'start', data: { label: 'Início' } }),
+          block({ id: 'a', type: 'task', data: { label: 'a' } }),
+          block({ id: 'b', type: 'task', data: { label: 'b' } }),
+          block({ id: 'end', type: 'end', data: { label: 'Fim' } }),
+        ],
+        edges: [
+          link({ source: 'start', target: 'a' }),
+          link({ source: 'a', target: 'b' }),
+          link({ source: 'b', target: 'end' }),
+        ],
+      },
+    }),
+  ) ?? {};
+
+/** Processo do serviço com as versões publicadas, todas com o mesmo desenho. */
+export function published(params: PublishedParams): FakeProcessSeed {
+  const { id, name, versions = 1 } = params;
+  return {
     id,
     name,
-    versions: numbers.map((version) => ({
-      version,
-      publishedAt: TEST_CREATED_AT,
-      documentText: `documento v${version}`,
-      plan,
+    document: PUBLISHED_DOCUMENT,
+    versions: Array.from({ length: versions }, () => ({
+      document: PUBLISHED_DOCUMENT,
     })),
-  });
+  };
 }
 
 /** Quadro de teste com o card `c1` (Card c1) na coluna A fazer, seguindo o roteiro desde o início. */

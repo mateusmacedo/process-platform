@@ -42,7 +42,13 @@ export interface BoardDialogsState {
   readonly requestLaneRemoval: (laneId: string) => void;
 }
 
-/** Janelas de confirmação do quadro: limite da coluna e exclusão de coluna. */
+/**
+ * Janelas de confirmação do quadro: limite da coluna e exclusão de coluna.
+ *
+ * NOTE: `close` fecha a janela; quando ela termina de sair, o foco vai para o título de `focusLaneId`.
+ *
+ * NOTE: `dialogLaneId` devolve a coluna da janela aberta, que volta a ter o foco quando a janela é cancelada.
+ */
 export function useBoardDialogs(
   params: UseBoardDialogsParams,
 ): BoardDialogsState {
@@ -55,7 +61,6 @@ export function useBoardDialogs(
     setDialog({ key: openCount.current, open: true, request });
   }
 
-  /** Fecha a janela; quando ela termina de sair, o foco vai para o título de `focusLaneId`. */
   function close(focusLaneId: string | undefined) {
     setDialog((current) => current && { ...current, open: false, focusLaneId });
   }
@@ -78,7 +83,6 @@ export function useBoardDialogs(
     }
   }
 
-  /** Coluna da janela aberta, que volta a ter o foco quando a janela é cancelada. */
   function dialogLaneId(): string | undefined {
     const request = dialog?.request;
     if (request?.kind === 'limit' || request?.kind === 'remove-lane') {

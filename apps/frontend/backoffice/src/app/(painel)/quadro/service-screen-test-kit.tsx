@@ -10,7 +10,9 @@ import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
+import { PlanOfDocumentProvider } from '@/shared/process/plan-of-document-context';
 
+import { planOfDocument } from '../processos/version-plan';
 import { BoardWorkspace } from './board-workspace';
 import {
   type BoardSeed,
@@ -45,8 +47,8 @@ export function serviceWith(...boards: readonly BoardSeed[]): FakeBoardService {
 }
 
 export interface ServiceWorkspaceOptions {
-  /** O catálogo de processos; sem ele, a tela não lê processos. */
-  readonly processDefinitions?: PanelApi['processDefinitions'];
+  /** O serviço de processos; sem ele, a tela não lê processos. */
+  readonly processes?: PanelApi['processes'];
   /** Sem ela, a sessão de quem usa o quadro no workspace ativo. */
   readonly session?: Session;
 }
@@ -63,13 +65,14 @@ export function renderServiceWorkspace(
   const panelApi: PanelApi = {
     board: service.board,
     cards: service.cards,
-    processDefinitions:
-      options.processDefinitions ?? ({} as PanelApi['processDefinitions']),
+    processes: options.processes ?? ({} as PanelApi['processes']),
   };
   return render(
     <SessionProvider value={options.session ?? serviceSession()}>
       <PanelApiProvider value={panelApi}>
-        <BoardWorkspace people={service.people} />
+        <PlanOfDocumentProvider value={planOfDocument}>
+          <BoardWorkspace people={service.people} />
+        </PlanOfDocumentProvider>
       </PanelApiProvider>
     </SessionProvider>,
   );

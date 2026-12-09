@@ -28,7 +28,11 @@ export interface BoardLanesProps {
   readonly archiveLane: ReactNode;
 }
 
-/** As colunas do quadro lado a lado, com a coluna de arquivados e o campo de nova coluna no fim. */
+/**
+ * As colunas do quadro lado a lado, com a coluna de arquivados e o campo de nova coluna no fim.
+ *
+ * NOTE: sem o `preventDefault`, o navegador não aceita soltar o card na coluna bloqueada.
+ */
 export function BoardLanes({
   lanes,
   totalLanes,
@@ -77,7 +81,6 @@ export function BoardLanes({
             instructionsId={instructionsId}
             headerActions={headerActions}
             onDragOver={(event, target) => {
-              // NOTE: sem o `preventDefault`, o navegador não aceita soltar o card na coluna bloqueada.
               if (!target.locked) {
                 drags.card.onDragOver(event, target);
               }

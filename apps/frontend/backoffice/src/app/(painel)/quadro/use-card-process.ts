@@ -190,13 +190,14 @@ async function attemptAction(
  * Liga a seção do processo aos comandos do quadro: cada ação leva quem agiu, é anunciada ao leitor de tela e, quando o
  * botão acionado sai da tela (a etapa foi resolvida, o processo começou ou saiu do card), o foco vai para o título da
  * seção, em vez de se perder.
+ *
+ * NOTE: `acted` marca que uma ação acabou de ser aceita: depois de a tela mudar, o foco precisa ser conferido.
  */
 export function useCardProcess(params: UseCardProcessParams): CardProcess {
   const { card, commands, by, announce } = params;
   const cardId = card.id;
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  /** Uma ação acabou de ser aceita: depois de a tela mudar, o foco precisa ser conferido. */
   const acted = useRef(false);
 
   function focusHeading() {

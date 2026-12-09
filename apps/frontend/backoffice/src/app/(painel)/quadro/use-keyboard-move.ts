@@ -75,6 +75,14 @@ export interface UseKeyboardMoveParams<Direction extends string> {
 /**
  * Movimento pelo teclado na alça de um card ou de uma coluna: o clique (Espaço, Enter ou toque) pega e solta, as setas
  * movem e o Esc desfaz. Cada passo vira um anúncio para o leitor de tela.
+ *
+ * WHY: na troca de lugar o item remonta ou muda de posição no DOM e perde o foco; o render síncrono deixa a alça pronta
+ * para recebê-lo de volta.
+ *
+ * NOTE: na recusa, o aviso acima do quadro já diz o motivo ao leitor de tela.
+ *
+ * WHY: a remontagem na troca de lugar também tira o foco da alça antiga. Só solta o item se, depois do render, o foco
+ * não voltou para a alça dele.
  */
 export function useKeyboardMove<Direction extends string>(
   params: UseKeyboardMoveParams<Direction>,
@@ -113,14 +121,11 @@ export function useKeyboardMove<Direction extends string>(
     if (next === lanes) {
       return;
     }
-    // WHY: na troca de lugar o item remonta ou muda de posição no DOM e perde o foco; o render síncrono deixa a alça
-    // pronta para recebê-lo de volta.
     let accepted = false;
     flushSync(() => {
       accepted = setLanes(next);
     });
     focusHandle(id);
-    // NOTE: na recusa, o aviso acima do quadro já diz o motivo ao leitor de tela.
     if (accepted) {
       announce(announcementFor({ kind: 'moved', lanes: next, id }));
     }
@@ -149,8 +154,6 @@ export function useKeyboardMove<Direction extends string>(
     if (grab?.id !== id) {
       return;
     }
-    // WHY: a remontagem na troca de lugar também tira o foco da alça antiga. Só solta o item se, depois do render, o
-    // foco não voltou para a alça dele.
     queueMicrotask(() => {
       if (document.activeElement !== handles.current.get(id)) {
         setGrab((current) => (current?.id === id ? null : current));

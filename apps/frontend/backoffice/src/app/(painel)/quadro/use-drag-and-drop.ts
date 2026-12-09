@@ -53,13 +53,21 @@ export interface UseDragAndDropParams {
   readonly onDrop: (drop: CardDrop) => void;
 }
 
-/** Arraste nativo do HTML5, que cobre mouse e toque; o quadro decide o que fazer com o resultado do drop. */
+/**
+ * Arraste nativo do HTML5, que cobre mouse e toque; o quadro decide o que fazer com o resultado do drop.
+ *
+ * NOTE: `lanesAfterDrop` devolve o quadro depois de soltar o card na fenda; o próprio `lanes` quando soltar ali não
+ * muda nada.
+ *
+ * WHY: o Firefox só inicia o arraste com algum dado no `dataTransfer`.
+ *
+ * NOTE: sem arraste ativo (um arquivo, por exemplo), o evento não é cancelado e o navegador recusa o drop.
+ */
 export function useDragAndDrop(params: UseDragAndDropParams): DragAndDrop {
   const { lanes } = params;
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
-  /** Quadro depois de soltar o card na fenda; o próprio `lanes` quando soltar ali não muda nada. */
   function lanesAfterDrop(drop: CardDropAttempt) {
     const { cardId, target } = drop;
     const toIndex = slotToIndex({
@@ -77,7 +85,6 @@ export function useDragAndDrop(params: UseDragAndDropParams): DragAndDrop {
   }
 
   function onDragStart(event: DragEvent<HTMLElement>, cardId: string) {
-    // WHY: o Firefox só inicia o arraste com algum dado no `dataTransfer`.
     event.dataTransfer.setData('text/plain', cardId);
     event.dataTransfer.effectAllowed = 'move';
     setDraggedId(cardId);
@@ -85,7 +92,6 @@ export function useDragAndDrop(params: UseDragAndDropParams): DragAndDrop {
   }
 
   function onDragOver(event: DragEvent<HTMLElement>, lane: BoardLane) {
-    // NOTE: sem arraste ativo (um arquivo, por exemplo), o evento não é cancelado e o navegador recusa o drop.
     if (!draggedId) {
       return;
     }

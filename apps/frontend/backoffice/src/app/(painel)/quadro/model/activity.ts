@@ -61,6 +61,8 @@ export interface AppendActivityParams {
 /**
  * Acrescenta os registros ao histórico. Com `merge`, um registro do mesmo tipo do último o substitui, guardando o
  * ponto de partida (o título de antes da digitação, a coluna de antes do movimento).
+ *
+ * NOTE: registro do processo nunca se junta ao anterior: cada etapa resolvida é um fato próprio.
  */
 export function appendActivity(
   params: AppendActivityParams,
@@ -68,7 +70,6 @@ export function appendActivity(
   const list = [...params.list];
   for (const entry of params.entries) {
     const last = list.at(-1);
-    // NOTE: registro do processo nunca se junta ao anterior: cada etapa resolvida é um fato próprio.
     const mergeable = params.merge && !isProcessActivity(entry);
     if (mergeable && last?.kind === entry.kind) {
       const merged = mergeEntries({ last, next: entry });
@@ -157,14 +158,17 @@ interface BoardUpdate {
   readonly updated: UpdatedCards;
 }
 
-/** Troca no quadro os cards que ganharam registro, nas colunas e no arquivo. */
+/**
+ * Troca no quadro os cards que ganharam registro, nas colunas e no arquivo.
+ *
+ * NOTE: sem card arquivado mudando, o arquivo continua o mesmo objeto; o desfazer compara por referência.
+ */
 function boardWithUpdated(params: BoardUpdate): Board {
   const { board, updated } = params;
   const lanes = board.lanes.map((lane) => laneWithUpdated({ lane, updated }));
   const archiveChanged = board.archive.some((entry) =>
     hasUpdatedCard({ entry, updated }),
   );
-  // NOTE: sem card arquivado mudando, o arquivo continua o mesmo objeto; o desfazer compara por referência.
   let archive = board.archive;
   if (archiveChanged) {
     archive = board.archive.map((entry) =>

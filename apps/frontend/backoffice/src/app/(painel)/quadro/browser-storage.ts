@@ -15,24 +15,27 @@ export interface WriteStorageParams {
 /**
  * Grava no `localStorage`; cota cheia ou armazenamento bloqueado não interrompem a tela. Devolve `false` quando não
  * gravou, para quem precisar avisar.
+ *
+ * NOTE: sem armazenamento, o quadro segue só na memória.
  */
 export function writeStorage(params: WriteStorageParams): boolean {
   try {
     window.localStorage.setItem(params.key, params.value);
     return true;
   } catch {
-    // NOTE: sem armazenamento, o quadro segue só na memória.
     return false;
   }
 }
 
-/** Apaga a chave do `localStorage`; com o armazenamento bloqueado, não faz nada. */
+/**
+ * Apaga a chave do `localStorage`; com o armazenamento bloqueado, não faz nada.
+ *
+ * NOTE: sem armazenamento, não há o que apagar.
+ */
 export function removeStorage(key: string): void {
   try {
     window.localStorage.removeItem(key);
-  } catch {
-    // NOTE: sem armazenamento, não há o que apagar.
-  }
+  } catch {}
 }
 
 export interface SubscribeStorageParams {

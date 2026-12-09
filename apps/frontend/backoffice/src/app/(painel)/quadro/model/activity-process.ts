@@ -17,7 +17,12 @@ interface RunEntryParams {
   readonly at: string;
 }
 
-/** O registro do histórico do card para um evento da execução; `undefined` para o que o histórico não conta. */
+/**
+ * O registro do histórico do card para um evento da execução; `undefined` para o que o histórico não conta.
+ *
+ * NOTE: o início vira "processo iniciado" pela troca de execução; a delegação aparece no card filho criado, e o caminho
+ * encerrado, no desfecho do processo.
+ */
 function entryOf(params: RunEntryParams): ProcessActivity | undefined {
   const { run, event, at } = params;
   switch (event.kind) {
@@ -41,8 +46,6 @@ function entryOf(params: RunEntryParams): ProcessActivity | undefined {
     case 'cancelled':
       return { at, kind: 'process-cancelled', name: run.name };
     default:
-      // NOTE: o início vira "processo iniciado" pela troca de execução; a delegação aparece no card filho criado, e
-      // o caminho encerrado, no desfecho do processo.
       return undefined;
   }
 }

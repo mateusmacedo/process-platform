@@ -18,6 +18,12 @@ function Probe({ store }: Readonly<ProbeProps>) {
   return <output>{today ?? 'sem relógio'}</output>;
 }
 
+// NOTE: só o relógio é simulado, ao meio-dia local, para o dia não depender do fuso de quem roda o teste.
+function setClockToLocalNoon() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 26, 12));
+}
+
 describe('useBoardScreen', () => {
   afterEach(() => vi.useRealTimers());
 
@@ -28,9 +34,7 @@ describe('useBoardScreen', () => {
   });
 
   it('tem o dia de hoje depois de montar no navegador', async () => {
-    // NOTE: só o relógio é simulado, ao meio-dia local, para o dia não depender do fuso de quem roda o teste.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 10, 26, 12));
+    setClockToLocalNoon();
     const { store } = setupStore();
 
     render(<Probe store={store} />);

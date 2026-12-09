@@ -20,12 +20,18 @@ export interface ArchiveDrop {
   readonly onDrop: (event: DragEvent<HTMLElement>) => void;
 }
 
-/** Soltar um card arrastado na coluna de arquivados arquiva o card, a não ser que ele esteja numa coluna bloqueada. */
+/**
+ * Soltar um card arrastado na coluna de arquivados arquiva o card, a não ser que ele esteja numa coluna bloqueada.
+ *
+ * NOTE: `archivableCard` é o card arrastado que pode ir para o arquivo; `undefined` sem arraste ou com o card numa
+ * coluna bloqueada.
+ *
+ * WHY: o arraste do card só permite `move`; com outro efeito, o Chromium recusa o drop.
+ */
 export function useArchiveDrop(params: UseArchiveDropParams): ArchiveDrop {
   const { lanes, drag, archiveCard, announce } = params;
   const [active, setActive] = useState(false);
 
-  /** Card arrastado que pode ir para o arquivo; `undefined` sem arraste ou com o card numa coluna bloqueada. */
   function archivableCard() {
     if (!drag.draggedId) {
       return undefined;
@@ -42,7 +48,6 @@ export function useArchiveDrop(params: UseArchiveDropParams): ArchiveDrop {
       return;
     }
     event.preventDefault();
-    // WHY: o arraste do card só permite `move`; com outro efeito, o Chromium recusa o drop.
     event.dataTransfer.dropEffect = 'move';
     setActive(true);
   }

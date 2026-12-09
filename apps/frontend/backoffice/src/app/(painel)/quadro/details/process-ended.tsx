@@ -1,6 +1,5 @@
 import { CButton } from '@coreui/react';
 
-import type { CatalogStore } from '@/shared/process/catalog-store';
 import type { ProcessRun } from '@/shared/process/run';
 
 import { RunDataList } from '@/shared/process/run-data-list';
@@ -20,7 +19,6 @@ export interface ProcessEndedProps {
   readonly actions: CardProcessActions;
   /** Por que a execução não tem como andar, quando ela não acabou mas ficou sem o roteiro. */
   readonly stuck?: string;
-  readonly catalogStore?: CatalogStore;
   /** O que as etapas produziram durante a execução. */
   readonly data?: ProcessData;
 }
@@ -28,13 +26,14 @@ export interface ProcessEndedProps {
 /**
  * Processo que não anda mais no card: concluído, cancelado ou sem o roteiro. Mostra como acabou e a trilha do que
  * aconteceu, e deixa tirar o processo do card ou começar outro, que toma o lugar dele.
+ *
+ * NOTE: a execução sem roteiro ainda conta como em andamento; outro processo só começa depois de ela sair.
  */
 export function ProcessEnded({
   card,
   run,
   actions,
   stuck,
-  catalogStore,
   data = NO_PROCESS_DATA,
 }: Readonly<ProcessEndedProps>) {
   return (
@@ -69,13 +68,8 @@ export function ProcessEnded({
           Remover processo
         </CButton>
       </div>
-      {/* NOTE: a execução sem roteiro ainda conta como em andamento; outro processo só começa depois de ela sair. */}
       {stuck ? null : (
-        <ProcessStart
-          actions={actions}
-          openLabel="Iniciar outro processo"
-          catalogStore={catalogStore}
-        />
+        <ProcessStart actions={actions} openLabel="Iniciar outro processo" />
       )}
     </div>
   );

@@ -89,6 +89,7 @@ function laneClassName(params: LaneClassNameParams): string {
   return classes.join(' ');
 }
 
+// WHY: a coluna inteira recebe o drop, inclusive o cabeçalho e o espaço vazio abaixo do último card.
 export function KanbanLane({
   lane,
   index,
@@ -108,7 +109,6 @@ export function KanbanLane({
   const titleId = useId();
 
   return (
-    // WHY: a coluna inteira recebe o drop, inclusive o cabeçalho e o espaço vazio abaixo do último card.
     <section
       className={laneClassName({ lane, moveState })}
       aria-labelledby={titleId}
