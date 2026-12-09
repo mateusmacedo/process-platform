@@ -114,6 +114,28 @@ describe('parseProblem', () => {
     expect(problem).not.toHaveProperty('fields');
   });
 
+  it('leva as issues do 422 invalid_graph como vieram, para o cliente de processos lê-las', () => {
+    const issues = [{ code: 'missing_end', nodeId: 'n-1' }];
+
+    const problem = parseProblem({
+      body: {
+        error: { code: 'invalid_graph', message: 'O grafo tem erros', issues },
+      },
+      status: 422,
+    });
+
+    expect(problem).toMatchObject({ type: 'invalid_graph', issues });
+  });
+
+  it('não põe issues no erro dos serviços que não as trazem', () => {
+    const problem = parseProblem({
+      body: { error: { code: 'conflict', message: 'Conflito.' } },
+      status: 409,
+    });
+
+    expect(problem).not.toHaveProperty('issues');
+  });
+
   it.each([
     ['um erro de serviço sem mensagem', { error: { code: 'internal' } }],
     ['um erro de serviço que não é objeto', { error: 'falhou' }],

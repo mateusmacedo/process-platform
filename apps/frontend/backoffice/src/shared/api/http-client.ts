@@ -9,8 +9,8 @@ export interface HttpRequest {
   readonly path: string;
   /** Corpo, enviado como JSON. */
   readonly body?: unknown;
-  /** Revisão lida do documento, enviada em `If-Match`. */
-  readonly ifMatch?: number;
+  /** Revisão lida do documento, enviada em `If-Match`: o número da revisão ou, quando o `ETag` é um id, o id. */
+  readonly ifMatch?: number | string;
   /** Chave da intenção, enviada em `Idempotency-Key`; a mesma em cada nova tentativa da mesma ação. */
   readonly idempotencyKey?: string;
 }
@@ -97,8 +97,8 @@ export function revisionOfEtag(etag: string | null): number | null {
   return Number.isSafeInteger(revision) && revision > 0 ? revision : null;
 }
 
-/** O valor de `ETag` e de `If-Match` de uma revisão. */
-export function etagOfRevision(revision: number): string {
+/** O valor de `ETag` e de `If-Match` de uma revisão, numerada ou identificada por um id. */
+export function etagOfRevision(revision: number | string): string {
   return `"${revision}"`;
 }
 
@@ -123,6 +123,8 @@ interface InitParams {
   readonly signal: AbortSignal;
 }
 
+// WHY: o documento muda no servidor sem o endereço mudar; uma resposta guardada pelo navegador faria a releitura
+// devolver a revisão antiga.
 function toInit(params: InitParams): RequestInit {
   const { request, signal } = params;
   const hasBody = request.body !== undefined;
@@ -131,8 +133,6 @@ function toInit(params: InitParams): RequestInit {
     headers: toHeaders(request),
     body: hasBody ? JSON.stringify(request.body) : undefined,
     signal,
-    // WHY: o documento muda no servidor sem o endereço mudar; uma resposta guardada pelo navegador faria a releitura
-    // devolver a revisão antiga.
     cache: 'no-store',
   };
 }
@@ -143,6 +143,8 @@ interface ReadBody {
   readonly value: unknown;
 }
 
+// WHY: corpo que não é JSON (página de erro de um proxy, por exemplo) não tem o que ser lido; quem decide o que isso
+// significa é o status da resposta.
 async function readBody(response: Response): Promise<ReadBody> {
   const text = await response.text();
   if (text.trim() === '') {
@@ -151,8 +153,6 @@ async function readBody(response: Response): Promise<ReadBody> {
   try {
     return { readable: true, value: JSON.parse(text) };
   } catch {
-    // WHY: corpo que não é JSON (página de erro de um proxy, por exemplo) não tem o que ser lido; quem decide o que
-    // isso significa é o status da resposta.
     return { readable: false, value: undefined };
   }
 }
@@ -217,10 +217,11 @@ function failureOfRejectedFetch(signal: AbortSignal): ApiResult<never> {
  * Cliente HTTP da API do painel sobre o `fetch`: JSON na ida e na volta, tempo limite por chamada, a revisão do
  * documento lida do `ETag` e enviada em `If-Match`, o arquivo baixado com o nome dele, e toda falha devolvida como erro
  * tipado.
+ *
+ * NOTE: o `fetch` global é lido a cada chamada, e não aqui, para valer o que estiver no lugar dele na hora.
  */
 export function createHttpClient(config: HttpClientConfig): HttpClient {
   const { baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS } = config;
-  // NOTE: o `fetch` global é lido a cada chamada, e não aqui, para valer o que estiver no lugar dele na hora.
   const send: typeof fetch =
     config.fetch ?? ((input, init) => globalThis.fetch(input, init));
 

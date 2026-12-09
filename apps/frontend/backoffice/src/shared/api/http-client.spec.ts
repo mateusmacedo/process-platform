@@ -123,6 +123,24 @@ describe('createHttpClient', () => {
     );
   });
 
+  it('envia em If-Match o id da revisão, entre aspas, quando o ETag do recurso é um id', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      apiResponse({ body: {} }),
+    );
+    const client = createHttpClient({ baseUrl: BASE_URL, fetch: fetchMock });
+
+    await client.request({
+      method: 'PUT',
+      path: '/processes/p-1/draft',
+      body: {},
+      ifMatch: 'r-7',
+    });
+
+    expect(sentRequest(fetchMock.mock.calls[0]).headers['if-match']).toBe(
+      '"r-7"',
+    );
+  });
+
   it('não envia If-Match numa chamada sem revisão', async () => {
     const fetchMock = vi.fn<typeof fetch>(async () =>
       apiResponse({ body: {} }),

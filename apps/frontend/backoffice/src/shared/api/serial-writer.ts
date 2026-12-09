@@ -36,6 +36,12 @@ interface Waiting<T> {
  * Gravação em série: um envio por vez, na ordem, e só o valor mais recente de cada intervalo é enviado. Serve a um
  * documento que muda muitas vezes seguidas e é gravado inteiro, em que enviar cada mudança seria desperdício e dois
  * envios ao mesmo tempo chegariam fora de ordem.
+ *
+ * NOTE: com o temporizador ligado, o valor que espera ainda está dentro do intervalo dele: quem o envia é o disparo do
+ * temporizador, não o laço de envio.
+ *
+ * WHY: o laço começa numa microtarefa para `writing` já estar preenchido quando ele terminar e o zerar; se rodasse
+ * direto, um envio que falha na hora zeraria antes da atribuição.
  */
 export function createSerialWriter<T, R>(
   params: SerialWriterParams<T, R>,
@@ -64,8 +70,6 @@ export function createSerialWriter<T, R>(
 
   const writeWaiting = async (): Promise<void> => {
     try {
-      // NOTE: com o temporizador ligado, o valor que espera ainda está dentro do intervalo dele: quem o envia é o
-      // disparo do temporizador, não este laço.
       while (waiting !== null && timer === null) {
         const { value } = waiting;
         waiting = null;
@@ -80,8 +84,6 @@ export function createSerialWriter<T, R>(
 
   const start = (): Promise<void> => {
     if (writing === null && waiting !== null) {
-      // WHY: o laço começa numa microtarefa para `writing` já estar preenchido quando ele terminar e o zerar; se
-      // rodasse aqui, um envio que falha na hora zeraria antes da atribuição.
       writing = Promise.resolve().then(writeWaiting);
     }
     return writing ?? Promise.resolve();

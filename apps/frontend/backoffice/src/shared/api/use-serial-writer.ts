@@ -30,12 +30,13 @@ export interface SerialWriterAccess<T> {
  * Gravação em série de um documento da tela (`createSerialWriter`), com a pendência como estado. As funções
  * devolvidas são as mesmas a cada renderização. Quando a tela sai, o valor que esperava é enviado na hora, para a
  * última mudança não se perder na troca de rota.
+ *
+ * NOTE: `latest` guarda os parâmetros da renderização mais recente, para um envio atrasado usar as funções atuais.
  */
 export function useSerialWriter<T, R>(
   params: UseSerialWriterParams<T, R>,
 ): SerialWriterAccess<T> {
   const [pending, setPending] = useState(false);
-  /** Os parâmetros da renderização mais recente, para um envio atrasado usar as funções atuais. */
   const latest = useRef(params);
   useEffect(() => {
     latest.current = params;

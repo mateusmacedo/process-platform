@@ -1,13 +1,8 @@
-import { appConfig } from '@/core/config/app-config';
-
 import type { ApiResult } from './api-result';
 import { type BoardApi, createBoardApi } from './board-api';
 import { type CardApi, createCardApi } from './card-api';
 import { createHttpClient, type HttpClient } from './http-client';
-import {
-  createProcessDefinitionsApi,
-  type ProcessDefinitionsApi,
-} from './process-definitions-api';
+import { createProcessApi, type ProcessApi } from './process-api';
 
 /** Tudo o que o painel chama na API dele. */
 export interface PanelApi {
@@ -15,12 +10,11 @@ export interface PanelApi {
   readonly board: BoardApi;
   /** Os cartões no serviço `board`. */
   readonly cards: CardApi;
-  readonly processDefinitions: ProcessDefinitionsApi;
+  /** As definições de processo, o rascunho e as versões no serviço `process`. */
+  readonly processes: ProcessApi;
 }
 
 export interface PanelApiConfig {
-  /** A API está ligada; com `false`, o quadro não abre, e as definições de processo ficam no navegador. */
-  readonly enabled: boolean;
   /** Tempo limite de cada chamada, em milissegundos; sem ele, `PANEL_API_TIMEOUT_MS`. */
   readonly timeoutMs?: number;
   /** O `fetch` a usar no lugar do global. */
@@ -32,10 +26,6 @@ export interface PanelApiConfig {
  * BFF, com o `code`, em vez do próprio tempo esgotado.
  */
 export const PANEL_API_TIMEOUT_MS = 15_000;
-
-/** O que as telas que leem quadros mostram com a API desligada: o quadro só existe no serviço `board`. */
-export const PANEL_API_OFF_MESSAGE =
-  'Os quadros precisam da API do painel, que está desligada neste ambiente.';
 
 /**
  * WHY: o painel alcança a API dele pelo BFF, na própria origem (`/panel-api/*`): o BFF troca o cookie de sessão pelo
@@ -67,23 +57,18 @@ function withSessionExpiry(client: HttpClient): HttpClient {
   };
 }
 
-/** A API do painel pelo BFF; `null` com ela desligada. */
-export function createPanelApi(config: PanelApiConfig): PanelApi | null {
-  const { enabled, timeoutMs = PANEL_API_TIMEOUT_MS, fetch } = config;
-  if (!enabled) {
-    return null;
-  }
+/** A API do painel pelo BFF. */
+export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
+  const { timeoutMs = PANEL_API_TIMEOUT_MS, fetch } = config;
   const client = withSessionExpiry(
     createHttpClient({ baseUrl: PANEL_API_ROUTE, timeoutMs, fetch }),
   );
   return {
     board: createBoardApi(client),
     cards: createCardApi(client),
-    processDefinitions: createProcessDefinitionsApi(client),
+    processes: createProcessApi(client),
   };
 }
 
-/** A API ligada por `NEXT_PUBLIC_PANEL_API`, a mesma para o painel inteiro; `null` com ela desligada. */
-export const CONFIGURED_PANEL_API: PanelApi | null = createPanelApi({
-  enabled: appConfig.panelApiEnabled,
-});
+/** A API do painel, a mesma para o painel inteiro. */
+export const CONFIGURED_PANEL_API: PanelApi = createPanelApi();
