@@ -9,8 +9,8 @@
   "nx": {
     "implicitDependencies": [
       "backoffice",
-      "backoffice-mock",
-      "board"
+      "board",
+      "process"
     ]
   }
 }

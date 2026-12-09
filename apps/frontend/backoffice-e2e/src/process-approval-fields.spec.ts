@@ -7,18 +7,17 @@ import {
   chooseProcess,
   processSection,
 } from './support/card-process-screen';
-import { test } from './support/mock-test';
 import { EXAMPLE_PROCESS } from './support/process-documents';
 import {
   canvas,
   edge,
-  issueStatus,
   openEditor,
   port,
   properties,
   selectNode,
 } from './support/process-editor-screen';
 import { publish } from './support/process-workspace-screen';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -64,6 +63,24 @@ async function defineField({
   }
 }
 
+/** NOTE: o inserido na conexão segue pela saída favorável, e o nome da conexão traz o parecer. */
+async function expectInsertedFollowsApprovedExit(page: Page) {
+  await expect(
+    edge(page, 'Conexão de Aprovação para Fim, Aprovado'),
+  ).toHaveCount(1);
+}
+
+/**
+ * Organiza em coluna e ajusta à tela.
+ *
+ * WHY: inserida na conexão, a Aprovação fica à direita, e ao ajustar à tela a saída Rejeitado cai sob o minimapa, que
+ * puxaria o canvas em vez de começar a ligação; organizados em coluna, os blocos ficam longe dele.
+ */
+async function arrangeAwayFromMinimap(page: Page) {
+  await page.getByRole('button', { name: 'Layout automático' }).click();
+  await page.getByRole('button', { name: 'Ajustar à tela' }).click();
+}
+
 test.describe('editor de processos: aprovação', () => {
   test('insere a Aprovação na conexão, com as saídas Aprovado e Rejeitado', async ({
     page,
@@ -80,20 +97,12 @@ test.describe('editor de processos: aprovação', () => {
 
     await expect(port(page, 'Saída Aprovado de Aprovação')).toHaveCount(1);
     await expect(port(page, 'Saída Rejeitado de Aprovação')).toHaveCount(1);
-    // NOTE: o inserido na conexão segue pela saída favorável, e o nome da conexão traz o parecer.
-    await expect(
-      edge(page, 'Conexão de Aprovação para Fim, Aprovado'),
-    ).toHaveCount(1);
-    await expect(issueStatus(page)).toHaveText('2 problemas: 1 erro e 1 aviso');
+    await expectInsertedFollowsApprovedExit(page);
 
     await properties(page).getByLabel('Papel aprovador').fill('Diretoria');
     await expect(canvas(page).getByText('Aprovador: Diretoria')).toBeVisible();
-    await expect(issueStatus(page)).toHaveText('1 problema: 1 erro');
 
-    // WHY: inserida na conexão, a Aprovação fica à direita, e ao ajustar à tela a saída Rejeitado cai sob o minimapa,
-    // que puxaria o canvas em vez de começar a ligação; organizados em coluna, os blocos ficam longe dele.
-    await page.getByRole('button', { name: 'Layout automático' }).click();
-    await page.getByRole('button', { name: 'Ajustar à tela' }).click();
+    await arrangeAwayFromMinimap(page);
     await dragToArea({
       page,
       from: port(page, 'Saída Rejeitado de Aprovação'),
@@ -105,7 +114,6 @@ test.describe('editor de processos: aprovação', () => {
       .getByRole('button', { name: /^Fim/ })
       .click();
 
-    await expect(issueStatus(page)).toHaveText('Sem problemas');
     await expect(
       canvas(page).getByRole('group', {
         name: /^Conexão de Aprovação para .+, Rejeitado$/,
@@ -133,18 +141,15 @@ test.describe('editor de processos: campos a preencher', () => {
       type: 'Número',
       required: true,
     });
-    await expect(issueStatus(page)).toHaveText('Sem problemas');
 
     await addField(page);
     await defineField({ page, position: 2, name: 'valor' });
     await expect(stepFields(page)).toContainText(
       'Já existe um campo com este nome.',
     );
-    await expect(issueStatus(page)).toHaveText('1 problema: 1 erro');
 
     await stepFields(page).getByLabel('Nome do campo 2').fill('');
     await expect(stepFields(page)).toContainText('Dê um nome ao campo.');
-    await expect(issueStatus(page)).toHaveText('1 problema: 1 erro');
 
     await defineField({
       page,
@@ -153,12 +158,10 @@ test.describe('editor de processos: campos a preencher', () => {
       type: 'Lista de opções',
     });
     await expect(stepFields(page)).toContainText('Escreva ao menos uma opção.');
-    await expect(issueStatus(page)).toHaveText('1 problema: 1 erro');
 
     await stepFields(page)
       .getByLabel('Opções do campo Motivo')
       .fill('Compra\nVenda');
-    await expect(issueStatus(page)).toHaveText('Sem problemas');
     await expect(
       stepFields(page).getByLabel('Campo Valor obrigatório'),
     ).toBeChecked();

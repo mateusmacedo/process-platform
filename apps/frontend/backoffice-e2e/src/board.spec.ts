@@ -8,8 +8,36 @@ import {
   openBoard,
   openCard,
 } from './support/board-screen';
+import type { BoardWorld } from './support/board-service/world';
 import { test } from './support/session-test';
 import { menuLink } from './support/side-menu';
+
+// NOTE: as 3 colunas da base do e2e e a coluna automática dos arquivados.
+const BASE_LANES_WITH_ARCHIVE = 4;
+
+// NOTE: a coluna automática dos arquivados fica sempre por último.
+const LANE_ORDER_AFTER_MOVE = [
+  'A fazer',
+  'Em andamento',
+  'Homologação',
+  'Concluído',
+  'Arquivados',
+];
+
+interface ServerTitles {
+  readonly board: BoardWorld;
+  readonly columnName: string;
+  readonly titles: readonly string[];
+}
+
+// WHY: o painel grava no servidor um instante depois da mudança; recarregar antes disso traria o quadro antigo.
+async function waitForServerTitles({
+  board,
+  columnName,
+  titles,
+}: ServerTitles) {
+  await expect.poll(() => board.cardTitles({ columnName })).toEqual(titles);
+}
 
 test.describe('quadro kanban', () => {
   test('abre pelo menu lateral com título e colunas', async ({ page }) => {
@@ -24,8 +52,9 @@ test.describe('quadro kanban', () => {
     await expect(
       page.getByRole('main').getByText('Beta', { exact: true }),
     ).toBeVisible();
-    // NOTE: as 3 colunas da base do e2e e a coluna automática dos arquivados.
-    await expect(page.getByRole('main').getByRole('region')).toHaveCount(4);
+    await expect(page.getByRole('main').getByRole('region')).toHaveCount(
+      BASE_LANES_WITH_ARCHIVE,
+    );
   });
 
   test('arrasta um card para a coluna vazia', async ({ page }) => {
@@ -80,16 +109,9 @@ test.describe('quadro kanban', () => {
     await handle.click();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Space');
-    // NOTE: a coluna automática dos arquivados fica sempre por último.
     await expect(
       page.getByRole('main').getByRole('heading', { level: 2 }),
-    ).toHaveText([
-      'A fazer',
-      'Em andamento',
-      'Homologação',
-      'Concluído',
-      'Arquivados',
-    ]);
+    ).toHaveText(LANE_ORDER_AFTER_MOVE);
   });
 
   test('abre o card pelo clique, edita o título e define o card pai', async ({
@@ -128,10 +150,11 @@ test.describe('quadro kanban', () => {
       'Item 4',
       'Card gravado',
     ]);
-    // WHY: o painel grava no servidor um instante depois da mudança; recarregar antes disso traria o quadro antigo.
-    await expect
-      .poll(() => board.cardTitles({ columnName: 'Em andamento' }))
-      .toEqual(['Item 4', 'Card gravado']);
+    await waitForServerTitles({
+      board,
+      columnName: 'Em andamento',
+      titles: ['Item 4', 'Card gravado'],
+    });
 
     await page.reload();
 

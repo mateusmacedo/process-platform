@@ -2,12 +2,12 @@ import { expect, type Page } from '@playwright/test';
 
 import { card, closeCard, openBoard } from './support/board-screen';
 import { startProcess } from './support/card-process-screen';
-import { test } from './support/mock-test';
 import {
   EXAMPLE_PROCESS,
   PURCHASE_PROCESS,
-  purchaseDefinition,
+  purchaseProcess,
 } from './support/process-documents';
+import { test } from './support/session-test';
 
 function cardsTable(page: Page) {
   return page.getByRole('table', { name: 'Cards do quadro, um por linha' });
@@ -71,9 +71,9 @@ test.describe('quadro kanban: filtro de hierarquia e lista em árvore', () => {
 test.describe('quadro kanban: visão das etapas pendentes', () => {
   test('lista as etapas, filtra por papel e abre o card da linha pelo teclado', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(purchaseDefinition());
+    processes.seed(purchaseProcess());
     await openBoard(page);
     await startProcess({
       page,

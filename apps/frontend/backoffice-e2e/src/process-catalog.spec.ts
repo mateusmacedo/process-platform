@@ -1,19 +1,14 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MAIN_PROCESS_ID } from './support/definition-documents';
-import type { MockServer } from './support/mock-server';
-import { test } from './support/mock-test';
-import { EXAMPLE_PROCESS } from './support/process-documents';
-import {
-  copyOfInitialDefinition,
-  draftNodeCount,
-} from './support/process-drafts';
+import { EXAMPLE_PROCESS, MAIN_PROCESS_ID } from './support/process-documents';
+import { copyOfInitialProcess, draftNodeCount } from './support/process-drafts';
 import {
   canvas,
   draftStatus,
   nodes,
   openEditor,
 } from './support/process-editor-screen';
+import type { ProcessWorld } from './support/process-service/world';
 import {
   chooseProcessAction,
   dialog,
@@ -21,6 +16,7 @@ import {
   processSelect,
   SAVED_ON_SERVER,
 } from './support/process-workspace-screen';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -29,10 +25,13 @@ const OTHER_PROCESS_ID = 'process-2';
 const OTHER_STEP = 'Registrar chamado';
 const INITIAL_NODES = 3;
 
+/** A recusa `409 name_taken` do serviço, que o diálogo mostra sob o campo do nome. */
+const NAME_TAKEN_REFUSAL = 'Já existe um processo com esse nome neste espaço.';
+
 /** Semeia um segundo processo, para o seletor ter para onde trocar. */
-async function seedOtherProcess(mock: MockServer) {
-  await mock.seedDefinition(
-    copyOfInitialDefinition({
+function seedOtherProcess(processes: ProcessWorld) {
+  processes.seed(
+    copyOfInitialProcess({
       id: OTHER_PROCESS_ID,
       name: OTHER_PROCESS,
       stepTitle: OTHER_STEP,
@@ -49,13 +48,11 @@ function openProcessId(page: Page): string {
   return id;
 }
 
-async function savedDefinition(mock: MockServer, id: string) {
-  const stored = await mock.readDefinition(id);
-  return stored?.definition;
-}
-
 test.describe('editor de processos: catálogo', () => {
-  test('cria um processo novo, renomeia e descreve', async ({ page, mock }) => {
+  test('cria um processo novo, renomeia e descreve', async ({
+    page,
+    processes,
+  }) => {
     await openEditor(page);
 
     await page.getByRole('button', { name: 'Novo processo' }).click();
@@ -75,9 +72,7 @@ test.describe('editor de processos: catálogo', () => {
     await expect(page.getByText('Rascunho', { exact: true })).toBeVisible();
     await expect(page).not.toHaveURL(new RegExp(`processo=${MAIN_PROCESS_ID}`));
     const createdId = openProcessId(page);
-    await expect
-      .poll(async () => (await savedDefinition(mock, createdId))?.name)
-      .toBe('Compras');
+    await expect.poll(() => processes.find(createdId)?.name).toBe('Compras');
 
     await chooseProcessAction(page, 'Renomear processo');
     await fillProcessName({
@@ -103,8 +98,8 @@ test.describe('editor de processos: catálogo', () => {
       page.getByText('Pedidos de material de escritório.'),
     ).toBeVisible();
     await expect
-      .poll(async () => {
-        const saved = await savedDefinition(mock, createdId);
+      .poll(() => {
+        const saved = processes.find(createdId);
         return [saved?.name, saved?.description];
       })
       .toEqual(['Compras do escritório', 'Pedidos de material de escritório.']);
@@ -117,13 +112,11 @@ test.describe('editor de processos: catálogo', () => {
     const window = dialog(page, 'Novo processo');
     const name = window.getByLabel('Nome do processo');
     await name.fill(EXAMPLE_PROCESS.toUpperCase());
+    await window.getByRole('button', { name: 'Criar processo' }).click();
 
-    await expect(name).toHaveAccessibleDescription(
-      'Já existe um processo com este nome.',
-    );
-    await expect(
-      window.getByRole('button', { name: 'Criar processo' }),
-    ).toBeDisabled();
+    await expect(name).toHaveAccessibleDescription(NAME_TAKEN_REFUSAL);
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await expect(window).toBeVisible();
     await name.fill('');
     await expect(name).toHaveAccessibleDescription(
       'Informe o nome do processo.',
@@ -135,9 +128,9 @@ test.describe('editor de processos: catálogo', () => {
 
   test('troca de processo pelo seletor e pede confirmação com alteração não salva', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await seedOtherProcess(mock);
+    seedOtherProcess(processes);
     await openEditor(page);
     await page.getByRole('button', { name: 'Inserir Etapa' }).click();
     await expect(nodes(page)).toHaveCount(INITIAL_NODES + 1);
@@ -159,15 +152,16 @@ test.describe('editor de processos: catálogo', () => {
     await processSelect(page).selectOption({ label: EXAMPLE_PROCESS });
     await expect(canvas(page).getByText('Primeira etapa')).toBeVisible();
     await expect(nodes(page)).toHaveCount(INITIAL_NODES);
-    const saved = await savedDefinition(mock, MAIN_PROCESS_ID);
-    expect(draftNodeCount(saved?.draftText ?? '')).toBe(INITIAL_NODES);
+    expect(draftNodeCount(processes.draftText(MAIN_PROCESS_ID))).toBe(
+      INITIAL_NODES,
+    );
   });
 
   test('salva o rascunho antes de trocar quando a pessoa escolhe "Salvar e trocar"', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await seedOtherProcess(mock);
+    seedOtherProcess(processes);
     await openEditor(page);
     await page.getByRole('button', { name: 'Inserir Etapa' }).click();
 
@@ -177,8 +171,9 @@ test.describe('editor de processos: catálogo', () => {
       .click();
 
     await expect(canvas(page).getByText(OTHER_STEP)).toBeVisible();
-    const saved = await savedDefinition(mock, MAIN_PROCESS_ID);
-    expect(draftNodeCount(saved?.draftText ?? '')).toBe(INITIAL_NODES + 1);
+    expect(draftNodeCount(processes.draftText(MAIN_PROCESS_ID))).toBe(
+      INITIAL_NODES + 1,
+    );
 
     await processSelect(page).selectOption({ label: EXAMPLE_PROCESS });
     await expect(nodes(page)).toHaveCount(INITIAL_NODES + 1);
@@ -187,9 +182,9 @@ test.describe('editor de processos: catálogo', () => {
 
   test('arquiva o processo aberto e o restaura pelos arquivados', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await seedOtherProcess(mock);
+    seedOtherProcess(processes);
     await openEditor(page);
 
     await chooseProcessAction(page, 'Arquivar processo');
@@ -203,9 +198,7 @@ test.describe('editor de processos: catálogo', () => {
       processSelect(page).getByRole('option', { name: EXAMPLE_PROCESS }),
     ).toHaveCount(0);
     await expect
-      .poll(
-        async () => (await savedDefinition(mock, MAIN_PROCESS_ID))?.archived,
-      )
+      .poll(() => processes.find(MAIN_PROCESS_ID)?.archived)
       .toBe(true);
 
     await chooseProcessAction(page, 'Arquivados (1)');
@@ -220,9 +213,7 @@ test.describe('editor de processos: catálogo', () => {
       processSelect(page).getByRole('option', { name: EXAMPLE_PROCESS }),
     ).toHaveCount(1);
     await expect
-      .poll(
-        async () => (await savedDefinition(mock, MAIN_PROCESS_ID))?.archived,
-      )
+      .poll(() => processes.find(MAIN_PROCESS_ID)?.archived)
       .not.toBe(true);
   });
 
@@ -236,8 +227,8 @@ test.describe('editor de processos: catálogo', () => {
     ).toBeDisabled();
   });
 
-  test('abre o processo pedido no endereço', async ({ page, mock }) => {
-    await seedOtherProcess(mock);
+  test('abre o processo pedido no endereço', async ({ page, processes }) => {
+    seedOtherProcess(processes);
 
     await openEditor(page, {
       address: `/processos?processo=${OTHER_PROCESS_ID}`,

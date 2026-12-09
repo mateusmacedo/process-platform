@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { draftStatus } from './process-editor-screen';
 
-/** O texto da situação do rascunho depois de gravado no mock. */
+/** O texto da situação do rascunho depois de gravado no serviço. */
 export const SAVED_ON_SERVER = 'Rascunho salvo no servidor.';
 
 /** O seletor do processo aberto, acima da barra do rascunho. */

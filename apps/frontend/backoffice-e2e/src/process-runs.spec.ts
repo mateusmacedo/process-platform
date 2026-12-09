@@ -2,17 +2,14 @@ import { expect, type Page } from '@playwright/test';
 import { dragToArea } from './flow-drag';
 import { openBoard } from './support/board-screen';
 import { activeStep, startProcess } from './support/card-process-screen';
-import { test } from './support/mock-test';
-import {
-  PURCHASE_PROCESS,
-  purchaseDefinition,
-} from './support/process-documents';
+import { PURCHASE_PROCESS, purchaseProcess } from './support/process-documents';
 import {
   completePurchaseRequest,
   fillPurchaseRequest,
   PURCHASE_REQUEST,
 } from './support/purchase-flow';
 import { expectCurrentStep, runDiagram } from './support/run-diagram-screen';
+import { test } from './support/session-test';
 
 const CARD = 'Item 4';
 
@@ -22,8 +19,8 @@ async function organizeDiagram(page: Page): Promise<void> {
 }
 
 test.describe('processos: diagrama aberto pelo card', () => {
-  test.beforeEach(async ({ mock }) => {
-    await mock.seedDefinition(purchaseDefinition());
+  test.beforeEach(async ({ processes }) => {
+    processes.seed(purchaseProcess());
   });
 
   test('"Ver diagrama" espera a gravação, mostra a etapa atual e volta ao card', async ({
@@ -103,8 +100,8 @@ test.describe('processos: diagrama aberto pelo card', () => {
 });
 
 test.describe('processos: organização do diagrama da execução', () => {
-  test.beforeEach(async ({ mock }) => {
-    await mock.seedDefinition(purchaseDefinition());
+  test.beforeEach(async ({ processes }) => {
+    processes.seed(purchaseProcess());
   });
 
   test('no diagrama, organizar separa os blocos, o selecionado mostra os dados da etapa e arrastar só arruma a tela', async ({

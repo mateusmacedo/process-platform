@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import type { BoardAnswer } from './handler';
-import type { RefusalReason } from './refusal';
+import type { RefusalReason } from './service-refusal';
+import type { ServiceAnswer } from './service-types';
 
 /** O que o fake entrega ao navegador: status, cabeçalhos e corpo. */
 export interface Delivery {
@@ -11,8 +11,9 @@ export interface Delivery {
 }
 
 /** O corpo de erro do contrato (`{"error":{"code","message","requestId"}}`). */
-export function errorBody({ code, message }: RefusalReason): string {
-  return JSON.stringify({ error: { code, message, requestId: randomUUID() } });
+export function errorBody({ code, message, details }: RefusalReason): string {
+  const requestId = randomUUID();
+  return JSON.stringify({ error: { code, message, requestId, ...details } });
 }
 
 export interface Failure {
@@ -30,7 +31,7 @@ export function failure({ status, code }: Failure): Delivery {
 }
 
 /** A resposta do handler como o BFF a repassa: JSON com `ETag` ou o arquivo do anexo. */
-export function deliveryOf(answer: BoardAnswer): Delivery {
+export function deliveryOf(answer: ServiceAnswer): Delivery {
   if (answer.binary !== undefined) {
     const name = encodeURIComponent(answer.binary.name);
     return {
@@ -44,7 +45,9 @@ export function deliveryOf(answer: BoardAnswer): Delivery {
     };
   }
   const headers: Record<string, string> = {};
-  if (answer.revision !== undefined) {
+  if (answer.etag !== undefined) {
+    headers.etag = `"${answer.etag}"`;
+  } else if (answer.revision !== undefined) {
     headers.etag = `"${answer.revision}"`;
   }
   if (answer.body === undefined) {

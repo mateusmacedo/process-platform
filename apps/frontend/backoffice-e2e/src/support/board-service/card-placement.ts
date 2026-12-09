@@ -1,6 +1,6 @@
+import type { RefusalReason } from '../service-refusal';
 import { newId, refuseConflict } from './handler';
 import type { BoardRecord, CardRecord, ColumnRecord } from './records';
-import type { RefusalReason } from './refusal';
 import type { BoardWorld } from './world';
 
 const POSITION_GAP = 1;

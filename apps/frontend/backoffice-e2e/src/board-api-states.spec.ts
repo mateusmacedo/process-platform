@@ -8,7 +8,7 @@ import {
   openCard,
 } from './support/board-screen';
 import type { BoardWorld } from './support/board-service/world';
-import { test } from './support/mock-test';
+import { test } from './support/session-test';
 
 const INITIAL_TODO = ['Item 1', 'Item 2', 'Item 3'];
 

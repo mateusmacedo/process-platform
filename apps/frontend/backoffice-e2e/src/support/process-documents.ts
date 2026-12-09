@@ -1,27 +1,73 @@
-import type { ProcessDefinitionSeed } from './mock-documents';
-import { initialDefinition, sampleDefinition } from './mock-samples';
+import { readJsonFile } from './process-service/files';
+import type { JsonObject } from './process-service/records';
+import type { ProcessSeed } from './process-service/world';
 
+/** O processo que o editor abre quando o endereço não pede outro. */
+export const MAIN_PROCESS_ID = 'process-1';
 /** O processo da base do e2e: Início, "Primeira etapa" (tarefa sem campo e sem papel) e Fim. */
 export const EXAMPLE_PROCESS = 'Processo de exemplo';
-/** O processo rico da amostra do contrato, semeado por `purchaseDefinition`. */
+/** O processo rico da amostra, semeado por `purchaseProcess`. */
 export const PURCHASE_PROCESS = 'Pedido de compra';
 const PURCHASE_PROCESS_ID = 'process-purchase';
+const INITIAL_SAMPLE = 'samples/initial-process.json';
+const PURCHASE_SAMPLE = 'samples/purchase-process.json';
+
+interface SampleFile {
+  readonly name: string;
+  readonly description?: string;
+  readonly draft: JsonObject;
+  readonly versions: readonly { readonly document: JsonObject }[];
+}
+
+function sampleOf(path: string): SampleFile {
+  return readJsonFile(path) as SampleFile;
+}
+
+function seedOf({
+  id,
+  sample,
+}: {
+  readonly id: string;
+  readonly sample: SampleFile;
+}): ProcessSeed {
+  return { id, ...sample };
+}
+
+/** O processo `process-1` da base do e2e, publicado na versão 1 e sem alteração por publicar. */
+export function initialProcess(): ProcessSeed {
+  return seedOf({ id: MAIN_PROCESS_ID, sample: sampleOf(INITIAL_SAMPLE) });
+}
 
 /**
- * O "Pedido de compra" da amostra do contrato, com id próprio para conviver com o processo da base do e2e: tarefa
- * humana com campos, aprovação, decisão, caminhos em paralelo, subprocesso e dois fins, publicado na versão 1.
+ * O "Pedido de compra", com id próprio para conviver com o processo da base do e2e: tarefa humana com campos,
+ * aprovação, decisão, caminhos em paralelo, subprocesso e dois fins, publicado na versão 1.
  */
-export function purchaseDefinition(): ProcessDefinitionSeed {
-  const sample = sampleDefinition();
-  return {
-    ...sample,
-    id: PURCHASE_PROCESS_ID,
-    definition: { ...sample.definition, id: PURCHASE_PROCESS_ID },
-  };
+export function purchaseProcess(): ProcessSeed {
+  return seedOf({ id: PURCHASE_PROCESS_ID, sample: sampleOf(PURCHASE_SAMPLE) });
 }
 
 /** O processo da base do e2e sem nenhuma versão publicada: com ele no lugar, o catálogo não tem o que iniciar. */
-export function unpublishedInitialDefinition(): ProcessDefinitionSeed {
-  const initial = initialDefinition();
-  return { ...initial, definition: { ...initial.definition, versions: [] } };
+export function unpublishedInitialProcess(): ProcessSeed {
+  return { ...initialProcess(), versions: [] };
+}
+
+export interface WithRenamedBlockParams {
+  readonly seed: ProcessSeed;
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * O mesmo processo com um bloco do rascunho renomeado: é a mudança que "outra pessoa" grava num teste de conflito.
+ */
+export function withRenamedBlock({
+  seed,
+  from,
+  to,
+}: WithRenamedBlockParams): ProcessSeed {
+  const text = JSON.stringify(seed.draft).replaceAll(
+    JSON.stringify(from),
+    JSON.stringify(to),
+  );
+  return { ...seed, draft: JSON.parse(text) as JsonObject };
 }

@@ -1,7 +1,17 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { test } from './support/session-test';
 import { openThemeMenu } from './theme-menu';
+
+/**
+ * Espera a hidratação do painel abrindo o menu de tema.
+ *
+ * WHY: o menu só abre depois da hidratação; se o cabeçalho tivesse caído por causa do armazenamento, o HTML do servidor
+ * ainda mostraria tudo até aqui e só este passo falharia.
+ */
+async function waitForHydration(page: Page) {
+  await openThemeMenu(page);
+}
 
 test.describe('shell do painel', () => {
   test('mostra menu lateral, cabeçalho com breadcrumb, conteúdo e rodapé', async ({
@@ -65,9 +75,7 @@ test.describe('com o armazenamento do navegador bloqueado', () => {
   test('o painel abre e o tema segue o sistema', async ({ page }) => {
     await page.goto('/');
 
-    // WHY: o menu só abre depois da hidratação; se o cabeçalho tivesse caído por causa do armazenamento, o HTML do
-    // servidor ainda mostraria tudo até aqui e só este passo falharia.
-    await openThemeMenu(page);
+    await waitForHydration(page);
 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Início' }),

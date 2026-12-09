@@ -13,14 +13,17 @@ export function menuLink(page: Page, name: string): Locator {
   return sideMenu(page).getByRole('link', { name });
 }
 
-/** Abre o grupo do menu pelo clique e devolve o botão dele. */
+/**
+ * Abre o grupo do menu pelo clique e devolve o botão dele.
+ *
+ * WHY: o HTML chega antes da hidratação e um clique nesse intervalo se perde, então repete até abrir; a checagem do
+ * `aria-expanded` impede que uma repetição feche o grupo que o clique anterior já abriu.
+ */
 export async function openMenuGroup(
   page: Page,
   name: string,
 ): Promise<Locator> {
   const group = menuLink(page, name);
-  // WHY: o HTML chega antes da hidratação e um clique nesse intervalo se perde, então repete até abrir; a checagem do
-  // `aria-expanded` impede que uma repetição feche o grupo que o clique anterior já abriu.
   await expect(async () => {
     if ((await group.getAttribute('aria-expanded')) !== 'true') {
       await group.click();

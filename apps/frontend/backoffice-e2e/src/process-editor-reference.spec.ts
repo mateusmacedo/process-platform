@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
 import { dragBetween, dragToArea } from './flow-drag';
-import { test } from './support/mock-test';
 import {
   canvas,
   issueStatus,
@@ -10,6 +9,7 @@ import {
   port,
   properties,
 } from './support/process-editor-screen';
+import { test } from './support/session-test';
 
 // WHY: com dezesseis blocos, uma janela baixa leva o enquadramento ao zoom mínimo, e o minimapa cobre as saídas de baixo.
 test.use({ viewport: { width: 1600, height: 1400 } });
@@ -22,12 +22,15 @@ async function openEmptyCanvas(page: Page) {
   await expect(nodes(page)).toHaveCount(0);
 }
 
-/** Organiza e afasta a vista, deixando o canto superior esquerdo do canvas livre para soltar uma ligação. */
+/**
+ * Organiza e afasta a vista, deixando o canto superior esquerdo do canvas livre para soltar uma ligação.
+ *
+ * NOTE: com o processo grande o enquadramento já chega perto do zoom mínimo, e o botão desabilita.
+ */
 async function makeRoom(page: Page) {
   await page.getByRole('button', { name: 'Layout automático' }).click();
   await page.getByRole('button', { name: 'Ajustar à tela' }).click();
   const zoomOut = page.getByRole('button', { name: 'Diminuir o zoom' });
-  // NOTE: com o processo grande o enquadramento já chega perto do zoom mínimo, e o botão desabilita.
   for (let step = 0; step < 2; step += 1) {
     if (await zoomOut.isEnabled()) {
       await zoomOut.click();
@@ -95,12 +98,16 @@ async function connect(page: Page, from: string, to: string) {
   await dragBetween({ page, from: port(page, from), to: port(page, to) });
 }
 
+/** WHY: são dezesseis blocos montados só pela tela, cada um com organizar, enquadrar e soltar a ligação. */
+function allowLongAssembly() {
+  test.slow();
+}
+
 test.describe('editor de processos: fluxo de referência', () => {
   test('monta do canvas vazio o processo com retorno, expiração, paralelismo e exceção', async ({
     page,
   }) => {
-    // WHY: são dezesseis blocos montados só pela tela, cada um com organizar, enquadrar e soltar a ligação.
-    test.slow();
+    allowLongAssembly();
     await openEmptyCanvas(page);
     await page.getByRole('button', { name: 'Inserir Início' }).click();
 

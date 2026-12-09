@@ -14,7 +14,19 @@ const webServerAddress = getReadyUrl(
 
 // For CI, you may want to set BASE_URL to the deployed application.
 const baseURL = process.env.BASE_URL || webServerAddress;
+// WHY: no CI o `backoffice:start` constrói o painel antes de subir, e o padrão de
+// 60 s do Playwright não cobre o build.
 const WEB_SERVER_TIMEOUT_MS = 5 * 60 * 1000;
+// WHY: um worker por vez, para o e2e não disputar CPU e memória com o resto do
+// trabalho na mesma máquina e dar tempos comparáveis entre rodadas; aumente só
+// depois de medir.
+const WORKERS = 1;
+// WHY: localmente o `next dev` sobe direto, sem o Nx no meio. O `nx run` abre o
+// `next dev` num grupo de processos próprio, e o Playwright, que encerra só o
+// grupo que ele criou, deixava o painel ocupando a porta 3000 depois da rodada.
+const WEB_SERVER_COMMAND = isCI
+  ? 'pnpm exec nx run backoffice:start'
+  : 'node_modules/.bin/next dev';
 
 /**
  * Read environment variables from file.
@@ -34,35 +46,16 @@ const WEB_SERVER_TIMEOUT_MS = 5 * 60 * 1000;
  */
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
-  // WHY: o mock da API guarda um estado só, e cada teste o devolve aos dados
-  // iniciais; com dois testes ao mesmo tempo, um apagaria os dados do outro.
-  workers: 1,
-  // WHY: falha uma vez, antes do primeiro teste, quando o mock não está no ar.
-  globalSetup: './src/support/global-setup.ts',
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+  workers: WORKERS,
   use: {
     baseURL,
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
   webServer: {
-    // WHY: localmente o `next dev` sobe direto, sem o Nx no meio. O `nx run`
-    // abre o `next dev` num grupo de processos próprio, e o Playwright, que
-    // encerra só o grupo que ele criou, deixava o painel ocupando a porta 3000
-    // depois da rodada.
-    command: isCI
-      ? 'pnpm exec nx run backoffice:start'
-      : 'node_modules/.bin/next dev',
+    command: WEB_SERVER_COMMAND,
     url: webServerAddress,
     reuseExistingServer: true,
     cwd: isCI ? workspaceRoot : join(workspaceRoot, 'apps/frontend/backoffice'),
-    // WHY: o painel do e2e fala com a API pelo BFF, simulado no navegador e
-    // servido pelo mock. A variável entra no bundle no build, então quem sobe o
-    // servidor é o próprio Playwright: com `env` aqui, o Nx não infere o
-    // `backoffice:dev` como dependência do `e2e`, que subiria o painel sem ela.
-    env: { NEXT_PUBLIC_PANEL_API: 'on' },
-    // WHY: no CI o `backoffice:start` constrói o painel antes de subir, e o
-    // padrão de 60 s do Playwright não cobre o build.
     timeout: WEB_SERVER_TIMEOUT_MS,
   },
   projects: [

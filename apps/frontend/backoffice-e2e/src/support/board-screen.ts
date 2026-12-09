@@ -22,18 +22,22 @@ export function card(page: Page, title: string): Locator {
 /**
  * Abre o quadro e espera as colunas, que só aparecem depois de a lista de quadros e o quadro chegarem da API. Passe o
  * endereço para abrir outro quadro (`/quadro?quadro=board-2`).
+ *
+ * NOTE: a coluna automática dos arquivados existe em todo quadro, até no que não tem coluna, e é a que se espera.
  */
 export async function openBoard(page: Page, address: string = BOARD_ADDRESS) {
   await page.goto(address);
-  // NOTE: a coluna automática dos arquivados existe em todo quadro, até no que não tem coluna.
   await expect(lane(page, 'Arquivados')).toBeVisible();
 }
 
-/** Abre o painel do card pelo clique no título e devolve o painel. */
+/**
+ * Abre o painel do card pelo clique no título e devolve o painel.
+ *
+ * WHY: o clique que chega antes de o quadro terminar de montar se perde; repete até o painel abrir, sem clicar de novo
+ * com ele aberto.
+ */
 export async function openCard(page: Page, title: string): Promise<Locator> {
   const details = page.getByRole('dialog', { name: 'Detalhes do card' });
-  // WHY: o clique que chega antes de o quadro terminar de montar se perde; repete até o painel abrir, sem clicar de
-  // novo com ele aberto.
   await expect(async () => {
     if (!(await details.isVisible())) {
       await page.getByRole('button', { name: title, exact: true }).click();
@@ -66,14 +70,17 @@ export interface AddCardParams {
   readonly title: string;
 }
 
-/** Cria um card no fim da coluna, pelo formulário dela. */
+/**
+ * Cria um card no fim da coluna, pelo formulário dela.
+ *
+ * WHY: mesmo motivo do `openCard`; o botão some quando o campo abre, então a repetição não o fecha.
+ */
 export async function addCard({ page, laneName, title }: AddCardParams) {
   const target = lane(page, laneName);
   const open = target.getByRole('button', { name: 'Adicionar card' });
   const field = target.getByRole('textbox', {
     name: `Título do novo card em ${laneName}`,
   });
-  // WHY: mesmo motivo do `openCard`; o botão some quando o campo abre, então a repetição não o fecha.
   await expect(async () => {
     if (await open.isVisible()) {
       await open.click();

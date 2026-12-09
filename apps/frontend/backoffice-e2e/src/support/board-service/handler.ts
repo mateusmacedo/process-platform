@@ -1,5 +1,11 @@
+import { type RefusalReason, ServiceRefusal } from '../service-refusal';
+import type {
+  ServiceAnswer,
+  ServiceHandler,
+  ServiceHandlers,
+  ServiceRequest,
+} from '../service-types';
 import type { BoardRecord, CardRecord, JsonObject } from './records';
-import { BoardRefusal, type RefusalReason } from './refusal';
 import type { BoardWorld } from './world';
 
 const PRECONDITION_FAILED = 412;
@@ -7,34 +13,14 @@ const BAD_REQUEST = 400;
 const CONFLICT = 409;
 
 /** O pedido ao `board` já casado com o contrato, como cada handler do fake o recebe. */
-export interface BoardRequest {
-  readonly world: BoardWorld;
-  readonly params: Readonly<Record<string, string>>;
-  readonly query: URLSearchParams;
-  /** O corpo JSON lido, ou `undefined` sem corpo. */
-  readonly body: unknown;
-  /** A revisão de `If-Match`, ou `null` sem o cabeçalho. */
-  readonly ifMatch: number | null;
-}
+export type BoardRequest = ServiceRequest<BoardWorld>;
 
-export interface BinaryAnswer {
-  readonly content: Buffer;
-  readonly mediaType: string;
-  readonly name: string;
-}
+export type BoardAnswer = ServiceAnswer;
 
-/** A resposta do handler: status, corpo JSON e, nas escritas, a revisão nova que vai no `ETag`. */
-export interface BoardAnswer {
-  readonly status: number;
-  readonly body?: unknown;
-  readonly revision?: number;
-  readonly binary?: BinaryAnswer;
-}
+export type BoardHandler = ServiceHandler<BoardWorld>;
 
-export type BoardHandler = (request: BoardRequest) => BoardAnswer;
-
-/** Os handlers pelo método e pelo caminho do contrato depois de `/v1/workspaces/{workspaceId}`. */
-export type HandlerTable = Readonly<Record<string, BoardHandler>>;
+/** Os handlers do `board` pelo método e pelo caminho do contrato depois de `/v1/workspaces/{workspaceId}`. */
+export type HandlerTable = ServiceHandlers<BoardWorld>;
 
 export interface RevisionCheck {
   readonly request: BoardRequest;
@@ -45,7 +31,7 @@ export interface RevisionCheck {
 /** Recusa a edição que leva uma revisão diferente da que o recurso tem agora, como o `board` faz. */
 export function expectRevision({ request, current }: RevisionCheck): void {
   if (request.ifMatch !== null && request.ifMatch !== current) {
-    throw new BoardRefusal({
+    throw new ServiceRefusal({
       status: PRECONDITION_FAILED,
       code: 'precondition_failed',
       message: 'O recurso mudou desde a leitura.',
@@ -54,7 +40,7 @@ export function expectRevision({ request, current }: RevisionCheck): void {
 }
 
 export function refuseInput(message: string): never {
-  throw new BoardRefusal({
+  throw new ServiceRefusal({
     status: BAD_REQUEST,
     code: 'invalid_input',
     message,
@@ -63,7 +49,7 @@ export function refuseInput(message: string): never {
 
 /** Recusa com `409`, como o `board` faz quando o estado não deixa o comando passar. */
 export function refuseConflict({ code, message }: RefusalReason): never {
-  throw new BoardRefusal({ status: CONFLICT, code, message });
+  throw new ServiceRefusal({ status: CONFLICT, code, message });
 }
 
 /** O corpo JSON do pedido, com a leitura dos campos que o `board` recusa quando faltam. */

@@ -4,8 +4,8 @@ import { cardTitles, openBoard, openCard } from './support/board-screen';
 import { baselineBoard } from './support/board-service/baseline';
 import { withCardFields, withDoneLane } from './support/board-setup';
 import { startProcess } from './support/card-process-screen';
-import { test } from './support/mock-test';
 import { EXAMPLE_PROCESS } from './support/process-documents';
+import { test } from './support/session-test';
 
 const RULES = [
   'Card pai espera os filhos',
