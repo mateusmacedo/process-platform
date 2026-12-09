@@ -25,7 +25,6 @@ export default [
       '**/*.cjs',
       '**/*.mjs',
     ],
-    // NOTE: o parser do typescript-eslint é o que lê TS/TSX e JS moderno.
     languageOptions: { parser: tseslint.parser },
     rules: {
       '@nx/enforce-module-boundaries': [
