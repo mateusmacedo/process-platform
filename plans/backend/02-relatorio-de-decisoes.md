@@ -1904,3 +1904,12 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Por quê**: resposta do mantenedor à pergunta de 09/12/2026; o push tem confirmação própria, depois dos commits.
 - **Fonte**: pergunta e resposta na sessão de 09/12/2026.
 - **Registro**: no momento da decisão, antes do primeiro commit.
+
+### Fechamento (09/12/2026): push da branch e revisão de idiomas antes do PR
+
+- **Opções do push**: 1) `git push -u origin feat/GH-5-process-modeling`, com o hook `pre-push` (lint, typecheck e test dos projetos afetados) dentro do `heavy-run` e da trava de validação. 2) deixar os commits só locais.
+- **Opções da revisão de idiomas**: 1) pular: os documentos passaram pelo Biome e as mensagens pelo commitlint. 2) executar os revisores de português e de inglês nas linhas adicionadas, com as correções aprovadas num commit novo.
+- **Escolhida**: push 1 e revisão de idiomas 1 (pular), **decididas pelo mantenedor** (as duas foram apresentadas como recomendadas na pergunta).
+- **Por quê**: respostas do mantenedor às perguntas de 09/12/2026.
+- **Fonte**: perguntas e respostas na sessão de 09/12/2026, depois dos 27 commits.
+- **Registro**: no momento da decisão, antes do push.
