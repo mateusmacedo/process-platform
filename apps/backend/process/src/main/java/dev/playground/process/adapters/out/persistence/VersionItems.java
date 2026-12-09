@@ -23,6 +23,10 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 final class VersionItems {
 
   static final String STATE = "state";
+  private static final String NUMBER = "number";
+  private static final String SOURCE_REVISION_ID = "sourceRevisionId";
+  private static final String AUTHOR = "author";
+  private static final String PUBLISHED_AT = "publishedAt";
 
   private VersionItems() {
   }
@@ -32,13 +36,13 @@ final class VersionItems {
     Map<String, AttributeValue> item = new HashMap<>(ProcessTable.keyOf(
         ProcessTable.partition(workspace, id),
         ProcessTable.version(version.number())));
-    item.put("number", Attributes.number(version.number()));
+    item.put(NUMBER, Attributes.number(version.number()));
     item.put("hash", Attributes.text(version.hash().value()));
-    item.put("sourceRevisionId", Attributes.text(source.value()));
+    item.put(SOURCE_REVISION_ID, Attributes.text(source.value()));
     item.put("sourceRevisionNumber",
         Attributes.number(version.sourceRevision()));
-    item.put("author", Attributes.text(version.author().value()));
-    item.put("publishedAt", Attributes.instant(version.publishedAt()));
+    item.put(AUTHOR, Attributes.text(version.author().value()));
+    item.put(PUBLISHED_AT, Attributes.instant(version.publishedAt()));
     item.put(STATE, Attributes.text(version.state().value()));
     return item;
   }
@@ -47,29 +51,29 @@ final class VersionItems {
       ProcessId id, DraftRevisionId source, int number) {
     Map<String, AttributeValue> item = new HashMap<>(ProcessTable.keyOf(
         ProcessTable.partition(workspace, id), ProcessTable.published(source)));
-    item.put("number", Attributes.number(number));
+    item.put(NUMBER, Attributes.number(number));
     return item;
   }
 
   static VersionSummary summary(Map<String, AttributeValue> item) {
-    return new VersionSummary((int) Attributes.number(item, "number"),
+    return new VersionSummary((int) Attributes.number(item, NUMBER),
         new GraphHash(Attributes.text(item, "hash")),
-        new DraftRevisionId(Attributes.text(item, "sourceRevisionId")),
-        new PersonId(Attributes.text(item, "author")),
-        Attributes.instant(item, "publishedAt"), stateOf(item));
+        new DraftRevisionId(Attributes.text(item, SOURCE_REVISION_ID)),
+        new PersonId(Attributes.text(item, AUTHOR)),
+        Attributes.instant(item, PUBLISHED_AT), stateOf(item));
   }
 
   static ProcessVersion version(Map<String, AttributeValue> item,
       Graph graph) {
-    return new ProcessVersion((int) Attributes.number(item, "number"), graph,
+    return new ProcessVersion((int) Attributes.number(item, NUMBER), graph,
         new GraphHash(Attributes.text(item, "hash")),
         Attributes.number(item, "sourceRevisionNumber"),
-        new PersonId(Attributes.text(item, "author")),
-        Attributes.instant(item, "publishedAt"), stateOf(item));
+        new PersonId(Attributes.text(item, AUTHOR)),
+        Attributes.instant(item, PUBLISHED_AT), stateOf(item));
   }
 
   static DraftRevisionId source(Map<String, AttributeValue> item) {
-    return new DraftRevisionId(Attributes.text(item, "sourceRevisionId"));
+    return new DraftRevisionId(Attributes.text(item, SOURCE_REVISION_ID));
   }
 
   private static VersionState stateOf(Map<String, AttributeValue> item) {

@@ -28,6 +28,7 @@ import java.util.Optional;
 final class DocumentReader {
 
   static final int VERSION = 2;
+  private static final String LABEL = "label";
 
   private DocumentReader() {
   }
@@ -79,7 +80,7 @@ final class DocumentReader {
     String id = path.member("id").text(node.get("id"));
     DocumentPath dataPath = path.member("data");
     JsonNode data = dataPath.object(node.get("data"));
-    String label = dataPath.member("label").text(data.get("label"));
+    String label = dataPath.member(LABEL).text(data.get(LABEL));
     String laneId = dataPath.member("laneId").optionalText(data.get("laneId"));
     return new Node(id, NodeKind.of(textOrNull(node.get("type"))), label,
         laneId, textOrNull(node.get("parentId")), nodeData(data, dataPath));
@@ -106,7 +107,7 @@ final class DocumentReader {
     String target = path.member("target").text(edge.get("target"));
     JsonNode data = edge.get("data");
     String label = data != null && data.isObject()
-        ? textOrNull(data.get("label"))
+        ? textOrNull(data.get(LABEL))
         : null;
     return new Edge(id, source, textOrNull(edge.get("sourceHandle")), target,
         textOrNull(edge.get("targetHandle")), label);

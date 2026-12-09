@@ -34,6 +34,10 @@ final class DataReferences {
     return List.copyOf(found);
   }
 
+  /**
+   * NOTE: a constante e a expressão vazia ({@code CONSTANT} e
+   * {@code NOT_SET}) não leem dado nenhum e por isso não têm caso.
+   */
   private static void collect(CelExpr expression, Set<String> locals,
       Set<List<String>> found) {
     switch (expression.getKind()) {
@@ -44,8 +48,6 @@ final class DataReferences {
       case STRUCT -> collectStruct(expression.struct(), locals, found);
       case COMPREHENSION -> collectLoop(expression.comprehension(), locals,
           found);
-      default -> {
-      }
     }
   }
 

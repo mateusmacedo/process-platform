@@ -129,6 +129,6 @@ public class DraftResource {
 
   private static RestResponse<DraftResponse> reply(StoredDraft draft) {
     return ResponseBuilder.ok(DraftResponse.of(draft))
-        .header(IfMatch.ETAG, IfMatch.etag(draft.revision().id())).build();
+        .header(IfMatch.ETAG, IfMatch.toEtag(draft.revision().id())).build();
   }
 }

@@ -14,6 +14,7 @@ import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.Graph;
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
+import io.smallrye.mutiny.Uni;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,9 +77,9 @@ class S3DraftDocumentsTest {
   @Test
   void failsOnAStoredObjectThatIsNotJson() {
     answersWith("não é json");
+    Uni<ProcessDocument> reading = drafts.find(WS, ID, REVISION);
 
-    assertThrows(IllegalStateException.class,
-        () -> await(drafts.find(WS, ID, REVISION)));
+    assertThrows(IllegalStateException.class, () -> await(reading));
   }
 
   @SuppressWarnings("unchecked")

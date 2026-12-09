@@ -28,6 +28,7 @@ final class DocumentWriter {
 
   static final JsonNodeFactory JSON = JsonNodeFactory.instance;
   private static final int LANE_WIDTH = 256;
+  private static final String LABEL = "label";
 
   private DocumentWriter() {
   }
@@ -108,7 +109,7 @@ final class DocumentWriter {
     writeType(written, node.kind());
     putOrRemove(written, "parentId", node.parentId());
     ObjectNode data = copyOf(written.get("data"));
-    data.put("label", node.label());
+    data.put(LABEL, node.label());
     putOrRemove(data, "laneId", node.laneId());
     for (NodeField field : NodeField.values()) {
       Object value = node.data().get(field);
@@ -150,12 +151,12 @@ final class DocumentWriter {
     JsonNode current = written.get("data");
     if (label != null) {
       ObjectNode data = copyOf(current);
-      data.put("label", label);
+      data.put(LABEL, label);
       written.set("data", data);
       return;
     }
     if (current instanceof ObjectNode data) {
-      data.remove("label");
+      data.remove(LABEL);
       if (data.isEmpty()) {
         written.remove("data");
       }

@@ -2,7 +2,9 @@ package dev.playground.process.adapters.in.rest;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import dev.playground.process.core.domain.model.NodeKind;
 import dev.playground.process.core.domain.model.RunEffect;
+import dev.playground.process.core.domain.model.RunStep;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
@@ -23,11 +25,11 @@ import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
  * pelo {@code @JsonTypeInfo}, e o SmallRye OpenAPI não lê o
  * {@code @JsonSubTypes}. Por isso o contrato o declara à parte, com o
  * {@code @Schema} da interface (o {@code oneOf}) e o de cada variante (o
- * {@code type} fixo), todos com os nomes de {@link Types}. Variante nova entra
- * no {@code @JsonSubTypes} e no {@code oneOf}. O contrato não declara o
- * {@code discriminator}: o validador do e2e (Ajv, modo estrito) recusa a
- * palavra, e o {@code type} fixo de cada variante já basta para o {@code oneOf}
- * escolher uma só.
+ * {@code type} fixo), todos com os nomes de {@link SimulationEffectTypes}.
+ * Variante nova entra no {@code @JsonSubTypes} e no {@code oneOf}. O contrato
+ * não declara o {@code discriminator}: o validador do e2e (Ajv, modo estrito)
+ * recusa a palavra, e o {@code type} fixo de cada variante já basta para o
+ * {@code oneOf} escolher uma só.
  */
 @Schema(oneOf = {
     SimulationEffectResponse.ProcessStarted.class,
@@ -45,60 +47,41 @@ import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
-        name = SimulationEffectResponse.Types.PROCESS_STARTED),
+        name = SimulationEffectTypes.PROCESS_STARTED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.StepOpened.class,
-        name = SimulationEffectResponse.Types.STEP_OPENED),
+        name = SimulationEffectTypes.STEP_OPENED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.StepResolved.class,
-        name = SimulationEffectResponse.Types.STEP_RESOLVED),
+        name = SimulationEffectTypes.STEP_RESOLVED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.DecisionTaken.class,
-        name = SimulationEffectResponse.Types.DECISION_TAKEN),
+        name = SimulationEffectTypes.DECISION_TAKEN),
     @JsonSubTypes.Type(
         value = SimulationEffectResponse.DecisionLeftToPerson.class,
-        name = SimulationEffectResponse.Types.DECISION_LEFT_TO_PERSON),
+        name = SimulationEffectTypes.DECISION_LEFT_TO_PERSON),
     @JsonSubTypes.Type(value = SimulationEffectResponse.ExceptionRaised.class,
-        name = SimulationEffectResponse.Types.EXCEPTION_RAISED),
+        name = SimulationEffectTypes.EXCEPTION_RAISED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.SubprocessEntered.class,
-        name = SimulationEffectResponse.Types.SUBPROCESS_ENTERED),
+        name = SimulationEffectTypes.SUBPROCESS_ENTERED),
     @JsonSubTypes.Type(
         value = SimulationEffectResponse.SubprocessFinished.class,
-        name = SimulationEffectResponse.Types.SUBPROCESS_FINISHED),
+        name = SimulationEffectTypes.SUBPROCESS_FINISHED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.MilestoneReached.class,
-        name = SimulationEffectResponse.Types.MILESTONE_REACHED),
+        name = SimulationEffectTypes.MILESTONE_REACHED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.PathEnded.class,
-        name = SimulationEffectResponse.Types.PATH_ENDED),
+        name = SimulationEffectTypes.PATH_ENDED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessFinished.class,
-        name = SimulationEffectResponse.Types.PROCESS_FINISHED),
+        name = SimulationEffectTypes.PROCESS_FINISHED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.NodeProblem.class,
-        name = SimulationEffectResponse.Types.NODE_PROBLEM)})
+        name = SimulationEffectTypes.NODE_PROBLEM)})
 public sealed interface SimulationEffectResponse {
-  /** Os valores do {@code type} de cada variante, no JSON e no contrato. */
-  final class Types {
-    static final String PROCESS_STARTED = "process-started";
-    static final String STEP_OPENED = "step-opened";
-    static final String STEP_RESOLVED = "step-resolved";
-    static final String DECISION_TAKEN = "decision-taken";
-    static final String DECISION_LEFT_TO_PERSON = "decision-left-to-person";
-    static final String EXCEPTION_RAISED = "exception-raised";
-    static final String SUBPROCESS_ENTERED = "subprocess-entered";
-    static final String SUBPROCESS_FINISHED = "subprocess-finished";
-    static final String MILESTONE_REACHED = "milestone-reached";
-    static final String PATH_ENDED = "path-ended";
-    static final String PROCESS_FINISHED = "process-finished";
-    static final String NODE_PROBLEM = "node-problem";
-
-    private Types() {
-    }
-  }
-
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.PROCESS_STARTED))
+          constValue = SimulationEffectTypes.PROCESS_STARTED))
   record ProcessStarted() implements SimulationEffectResponse {
   }
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.STEP_OPENED))
+          constValue = SimulationEffectTypes.STEP_OPENED))
   record StepOpened(String step, String token, String kind, String name,
       @Schema(nullable = true) String waiting)
       implements
@@ -107,7 +90,7 @@ public sealed interface SimulationEffectResponse {
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.STEP_RESOLVED))
+          constValue = SimulationEffectTypes.STEP_RESOLVED))
   record StepResolved(String step, String name, String by,
       List<ExitTaken> exits, List<Entry> entries,
       @Schema(nullable = true) String note)
@@ -117,14 +100,14 @@ public sealed interface SimulationEffectResponse {
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.DECISION_TAKEN))
+          constValue = SimulationEffectTypes.DECISION_TAKEN))
   record DecisionTaken(String step, String name, List<ExitTaken> exits,
       boolean byDefault) implements SimulationEffectResponse {
   }
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.DECISION_LEFT_TO_PERSON))
+          constValue = SimulationEffectTypes.DECISION_LEFT_TO_PERSON))
   record DecisionLeftToPerson(String step, String name, String reason)
       implements
         SimulationEffectResponse {
@@ -132,7 +115,7 @@ public sealed interface SimulationEffectResponse {
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.EXCEPTION_RAISED))
+          constValue = SimulationEffectTypes.EXCEPTION_RAISED))
   record ExceptionRaised(String step, String name, String exception,
       String exceptionName, boolean interrupting,
       @Schema(nullable = true) String note)
@@ -142,21 +125,21 @@ public sealed interface SimulationEffectResponse {
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.SUBPROCESS_ENTERED))
+          constValue = SimulationEffectTypes.SUBPROCESS_ENTERED))
   record SubprocessEntered(String step, String name,
       Map<String, Object> inputs) implements SimulationEffectResponse {
   }
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.SUBPROCESS_FINISHED))
+          constValue = SimulationEffectTypes.SUBPROCESS_FINISHED))
   record SubprocessFinished(String step, String name,
       Map<String, Object> outputs) implements SimulationEffectResponse {
   }
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.MILESTONE_REACHED))
+          constValue = SimulationEffectTypes.MILESTONE_REACHED))
   record MilestoneReached(String step, String name, String milestone)
       implements
         SimulationEffectResponse {
@@ -164,14 +147,14 @@ public sealed interface SimulationEffectResponse {
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.PATH_ENDED))
+          constValue = SimulationEffectTypes.PATH_ENDED))
   record PathEnded(String step, String name,
       SimulationResponse.Outcome outcome) implements SimulationEffectResponse {
   }
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.PROCESS_FINISHED))
+          constValue = SimulationEffectTypes.PROCESS_FINISHED))
   record ProcessFinished(SimulationResponse.Outcome outcome)
       implements
         SimulationEffectResponse {
@@ -179,7 +162,7 @@ public sealed interface SimulationEffectResponse {
 
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
-          constValue = Types.NODE_PROBLEM))
+          constValue = SimulationEffectTypes.NODE_PROBLEM))
   record NodeProblem(String step, String name, String code, String message)
       implements
         SimulationEffectResponse {
@@ -205,37 +188,37 @@ public sealed interface SimulationEffectResponse {
   static SimulationEffectResponse of(RunEffect effect) {
     return switch (effect) {
       case RunEffect.ProcessStarted() -> new ProcessStarted();
-      case RunEffect.StepOpened opened -> new StepOpened(opened.step(),
-          opened.token(), opened.kind().value(), opened.name(),
-          SimulationValues.name(opened.waiting()));
-      case RunEffect.StepResolved resolved -> new StepResolved(
-          resolved.step(), resolved.name(),
-          SimulationValues.name(resolved.by()),
-          resolved.exits().stream().map(ExitTaken::of).toList(),
-          resolved.entries().stream().map(Entry::of).toList(),
-          resolved.note());
-      case RunEffect.DecisionTaken taken -> new DecisionTaken(taken.step(),
-          taken.name(), taken.exits().stream().map(ExitTaken::of).toList(),
-          taken.byDefault());
-      case RunEffect.DecisionLeftToPerson left -> new DecisionLeftToPerson(
-          left.step(), left.name(), left.reason());
-      case RunEffect.ExceptionRaised raised -> new ExceptionRaised(
-          raised.step(), raised.name(), raised.exception(),
-          raised.exceptionName(), raised.interrupting(), raised.note());
-      case RunEffect.SubprocessEntered entered -> new SubprocessEntered(
-          entered.step(), entered.name(),
-          SimulationValues.values(entered.inputs()));
-      case RunEffect.SubprocessFinished finished -> new SubprocessFinished(
-          finished.step(), finished.name(),
-          SimulationValues.values(finished.outputs()));
-      case RunEffect.MilestoneReached reached -> new MilestoneReached(
-          reached.step(), reached.name(), reached.milestone());
-      case RunEffect.PathEnded ended -> new PathEnded(ended.step(),
-          ended.name(), SimulationResponse.Outcome.of(ended.outcome()));
-      case RunEffect.ProcessFinished finished -> new ProcessFinished(
-          SimulationResponse.Outcome.of(finished.outcome()));
-      case RunEffect.NodeProblem problem -> new NodeProblem(problem.step(),
-          problem.name(), problem.code(), problem.message());
+      case RunEffect.StepOpened(String step, String token, NodeKind kind, String name, RunStep.Waiting waiting) ->
+        new StepOpened(step, token,
+            kind.value(), name, SimulationValues.name(waiting));
+      case RunEffect.StepResolved(String step, String name, RunEffect.ResolvedBy by, List<RunEffect.ExitTaken> exits, List<RunEffect.Entry> entries, String note) ->
+        new StepResolved(step,
+            name, SimulationValues.name(by),
+            exits.stream().map(ExitTaken::of).toList(),
+            entries.stream().map(Entry::of).toList(), note);
+      case RunEffect.DecisionTaken(String step, String name, List<RunEffect.ExitTaken> exits, boolean byDefault) ->
+        new DecisionTaken(step, name,
+            exits.stream().map(ExitTaken::of).toList(), byDefault);
+      case RunEffect.DecisionLeftToPerson(String step, String name, String reason) ->
+        new DecisionLeftToPerson(step, name, reason);
+      case RunEffect.ExceptionRaised(String step, String name, String exception, String exceptionName, boolean interrupting, String note) ->
+        new ExceptionRaised(step, name, exception,
+            exceptionName, interrupting, note);
+      case RunEffect.SubprocessEntered(String step, String name, Map<String, Object> inputs) ->
+        new SubprocessEntered(step, name,
+            SimulationValues.values(inputs));
+      case RunEffect.SubprocessFinished(String step, String name, Map<String, Object> outputs) ->
+        new SubprocessFinished(step, name,
+            SimulationValues.values(outputs));
+      case RunEffect.MilestoneReached(String step, String name, String milestone) ->
+        new MilestoneReached(step, name, milestone);
+      case RunEffect.PathEnded(String step, String name, RunStep.Outcome outcome) ->
+        new PathEnded(step, name,
+            SimulationResponse.Outcome.of(outcome));
+      case RunEffect.ProcessFinished(RunStep.Outcome outcome) ->
+        new ProcessFinished(SimulationResponse.Outcome.of(outcome));
+      case RunEffect.NodeProblem(String step, String name, String code, String message) ->
+        new NodeProblem(step, name, code, message);
     };
   }
 }
