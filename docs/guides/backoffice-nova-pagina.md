@@ -261,11 +261,10 @@ pnpm format:check
 pnpm nx lint backoffice
 pnpm nx test backoffice
 pnpm nx build backoffice
-pnpm nx run backoffice-mock:up   # o e2e exige o mock da API no ar
 pnpm nx e2e backoffice-e2e
 ```
 
-O `build` roda o `next build`, que também faz a checagem de tipos. O e2e roda o painel ligado à API ([guia](./backoffice-api.md)).
+O `build` roda o `next build`, que também faz a checagem de tipos. O e2e roda o painel com o BFF e os serviços simulados no navegador, sem Floci e sem mock no ar ([guia](./backoffice-api.md)).
 
 ## Checklist
 

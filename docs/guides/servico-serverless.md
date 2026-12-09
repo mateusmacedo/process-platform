@@ -233,7 +233,7 @@ No Floci, a HTTP API responde em `http://localhost:4566/_aws/execute-api/<apiId>
 
 O `native-image` consome muita memória, e a máquina de desenvolvimento divide a RAM com o Floci, o Next.js e o editor. Por isso há tetos explícitos:
 
-- No `application.properties`: `quarkus.native.native-image-xmx=2g` e `quarkus.native.container-runtime-options=--memory=3g` (o limite do container cobre o heap e o resto). Sem o teto, o `native-image` se dimensiona pela RAM da máquina.
+- No `application.properties`: `quarkus.native.native-image-xmx=2g` e `quarkus.native.container-runtime-options=--memory=3g` (o limite do container cobre o heap e o resto). Sem o teto, o `native-image` se dimensiona pela RAM da máquina. A exceção é o `process`, com 3g e 4g: a biblioteca CEL (protobuf, Guava e ANTLR) não cabe em 2g na análise, e o pico medido foi de 4,14 GB de RSS.
 - No `gradle.properties`: `org.gradle.workers.max=2`, `org.gradle.jvmargs=-Xmx1536m` e `org.gradle.daemon.idletimeout=900000` (15 minutos).
 
 Medido numa máquina de 8 CPUs: o build nativo levou cerca de **8 min** (6 min no `native-image`), com pico de **2,7 GB** no builder e **1,6 GB** no Gradle. **Rode um build nativo por vez** e pare o daemon depois com `./gradlew --stop`.
