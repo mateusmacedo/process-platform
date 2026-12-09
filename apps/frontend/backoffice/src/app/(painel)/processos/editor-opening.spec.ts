@@ -1,7 +1,7 @@
-import type { DraftStore } from './draft-store';
 import { openEditor } from './editor-opening';
 import { serializeDocument } from './model/draft';
 import { sampleProcess } from './model/sample-process';
+import type { DraftStore } from './use-draft';
 
 function storeWith(text: string | null): DraftStore {
   return { load: () => text, save: async () => undefined };

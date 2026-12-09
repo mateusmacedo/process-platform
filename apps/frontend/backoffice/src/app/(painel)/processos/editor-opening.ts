@@ -1,7 +1,7 @@
-import type { DraftStore } from './draft-store';
 import type { Graph } from './model/blocks';
 import type { Lane } from './model/document';
 import { parseDocument } from './model/draft';
+import type { DraftStore } from './use-draft';
 
 /** Com o que o editor abre: o rascunho salvo ou, sem ele, o exemplo. */
 export interface EditorOpening {

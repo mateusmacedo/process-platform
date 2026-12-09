@@ -1,24 +1,11 @@
-import {
-  findDefinition,
-  type ProcessCatalog,
-  type ProcessDefinition,
-} from '@/shared/process/catalog';
-
-import { BROWSER_PLACE } from './storage-place';
-
-/** Processos que o seletor oferece: os não arquivados, na ordem do catálogo. */
-export function liveDefinitions(
-  catalog: ProcessCatalog,
-): readonly ProcessDefinition[] {
-  return catalog.definitions.filter((definition) => !definition.archived);
-}
+import type { ProcessSummary } from '@/shared/api/process-contract';
 
 export interface AddressRequestParams {
-  readonly catalog: ProcessCatalog;
+  /** Os processos em uso do espaço. */
+  readonly live: readonly ProcessSummary[];
+  readonly archived: readonly ProcessSummary[];
   /** Id pedido no endereço da página; `null` quando o endereço não pede nenhum. */
   readonly requestedId: string | null;
-  /** Onde os processos ficam guardados, para o aviso ("neste navegador", "no servidor"). */
-  readonly place?: string;
 }
 
 export interface AddressRequest {
@@ -32,37 +19,40 @@ export interface AddressRequest {
 export function resolveAddressRequest(
   params: AddressRequestParams,
 ): AddressRequest {
-  const { catalog, requestedId, place = BROWSER_PLACE } = params;
+  const { live, archived, requestedId } = params;
   if (requestedId === null) {
     return {};
   }
-  const definition = findDefinition({ catalog, definitionId: requestedId });
-  if (definition === undefined) {
+  if (live.some((process) => process.id === requestedId)) {
+    return { definitionId: requestedId };
+  }
+  const archivedProcess = archived.find(
+    (process) => process.id === requestedId,
+  );
+  if (archivedProcess !== undefined) {
     return {
-      notice: `O processo pedido no endereço não existe ${place}. Outro processo foi aberto no lugar.`,
+      notice: `O processo ${archivedProcess.name} está arquivado. Restaure-o em "Arquivados" para abrir.`,
     };
   }
-  if (definition.archived) {
-    return {
-      notice: `O processo ${definition.name} está arquivado. Restaure-o em "Arquivados" para abrir.`,
-    };
-  }
-  return { definitionId: definition.id };
+  return {
+    notice:
+      'O processo pedido no endereço não existe neste espaço. Outro processo foi aberto no lugar.',
+  };
 }
 
 export interface OpenDefinitionParams {
-  readonly live: readonly ProcessDefinition[];
-  /** Ids candidatos, do mais prioritário para o menos; os que não são de processo ativo são ignorados. */
+  readonly live: readonly ProcessSummary[];
+  /** Ids candidatos, do mais prioritário para o menos; os que não são de processo em uso são ignorados. */
   readonly candidates: readonly (string | null | undefined)[];
 }
 
-/** Processo aberto: o primeiro candidato que é de um processo não arquivado ou, sem nenhum, o primeiro da lista. */
+/** Processo aberto: o primeiro candidato que é de um processo em uso ou, sem nenhum, o primeiro da lista. */
 export function openDefinition(
   params: OpenDefinitionParams,
-): ProcessDefinition | undefined {
+): ProcessSummary | undefined {
   const { live, candidates } = params;
   for (const candidate of candidates) {
-    const found = live.find((definition) => definition.id === candidate);
+    const found = live.find((process) => process.id === candidate);
     if (found !== undefined) {
       return found;
     }
@@ -71,16 +61,16 @@ export function openDefinition(
 }
 
 export interface NeighborParams {
-  readonly live: readonly ProcessDefinition[];
+  readonly live: readonly ProcessSummary[];
   readonly definitionId: string;
 }
 
 /** Processo que passa a ser o aberto quando `definitionId` sai da lista: o seguinte ou, no fim da lista, o anterior. */
 export function neighborDefinition(
   params: NeighborParams,
-): ProcessDefinition | undefined {
+): ProcessSummary | undefined {
   const { live, definitionId } = params;
-  const index = live.findIndex((definition) => definition.id === definitionId);
+  const index = live.findIndex((process) => process.id === definitionId);
   if (index < 0) {
     return undefined;
   }

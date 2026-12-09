@@ -6,6 +6,8 @@ import { useId } from 'react';
 import type { PublishFeedback } from './use-publish';
 
 export interface PublishControlsProps {
+  /** A pessoa tem `processes:publish`; sem ela, só as versões já publicadas aparecem. */
+  readonly canPublish: boolean;
   /** Por que não dá para publicar agora; `null` quando dá. */
   readonly blocker: string | null;
   readonly publishing: boolean;
@@ -32,15 +34,19 @@ function FeedbackMessage({ feedback }: Readonly<FeedbackMessageProps>) {
   return <output className={className}>{feedback.text}</output>;
 }
 
-/** "Publicar versão", com o motivo quando ela está desligada, e o acesso às versões já publicadas. */
-export function PublishControls({
+interface PublishButtonProps {
+  readonly blocker: string | null;
+  readonly publishing: boolean;
+  readonly feedback: PublishFeedback | null;
+  readonly onPublish: () => void;
+}
+
+function PublishButton({
   blocker,
   publishing,
   feedback,
-  versionCount,
   onPublish,
-  onShowVersions,
-}: Readonly<PublishControlsProps>) {
+}: Readonly<PublishButtonProps>) {
   const blockerId = useId();
   return (
     <>
@@ -65,6 +71,30 @@ export function PublishControls({
         )}
         Publicar versão
       </CButton>
+    </>
+  );
+}
+
+/** "Publicar versão", com o motivo quando ela está desligada, e o acesso às versões já publicadas. */
+export function PublishControls({
+  canPublish,
+  blocker,
+  publishing,
+  feedback,
+  versionCount,
+  onPublish,
+  onShowVersions,
+}: Readonly<PublishControlsProps>) {
+  return (
+    <>
+      {canPublish ? (
+        <PublishButton
+          blocker={blocker}
+          publishing={publishing}
+          feedback={feedback}
+          onPublish={onPublish}
+        />
+      ) : null}
       <CButton
         color="secondary"
         variant="outline"

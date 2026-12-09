@@ -322,9 +322,6 @@ describe('useProcessEditor', () => {
 
     act(() => result.current.clear());
     expect(result.current.graph).toEqual({ nodes: [], edges: [] });
-    expect(result.current.issues.map((issue) => issue.key)).toEqual([
-      'missing-start',
-    ]);
 
     const before = result.current.graph;
     act(() => result.current.clear());
@@ -656,24 +653,6 @@ describe('useProcessEditor nos comandos de estrutura', () => {
       'Vendas',
     ]);
   });
-
-  it('acusa nome de raia repetido entre os problemas', () => {
-    const { result } = setup();
-    act(() => result.current.addLane());
-    act(() => result.current.addLane());
-    const [first, second] = result.current.lanes;
-
-    act(() =>
-      result.current.renameLane({
-        laneId: second?.id ?? '',
-        name: first?.name ?? '',
-      }),
-    );
-
-    expect(result.current.issues.map((issue) => issue.key)).toContain(
-      `duplicate-lane:${second?.id}`,
-    );
-  });
 });
 
 describe('useProcessEditor nas recusas de conexão', () => {
@@ -824,22 +803,5 @@ describe('useProcessEditor nos campos a preencher', () => {
     });
     act(() => result.current.undo());
     expect(fieldsOfTask(result)?.[0]?.label).toBe('Campo 1');
-  });
-
-  it('aponta o campo sem nome entre os problemas do processo', () => {
-    const { result } = setup();
-    act(() => result.current.addStepField('task-1'));
-
-    act(() =>
-      result.current.updateStepField({
-        nodeId: 'task-1',
-        fieldId: 'new-1',
-        patch: { label: '' },
-      }),
-    );
-
-    expect(result.current.issues.map((issue) => issue.key)).toEqual([
-      'unnamed-field:new-1:task-1',
-    ]);
   });
 });

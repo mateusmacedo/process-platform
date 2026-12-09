@@ -101,6 +101,10 @@ function finishDrag(params: FinishDragParams): History<EditorDocument> {
  * Documento com desfazer e refazer, editado no nível aberto (o processo ou um subprocesso). Ações do usuário viram
  * passos; seleção, medidas e o meio de um arraste só atualizam a tela. O arraste inteiro vira um passo quando
  * termina, e as setas seguidas no mesmo bloco viram um só. Navegar entre subprocessos não entra no histórico.
+ *
+ * NOTE: `selectOnly` seleciona só os elementos indicados, sem passo no histórico: seleção não se desfaz.
+ *
+ * NOTE: `openLevel` volta para um nível da trilha: 0 é o processo principal.
  */
 export function useDocumentHistory(createInitial: () => EditorDocument) {
   const [history, setHistory] = useState(() => createHistory(createInitial()));
@@ -184,7 +188,6 @@ export function useDocumentHistory(createInitial: () => EditorDocument) {
     setHistory((current) => finishDrag({ history: current, before, path }));
   }
 
-  /** Seleciona só os elementos indicados, sem passo no histórico: seleção não se desfaz. */
   function selectOnly({ nodeIds = [], edgeIds = [] }: SelectOnlyParams) {
     changeQuietly((current) => ({
       nodes: current.nodes.map((node) => ({
@@ -202,7 +205,6 @@ export function useDocumentHistory(createInitial: () => EditorDocument) {
     setOpenPath([...path, nodeId]);
   }
 
-  /** Volta para um nível da trilha: 0 é o processo principal. */
   function openLevel(depth: number) {
     setOpenPath(path.slice(0, depth));
   }

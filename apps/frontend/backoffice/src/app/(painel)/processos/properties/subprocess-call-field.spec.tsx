@@ -1,6 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { CallableProcessesProvider } from '../callable-processes';
+import {
+  CallableProcessesProvider,
+  type CallableSource,
+} from '../callable-processes';
 import { DOCUMENT_VERSION } from '../model/document';
 import { serializeDocument } from '../model/draft';
 import { block } from '../model/test-graph';
@@ -16,16 +19,28 @@ const paymentText = serializeDocument({
   },
 });
 
-const callable = [
-  {
-    definitionId: 'process-2',
-    name: 'Pagamento',
-    versions: [
-      { version: 1, documentText: paymentText },
-      { version: 2, documentText: '{quebrado' },
-    ],
+const readVersion = vi.fn<CallableSource['readVersion']>(
+  async ({ version }) => {
+    if (version === 1) {
+      return { kind: 'ready', documentText: paymentText };
+    }
+    if (version === 2) {
+      return { kind: 'ready', documentText: '{quebrado' };
+    }
+    return { kind: 'failed', message: 'O servidor não respondeu.' };
   },
-];
+);
+
+const callable: CallableSource = {
+  processes: [
+    { definitionId: 'process-2', name: 'Pagamento', versions: [1, 2, 3] },
+  ],
+  readVersion,
+};
+
+beforeEach(() => {
+  readVersion.mockClear();
+});
 
 function nodeWith(data: ProcessNode['data']): ProcessNode {
   const [node] = toProcessGraph({
@@ -50,12 +65,33 @@ function field(): HTMLSelectElement {
 }
 
 describe('SubprocessCallField', () => {
-  it('chama uma versão publicada, com a cópia do desenho dela', () => {
+  it('oferece todas as versões ativas, da mais nova para a mais antiga', () => {
+    renderField(nodeWith({ label: 'Cobrança' }));
+
+    const options = Array.from(field().options).map(
+      (option) => option.textContent,
+    );
+
+    expect(options).toEqual([
+      'Desenhado aqui',
+      'Pagamento, versão 3',
+      'Pagamento, versão 2',
+      'Pagamento, versão 1',
+    ]);
+    expect(readVersion).not.toHaveBeenCalled();
+  });
+
+  it('lê a versão escolhida e chama com a cópia do desenho dela', async () => {
     const commands = renderField(nodeWith({ label: 'Cobrança' }));
 
     expect(field().value).toBe('');
     fireEvent.change(field(), { target: { value: 'process-2:1' } });
 
+    await waitFor(() => expect(commands.updateBlock).toHaveBeenCalledTimes(1));
+    expect(readVersion).toHaveBeenCalledWith({
+      definitionId: 'process-2',
+      version: 1,
+    });
     expect(commands.updateBlock).toHaveBeenCalledWith({
       nodeId: 'billing',
       patch: {
@@ -65,7 +101,20 @@ describe('SubprocessCallField', () => {
     });
   });
 
-  it('volta ao desenho feito aqui e avisa a versão que não pôde ser lida', () => {
+  it('avisa a versão ilegível e a que o servidor não entregou, sem mudar o subprocesso', async () => {
+    const commands = renderField(nodeWith({ label: 'Cobrança' }));
+
+    fireEvent.change(field(), { target: { value: 'process-2:2' } });
+    expect(
+      await screen.findByText('Não foi possível ler essa versão do processo.'),
+    ).toBeTruthy();
+    fireEvent.change(field(), { target: { value: 'process-2:3' } });
+    expect(await screen.findByText('O servidor não respondeu.')).toBeTruthy();
+
+    expect(commands.updateBlock).not.toHaveBeenCalled();
+  });
+
+  it('volta ao desenho feito aqui, sem ler nenhuma versão', () => {
     const commands = renderField(
       nodeWith({
         label: 'Cobrança',
@@ -75,17 +124,13 @@ describe('SubprocessCallField', () => {
 
     expect(field().value).toBe('process-2:1');
     expect(screen.getByText(/Cópia da versão 1 de Pagamento/)).toBeTruthy();
-    fireEvent.change(field(), { target: { value: 'process-2:2' } });
-    expect(
-      screen.getByText('Não foi possível ler essa versão do processo.'),
-    ).toBeTruthy();
     fireEvent.change(field(), { target: { value: '' } });
 
-    expect(commands.updateBlock).toHaveBeenCalledTimes(1);
     expect(commands.updateBlock).toHaveBeenCalledWith({
       nodeId: 'billing',
       patch: { called: undefined },
     });
+    expect(readVersion).not.toHaveBeenCalled();
   });
 
   it('mantém na lista a chamada a um processo que saiu do catálogo', () => {
@@ -97,5 +142,16 @@ describe('SubprocessCallField', () => {
     );
 
     expect(field().selectedOptions[0]?.textContent).toBe('Antigo, versão 4');
+  });
+
+  it('mantém na lista a versão chamada que foi desativada', () => {
+    renderField(
+      nodeWith({
+        label: 'Cobrança',
+        called: { definitionId: 'process-2', name: 'Pagamento', version: 9 },
+      }),
+    );
+
+    expect(field().selectedOptions[0]?.textContent).toBe('Pagamento, versão 9');
   });
 });

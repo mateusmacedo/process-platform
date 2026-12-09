@@ -1,62 +1,40 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-
-import type { ActiveStep } from '@/shared/process/engine-active';
-import type { PlanStep } from '@/shared/process/plan';
-
+import type { OpenStep } from '@/shared/api/process-simulation-contract';
 import { SimulationStep } from './simulation-step';
+import { openStep } from './simulation-test-kit';
 
-const token = { id: 't1', stepRef: 'a', since: '2026-11-29T10:00:00.000Z' };
-
-function stepOf(overrides: Partial<PlanStep> = {}): PlanStep {
-  return { id: 'a', kind: 'task', label: 'Etapa A', exits: [], ...overrides };
+function renderStep(open: OpenStep, busy = false) {
+  const onAct = vi.fn();
+  render(
+    <ul>
+      <SimulationStep open={open} busy={busy} onAct={onAct} />
+    </ul>,
+  );
+  return onAct;
 }
 
-function activeOf(overrides: Partial<ActiveStep> = {}): ActiveStep {
-  return {
-    token,
-    step: stepOf(),
-    trail: [],
-    state: 'pending',
-    choices: [],
-    multiple: false,
-    events: [],
-    canDelegate: false,
-    ...overrides,
-  };
+function button(name: string): HTMLButtonElement {
+  return screen.getByRole('button', { name }) as HTMLButtonElement;
 }
 
 describe('SimulationStep', () => {
   it('preenche os campos de cada tipo e conclui com a observação', () => {
-    const onAct = vi.fn();
-    render(
-      <ul>
-        <SimulationStep
-          active={activeOf({
-            resolution: 'complete',
-            step: stepOf({
-              fields: [
-                { id: 'n', label: 'Valor', type: 'number', required: false },
-                { id: 'd', label: 'Data', type: 'date', required: false },
-                {
-                  id: 'l',
-                  label: 'Texto longo',
-                  type: 'long-text',
-                  required: false,
-                },
-                {
-                  id: 'c',
-                  label: 'Lista',
-                  type: 'choice',
-                  required: false,
-                  options: ['A', 'B'],
-                },
-                { id: 'x', label: 'Marca', type: 'checkbox', required: false },
-              ],
-            }),
-          })}
-          onAct={onAct}
-        />
-      </ul>,
+    const onAct = renderStep(
+      openStep({
+        fields: [
+          { id: 'n', label: 'Valor', type: 'number', required: false },
+          { id: 'd', label: 'Data', type: 'date', required: false },
+          { id: 'l', label: 'Texto longo', type: 'long-text', required: false },
+          {
+            id: 'c',
+            label: 'Lista',
+            type: 'choice',
+            required: false,
+            options: ['A', 'B'],
+          },
+          { id: 'x', label: 'Marca', type: 'checkbox', required: false },
+        ],
+      }),
     );
 
     fireEvent.change(screen.getByLabelText('Valor'), {
@@ -75,77 +53,236 @@ describe('SimulationStep', () => {
     fireEvent.change(screen.getByLabelText('Observação'), {
       target: { value: ' ok ' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    fireEvent.click(button('Concluir'));
 
     expect(onAct).toHaveBeenCalledWith({
-      kind: 'complete',
-      tokenId: 't1',
+      type: 'complete',
+      step: 'a',
+      token: 't1',
       note: 'ok',
       values: { n: '10', d: '2026-12-01', l: 'oi', c: 'B', x: true },
     });
   });
 
-  it('escolhe vários caminhos e aciona a exceção', () => {
-    const onAct = vi.fn();
-    render(
-      <ul>
-        <SimulationStep
-          active={activeOf({
-            resolution: 'choose',
-            multiple: true,
-            choices: [
-              { id: 'a', meaning: 'branch', label: 'Jurídico' },
-              { id: 'b', meaning: 'branch', label: 'Fiscal' },
-            ],
-            events: [
-              {
-                event: {
-                  id: 'late',
-                  label: 'Atrasou',
-                  trigger: 'timeout',
-                  interrupting: true,
-                },
-              },
-            ],
-          })}
-          onAct={onAct}
-        />
-      </ul>,
+  it('começa com os valores iniciais da etapa e não manda o campo apagado', () => {
+    const onAct = renderStep(
+      openStep({
+        fields: [
+          { id: 'motivo', label: 'Motivo', type: 'text', required: false },
+          { id: 'obs', label: 'Outro', type: 'text', required: false },
+        ],
+        initialValues: { motivo: 'Compra acima de 1000', obs: 'x' },
+      }),
     );
 
-    const go = screen.getByRole('button', {
-      name: 'Seguir pelos marcados',
-    }) as HTMLButtonElement;
+    expect((screen.getByLabelText('Motivo') as HTMLInputElement).value).toBe(
+      'Compra acima de 1000',
+    );
+    fireEvent.change(screen.getByLabelText('Outro'), { target: { value: '' } });
+    fireEvent.click(button('Concluir'));
+
+    expect(onAct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: { motivo: 'Compra acima de 1000' },
+        note: undefined,
+      }),
+    );
+  });
+
+  it('marca o campo obrigatório no rótulo', () => {
+    renderStep(
+      openStep({
+        fields: [{ id: 'p', label: 'Parecer', type: 'text', required: true }],
+      }),
+    );
+
+    expect(screen.getByLabelText('Parecer (obrigatório)')).toBeTruthy();
+  });
+
+  it('segue por uma das saídas da escolha', () => {
+    const onAct = renderStep(
+      openStep({
+        step: 'aprovacao',
+        token: 't2',
+        kind: 'approval',
+        resolution: 'choose',
+        choices: [
+          { id: 'approved', name: 'Aprovado' },
+          { id: 'rejected', name: 'Rejeitado' },
+        ],
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Observação'), {
+      target: { value: 'sem pendência' },
+    });
+    fireEvent.click(button('Seguir: Aprovado'));
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'choose',
+      step: 'aprovacao',
+      token: 't2',
+      exits: ['approved'],
+      values: {},
+      note: 'sem pendência',
+    });
+    expect(screen.queryByRole('button', { name: 'Concluir' })).toBeNull();
+  });
+
+  it('escolhe vários caminhos e aciona a exceção', () => {
+    const onAct = renderStep(
+      openStep({
+        resolution: 'choose',
+        multiple: true,
+        choices: [
+          { id: 'a', name: 'Jurídico' },
+          { id: 'b', name: 'Fiscal' },
+        ],
+        exceptions: [
+          {
+            id: 'late',
+            name: 'Atrasou',
+            trigger: 'timeout',
+            interrupting: true,
+          },
+        ],
+      }),
+    );
+
+    const go = button('Seguir pelos marcados');
     expect(go.disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('Jurídico'));
     fireEvent.click(screen.getByLabelText('Fiscal'));
     fireEvent.click(screen.getByLabelText('Fiscal'));
     fireEvent.click(go);
-    fireEvent.click(screen.getByRole('button', { name: 'Exceção: Atrasou' }));
+    fireEvent.click(button('Exceção: Atrasou'));
 
     expect(onAct.mock.calls).toEqual([
       [
         {
-          kind: 'choose',
-          tokenId: 't1',
-          note: undefined,
+          type: 'choose',
+          step: 'a',
+          token: 't1',
+          exits: ['a'],
           values: {},
-          exitIds: ['a'],
+          note: undefined,
         },
       ],
-      [{ kind: 'raise', tokenId: 't1', note: undefined, eventId: 'late' }],
+      [
+        {
+          type: 'raise',
+          step: 'a',
+          token: 't1',
+          exception: 'late',
+          note: undefined,
+        },
+      ],
     ]);
+    expect(
+      screen.queryByRole('button', { name: 'Seguir: Jurídico' }),
+    ).toBeNull();
+  });
+
+  it('informa o resultado da atividade com os valores dela', () => {
+    const onAct = renderStep(
+      openStep({
+        step: 'emitir-nf',
+        kind: 'automated-task',
+        waiting: 'activity',
+        fields: [
+          { id: 'f-numero', label: 'Número', type: 'text', required: false },
+        ],
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Número'), {
+      target: { value: 'NF-10' },
+    });
+    fireEvent.click(button('Informar o resultado'));
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'activity-result',
+      step: 'emitir-nf',
+      token: 't1',
+      values: { 'f-numero': 'NF-10' },
+    });
+    expect(screen.queryByRole('button', { name: 'Concluir' })).toBeNull();
+  });
+
+  it('recebe a mensagem e vence o prazo da espera que tem prazo', () => {
+    const onAct = renderStep(
+      openStep({
+        step: 'aguardar',
+        kind: 'wait-event',
+        waiting: 'message',
+        resolution: 'choose',
+        choices: [{ id: 'received', name: 'Recebida' }],
+        times: {
+          dueIn: null,
+          deadline: { amount: 2, unit: 'days' },
+          duration: null,
+          until: null,
+        },
+      }),
+    );
+
+    fireEvent.click(button('Mensagem recebida'));
+    fireEvent.click(button('Prazo vencido'));
+
+    expect(onAct.mock.calls).toEqual([
+      [{ type: 'message', step: 'aguardar', token: 't1' }],
+      [{ type: 'deadline', step: 'aguardar', token: 't1' }],
+    ]);
+    expect(
+      screen.queryByRole('button', { name: 'Seguir: Recebida' }),
+    ).toBeNull();
+  });
+
+  it('não oferece o prazo vencido à espera por mensagem sem prazo', () => {
+    renderStep(openStep({ kind: 'wait-event', waiting: 'message' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Mensagem recebida' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Prazo vencido' })).toBeNull();
+  });
+
+  it('vence o prazo do temporizador', () => {
+    const onAct = renderStep(
+      openStep({ step: 'espera', kind: 'timer', waiting: 'time' }),
+    );
+
+    fireEvent.click(button('Prazo vencido'));
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'deadline',
+      step: 'espera',
+      token: 't1',
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Mensagem recebida' }),
+    ).toBeNull();
+  });
+
+  it('desliga as ações enquanto um pedido corre', () => {
+    renderStep(
+      openStep({
+        resolution: 'choose',
+        multiple: true,
+        choices: [{ id: 'a', name: 'Jurídico' }],
+        exceptions: [
+          { id: 'late', name: 'Atrasou', trigger: 'error', interrupting: true },
+        ],
+      }),
+      true,
+    );
+
+    expect(button('Exceção: Atrasou').disabled).toBe(true);
+    expect(button('Seguir pelos marcados').disabled).toBe(true);
   });
 
   it('mostra a etapa que espera os outros caminhos, sem ações', () => {
-    render(
-      <ul>
-        <SimulationStep
-          active={activeOf({ state: 'waiting' })}
-          onAct={vi.fn()}
-        />
-      </ul>,
-    );
+    renderStep(openStep({ state: 'waiting', waiting: null, resolution: null }));
 
     expect(
       screen.getByText('Esperando os outros caminhos chegarem.'),

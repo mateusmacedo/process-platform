@@ -114,11 +114,11 @@ interface MoveParams {
   readonly stepData?: StepData;
 }
 
+// NOTE: com a ficha de escopo saem também as fichas de dentro do subprocesso.
 function moveOn(params: MoveParams): RunResult {
   const { target, event, ways, consume, stepData } = params;
   const { plan, run, at, token, place, expressions } = target;
   const opened = openFlow({ plan, run, at, expressions });
-  // NOTE: com a ficha de escopo saem também as fichas de dentro do subprocesso.
   const freed = withoutTokens({
     flow: opened,
     gone: (item) =>
@@ -275,10 +275,10 @@ interface RaiseParams {
   readonly action: RaiseAction;
 }
 
+// NOTE: a ficha em espera numa junção não está numa etapa ativa; a de escopo recebe a exceção do subprocesso.
 export function raiseEvent(params: RaiseParams): RunResult {
   const { target, action } = params;
   const { token, place, at } = target;
-  // NOTE: a ficha em espera numa junção não está numa etapa ativa; a de escopo recebe a exceção do subprocesso.
   if (tokenState(token) === 'waiting') {
     return refused(NOT_ACTIONABLE);
   }

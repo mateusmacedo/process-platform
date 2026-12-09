@@ -34,6 +34,10 @@ interface LaneResizerProps {
 /**
  * Alça na borda direita da raia. Arrastar muda a largura; pelo teclado, as setas mudam um passo da grade por vez. O
  * pedido vai a cada movimento, e quem recebe decide o que a raia aceita (o mínimo, o teto e o conteúdo dela).
+ *
+ * NOTE: com a captura do ponteiro, o arraste continua mesmo quando ele sai de cima da alça, que é estreita.
+ *
+ * WHY: o ponteiro anda em pixels da tela, e a largura é do canvas, que pode estar com zoom.
  */
 function LaneResizer({ lane, right, onResize }: Readonly<LaneResizerProps>) {
   const { getZoom } = useReactFlow();
@@ -41,7 +45,6 @@ function LaneResizer({ lane, right, onResize }: Readonly<LaneResizerProps>) {
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     origin.current = { startX: event.clientX, startWidth: lane.width };
-    // NOTE: com a captura, o arraste continua mesmo quando o ponteiro sai de cima da alça, que é estreita.
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
@@ -50,7 +53,6 @@ function LaneResizer({ lane, right, onResize }: Readonly<LaneResizerProps>) {
     if (!start) {
       return;
     }
-    // WHY: o ponteiro anda em pixels da tela, e a largura é do canvas, que pode estar com zoom.
     const moved = (event.clientX - start.startX) / getZoom();
     onResize({ laneId: lane.id, width: start.startWidth + moved });
   }

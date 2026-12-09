@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 import { DefaultLayout } from '@/layout/default-layout';
 
+import { PlanOfDocumentBoundary } from './plan-of-document-boundary';
+
 interface PainelLayoutProps {
   readonly children: ReactNode;
 }
@@ -10,5 +12,9 @@ interface PainelLayoutProps {
 export default function PainelLayout({
   children,
 }: Readonly<PainelLayoutProps>) {
-  return <DefaultLayout>{children}</DefaultLayout>;
+  return (
+    <PlanOfDocumentBoundary>
+      <DefaultLayout>{children}</DefaultLayout>
+    </PlanOfDocumentBoundary>
+  );
 }

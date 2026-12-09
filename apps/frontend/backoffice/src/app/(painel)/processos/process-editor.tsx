@@ -8,35 +8,35 @@ import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 
 import { useIsClient } from '@/shared/hooks/use-is-client';
 
+import { type BlockCatalog, LOCAL_BLOCK_CATALOG } from './block-catalog';
+import { BlockCatalogProvider } from './block-catalog-context';
 import { BlockPalette } from './block-palette';
-import { CallableProcessesProvider } from './callable-processes';
-import { createBrowserDraftStore, type DraftStore } from './draft-store';
 import {
-  EditorDialogs,
-  type EditorDialogsState,
-  useEditorDialogs,
-} from './editor-dialogs';
+  CallableProcessesProvider,
+  NO_CALLABLE_PROCESSES,
+} from './callable-processes';
+import { EditorDialogs, useEditorDialogs } from './editor-dialogs';
 import { EditorDraftBar } from './editor-draft-bar';
 import { type EditorOpening, openEditor } from './editor-opening';
-import { EditorToolbar } from './editor-toolbar';
+import { EditorTop } from './editor-top';
 import { cascadeOffset } from './insert-cascade';
 import type { BlockKind, Graph, Point } from './model/blocks';
-import { countIssues } from './model/issues';
 import { ProcessCanvas } from './process-canvas';
-import { blockOrigin, type ProcessGraph } from './process-graph';
+import { blockOrigin } from './process-graph';
 import { ProcessSearch } from './process-search';
 import { LanesEditor } from './properties/lanes-editor';
 import { PropertiesPanel } from './properties/properties-panel';
 import type { EditorPublication } from './publication';
-import { SimulationDialog } from './simulation-dialog';
 import { SubprocessBreadcrumb } from './subprocess-breadcrumb';
-import { useDraft } from './use-draft';
+import type { DocumentValidator } from './use-document-validation';
+import { type DraftStore, useDraft } from './use-draft';
 import { useEditorFocus } from './use-editor-focus';
 import { useEditorShortcuts } from './use-editor-shortcuts';
 import {
   type ProcessEditorState,
   useProcessEditor,
 } from './use-process-editor';
+import type { ProcessSimulator } from './use-simulation';
 
 /** O que a tela em volta do editor precisa saber antes de trocar de processo. */
 export interface EditorGuard {
@@ -48,12 +48,23 @@ export interface EditorGuard {
 export interface ProcessEditorProps {
   /** Processo de exemplo, aberto quando não há rascunho salvo. */
   readonly initial: Graph;
-  /** Onde o rascunho é guardado; por padrão, o `localStorage` do navegador. */
-  readonly store?: DraftStore;
+  /** Onde o rascunho é guardado: o serviço, pelo `ApiDraftStore`. */
+  readonly store: DraftStore;
   /** Publicação do processo do catálogo; sem ela, o editor só salva o rascunho. */
   readonly publication?: EditorPublication;
   /** Recebe o estado do rascunho, para a tela confirmar a troca de processo com alteração não salva. */
   readonly guardRef?: Ref<EditorGuard>;
+  /** Valida o desenho a cada edição pelo serviço; sem ele, o editor não mostra problemas. */
+  readonly validator?: DocumentValidator;
+  /** Os blocos que a biblioteca oferece, lidos do serviço; por padrão, os que o painel conhece. */
+  readonly catalog?: BlockCatalog;
+  /** Simula o desenho pelo serviço; sem ele, o editor não oferece a simulação. */
+  readonly simulator?: ProcessSimulator;
+  /**
+   * A pessoa pode gravar o rascunho (`processes:update`). Sem isso o editor não oferece "Salvar rascunho" e avisa que
+   * o que se muda na tela não é gravado. Por padrão, pode.
+   */
+  readonly canSave?: boolean;
 }
 
 interface CanvasCenterParams {
@@ -68,12 +79,6 @@ function canvasCenter({ canvas, toFlow }: Readonly<CanvasCenterParams>) {
     x: rect.left + rect.width / 2,
     y: rect.top + rect.height / 2,
   });
-}
-
-function hasSelectedItem(graph: ProcessGraph): boolean {
-  const selectedNode = graph.nodes.some((node) => node.selected);
-  const selectedEdge = graph.edges.some((edge) => edge.selected);
-  return selectedNode || selectedEdge;
 }
 
 interface EditorSidebarProps {
@@ -99,61 +104,30 @@ function EditorSidebar({
   );
 }
 
-interface EditorTopProps {
-  readonly editor: ProcessEditorState;
-  readonly dialogs: EditorDialogsState;
-  readonly onFitView: () => void;
-}
-
-/** Barra de ações e o resumo da validação, acima do editor, e a simulação que ela abre. */
-function EditorTop({ editor, dialogs, onFitView }: Readonly<EditorTopProps>) {
-  const { graph } = editor;
-  const [simulating, setSimulating] = useState(false);
-  return (
-    <>
-      <EditorToolbar
-        canUndo={editor.canUndo}
-        canRedo={editor.canRedo}
-        hasSelection={hasSelectedItem(graph)}
-        selectedNodes={graph.nodes.filter((node) => node.selected).length}
-        isEmpty={graph.nodes.length === 0}
-        issueCount={countIssues(editor.issues)}
-        onUndo={editor.undo}
-        onRedo={editor.redo}
-        onDuplicate={editor.duplicateSelected}
-        onDelete={editor.deleteSelected}
-        onAlign={editor.align}
-        onDistribute={editor.distribute}
-        onAutoLayout={editor.autoLayout}
-        onFitView={onFitView}
-        onClear={dialogs.askClear}
-        onSimulate={() => setSimulating(true)}
-      />
-      {simulating ? (
-        <SimulationDialog
-          document={editor.document}
-          onClose={() => setSimulating(false)}
-        />
-      ) : null}
-    </>
-  );
-}
-
 interface EditorLayoutProps
-  extends Pick<ProcessEditorProps, 'publication' | 'guardRef'> {
+  extends Pick<
+    ProcessEditorProps,
+    'publication' | 'guardRef' | 'validator' | 'simulator' | 'canSave'
+  > {
   readonly opening: EditorOpening;
   readonly store: DraftStore;
 }
 
+// NOTE: `insertions` conta as inserções pelo `+` desde que o editor abriu, para a cascata não depender de quantos
+// blocos existem.
 function EditorLayout({
   opening,
   store,
   publication,
   guardRef,
+  validator,
+  simulator,
+  canSave = true,
 }: Readonly<EditorLayoutProps>) {
   const editor = useProcessEditor({
     initial: opening.graph,
     lanes: opening.lanes,
+    validator,
   });
   const draft = useDraft({
     document: editor.document,
@@ -162,12 +136,11 @@ function EditorLayout({
   });
   useImperativeHandle(
     guardRef,
-    () => ({ hasChanges: draft.hasChanges, save: draft.save }),
-    [draft.hasChanges, draft.save],
+    () => ({ hasChanges: canSave && draft.hasChanges, save: draft.save }),
+    [canSave, draft.hasChanges, draft.save],
   );
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
-  /** Inserções pelo `+` desde que o editor abriu, para a cascata não depender de quantos blocos existem. */
   const insertions = useRef(0);
   const dialogs = useEditorDialogs();
   const { graph } = editor;
@@ -206,13 +179,15 @@ function EditorLayout({
         </CAlert>
       ) : null}
       <EditorDraftBar
-        document={editor.document}
+        validation={editor.validation}
         draft={draft}
         publication={publication}
+        canSave={canSave}
       />
       <EditorTop
         editor={editor}
         dialogs={dialogs}
+        simulator={simulator}
         onFitView={() => {
           void fitView({ maxZoom: 1.2 });
         }}
@@ -260,43 +235,49 @@ function EditorLayout({
   );
 }
 
-interface OpenedEditorProps extends Omit<ProcessEditorProps, 'store'> {
-  readonly store: DraftStore;
-}
-
-/** Editor visual de processos: biblioteca, canvas, propriedades e barra de ações sobre o mesmo estado. */
+/**
+ * Editor visual de processos: biblioteca, canvas, propriedades e barra de ações sobre o mesmo estado.
+ *
+ * NOTE: lido uma vez, na montagem; depois disso o rascunho só muda quando o usuário salva.
+ */
 function OpenedEditor({
   initial,
   store,
   publication,
   guardRef,
-}: Readonly<OpenedEditorProps>) {
-  // NOTE: lido uma vez, na montagem; depois disso o rascunho só muda quando o usuário salva.
+  validator,
+  catalog,
+  simulator,
+  canSave,
+}: Readonly<ProcessEditorProps>) {
   const [opening] = useState(() => openEditor({ store, sample: initial }));
   return (
     <ReactFlowProvider>
-      <CallableProcessesProvider value={publication?.callable ?? []}>
-        <EditorLayout
-          opening={opening}
-          store={store}
-          publication={publication}
-          guardRef={guardRef}
-        />
+      <CallableProcessesProvider
+        value={publication?.callable ?? NO_CALLABLE_PROCESSES}
+      >
+        <BlockCatalogProvider value={catalog ?? LOCAL_BLOCK_CATALOG}>
+          <EditorLayout
+            opening={opening}
+            store={store}
+            publication={publication}
+            guardRef={guardRef}
+            validator={validator}
+            simulator={simulator}
+            canSave={canSave}
+          />
+        </BlockCatalogProvider>
       </CallableProcessesProvider>
     </ReactFlowProvider>
   );
 }
 
 /**
- * Editor visual de processos. O rascunho mora no navegador, então o editor só monta no cliente: o servidor e a
- * hidratação mostram o aviso de carregamento, e o HTML dos dois lados é o mesmo.
+ * Editor visual de processos. O canvas mede o navegador, então o editor só monta no cliente: o servidor e a hidratação
+ * mostram o aviso de carregamento, e o HTML dos dois lados é o mesmo.
  */
-export function ProcessEditor({
-  store,
-  ...props
-}: Readonly<ProcessEditorProps>) {
+export function ProcessEditor(props: Readonly<ProcessEditorProps>) {
   const isClient = useIsClient();
-  const [browserStore] = useState(() => store ?? createBrowserDraftStore());
   if (!isClient) {
     return (
       <output className="d-block small text-body-secondary mb-3">
@@ -304,5 +285,5 @@ export function ProcessEditor({
       </output>
     );
   }
-  return <OpenedEditor store={browserStore} {...props} />;
+  return <OpenedEditor {...props} />;
 }

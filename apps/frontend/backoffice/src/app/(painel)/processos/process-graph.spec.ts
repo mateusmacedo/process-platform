@@ -257,8 +257,7 @@ describe('a exceção e a etapa dona no canvas', () => {
     edges: [],
   }).nodes;
 
-  /** Os blocos como o canvas os desenha com `selectedId` selecionado, por id. */
-  function drawnWith(selectedId: string | null) {
+  function drawnBlocksById(selectedId: string | null) {
     const selected = attached.map((node) => ({
       ...node,
       selected: node.id === selectedId,
@@ -267,7 +266,7 @@ describe('a exceção e a etapa dona no canvas', () => {
   }
 
   it('diz no nome da exceção a etapa a que ela está presa', () => {
-    const drawn = drawnWith(null);
+    const drawn = drawnBlocksById(null);
 
     expect(drawn.get('late')?.ariaLabel).toBe(
       'Evento de exceção: Sem resposta, presa a Aprovar a compra',
@@ -276,7 +275,7 @@ describe('a exceção e a etapa dona no canvas', () => {
   });
 
   it('destaca as exceções da etapa selecionada', () => {
-    const drawn = drawnWith('approve');
+    const drawn = drawnBlocksById('approve');
 
     expect(drawn.get('late')?.className).toBe(LINKED_CLASS);
     expect(drawn.get('approve')?.className).toBeUndefined();
@@ -284,14 +283,14 @@ describe('a exceção e a etapa dona no canvas', () => {
   });
 
   it('destaca a etapa dona da exceção selecionada', () => {
-    const drawn = drawnWith('late');
+    const drawn = drawnBlocksById('late');
 
     expect(drawn.get('approve')?.className).toBe(LINKED_CLASS);
     expect(drawn.get('late')?.className).toBeUndefined();
   });
 
   it('não destaca ninguém quando o selecionado não tem exceção nem dona', () => {
-    const drawn = drawnWith('pay');
+    const drawn = drawnBlocksById('pay');
 
     expect(drawn.get('approve')?.className).toBeUndefined();
     expect(drawn.get('late')?.className).toBeUndefined();

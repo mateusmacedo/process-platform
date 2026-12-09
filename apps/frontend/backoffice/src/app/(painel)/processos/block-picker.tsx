@@ -8,6 +8,7 @@ import {
 } from '@coreui/react';
 import { useId } from 'react';
 
+import { useBlockCatalog } from './block-catalog-context';
 import {
   BLOCK_CATEGORIES,
   BLOCK_SPECS,
@@ -26,8 +27,11 @@ export type PickerRequest =
     };
 
 /** Tipos que cabem no pedido: todos recebem entrada; no meio de uma conexão, também precisam ter saída. */
-export function compatibleSpecs(request: PickerRequest): BlockSpec[] {
-  return BLOCK_SPECS.filter((spec) => {
+export function compatibleSpecs(
+  request: PickerRequest,
+  specs: readonly BlockSpec[] = BLOCK_SPECS,
+): BlockSpec[] {
+  return specs.filter((spec) => {
     const acceptsInput = spec.input !== 'none';
     const continues = spec.output !== 'none';
     return request.purpose === 'edge'
@@ -49,7 +53,11 @@ export function BlockPicker({
   onCancel,
 }: Readonly<BlockPickerProps>) {
   const titleId = useId();
-  const specs = request === null ? [] : compatibleSpecs(request);
+  const catalog = useBlockCatalog();
+  const specs =
+    request === null || catalog.kind !== 'ready'
+      ? []
+      : compatibleSpecs(request, catalog.specs);
   const title =
     request?.purpose === 'edge'
       ? 'Inserir bloco na conexão'
@@ -65,6 +73,16 @@ export function BlockPicker({
         <CModalTitle id={titleId}>{title}</CModalTitle>
       </CModalHeader>
       <CModalBody>
+        {catalog.kind === 'loading' ? (
+          <output className="d-block small text-body-secondary">
+            Carregando os blocos…
+          </output>
+        ) : null}
+        {catalog.kind === 'failed' ? (
+          <p role="alert" className="small mb-0">
+            {`Não foi possível carregar os blocos. ${catalog.message}`}
+          </p>
+        ) : null}
         {BLOCK_CATEGORIES.map(({ category, label }) => {
           const inCategory = specs.filter((spec) => spec.category === category);
           if (inCategory.length === 0) {

@@ -3,7 +3,7 @@ import type { StepField } from '@/shared/process/fields';
 import type { Graph, GraphNode } from '../model/blocks';
 import type { ProcessIssue } from '../model/issues';
 import { block, link } from '../model/test-graph';
-import { findIssues } from '../model/validation';
+import { dataIssues } from '../model/validation-data';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
 import { BlockProperties } from './block-properties';
 import {
@@ -60,7 +60,7 @@ export function renderBlock(params: RenderParams): PanelCommandsMock {
   const node = processGraph.nodes.find(
     (candidate) => candidate.id === nodeId,
   ) as ProcessNode;
-  const issues: readonly ProcessIssue[] = findIssues(graph).filter(
+  const issues: readonly ProcessIssue[] = dataIssues({ graph }).filter(
     (issue) => issue.nodeId === nodeId,
   );
   const commands = panelCommandsMock();

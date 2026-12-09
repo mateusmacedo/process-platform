@@ -29,6 +29,9 @@ function chainOf(count: number): ProcessPlan {
   ]);
 }
 
+// NOTE: o Início, as convergências e a parada na tarefa somam exatamente o limite.
+const MERGES_THAT_FILL_THE_LIMIT = AUTOMATIC_STEP_LIMIT - 2;
+
 describe('travessia das etapas automáticas', () => {
   it('atravessa o Início e a convergência sem esperar ação', () => {
     const plan = planOf([
@@ -110,8 +113,7 @@ describe('travessia das etapas automáticas', () => {
 
 describe('proteção contra laço sem fim', () => {
   it('aceita a travessia que cabe no limite de passos automáticos', () => {
-    // NOTE: o Início, as convergências e a parada na tarefa somam exatamente o limite.
-    const plan = chainOf(AUTOMATIC_STEP_LIMIT - 2);
+    const plan = chainOf(MERGES_THAT_FILL_THE_LIMIT);
 
     const run = begin(plan);
 

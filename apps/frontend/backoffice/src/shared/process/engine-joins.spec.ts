@@ -88,8 +88,7 @@ describe('joinToFire', () => {
   });
 
   describe('com junções que esperam umas pelas outras', () => {
-    // Ciclo first > x > second > y > first: cada junção alcança a outra.
-    const cyclic = planOf([
+    const joinsReachingEachOther = planOf([
       step({ id: 'start', kind: 'start', to: 'first' }),
       step({ id: 'first', kind: 'parallel-join', to: 'x' }),
       step({ id: 'x', to: 'second' }),
@@ -101,7 +100,9 @@ describe('joinToFire', () => {
     it('dispara a de espera mais antiga para desfazer o impasse', () => {
       const tokens = tokensOf([waiting('second'), waiting('first')]);
 
-      expect(joinToFire({ plan: cyclic, tokens })?.stepRef).toBe('second');
+      expect(
+        joinToFire({ plan: joinsReachingEachOther, tokens })?.stepRef,
+      ).toBe('second');
     });
 
     it('desfaz o impasse mesmo com outra ficha pendente que não alcança as junções', () => {
@@ -111,7 +112,9 @@ describe('joinToFire', () => {
         pending('aside'),
       ]);
 
-      expect(joinToFire({ plan: cyclic, tokens })?.stepRef).toBe('first');
+      expect(
+        joinToFire({ plan: joinsReachingEachOther, tokens })?.stepRef,
+      ).toBe('first');
     });
 
     it('não dispara enquanto uma ficha pendente ainda alcança as junções', () => {
@@ -121,7 +124,9 @@ describe('joinToFire', () => {
         pending('x'),
       ]);
 
-      expect(joinToFire({ plan: cyclic, tokens })).toBeUndefined();
+      expect(
+        joinToFire({ plan: joinsReachingEachOther, tokens }),
+      ).toBeUndefined();
     });
 
     it('a execução sai do impasse no avanço seguinte e volta a esperar pela regra', () => {
@@ -130,9 +135,17 @@ describe('joinToFire', () => {
         waiting('second'),
         pending('aside'),
       ]);
-      const run: ProcessRun = { ...begin(cyclic), tokens, nextToken: 4 };
+      const run: ProcessRun = {
+        ...begin(joinsReachingEachOther),
+        tokens,
+        nextToken: 4,
+      };
 
-      const moved = resolve({ plan: cyclic, run, stepRef: 'aside' });
+      const moved = resolve({
+        plan: joinsReachingEachOther,
+        run,
+        stepRef: 'aside',
+      });
 
       expect(moved.tokens).toEqual([
         { id: 'token-2', stepRef: 'second', since: STARTED_AT, waiting: true },

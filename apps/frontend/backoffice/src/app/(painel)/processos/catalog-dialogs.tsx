@@ -1,39 +1,102 @@
-import type { ProcessVersion } from '@/shared/process/catalog';
+import type { VersionSummary } from '@/shared/api/process-contract';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
+
 import type { CatalogActions } from './catalog-actions';
 import {
   ArchivedProcessesDialog,
   ProcessVersionsDialog,
 } from './process-list-dialogs';
+import type { ProcessPermissions } from './process-permissions';
 import type { CatalogDialogKind } from './process-switcher';
 import {
   ProcessDescriptionDialog,
   ProcessNameDialog,
 } from './process-text-dialogs';
+import { RevisionCompare } from './revision-compare';
 import { SwitchConfirmDialog } from './switch-confirm-dialog';
+import { useProcessVersions } from './use-process-versions';
 import type { ProcessWorkspace } from './use-process-workspace';
 
 /** Janela aberta na página de processos. */
 export type CatalogDialog =
   | { readonly kind: CatalogDialogKind | 'versions' }
-  | { readonly kind: 'open-version'; readonly version: ProcessVersion };
+  | { readonly kind: 'open-version'; readonly version: VersionSummary };
 
 export interface CatalogDialogsProps {
   readonly workspace: ProcessWorkspace;
   readonly actions: CatalogActions;
+  readonly permissions: ProcessPermissions;
   readonly dialog: CatalogDialog | null;
   readonly onDialog: (dialog: CatalogDialog | null) => void;
+}
+
+interface VersionsDialogProps {
+  readonly workspace: ProcessWorkspace;
+  readonly processId: string;
+  readonly processName: string;
+  readonly canOpenAsDraft: boolean;
+  readonly canDeactivate: boolean;
+  readonly onOpenVersion: (version: VersionSummary) => void;
+  readonly onClose: () => void;
+}
+
+/** A janela de versões: lê a lista do serviço quando abre, desativa versão e compara revisões. */
+function VersionsDialog({
+  workspace,
+  processId,
+  processName,
+  canOpenAsDraft,
+  canDeactivate,
+  onOpenVersion,
+  onClose,
+}: Readonly<VersionsDialogProps>) {
+  const { source } = workspace.catalog;
+  const { reading, retry, deactivate } = useProcessVersions({
+    source,
+    processId,
+  });
+  return (
+    <ProcessVersionsDialog
+      processName={processName}
+      reading={reading}
+      canOpenAsDraft={canOpenAsDraft}
+      canDeactivate={canDeactivate}
+      compare={
+        reading.kind === 'ready' ? (
+          <RevisionCompare
+            source={source}
+            processId={processId}
+            versions={reading.versions}
+          />
+        ) : null
+      }
+      onOpenVersion={onOpenVersion}
+      onDeactivate={deactivate}
+      onRetry={retry}
+      onClose={onClose}
+    />
+  );
 }
 
 /** As janelas do catálogo: nome, descrição, arquivar, arquivados, versões e a confirmação da troca de processo. */
 export function CatalogDialogs({
   workspace,
   actions,
+  permissions,
   dialog,
   onDialog,
 }: Readonly<CatalogDialogsProps>) {
-  const { active, access } = workspace;
+  const { active } = workspace;
   const close = () => onDialog(null);
+
+  async function closeWhenDone(refusal: Promise<string | null>) {
+    const message = await refusal;
+    if (message === null) {
+      close();
+    }
+    return message;
+  }
+
   return (
     <>
       {dialog?.kind === 'new' ? (
@@ -41,11 +104,7 @@ export function CatalogDialogs({
           title="Novo processo"
           confirmLabel="Criar processo"
           initialName=""
-          catalog={access.catalog}
-          onSave={(name) => {
-            close();
-            actions.create(name);
-          }}
+          onSave={(name) => closeWhenDone(actions.create(name))}
           onCancel={close}
         />
       ) : null}
@@ -54,12 +113,7 @@ export function CatalogDialogs({
           title="Renomear processo"
           confirmLabel="Renomear"
           initialName={active.name}
-          catalog={access.catalog}
-          definitionId={active.id}
-          onSave={(name) => {
-            close();
-            actions.rename(name);
-          }}
+          onSave={(name) => closeWhenDone(actions.rename(name))}
           onCancel={close}
         />
       ) : null}
@@ -68,7 +122,11 @@ export function CatalogDialogs({
           initialDescription={active.description ?? ''}
           onSave={(description) => {
             close();
-            actions.describe(description);
+            void actions.describe(description).then((refusal) => {
+              if (refusal !== null) {
+                workspace.showNotice(refusal);
+              }
+            });
           }}
           onCancel={close}
         />
@@ -91,15 +149,18 @@ export function CatalogDialogs({
       {dialog?.kind === 'archived' ? (
         <ArchivedProcessesDialog
           archived={workspace.archived}
+          canRestore={permissions.update}
           onRestore={actions.restore}
           onClose={close}
         />
       ) : null}
       {dialog?.kind === 'versions' && active ? (
-        <ProcessVersionsDialog
+        <VersionsDialog
+          workspace={workspace}
+          processId={active.id}
           processName={active.name}
-          versions={active.versions}
-          draftText={active.draftText}
+          canOpenAsDraft={permissions.update}
+          canDeactivate={permissions.publish}
           onOpenVersion={(version) =>
             onDialog({ kind: 'open-version', version })
           }
@@ -109,12 +170,12 @@ export function CatalogDialogs({
       {dialog?.kind === 'open-version' && active ? (
         <ConfirmModal
           visible
-          title={`Abrir a versão ${dialog.version.version} como rascunho`}
+          title={`Abrir a versão ${dialog.version.number} como rascunho`}
           confirmLabel="Substituir o rascunho"
           confirmColor="warning"
           onConfirm={() => {
             close();
-            actions.openVersion(dialog.version);
+            actions.openVersion(dialog.version.number);
           }}
           onCancel={() => onDialog({ kind: 'versions' })}
         >

@@ -1,14 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
-import { PANEL_API_OFF_MESSAGE } from '@/shared/api/panel-api';
-import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import type { ProcessRun } from '@/shared/process/run';
 
 import { mockReactFlow } from '../react-flow-test-setup';
-import { RunDiagram } from './run-diagram';
 import {
-  alertText,
-  backLink,
   boardWith,
   diagramRun,
   diagramServer,
@@ -27,28 +22,6 @@ function currentStep(): Promise<HTMLElement> {
 function stepIndex(): Promise<HTMLElement> {
   return screen.findByRole('complementary', { name: 'Etapas da execução' });
 }
-
-describe('RunDiagram sem a API do painel', () => {
-  beforeEach(() => {
-    openAddress('?ref=board-1:card-1');
-  });
-
-  afterEach(() => {
-    openAddress('');
-  });
-
-  it('diz que os quadros precisam da API e oferece a volta ao quadro', async () => {
-    render(
-      <PanelApiProvider value={null}>
-        <RunDiagram />
-      </PanelApiProvider>,
-    );
-
-    expect(await alertText()).toContain(PANEL_API_OFF_MESSAGE);
-    expect(backLink('Voltar ao quadro').getAttribute('href')).toBe('/quadro');
-    expect(screen.queryByText('Carregando a execução…')).toBeNull();
-  });
-});
 
 describe('RunDiagram, na situação lida do quadro', () => {
   beforeEach(() => {
@@ -107,10 +80,12 @@ describe('RunDiagram, na situação lida do quadro', () => {
     await currentStep();
 
     const index = await stepIndex();
-    expect(within(index).getByRole('button', { name: 'start' })).toBeTruthy();
-    expect(within(index).queryByRole('button', { name: 'b' })).toBeNull();
+    expect(within(index).getByRole('button', { name: 'Início' })).toBeTruthy();
+    expect(
+      within(index).queryByRole('button', { name: 'Entregar' }),
+    ).toBeNull();
 
-    fireEvent.click(within(index).getByRole('button', { name: 'a' }));
+    fireEvent.click(within(index).getByRole('button', { name: 'Separar' }));
 
     expect(
       await screen.findByRole('complementary', { name: 'Separar' }),

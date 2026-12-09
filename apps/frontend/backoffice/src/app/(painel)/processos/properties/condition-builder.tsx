@@ -143,6 +143,9 @@ export interface ConditionBuilderProps {
 /**
  * Monta a condição de um ramo sem escrever: um dado de um bloco anterior, a comparação e o valor. A condição escrita
  * à mão em outro formato continua valendo; o construtor só não a mostra.
+ *
+ * NOTE: `pending` guarda a escolha incompleta (dado sem valor), que ainda não é uma condição: ela fica só no componente
+ * até completar.
  */
 export function ConditionBuilder({
   name,
@@ -152,7 +155,6 @@ export function ConditionBuilder({
   onChange,
   onPick,
 }: Readonly<ConditionBuilderProps>) {
-  // NOTE: a escolha incompleta (dado sem valor) ainda não é uma condição: fica só aqui até completar.
   const [pending, setPending] = useState<Draft | null>(null);
   const [seen, setSeen] = useState(expression);
   if (seen !== expression) {

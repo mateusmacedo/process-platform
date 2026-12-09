@@ -61,6 +61,29 @@ describe('serializeDocument e parseDocument', () => {
     });
   });
 
+  it('devolve igual o subprocesso que chama uma versão publicada de outro processo', () => {
+    const called = { definitionId: 'p-9', name: 'Cobrança', version: 3 };
+    const calling: ProcessDocument = {
+      version: 2,
+      lanes: [],
+      graph: {
+        nodes: [
+          block({
+            id: 'sub',
+            type: 'subprocess',
+            data: { process: inner, called },
+          }),
+        ],
+        edges: [],
+      },
+    };
+
+    const reopened = parseDocument(serializeDocument(calling));
+
+    expect(reopened?.document.graph.nodes[0]?.data.called).toEqual(called);
+    expect(reopened?.adjusted).toBe(0);
+  });
+
   it('não salva o que é só da tela, nem dentro do subprocesso', () => {
     const text = serializeDocument(document);
 

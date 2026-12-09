@@ -373,6 +373,7 @@ export function declaredInputs(node: GraphNode): ReadonlySet<string> {
   return keys;
 }
 
+// NOTE: a saída é calculada quando o canvas interno termina: lê qualquer bloco de dentro, sem ordem a conferir.
 function subprocessIssues(params: NodeDataParams): ProcessIssue[] {
   const { node, context } = params;
   if (kindOf(node) !== 'subprocess') {
@@ -386,7 +387,6 @@ function subprocessIssues(params: NodeDataParams): ProcessIssue[] {
     code: 'data-input',
   });
   const inner = node.data.process;
-  // NOTE: a saída é calculada quando o canvas interno termina: lê qualquer bloco de dentro, sem ordem a conferir.
   const innerContext: DataContext = {
     steps: inner === undefined ? [] : offeredSteps(inner),
     inputs: declaredInputs(node),

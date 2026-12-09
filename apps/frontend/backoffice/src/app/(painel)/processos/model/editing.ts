@@ -120,6 +120,7 @@ interface WithBlockDataParams<N extends GraphNode, E extends GraphEdge> {
   readonly change: (data: BlockData) => BlockData;
 }
 
+// NOTE: mudar dados pode tirar uma saída (prazo apagado, ramo removido); a conexão que saía dela vai junto.
 function withBlockData<N extends GraphNode, E extends GraphEdge>(
   params: WithBlockDataParams<N, E>,
 ): Graph<N, E> {
@@ -131,7 +132,6 @@ function withBlockData<N extends GraphNode, E extends GraphEdge>(
   const data = change(node.data);
   const changed = { ...node, data };
   const handles = outputHandles(changed);
-  // NOTE: mudar dados pode tirar uma saída (prazo apagado, ramo removido); a conexão que saía dela vai junto.
   const kept = graph.edges.filter(
     (edge) => edge.source !== nodeId || handles.includes(sourceHandleOf(edge)),
   );

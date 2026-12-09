@@ -195,13 +195,14 @@ export interface DraftReading {
 /**
  * Lê o rascunho da versão 1 ou 2. Estrutura quebrada devolve `null`, e a tela abre o exemplo; campo inválido sai e
  * entra na contagem de ajustes, para a tela avisar.
+ *
+ * WHY: rascunho corrompido não é erro do usuário; quem chama mostra o aviso e abre o exemplo.
  */
 export function parseDocument(text: string): DraftReading | null {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    // WHY: rascunho corrompido não é erro do usuário; quem chama mostra o aviso e abre o exemplo.
     return null;
   }
   const knownVersion =

@@ -19,6 +19,8 @@ const ICON = { start: cilMediaPlay, end: cilMediaStop, exception: cilBolt };
  * Início, Fim e Evento de exceção. A exceção é um círculo pequeno preso à borda da tarefa: traço contínuo quando
  * interrompe a atividade, tracejado quando abre um caminho a mais sem interromper. Ao lado do círculo vão o nome dela
  * e o gatilho, e as exceções da mesma etapa empilham os rótulos em vez de cobri-los.
+ *
+ * NOTE: a posição do rótulo sai do CSS, que só precisa saber em que lugar da fila a exceção está.
  */
 export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
   const kind = kindOf({ type });
@@ -32,7 +34,6 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
   if (kind === 'exception') {
     const mode =
       data.interrupting === false ? 'non-interrupting' : 'interrupting';
-    // NOTE: a posição do rótulo sai do CSS, que só precisa saber em que lugar da fila a exceção está.
     const slot = { '--exception-slot': link?.slot ?? 0 } as CSSProperties;
     return (
       <div

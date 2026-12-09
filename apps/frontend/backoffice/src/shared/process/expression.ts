@@ -67,9 +67,9 @@ export interface ExpressionEngine {
   readonly check: (expression: string) => ExpressionCheck;
 }
 
+// NOTE: as chaves do motor vêm por último: um campo de versão antiga com o mesmo nome não as esconde.
 function offeredValues(stepData: StepData): StepValues {
   const offered: Record<string, DataValue> = { ...stepData.values };
-  // NOTE: as chaves do motor vêm por último: um campo de versão antiga com o mesmo nome não as esconde.
   if (stepData.exit !== undefined) {
     offered[EXIT_DATA_KEY] = stepData.exit;
   }

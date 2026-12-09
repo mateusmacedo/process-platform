@@ -86,7 +86,12 @@ export interface WithInnerGraphParams<
   readonly inner: InnerProcess;
 }
 
-/** Troca o canvas interno do subprocesso no fim do caminho; sem o caminho, devolve a própria raiz. */
+/**
+ * Troca o canvas interno do subprocesso no fim do caminho; sem o caminho, devolve a própria raiz.
+ *
+ * WHY: o desenho de dentro de uma chamada é a cópia de uma versão publicada; mudá-lo faz do bloco um subprocesso
+ * embutido.
+ */
 export function withInnerGraph<N extends GraphNode, E extends GraphEdge>(
   params: WithInnerGraphParams<N, E>,
 ): Graph<N, E> {
@@ -107,7 +112,6 @@ export function withInnerGraph<N extends GraphNode, E extends GraphEdge>(
   if (process === current) {
     return root;
   }
-  // WHY: o desenho de dentro de uma chamada é a cópia de uma versão publicada; mudá-lo faz do bloco um subprocesso embutido.
   const nodes = root.nodes.map((candidate) =>
     candidate.id === first
       ? {

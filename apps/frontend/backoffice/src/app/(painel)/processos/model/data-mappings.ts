@@ -15,6 +15,7 @@ interface ChangeParams<N extends GraphNode, E extends GraphEdge>
   readonly change: (mappings: readonly DataMapping[]) => readonly DataMapping[];
 }
 
+// NOTE: a lista vazia fica sem valor, e o rascunho gravado sai igual ao de quem nunca criou um dado.
 function withMappings<N extends GraphNode, E extends GraphEdge>(
   params: ChangeParams<N, E>,
 ): Graph<N, E> {
@@ -31,7 +32,6 @@ function withMappings<N extends GraphNode, E extends GraphEdge>(
   if (unchanged) {
     return graph;
   }
-  // NOTE: a lista vazia fica sem valor, e o rascunho gravado sai igual ao de quem nunca criou um dado.
   const patch = { [list]: mappings.length > 0 ? mappings : undefined };
   return updateBlockData({ graph, nodeId, patch });
 }

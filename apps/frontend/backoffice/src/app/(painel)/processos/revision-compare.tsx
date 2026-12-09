@@ -1,58 +1,48 @@
 import { CButton, CFormSelect } from '@coreui/react';
 import { type ReactNode, useId, useState } from 'react';
 
-import type { ProcessVersion } from '@/shared/process/catalog';
+import type { VersionSummary } from '@/shared/api/process-contract';
 
-import { parseDocument } from './model/draft';
 import {
-  isSameRevision,
-  type RevisionChange,
-  type RevisionDiff,
-  revisionDiff,
-} from './model/revision-diff';
+  type ComparisonChange,
+  type ComparisonView,
+  isUnchanged,
+} from './comparison-view';
+import type { ProcessSource } from './use-process-versions';
+import { DRAFT_SIDE, useRevisionComparison } from './use-revision-comparison';
 
-/** Valor do rascunho salvo no seletor; as versões usam o número delas. */
-const DRAFT = 'draft';
-
-const CHANGE_TEXT: Readonly<Record<RevisionChange, string>> = {
+const CHANGE_TEXT: Readonly<Record<ComparisonChange, string>> = {
   added: 'Acrescentado',
   removed: 'Removido',
   changed: 'Alterado',
 };
 
-const CHANGE_CLASS: Readonly<Record<RevisionChange, string>> = {
+const CHANGE_CLASS: Readonly<Record<ComparisonChange, string>> = {
   added: 'text-bg-success',
   removed: 'text-bg-danger',
   changed: 'text-bg-warning',
 };
 
-interface Revision {
+interface Side {
   readonly value: string;
   readonly label: string;
-  readonly text: string;
 }
 
-interface RevisionsParams {
-  readonly versions: readonly ProcessVersion[];
-  readonly draftText: string | null;
-}
-
-/** As revisões que dá para comparar: as versões publicadas, da mais antiga para a mais nova, e o rascunho salvo. */
-function revisionsOf({ versions, draftText }: RevisionsParams): Revision[] {
-  const ordered = [...versions].sort((a, b) => a.version - b.version);
-  const revisions: Revision[] = ordered.map((version) => ({
-    value: String(version.version),
-    label: `Versão ${version.version}`,
-    text: version.documentText,
+/** Os lados que dá para comparar: as versões publicadas, da mais antiga para a mais nova, e o rascunho salvo. */
+function sidesOf(versions: readonly VersionSummary[]): Side[] {
+  const ordered = [...versions].sort((a, b) => a.number - b.number);
+  const sides: Side[] = ordered.map((version) => ({
+    value: String(version.number),
+    label: version.active
+      ? `Versão ${version.number}`
+      : `Versão ${version.number} (desativada)`,
   }));
-  if (draftText !== null) {
-    revisions.push({ value: DRAFT, label: 'Rascunho salvo', text: draftText });
-  }
-  return revisions;
+  sides.push({ value: DRAFT_SIDE, label: 'Rascunho salvo' });
+  return sides;
 }
 
 interface ChangeBadgeProps {
-  readonly change: RevisionChange;
+  readonly change: ComparisonChange;
 }
 
 function ChangeBadge({ change }: Readonly<ChangeBadgeProps>) {
@@ -85,12 +75,12 @@ function DiffSection({ title, children, count }: Readonly<DiffSectionProps>) {
 }
 
 interface DiffViewProps {
-  readonly diff: RevisionDiff;
+  readonly view: ComparisonView;
 }
 
-/** O que mudou: blocos, conexões e raias, cada um com o tipo da mudança. */
-function DiffView({ diff }: Readonly<DiffViewProps>) {
-  if (isSameRevision(diff)) {
+/** O que mudou: blocos e conexões, cada um com o tipo da mudança. */
+function DiffView({ view }: Readonly<DiffViewProps>) {
+  if (isUnchanged(view)) {
     return (
       <output className="d-block small mt-3">
         As duas revisões têm o mesmo processo. Mudanças só de posição ou de
@@ -100,12 +90,14 @@ function DiffView({ diff }: Readonly<DiffViewProps>) {
   }
   return (
     <div role="status">
-      <DiffSection title="Blocos" count={diff.blocks.length}>
-        {diff.blocks.map((block) => (
-          <li key={block.nodeId}>
+      <DiffSection title="Blocos" count={view.blocks.length}>
+        {view.blocks.map((block) => (
+          <li key={`${block.change}:${block.nodeId}`}>
             <ChangeBadge change={block.change} />
             <strong>{block.name}</strong>
-            <span className="text-body-secondary">{` · ${block.kindLabel}`}</span>
+            {block.kindLabel === '' ? null : (
+              <span className="text-body-secondary">{` · ${block.kindLabel}`}</span>
+            )}
             {block.fields.length > 0 ? (
               <span className="d-block text-body-secondary">
                 {`Mudou: ${block.fields.join(', ')}`}
@@ -114,21 +106,11 @@ function DiffView({ diff }: Readonly<DiffViewProps>) {
           </li>
         ))}
       </DiffSection>
-      <DiffSection title="Conexões" count={diff.connections.length}>
-        {diff.connections.map((connection) => (
-          <li key={connection.edgeId}>
+      <DiffSection title="Conexões" count={view.connections.length}>
+        {view.connections.map((connection) => (
+          <li key={`${connection.change}:${connection.edgeId}`}>
             <ChangeBadge change={connection.change} />
             {connection.description}
-          </li>
-        ))}
-      </DiffSection>
-      <DiffSection title="Raias" count={diff.lanes.length}>
-        {diff.lanes.map((lane) => (
-          <li key={lane.laneId}>
-            <ChangeBadge change={lane.change} />
-            {lane.previousName
-              ? `${lane.previousName} → ${lane.name}`
-              : lane.name}
           </li>
         ))}
       </DiffSection>
@@ -136,33 +118,66 @@ function DiffView({ diff }: Readonly<DiffViewProps>) {
   );
 }
 
-type Comparison =
-  | { readonly kind: 'diff'; readonly diff: RevisionDiff }
-  | { readonly kind: 'unreadable' };
-
 export interface RevisionCompareProps {
-  readonly versions: readonly ProcessVersion[];
-  /** Texto do rascunho salvo; `null` quando nada foi salvo. */
-  readonly draftText: string | null;
+  readonly source: ProcessSource | null;
+  readonly processId: string;
+  readonly versions: readonly VersionSummary[];
+}
+
+interface SideSelectProps {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly sides: readonly Side[];
+  readonly onChange: (value: string) => void;
+}
+
+function SideSelect({
+  id,
+  label,
+  value,
+  sides,
+  onChange,
+}: Readonly<SideSelectProps>) {
+  return (
+    <CFormSelect
+      size="sm"
+      className="w-auto"
+      id={id}
+      label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {sides.map((side) => (
+        <option key={side.value} value={side.value}>
+          {side.label}
+        </option>
+      ))}
+    </CFormSelect>
+  );
 }
 
 /**
- * Compara duas revisões do processo: duas versões publicadas, ou uma versão e o rascunho salvo. Por padrão, a última
- * versão com o rascunho, ou as duas últimas versões quando não há rascunho.
+ * Compara duas revisões do processo pelo serviço: duas versões publicadas, ou uma versão e o rascunho salvo. Por
+ * padrão, a última versão com o rascunho.
  */
 export function RevisionCompare({
+  source,
+  processId,
   versions,
-  draftText,
 }: Readonly<RevisionCompareProps>) {
   const id = useId();
-  const revisions = revisionsOf({ versions, draftText });
-  const last = revisions.length - 1;
-  const [fromValue, setFromValue] = useState(revisions[last - 1]?.value ?? '');
-  const [toValue, setToValue] = useState(revisions[last]?.value ?? '');
-  const [comparison, setComparison] = useState<Comparison | null>(null);
+  const sides = sidesOf(versions);
+  const last = sides.length - 1;
+  const [fromValue, setFromValue] = useState(sides[last - 1]?.value ?? '');
+  const [toValue, setToValue] = useState(sides[last]?.value ?? '');
   const [open, setOpen] = useState(false);
+  const { reading, compare, reset } = useRevisionComparison({
+    source,
+    processId,
+  });
 
-  if (revisions.length < 2) {
+  if (versions.length === 0) {
     return null;
   }
   if (!open) {
@@ -180,78 +195,56 @@ export function RevisionCompare({
     );
   }
 
-  function compare() {
-    const from = revisions.find((revision) => revision.value === fromValue);
-    const to = revisions.find((revision) => revision.value === toValue);
-    const before = from ? parseDocument(from.text) : null;
-    const after = to ? parseDocument(to.text) : null;
-    if (before === null || after === null) {
-      setComparison({ kind: 'unreadable' });
-      return;
-    }
-    setComparison({
-      kind: 'diff',
-      diff: revisionDiff({ before: before.document, after: after.document }),
-    });
-  }
-
   return (
     <section aria-labelledby={`${id}-title`} className="mt-3">
       <h3 id={`${id}-title`} className="h6">
         Comparar revisões
       </h3>
       <div className="d-flex flex-wrap align-items-end gap-2">
-        <CFormSelect
-          size="sm"
-          className="w-auto"
+        <SideSelect
           id={`${id}-from`}
           label="Comparar"
           value={fromValue}
-          onChange={(event) => {
-            setFromValue(event.target.value);
-            setComparison(null);
+          sides={sides}
+          onChange={(value) => {
+            setFromValue(value);
+            reset();
           }}
-        >
-          {revisions.map((revision) => (
-            <option key={revision.value} value={revision.value}>
-              {revision.label}
-            </option>
-          ))}
-        </CFormSelect>
-        <CFormSelect
-          size="sm"
-          className="w-auto"
+        />
+        <SideSelect
           id={`${id}-to`}
           label="com"
           value={toValue}
-          onChange={(event) => {
-            setToValue(event.target.value);
-            setComparison(null);
+          sides={sides}
+          onChange={(value) => {
+            setToValue(value);
+            reset();
           }}
-        >
-          {revisions.map((revision) => (
-            <option key={revision.value} value={revision.value}>
-              {revision.label}
-            </option>
-          ))}
-        </CFormSelect>
+        />
         <CButton
           color="secondary"
           variant="outline"
           size="sm"
           type="button"
-          disabled={fromValue === toValue}
-          onClick={compare}
+          disabled={fromValue === toValue || reading.kind === 'comparing'}
+          onClick={() => {
+            void compare({ from: fromValue, to: toValue });
+          }}
         >
           Comparar
         </CButton>
       </div>
-      {comparison?.kind === 'unreadable' ? (
+      {reading.kind === 'comparing' ? (
+        <output className="d-block small text-body-secondary mt-3">
+          Comparando as revisões…
+        </output>
+      ) : null}
+      {reading.kind === 'failed' ? (
         <p role="alert" className="small text-danger mt-3 mb-0">
-          Não foi possível ler uma das revisões.
+          {reading.message}
         </p>
       ) : null}
-      {comparison?.kind === 'diff' ? <DiffView diff={comparison.diff} /> : null}
+      {reading.kind === 'ready' ? <DiffView view={reading.view} /> : null}
     </section>
   );
 }

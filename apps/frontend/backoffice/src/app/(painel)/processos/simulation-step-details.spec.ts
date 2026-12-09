@@ -1,0 +1,203 @@
+import type { SimulationResult } from '@/shared/api/process-simulation-contract';
+import { end, planOf, step } from '@/shared/process/engine-test-kit';
+import { linearPlan, nestedPlan } from '@/shared/process/engine-test-plans';
+
+import { simulationStepDetails } from './simulation-step-details';
+import { resultOf } from './simulation-test-kit';
+
+const ANSWERED_A: SimulationResult = resultOf({
+  applied: 1,
+  trail: [
+    { type: 'process-started' },
+    {
+      type: 'step-opened',
+      step: 'a',
+      token: 't1',
+      kind: 'task',
+      name: 'a',
+      waiting: 'person',
+    },
+    {
+      type: 'step-resolved',
+      step: 'a',
+      name: 'a',
+      by: 'person',
+      exits: [],
+      entries: [{ label: 'Volumes', text: '3' }],
+      note: 'Conferido',
+    },
+    {
+      type: 'step-opened',
+      step: 'b',
+      token: 't2',
+      kind: 'task',
+      name: 'b',
+      waiting: 'person',
+    },
+  ],
+  states: new Map([
+    ['start', 'done'],
+    ['a', 'done'],
+    ['b', 'active'],
+  ]),
+});
+
+describe('simulationStepDetails', () => {
+  it('junta, por etapa, o estado da resposta, os dados e os registros da trilha', () => {
+    const details = simulationStepDetails({
+      plan: linearPlan,
+      result: ANSWERED_A,
+    });
+
+    const answered = details.get('a');
+    expect(answered?.name).toBe('a');
+    expect(answered?.state).toBe('done');
+    expect(answered?.entries).toEqual([
+      { label: 'Volumes', value: '3' },
+      { label: 'Observação', value: 'Conferido' },
+    ]);
+    expect(answered?.events).toMatchObject([
+      { kind: 'step', stepRef: 'a', note: 'Conferido' },
+    ]);
+  });
+
+  it('traz a etapa aberta só com o estado e a que a simulação não alcançou sem nada', () => {
+    const details = simulationStepDetails({
+      plan: linearPlan,
+      result: ANSWERED_A,
+    });
+
+    expect(details.get('b')).toMatchObject({
+      state: 'active',
+      entries: [],
+      events: [],
+    });
+    expect(details.get('start')).toMatchObject({ state: 'done', events: [] });
+    const unreached = details.get('end');
+    expect(unreached).toMatchObject({ entries: [], events: [] });
+    expect(unreached?.state).toBeUndefined();
+  });
+
+  it('diz o caminho de uma decisão, com a regra do caminho padrão', () => {
+    const result = resultOf({
+      trail: [
+        {
+          type: 'decision-taken',
+          step: 'a',
+          name: 'a',
+          exits: [{ id: 'yes', name: 'Sim', condition: null }],
+          byDefault: true,
+        },
+      ],
+      states: new Map([['a', 'done']]),
+    });
+
+    const decided = simulationStepDetails({ plan: linearPlan, result }).get(
+      'a',
+    );
+
+    expect(decided?.entries).toEqual([
+      { label: 'Caminho seguido', value: 'Sim' },
+    ]);
+    expect(decided?.events).toMatchObject([
+      { kind: 'choice', detail: 'Sim (caminho padrão)' },
+    ]);
+  });
+
+  it('chama de parecer a observação da aprovação', () => {
+    const plan = planOf([
+      step({ id: 'start', kind: 'start', to: 'review' }),
+      step({ id: 'review', kind: 'approval', to: 'end' }),
+      end({ id: 'end' }),
+    ]);
+    const result = resultOf({
+      trail: [
+        {
+          type: 'step-resolved',
+          step: 'review',
+          name: 'review',
+          by: 'person',
+          exits: [{ id: 'approved', name: 'Aprovado', condition: null }],
+          entries: [],
+          note: 'De acordo',
+        },
+      ],
+      states: new Map([['review', 'done']]),
+    });
+
+    const review = simulationStepDetails({ plan, result }).get('review');
+
+    expect(review?.entries).toEqual([
+      { label: 'Caminho seguido', value: 'Aprovado' },
+      { label: 'Parecer', value: 'De acordo' },
+    ]);
+  });
+
+  it('põe as entradas e as saídas do subprocesso nele e o que sai de dentro na etapa interna', () => {
+    const result = resultOf({
+      trail: [
+        {
+          type: 'subprocess-entered',
+          step: 'sub',
+          name: 'sub',
+          inputs: { valor: 1500 },
+        },
+        {
+          type: 'step-resolved',
+          step: 'sub/check',
+          name: 'check',
+          by: 'person',
+          exits: [],
+          entries: [{ label: 'Conferido', text: 'Sim' }],
+          note: null,
+        },
+        {
+          type: 'subprocess-finished',
+          step: 'sub',
+          name: 'sub',
+          outputs: { total: 1500 },
+        },
+      ],
+      states: new Map([
+        ['sub', 'done'],
+        ['sub/check', 'done'],
+      ]),
+    });
+
+    const details = simulationStepDetails({ plan: nestedPlan, result });
+
+    expect(details.get('sub')?.entries).toEqual([
+      { label: 'Entrada: valor', value: '1500' },
+      { label: 'total', value: '1500' },
+    ]);
+    expect(details.get('sub/check')).toMatchObject({
+      name: 'check',
+      state: 'done',
+      entries: [{ label: 'Conferido', value: 'Sim' }],
+    });
+  });
+
+  it('fica com a última conclusão da etapa quando o processo volta a ela', () => {
+    const resolved = (text: string) =>
+      ({
+        type: 'step-resolved',
+        step: 'a',
+        name: 'a',
+        by: 'person',
+        exits: [],
+        entries: [{ label: 'Volumes', text }],
+        note: null,
+      }) as const;
+    const result = resultOf({
+      trail: [resolved('3'), resolved('5')],
+      states: new Map([['a', 'done']]),
+    });
+
+    const details = simulationStepDetails({ plan: linearPlan, result });
+
+    expect(details.get('a')?.entries).toEqual([
+      { label: 'Volumes', value: '5' },
+    ]);
+    expect(details.get('a')?.events).toHaveLength(2);
+  });
+});

@@ -50,6 +50,8 @@ function ReferenceRow({
 /**
  * Dados que as expressões deste bloco podem ler: os dos blocos por onde o fluxo passa antes e, dentro de um
  * subprocesso, as entradas dele. Copiar põe a referência na área de transferência, pronta para colar numa expressão.
+ *
+ * WHY: a área de transferência pode ser negada pelo navegador; a referência continua visível para digitar.
  */
 export function AvailableData({
   steps,
@@ -61,7 +63,6 @@ export function AvailableData({
 
   function copy(reference: string) {
     setCopied(reference);
-    // WHY: a área de transferência pode ser negada pelo navegador; a referência continua visível para digitar.
     void navigator.clipboard?.writeText(reference).catch(() => undefined);
   }
 

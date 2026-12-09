@@ -1,4 +1,9 @@
-import { API_ERROR_MESSAGES } from '@/shared/api/api-result';
+import { API_ERROR_MESSAGES, failed } from '@/shared/api/api-result';
+import {
+  FAKE_PROCESS_TIME,
+  type FakeProcessApi,
+  fakeProcessApi,
+} from '@/shared/api/process-api-fake';
 
 import {
   FAKE_WORKSPACE_ID,
@@ -7,15 +12,11 @@ import {
 } from './board-service-fake';
 import { type FakeServiceBoard, serviceCard } from './board-service-records';
 import type { ProcessVersion } from './catalog';
-import { TEST_CREATED_AT, testDefinition } from './catalog-test-data';
-import {
-  type FakeDefinitionsApi,
-  fakeDefinitionsApi,
-} from './definitions-api-fake';
 import { begin } from './engine-test-kit';
 import { linearPlan } from './engine-test-plans';
 import {
   loadRemoteRunView,
+  type PlanOfDocument,
   type RemoteRunView,
   type RunViewApi,
 } from './run-view-http';
@@ -25,17 +26,17 @@ const AT = '2026-11-26T12:00:00.000Z';
 /** Execução parada na primeira etapa do roteiro em linha. */
 const run = begin(linearPlan);
 
+const DOCUMENT = { version: 2, marca: 'desenho publicado' };
+
 const version: ProcessVersion = {
   version: run.version,
-  publishedAt: TEST_CREATED_AT,
-  documentText: 'desenho publicado',
+  publishedAt: FAKE_PROCESS_TIME,
+  documentText: JSON.stringify(DOCUMENT),
   plan: linearPlan,
 };
 
-const definition = testDefinition({
-  id: run.definitionId,
-  versions: [version],
-});
+const planOf: PlanOfDocument = (document) =>
+  document.marca === undefined ? null : linearPlan;
 
 const board: FakeServiceBoard = {
   id: 'board-1',
@@ -78,16 +79,25 @@ const otherBoard: FakeServiceBoard = {
 
 interface Server extends RunViewApi {
   readonly service: FakeBoardService;
-  readonly processDefinitions: FakeDefinitionsApi;
+  readonly processes: FakeProcessApi;
 }
 
-function server(): Server {
+function server(versionCount = 1): Server {
   const service = fakeBoardService({ boards: [board, otherBoard] });
   return {
     service,
     board: service.board,
     cards: service.cards,
-    processDefinitions: fakeDefinitionsApi([definition]),
+    processes: fakeProcessApi([
+      {
+        id: run.definitionId,
+        name: run.name,
+        document: DOCUMENT,
+        versions: Array.from({ length: versionCount }, () => ({
+          document: DOCUMENT,
+        })),
+      },
+    ]),
   };
 }
 
@@ -110,6 +120,7 @@ function load(params: LoadParams): Promise<RemoteRunView> {
     workspaceId,
     ref: { boardId, cardId },
     at: AT,
+    planOf,
   });
 }
 
@@ -133,7 +144,7 @@ describe('loadRemoteRunView', () => {
     });
   });
 
-  it('lê o quadro e o card no workspace ativo, e depois só a definição do processo da execução', async () => {
+  it('lê o quadro e o card no workspace ativo, e depois só a versão do processo da execução', async () => {
     const api = server();
 
     await load({ api });
@@ -142,8 +153,8 @@ describe('loadRemoteRunView', () => {
       { operation: 'viewBoard', target: 'board-1' },
       { operation: 'viewCard', target: 'card-1' },
     ]);
-    expect(api.processDefinitions.calls).toEqual([
-      { operation: 'get', id: run.definitionId },
+    expect(api.processes.calls).toEqual([
+      `readVersion:${run.definitionId}@${run.version}`,
     ]);
   });
 
@@ -202,7 +213,7 @@ describe('loadRemoteRunView', () => {
     });
   });
 
-  it('diz que o card não tem processo, sem ler definição nenhuma', async () => {
+  it('diz que o card não tem processo, sem ler versão nenhuma', async () => {
     const api = server();
 
     const result = await load({ api, cardId: 'card-2' });
@@ -212,12 +223,12 @@ describe('loadRemoteRunView', () => {
       cardLabel: 'VD-2 Sem processo',
       backHref: '/quadro?quadro=board-1&card=VD-2',
     });
-    expect(api.processDefinitions.calls).toEqual([]);
+    expect(api.processes.calls).toEqual([]);
   });
 
   it('diz que falta o desenho quando o servidor não tem o processo', async () => {
     const api = server();
-    api.processDefinitions.drop(run.definitionId);
+    api.processes.drop(run.definitionId);
 
     const result = await load({ api });
 
@@ -228,15 +239,28 @@ describe('loadRemoteRunView', () => {
   });
 
   it('diz que falta o desenho quando o processo não tem a versão da execução', async () => {
-    const api = server();
-    api.processDefinitions.put({ ...definition, versions: [] });
+    const api = server(0);
 
     expect(await load({ api })).toMatchObject({ kind: 'no-version' });
   });
 
-  it('devolve a falha com a mensagem da API quando a definição não pode ser lida', async () => {
+  it('diz que falta o desenho quando o serviço devolve um desenho que o roteiro não lê', async () => {
     const api = server();
-    api.processDefinitions.failNext({ operation: 'get', kind: 'timeout' });
+
+    const result = await loadRemoteRunView({
+      api,
+      workspaceId: FAKE_WORKSPACE_ID,
+      ref: { boardId: 'board-1', cardId: 'card-1' },
+      at: AT,
+      planOf: () => null,
+    });
+
+    expect(result).toMatchObject({ kind: 'no-version' });
+  });
+
+  it('devolve a falha com a mensagem da API quando a versão não pode ser lida', async () => {
+    const api = server();
+    api.processes.failNext('readVersion', failed({ kind: 'timeout' }));
 
     expect(await load({ api })).toEqual({
       kind: 'failed',

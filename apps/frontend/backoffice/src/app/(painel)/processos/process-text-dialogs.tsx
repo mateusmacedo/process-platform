@@ -1,28 +1,30 @@
 import { CFormInput, CFormTextarea } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
 
-import type { ProcessCatalog } from '@/shared/process/catalog';
-import { nameRefusal } from '@/shared/process/catalog-names';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
+
+import type { ActionRefusal } from './catalog-actions';
+
+const NAME_REQUIRED = 'Informe o nome do processo.';
 
 export interface ProcessNameDialogProps {
   readonly title: string;
   readonly confirmLabel: string;
   readonly initialName: string;
-  readonly catalog: ProcessCatalog;
-  /** Processo renomeado; o nome atual dele não conta como repetido. */
-  readonly definitionId?: string;
-  readonly onSave: (name: string) => void;
+  /** Faz a ação com o nome; devolve o motivo da recusa do serviço, que o diálogo mostra, ou `null` quando foi feita. */
+  readonly onSave: (name: string) => Promise<ActionRefusal>;
   readonly onCancel: () => void;
 }
 
-/** Nome de um processo novo ou do aberto, conferido enquanto se digita: obrigatório e único no catálogo. */
+/**
+ * Nome de um processo novo ou do aberto. O nome vazio é recusado enquanto se digita; o resto (nome repetido, sem
+ * diferenciar maiúsculas e contando os arquivados) é do serviço, e a recusa dele aparece sob o campo. NOTE: o botão de
+ * envio escondido faz o Enter no campo enviar o formulário.
+ */
 export function ProcessNameDialog({
   title,
   confirmLabel,
   initialName,
-  catalog,
-  definitionId,
   onSave,
   onCancel,
 }: Readonly<ProcessNameDialogProps>) {
@@ -30,16 +32,24 @@ export function ProcessNameDialog({
   const feedbackId = useId();
   const [name, setName] = useState(initialName);
   const [touched, setTouched] = useState(false);
-  const refusal = nameRefusal({ catalog, name, definitionId });
-  const showRefusal = refusal !== undefined && (touched || name !== '');
+  const [saving, setSaving] = useState(false);
+  const [serviceRefusal, setServiceRefusal] = useState<ActionRefusal>(null);
+  const emptyRefusal = name.trim() === '' ? NAME_REQUIRED : null;
+  const refusal = emptyRefusal ?? serviceRefusal;
+  const showRefusal = refusal !== null && (touched || name !== '');
 
-  function save(event?: SubmitEvent<HTMLFormElement>) {
+  async function save(event?: SubmitEvent<HTMLFormElement>) {
     event?.preventDefault();
-    if (refusal !== undefined) {
+    if (emptyRefusal !== null) {
       setTouched(true);
       return;
     }
-    onSave(name.trim());
+    if (saving) {
+      return;
+    }
+    setSaving(true);
+    setServiceRefusal(await onSave(name.trim()));
+    setSaving(false);
   }
 
   return (
@@ -47,28 +57,29 @@ export function ProcessNameDialog({
       visible
       title={title}
       confirmLabel={confirmLabel}
-      confirmDisabled={refusal !== undefined}
-      onConfirm={() => save()}
+      confirmDisabled={emptyRefusal !== null || saving}
+      onConfirm={() => void save()}
       onCancel={onCancel}
     >
-      <form onSubmit={save}>
+      <form onSubmit={(event) => void save(event)}>
         <CFormInput
           id={inputId}
           label="Nome do processo"
           value={name}
           invalid={showRefusal}
+          aria-invalid={showRefusal ? true : undefined}
           aria-describedby={showRefusal ? feedbackId : undefined}
           onChange={(event) => {
             setName(event.target.value);
+            setServiceRefusal(null);
             setTouched(true);
           }}
         />
         {showRefusal ? (
           <div id={feedbackId} className="invalid-feedback d-block">
-            {refusal.message}
+            {refusal}
           </div>
         ) : null}
-        {/* NOTE: sem botão de envio, o Enter no campo não enviaria o formulário. */}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
     </ConfirmModal>

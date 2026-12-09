@@ -40,6 +40,9 @@ export interface BlockPropertiesProps {
 /**
  * Propriedades do bloco selecionado: tipo, título, campos do tipo, campos a preencher, entradas e saídas de dados,
  * ramos, os dados que as expressões dele podem ler, ações, problemas, duplicar e excluir.
+ *
+ * NOTE: `pinKeys` fixa as chaves que uma expressão passou a citar: a sugerida pelo nome vira a escrita, e renomear o
+ * bloco ou o campo depois não quebra a expressão.
  */
 export function BlockProperties({
   node,
@@ -60,10 +63,6 @@ export function BlockProperties({
   );
   const inputs = owner === undefined ? [] : [...declaredInputs(owner)];
 
-  /**
-   * Fixa as chaves que uma expressão passou a citar: a sugerida pelo nome vira a escrita, e renomear o bloco ou o
-   * campo depois não quebra a expressão.
-   */
   function pinKeys(pick: DataPick) {
     const picked = graph.nodes.find(
       (candidate) => candidate.id === pick.nodeId,

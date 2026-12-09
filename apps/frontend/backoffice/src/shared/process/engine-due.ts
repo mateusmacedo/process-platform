@@ -37,6 +37,7 @@ export interface StepDueParams {
   readonly since: string;
 }
 
+// NOTE: `until` é data e horário locais, sem fuso: o `Date` lê no fuso de quem executa.
 function timerDueAt(params: StepDueParams): string | undefined {
   const { step, since } = params;
   if (step.duration !== undefined) {
@@ -45,7 +46,6 @@ function timerDueAt(params: StepDueParams): string | undefined {
   if (step.until === undefined) {
     return undefined;
   }
-  // NOTE: `until` é data e horário locais, sem fuso: o `Date` lê no fuso de quem executa.
   const date = new Date(step.until);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }

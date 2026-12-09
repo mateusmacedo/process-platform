@@ -60,7 +60,12 @@ function commandFor({
   }
 }
 
-/** Atalhos de teclado do editor, ouvidos no documento inteiro. */
+/**
+ * Atalhos de teclado do editor, ouvidos no documento inteiro.
+ *
+ * NOTE: Delete e Backspace só apagam a seleção com o foco no canvas ou em lugar nenhum, para não surpreender quem está
+ * num botão da barra ou do painel.
+ */
 export function useEditorShortcuts({
   canvasRef,
   commands,
@@ -70,8 +75,6 @@ export function useEditorShortcuts({
     if (!shortcut || isEditableTarget(event.target)) {
       return;
     }
-    // NOTE: Delete e Backspace só apagam a seleção com o foco no canvas ou em lugar nenhum, para não surpreender
-    // quem está num botão da barra ou do painel.
     const inCanvas = isFocusInCanvas({
       target: event.target,
       canvas: canvasRef.current,

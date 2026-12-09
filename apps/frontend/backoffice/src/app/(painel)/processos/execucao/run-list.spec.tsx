@@ -1,8 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 
 import type { CardData } from '@/shared/api/board-contract';
-import { PANEL_API_OFF_MESSAGE } from '@/shared/api/panel-api';
-import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
   deliveryPlan,
   deliveryRun,
@@ -25,7 +23,6 @@ import { parallelPlan } from '@/shared/process/engine-test-plans';
 import type { ProcessRun } from '@/shared/process/run';
 
 import { serviceServer } from '../service-test-kit';
-import { RunList } from './run-list';
 import {
   cardsInOrder,
   renderList,
@@ -265,20 +262,5 @@ describe('RunList', () => {
       'Não foi possível ler os quadros Vendas, Suporte. A lista pode estar incompleta.',
     );
     expect(screen.getByText('Nenhuma execução em andamento.')).toBeTruthy();
-  });
-});
-
-describe('RunList sem a API do painel', () => {
-  it('diz que os quadros precisam da API, sem oferecer a nova tentativa', async () => {
-    render(
-      <PanelApiProvider value={null}>
-        <RunList />
-      </PanelApiProvider>,
-    );
-
-    expect(await screen.findByText(PANEL_API_OFF_MESSAGE)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByText('Nenhuma execução em andamento.')).toBeNull();
   });
 });

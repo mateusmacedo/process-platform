@@ -1,37 +1,30 @@
+import type { ApiResult } from '@/shared/api/api-result';
+import type { ProcessApi } from '@/shared/api/process-api';
 import type {
-  CatalogResult,
-  ProcessCatalog,
-  ProcessVersion,
-} from '@/shared/process/catalog';
-import {
-  archiveDefinition,
-  createDefinition,
-  describeDefinition,
-  duplicateDefinition,
-  renameDefinition,
-  restoreDefinition,
-  saveDraft,
-} from '@/shared/process/catalog-changes';
+  ProcessDocumentPayload,
+  ProcessSummary,
+} from '@/shared/api/process-contract';
+import { processErrorMessage } from '@/shared/api/process-errors';
 
+import { textOfPayload } from './document-payload';
 import { neighborDefinition } from './open-process';
 import type { ProcessWorkspace } from './use-process-workspace';
 
+/** O que sobrou de uma ação: o motivo em PT-BR, pronto para a tela, ou `null` quando ela foi feita. */
+export type ActionRefusal = string | null;
+
 export interface CatalogActions {
   /** Cria o processo e abre, depois de confirmar a troca quando o rascunho aberto tem alteração não salva. */
-  readonly create: (name: string) => void;
-  readonly rename: (name: string) => void;
-  readonly describe: (description: string) => void;
+  readonly create: (name: string) => Promise<ActionRefusal>;
+  readonly rename: (name: string) => Promise<ActionRefusal>;
+  readonly describe: (description: string) => Promise<ActionRefusal>;
   /** Duplica o processo aberto e abre a cópia. */
   readonly duplicate: () => void;
   /** Arquiva o processo aberto e abre o vizinho dele na lista. */
   readonly archive: () => void;
-  readonly restore: (definitionId: string) => void;
+  readonly restore: (processId: string) => void;
   /** Substitui o rascunho do processo aberto pelo desenho da versão e reabre o editor. */
-  readonly openVersion: (version: ProcessVersion) => void;
-}
-
-function nowIso(): string {
-  return new Date().toISOString();
+  readonly openVersion: (version: number) => void;
 }
 
 /** O que as ações usam da página de processos. */
@@ -39,112 +32,205 @@ export type CatalogActionsWorkspace = Pick<
   ProcessWorkspace,
   | 'active'
   | 'live'
+  | 'archived'
+  | 'opened'
   | 'openProcess'
   | 'requestGuarded'
   | 'showNotice'
   | 'remount'
 > & {
-  readonly access: Pick<ProcessWorkspace['access'], 'update'>;
+  readonly catalog: Pick<ProcessWorkspace['catalog'], 'source' | 'refresh'>;
 };
 
-/** As ações do seletor de processos sobre o catálogo; recusa inesperada (outra aba mudou o catálogo) vira aviso. */
+export interface CatalogActionsParams {
+  readonly workspace: CatalogActionsWorkspace;
+  /** O desenho com que um processo novo nasce. */
+  readonly newDocument: ProcessDocumentPayload;
+}
+
+interface Transition {
+  /** O processo como a lista o mostra; a revisão dele é a que a mudança confere (`If-Match`). */
+  readonly process: ProcessSummary;
+  readonly change: (
+    api: ProcessApi,
+    on: {
+      readonly workspaceId: string;
+      readonly processId: string;
+      readonly revision: number;
+    },
+  ) => Promise<ApiResult<ProcessSummary>>;
+}
+
+/**
+ * As ações do seletor de processos sobre o serviço. Cada ação devolve o motivo da recusa em PT-BR (o diálogo o mostra)
+ * ou `null`; as que não têm diálogo mostram a recusa como aviso da página.
+ *
+ * NOTE: criar abre o processo novo, então `guardedCreate` espera a confirmação da troca quando o rascunho aberto tem
+ * alteração não salva. Sem confirmação a esperar, a recusa volta ao diálogo; depois de uma confirmação, o diálogo já
+ * fechou e ela vira aviso.
+ */
 export function createCatalogActions(
-  workspace: CatalogActionsWorkspace,
+  params: CatalogActionsParams,
 ): CatalogActions {
-  const { access, active, live, openProcess, requestGuarded, showNotice } =
-    workspace;
-  const { update } = access;
+  const { workspace, newDocument } = params;
+  const { active, live, archived, opened, catalog } = workspace;
+  const { openProcess, requestGuarded, showNotice, remount } = workspace;
+  const { source, refresh } = catalog;
   const activeId = active?.id;
 
-  function apply(change: (catalog: ProcessCatalog) => CatalogResult) {
-    const result = update(change);
-    if (!result.ok) {
-      showNotice(result.refusal.message);
+  async function create(name: string): Promise<ActionRefusal> {
+    if (source === null) {
+      return null;
     }
-    return result.ok;
+    const created = await source.api.createProcess({
+      workspaceId: source.workspaceId,
+      name,
+      document: newDocument,
+    });
+    if (!created.ok) {
+      return processErrorMessage(created.error);
+    }
+    await refresh();
+    openProcess(created.value.id);
+    return null;
   }
 
-  function create(name: string) {
-    requestGuarded(() => {
-      const result = update((catalog) =>
-        createDefinition({ catalog, name, at: nowIso() }),
-      );
-      if (result.ok) {
-        openProcess(result.definitionId);
-      } else {
-        showNotice(result.refusal.message);
-      }
+  async function transit(request: Transition): Promise<ActionRefusal> {
+    if (source === null) {
+      return null;
+    }
+    const { api, workspaceId } = source;
+    const { process } = request;
+    const changed = await request.change(api, {
+      workspaceId,
+      processId: process.id,
+      revision: process.revision,
+    });
+    if (!changed.ok) {
+      return processErrorMessage(changed.error);
+    }
+    await refresh();
+    return null;
+  }
+
+  async function changeActive(change: {
+    readonly name?: string;
+    readonly description?: string;
+  }): Promise<ActionRefusal> {
+    if (active === undefined) {
+      return null;
+    }
+    return transit({
+      process: active,
+      change: (api, on) => api.changeProcess({ ...on, ...change }),
     });
   }
 
+  function reportRefusal(refusal: ActionRefusal) {
+    if (refusal !== null) {
+      showNotice(refusal);
+    }
+  }
+
+  async function guardedCreate(name: string): Promise<ActionRefusal> {
+    let immediate = true;
+    let started: Promise<ActionRefusal> | null = null;
+    requestGuarded(() => {
+      if (immediate) {
+        started = create(name);
+      } else {
+        void create(name).then(reportRefusal);
+      }
+    });
+    immediate = false;
+    return started ?? null;
+  }
+
   function duplicate() {
-    if (activeId === undefined) {
+    if (source === null || activeId === undefined) {
       return;
     }
+    const { api, workspaceId } = source;
     requestGuarded(() => {
-      const result = update((catalog) =>
-        duplicateDefinition({ catalog, definitionId: activeId, at: nowIso() }),
-      );
-      if (result.ok) {
-        openProcess(result.definitionId);
-      } else {
-        showNotice(result.refusal.message);
-      }
+      void api
+        .duplicateProcess({
+          workspaceId,
+          processId: activeId,
+          idempotencyKey: crypto.randomUUID(),
+        })
+        .then(async (result) => {
+          if (!result.ok) {
+            showNotice(processErrorMessage(result.error));
+            return;
+          }
+          await refresh();
+          openProcess(result.value.id);
+        });
     });
   }
 
   function archive() {
-    if (activeId === undefined) {
+    if (active === undefined) {
       return;
     }
-    const neighbor = neighborDefinition({ live, definitionId: activeId });
+    const neighbor = neighborDefinition({ live, definitionId: active.id });
     requestGuarded(() => {
-      const archived = apply((catalog) =>
-        archiveDefinition({ catalog, definitionId: activeId, at: nowIso() }),
-      );
-      if (archived && neighbor !== undefined) {
-        openProcess(neighbor.id);
-      }
+      void transit({
+        process: active,
+        change: (api, on) => api.archiveProcess(on),
+      }).then((refusal) => {
+        reportRefusal(refusal);
+        if (refusal === null && neighbor !== undefined) {
+          openProcess(neighbor.id);
+        }
+      });
     });
   }
 
-  function onActive(
-    change: (params: {
-      readonly catalog: ProcessCatalog;
-      readonly definitionId: string;
-      readonly at: string;
-    }) => CatalogResult,
-  ) {
-    if (activeId === undefined) {
-      return false;
+  function restore(processId: string) {
+    const process = archived.find((item) => item.id === processId);
+    if (process === undefined) {
+      return;
     }
-    return apply((catalog) =>
-      change({ catalog, definitionId: activeId, at: nowIso() }),
-    );
+    void transit({
+      process,
+      change: (api, on) => api.restoreProcess(on),
+    }).then(reportRefusal);
+  }
+
+  function openVersion(version: number) {
+    if (source === null || activeId === undefined || opened.kind !== 'ready') {
+      return;
+    }
+    const { api, workspaceId } = source;
+    const { store } = opened;
+    void api
+      .readVersion({ workspaceId, processId: activeId, version })
+      .then(async (read) => {
+        if (!read.ok) {
+          showNotice(processErrorMessage(read.error));
+          return;
+        }
+        try {
+          await store.save(textOfPayload(read.value.document));
+          remount();
+        } catch (error) {
+          showNotice(
+            error instanceof Error
+              ? error.message
+              : 'O rascunho não pôde ser substituído.',
+          );
+        }
+      });
   }
 
   return {
-    create,
-    rename: (name) => {
-      onActive((params) => renameDefinition({ ...params, name }));
-    },
-    describe: (description) => {
-      onActive((params) => describeDefinition({ ...params, description }));
-    },
+    create: guardedCreate,
+    rename: (name) => changeActive({ name }),
+    describe: (description) => changeActive({ description }),
     duplicate,
     archive,
-    restore: (definitionId) => {
-      apply((catalog) =>
-        restoreDefinition({ catalog, definitionId, at: nowIso() }),
-      );
-    },
-    openVersion: (version) => {
-      const saved = onActive((params) =>
-        saveDraft({ ...params, text: version.documentText }),
-      );
-      if (saved) {
-        workspace.remount();
-      }
-    },
+    restore,
+    openVersion,
   };
 }

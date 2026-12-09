@@ -128,8 +128,8 @@ describe('readBoardCard', () => {
   });
 });
 
+// NOTE: `stored` é o roteiro em linha como o quadro o guarda, na versão da execução de teste.
 describe('readRunningCards', () => {
-  /** O roteiro em linha como o quadro o guarda, na versão da execução de teste. */
   const stored = {
     definitionId: run.definitionId,
     version: run.version,

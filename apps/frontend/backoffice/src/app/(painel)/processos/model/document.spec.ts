@@ -7,7 +7,6 @@ import {
   type Lane,
   laneAtBlock,
   laneBands,
-  laneIssues,
   MAX_LANE_WIDTH,
   moveLane,
   type ProcessDocument,
@@ -344,17 +343,5 @@ describe('growLanesToFit', () => {
     expect(growLanesToFit({ document: roomy, nodeIds: ['loose'] })).toBe(roomy);
     expect(growLanesToFit({ document: roomy, nodeIds: ['late'] })).toBe(roomy);
     expect(growLanesToFit({ document: roomy, nodeIds: ['x'] })).toBe(roomy);
-  });
-});
-
-describe('laneIssues', () => {
-  it('aponta raia sem nome e nome repetido, sem diferença de maiúsculas', () => {
-    expect(
-      laneIssues([
-        { id: 'a', name: 'Vendas', width: LANE_WIDTH },
-        { id: 'b', name: ' vendas ', width: LANE_WIDTH },
-        { id: 'c', name: '', width: LANE_WIDTH },
-      ]).map((issue) => issue.key),
-    ).toEqual(['duplicate-lane:b', 'unnamed-lane:c']);
   });
 });

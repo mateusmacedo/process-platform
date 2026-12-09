@@ -10,6 +10,7 @@ import {
 import { parseRunViewRef } from '@/shared/process/run-view-store';
 
 import { NO_WORKSPACE_MESSAGE } from '../use-boards-reading';
+import { planOfDocument } from '../version-plan';
 import { REF_PARAM } from './run-links';
 
 /** O que o endereço e a API dizem sobre a execução pedida. */
@@ -42,11 +43,18 @@ interface LoadParams {
  * Situação da execução pedida no endereço, lida da API do painel, no workspace ativo; sem workspace ativo, a falha que
  * pede para escolher um. A leitura acontece depois de montar, no navegador, para a rota continuar estática, e de novo
  * quando a pessoa volta para a aba ou troca de workspace, para a situação não ficar velha.
+ *
+ * NOTE: `latestRequest` é o número do pedido mais recente; a resposta de um pedido anterior é descartada.
+ *
+ * NOTE: o Next mantém a rota anterior montada e escondida, sem os efeitos. O efeito de carga roda de novo quando ela
+ * volta a aparecer, e é nele que ela lê a referência do novo endereço.
+ *
+ * NOTE: com uma leitura a caminho, a volta do foco não pede outra (`enabled`): a silenciosa que falhasse deixaria a
+ * tela no carregamento para sempre.
  */
 export function useRemoteRun(api: PanelApi): RemoteRun {
   const workspaceId = useOptionalSession()?.activeWorkspace?.id;
   const [reading, setReading] = useState<RemoteRunReading>(PENDING);
-  /** Número do pedido mais recente; a resposta de um pedido anterior é descartada. */
   const latestRequest = useRef(0);
 
   const load = useCallback(
@@ -71,6 +79,7 @@ export function useRemoteRun(api: PanelApi): RemoteRun {
         workspaceId,
         ref,
         at: new Date().toISOString(),
+        planOf: planOfDocument,
       });
       if (request !== latestRequest.current) {
         return;
@@ -84,8 +93,6 @@ export function useRemoteRun(api: PanelApi): RemoteRun {
   );
 
   useEffect(() => {
-    // NOTE: o Next mantém a rota anterior montada e escondida, sem os efeitos. Este roda de novo quando ela volta a
-    // aparecer, e é aqui que ela lê a referência do novo endereço.
     void load({ silent: false });
   }, [load]);
 
@@ -93,8 +100,6 @@ export function useRemoteRun(api: PanelApi): RemoteRun {
     reload: () => {
       void load({ silent: true });
     },
-    // NOTE: com uma leitura a caminho, a volta do foco não pede outra: a silenciosa que falhasse deixaria a tela no
-    // carregamento para sempre.
     enabled: reading.kind !== 'pending',
   });
 

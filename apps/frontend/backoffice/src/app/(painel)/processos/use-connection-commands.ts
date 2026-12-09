@@ -38,17 +38,25 @@ export function draggedFrom(
  * Ligar e religar blocos pelo canvas. A regra é a mesma do modelo: o canvas a consulta durante o arraste, para pintar a
  * linha e dizer o motivo da recusa, e o comando a aplica de novo antes de gravar. A última recusa fica guardada até a
  * próxima ligação feita ou até o usuário fechar o aviso.
+ *
+ * NOTE: durante a reconexão, a conexão arrastada (`reconnecting`) não conta como ocupando a saída nem a entrada.
+ *
+ * NOTE: `explainConnection` devolve o motivo, em PT-BR, para a ligação arrastada não poder ser feita; `null` quando ela
+ * pode.
+ *
+ * NOTE: `reportRefusal` guarda o motivo para o aviso quando a ligação é solta sobre um ponto que a recusa.
+ *
+ * WHY: os callbacks de reconexão (`onReconnectStart` e os seguintes) seguem a assinatura posicional que o React Flow
+ * chama.
  */
 export function useConnectionCommands({
   graph,
   change,
   createId,
 }: Readonly<UseConnectionCommandsParams>) {
-  // NOTE: durante a reconexão, a conexão arrastada não conta como ocupando a saída nem a entrada.
   const reconnecting = useRef<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
 
-  /** Motivo, em PT-BR, para a ligação arrastada não poder ser feita; `null` quando ela pode. */
   function explainConnection(dragged: DraggedConnection): string | null {
     const problem = connectionProblem({
       graph,
@@ -81,7 +89,6 @@ export function useConnectionCommands({
     });
   }
 
-  /** Ligação solta sobre um ponto que a recusa: guarda o motivo para o aviso. */
   function reportRefusal(state: FinalConnectionState) {
     const dragged = draggedFrom(state);
     if (state.isValid || dragged === null) {
@@ -90,7 +97,6 @@ export function useConnectionCommands({
     setRefusal(explainConnection(dragged));
   }
 
-  // WHY: os callbacks de reconexão seguem a assinatura posicional que o React Flow chama.
   function onReconnectStart(_event: unknown, edge: ProcessEdge) {
     reconnecting.current = edge.id;
   }

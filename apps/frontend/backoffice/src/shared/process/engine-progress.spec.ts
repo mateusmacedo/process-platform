@@ -191,12 +191,12 @@ describe('runProgress', () => {
 
     it('conta as etapas internas que o subprocesso à frente alcança a partir do início dele', () => {
       const run = begin(plan);
+      const reachable = ['a', 'sub/check', 'sub/pick', 'simple'];
 
-      // a, sub/check, sub/pick e simple; sub/orphan não é alcançada.
       expect(runProgress({ plan, run })).toEqual({
         done: 0,
-        remaining: 4,
-        total: 4,
+        remaining: reachable.length,
+        total: reachable.length,
       });
     });
 

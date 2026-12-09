@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import { createAccessApi } from '@/shared/api/access-api';
-import { PANEL_API_OFF_MESSAGE, type PanelApi } from '@/shared/api/panel-api';
+import type { PanelApi } from '@/shared/api/panel-api';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import { useReloadOnFocus } from '@/shared/hooks/use-reload-on-focus';
 import { createHttpBoardsSource } from '@/shared/process/board-runs-http';
@@ -21,13 +21,11 @@ export interface BoardsAccess<L> {
   readonly reading: BoardsState<L>;
   /** Lê de novo, trocando a tela pelo carregamento: depois de uma falha ou de uma lista incompleta. */
   readonly retry: () => void;
-  /** Ler de novo pode mudar a leitura; sem a API do painel, não pode, e a tela não oferece a nova tentativa. */
-  readonly canRetry: boolean;
 }
 
 const PENDING = { kind: 'pending' } as const;
 
-/** A falha da leitura com a API ligada e nenhum espaço de trabalho ativo; é a mesma frase da tela do quadro. */
+/** A falha da leitura sem nenhum espaço de trabalho ativo; é a mesma frase da tela do quadro. */
 export const NO_WORKSPACE_MESSAGE =
   'Escolha um espaço de trabalho para ver os quadros.';
 
@@ -46,17 +44,14 @@ function failingSource<L>(message: string): BoardsSource<L> {
 }
 
 interface SourceParams<L> {
-  readonly api: PanelApi | null;
+  readonly api: PanelApi;
   readonly workspaceId: string | undefined;
   readonly collect: CollectBoards<L>;
 }
 
-/** O serviço `board` no workspace ativo; sem a API, ou sem workspace ativo, a falha que diz o que falta. */
+/** O serviço `board` no workspace ativo; sem workspace ativo, a falha que diz o que falta. */
 function sourceOf<L>(params: SourceParams<L>): BoardsSource<L> {
   const { api, workspaceId, collect } = params;
-  if (api === null) {
-    return failingSource(PANEL_API_OFF_MESSAGE);
-  }
   if (!workspaceId) {
     return failingSource(NO_WORKSPACE_MESSAGE);
   }
@@ -67,25 +62,23 @@ function sourceOf<L>(params: SourceParams<L>): BoardsSource<L> {
   });
 }
 
-interface FocusReloadParams<L extends { readonly kind: 'loaded' }> {
-  readonly api: PanelApi | null;
-  readonly reading: BoardsState<L>;
-}
-
-// NOTE: sem a API, não há quadro para reler. Com uma leitura a caminho, a volta do foco não pede outra: a
-// silenciosa que falhasse deixaria a tela no carregamento para sempre.
+// NOTE: com uma leitura a caminho, a volta do foco não pede outra: a silenciosa que falhasse deixaria a tela no
+// carregamento para sempre.
 function reloadsOnFocus<L extends { readonly kind: 'loaded' }>(
-  params: FocusReloadParams<L>,
+  reading: BoardsState<L>,
 ): boolean {
-  const { api, reading } = params;
-  return api !== null && reading.kind !== 'pending';
+  return reading.kind !== 'pending';
 }
 
 /**
  * O que `collect` junta de todos os quadros. Os quadros vêm do serviço `board`, pela API do painel, no workspace
- * ativo, e são relidos quando a pessoa volta para a aba ou troca de workspace; sem a API, a leitura falha com
- * `PANEL_API_OFF_MESSAGE`, porque o quadro só existe no serviço. A leitura acontece depois de montar, no navegador,
- * para a rota continuar estática. `collect` precisa ser sempre a mesma função, porque trocá-la refaz a leitura.
+ * ativo, e são relidos quando a pessoa volta para a aba ou troca de workspace. A leitura acontece depois de montar, no
+ * navegador, para a rota continuar estática. `collect` precisa ser sempre a mesma função, porque trocá-la refaz a leitura.
+ *
+ * NOTE: `latestRequest` é o número do pedido mais recente; a resposta de um pedido anterior é descartada.
+ *
+ * NOTE: o Next mantém a rota anterior montada e escondida, sem os efeitos. O efeito de carga roda de novo quando ela
+ * volta a aparecer, e é nele que a lista alcança o que mudou no quadro enquanto ela estava escondida.
  */
 export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
   collect: CollectBoards<L>,
@@ -97,7 +90,6 @@ export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
     [api, workspaceId, collect],
   );
   const [reading, setReading] = useState<BoardsState<L>>(PENDING);
-  /** Número do pedido mais recente; a resposta de um pedido anterior é descartada. */
   const latestRequest = useRef(0);
 
   const load = useCallback(
@@ -120,8 +112,6 @@ export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
   );
 
   useEffect(() => {
-    // NOTE: o Next mantém a rota anterior montada e escondida, sem os efeitos. Este roda de novo quando ela volta a
-    // aparecer, e é aqui que a lista alcança o que mudou no quadro enquanto ela estava escondida.
     void load({ silent: false });
   }, [load]);
 
@@ -129,7 +119,7 @@ export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
     reload: () => {
       void load({ silent: true });
     },
-    enabled: reloadsOnFocus({ api, reading }),
+    enabled: reloadsOnFocus(reading),
   });
 
   return {
@@ -137,6 +127,5 @@ export function useBoardsReading<L extends { readonly kind: 'loaded' }>(
     retry: () => {
       void load({ silent: false });
     },
-    canRetry: api !== null,
   };
 }

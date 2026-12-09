@@ -1,0 +1,68 @@
+import { CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
+import type { StepField } from '@/shared/process/fields';
+import { CheckField } from '@/shared/ui/check-field';
+
+export interface FieldInputProps {
+  readonly field: StepField;
+  readonly id: string;
+  readonly value: string | boolean | undefined;
+  readonly onChange: (value: string | boolean) => void;
+}
+
+/** O campo da etapa no tipo dele, para a simulação preencher como a pessoa preencheria no card. */
+export function FieldInput({
+  field,
+  id,
+  value,
+  onChange,
+}: Readonly<FieldInputProps>) {
+  const label = field.required ? `${field.label} (obrigatório)` : field.label;
+  const text = typeof value === 'string' ? value : '';
+  switch (field.type) {
+    case 'checkbox':
+      return (
+        <CheckField
+          id={id}
+          label={label}
+          checked={value === true}
+          onChange={(checked) => onChange(checked)}
+        />
+      );
+    case 'long-text':
+      return (
+        <CFormTextarea
+          id={id}
+          label={label}
+          rows={2}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      );
+    case 'choice':
+      return (
+        <CFormSelect
+          id={id}
+          label={label}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="">Escolha</option>
+          {(field.options ?? []).map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </CFormSelect>
+      );
+    default:
+      return (
+        <CFormInput
+          id={id}
+          label={label}
+          type={field.type === 'text' ? 'text' : field.type}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      );
+  }
+}

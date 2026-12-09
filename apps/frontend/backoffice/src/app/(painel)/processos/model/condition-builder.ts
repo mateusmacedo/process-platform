@@ -45,10 +45,13 @@ export function operatorsFor(
   return ORDERED_TYPES.has(type) ? [...EQUALITY, ...ORDER] : EQUALITY;
 }
 
-/** A condição escrita na linguagem de expressão: `etapas.pedido.valor > 1000`. */
+/**
+ * A condição escrita na linguagem de expressão: `etapas.pedido.valor > 1000`.
+ *
+ * NOTE: o texto vai entre aspas duplas com os escapes do JSON, que a linguagem de expressão lê do mesmo jeito.
+ */
 export function writeCondition(condition: SimpleCondition): string {
   const { stepKey, dataKey, operator, value } = condition;
-  // NOTE: o texto vai entre aspas duplas com os escapes do JSON, que a linguagem de expressão lê do mesmo jeito.
   const literal = typeof value === 'string' ? JSON.stringify(value) : value;
   return `${STEPS_ROOT}.${stepKey}.${dataKey} ${operator} ${literal}`;
 }
@@ -68,6 +71,7 @@ const OPERATORS: readonly ConditionOperator[] = [
   '<=',
 ];
 
+// WHY: texto que não fecha as aspas ou tem escape inválido não é condição simples; fica para o modo de texto.
 function readLiteral(text: string): ConditionValue | undefined {
   if (text === 'true') {
     return true;
@@ -85,7 +89,6 @@ function readLiteral(text: string): ConditionValue | undefined {
     const parsed: unknown = JSON.parse(text);
     return typeof parsed === 'string' ? parsed : undefined;
   } catch {
-    // WHY: texto que não fecha as aspas ou tem escape inválido não é condição simples; fica para o modo de texto.
     return undefined;
   }
 }

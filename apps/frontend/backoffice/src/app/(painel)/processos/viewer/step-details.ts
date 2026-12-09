@@ -15,7 +15,7 @@ import type { RunMark } from './run-marks';
 import type { LevelMarks } from './run-marks-context';
 
 /** Nome da etapa que ficou sem título. */
-const UNNAMED_STEP = 'Etapa sem nome';
+export const UNNAMED_STEP = 'Etapa sem nome';
 
 /** O que a execução tem a dizer sobre uma etapa do roteiro. */
 export interface StepDetails {

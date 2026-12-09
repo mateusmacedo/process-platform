@@ -1,10 +1,17 @@
 import { useMemo, useState } from 'react';
 
-import type { DraftStore } from './draft-store';
 import type { EditorDocument } from './editor-document';
 import { serializeDocument } from './model/draft';
 
 export type DraftStatus = 'unsaved' | 'saving' | 'saved' | 'failed';
+
+/** Onde o rascunho é guardado. A tela só conhece esta porta; o adaptador é o do serviço (`api-draft-store`). */
+export interface DraftStore {
+  /** Texto salvo, `null` sem rascunho. */
+  readonly load: () => string | null;
+  /** Grava o texto; rejeita quando o serviço recusa ou a rede falha. */
+  readonly save: (text: string) => Promise<void>;
+}
 
 export interface UseDraftParams {
   readonly document: EditorDocument;
@@ -29,6 +36,8 @@ export interface DraftState {
  * Estado do rascunho: salvo, com alterações pendentes, gravando ou com falha. A comparação é pelo texto salvo, então
  * seleção e medidas da tela não contam como alteração. Depois de uma falha a edição continua intacta e dá para tentar
  * de novo.
+ *
+ * WHY: a falha vira estado na tela, com nova tentativa; o erro do navegador não tem o que dizer ao usuário.
  */
 export function useDraft({
   document,
@@ -55,7 +64,6 @@ export function useDraft({
       setSavedText(snapshot);
       return true;
     } catch {
-      // WHY: a falha vira estado na tela, com nova tentativa; o erro do navegador não tem o que dizer ao usuário.
       setFailed(true);
       return false;
     } finally {

@@ -7,6 +7,11 @@ import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
+import {
+  type FakeProcessApi,
+  type FakeProcessSeed,
+  fakeProcessApi,
+} from '@/shared/api/process-api-fake';
 import type { WorkspaceMemberName } from '@/shared/process/board-service-content';
 import {
   FAKE_WORKSPACE_ID,
@@ -14,11 +19,6 @@ import {
   fakeBoardService,
 } from '@/shared/process/board-service-fake';
 import type { FakeServiceBoard } from '@/shared/process/board-service-records';
-import type { ProcessDefinition } from '@/shared/process/catalog';
-import {
-  type FakeDefinitionsApi,
-  fakeDefinitionsApi,
-} from '@/shared/process/definitions-api-fake';
 
 const WORKSPACE_NAME = 'Operações';
 
@@ -42,13 +42,13 @@ export function workspaceSession(
 
 export interface ServiceServerParams {
   readonly boards?: readonly FakeServiceBoard[];
-  readonly definitions?: readonly ProcessDefinition[];
+  readonly processes?: readonly FakeProcessSeed[];
 }
 
-/** O serviço `board` e as definições de processo simulados, e a API do painel sobre os dois. */
+/** Os serviços `board` e `process` simulados, e a API do painel sobre os dois. */
 export interface ServiceServer {
   readonly service: FakeBoardService;
-  readonly processDefinitions: FakeDefinitionsApi;
+  readonly processes: FakeProcessApi;
   readonly api: PanelApi;
 }
 
@@ -58,13 +58,13 @@ export interface ServiceServer {
  */
 export function serviceServer(params: ServiceServerParams): ServiceServer {
   const service = fakeBoardService({ boards: params.boards });
-  const processDefinitions = fakeDefinitionsApi(params.definitions);
+  const processes = fakeProcessApi(params.processes);
   const api: PanelApi = {
     board: service.board as BoardApi,
     cards: service.cards as CardApi,
-    processDefinitions,
+    processes,
   };
-  return { service, processDefinitions, api };
+  return { service, processes, api };
 }
 
 export interface ServiceProvidersProps {

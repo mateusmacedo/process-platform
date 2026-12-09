@@ -4,6 +4,7 @@ import { isRecord } from '@/shared/process/stored-values';
 import type {
   BlockData,
   Branch,
+  CalledProcess,
   DataMapping,
   Duration,
   DurationUnit,
@@ -244,6 +245,28 @@ function readFields(value: unknown): Reading<readonly StepField[]> {
   return { value: fields, adjusted: fields.length !== value.length };
 }
 
+/** A versão que o subprocesso chama: o processo, o nome dele e o número da versão; o que não tiver os três sai. */
+function readCalled(value: unknown): Reading<CalledProcess> {
+  if (value === undefined) {
+    return ABSENT;
+  }
+  if (!isRecord(value)) {
+    return DROPPED;
+  }
+  const { definitionId, name, version } = value;
+  if (
+    typeof definitionId !== 'string' ||
+    definitionId === '' ||
+    typeof name !== 'string' ||
+    typeof version !== 'number' ||
+    !Number.isInteger(version) ||
+    version < 1
+  ) {
+    return DROPPED;
+  }
+  return kept({ definitionId, name, version });
+}
+
 interface DefaultBranchParams {
   readonly value: unknown;
   readonly branches: readonly Branch[] | undefined;
@@ -325,6 +348,7 @@ export function sanitizeBlockData({
     timeout: take(readDuration(raw.timeout)),
     interrupting: take(readBoolean(raw.interrupting)),
     goal: take(readText(raw.goal)),
+    called: take(readCalled(raw.called)),
     outcome: take(outcome.outcome),
     outcomeLabel: take(outcome.outcomeLabel),
     fields: take(readFields(raw.fields)),

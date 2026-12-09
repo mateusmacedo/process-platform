@@ -141,7 +141,7 @@ describe('RunDiagram com a API do painel', () => {
 
   it('explica quando o servidor não tem o desenho da versão', async () => {
     const setup = diagramServer();
-    setup.processDefinitions.drop(diagramRun.definitionId);
+    setup.processes.drop(diagramRun.definitionId);
 
     renderDiagram(setup);
 
