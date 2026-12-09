@@ -8,7 +8,7 @@ Terraform do Process Platform. Hoje existe só o ambiente local, no [Floci](../l
 infra/terraform/
   modules/                   network, ecr, alb, cognito, dynamodb-table, s3-bucket, service-route, service-ec2, service-ecs, service-eks, ssm-contract
   envs/local/platform/       L1 (infra-local-platform): rede, ECR, ALB, Cognito, cluster ECS e EKS opcional; publica o contrato no SSM
-  envs/local/data/           L2 (infra-local-data): tabelas dos serviços (hoje, as do access e do board) e o bucket dos anexos do board; publica o contrato no SSM
+  envs/local/data/           L2 (infra-local-data): tabelas dos serviços (hoje, as do access, do board e do process), o bucket dos anexos do board e o dos rascunhos do process; publica o contrato no SSM
   envs/local/services/       L4 (infra-local-services): serviços de container em EC2, ECS ou EKS; lê a plataforma só pelo SSM
   scripts/cognito-smoke.sh   L1: smoke do Cognito (cadastro, confirmação, login, grupos, JWKS, renovação, revogação)
   scripts/cognito-code-login.sh  login de uma pessoa pelo fluxo de código com PKCE, usado pelos smokes
