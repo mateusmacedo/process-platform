@@ -48,6 +48,28 @@ describe('navItems', () => {
     });
   });
 
+  it('libera o editor de processos só a quem lê processos', () => {
+    const editor = (nav: NavItem[]) =>
+      nav
+        .flatMap((item) => (item.kind === 'group' ? item.items : []))
+        .some((link) => link.href === '/processos');
+
+    expect(editor(buildNav(navItems, new Set(['processes:read'])))).toBe(true);
+    expect(editor(buildNav(navItems, new Set(['boards:read'])))).toBe(false);
+    expect(editor(buildNav(navItems, new Set(), true))).toBe(true);
+  });
+
+  it('deixa as execuções e as tarefas no menu de quem não lê processos', () => {
+    const nav = buildNav(navItems, new Set(['boards:read']));
+    const group = nav.find(
+      (item) => item.kind === 'group' && item.name === 'Processos',
+    );
+
+    expect(group).toMatchObject({
+      items: [{ name: 'Execuções' }, { name: 'Tarefas' }],
+    });
+  });
+
   it('põe a gestão de espaços de trabalho no grupo "Administração"', () => {
     const administration = navItems.find(
       (item) => item.kind === 'group' && item.name === 'Administração',

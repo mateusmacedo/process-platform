@@ -61,7 +61,12 @@ export const navItems: readonly NavItem[] = [
     icon: cilSitemap,
     badge: { text: 'Beta', color: 'info' },
     items: [
-      { kind: 'link', name: 'Editor', href: '/processos' },
+      {
+        kind: 'link',
+        name: 'Editor',
+        href: '/processos',
+        permission: 'processes:read',
+      },
       { kind: 'link', name: 'Execuções', href: '/processos/execucao' },
       { kind: 'link', name: 'Tarefas', href: '/processos/tarefas' },
     ],

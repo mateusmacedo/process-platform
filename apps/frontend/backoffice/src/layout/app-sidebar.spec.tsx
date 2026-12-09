@@ -26,7 +26,7 @@ function ShellState() {
 const SIGNED_IN_SESSION: Session = {
   status: 'ready',
   user: { displayName: 'Ana' },
-  permissions: new Set(['boards:read']),
+  permissions: new Set(['boards:read', 'processes:read']),
   reload: () => undefined,
 };
 
@@ -48,6 +48,26 @@ function renderSidebar({
       </ShellProvider>
     </SessionProvider>,
   );
+}
+
+/**
+ * Responde só à pergunta "o foco veio do teclado?" e deixa as outras consultas como são, porque a própria
+ * biblioteca de teste usa `matches` para achar os elementos.
+ */
+function answerFocusVisible(answer: boolean | 'unknown'): void {
+  const original = Element.prototype.matches;
+  vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+    this: Element,
+    selector: string,
+  ) {
+    if (selector !== ':focus-visible') {
+      return original.call(this, selector);
+    }
+    if (answer === 'unknown') {
+      throw new DOMException('seletor inválido', 'SyntaxError');
+    }
+    return answer;
+  });
 }
 
 describe('AppSidebar', () => {
@@ -227,26 +247,6 @@ describe('AppSidebar', () => {
         }),
       );
       return screen.getByRole('navigation', { name: 'Menu lateral' });
-    }
-
-    /**
-     * Responde só à pergunta "o foco veio do teclado?" e deixa as outras consultas como são, porque a própria
-     * biblioteca de teste usa `matches` para achar os elementos.
-     */
-    function answerFocusVisible(answer: boolean | 'unknown'): void {
-      const original = Element.prototype.matches;
-      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
-        this: Element,
-        selector: string,
-      ) {
-        if (selector !== ':focus-visible') {
-          return original.call(this, selector);
-        }
-        if (answer === 'unknown') {
-          throw new DOMException('seletor inválido', 'SyntaxError');
-        }
-        return answer;
-      });
     }
 
     afterEach(() => {

@@ -22,7 +22,11 @@ export interface ErrorScreenProps {
   readonly retry: () => void;
 }
 
-/** Tela de erro inesperado, usada pelo `error.tsx` e pelo `global-error.tsx`. */
+/**
+ * Tela de erro inesperado, usada pelo `error.tsx` e pelo `global-error.tsx`.
+ *
+ * WHY: o botão entrega o evento de clique ao handler; o `retry` do Next não recebe argumento.
+ */
 export function ErrorScreen({ error, retry }: Readonly<ErrorScreenProps>) {
   const digest = getErrorDigest(error);
 
@@ -31,7 +35,6 @@ export function ErrorScreen({ error, retry }: Readonly<ErrorScreenProps>) {
       <ErrorState
         detail={digest ? `Código do erro: ${digest}` : undefined}
         message="Algo deu errado ao abrir esta página."
-        // WHY: o botão entrega o evento de clique ao handler; o `retry` do Next não recebe argumento.
         onRetry={() => retry()}
       />
     </main>

@@ -63,14 +63,17 @@ export interface LoadingStateProps {
   readonly label?: string;
 }
 
-/** Carregamento com o placeholder do CoreUI: linhas que piscam no lugar do conteúdo. */
+/**
+ * Carregamento com o placeholder do CoreUI: linhas que piscam no lugar do conteúdo.
+ *
+ * WHY: o <output> já tem o papel `status` implícito; é inline por padrão, então o `d-block` mantém o bloco da div que
+ * ele substitui, e as linhas são <span> em bloco porque o <output> só aceita conteúdo de fraseado.
+ */
 export function LoadingState({
   rows = 5,
   label = 'Carregando…',
 }: Readonly<LoadingStateProps>) {
   return (
-    // WHY: o <output> já tem o papel `status` implícito; é inline por padrão, então o `d-block` mantém o bloco da div
-    // que ele substitui, e as linhas são <span> em bloco porque o <output> só aceita conteúdo de fraseado.
     <output aria-busy="true" className="d-block py-2">
       <span className="visually-hidden">{label}</span>
       {Array.from({ length: rows }, (_, index) => (

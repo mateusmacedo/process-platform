@@ -18,9 +18,9 @@ interface RootLayoutProps {
   readonly children: ReactNode;
 }
 
+// WHY: o script do tema muda `data-coreui-theme` antes da hidratação; o aviso de divergência é esperado aqui.
 export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
   return (
-    // WHY: o script do tema muda `data-coreui-theme` antes da hidratação; o aviso de divergência é esperado aqui.
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: o script é uma constante do código, sem entrada de usuário, e precisa rodar antes da hidratação */}
