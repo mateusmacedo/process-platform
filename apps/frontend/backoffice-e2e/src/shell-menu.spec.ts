@@ -105,13 +105,16 @@ test.describe('menu lateral estreito', () => {
     return box.width;
   }
 
-  /** Estreita o menu pelo botão do rodapé dele e tira o ponteiro de cima, porque o menu estreito abre sob o ponteiro. */
+  /**
+   * Estreita o menu pelo botão do rodapé dele e tira o ponteiro de cima, porque o menu estreito abre sob o ponteiro.
+   *
+   * WHY: o HTML chega antes da hidratação e um clique nesse intervalo se perde, então repete até estreitar; a checagem
+   * da largura impede que uma repetição alargue o menu que o clique anterior já estreitou.
+   */
   async function narrowMenu(page: Page) {
     const toggler = page.getByRole('button', {
       name: 'Recolher ou expandir o menu lateral',
     });
-    // WHY: o HTML chega antes da hidratação e um clique nesse intervalo se perde, então repete até estreitar; a
-    // checagem da largura impede que uma repetição alargue o menu que o clique anterior já estreitou.
     await expect(async () => {
       if ((await menuWidth(page)) > NARROW_MAX_WIDTH) {
         await toggler.click();

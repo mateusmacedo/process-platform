@@ -6,7 +6,6 @@ import {
   mainProcessWith,
 } from './support/editor-acceptance-drafts';
 import { clickEdge, viewportOf } from './support/flow-geometry';
-import { test } from './support/mock-test';
 import { LANE_WIDTH } from './support/process-drafts';
 import {
   canvas,
@@ -19,6 +18,12 @@ import {
   selectNode,
   toolbar,
 } from './support/process-editor-screen';
+import {
+  combined,
+  humanTasksWithoutRole,
+  missingConnections,
+} from './support/process-service/validation-answers';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -28,10 +33,28 @@ function roleField(page: Page) {
   return properties(page).getByLabel('Papel responsável');
 }
 
+interface RoleFromLane {
+  readonly page: Page;
+  readonly role: string;
+  readonly laneId: string;
+}
+
+/** NOTE: com a tarefa numa raia, o papel responsável vem do nome dela e aparece como texto, sem campo para editar. */
+async function expectRoleFromLane({ page, role, laneId }: RoleFromLane) {
+  await expect(
+    properties(page).getByText(`Papel responsável: ${role}`),
+  ).toBeVisible();
+  await expect(properties(page).getByLabel('Raia')).toHaveValue(laneId);
+}
+
 test.describe('editor de processos: aceite da edição', () => {
   test('corrige um problema pelo painel e a contagem de problemas cai', async ({
     page,
+    processes,
   }) => {
+    processes.answerValidation(
+      combined(missingConnections, humanTasksWithoutRole),
+    );
     await openEditor(page);
     await page.getByRole('button', { name: 'Inserir Tarefa humana' }).click();
     await expect(issueStatus(page)).toHaveText(
@@ -57,9 +80,9 @@ test.describe('editor de processos: aceite da edição', () => {
 
   test('arrasta a tarefa para outra raia, troca o responsável e desfaz', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(mainProcessWith(LANES_DRAFT));
+    processes.seed(mainProcessWith(LANES_DRAFT));
     await openEditor(page, { block: 'Analisar contrato' });
     await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
     const task = nodes(page).filter({ hasText: 'Analisar contrato' });
@@ -78,28 +101,28 @@ test.describe('editor de processos: aceite da edição', () => {
     await page.mouse.up();
     await selectNode(page, 'Analisar contrato');
 
-    // NOTE: com a tarefa numa raia, o papel responsável vem do nome dela e aparece como texto, sem campo para editar.
-    await expect(
-      properties(page).getByText('Papel responsável: Jurídico'),
-    ).toBeVisible();
-    await expect(properties(page).getByLabel('Raia')).toHaveValue('lane-legal');
+    await expectRoleFromLane({
+      page,
+      role: 'Jurídico',
+      laneId: 'lane-legal',
+    });
     await toolbar(page).getByRole('button', { name: 'Desfazer' }).click();
     await expect(
       toolbar(page).getByRole('button', { name: 'Desfazer' }),
     ).toBeDisabled();
-    // NOTE: o desfazer volta à seleção de antes do arraste, quando nada estava selecionado.
     await selectNode(page, 'Analisar contrato');
-    await expect(
-      properties(page).getByText('Papel responsável: Comercial'),
-    ).toBeVisible();
-    await expect(properties(page).getByLabel('Raia')).toHaveValue('lane-sales');
+    await expectRoleFromLane({
+      page,
+      role: 'Comercial',
+      laneId: 'lane-sales',
+    });
   });
 
   test('renomeia um ramo com a conexão junto e remove outro com a saída e a ligação', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(mainProcessWith(DECISION_DRAFT));
+    processes.seed(mainProcessWith(DECISION_DRAFT));
     await openEditor(page, { block: 'Valor alto?' });
     await expect(
       edge(page, 'Conexão de Valor alto? para Pedir cotação, Sim'),

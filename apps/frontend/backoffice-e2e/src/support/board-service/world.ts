@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-
+import { notFound } from '../service-refusal';
 import type {
   ActivityRecord,
   AttachmentRecord,
@@ -9,7 +9,6 @@ import type {
   CommentRecord,
   JsonObject,
 } from './records';
-import { notFound } from './refusal';
 import { replaceById } from './replace-by-id';
 import {
   type BoardSeed,
@@ -66,7 +65,7 @@ export interface CardTitlesParams {
 
 /**
  * O estado do `board` simulado num teste: quadros, cards, comentários, anexos e histórico, no formato que o serviço
- * guarda. Cada teste começa com o seu, e os specs semeiam e leem por aqui, no lugar do mock. Os registros não mudam:
+ * guarda. Cada teste começa com o seu, e os specs semeiam e leem por aqui. Os registros não mudam:
  * cada comando grava a versão nova no lugar da anterior.
  */
 export class BoardWorld {

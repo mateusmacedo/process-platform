@@ -3,12 +3,9 @@ import { closeCard, openBoard, openCard } from './support/board-screen';
 import { boardOf } from './support/board-service/baseline';
 import { savedProcessStatus } from './support/board-setup';
 import { startProcess } from './support/card-process-screen';
-import { test } from './support/mock-test';
-import {
-  PURCHASE_PROCESS,
-  purchaseDefinition,
-} from './support/process-documents';
+import { PURCHASE_PROCESS, purchaseProcess } from './support/process-documents';
 import { expectCurrentStep } from './support/run-diagram-screen';
+import { test } from './support/session-test';
 import { menuLink, openByMenu, sideMenu } from './support/side-menu';
 
 const CARD = 'Item 4';
@@ -34,8 +31,8 @@ function taskFilters(page: Page): Locator {
 }
 
 test.describe('processos: lista de execuções em andamento', () => {
-  test.beforeEach(async ({ mock }) => {
-    await mock.seedDefinition(purchaseDefinition());
+  test.beforeEach(async ({ processes }) => {
+    processes.seed(purchaseProcess());
   });
 
   test('a lista de execuções aberta pelo menu leva ao diagrama e ao card de cada linha', async ({
@@ -102,8 +99,8 @@ test.describe('processos: lista de execuções em andamento', () => {
 });
 
 test.describe('processos: card aberto pela lista de execuções', () => {
-  test.beforeEach(async ({ mock }) => {
-    await mock.seedDefinition(purchaseDefinition());
+  test.beforeEach(async ({ processes }) => {
+    processes.seed(purchaseProcess());
   });
 
   test('da lista de execuções, o link do card abre o quadro dele, mesmo com outro quadro e outro card abertos antes', async ({
@@ -147,8 +144,8 @@ test.describe('processos: card aberto pela lista de execuções', () => {
 });
 
 test.describe('processos: caixa de tarefas', () => {
-  test.beforeEach(async ({ mock }) => {
-    await mock.seedDefinition(purchaseDefinition());
+  test.beforeEach(async ({ processes }) => {
+    processes.seed(purchaseProcess());
   });
 
   test('a caixa de tarefas lista a etapa que espera uma pessoa, filtra e leva ao card', async ({

@@ -1,3 +1,4 @@
+import { notFound } from '../service-refusal';
 import {
   type BoardAnswer,
   type BoardRequest,
@@ -7,7 +8,6 @@ import {
   newId,
 } from './handler';
 import type { AttachmentRecord, CommentRecord } from './records';
-import { notFound } from './refusal';
 import { attachmentView } from './views';
 
 const OK = 200;

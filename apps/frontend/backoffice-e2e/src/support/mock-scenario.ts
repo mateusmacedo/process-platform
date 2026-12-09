@@ -1,10 +1,10 @@
 import type { Page, Route } from '@playwright/test';
 
-import { isPanelApiCall } from './panel-api-relay';
+import { isPanelApiCall } from './panel-api-routes';
 
 const SCENARIO_HEADER = 'x-mock-scenario';
 
-/** `slow` atrasa só as respostas de sucesso; `error` responde 500 e `unavailable`, 503. */
+/** `slow` atrasa só as respostas de sucesso; `error` responde 500 e `unavailable`, 502. */
 export type MockScenario = 'slow' | 'error' | 'unavailable';
 
 export interface ScenarioSwitch {
@@ -18,8 +18,8 @@ type RouteHandler = (route: Route) => Promise<void>;
 
 /**
  * WHY: o cabeçalho entra só nas chamadas à API do painel (`/panel-api/*`); mandá-lo em todas as requisições da página
- * o levaria também ao servidor do painel, que não é o mock. O `fallback` entrega a chamada, já com o cabeçalho, ao
- * repasse do BFF simulado (`panel-api-relay.ts`), que a leva ao mock.
+ * o levaria também ao servidor do painel. O `fallback` entrega a chamada, já com o cabeçalho, ao serviço simulado
+ * (`board` ou `process`), que o lê.
  */
 export function createScenarioSwitch(page: Page): ScenarioSwitch {
   let active: RouteHandler | null = null;

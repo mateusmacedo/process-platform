@@ -6,23 +6,20 @@ import {
   startProcess,
   trailSummary,
 } from './support/card-process-screen';
-import { test } from './support/mock-test';
-import {
-  PURCHASE_PROCESS,
-  purchaseDefinition,
-} from './support/process-documents';
+import { PURCHASE_PROCESS, purchaseProcess } from './support/process-documents';
 import {
   approvePurchase,
   completePurchaseRequest,
   fillPurchaseRequest,
   PURCHASE_REQUEST,
 } from './support/purchase-flow';
+import { test } from './support/session-test';
 
 const CARD = 'Item 4';
 
 test.describe('quadro kanban: etapas do processo no card', () => {
-  test.beforeEach(async ({ mock, page }) => {
-    await mock.seedDefinition(purchaseDefinition());
+  test.beforeEach(async ({ processes, page }) => {
+    processes.seed(purchaseProcess());
     await openBoard(page);
   });
 

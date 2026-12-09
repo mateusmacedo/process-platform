@@ -1,0 +1,130 @@
+{
+  "items": [
+    {
+      "kind": "start",
+      "inputLimit": 0,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "task",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "human-task",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "approval",
+      "inputLimit": 1,
+      "outputMode": "verdicts",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "automated-task",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "send-message",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "wait-event",
+      "inputLimit": 1,
+      "outputMode": "events",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "timer",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "decision",
+      "inputLimit": 1,
+      "outputMode": "branches",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "merge",
+      "inputLimit": null,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "inclusive-split",
+      "inputLimit": 1,
+      "outputMode": "branches",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "inclusive-join",
+      "inputLimit": null,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "parallel-split",
+      "inputLimit": 1,
+      "outputMode": "branches",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "parallel-join",
+      "inputLimit": null,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "exception",
+      "inputLimit": 0,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "subprocess",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "end",
+      "inputLimit": null,
+      "outputMode": "none",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "annotation",
+      "inputLimit": 0,
+      "outputMode": "none",
+      "ports": [],
+      "fields": []
+    }
+  ]
+}

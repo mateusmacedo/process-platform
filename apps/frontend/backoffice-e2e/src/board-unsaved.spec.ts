@@ -7,7 +7,7 @@ import {
   lane,
   openBoard,
 } from './support/board-screen';
-import { test } from './support/mock-test';
+import { test } from './support/session-test';
 
 /** Recarrega a página e devolve os tipos dos diálogos que o navegador abriu nesse meio-tempo. */
 async function reloadWatchingDialogs(page: Page): Promise<readonly string[]> {

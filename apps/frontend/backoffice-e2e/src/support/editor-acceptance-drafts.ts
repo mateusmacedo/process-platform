@@ -1,18 +1,17 @@
-import { MAIN_PROCESS_ID } from './definition-documents';
-import type { ProcessDefinitionSeed } from './mock-documents';
-import { EXAMPLE_PROCESS } from './process-documents';
+import { EXAMPLE_PROCESS, MAIN_PROCESS_ID } from './process-documents';
 import {
   connect,
   type DraftParams,
-  definitionWithDraft,
   endNode,
   LANE_WIDTH,
+  processWithDraft,
   startNode,
 } from './process-drafts';
+import type { ProcessSeed } from './process-service/world';
 
 /** Troca o rascunho do processo da base do e2e pelo desenho dado. */
-export function mainProcessWith(draft: DraftParams): ProcessDefinitionSeed {
-  return definitionWithDraft({
+export function mainProcessWith(draft: DraftParams): ProcessSeed {
+  return processWithDraft({
     id: MAIN_PROCESS_ID,
     name: EXAMPLE_PROCESS,
     draft,

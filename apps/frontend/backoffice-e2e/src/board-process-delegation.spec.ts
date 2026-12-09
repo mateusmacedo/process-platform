@@ -15,12 +15,12 @@ import {
   startProcess,
   trailSummary,
 } from './support/card-process-screen';
-import { test } from './support/mock-test';
 import {
   EXAMPLE_PROCESS,
   PURCHASE_PROCESS,
-  purchaseDefinition,
+  purchaseProcess,
 } from './support/process-documents';
+import { test } from './support/session-test';
 
 const PARENT = 'Item 4';
 const PARENT_LANE = 'Em andamento';
@@ -86,10 +86,10 @@ test.describe('quadro kanban: card filho de etapa do processo', () => {
 
   test('a etapa com campo obrigatório é resolvida no card filho, que só então vai para a conclusão', async ({
     page,
-    mock,
+    processes,
   }) => {
     const stepName = 'Preencher o pedido';
-    await mock.seedDefinition(purchaseDefinition());
+    processes.seed(purchaseProcess());
     await openBoard(page);
     const section = await startProcess({
       page,

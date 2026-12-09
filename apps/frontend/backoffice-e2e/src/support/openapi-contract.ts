@@ -1,23 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { workspaceRoot } from '@nx/devkit';
 import Ajv2020, {
   type ErrorObject,
   type ValidateFunction,
 } from 'ajv/dist/2020';
 import { parse } from 'yaml';
 
-const CONTRACT_PATH = join(
-  workspaceRoot,
-  'apps',
-  'backend',
-  'board',
-  'openapi',
-  'openapi.yaml',
-);
-const CONTRACT_ID = 'board';
-const LOCAL_REF_PREFIX = '#/';
+import { contractRefsOf } from './contract-schemas';
+
 const JSON_MEDIA_TYPE = 'application/json';
 const PATH_PARAMETER = /\{([^}]+)\}/g;
 const PATH_SEGMENT = '([^/]+)';
@@ -65,7 +54,7 @@ interface Contract {
   readonly paths: Readonly<Record<string, Readonly<Record<string, Operation>>>>;
 }
 
-/** Uma operação do contrato do `board` que casou com o pedido, com os parâmetros do caminho já lidos. */
+/** Uma operação do contrato que casou com o pedido, com os parâmetros do caminho já lidos. */
 export interface MatchedOperation {
   /** O caminho como está no contrato, como `/v1/workspaces/{workspaceId}/cards/{cardId}`. */
   readonly template: string;
@@ -93,8 +82,8 @@ export interface CheckRequestParams {
   readonly body: unknown;
 }
 
-/** O contrato do `board` lido do OpenAPI gerado do serviço, para casar os pedidos e conferir o que o fake responde. */
-export interface BoardContract {
+/** O contrato lido do OpenAPI gerado do serviço, para casar os pedidos e conferir o que o fake responde. */
+export interface OpenApiContract {
   /** A operação do contrato para o método e o caminho, ou `null` fora dele. */
   readonly match: (params: MatchParams) => MatchedOperation | null;
   /** Os desvios do pedido frente ao contrato: cabeçalho, consulta ou corpo. Vazio quando confere. */
@@ -140,25 +129,6 @@ function describeError(error: ErrorObject): string {
   return `${where}: ${error.message ?? 'inválido'} ${JSON.stringify(error.params)}`;
 }
 
-/** A cópia do schema com as referências locais apontando para o contrato inteiro, registrado no Ajv. */
-function withContractRefs(schema: unknown): unknown {
-  if (Array.isArray(schema)) {
-    return schema.map(withContractRefs);
-  }
-  if (typeof schema !== 'object' || schema === null) {
-    return schema;
-  }
-  const copy: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(schema)) {
-    const isLocalRef =
-      key === '$ref' &&
-      typeof value === 'string' &&
-      value.startsWith(LOCAL_REF_PREFIX);
-    copy[key] = isLocalRef ? `${CONTRACT_ID}${value}` : withContractRefs(value);
-  }
-  return copy;
-}
-
 function jsonSchemaOf(content: Content | undefined): unknown {
   return content?.[JSON_MEDIA_TYPE]?.schema;
 }
@@ -194,12 +164,18 @@ function missingParameters({ operation, request }: MissingParams): string[] {
   return problems;
 }
 
+interface ContractSource {
+  readonly contract: Contract;
+  /** O nome com que o contrato inteiro é registrado no Ajv, para as referências `#/components/...` resolverem. */
+  readonly id: string;
+}
+
 /**
  * WHY: o contrato inteiro entra como schema para as referências `#/components/schemas/...` resolverem, e o modo
  * estrito precisa conhecer os campos da raiz do OpenAPI para não os tomar por erro de digitação. `format` só anota no
- * contrato gerado (`int32`, `date-time`, `byte`), como no mock do painel, e não é conferido.
+ * contrato gerado (`int32`, `date-time`, `byte`), e não é conferido.
  */
-function createAjv(contract: Contract): Ajv2020 {
+function createAjv({ contract, id }: ContractSource): Ajv2020 {
   const ajv = new Ajv2020({
     strict: true,
     allErrors: true,
@@ -207,17 +183,27 @@ function createAjv(contract: Contract): Ajv2020 {
     validateFormats: false,
   });
   ajv.addVocabulary(OPENAPI_ROOT_FIELDS);
-  ajv.addSchema(contract, CONTRACT_ID);
+  ajv.addSchema(contract, id);
   return ajv;
 }
 
+export interface ContractFile {
+  /** O caminho absoluto do `openapi.yaml` gerado do serviço. */
+  readonly path: string;
+  readonly id: string;
+}
+
 /**
- * WHY: o fake do `board` no e2e só vale se fala o mesmo contrato do serviço; cada pedido e cada resposta passam pelo
+ * WHY: o fake de um serviço no e2e só vale se fala o mesmo contrato do serviço; cada pedido e cada resposta passam pelo
  * OpenAPI gerado dele, e o desvio vira falha do teste, em vez de um fake que concorda com a tela e diverge do serviço.
  */
-export function loadBoardContract(): BoardContract {
-  const contract = parse(readFileSync(CONTRACT_PATH, 'utf8')) as Contract;
-  const ajv = createAjv(contract);
+export function loadOpenApiContract({
+  path,
+  id,
+}: ContractFile): OpenApiContract {
+  const contract = parse(readFileSync(path, 'utf8')) as Contract;
+  const ajv = createAjv({ contract, id });
+  const withContractRefs = contractRefsOf(id);
   const routes = Object.keys(contract.paths).map(routeOf);
   const compiled = new Map<string, ValidateFunction>();
 

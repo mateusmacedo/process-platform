@@ -1,10 +1,9 @@
-import type { JsonObject, ProcessDefinitionSeed } from './mock-documents';
-import { initialDefinition } from './mock-samples';
+import type { JsonObject } from './process-service/records';
+import type { ProcessSeed } from './process-service/world';
 
-// NOTE: o rascunho de um processo é o documento do editor gravado como texto JSON. Os campos aqui seguem o formato que o
-// editor salva (versão 2): raias lado a lado a partir de x = 0 e blocos com posição, tipo e dados.
+// NOTE: o rascunho de um processo é o documento do editor. Os campos aqui seguem o formato que o editor salva
+// (versão 2): raias lado a lado a partir de x = 0 e blocos com posição, tipo e dados.
 const DRAFT_VERSION = 2;
-const SEEDED_AT = '2026-11-26T12:00:00.000Z';
 /** Largura de uma raia nova no editor, em pixels do canvas. */
 export const LANE_WIDTH = 256;
 
@@ -35,17 +34,17 @@ export interface DraftParams {
   readonly edges?: readonly DraftEdge[];
 }
 
-/** O texto do rascunho, como o editor o grava. */
-export function draftText({
+/** O documento do rascunho, como o editor o grava. */
+export function draftDocument({
   lanes = [],
   nodes,
   edges = [],
-}: DraftParams): string {
-  return JSON.stringify({
+}: DraftParams): JsonObject {
+  return {
     version: DRAFT_VERSION,
     lanes,
     graph: { nodes, edges },
-  });
+  };
 }
 
 export interface ConnectParams {
@@ -70,7 +69,7 @@ export function connect({
   };
 }
 
-export interface DefinitionWithDraftParams {
+export interface ProcessWithDraftParams {
   readonly id: string;
   readonly name: string;
   readonly draft: DraftParams;
@@ -80,24 +79,12 @@ export interface DefinitionWithDraftParams {
  * Um processo do catálogo com o rascunho dado e nenhuma versão publicada: no editor, ele aparece como "Rascunho" e
  * publica a versão 1.
  */
-export function definitionWithDraft({
+export function processWithDraft({
   id,
   name,
   draft,
-}: DefinitionWithDraftParams): ProcessDefinitionSeed {
-  const initial = initialDefinition();
-  return {
-    ...initial,
-    id,
-    definition: {
-      id,
-      name,
-      createdAt: SEEDED_AT,
-      updatedAt: SEEDED_AT,
-      draftText: draftText(draft),
-      versions: [],
-    },
-  };
+}: ProcessWithDraftParams): ProcessSeed {
+  return { id, name, draft: draftDocument(draft) };
 }
 
 export interface CopyOfInitialParams {
@@ -107,13 +94,13 @@ export interface CopyOfInitialParams {
   readonly stepTitle: string;
 }
 
-/** O processo da base do e2e com outro id, outro nome e a etapa renomeada, sem versão publicada. */
-export function copyOfInitialDefinition({
+/** Um processo com o desenho da base do e2e, mas com outro id, outro nome e a etapa renomeada, sem versão publicada. */
+export function copyOfInitialProcess({
   id,
   name,
   stepTitle,
-}: CopyOfInitialParams): ProcessDefinitionSeed {
-  return definitionWithDraft({
+}: CopyOfInitialParams): ProcessSeed {
+  return processWithDraft({
     id,
     name,
     draft: {
@@ -155,7 +142,7 @@ export function endNode(position: Position): DraftNode {
   };
 }
 
-/** A quantidade de blocos do nível principal de um rascunho gravado. */
+/** A quantidade de blocos do nível principal de um rascunho gravado, lido do texto que `draftText` devolve. */
 export function draftNodeCount(text: string): number {
   const parsed: unknown = JSON.parse(text);
   if (

@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import {
   announcement,
@@ -15,13 +15,12 @@ import {
   processSection,
   startProcess,
 } from './support/card-process-screen';
-import { MAIN_PROCESS_ID } from './support/definition-documents';
-import { test } from './support/mock-test';
 import {
   EXAMPLE_PROCESS,
+  MAIN_PROCESS_ID,
   PURCHASE_PROCESS,
-  purchaseDefinition,
-  unpublishedInitialDefinition,
+  purchaseProcess,
+  unpublishedInitialProcess,
 } from './support/process-documents';
 import {
   openEditor,
@@ -29,16 +28,23 @@ import {
   selectNode,
 } from './support/process-editor-screen';
 import { publish } from './support/process-workspace-screen';
+import { test } from './support/session-test';
 
 const CARD = 'Item 4';
+
+/** WHY: o painel de propriedades do editor só cabe ao lado do canvas numa tela larga. */
+async function widenForProperties(page: Page) {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+}
+
 const NO_PROCESS = 'Este card não segue nenhum processo.';
 
 test.describe('quadro kanban: processo no card', () => {
   test('escolhe o processo no catálogo e o inicia pelo painel do card', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(purchaseDefinition());
+    processes.seed(purchaseProcess());
     await openBoard(page);
     const details = await openCard(page, CARD);
     const section = processSection(details);
@@ -101,19 +107,15 @@ test.describe('quadro kanban: processo no card', () => {
 
   test('o marco do processo leva o card, e a coluna protegida recusa o arraste', async ({
     page,
-    mock,
+    processes,
   }) => {
-    // WHY: o painel de propriedades do editor só cabe ao lado do canvas numa tela larga.
-    await page.setViewportSize({ width: 1600, height: 1000 });
+    await widenForProperties(page);
     await openEditor(page);
     await selectNode(page, 'Primeira etapa');
     await properties(page).getByLabel('Marco do quadro').fill('Entregue');
     await publish(page, 2);
     await expect
-      .poll(async () => {
-        const stored = await mock.readDefinition(MAIN_PROCESS_ID);
-        return stored?.definition.versions.length;
-      })
+      .poll(() => processes.versionNumbers(MAIN_PROCESS_ID).length)
       .toBe(2);
 
     await openBoard(page);
@@ -152,9 +154,9 @@ test.describe('quadro kanban: processo no card', () => {
 
   test('mostra o selo do processo no card e na lista', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(purchaseDefinition());
+    processes.seed(purchaseProcess());
     await openBoard(page);
     await startProcess({
       page,
@@ -218,9 +220,9 @@ test.describe('quadro kanban: processo no card', () => {
 
   test('inicia outro processo depois do fim e remove o processo encerrado', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(purchaseDefinition());
+    processes.seed(purchaseProcess());
     await openBoard(page);
     const section = await startProcess({
       page,
@@ -256,9 +258,9 @@ test.describe('quadro kanban: processo no card', () => {
 
   test('sem processo publicado, leva ao editor de processos', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(unpublishedInitialDefinition());
+    processes.seed(unpublishedInitialProcess());
     await openBoard(page);
     const section = processSection(await openCard(page, CARD));
 

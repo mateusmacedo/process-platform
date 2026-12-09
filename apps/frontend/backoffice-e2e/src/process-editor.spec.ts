@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
 import { dragBetween } from './flow-drag';
-import { test } from './support/mock-test';
 import {
   canvas,
   issueStatus,
@@ -10,15 +9,20 @@ import {
   port,
   toolbar,
 } from './support/process-editor-screen';
+import { missingConnections } from './support/process-service/validation-answers';
+import { test } from './support/session-test';
 import { openByMenu } from './support/side-menu';
 import { openThemeMenu } from './theme-menu';
 
 // WHY: com a largura padrão o canvas fica estreito, e o bloco solto cairia em cima dos blocos do exemplo.
 test.use({ viewport: { width: 1600, height: 1000 } });
 
-/** Cor de fundo do cartão da página, que usa a mesma variável do tema (`--cui-body-bg`) que o canvas. */
+/**
+ * Cor de fundo do cartão da página, que usa a mesma variável do tema (`--cui-body-bg`) que o canvas.
+ *
+ * WHY: o tsconfig do e2e não carrega os tipos do DOM; a expressão em texto roda no navegador sem precisar deles.
+ */
 async function cardBackground(page: Page): Promise<string> {
-  // WHY: o tsconfig do e2e não carrega os tipos do DOM; a expressão em texto roda no navegador sem precisar deles.
   return page.evaluate<string>(
     "getComputedStyle(document.querySelector('.process-editor').closest('.card')).backgroundColor",
   );
@@ -45,6 +49,29 @@ async function laneGrip(page: Page): Promise<Grip> {
     x: handle.x + handle.width / 2,
     y: Math.max(handle.y, area.y) + 24,
   };
+}
+
+/**
+ * Ajusta o canvas à tela.
+ *
+ * WHY: nesta janela o Fim abre abaixo da área visível do canvas; a ligação arrastada até lá faz o canvas rolar sozinho
+ * no meio do gesto, e às vezes a ponta é solta fora da porta e abre a escolha de um bloco novo.
+ */
+async function fitCanvasSoEndIsVisible(page: Page) {
+  await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
+}
+
+/**
+ * Arrasta da saída da Etapa até a entrada da Primeira etapa.
+ *
+ * NOTE: a Etapa já tem a saída ligada e a Primeira etapa já tem entrada, então o editor recusa a conexão.
+ */
+async function dragIntoOccupiedPorts(page: Page) {
+  await dragBetween({
+    page,
+    from: port(page, 'Saída de Etapa'),
+    to: port(page, 'Entrada de Primeira etapa'),
+  });
 }
 
 /** Solta um bloco da biblioteca numa área vazia do canvas, à direita do exemplo. */
@@ -80,15 +107,15 @@ test.describe('editor de processos', () => {
 
   test('arrasta um bloco, conecta, recusa conexão inválida e desfaz', async ({
     page,
+    processes,
   }) => {
+    processes.answerValidation(missingConnections);
     await openEditor(page);
 
     await dropBlock(page, 'Etapa');
     await expect(port(page, 'Entrada de Etapa')).toHaveCount(1);
     await expect(issueStatus(page)).toHaveText('2 problemas: 2 erros');
-    // WHY: nesta janela o Fim abre abaixo da área visível do canvas; a ligação arrastada até lá faz o canvas rolar
-    // sozinho no meio do gesto, e às vezes a ponta é solta fora da porta e abre a escolha de um bloco novo.
-    await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
+    await fitCanvasSoEndIsVisible(page);
 
     await dragBetween({
       page,
@@ -97,12 +124,7 @@ test.describe('editor de processos', () => {
     });
     await expect(issueStatus(page)).toHaveText('1 problema: 1 erro');
 
-    // NOTE: a Etapa já tem a saída ligada e a Primeira etapa já tem entrada, então o editor recusa a conexão.
-    await dragBetween({
-      page,
-      from: port(page, 'Saída de Etapa'),
-      to: port(page, 'Entrada de Primeira etapa'),
-    });
+    await dragIntoOccupiedPorts(page);
     await expect(issueStatus(page)).toHaveText('1 problema: 1 erro');
     await expect(canvas(page).locator('.react-flow__edge')).toHaveCount(3);
     await expect(
@@ -226,7 +248,12 @@ test.describe('editor de processos: canvas', () => {
   });
 });
 
-/** Folga entre o fim do canvas e o rodapé: só o espaçamento do cartão e da página. */
+/**
+ * Folga entre o fim do canvas e o rodapé: só o espaçamento do cartão e da página.
+ *
+ * NOTE: a altura do canvas é o que sobra abaixo do seletor de processos, da barra do rascunho e da barra de ações; o
+ * que importa é ele ir até o rodapé, sem sobra de tela embaixo.
+ */
 const CANVAS_FOOTER_MAX_GAP = 48;
 /** Em 900 px de altura, o canvas fica com pelo menos 40% da janela. */
 const CANVAS_MIN_HEIGHT = 360;
@@ -248,8 +275,6 @@ test.describe('editor de processos: tela larga', () => {
       throw new Error('O rodapé não está na tela.');
     }
     expect(footer.y + footer.height).toBeLessThanOrEqual(900);
-    // NOTE: a altura do canvas é o que sobra abaixo do seletor de processos, da barra do rascunho e da barra de ações;
-    // o que importa é ele ir até o rodapé, sem sobra de tela embaixo.
     const gapToFooter = footer.y - (box.y + box.height);
     expect(gapToFooter).toBeGreaterThanOrEqual(0);
     expect(gapToFooter).toBeLessThanOrEqual(CANVAS_FOOTER_MAX_GAP);

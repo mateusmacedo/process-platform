@@ -2,12 +2,10 @@ import { expect, type Page } from '@playwright/test';
 
 import { openBoard, openCard } from './support/board-screen';
 import { activeStep, processSection } from './support/card-process-screen';
-import { MAIN_PROCESS_ID } from './support/definition-documents';
-import type { MockServer } from './support/mock-server';
-import { test } from './support/mock-test';
 import {
   EXAMPLE_PROCESS,
-  unpublishedInitialDefinition,
+  MAIN_PROCESS_ID,
+  unpublishedInitialProcess,
 } from './support/process-documents';
 import {
   canvas,
@@ -16,6 +14,7 @@ import {
   properties,
   selectNode,
 } from './support/process-editor-screen';
+import { missingConnections } from './support/process-service/validation-answers';
 import {
   dialog,
   publish,
@@ -24,6 +23,7 @@ import {
   saveDraft,
   versionsButton,
 } from './support/process-workspace-screen';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -32,11 +32,6 @@ const RENAMED_STEP = 'Conferir pedido';
 /** O selo da situação do processo aberto, ao lado do seletor. */
 function statusBadge(page: Page, text: string) {
   return page.getByRole('main').getByText(text, { exact: true });
-}
-
-async function savedVersions(mock: MockServer): Promise<readonly number[]> {
-  const stored = await mock.readDefinition(MAIN_PROCESS_ID);
-  return stored?.definition.versions.map((version) => version.version) ?? [];
 }
 
 /** Renomeia a "Primeira etapa" pelo painel: a mudança que a versão 2 publica. */
@@ -51,9 +46,9 @@ async function renameFirstStep(page: Page) {
 test.describe('editor de processos: publicação e versões', () => {
   test('publica a versão 1 de um processo que só tem rascunho', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(unpublishedInitialDefinition());
+    processes.seed(unpublishedInitialProcess());
     await openEditor(page);
     await expect(statusBadge(page, 'Rascunho')).toBeVisible();
     await expect(versionsButton(page)).toHaveText('Versões (0)');
@@ -68,13 +63,16 @@ test.describe('editor de processos: publicação e versões', () => {
     await expect(publishButton(page)).toHaveAccessibleDescription(
       'Não há alterações desde a versão 1.',
     );
-    await expect.poll(() => savedVersions(mock)).toEqual([1]);
+    await expect
+      .poll(() => processes.versionNumbers(MAIN_PROCESS_ID))
+      .toEqual([1]);
   });
 
   test('recusa publicar com erros no desenho e explica o motivo', async ({
     page,
-    mock,
+    processes,
   }) => {
+    processes.answerValidation(missingConnections);
     await openEditor(page);
 
     await page.getByRole('button', { name: 'Inserir Etapa' }).click();
@@ -87,12 +85,12 @@ test.describe('editor de processos: publicação e versões', () => {
     await expect(publishButton(page)).toHaveAccessibleDescription(
       'Não há alterações desde a versão 1.',
     );
-    expect(await savedVersions(mock)).toEqual([1]);
+    expect(await processes.versionNumbers(MAIN_PROCESS_ID)).toEqual([1]);
   });
 
   test('publica a versão 2 depois de mudar o rascunho e lista as versões', async ({
     page,
-    mock,
+    processes,
   }) => {
     await openEditor(page);
     await renameFirstStep(page);
@@ -104,7 +102,9 @@ test.describe('editor de processos: publicação e versões', () => {
     await publish(page, 2);
 
     await expect(statusBadge(page, 'Publicada v2')).toBeVisible();
-    await expect.poll(() => savedVersions(mock)).toEqual([1, 2]);
+    await expect
+      .poll(() => processes.versionNumbers(MAIN_PROCESS_ID))
+      .toEqual([1, 2]);
     await versionsButton(page).click();
     const versions = dialog(page, `Versões de ${EXAMPLE_PROCESS}`);
     await expect(versions.getByRole('listitem')).toHaveText([
@@ -126,12 +126,14 @@ test.describe('editor de processos: publicação e versões', () => {
 
   test('compara duas versões e mostra o bloco que mudou', async ({
     page,
-    mock,
+    processes,
   }) => {
     await openEditor(page);
     await renameFirstStep(page);
     await publish(page, 2);
-    await expect.poll(() => savedVersions(mock)).toEqual([1, 2]);
+    await expect
+      .poll(() => processes.versionNumbers(MAIN_PROCESS_ID))
+      .toEqual([1, 2]);
 
     await versionsButton(page).click();
     const versions = dialog(page, `Versões de ${EXAMPLE_PROCESS}`);
@@ -151,14 +153,66 @@ test.describe('editor de processos: publicação e versões', () => {
     await expect(blocks).toContainText('Mudou: título');
   });
 
-  test('oferece a versão publicada mais nova ao card do quadro', async ({
+  test('desativa uma versão e ela sai de novos inícios', async ({
     page,
-    mock,
+    processes,
   }) => {
     await openEditor(page);
     await renameFirstStep(page);
     await publish(page, 2);
-    await expect.poll(() => savedVersions(mock)).toEqual([1, 2]);
+
+    await versionsButton(page).click();
+    const versions = dialog(page, `Versões de ${EXAMPLE_PROCESS}`);
+    await versions
+      .getByRole('button', { name: 'Desativar a versão 1' })
+      .click();
+    await versions
+      .getByRole('button', { name: 'Confirmar a desativação da versão 1' })
+      .click();
+
+    await expect(
+      versions.getByRole('listitem').filter({ hasText: 'Versão 1' }),
+    ).toContainText('Desativada');
+    await expect
+      .poll(() =>
+        processes.find(MAIN_PROCESS_ID)?.versions.map((item) => item.active),
+      )
+      .toEqual([false, true]);
+  });
+
+  test('mostra o motivo quando o serviço recusa o desenho na publicação', async ({
+    page,
+    processes,
+  }) => {
+    processes.rejectNextPublication([
+      {
+        code: 'missing_input',
+        severity: 'error',
+        nodeId: 'task-1',
+        message: 'Primeira etapa não tem conexão de entrada.',
+      },
+    ]);
+    await openEditor(page);
+    await renameFirstStep(page);
+
+    await publishButton(page).click();
+
+    await expect(
+      page.getByText('O desenho tem erros. Corrija-os para publicar.'),
+    ).toBeVisible();
+    expect(processes.versionNumbers(MAIN_PROCESS_ID)).toEqual([1]);
+  });
+
+  test('oferece a versão publicada mais nova ao card do quadro', async ({
+    page,
+    processes,
+  }) => {
+    await openEditor(page);
+    await renameFirstStep(page);
+    await publish(page, 2);
+    await expect
+      .poll(() => processes.versionNumbers(MAIN_PROCESS_ID))
+      .toEqual([1, 2]);
 
     await openBoard(page);
     const section = processSection(await openCard(page, 'Item 1'));

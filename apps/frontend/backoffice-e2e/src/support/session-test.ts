@@ -8,8 +8,10 @@ import {
 import { installBoardService } from './board-service/fake-board-service';
 import { installWorkspaceDetails } from './board-service/workspace-details';
 import { BoardWorld } from './board-service/world';
-import { MOCK_ADDRESS } from './mock-address';
-import { relayPanelApi } from './panel-api-relay';
+import { createScenarioSwitch, type ScenarioSwitch } from './mock-scenario';
+import { initialProcess } from './process-documents';
+import { installProcessService } from './process-service/fake-process-service';
+import { ProcessWorld } from './process-service/world';
 
 export interface BffSessionUser {
   readonly displayName: string;
@@ -38,14 +40,27 @@ export const BOARD_PERMISSIONS: readonly string[] = [
   'boards:delete',
 ];
 
+/** As permissões de processo no catálogo do `access`. */
+export const PROCESS_PERMISSIONS: readonly string[] = [
+  'processes:read',
+  'processes:create',
+  'processes:update',
+  'processes:publish',
+];
+
 /**
- * A pessoa logada por padrão no e2e: administra a plataforma, então vê o menu inteiro, e tem as permissões do quadro
- * no workspace ativo.
+ * A pessoa logada por padrão no e2e: administra a plataforma, então vê o menu inteiro, e tem as permissões do quadro e
+ * dos processos no workspace ativo.
  */
 export const SIGNED_IN_ADMIN: BffSessionBody = {
   user: { displayName: E2E_PERSON.name, personId: E2E_PERSON.personId },
   platformAdmin: true,
-  workspaces: [{ ...E2E_WORKSPACE, permissions: BOARD_PERMISSIONS }],
+  workspaces: [
+    {
+      ...E2E_WORKSPACE,
+      permissions: [...BOARD_PERMISSIONS, ...PROCESS_PERMISSIONS],
+    },
+  ],
 };
 
 const SESSION_ROUTE = '**/auth/session';
@@ -63,8 +78,13 @@ export interface SessionFixtures {
    * sessão).
    */
   readonly signIn: (body: BffSessionBody | null) => Promise<void>;
-  /** O repasse de `/panel-api/process-definitions` ao mock, no papel do BFF; liga sozinho em todo teste. */
-  readonly panelApiRelay: undefined;
+  /**
+   * O `process` simulado no navegador, já com o `process-1` da base do e2e: semeie e leia por ele. Liga sozinho em todo
+   * teste, e o teste falha se a tela pedir ou o fake responder algo fora do OpenAPI do `process`.
+   */
+  readonly processes: ProcessWorld;
+  /** Liga `slow`, `error` ou `unavailable` só nas chamadas da página do teste à API do painel (`board` e `process`). */
+  readonly mockScenario: ScenarioSwitch;
   /**
    * O `board` simulado no navegador, já com o quadro principal da base: semeie e leia por ele. Liga sozinho em todo
    * teste, e o teste falha se a tela pedir ou o fake responder algo fora do OpenAPI do `board`.
@@ -109,8 +129,8 @@ async function answerSession(answer: SessionAnswer): Promise<void> {
 }
 
 /**
- * WHY: no fim do teste, uma chamada que o painel ainda fazia à API fica no meio do repasse ao mock; sem soltar as
- * rotas antes de a página fechar, o Playwright acusa o repasse interrompido como erro do teste.
+ * WHY: no fim do teste, uma chamada que o painel ainda fazia à API pode estar no meio da resposta atrasada do cenário
+ * `slow`; sem soltar as rotas antes de a página fechar, o Playwright acusa a resposta interrompida como erro do teste.
  */
 async function stopRoutes(page: Page): Promise<void> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -118,8 +138,8 @@ async function stopRoutes(page: Page): Promise<void> {
 
 /**
  * WHY: o painel não abre sem login, e o CI não tem Floci; o BFF é simulado no navegador, com a pessoa de
- * `SIGNED_IN_ADMIN` já logada (e o cookie de sessão gravado) antes de a página carregar, o `board` simulado em memória
- * e as definições de processo repassadas ao mock.
+ * `SIGNED_IN_ADMIN` já logada (e o cookie de sessão gravado) antes de a página carregar, e o `board` e o `process`
+ * simulados em memória.
  */
 export const test = base.extend<SessionFixtures>({
   signIn: [
@@ -129,11 +149,24 @@ export const test = base.extend<SessionFixtures>({
     },
     { auto: true },
   ],
-  panelApiRelay: [
+  mockScenario: async ({ page }, use) => {
+    await use(createScenarioSwitch(page));
+  },
+  processes: [
     async ({ page }, use) => {
-      await relayPanelApi({ page, apiUrl: MOCK_ADDRESS.apiUrl });
-      await use(undefined);
+      const world = new ProcessWorld({
+        workspaceId: E2E_WORKSPACE.id,
+        author: E2E_PERSON.name,
+      });
+      world.seed(initialProcess());
+      const service = await installProcessService({ page, world });
+      await use(world);
       await stopRoutes(page);
+      if (service.violations.length > 0) {
+        throw new Error(
+          `Fora do contrato do process:\n${service.violations.join('\n')}`,
+        );
+      }
     },
     { auto: true },
   ],

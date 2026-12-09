@@ -1,17 +1,19 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { OTHER_PERSON } from './support/board-service/baseline';
 import {
-  savedDraftText,
+  initialProcess,
+  MAIN_PROCESS_ID,
   withRenamedBlock,
-} from './support/definition-documents';
-import { initialDefinition } from './support/mock-samples';
-import { test } from './support/mock-test';
+} from './support/process-documents';
 import {
   canvas,
   draftStatus,
   nodes,
   openEditor,
 } from './support/process-editor-screen';
+import type { ProcessWorld } from './support/process-service/world';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -34,7 +36,7 @@ function conflictNotice(page: Page): Locator {
 test.describe('editor de processos: rascunho', () => {
   test('salva fluxo incompleto, tenta de novo após falha e reabre igual', async ({
     page,
-    mock,
+    processes,
     mockScenario,
   }) => {
     await openEditor(page);
@@ -52,7 +54,9 @@ test.describe('editor de processos: rascunho', () => {
     await mockScenario.stop();
     await page.getByRole('button', { name: 'Tentar novamente' }).click();
     await expect(draftStatus(page)).toHaveText(SAVED_ON_SERVER);
-    await expect.poll(() => savedDraftText({ mock })).toContain('Temporizador');
+    await expect
+      .poll(() => processes.draftText(MAIN_PROCESS_ID))
+      .toContain('Temporizador');
 
     await page.reload();
     await expect(block(page, 'Temporizador')).toBeVisible();
@@ -82,18 +86,29 @@ test.describe('editor de processos: leitura pela API', () => {
   });
 });
 
+/**
+ * Grava o rascunho do processo como outra pessoa, com o bloco inicial renomeado.
+ *
+ * NOTE: gravar com a tela aberta é a gravação de outra pessoa: o servidor passa a uma revisão que a página não leu, e o
+ * salvamento dela é recusado.
+ */
+function writeTheirDraft(processes: ProcessWorld) {
+  const theirs = withRenamedBlock({
+    seed: initialProcess(),
+    from: 'Primeira etapa',
+    to: THEIR_BLOCK,
+  });
+  processes.writeElsewhere({
+    id: MAIN_PROCESS_ID,
+    document: theirs.draft,
+    author: OTHER_PERSON.name,
+  });
+}
+
 test.describe('editor de processos: conflito ao salvar o rascunho', () => {
-  // NOTE: semear com a tela aberta é a gravação de outra pessoa: o servidor passa a uma revisão que a página não leu, e
-  // o salvamento dela é recusado.
-  test.beforeEach(async ({ page, mock }) => {
+  test.beforeEach(async ({ page, processes }) => {
     await openEditor(page);
-    await mock.seedDefinition(
-      withRenamedBlock({
-        seed: initialDefinition(),
-        from: 'Primeira etapa',
-        to: THEIR_BLOCK,
-      }),
-    );
+    writeTheirDraft(processes);
     await page.getByRole('button', { name: 'Inserir Temporizador' }).click();
     await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await expect(conflictNotice(page)).toBeVisible();
@@ -102,7 +117,7 @@ test.describe('editor de processos: conflito ao salvar o rascunho', () => {
 
   test('Recarregar do servidor reabre o processo de lá e descarta a edição', async ({
     page,
-    mock,
+    processes,
   }) => {
     await conflictNotice(page)
       .getByRole('button', { name: 'Recarregar do servidor' })
@@ -112,12 +127,14 @@ test.describe('editor de processos: conflito ao salvar o rascunho', () => {
     await expect(block(page, 'Temporizador')).toHaveCount(0);
     await expect(conflictNotice(page)).toHaveCount(0);
     await expect(draftStatus(page)).toHaveText(SAVED_ON_SERVER);
-    expect(await savedDraftText({ mock })).not.toContain('Temporizador');
+    expect(await processes.draftText(MAIN_PROCESS_ID)).not.toContain(
+      'Temporizador',
+    );
   });
 
   test('Manter a minha versão grava o rascunho desta tela por cima', async ({
     page,
-    mock,
+    processes,
   }) => {
     await conflictNotice(page)
       .getByRole('button', { name: 'Manter a minha versão' })
@@ -126,7 +143,11 @@ test.describe('editor de processos: conflito ao salvar o rascunho', () => {
     await expect(conflictNotice(page)).toHaveCount(0);
     await expect(draftStatus(page)).toHaveText(SAVED_ON_SERVER);
     await expect(block(page, 'Temporizador')).toBeVisible();
-    await expect.poll(() => savedDraftText({ mock })).toContain('Temporizador');
-    expect(await savedDraftText({ mock })).not.toContain(THEIR_BLOCK);
+    await expect
+      .poll(() => processes.draftText(MAIN_PROCESS_ID))
+      .toContain('Temporizador');
+    expect(await processes.draftText(MAIN_PROCESS_ID)).not.toContain(
+      THEIR_BLOCK,
+    );
   });
 });

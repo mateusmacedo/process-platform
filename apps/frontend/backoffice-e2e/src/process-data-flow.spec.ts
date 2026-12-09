@@ -6,13 +6,11 @@ import {
   startProcess,
   trailSummary,
 } from './support/card-process-screen';
-import type { MockServer } from './support/mock-server';
-import { test } from './support/mock-test';
 import {
   connect,
   type DraftNode,
-  definitionWithDraft,
   endNode,
+  processWithDraft,
   startNode,
 } from './support/process-drafts';
 import {
@@ -20,7 +18,10 @@ import {
   properties,
   selectNode,
 } from './support/process-editor-screen';
+import { refusedCondition } from './support/process-service/validation-answers';
+import type { ProcessWorld } from './support/process-service/world';
 import { publish } from './support/process-workspace-screen';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -28,6 +29,11 @@ const PROCESS_ID = 'process-data';
 const PROCESS_NAME = 'Pedido com regra';
 const EDITOR_ADDRESS = `/processos?processo=${PROCESS_ID}`;
 const RULE = 'etapas.pedido.valor > 1000';
+const UNKNOWN_DATA_CONDITION = 'etapas.pedido.total > 1000';
+
+/** O texto que o serviço dá ao ramo cuja condição lê um dado que o bloco não tem. */
+const UNKNOWN_DATA_PROBLEM =
+  'Valor alto?: a condição do ramo Alto: o bloco Pedido não tem o dado "total".';
 
 interface DecisionParams {
   /** A decisão já segue sozinha, com a condição escrita no ramo "Alto". */
@@ -102,12 +108,12 @@ function orderNodes({ condition }: DecisionParams): readonly DraftNode[] {
 }
 
 interface SeedParams extends DecisionParams {
-  readonly mock: MockServer;
+  readonly processes: ProcessWorld;
 }
 
-async function seedOrderProcess({ mock, condition }: SeedParams) {
-  await mock.seedDefinition(
-    definitionWithDraft({
+function seedOrderProcess({ processes, condition }: SeedParams) {
+  processes.seed(
+    processWithDraft({
       id: PROCESS_ID,
       name: PROCESS_NAME,
       draft: {
@@ -155,9 +161,9 @@ async function placeOrder({ page, amount }: OrderParams): Promise<Locator> {
 test.describe('Dados entre etapas', () => {
   test('a decisão segue sozinha pela condição montada no construtor', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await seedOrderProcess({ mock });
+    seedOrderProcess({ processes });
     await openOrderEditor(page);
     await selectNode(page, 'Valor alto?');
     const panel = properties(page);
@@ -192,9 +198,9 @@ test.describe('Dados entre etapas', () => {
 
   test('pelo caminho padrão, a etapa seguinte abre com o valor calculado e o card lista os dados', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await seedOrderProcess({ mock, condition: RULE });
+    seedOrderProcess({ processes, condition: RULE });
     await openOrderEditor(page);
     await publish(page, 1);
 
@@ -214,20 +220,26 @@ test.describe('Dados entre etapas', () => {
 
   test('o editor aponta a condição que lê um dado que não existe e lista os dados disponíveis', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await seedOrderProcess({ mock, condition: 'etapas.pedido.total > 1000' });
+    seedOrderProcess({ processes, condition: UNKNOWN_DATA_CONDITION });
+    processes.answerValidation(
+      refusedCondition({
+        nodeId: 'range',
+        branchId: 'alto',
+        condition: UNKNOWN_DATA_CONDITION,
+        message: UNKNOWN_DATA_PROBLEM,
+      }),
+    );
     await openOrderEditor(page);
     await selectNode(page, 'Valor alto?');
     const panel = properties(page);
     const condition = panel.getByLabel('Condição do ramo Alto', {
       exact: true,
     });
-    const problem =
-      'Valor alto?: a condição do ramo Alto: o bloco Pedido não tem o dado "total".';
 
     await expect(condition).toHaveAttribute('aria-invalid', 'true');
-    await expect(panel.getByText(problem).first()).toBeVisible();
+    await expect(panel.getByText(UNKNOWN_DATA_PROBLEM).first()).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Publicar versão' }),
     ).toBeDisabled();
@@ -238,7 +250,7 @@ test.describe('Dados entre etapas', () => {
     await condition.fill(RULE);
 
     await expect(condition).not.toHaveAttribute('aria-invalid', 'true');
-    await expect(panel.getByText(problem)).toHaveCount(0);
+    await expect(panel.getByText(UNKNOWN_DATA_PROBLEM)).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Publicar versão' }),
     ).toBeEnabled();

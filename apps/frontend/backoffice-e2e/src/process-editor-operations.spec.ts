@@ -1,6 +1,4 @@
 import { expect } from '@playwright/test';
-
-import { test } from './support/mock-test';
 import {
   canvas,
   nodes,
@@ -9,6 +7,8 @@ import {
   properties,
   selectNode,
 } from './support/process-editor-screen';
+import { missingConnections } from './support/process-service/validation-answers';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -44,7 +44,9 @@ test.describe('editor de processos: edição e recuperação', () => {
 
   test('leva ao bloco do problema e recupera o canvas limpo', async ({
     page,
+    processes,
   }) => {
+    processes.answerValidation(missingConnections);
     await openEditor(page);
     await page.getByRole('button', { name: 'Inserir Etapa' }).click();
     await canvas(page).click({ position: { x: 20, y: 20 } });

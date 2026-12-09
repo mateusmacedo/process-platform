@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { dragBetween } from './flow-drag';
-import { test } from './support/mock-test';
 import {
   edge,
   issueStatus,
@@ -13,13 +12,25 @@ import {
   selectWithOthers,
   toolbar,
 } from './support/process-editor-screen';
+import { singleStepSimulation } from './support/process-service/simulation-answers';
+import { missingConnections } from './support/process-service/validation-answers';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
+
+/** NOTE: o canvas do editor continua com os blocos depois de fechar a simulação, por botão ou clicando fora. */
+async function expectCanvasKeepsItsBlocks(page: Page) {
+  await expect(nodes(page).first()).toBeVisible();
+}
 
 test.describe('editor de processos: reconexão, barra e foco', () => {
   test('simula o processo e conclui a primeira etapa sem gravar nada', async ({
     page,
+    processes,
   }) => {
+    processes.answerSimulation(
+      singleStepSimulation({ step: 'task-1', name: 'Primeira etapa' }),
+    );
     await openEditor(page);
     await toolbar(page).getByRole('button', { name: 'Simular' }).click();
     const simulation = page.getByRole('dialog', { name: 'Simular o processo' });
@@ -36,13 +47,12 @@ test.describe('editor de processos: reconexão, barra e foco', () => {
       .getByRole('button', { name: 'Fechar', exact: true })
       .click();
     await expect(simulation).toHaveCount(0);
-    // NOTE: o canvas do editor continua com os blocos depois de fechar, por botão ou clicando fora.
-    await expect(nodes(page).first()).toBeVisible();
+    await expectCanvasKeepsItsBlocks(page);
     await toolbar(page).getByRole('button', { name: 'Simular' }).click();
     await expect(simulation).toBeVisible();
     await page.mouse.click(5, 5);
     await expect(simulation).toHaveCount(0);
-    await expect(nodes(page).first()).toBeVisible();
+    await expectCanvasKeepsItsBlocks(page);
   });
 
   test('religa a ponta da conexão e explica quando recusa', async ({
@@ -130,7 +140,9 @@ test.describe('editor de processos: reconexão, barra e foco', () => {
 test.describe('editor de processos: acessibilidade', () => {
   test('declara atalhos, nomeia as portas e anuncia os problemas', async ({
     page,
+    processes,
   }) => {
+    processes.answerValidation(missingConnections);
     await openEditor(page);
 
     await expect(

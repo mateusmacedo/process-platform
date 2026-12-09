@@ -13,7 +13,6 @@ import {
   viewportText,
   visibleCenter,
 } from './support/flow-geometry';
-import { test } from './support/mock-test';
 import {
   canvas,
   edge,
@@ -23,7 +22,9 @@ import {
   selectNode,
   toolbar,
 } from './support/process-editor-screen';
+import { missingConnections } from './support/process-service/validation-answers';
 import { saveDraft } from './support/process-workspace-screen';
+import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -39,6 +40,11 @@ const CENTER_TOLERANCE = 8;
 /** Zoom em que o editor enquadra o bloco de um problema selecionado (o máximo do enquadramento). */
 const FOCUS_ZOOM = 1.2;
 const ZOOM_IN_CLICKS = 3;
+
+/** NOTE: o enquadramento do problema é animado; ele termina quando o zoom chega ao máximo do enquadramento. */
+async function waitForFocusAnimation(page: Page) {
+  await expect.poll(async () => (await viewportOf(page)).zoom).toBe(FOCUS_ZOOM);
+}
 
 function nodeWith(page: Page, text: string) {
   return nodes(page).filter({ hasText: text }).first();
@@ -58,9 +64,10 @@ async function positionsOf(
 test.describe('editor de processos: aceite do enquadramento e da persistência', () => {
   test('muda o enquadramento ao selecionar um problema e ao ajustar à tela', async ({
     page,
-    mock,
+    processes,
   }) => {
-    await mock.seedDefinition(mainProcessWith(LOOSE_STEP_DRAFT));
+    processes.answerValidation(missingConnections);
+    processes.seed(mainProcessWith(LOOSE_STEP_DRAFT));
     await openEditor(page);
     for (let click = 0; click < ZOOM_IN_CLICKS; click += 1) {
       await page.getByRole('button', { name: 'Aumentar o zoom' }).click();
@@ -78,10 +85,7 @@ test.describe('editor de processos: aceite do enquadramento e da persistência',
       properties(page).getByLabel('Título', { exact: true }),
     ).toHaveValue(LOOSE_STEP);
     await expect.poll(() => viewportText(page)).not.toBe(zoomed);
-    // NOTE: o enquadramento do problema é animado; ele termina quando o zoom chega ao máximo do enquadramento.
-    await expect
-      .poll(async () => (await viewportOf(page)).zoom)
-      .toBe(FOCUS_ZOOM);
+    await waitForFocusAnimation(page);
     await expect
       .poll(() => isInsideCanvas(page, nodeWith(page, LOOSE_STEP)))
       .toBe(true);

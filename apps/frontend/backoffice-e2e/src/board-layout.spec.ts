@@ -1,10 +1,44 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { cardTitles, lane, openBoard } from './support/board-screen';
 import { boardOf } from './support/board-service/baseline';
 import { boxOf } from './support/box';
 import { test } from './support/session-test';
 
 const FULL_LANE_CARDS = 30;
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface LayoutBoxes {
+  readonly main: Box;
+  readonly footer: Box;
+  readonly fullBox: Box;
+  readonly emptyBox: Box;
+}
+
+/**
+ * NOTE: sem o limite de largura do layout, a primeira coluna começa junto da borda do conteúdo e passa dos 288 px
+ * mínimos; a coluna vazia estica até perto do rodapé.
+ */
+function expectLanesToFillTheLayout({
+  main,
+  footer,
+  fullBox,
+  emptyBox,
+}: LayoutBoxes) {
+  expect(fullBox.x - main.x).toBeLessThan(80);
+  expect(fullBox.width).toBeGreaterThan(400);
+  expect(footer.y - (emptyBox.y + emptyBox.height)).toBeLessThan(80);
+}
+
+/** NOTE: com 30 cards, uma página que crescesse com o conteúdo empurraria o rodapé para fora da janela. */
+async function expectFooterInWindow(page: Page) {
+  await expect(page.getByRole('contentinfo')).toBeInViewport();
+}
 
 test.describe('quadro kanban em monitor grande', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
@@ -34,14 +68,9 @@ test.describe('quadro kanban em monitor grande', () => {
     const fullBox = await boxOf(full);
     const emptyBox = await boxOf(lane(page, 'Concluído'));
 
-    // NOTE: sem o limite de largura do layout, a primeira coluna começa junto da borda do conteúdo e passa dos 288 px
-    // mínimos; a coluna vazia estica até perto do rodapé.
-    expect(fullBox.x - main.x).toBeLessThan(80);
-    expect(fullBox.width).toBeGreaterThan(400);
-    expect(footer.y - (emptyBox.y + emptyBox.height)).toBeLessThan(80);
+    expectLanesToFillTheLayout({ main, footer, fullBox, emptyBox });
 
-    // NOTE: com 30 cards, uma página que crescesse com o conteúdo empurraria o rodapé para fora da janela.
-    await expect(page.getByRole('contentinfo')).toBeInViewport();
+    await expectFooterInWindow(page);
     await expect(
       full.getByRole('button', { name: 'Adicionar card' }),
     ).toBeInViewport();
