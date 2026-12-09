@@ -121,16 +121,21 @@ export async function renderWorkspace(
       <ProcessWorkspace sample={sampleProcess} activeStore={activeStore} />
     </ProcessProviders>,
   );
-  const result = { api, lastActive: () => lastActive };
+  await waitForWorkspace(setup);
+  return { api, lastActive: () => lastActive };
+}
+
+/** Espera o que o `setup` pede: o seletor de processos e, com processo para abrir, o editor. */
+async function waitForWorkspace(setup: WorkspaceSetup) {
   if (setup.waitReady === false) {
-    return result;
+    return;
   }
   await screen.findByLabelText('Processo');
-  if (setup.withEditor !== false) {
-    await screen.findByLabelText('Canvas do processo');
-    await settleValidation();
+  if (setup.withEditor === false) {
+    return;
   }
-  return result;
+  await screen.findByLabelText('Canvas do processo');
+  await settleValidation();
 }
 
 export function canvas() {

@@ -25,8 +25,7 @@ export function processStatus(params: ProcessStatusParams): ProcessStatus {
   }
   const published = `Publicada v${process.lastVersion}`;
   const changed =
-    latest !== undefined &&
-    latest.version === process.lastVersion &&
+    latest?.version === process.lastVersion &&
     latest.sourceRevision !== process.draftRevision.id;
   if (changed) {
     return {
