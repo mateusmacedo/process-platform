@@ -1,0 +1,324 @@
+{
+  "description": "Casos de conformidade do dialeto CEL das expressões do processo (ADR 0019). Cada implementação (o adaptador do painel, em TypeScript, e o do serviço process, em Java) roda todos e precisa chegar ao mesmo resultado. Em evaluate, result.ok diz se a expressão foi calculada, value traz o resultado (todo número é decimal) e message, quando existe, é o texto em PT-BR que as duas implementações produzem igual. Em check, result.ok diz se a escrita confere e references traz os caminhos dos dados lidos, sem repetição e na ordem em que aparecem.",
+  "scope": {
+    "etapas": {
+      "pedido": {
+        "valor": 1500,
+        "quantidade": 3,
+        "urgente": true,
+        "nome": "Notebook",
+        "prazo": "2026-12-10",
+        "categoria": "equipamento"
+      },
+      "aprovacao": { "saida": "Aprovado", "parecer": "ok" }
+    },
+    "entrada": { "limite": 1000 }
+  },
+  "evaluate": [
+    {
+      "name": "multiplica um dado decimal por um inteiro escrito",
+      "expression": "etapas.pedido.valor * 2",
+      "result": { "ok": true, "value": 3000 }
+    },
+    {
+      "name": "soma um inteiro escrito a um dado decimal",
+      "expression": "etapas.pedido.quantidade + 1",
+      "result": { "ok": true, "value": 4 }
+    },
+    {
+      "name": "compara a soma com um inteiro escrito",
+      "expression": "etapas.pedido.quantidade + 1 == 4",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "divide um dado decimal por um inteiro escrito",
+      "expression": "etapas.pedido.valor / 4",
+      "result": { "ok": true, "value": 375 }
+    },
+    {
+      "name": "soma dois inteiros escritos como decimais",
+      "expression": "1 + 2",
+      "result": { "ok": true, "value": 3 }
+    },
+    {
+      "name": "divide dois inteiros escritos sem cortar a parte decimal",
+      "expression": "7 / 2",
+      "result": { "ok": true, "value": 3.5 }
+    },
+    {
+      "name": "aceita inteiro sem sinal escrito como decimal",
+      "expression": "1u + 2",
+      "result": { "ok": true, "value": 3 }
+    },
+    {
+      "name": "calcula com inteiro escrito maior que 32 bits",
+      "expression": "2147483648 * 2",
+      "result": { "ok": true, "value": 4294967296 }
+    },
+    {
+      "name": "inverte o sinal de um dado decimal",
+      "expression": "-etapas.pedido.valor",
+      "result": { "ok": true, "value": -1500 }
+    },
+    {
+      "name": "mistura inteiro escrito e decimal escrito",
+      "expression": "1 + 2.5",
+      "result": { "ok": true, "value": 3.5 }
+    },
+    {
+      "name": "compara um dado decimal com um inteiro escrito",
+      "expression": "etapas.pedido.valor == 1500",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "procura um dado decimal numa lista de inteiros escritos",
+      "expression": "etapas.pedido.valor in [1500, 2000]",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "devolve o tamanho de um texto como número",
+      "expression": "size(etapas.pedido.nome)",
+      "result": { "ok": true, "value": 8 }
+    },
+    {
+      "name": "recusa o resto da divisão, que não existe para decimais",
+      "expression": "10 % 3",
+      "result": { "ok": false }
+    },
+    {
+      "name": "explica a divisão inteira por zero",
+      "expression": "int(1.5) / int(0.5)",
+      "result": { "ok": false, "message": "A expressão divide por zero." }
+    },
+    {
+      "name": "combina uma comparação e um dado verdadeiro ou falso",
+      "expression": "etapas.pedido.valor > 1000 && etapas.pedido.urgente",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "compara um dado do pedido com uma entrada do subprocesso",
+      "expression": "etapas.pedido.valor <= entrada.limite",
+      "result": { "ok": true, "value": false }
+    },
+    {
+      "name": "compara a saída de uma etapa com um texto",
+      "expression": "etapas.aprovacao.saida == \"Aprovado\"",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "procura um texto numa lista de textos",
+      "expression": "etapas.pedido.categoria in [\"equipamento\", \"servico\"]",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "nega um dado verdadeiro ou falso",
+      "expression": "!etapas.pedido.urgente",
+      "result": { "ok": true, "value": false }
+    },
+    {
+      "name": "escolhe um texto conforme um dado verdadeiro ou falso",
+      "expression": "etapas.pedido.urgente ? \"hoje\" : \"na fila\"",
+      "result": { "ok": true, "value": "hoje" }
+    },
+    {
+      "name": "escolhe um número conforme uma comparação",
+      "expression": "etapas.pedido.valor > 1000 ? 1 : 2",
+      "result": { "ok": true, "value": 1 }
+    },
+    {
+      "name": "compara um número com um texto, que nunca são iguais",
+      "expression": "etapas.pedido.valor == \"1500\"",
+      "result": { "ok": true, "value": false }
+    },
+    {
+      "name": "monta um texto juntando dados",
+      "expression": "etapas.pedido.nome + \" (\" + etapas.pedido.categoria + \")\"",
+      "result": { "ok": true, "value": "Notebook (equipamento)" }
+    },
+    {
+      "name": "confere o começo de um texto",
+      "expression": "etapas.pedido.nome.startsWith(\"Note\")",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "compara uma data como texto, antes de outra",
+      "expression": "etapas.pedido.prazo < \"2026-12-31\"",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "compara uma data como texto, no mesmo dia",
+      "expression": "etapas.pedido.prazo >= \"2026-12-10\"",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "compara uma data como texto, depois de outra",
+      "expression": "etapas.pedido.prazo > \"2026-12-10\"",
+      "result": { "ok": true, "value": false }
+    },
+    {
+      "name": "confere um dado que existe",
+      "expression": "has(etapas.pedido.valor)",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "confere um dado que não existe, sem falhar",
+      "expression": "has(etapas.pedido.observacao)",
+      "result": { "ok": true, "value": false }
+    },
+    {
+      "name": "explica o dado que falta numa etapa",
+      "expression": "etapas.pedido.observacao == \"x\"",
+      "result": {
+        "ok": false,
+        "message": "O dado \"observacao\" não existe ou ainda não foi preenchido."
+      }
+    },
+    {
+      "name": "explica a etapa que ainda não deixou dados",
+      "expression": "etapas.inexistente.valor > 1",
+      "result": {
+        "ok": false,
+        "message": "O dado \"inexistente\" não existe ou ainda não foi preenchido."
+      }
+    },
+    {
+      "name": "explica a entrada que falta",
+      "expression": "entrada.nao_existe",
+      "result": {
+        "ok": false,
+        "message": "O dado \"nao_existe\" não existe ou ainda não foi preenchido."
+      }
+    },
+    {
+      "name": "explica a seleção feita num dado que não é um grupo",
+      "expression": "etapas.pedido.valor.x",
+      "result": {
+        "ok": false,
+        "message": "O dado \"x\" não existe ou ainda não foi preenchido."
+      }
+    },
+    {
+      "name": "recusa um grupo que não existe no dialeto",
+      "expression": "foo.bar",
+      "result": {
+        "ok": false,
+        "message": "A expressão não pôde ser calculada."
+      }
+    },
+    {
+      "name": "recusa comparar número com texto",
+      "expression": "etapas.pedido.valor > \"mil\"",
+      "result": { "ok": false }
+    },
+    {
+      "name": "recusa somar texto com número",
+      "expression": "etapas.pedido.nome + 1",
+      "result": { "ok": false }
+    },
+    {
+      "name": "recusa uma condição escrita pela metade",
+      "expression": "etapas.pedido.valor >",
+      "result": { "ok": false }
+    },
+    {
+      "name": "recusa uma expressão vazia",
+      "expression": "",
+      "result": { "ok": false }
+    },
+    {
+      "name": "recusa um parêntese solto",
+      "expression": ")",
+      "result": { "ok": false }
+    }
+  ],
+  "check": [
+    {
+      "name": "lista o dado lido por uma conta",
+      "expression": "etapas.pedido.valor * 2",
+      "result": { "ok": true, "references": [["etapas", "pedido", "valor"]] }
+    },
+    {
+      "name": "não lista nada quando a expressão só tem valores escritos",
+      "expression": "1 + 2",
+      "result": { "ok": true, "references": [] }
+    },
+    {
+      "name": "lista um dado da entrada",
+      "expression": "entrada.limite",
+      "result": { "ok": true, "references": [["entrada", "limite"]] }
+    },
+    {
+      "name": "lista os dados na ordem em que aparecem",
+      "expression": "etapas.pedido.nome + \" (\" + etapas.pedido.categoria + \")\"",
+      "result": {
+        "ok": true,
+        "references": [
+          ["etapas", "pedido", "nome"],
+          ["etapas", "pedido", "categoria"]
+        ]
+      }
+    },
+    {
+      "name": "lista cada dado uma vez e inclui o que has confere",
+      "expression": "etapas.pedido.valor > entrada.limite && (has(etapas.pedido.obs) || etapas.pedido.valor > 10)",
+      "result": {
+        "ok": true,
+        "references": [
+          ["etapas", "pedido", "valor"],
+          ["entrada", "limite"],
+          ["etapas", "pedido", "obs"]
+        ]
+      }
+    },
+    {
+      "name": "lista os dados de uma condição com três partes",
+      "expression": "entrada.limite > 5 ? etapas.a.b : etapas.c.d",
+      "result": {
+        "ok": true,
+        "references": [
+          ["entrada", "limite"],
+          ["etapas", "a", "b"],
+          ["etapas", "c", "d"]
+        ]
+      }
+    },
+    {
+      "name": "lista o dado lido por uma chamada de função",
+      "expression": "size(etapas.pedido.nome) > 3",
+      "result": { "ok": true, "references": [["etapas", "pedido", "nome"]] }
+    },
+    {
+      "name": "lista o dado lido por uma chamada de método",
+      "expression": "etapas.pedido.nome.startsWith(\"Note\")",
+      "result": { "ok": true, "references": [["etapas", "pedido", "nome"]] }
+    },
+    {
+      "name": "lista o dado que procura numa lista",
+      "expression": "etapas.pedido.categoria in [\"equipamento\", entrada.outra]",
+      "result": {
+        "ok": true,
+        "references": [["etapas", "pedido", "categoria"], ["entrada", "outra"]]
+      }
+    },
+    {
+      "name": "recusa uma condição escrita pela metade",
+      "expression": "etapas.pedido.valor >",
+      "result": { "ok": false }
+    },
+    {
+      "name": "recusa uma conta sem o segundo valor",
+      "expression": "1 +",
+      "result": { "ok": false }
+    },
+    {
+      "name": "recusa uma expressão vazia",
+      "expression": "",
+      "result": { "ok": false }
+    },
+    {
+      "name": "recusa um parêntese solto",
+      "expression": ")",
+      "result": { "ok": false }
+    }
+  ]
+}
