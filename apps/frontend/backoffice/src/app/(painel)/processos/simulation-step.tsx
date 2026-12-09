@@ -1,102 +1,179 @@
-import { CButton, CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
+import { CButton, CFormInput } from '@coreui/react';
 import { useId, useState } from 'react';
-
-import type { RunAction } from '@/shared/process/engine';
-import type { ActiveStep } from '@/shared/process/engine-active';
-import { eventName, exitName } from '@/shared/process/engine-kinds';
-import type { FieldValues, StepField } from '@/shared/process/fields';
+import type {
+  OpenStep,
+  SimulationAnswer,
+} from '@/shared/api/process-simulation-contract';
+import type { FieldValues } from '@/shared/process/fields';
 import { CheckField } from '@/shared/ui/check-field';
-
-interface FieldInputProps {
-  readonly field: StepField;
-  readonly id: string;
-  readonly value: string | boolean | undefined;
-  readonly onChange: (value: string | boolean) => void;
-}
-
-/** O campo da etapa no tipo dele, para a simulação preencher como a pessoa preencheria no card. */
-function FieldInput({ field, id, value, onChange }: Readonly<FieldInputProps>) {
-  const label = field.required ? `${field.label} (obrigatório)` : field.label;
-  const text = typeof value === 'string' ? value : '';
-  switch (field.type) {
-    case 'checkbox':
-      return (
-        <CheckField
-          id={id}
-          label={label}
-          checked={value === true}
-          onChange={(checked) => onChange(checked)}
-        />
-      );
-    case 'long-text':
-      return (
-        <CFormTextarea
-          id={id}
-          label={label}
-          rows={2}
-          value={text}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      );
-    case 'choice':
-      return (
-        <CFormSelect
-          id={id}
-          label={label}
-          value={text}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          <option value="">Escolha</option>
-          {(field.options ?? []).map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </CFormSelect>
-      );
-    default:
-      return (
-        <CFormInput
-          id={id}
-          label={label}
-          type={field.type === 'text' ? 'text' : field.type}
-          value={text}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      );
-  }
-}
+import { filledValues, noteOf } from './simulation-answers';
+import { FieldInput } from './simulation-field-input';
 
 export interface SimulationStepProps {
-  readonly active: ActiveStep;
-  readonly onAct: (action: RunAction) => void;
+  readonly open: OpenStep;
+  /** Há um pedido a caminho; as ações esperam. */
+  readonly busy: boolean;
+  readonly onAct: (answer: SimulationAnswer) => void;
 }
 
-/** Uma etapa ativa da simulação: os campos dela e as ações que o motor aceita ali. */
-export function SimulationStep({
-  active,
-  onAct,
-}: Readonly<SimulationStepProps>) {
-  const id = useId();
-  const [values, setValues] = useState<FieldValues>({});
-  const [note, setNote] = useState('');
-  const [marked, setMarked] = useState<readonly string[]>([]);
-  const { token, step } = active;
-  const titleId = `${id}-title`;
+interface StepActionsProps extends SimulationStepProps {
+  readonly values: FieldValues;
+  readonly note: string;
+}
 
-  if (active.state === 'waiting') {
+/** O que a etapa espera de uma pessoa: concluir ou escolher por onde seguir. */
+function PersonActions({
+  open,
+  busy,
+  onAct,
+  values,
+  note,
+}: Readonly<StepActionsProps>) {
+  const base = { step: open.step, token: open.token };
+  if (open.resolution === 'complete') {
     return (
-      <li className="small">
-        <strong>{step.label}</strong>
-        <span className="d-block text-body-secondary">
-          Esperando os outros caminhos chegarem.
-        </span>
-      </li>
+      <CButton
+        size="sm"
+        color="primary"
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          onAct({
+            type: 'complete',
+            ...base,
+            values: filledValues(values),
+            note: noteOf(note),
+          })
+        }
+      >
+        Concluir
+      </CButton>
     );
   }
+  if (open.resolution === 'choose' && !open.multiple) {
+    return open.choices.map((choice) => (
+      <CButton
+        key={choice.id}
+        size="sm"
+        color="primary"
+        variant="outline"
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          onAct({
+            type: 'choose',
+            ...base,
+            exits: [choice.id],
+            values: filledValues(values),
+            note: noteOf(note),
+          })
+        }
+      >
+        {`Seguir: ${choice.name}`}
+      </CButton>
+    ));
+  }
+  return null;
+}
 
-  const shared = { tokenId: token.id, note: note.trim() || undefined };
-  const fields = step.fields ?? [];
+/** O que a etapa espera de fora: o resultado de uma atividade, uma mensagem ou o prazo. */
+function SignalActions({
+  open,
+  busy,
+  onAct,
+  values,
+}: Readonly<StepActionsProps>) {
+  const base = { step: open.step, token: open.token };
+  const deadlineApplies =
+    open.waiting === 'time' ||
+    (open.waiting === 'message' && open.times.deadline !== null);
+  return (
+    <>
+      {open.waiting === 'activity' ? (
+        <CButton
+          size="sm"
+          color="primary"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            onAct({
+              type: 'activity-result',
+              ...base,
+              values: filledValues(values),
+            })
+          }
+        >
+          Informar o resultado
+        </CButton>
+      ) : null}
+      {open.waiting === 'message' ? (
+        <CButton
+          size="sm"
+          color="primary"
+          type="button"
+          disabled={busy}
+          onClick={() => onAct({ type: 'message', ...base })}
+        >
+          Mensagem recebida
+        </CButton>
+      ) : null}
+      {deadlineApplies ? (
+        <CButton
+          size="sm"
+          color="primary"
+          variant="outline"
+          type="button"
+          disabled={busy}
+          onClick={() => onAct({ type: 'deadline', ...base })}
+        >
+          Prazo vencido
+        </CButton>
+      ) : null}
+    </>
+  );
+}
+
+function StepActions(props: Readonly<StepActionsProps>) {
+  const { open, busy, onAct, note } = props;
+  return (
+    <div className="d-flex flex-wrap gap-2">
+      {open.waiting === 'person' ? <PersonActions {...props} /> : null}
+      {open.waiting === 'person' ? null : <SignalActions {...props} />}
+      {open.exceptions.map((exception) => (
+        <CButton
+          key={exception.id}
+          size="sm"
+          color="danger"
+          variant="outline"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            onAct({
+              type: 'raise',
+              step: open.step,
+              token: open.token,
+              exception: exception.id,
+              note: noteOf(note),
+            })
+          }
+        >
+          {`Exceção: ${exception.name}`}
+        </CButton>
+      ))}
+    </div>
+  );
+}
+
+/** A escolha de mais de um caminho: marca as saídas e segue por elas de uma vez. */
+function ManyChoices({
+  open,
+  busy,
+  onAct,
+  values,
+  note,
+}: Readonly<StepActionsProps>) {
+  const id = useId();
+  const [marked, setMarked] = useState<readonly string[]>([]);
 
   function toggleMark(exitId: string) {
     setMarked((current) =>
@@ -107,15 +184,73 @@ export function SimulationStep({
   }
 
   return (
+    <fieldset>
+      <legend className="small mb-1">Caminhos que seguem</legend>
+      {open.choices.map((choice) => (
+        <CheckField
+          key={choice.id}
+          id={`${id}-exit-${choice.id}`}
+          label={choice.name}
+          checked={marked.includes(choice.id)}
+          onChange={() => toggleMark(choice.id)}
+        />
+      ))}
+      <CButton
+        size="sm"
+        color="primary"
+        type="button"
+        className="mt-1"
+        disabled={busy || marked.length === 0}
+        onClick={() =>
+          onAct({
+            type: 'choose',
+            step: open.step,
+            token: open.token,
+            exits: marked,
+            values: filledValues(values),
+            note: noteOf(note),
+          })
+        }
+      >
+        Seguir pelos marcados
+      </CButton>
+    </fieldset>
+  );
+}
+
+/** Uma etapa aberta da simulação: os campos dela e as ações que o serviço aceita ali. */
+export function SimulationStep({
+  open,
+  busy,
+  onAct,
+}: Readonly<SimulationStepProps>) {
+  const id = useId();
+  const [values, setValues] = useState<FieldValues>(open.initialValues);
+  const [note, setNote] = useState('');
+  const titleId = `${id}-title`;
+
+  if (open.state === 'waiting') {
+    return (
+      <li className="small">
+        <strong>{open.name}</strong>
+        <span className="d-block text-body-secondary">
+          Esperando os outros caminhos chegarem.
+        </span>
+      </li>
+    );
+  }
+
+  const actions = { open, busy, onAct, values, note };
+  return (
     <li>
       <section
         aria-labelledby={titleId}
         className="border rounded p-2 d-grid gap-2"
       >
         <h4 id={titleId} className="h6 mb-0">
-          {step.label}
+          {open.name}
         </h4>
-        {fields.map((field) => (
+        {open.fields.map((field) => (
           <FieldInput
             key={field.id}
             field={field}
@@ -133,78 +268,11 @@ export function SimulationStep({
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
-        <div className="d-flex flex-wrap gap-2">
-          {active.resolution === 'complete' ? (
-            <CButton
-              size="sm"
-              color="primary"
-              type="button"
-              onClick={() => onAct({ kind: 'complete', ...shared, values })}
-            >
-              Concluir
-            </CButton>
-          ) : null}
-          {active.resolution === 'choose' && !active.multiple
-            ? active.choices.map((exit) => (
-                <CButton
-                  key={exit.id}
-                  size="sm"
-                  color="primary"
-                  variant="outline"
-                  type="button"
-                  onClick={() =>
-                    onAct({
-                      kind: 'choose',
-                      ...shared,
-                      values,
-                      exitIds: [exit.id],
-                    })
-                  }
-                >
-                  {`Seguir: ${exitName(exit)}`}
-                </CButton>
-              ))
-            : null}
-          {active.events.map(({ event }) => (
-            <CButton
-              key={event.id}
-              size="sm"
-              color="danger"
-              variant="outline"
-              type="button"
-              onClick={() =>
-                onAct({ kind: 'raise', ...shared, eventId: event.id })
-              }
-            >
-              {`Exceção: ${eventName(event)}`}
-            </CButton>
-          ))}
-        </div>
-        {active.resolution === 'choose' && active.multiple ? (
-          <fieldset>
-            <legend className="small mb-1">Caminhos que seguem</legend>
-            {active.choices.map((exit) => (
-              <CheckField
-                key={exit.id}
-                id={`${id}-exit-${exit.id}`}
-                label={exitName(exit)}
-                checked={marked.includes(exit.id)}
-                onChange={() => toggleMark(exit.id)}
-              />
-            ))}
-            <CButton
-              size="sm"
-              color="primary"
-              type="button"
-              className="mt-1"
-              disabled={marked.length === 0}
-              onClick={() =>
-                onAct({ kind: 'choose', ...shared, values, exitIds: marked })
-              }
-            >
-              Seguir pelos marcados
-            </CButton>
-          </fieldset>
+        <StepActions {...actions} />
+        {open.waiting === 'person' &&
+        open.resolution === 'choose' &&
+        open.multiple ? (
+          <ManyChoices {...actions} />
         ) : null}
       </section>
     </li>

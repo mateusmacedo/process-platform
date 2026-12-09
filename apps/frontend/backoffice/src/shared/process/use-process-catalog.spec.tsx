@@ -1,199 +1,176 @@
-import { act, render, renderHook, waitFor } from '@testing-library/react';
-import { useEffect } from 'react';
+import { render, waitFor } from '@testing-library/react';
 
-import { EMPTY_CATALOG } from './catalog';
-import { renameDefinition } from './catalog-changes';
+import { failed, succeeded } from '@/shared/api/api-result';
+import type { ProcessApi } from '@/shared/api/process-api';
+import { fakeProcessApi } from '@/shared/api/process-api-fake';
+
+import { ProcessProviders } from './process-providers-test-kit';
 import {
+  type CatalogScope,
   type ProcessCatalogAccess,
   useProcessCatalog,
 } from './use-process-catalog';
-import {
-  AT,
-  creating,
-  names,
-  refuseWrites,
-  renderLoaded,
-  storeCatalog,
-  stored,
-  storedNames,
-} from './use-process-catalog-test-kit';
 
-interface EarlyChangeProps {
-  readonly update: ProcessCatalogAccess['update'];
+interface ProbeProps {
+  readonly scope?: CatalogScope;
+  readonly onRead: (access: ProcessCatalogAccess) => void;
 }
 
-/** Filho que muda o catálogo no próprio efeito, antes de o efeito de leitura da tela rodar. */
-function EarlyChange({ update }: EarlyChangeProps) {
-  useEffect(() => {
-    update(creating('Cobrança'));
-  }, [update]);
+function Probe({ scope, onRead }: Readonly<ProbeProps>) {
+  onRead(useProcessCatalog({ scope }));
   return null;
 }
 
-function EagerScreen() {
-  const { update } = useProcessCatalog();
-  return <EarlyChange update={update} />;
+interface RenderedCatalog {
+  /** O catálogo como a tela o vê agora. */
+  readonly current: () => ProcessCatalogAccess;
 }
 
-describe('useProcessCatalog: leitura, mudança e falha de gravação', () => {
-  beforeEach(() => localStorage.clear());
+interface RenderCatalogParams {
+  readonly processes: ProcessApi;
+  readonly workspaceId?: string | null;
+  readonly scope?: CatalogScope;
+}
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    localStorage.clear();
+function renderCatalog(params: RenderCatalogParams): RenderedCatalog {
+  let seen: ProcessCatalogAccess | undefined;
+  render(
+    <ProcessProviders
+      processes={params.processes}
+      workspaceId={params.workspaceId}
+    >
+      <Probe
+        scope={params.scope}
+        onRead={(access) => {
+          seen = access;
+        }}
+      />
+    </ProcessProviders>,
+  );
+  return {
+    current: () => {
+      if (seen === undefined) {
+        throw new Error('O catálogo ainda não foi lido pela tela.');
+      }
+      return seen;
+    },
+  };
+}
+
+function summary(id: string, name: string) {
+  return {
+    id,
+    name,
+    description: null,
+    archived: false,
+    draftRevision: { id: 'r-1', number: 1 },
+    lastVersion: null,
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    revision: 1,
+  };
+}
+
+describe('useProcessCatalog', () => {
+  it('lê só os processos em uso por padrão, depois de montar', async () => {
+    const api = fakeProcessApi([
+      { name: 'Compras' },
+      { name: 'Antigo', archived: true },
+    ]);
+
+    const catalog = renderCatalog({ processes: api });
+
+    expect(catalog.current().loaded).toBe(false);
+    await waitFor(() => expect(catalog.current().loaded).toBe(true));
+    expect(catalog.current().processes.map((item) => item.name)).toEqual([
+      'Compras',
+    ]);
+    expect(catalog.current().archived).toEqual([]);
+    expect(catalog.current().source?.workspaceId).toBe('w-1');
   });
 
-  describe('leitura', () => {
-    it('começa vazio e sem leitura, como na renderização do servidor', async () => {
-      storeCatalog(stored);
-      const renders: ProcessCatalogAccess[] = [];
+  it('lê também os arquivados com o escopo `all`', async () => {
+    const api = fakeProcessApi([
+      { name: 'Compras' },
+      { name: 'Antigo', archived: true },
+    ]);
 
-      renderHook(() => {
-        const access = useProcessCatalog();
-        renders.push(access);
-        return access;
-      });
+    const catalog = renderCatalog({ processes: api, scope: 'all' });
 
-      expect(renders[0]).toMatchObject({
-        catalog: EMPTY_CATALOG,
-        loaded: false,
-        storageFailed: false,
-      });
-      await waitFor(() => expect(renders.at(-1)?.loaded).toBe(true));
-    });
-
-    it('lê o catálogo gravado depois de montar', async () => {
-      storeCatalog(stored);
-
-      const { result } = await renderLoaded();
-
-      expect(result.current.catalog).toEqual(stored);
-    });
-
-    it('sem catálogo gravado, termina a leitura com o catálogo vazio', async () => {
-      const { result } = await renderLoaded();
-
-      expect(result.current.catalog).toBe(EMPTY_CATALOG);
-    });
-
-    it('com o armazenamento bloqueado, termina a leitura com o catálogo vazio', async () => {
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new DOMException('bloqueado', 'SecurityError');
-      });
-
-      const { result } = await renderLoaded();
-
-      expect(result.current.catalog).toBe(EMPTY_CATALOG);
-    });
+    await waitFor(() => expect(catalog.current().loaded).toBe(true));
+    expect(catalog.current().archived.map((item) => item.name)).toEqual([
+      'Antigo',
+    ]);
   });
 
-  describe('mudança', () => {
-    it('aplica a mudança, devolve o resultado dela e grava', async () => {
-      storeCatalog(stored);
-      const { result } = await renderLoaded();
+  it('junta as páginas da lista até o cursor acabar', async () => {
+    const pages = [
+      { items: [summary('p-1', 'A')], nextCursor: 'c-2' },
+      { items: [summary('p-2', 'B')], nextCursor: null },
+    ];
+    const api = {
+      ...fakeProcessApi(),
+      listProcesses: vi.fn(async () => succeeded(pages.shift() ?? pages[0])),
+    } as unknown as ProcessApi;
 
-      const created = await act(async () =>
-        result.current.update(creating('Cobrança')),
-      );
+    const catalog = renderCatalog({ processes: api });
 
-      expect(created).toMatchObject({ ok: true, definitionId: 'process-2' });
-      expect(names(result.current)).toEqual(['Atendimento', 'Cobrança']);
-      expect(storedNames()).toEqual(['Atendimento', 'Cobrança']);
-      expect(result.current.storageFailed).toBe(false);
-    });
-
-    it('cria o primeiro processo quando não há catálogo gravado', async () => {
-      const { result } = await renderLoaded();
-
-      await act(async () => result.current.update(creating('Cobrança')));
-
-      expect(storedNames()).toEqual(['Cobrança']);
-    });
-
-    it('devolve a recusa sem mudar nem gravar', async () => {
-      storeCatalog(stored);
-      const { result } = await renderLoaded();
-      const setItem = vi.spyOn(Storage.prototype, 'setItem');
-
-      const refused = await act(async () =>
-        result.current.update(creating('atendimento')),
-      );
-
-      expect(refused).toMatchObject({
-        ok: false,
-        refusal: { code: 'name-taken' },
-      });
-      expect(names(result.current)).toEqual(['Atendimento']);
-      expect(setItem).not.toHaveBeenCalled();
-    });
-
-    it('não grava a mudança que deixa o catálogo como estava', async () => {
-      storeCatalog(stored);
-      const { result } = await renderLoaded();
-      const setItem = vi.spyOn(Storage.prototype, 'setItem');
-
-      await act(async () =>
-        result.current.update((catalog) =>
-          renameDefinition({
-            catalog,
-            definitionId: 'process-1',
-            name: 'Atendimento',
-            at: AT,
-          }),
-        ),
-      );
-
-      expect(setItem).not.toHaveBeenCalled();
-    });
-
-    it('aplica a segunda mudança sobre o resultado da primeira', async () => {
-      storeCatalog(stored);
-      const { result } = await renderLoaded();
-
-      await act(async () => {
-        result.current.update(creating('Cobrança'));
-        result.current.update(creating('Compras'));
-      });
-
-      expect(storedNames()).toEqual(['Atendimento', 'Cobrança', 'Compras']);
-    });
-
-    it('parte do catálogo gravado quando a mudança vem antes da primeira leitura', async () => {
-      storeCatalog(stored);
-
-      render(<EagerScreen />);
-
-      await waitFor(() =>
-        expect(storedNames()).toEqual(['Atendimento', 'Cobrança']),
-      );
-    });
+    await waitFor(() => expect(catalog.current().loaded).toBe(true));
+    expect(catalog.current().processes.map((item) => item.id)).toEqual([
+      'p-1',
+      'p-2',
+    ]);
   });
 
-  describe('falha de gravação', () => {
-    it('vira estado e mantém a mudança na memória', async () => {
-      storeCatalog(stored);
-      const { result } = await renderLoaded();
-      refuseWrites();
+  it('mostra a falha da leitura com a mensagem do code e lê de novo ao tentar outra vez', async () => {
+    const api = fakeProcessApi([{ name: 'Compras' }]);
+    api.failNext(
+      'listProcesses',
+      failed({
+        kind: 'server',
+        status: 502,
+        problem: { type: 'process_unavailable', title: 'x', status: 502 },
+      }),
+    );
 
-      await act(async () => result.current.update(creating('Cobrança')));
+    const catalog = renderCatalog({ processes: api });
 
-      expect(result.current.storageFailed).toBe(true);
-      expect(names(result.current)).toEqual(['Atendimento', 'Cobrança']);
-      expect(storedNames()).toEqual(['Atendimento']);
+    await waitFor(() => expect(catalog.current().loadFailure).not.toBeNull());
+    expect(catalog.current().loadFailure?.message).toContain(
+      'O serviço de processos não respondeu a tempo',
+    );
+    expect(catalog.current().loaded).toBe(false);
+    expect(catalog.current().loading).toBe(false);
+
+    await catalog.current().reload();
+    await waitFor(() => expect(catalog.current().loaded).toBe(true));
+    expect(catalog.current().loadFailure).toBeNull();
+  });
+
+  it('relê em silêncio depois de uma mudança, sem mostrar a falha dela', async () => {
+    const api = fakeProcessApi([{ name: 'Compras' }]);
+    const catalog = renderCatalog({ processes: api });
+    await waitFor(() => expect(catalog.current().loaded).toBe(true));
+    await api.createProcess({
+      workspaceId: 'w-1',
+      name: 'Vendas',
+      document: {},
     });
 
-    it('some quando a gravação seguinte dá certo', async () => {
-      storeCatalog(stored);
-      const { result } = await renderLoaded();
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
-        throw new DOMException('cheio', 'QuotaExceededError');
-      });
-      await act(async () => result.current.update(creating('Cobrança')));
+    expect(await catalog.current().refresh()).toBe(true);
+    await waitFor(() => expect(catalog.current().processes).toHaveLength(2));
 
-      await act(async () => result.current.update(creating('Compras')));
+    api.failNext('listProcesses', failed({ kind: 'network' }));
+    expect(await catalog.current().refresh()).toBe(false);
+    expect(catalog.current().loadFailure).toBeNull();
+    expect(catalog.current().processes).toHaveLength(2);
+  });
 
-      expect(result.current.storageFailed).toBe(false);
-      expect(storedNames()).toEqual(['Atendimento', 'Cobrança', 'Compras']);
-    });
+  it('sem workspace ativo, diz que falta escolher um', () => {
+    const api = fakeProcessApi([{ name: 'Compras' }]);
+
+    const catalog = renderCatalog({ processes: api, workspaceId: null });
+
+    expect(catalog.current().unavailable).toBe('no-workspace');
+    expect(api.calls).toEqual([]);
   });
 });

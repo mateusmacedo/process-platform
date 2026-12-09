@@ -52,6 +52,12 @@ function renderPanel(overrides: Partial<RunStepPanelProps> = {}) {
   return handlers;
 }
 
+// NOTE: o selo do bloco também diz "Concluída"; o registro é o que está na seção dele.
+function recordedText(text: string) {
+  const records = screen.getByRole('region', { name: 'Registros' });
+  return within(records).getByText(text);
+}
+
 describe('RunStepPanel', () => {
   it('mostra os dados que a etapa deixou e quem agiu, quando e com que observação', () => {
     renderPanel({
@@ -93,9 +99,7 @@ describe('RunStepPanel', () => {
   ])('diz o registro %s da trilha de dentro da etapa', (kind, detail, text) => {
     renderPanel({ details: detailsWith({ events: [eventOf(kind, detail)] }) });
 
-    // NOTE: o selo do bloco também diz "Concluída"; o registro é o que está na seção dele.
-    const records = screen.getByRole('region', { name: 'Registros' });
-    expect(within(records).getByText(text)).toBeTruthy();
+    expect(recordedText(text)).toBeTruthy();
   });
 
   it('deixa o registro sem hora quando o instante gravado é ilegível', () => {

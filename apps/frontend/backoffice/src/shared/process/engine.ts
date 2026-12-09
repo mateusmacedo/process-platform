@@ -218,6 +218,7 @@ interface DelegateParams {
   readonly action: DelegateAction;
 }
 
+// WHY: delegar de novo criaria um segundo executor para a mesma parada; quem quer trocar desfaz antes.
 function delegateStep(params: DelegateParams): RunResult {
   const { target, action } = params;
   const { run, token, place, at, by } = target;
@@ -226,7 +227,6 @@ function delegateStep(params: DelegateParams): RunResult {
   if (!actionable) {
     return refused(NOT_ACTIONABLE);
   }
-  // WHY: delegar de novo criaria um segundo executor para a mesma parada; quem quer trocar desfaz antes.
   if (token.delegateId !== undefined) {
     return refused(ALREADY_DELEGATED);
   }
@@ -248,9 +248,9 @@ function delegateStep(params: DelegateParams): RunResult {
   });
 }
 
+// NOTE: sem delegação, repetir a ação não muda nada: a execução volta como veio.
 function undelegateStep(target: StepTarget): RunResult {
   const { run, token } = target;
-  // NOTE: sem delegação, repetir a ação não muda nada: a execução volta como veio.
   if (token.delegateId === undefined) {
     return accepted(run);
   }
@@ -265,6 +265,8 @@ function undelegateStep(target: StepTarget): RunResult {
 /**
  * Aplica uma ação à execução e atravessa os passos automáticos que ela libera. Devolve uma execução nova, sem mudar
  * a recebida; o que a execução não aceita volta como recusa, com código e mensagem, nunca como exceção.
+ *
+ * WHY: pausada, a execução só aceita retomar ou cancelar; qualquer avanço esperaria a retomada.
  */
 export function advance(params: AdvanceParams): RunResult {
   const { plan, run, action, at, by, expressions } = params;
@@ -277,7 +279,6 @@ export function advance(params: AdvanceParams): RunResult {
   if (action.kind === 'pause' || action.kind === 'resume') {
     return accepted(togglePause({ ...params, action }));
   }
-  // WHY: pausada, a execução só aceita retomar ou cancelar; qualquer avanço esperaria a retomada.
   if (run.pausedAt !== undefined) {
     return refused(PAUSED);
   }

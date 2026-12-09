@@ -1,4 +1,4 @@
-import { type Graph, kindOf } from './blocks';
+import type { Graph } from './blocks';
 
 /**
  * Para cada bloco, os blocos aonde o fluxo pode ir em seguida: o destino de cada conexão que sai dele e as exceções
@@ -61,24 +61,4 @@ export function walk(params: WalkParams): ReadonlySet<string> {
     current = pending.pop();
   }
   return visited;
-}
-
-/** Blocos dos quais algum caminho chega a um Fim. */
-export function blocksReachingEnd(graph: Graph): ReadonlySet<string> {
-  const ends = graph.nodes
-    .filter((node) => kindOf(node) === 'end')
-    .map((node) => node.id);
-  return walk({ from: ends, links: previousBlocks(nextBlocks(graph)) });
-}
-
-export interface OnCycleParams {
-  readonly nodeId: string;
-  readonly next: ReadonlyMap<string, readonly string[]>;
-}
-
-/** O bloco volta a ele mesmo seguindo o fluxo. */
-export function isOnCycle(params: OnCycleParams): boolean {
-  const { nodeId, next } = params;
-  const after = walk({ from: next.get(nodeId) ?? [], links: next });
-  return after.has(nodeId);
 }

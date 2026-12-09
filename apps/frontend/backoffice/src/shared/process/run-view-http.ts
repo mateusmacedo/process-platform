@@ -3,12 +3,14 @@ import type { BoardApi } from '@/shared/api/board-api';
 import type { BoardDetails, CardData } from '@/shared/api/board-contract';
 import { boardErrorMessage } from '@/shared/api/board-errors';
 import type { CardApi } from '@/shared/api/card-api';
-import type { PanelApi } from '@/shared/api/panel-api';
+import type { ProcessApi } from '@/shared/api/process-api';
+import type { ProcessDocumentPayload } from '@/shared/api/process-contract';
+import { processErrorMessage } from '@/shared/api/process-errors';
 
 import { type BoardCardRun, boardHref, readBoardCard } from './board-run';
 import { serviceBoardContent } from './board-service-content';
 import type { ProcessVersion } from './catalog';
-import { readDefinition } from './definition-documents';
+import type { ProcessPlan } from './plan';
 import {
   type RunView,
   type RunViewRefParams,
@@ -35,12 +37,17 @@ export type RemoteRunView =
   /** O servidor não tem o processo ou a versão em que a execução começou. */
   | { readonly kind: 'no-version'; readonly view: RunView };
 
-/** O que a situação de uma execução lê da API: o quadro e o card no serviço `board`, e a definição do processo. */
+/** O que a situação de uma execução lê da API: o quadro e o card no serviço `board`, e a versão do serviço `process`. */
 export interface RunViewApi {
   readonly board: Pick<BoardApi, 'viewBoard'>;
   readonly cards: Pick<CardApi, 'viewCard'>;
-  readonly processDefinitions: PanelApi['processDefinitions'];
+  readonly processes: Pick<ProcessApi, 'readVersion'>;
 }
+
+/** Compila o desenho de uma versão no roteiro que o motor do navegador segue; `null` quando o desenho não é legível. */
+export type PlanOfDocument = (
+  document: ProcessDocumentPayload,
+) => ProcessPlan | null;
 
 export interface LoadRunViewParams {
   readonly api: RunViewApi;
@@ -49,6 +56,8 @@ export interface LoadRunViewParams {
   readonly ref: RunViewRefParams;
   /** Instante da leitura (ISO 8601); é a hora da situação mostrada. */
   readonly at: string;
+  /** Como o desenho da versão vira roteiro: o serviço guarda só o grafo, e o motor do navegador segue o roteiro. */
+  readonly planOf: PlanOfDocument;
 }
 
 function failedView(error: ApiError): RemoteRunView {
@@ -83,12 +92,12 @@ function cardOnBoard(params: CardOnBoardParams): BoardCardRun | null {
 
 /**
  * Monta a situação de uma execução com o que a API guarda: o quadro dá o prefixo do código do card, o card dá a
- * execução dele, e a definição do processo dá o desenho da versão em que a execução começou.
+ * execução dele, e a versão publicada do processo dá o desenho em que a execução começou.
  */
 export async function loadRemoteRunView(
   params: LoadRunViewParams,
 ): Promise<RemoteRunView> {
-  const { api, workspaceId, ref, at } = params;
+  const { api, workspaceId, ref, at, planOf } = params;
   const [board, card] = await Promise.all([
     api.board.viewBoard({ workspaceId, boardId: ref.boardId }),
     api.cards.viewCard({ workspaceId, cardId: ref.cardId }),
@@ -119,17 +128,25 @@ export async function loadRemoteRunView(
     run,
     savedAt: at,
   };
-  const document = await api.processDefinitions.get(run.definitionId);
-  if (!document.ok) {
-    return document.error.kind === 'not-found'
+  const read = await api.processes.readVersion({
+    workspaceId,
+    processId: run.definitionId,
+    version: run.version,
+  });
+  if (!read.ok) {
+    return read.error.kind === 'not-found'
       ? { kind: 'no-version', view }
-      : { kind: 'failed', message: document.error.message };
+      : { kind: 'failed', message: processErrorMessage(read.error) };
   }
-  const definition = readDefinition(document.value);
-  const version = definition?.versions.find(
-    (item) => item.version === run.version,
-  );
-  return version === undefined
-    ? { kind: 'no-version', view }
-    : { kind: 'ready', view, version };
+  const plan = planOf(read.value.document);
+  if (plan === null) {
+    return { kind: 'no-version', view };
+  }
+  const version: ProcessVersion = {
+    version: read.value.version.number,
+    publishedAt: read.value.version.at,
+    documentText: JSON.stringify(read.value.document),
+    plan,
+  };
+  return { kind: 'ready', view, version };
 }

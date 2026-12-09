@@ -1,15 +1,9 @@
 import { useState } from 'react';
 
-import type { EditorDocument } from './editor-document';
 import { parseDocument } from './model/draft';
-import { compilePlan } from './model/plan-compile';
-import {
-  documentErrorCount,
-  type EditorPublication,
-  publishBlocker,
-} from './publication';
+import { type EditorPublication, publishBlocker } from './publication';
+import type { EditorValidation } from './use-document-validation';
 import type { DraftState } from './use-draft';
-import { useStoragePlace } from './use-storage-place';
 
 export type PublishTone = 'success' | 'danger';
 
@@ -20,7 +14,7 @@ export interface PublishFeedback {
 }
 
 export interface UsePublishParams {
-  readonly document: EditorDocument;
+  readonly validation: EditorValidation;
   readonly draft: DraftState;
   readonly publication: EditorPublication;
 }
@@ -34,17 +28,18 @@ export interface PublishState {
 }
 
 /**
- * Publicação do processo aberto: confere os erros, compila o desenho e grava a versão junto com o rascunho. Depois de
- * publicar, o rascunho conta como salvo, porque a versão grava o mesmo texto. Quando a gravação falha, a versão não
- * entra no processo, e publicar de novo é a nova tentativa.
+ * Publicação do processo aberto: confere os erros e pede a versão da revisão gravada do rascunho. Depois de publicar,
+ * o rascunho conta como salvo, porque a versão sai do mesmo texto. Quando o serviço recusa o grafo, os problemas que
+ * ele devolve vão para os blocos, como os da validação. Quando a gravação falha, a versão não entra no processo, e
+ * publicar de novo é a nova tentativa.
  */
 export function usePublish(params: UsePublishParams): PublishState {
-  const { document, draft, publication } = params;
-  const place = useStoragePlace();
+  const { validation, draft, publication } = params;
   const [publishing, setPublishing] = useState(false);
   const [feedback, setFeedback] = useState<PublishFeedback | null>(null);
   const blocker = publishBlocker({
-    errors: documentErrorCount(document),
+    errors: validation.errors,
+    validating: validation.status === 'validating',
     text: draft.text,
     latest: publication.latest,
   });
@@ -57,10 +52,7 @@ export function usePublish(params: UsePublishParams): PublishState {
     const snapshot = draft.text;
     setPublishing(true);
     setFeedback(null);
-    const outcome = await publication.publish({
-      documentText: snapshot,
-      plan: compilePlan(reading.document),
-    });
+    const outcome = await publication.publish({ documentText: snapshot });
     setPublishing(false);
     if (outcome.kind === 'published') {
       draft.markSaved(snapshot);
@@ -70,10 +62,13 @@ export function usePublish(params: UsePublishParams): PublishState {
       });
     } else if (outcome.kind === 'refused') {
       setFeedback({ tone: 'danger', text: outcome.message });
+      if (outcome.issues !== undefined) {
+        validation.adopt({ text: snapshot, issues: outcome.issues });
+      }
     } else {
       setFeedback({
         tone: 'danger',
-        text: `A versão não pôde ser gravada ${place}. A edição continua aqui.`,
+        text: 'A versão não pôde ser gravada no servidor. A edição continua aqui.',
       });
     }
   }

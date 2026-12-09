@@ -91,13 +91,14 @@ function detailsOf(sources: readonly DetailSource[]): PlanDetail[] | undefined {
 /**
  * Campos a preencher como o roteiro os guarda: nome sem espaço nas pontas e lista só com as opções escritas. O campo
  * que a validação aponta (sem nome, lista sem opções) fica de fora, para o roteiro só levar o que dá para preencher.
+ *
+ * NOTE: todo campo vai para o roteiro com a chave já resolvida, a escrita ou a sugerida pelo nome.
  */
 function fieldsOf(node: GraphNode): readonly StepField[] | undefined {
   const drawn = node.data.fields ?? [];
   const keys = fieldKeys(drawn);
   const keyed: StepField[] = [];
   for (const field of drawn) {
-    // NOTE: todo campo vai para o roteiro com a chave já resolvida, a escrita ou a sugerida pelo nome.
     keyed.push({ ...field, key: keys.get(field.id) });
   }
   return parseFields(keyed);
@@ -220,6 +221,7 @@ function choiceData({ node }: LevelNode): KindData {
   };
 }
 
+// NOTE: canvas interno sem Início não dá roteiro, e o subprocesso passa a valer como tarefa simples.
 function subprocessData({ level, node }: LevelNode): KindData {
   const { data } = node;
   return {
@@ -228,7 +230,6 @@ function subprocessData({ level, node }: LevelNode): KindData {
       { field: 'inputs', value: data.inputs },
       { field: 'outputs', value: data.outputs },
     ]),
-    // NOTE: canvas interno sem Início não dá roteiro, e o subprocesso passa a valer como tarefa simples.
     inner: data.process
       ? compileLevel({ graph: data.process, lanes: level.lanes })
       : undefined,
@@ -237,13 +238,13 @@ function subprocessData({ level, node }: LevelNode): KindData {
   };
 }
 
+// NOTE: o desfecho "Outro" leva o nome dado pelo usuário; sem nome, fica o do próprio tipo.
 function endData({ node }: LevelNode): KindData {
   const { data } = node;
   const option = OUTCOMES.find((candidate) => candidate.value === data.outcome);
   if (!option) {
     return {};
   }
-  // NOTE: o desfecho "Outro" leva o nome dado pelo usuário; sem nome, fica o do próprio tipo.
   const label = outcomeText(data) || option.label;
   return { outcome: { kind: option.value, label } };
 }
@@ -277,7 +278,11 @@ const KIND_DATA: Readonly<
   end: endData,
 };
 
-/** Significado de cada saída no roteiro: ramo com condição e ramo paralelo são, os dois, um ramo. */
+/**
+ * Significado de cada saída no roteiro: ramo com condição e ramo paralelo são, os dois, um ramo.
+ *
+ * NOTE: a saída do bloco de exceção vira o destino do evento, nunca uma saída de etapa.
+ */
 const EXIT_MEANING: Readonly<Record<TransitionMeaning, ExitMeaning>> = {
   next: 'next',
   condition: 'branch',
@@ -286,7 +291,6 @@ const EXIT_MEANING: Readonly<Record<TransitionMeaning, ExitMeaning>> = {
   expired: 'expired',
   approved: 'approved',
   rejected: 'rejected',
-  // NOTE: a saída do bloco de exceção vira o destino do evento, nunca uma saída de etapa.
   exception: 'next',
 };
 
@@ -326,6 +330,7 @@ function exitsOf({ level, node }: LevelNode): PlanExit[] {
   return exits;
 }
 
+// NOTE: a exceção interrompe a atividade, a não ser que o usuário desmarque a opção.
 function toEvent({ level, node }: LevelNode): PlanEvent {
   const { data } = node;
   const trigger = data.exceptionTrigger ?? 'error';
@@ -333,7 +338,6 @@ function toEvent({ level, node }: LevelNode): PlanEvent {
     id: node.id,
     label: blockName(node),
     trigger,
-    // NOTE: a exceção interrompe a atividade, a não ser que o usuário desmarque a opção.
     interrupting: data.interrupting !== false,
     timeout: trigger === 'timeout' ? validDuration(data.timeout) : undefined,
     to: targetOf({ level, sourceId: node.id, handle: OUTPUT_HANDLE }),

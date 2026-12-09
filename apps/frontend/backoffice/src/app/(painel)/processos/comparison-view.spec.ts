@@ -1,0 +1,161 @@
+import type { RevisionComparison } from '@/shared/api/process-contract';
+
+import { comparisonView, isUnchanged } from './comparison-view';
+import { payloadOfText } from './document-payload';
+import type { Graph, GraphNode } from './model/blocks';
+import { DOCUMENT_VERSION } from './model/document';
+import { serializeDocument } from './model/draft';
+import type { LabeledEdge } from './model/editing';
+import { block, link } from './model/test-graph';
+
+function payloadOf(graph: Graph<GraphNode, LabeledEdge>) {
+  const text = serializeDocument({
+    version: DOCUMENT_VERSION,
+    lanes: [],
+    graph,
+  });
+  return payloadOfText(text);
+}
+
+const before = payloadOf({
+  nodes: [
+    block({ id: 'start', type: 'start' }),
+    block({ id: 'review', type: 'task', data: { label: 'Revisar' } }),
+    block({ id: 'old', type: 'task', data: { label: 'Etapa antiga' } }),
+  ],
+  edges: [link({ source: 'start', target: 'review' })],
+});
+
+const after = payloadOf({
+  nodes: [
+    block({ id: 'start', type: 'start' }),
+    block({
+      id: 'review',
+      type: 'task',
+      data: { label: 'Revisar o contrato' },
+    }),
+    block({ id: 'new', type: 'task', data: { label: 'Etapa nova' } }),
+  ],
+  edges: [
+    {
+      ...link({ source: 'review', target: 'new' }),
+      data: { label: 'Aprovado' },
+    },
+  ],
+});
+
+const comparison: RevisionComparison = {
+  from: '1',
+  to: 'draft',
+  nodes: {
+    added: ['new'],
+    removed: ['old'],
+    changed: [{ id: 'review', fields: ['título'] }],
+  },
+  edges: {
+    added: ['review-out-new'],
+    removed: ['start-out-review'],
+    changed: [],
+  },
+};
+
+describe('comparisonView', () => {
+  it('dá nome e tipo aos blocos, lendo o removido do lado antigo e o resto do lado novo', () => {
+    const view = comparisonView({ comparison, from: before, to: after });
+
+    expect(view.blocks).toEqual([
+      {
+        nodeId: 'new',
+        name: 'Etapa nova',
+        kindLabel: 'Etapa',
+        change: 'added',
+        fields: [],
+      },
+      {
+        nodeId: 'old',
+        name: 'Etapa antiga',
+        kindLabel: 'Etapa',
+        change: 'removed',
+        fields: [],
+      },
+      {
+        nodeId: 'review',
+        name: 'Revisar o contrato',
+        kindLabel: 'Etapa',
+        change: 'changed',
+        fields: ['título'],
+      },
+    ]);
+  });
+
+  it('descreve cada conexão com os nomes das pontas e o rótulo, quando há', () => {
+    const view = comparisonView({ comparison, from: before, to: after });
+
+    expect(view.connections).toEqual([
+      {
+        edgeId: 'review-out-new',
+        description: 'Conexão de Revisar o contrato para Etapa nova, Aprovado',
+        change: 'added',
+      },
+      {
+        edgeId: 'start-out-review',
+        description: 'Conexão de start para Revisar o contrato',
+        change: 'removed',
+      },
+    ]);
+  });
+
+  it('encontra o bloco que está dentro de um subprocesso', () => {
+    const inner: Graph = {
+      nodes: [block({ id: 'deep', type: 'task', data: { label: 'Dentro' } })],
+      edges: [],
+    };
+    const nested = payloadOf({
+      nodes: [
+        block({ id: 'sub', type: 'subprocess', data: { process: inner } }),
+      ],
+      edges: [],
+    });
+
+    const view = comparisonView({
+      comparison: {
+        ...comparison,
+        nodes: { added: ['deep'], removed: [], changed: [] },
+        edges: { added: [], removed: [], changed: [] },
+      },
+      from: null,
+      to: nested,
+    });
+
+    expect(view.blocks).toMatchObject([{ nodeId: 'deep', name: 'Dentro' }]);
+  });
+
+  it('cai para os ids quando não deu para ler os desenhos', () => {
+    const view = comparisonView({ comparison, from: null, to: null });
+
+    expect(view.blocks[0]).toMatchObject({
+      nodeId: 'new',
+      name: 'new',
+      kindLabel: '',
+    });
+    expect(view.connections[0]?.description).toBe('Conexão review-out-new');
+  });
+});
+
+describe('isUnchanged', () => {
+  it('só é verdade quando nenhum bloco nem conexão mudou', () => {
+    const empty: RevisionComparison = {
+      from: '1',
+      to: '2',
+      nodes: { added: [], removed: [], changed: [] },
+      edges: { added: [], removed: [], changed: [] },
+    };
+
+    expect(
+      isUnchanged(comparisonView({ comparison: empty, from: null, to: null })),
+    ).toBe(true);
+    expect(
+      isUnchanged(comparisonView({ comparison, from: null, to: null })),
+    ).toBe(false);
+  });
+});

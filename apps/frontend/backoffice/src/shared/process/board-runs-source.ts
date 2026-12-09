@@ -12,7 +12,7 @@ export interface LoadedBoardRuns {
 /** O que a leitura de todos os quadros devolve: o que ela achou, no formato `L`, ou a falha da leitura inteira. */
 export type BoardsReading<L> =
   | L
-  /** A leitura inteira falhou (rede, servidor, API desligada), com o motivo no texto pronto para a tela. */
+  /** A leitura inteira falhou (rede, servidor, nenhum espaço ativo), com o motivo no texto pronto para a tela. */
   | { readonly kind: 'failed'; readonly message: string };
 
 /** Por onde uma lista lê os quadros: o serviço `board`, pela API do painel, ou a falha de quem não pode lê-los. */

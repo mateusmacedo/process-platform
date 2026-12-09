@@ -1,0 +1,139 @@
+import type {
+  ResolvedBy,
+  SimulationEffect,
+  StepWaiting,
+  TakenExit,
+} from '@/shared/api/process-simulation-contract';
+import type { UnknownRecord } from '@/shared/process/stored-values';
+
+/** Uma linha da trilha: o que aconteceu e os detalhes dela (valores, condição, observação). */
+export interface TrailLine {
+  /** A posição na trilha com o tipo, estável porque a trilha só cresce no fim. */
+  readonly key: string;
+  readonly text: string;
+  readonly details: readonly string[];
+}
+
+const WAITING_TEXT: Readonly<Record<StepWaiting, string>> = {
+  person: 'espera uma pessoa',
+  activity: 'espera o resultado da atividade',
+  message: 'espera uma mensagem',
+  time: 'espera o prazo',
+};
+
+const RESOLVED_BY_TEXT: Readonly<Record<ResolvedBy, string>> = {
+  person: 'por uma pessoa',
+  activity: 'pelo resultado da atividade',
+  deadline: 'pelo prazo vencido',
+  message: 'pela mensagem recebida',
+};
+
+function exitNames(exits: readonly TakenExit[]): string {
+  return exits.map((exit) => exit.name).join(', ');
+}
+
+function conditionDetails(exits: readonly TakenExit[]): string[] {
+  const details: string[] = [];
+  for (const exit of exits) {
+    if (exit.condition !== null) {
+      details.push(`Condição de ${exit.name}: ${exit.condition}`);
+    }
+  }
+  return details;
+}
+
+export function shown(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (value === null || value === undefined) {
+    return 'vazio';
+  }
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+function valueDetails(values: UnknownRecord): string[] {
+  return Object.entries(values).map(
+    ([name, value]) => `${name}: ${shown(value)}`,
+  );
+}
+
+function noteDetails(note: string | null): string[] {
+  return note === null ? [] : [`Observação: ${note}`];
+}
+
+interface Line {
+  readonly text: string;
+  readonly details?: readonly string[];
+}
+
+function lineOf(effect: SimulationEffect): Line {
+  switch (effect.type) {
+    case 'process-started':
+      return { text: 'Processo iniciado.' };
+    case 'step-opened':
+      return {
+        text: `${effect.name}: etapa aberta, ${WAITING_TEXT[effect.waiting]}.`,
+      };
+    case 'step-resolved': {
+      const via =
+        effect.exits.length === 0
+          ? ''
+          : `, seguindo por ${exitNames(effect.exits)}`;
+      return {
+        text: `${effect.name}: concluída ${RESOLVED_BY_TEXT[effect.by]}${via}.`,
+        details: [
+          ...effect.entries.map((entry) => `${entry.label}: ${entry.text}`),
+          ...noteDetails(effect.note),
+        ],
+      };
+    }
+    case 'decision-taken': {
+      const text = effect.byDefault
+        ? `${effect.name}: nenhuma condição valeu, seguiu pelo caminho padrão ${exitNames(effect.exits)}.`
+        : `${effect.name}: seguiu por ${exitNames(effect.exits)}.`;
+      return { text, details: conditionDetails(effect.exits) };
+    }
+    case 'decision-left-to-person':
+      return { text: `${effect.name}: ${effect.reason}` };
+    case 'exception-raised': {
+      const reach = effect.interrupting
+        ? 'interrompe a etapa'
+        : 'a etapa continua';
+      return {
+        text: `${effect.name}: exceção ${effect.exceptionName} acionada, ${reach}.`,
+        details: noteDetails(effect.note),
+      };
+    }
+    case 'subprocess-entered':
+      return {
+        text: `${effect.name}: entrou no subprocesso.`,
+        details: valueDetails(effect.inputs),
+      };
+    case 'subprocess-finished':
+      return {
+        text: `${effect.name}: subprocesso concluído.`,
+        details: valueDetails(effect.outputs),
+      };
+    case 'milestone-reached':
+      return { text: `${effect.name}: marco ${effect.milestone} alcançado.` };
+    case 'path-ended':
+      return {
+        text: `${effect.name}: caminho encerrado, ${effect.outcome.label}.`,
+      };
+    case 'process-finished':
+      return { text: `Fim do processo: ${effect.outcome.label}.` };
+    case 'node-problem':
+      return { text: `${effect.name}: ${effect.message}` };
+  }
+}
+
+/** A trilha da simulação em linhas de texto PT-BR, na ordem em que as coisas aconteceram. */
+export function trailLines(
+  trail: readonly SimulationEffect[],
+): readonly TrailLine[] {
+  return trail.map((effect, position) => {
+    const { text, details = [] } = lineOf(effect);
+    return { key: `${position}:${effect.type}`, text, details };
+  });
+}

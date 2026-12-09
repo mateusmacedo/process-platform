@@ -208,6 +208,9 @@ function plainValue(value: unknown): unknown {
  *
  * NOTE: a linguagem não tem laço nem acesso ao ambiente, então uma expressão escrita pela pessoa não trava a tela
  * nem lê nada além dos dados passados. A decisão e as regras do dialeto estão no ADR 0019.
+ *
+ * WHY: a biblioteca lança no erro de escrita e em alguns erros de cálculo; para quem chama, os dois são o mesmo "não
+ * deu para calcular", e a tela mostra o motivo.
  */
 export function createCelExpressions(): ExpressionEngine {
   const env = celEnv();
@@ -238,8 +241,6 @@ export function createCelExpressions(): ExpressionEngine {
       }
       return { ok: true, value: plainValue(result) };
     } catch (error) {
-      // WHY: a biblioteca lança no erro de escrita e em alguns erros de cálculo; para quem chama, os dois são o
-      // mesmo "não deu para calcular", e a tela mostra o motivo.
       return notEvaluated(error);
     }
   }

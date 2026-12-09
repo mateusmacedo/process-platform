@@ -6,8 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 
-import { PANEL_API_OFF_MESSAGE, type PanelApi } from '@/shared/api/panel-api';
-import { PanelApiProvider } from '@/shared/api/panel-api-context';
+import type { PanelApi } from '@/shared/api/panel-api';
 import {
   storedPlan,
   testServiceBoard,
@@ -246,19 +245,5 @@ describe('TaskInbox', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tentar/ }));
 
     expect(await stepsInOrder()).toEqual(['Separar Atrasada', 'Cobrar']);
-  });
-});
-
-describe('TaskInbox sem a API do painel', () => {
-  it('diz que os quadros precisam da API, sem oferecer a nova tentativa', async () => {
-    render(
-      <PanelApiProvider value={null}>
-        <TaskInbox />
-      </PanelApiProvider>,
-    );
-
-    expect(await screen.findByText(PANEL_API_OFF_MESSAGE)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Tentar/ })).toBeNull();
-    expect(screen.queryByText('Nenhuma tarefa esperando.')).toBeNull();
   });
 });

@@ -167,7 +167,11 @@ export function parseOutcome(value: unknown): PlanOutcome | undefined {
   return kind === undefined ? undefined : { kind, label: value.label };
 }
 
-/** Dados opcionais da etapa: o que vier fora do formato é descartado, sem invalidar a etapa. */
+/**
+ * Dados opcionais da etapa: o que vier fora do formato é descartado, sem invalidar a etapa.
+ *
+ * NOTE: processo interno ilegível fica de fora, e o subprocesso passa a valer como tarefa simples.
+ */
 function optionalStepData(value: UnknownRecord): Partial<PlanStep> {
   return {
     key: isDataKey(value.key) ? value.key : undefined,
@@ -186,7 +190,6 @@ function optionalStepData(value: UnknownRecord): Partial<PlanStep> {
     deadline: toDuration(value.deadline),
     duration: toDuration(value.duration),
     until: isTimestamp(value.until) ? value.until : undefined,
-    // NOTE: processo interno ilegível fica de fora, e o subprocesso passa a valer como tarefa simples.
     inner: parsePlan(value.inner) ?? undefined,
     outcome: parseOutcome(value.outcome),
   };
@@ -241,6 +244,9 @@ function withKnownTargets(params: KnownTargetsParams): PlanStep {
  * Lê um roteiro vindo do armazenamento. O que define o caminho é lido à risca: etapa ou saída ilegível, id repetido
  * e início que não é etapa do nível invalidam o roteiro (`null`). O resto é lido campo a campo: dado opcional fora do
  * formato, exceção ilegível e destino inexistente são descartados.
+ *
+ * NOTE: a chave repetida sai da segunda etapa, que passa a valer pelo id; duas etapas com o mesmo nome apareceriam como
+ * uma só nas expressões.
  */
 export function parsePlan(value: unknown): ProcessPlan | null {
   if (!isRecord(value)) {
@@ -258,8 +264,6 @@ export function parsePlan(value: unknown): ProcessPlan | null {
   const keys = new Set<string>();
   const known: PlanStep[] = [];
   for (const step of steps) {
-    // NOTE: a chave repetida sai da segunda etapa, que passa a valer pelo id; duas etapas com o mesmo nome
-    // apareceriam como uma só nas expressões.
     const repeated = step.key !== undefined && keys.has(step.key);
     const kept: PlanStep = repeated ? { ...step, key: undefined } : step;
     keys.add(stepKey(kept));

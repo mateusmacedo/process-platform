@@ -11,9 +11,10 @@ import {
 } from '@coreui/react';
 import { useId } from 'react';
 
-import type { ProcessDefinition } from '@/shared/process/catalog';
+import type { ProcessSummary } from '@/shared/api/process-contract';
 
-import { processStatus } from './process-status';
+import type { ProcessPermissions } from './process-permissions';
+import { type ProcessStatusParams, processStatus } from './process-status';
 
 /** Janelas que o seletor abre. */
 export type CatalogDialogKind =
@@ -24,11 +25,14 @@ export type CatalogDialogKind =
   | 'archived';
 
 export interface ProcessSwitcherProps {
-  /** Processos não arquivados, na ordem do catálogo. */
-  readonly live: readonly ProcessDefinition[];
-  readonly active: ProcessDefinition | undefined;
+  /** Processos não arquivados, na ordem do serviço. */
+  readonly live: readonly ProcessSummary[];
+  readonly active: ProcessSummary | undefined;
+  /** A última versão publicada do processo aberto, já lida; sem ela, o selo não sabe das alterações não publicadas. */
+  readonly latest?: ProcessStatusParams['latest'];
   readonly archivedCount: number;
-  readonly onSelect: (definitionId: string) => void;
+  readonly permissions: ProcessPermissions;
+  readonly onSelect: (processId: string) => void;
   readonly onDuplicate: () => void;
   readonly onOpenDialog: (kind: CatalogDialogKind) => void;
 }
@@ -42,7 +46,7 @@ const STATUS_BADGE = {
 interface ProcessMenuProps
   extends Pick<
     ProcessSwitcherProps,
-    'archivedCount' | 'onDuplicate' | 'onOpenDialog'
+    'archivedCount' | 'permissions' | 'onDuplicate' | 'onOpenDialog'
   > {
   readonly processName: string;
   /** O último processo ativo não pode ser arquivado: o editor precisa de um processo aberto. */
@@ -53,9 +57,11 @@ function ProcessMenu({
   processName,
   canArchive,
   archivedCount,
+  permissions,
   onDuplicate,
   onOpenDialog,
 }: Readonly<ProcessMenuProps>) {
+  const { create, update } = permissions;
   return (
     <CDropdown placement="bottom-end">
       <CDropdownToggle
@@ -67,36 +73,44 @@ function ProcessMenu({
         Ações do processo
       </CDropdownToggle>
       <CDropdownMenu>
-        <CDropdownItem
-          as="button"
-          type="button"
-          onClick={() => onOpenDialog('rename')}
-        >
-          Renomear processo
-        </CDropdownItem>
-        <CDropdownItem
-          as="button"
-          type="button"
-          onClick={() => onOpenDialog('describe')}
-        >
-          Editar descrição
-        </CDropdownItem>
-        <CDropdownItem as="button" type="button" onClick={onDuplicate}>
-          Duplicar processo
-        </CDropdownItem>
-        <CDropdownItem
-          as="button"
-          type="button"
-          disabled={!canArchive}
-          title={
-            canArchive
-              ? undefined
-              : 'O único processo ativo não pode ser arquivado.'
-          }
-          onClick={() => onOpenDialog('archive')}
-        >
-          Arquivar processo
-        </CDropdownItem>
+        {update ? (
+          <>
+            <CDropdownItem
+              as="button"
+              type="button"
+              onClick={() => onOpenDialog('rename')}
+            >
+              Renomear processo
+            </CDropdownItem>
+            <CDropdownItem
+              as="button"
+              type="button"
+              onClick={() => onOpenDialog('describe')}
+            >
+              Editar descrição
+            </CDropdownItem>
+          </>
+        ) : null}
+        {create ? (
+          <CDropdownItem as="button" type="button" onClick={onDuplicate}>
+            Duplicar processo
+          </CDropdownItem>
+        ) : null}
+        {update ? (
+          <CDropdownItem
+            as="button"
+            type="button"
+            disabled={!canArchive}
+            title={
+              canArchive
+                ? undefined
+                : 'O único processo ativo não pode ser arquivado.'
+            }
+            onClick={() => onOpenDialog('archive')}
+          >
+            Arquivar processo
+          </CDropdownItem>
+        ) : null}
         <CDropdownDivider />
         <CDropdownItem
           as="button"
@@ -117,13 +131,18 @@ function ProcessMenu({
 export function ProcessSwitcher({
   live,
   active,
+  latest,
   archivedCount,
+  permissions,
   onSelect,
   onDuplicate,
   onOpenDialog,
 }: Readonly<ProcessSwitcherProps>) {
   const selectId = useId();
-  const status = active === undefined ? undefined : processStatus(active);
+  const status =
+    active === undefined
+      ? undefined
+      : processStatus({ process: active, latest });
   return (
     <div className="d-flex flex-wrap align-items-end gap-2 mb-2">
       <div>
@@ -137,9 +156,9 @@ export function ProcessSwitcher({
           {active === undefined ? (
             <option value="">Nenhum processo aberto</option>
           ) : null}
-          {live.map((definition) => (
-            <option key={definition.id} value={definition.id}>
-              {definition.name}
+          {live.map((process) => (
+            <option key={process.id} value={process.id}>
+              {process.name}
             </option>
           ))}
         </CFormSelect>
@@ -149,16 +168,18 @@ export function ProcessSwitcher({
           {status.label}
         </span>
       )}
-      <CButton
-        type="button"
-        color="primary"
-        variant="outline"
-        size="sm"
-        onClick={() => onOpenDialog('new')}
-      >
-        <CIcon icon={cilPlus} aria-hidden="true" className="me-1" />
-        Novo processo
-      </CButton>
+      {permissions.create ? (
+        <CButton
+          type="button"
+          color="primary"
+          variant="outline"
+          size="sm"
+          onClick={() => onOpenDialog('new')}
+        >
+          <CIcon icon={cilPlus} aria-hidden="true" className="me-1" />
+          Novo processo
+        </CButton>
+      ) : null}
       {active === undefined ? (
         <CButton
           type="button"
@@ -174,6 +195,7 @@ export function ProcessSwitcher({
           processName={active.name}
           canArchive={live.length > 1}
           archivedCount={archivedCount}
+          permissions={permissions}
           onDuplicate={onDuplicate}
           onOpenDialog={onOpenDialog}
         />

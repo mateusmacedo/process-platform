@@ -83,6 +83,12 @@ export interface RunCanvasProps {
  * Um nível do processo no React Flow: os blocos do editor com as marcas da execução. Dá para selecionar um bloco,
  * arrastá-lo e mudar a largura das raias para ler melhor, sem ligar, remover nem mudar o desenho da versão. Dos
  * comandos do editor, só "abrir subprocesso" age.
+ *
+ * NOTE: os blocos do editor pedem os comandos de `actions`; no diagrama da execução não há conexão para inserir bloco
+ * nem ligação para explicar.
+ *
+ * WHY: arrastar no diagrama da execução é só arrumar a tela (`selectNodesOnDrag` desligado); quem abre os detalhes é o
+ * clique ou o Enter no bloco.
  */
 export function RunCanvas({
   level,
@@ -110,7 +116,6 @@ export function RunCanvas({
       }),
     [level, marks.takenEdges, selectedId],
   );
-  // NOTE: os blocos do editor pedem estes comandos; aqui não há conexão para inserir bloco nem ligação para explicar.
   const actions = useMemo<CanvasActions>(
     () => ({
       openSubprocess: onOpenSubprocess,
@@ -133,7 +138,6 @@ export function RunCanvas({
                 nodeTypes={runNodeTypes}
                 edgeTypes={runEdgeTypes}
                 onNodesChange={onNodesChange}
-                // WHY: arrastar aqui é só arrumar a tela; quem abre os detalhes é o clique ou o Enter no bloco.
                 selectNodesOnDrag={false}
                 nodesConnectable={false}
                 edgesReconnectable={false}

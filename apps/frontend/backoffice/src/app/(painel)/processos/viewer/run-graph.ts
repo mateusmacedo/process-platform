@@ -78,6 +78,8 @@ function focusOf({ edge, focusId }: EdgeFocusParams): EdgeFocus | undefined {
  * Conexões como aparecem no diagrama da execução: as do editor, sem o botão de inserir, com o traço reforçado e o
  * nome dizendo quando a execução já passou por elas. Com um bloco selecionado, as que saem dele e as que chegam nele
  * se destacam, cada uma com o traço dela, e as demais recuam: é o que mostra de onde se vem e para onde se vai.
+ *
+ * NOTE: só os blocos se selecionam; a conexão segue alcançável pelo teclado, para o nome dela ser lido.
  */
 export function runEdges(params: RunEdgesParams): ProcessEdge[] {
   const { graph, takenEdges, focusId } = params;
@@ -99,7 +101,6 @@ export function runEdges(params: RunEdgesParams): ProcessEdge[] {
     return {
       ...edge,
       type: RUN_EDGE_TYPE,
-      // NOTE: só os blocos se selecionam; a conexão segue alcançável pelo teclado, para o nome dela ser lido.
       selectable: false,
       className: classes.length > 0 ? classes.join(' ') : undefined,
       ariaLabel: spoken.join(', '),

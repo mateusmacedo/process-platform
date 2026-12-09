@@ -33,15 +33,7 @@ const payment: InnerProcess = {
   edges: [link({ source: 'start', target: 'pay' })],
 };
 
-const callable = {
-  definitionId: 'process-2',
-  name: 'Pagamento',
-  versions: [
-    { version: 1, documentText: textOf(payment) },
-    { version: 2, documentText: '{quebrado' },
-    { version: 3, documentText: textOf(nested(MAX_CALL_DEPTH)) },
-  ],
-};
+const called = { definitionId: 'process-2', name: 'Pagamento', version: 1 };
 
 describe('nestingDepth', () => {
   it('conta os níveis de subprocesso dentro do desenho', () => {
@@ -52,12 +44,12 @@ describe('nestingDepth', () => {
 
 describe('callPatch', () => {
   it('traz a referência e a cópia do desenho principal da versão, sem as raias', () => {
-    const result = callPatch({ callable, version: 1 });
+    const result = callPatch({ called, documentText: textOf(payment) });
 
     expect(result).toEqual({
       ok: true,
       patch: {
-        called: { definitionId: 'process-2', name: 'Pagamento', version: 1 },
+        called,
         process: { nodes: expect.any(Array), edges: expect.any(Array) },
       },
     });
@@ -66,13 +58,14 @@ describe('callPatch', () => {
     ).toEqual(['start', 'pay']);
   });
 
-  it('recusa a versão ilegível, a que não existe e a que tem subprocessos demais', () => {
-    expect(callPatch({ callable, version: 2 })).toEqual({
+  it('recusa a versão ilegível e a que tem subprocessos demais', () => {
+    expect(callPatch({ called, documentText: '{quebrado' })).toEqual({
       ok: false,
       message: 'Não foi possível ler essa versão do processo.',
     });
-    expect(callPatch({ callable, version: 9 }).ok).toBe(false);
-    expect(callPatch({ callable, version: 3 })).toEqual({
+    expect(
+      callPatch({ called, documentText: textOf(nested(MAX_CALL_DEPTH)) }),
+    ).toEqual({
       ok: false,
       message: `Essa versão já tem ${MAX_CALL_DEPTH} níveis de subprocesso; escolha uma mais simples.`,
     });

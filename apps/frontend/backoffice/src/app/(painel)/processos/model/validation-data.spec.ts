@@ -2,7 +2,6 @@ import type { StepField } from '@/shared/process/fields';
 
 import type { BlockData, Graph, GraphNode } from './blocks';
 import { block, link } from './test-graph';
-import { findIssues } from './validation';
 import { dataIssues } from './validation-data';
 
 const amount: StepField = {
@@ -316,14 +315,6 @@ describe('dataIssues: valor inicial e subprocesso', () => {
       ],
     });
 
-    const messages = findIssues(flowWith(subject)).map(
-      (issue) => issue.message,
-    );
-
-    const summarized = messages.some((message) =>
-      message.startsWith('Análise: o canvas interno tem'),
-    );
-    expect(summarized).toBe(true);
     expect(
       dataIssues({ graph: inner, owner: subject }).map(
         (issue) => issue.message,

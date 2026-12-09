@@ -59,6 +59,8 @@ export interface EditCommandsParams {
 /**
  * Comandos de edição que a barra, a biblioteca e o painel chamam. Cada um vira um passo do histórico; a `key` junta a
  * digitação seguida no mesmo campo num passo só.
+ *
+ * NOTE: ao adicionar um bloco, a sincronização nova já aponta para a abertura quando só existe uma sem par.
  */
 export function createEditCommands({
   change,
@@ -70,7 +72,6 @@ export function createEditCommands({
     const created: ProcessNode = createBlock({ kind, position, createId });
     change({
       update: (current) => {
-        // NOTE: a sincronização nova já aponta para a abertura quando só existe uma sem par.
         const paired = withSuggestedPair({ graph: current, block: created });
         const block: ProcessNode = { ...paired, selected: true };
         return {

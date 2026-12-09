@@ -6,7 +6,6 @@ import {
   kindOf,
 } from './blocks';
 import { BLOCK_SIZE, GRID_STEP, snapToGrid } from './geometry';
-import type { ProcessIssue } from './issues';
 
 /** Coluna de um papel responsável; as raias ficam lado a lado a partir de x = 0, na ordem da lista. */
 export interface Lane {
@@ -446,32 +445,4 @@ export function syncLanesFromPosition<N extends GraphNode, E extends GraphEdge>(
 /** Nome comparável de raia: sem espaços nas pontas e sem diferença de maiúsculas. */
 export function laneKey(name: string): string {
   return name.trim().toLocaleLowerCase('pt-BR');
-}
-
-/** Raias sem nome ou com nome repetido deixam o papel responsável ambíguo. */
-export function laneIssues(lanes: readonly Lane[]): ProcessIssue[] {
-  const issues: ProcessIssue[] = [];
-  const seen = new Set<string>();
-  for (let index = 0; index < lanes.length; index += 1) {
-    const lane = lanes[index];
-    if (lane === undefined) {
-      continue;
-    }
-    const key = laneKey(lane.name);
-    if (key === '') {
-      issues.push({
-        key: `unnamed-lane:${lane.id}`,
-        severity: 'error',
-        message: `A raia ${index + 1} está sem nome.`,
-      });
-    } else if (seen.has(key)) {
-      issues.push({
-        key: `duplicate-lane:${lane.id}`,
-        severity: 'error',
-        message: `Há mais de uma raia chamada "${lane.name.trim()}".`,
-      });
-    }
-    seen.add(key);
-  }
-  return issues;
 }

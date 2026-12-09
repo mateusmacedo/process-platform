@@ -6,7 +6,11 @@ import { isRecord } from '@/shared/process/stored-values';
 /** Onde a caixa de tarefas guarda, neste navegador, o filtro escolhido. */
 export const TASK_FILTER_STORAGE_KEY = 'backoffice:processos:tarefas:filtro:v1';
 
-/** O filtro gravado; o que falta, ou vem fora do formato, vale como "sem filtro". */
+/**
+ * O filtro gravado; o que falta, ou vem fora do formato, vale como "sem filtro".
+ *
+ * WHY: armazenamento bloqueado ou texto estragado é o mesmo que não ter filtro gravado.
+ */
 function readStored(): TaskFilter {
   try {
     const raw = window.localStorage.getItem(TASK_FILTER_STORAGE_KEY);
@@ -20,20 +24,18 @@ function readStored(): TaskFilter {
       overdueOnly: data.overdueOnly === true,
     };
   } catch {
-    // WHY: armazenamento bloqueado ou texto estragado é o mesmo que não ter filtro gravado.
     return NO_TASK_FILTER;
   }
 }
 
+// WHY: sem poder gravar, o filtro vale só enquanto a página estiver aberta.
 function store(filter: TaskFilter): void {
   try {
     window.localStorage.setItem(
       TASK_FILTER_STORAGE_KEY,
       JSON.stringify(filter),
     );
-  } catch {
-    // WHY: sem poder gravar, o filtro vale só enquanto a página estiver aberta.
-  }
+  } catch {}
 }
 
 export interface TaskFilterAccess {

@@ -1,0 +1,142 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { SimulationResult } from '@/shared/api/process-simulation-contract';
+import { DOCUMENT_VERSION, type ProcessDocument } from './model/document';
+import { serializeDocument } from './model/draft';
+import { block, link } from './model/test-graph';
+import { mockReactFlow } from './react-flow-test-setup';
+import { SimulationRun } from './simulation-run';
+import { openStep, resultOf } from './simulation-test-kit';
+
+mockReactFlow();
+
+const document: ProcessDocument = {
+  version: DOCUMENT_VERSION,
+  lanes: [],
+  graph: {
+    nodes: [
+      block({ id: 'start', type: 'start', data: { label: 'Início' } }),
+      block({
+        id: 'review',
+        type: 'task',
+        data: {
+          label: 'Revisar',
+          fields: [
+            { id: 'f1', label: 'Parecer', type: 'text', required: true },
+          ],
+        },
+      }),
+      block({ id: 'ok', type: 'end', data: { label: 'Aprovado' } }),
+    ],
+    edges: [
+      link({ source: 'start', target: 'review' }),
+      link({ source: 'review', target: 'ok' }),
+    ],
+  },
+};
+
+const REVIEW_OPENED: SimulationResult = resultOf({
+  trail: [
+    { type: 'process-started' },
+    {
+      type: 'step-opened',
+      step: 'review',
+      token: 't-review',
+      kind: 'task',
+      name: 'Revisar',
+      waiting: 'person',
+    },
+  ],
+  open: [openStep({ token: 't-review', step: 'review', name: 'Revisar' })],
+  states: new Map([
+    ['start', 'done'],
+    ['review', 'active'],
+  ]),
+});
+
+const FINISHED: SimulationResult = resultOf({
+  status: 'completed',
+  applied: 1,
+  outcome: { kind: 'completed', label: 'Concluído' },
+  trail: [
+    ...REVIEW_OPENED.trail,
+    {
+      type: 'step-resolved',
+      step: 'review',
+      name: 'Revisar',
+      by: 'person',
+      exits: [],
+      entries: [{ label: 'Parecer', text: 'Tudo certo' }],
+      note: null,
+    },
+    {
+      type: 'process-finished',
+      outcome: { kind: 'completed', label: 'Concluído' },
+    },
+  ],
+  states: new Map([
+    ['start', 'done'],
+    ['review', 'done'],
+    ['ok', 'done'],
+  ]),
+});
+
+function renderRun(result: SimulationResult) {
+  render(
+    <SimulationRun
+      documentText={serializeDocument(document)}
+      result={result}
+      busy={false}
+      onAct={vi.fn()}
+    />,
+  );
+}
+
+function stepIndex(): Promise<HTMLElement> {
+  return screen.findByRole('complementary', { name: 'Etapas da execução' });
+}
+
+describe('SimulationRun', () => {
+  it('lista no índice do diagrama as etapas por onde a simulação passou, com o estado de cada uma', async () => {
+    renderRun(REVIEW_OPENED);
+
+    const index = await stepIndex();
+
+    expect(within(index).getByRole('button', { name: 'Início' })).toBeTruthy();
+    expect(within(index).getByRole('button', { name: 'Revisar' })).toBeTruthy();
+    expect(within(index).getByText('Concluída')).toBeTruthy();
+    expect(within(index).getByText('Etapa atual')).toBeTruthy();
+    expect(
+      within(index).queryByRole('button', { name: 'Aprovado' }),
+    ).toBeNull();
+    expect(
+      within(index).queryByText(
+        'A execução ainda não passou por nenhuma etapa.',
+      ),
+    ).toBeNull();
+  });
+
+  it('abre o bloco da etapa do índice com os dados e os registros da trilha', async () => {
+    renderRun(FINISHED);
+
+    fireEvent.click(
+      within(await stepIndex()).getByRole('button', { name: 'Revisar' }),
+    );
+
+    const panel = await screen.findByRole('complementary', { name: 'Revisar' });
+    const data = within(panel).getByRole('region', { name: 'Dados da etapa' });
+    expect(within(data).getByText('Parecer')).toBeTruthy();
+    expect(within(data).getByText('Tudo certo')).toBeTruthy();
+    const records = within(panel).getByRole('region', { name: 'Registros' });
+    expect(within(records).getByText('Concluída')).toBeTruthy();
+  });
+
+  it('com a simulação ainda sem passar por etapa, o índice diz que não há etapa', async () => {
+    renderRun(resultOf());
+
+    expect(
+      within(await stepIndex()).getByText(
+        'A execução ainda não passou por nenhuma etapa.',
+      ),
+    ).toBeTruthy();
+  });
+});

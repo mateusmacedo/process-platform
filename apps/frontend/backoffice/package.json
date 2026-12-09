@@ -8,9 +8,6 @@
     "tags": [
       "scope:backoffice",
       "type:app"
-    ],
-    "implicitDependencies": [
-      "backoffice-mock"
     ]
   },
   "dependencies": {
@@ -26,5 +23,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "simplebar-react": "3.3.2"
+  },
+  "devDependencies": {
+    "@org/contracts": "workspace:*"
   }
 }

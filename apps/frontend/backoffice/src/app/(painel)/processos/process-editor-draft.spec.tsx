@@ -1,32 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { DraftStore } from './draft-store';
+import { memoryDraftStore } from './memory-draft-store-test-kit';
 import { sampleProcess } from './model/sample-process';
 import { ProcessEditor } from './process-editor';
 import { mockReactFlow } from './react-flow-test-setup';
 
 mockReactFlow();
-
-interface MemoryStore extends DraftStore {
-  saved: string | null;
-  failNext: boolean;
-}
-
-function memoryStore(saved: string | null = null): MemoryStore {
-  const store: MemoryStore = {
-    saved,
-    failNext: false,
-    load: () => store.saved,
-    async save(text) {
-      if (store.failNext) {
-        store.failNext = false;
-        throw new Error('cota cheia');
-      }
-      store.saved = text;
-    },
-  };
-  return store;
-}
 
 function draftStatus() {
   return screen.getByText(/rascunho|Alterações|Salvando/i, {
@@ -48,7 +27,7 @@ async function saveDraft() {
 
 describe('rascunho do editor', () => {
   it('salva um processo incompleto, sobrevive à falha e reabre igual', async () => {
-    const store = memoryStore();
+    const store = memoryDraftStore();
     const { unmount } = render(
       <ProcessEditor initial={sampleProcess} store={store} />,
     );
@@ -71,18 +50,18 @@ describe('rascunho do editor', () => {
     expect(store.saved).toBeNull();
 
     await saveDraft();
-    expect(draftStatus()).toBe('Rascunho salvo neste navegador.');
+    expect(draftStatus()).toBe('Rascunho salvo no servidor.');
     expect(store.saved).toContain('timer');
 
     unmount();
     render(<ProcessEditor initial={sampleProcess} store={store} />);
     await within(canvas()).findByText('Temporizador');
     expect(within(canvas()).getByText('Primeira etapa')).toBeTruthy();
-    expect(draftStatus()).toBe('Rascunho salvo neste navegador.');
+    expect(draftStatus()).toBe('Rascunho salvo no servidor.');
   });
 
   it('marca alteração pendente depois de editar o rascunho salvo', async () => {
-    const store = memoryStore();
+    const store = memoryDraftStore();
     render(<ProcessEditor initial={sampleProcess} store={store} />);
     await within(canvas()).findByText('Primeira etapa');
     await saveDraft();
@@ -96,7 +75,7 @@ describe('rascunho do editor', () => {
     render(
       <ProcessEditor
         initial={sampleProcess}
-        store={memoryStore('{quebrado')}
+        store={memoryDraftStore('{quebrado')}
       />,
     );
 

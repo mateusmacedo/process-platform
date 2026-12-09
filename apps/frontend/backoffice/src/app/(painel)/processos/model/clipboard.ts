@@ -60,7 +60,11 @@ function remapBranches(params: RemapDataParams): Branch[] | undefined {
   return branches;
 }
 
-/** Dados da cópia: ramos com ids novos e referências ao trecho (par, ramo padrão, canvas interno) remapeadas. */
+/**
+ * Dados da cópia: ramos com ids novos e referências ao trecho (par, ramo padrão, canvas interno) remapeadas.
+ *
+ * NOTE: par fora do trecho continua apontando para o original; só referência interna ganha o id da cópia.
+ */
 function remapData(params: RemapDataParams): BlockData {
   const { data, nodeIds, branchIds, createId } = params;
   let copy: BlockData = { ...data };
@@ -74,7 +78,6 @@ function remapData(params: RemapDataParams): BlockData {
     copy = { ...copy, defaultBranchId };
   }
   if (data.pairId !== undefined) {
-    // NOTE: par fora do trecho continua apontando para o original; só referência interna ganha o id da cópia.
     const pairId = nodeIds.get(data.pairId) ?? data.pairId;
     copy = { ...copy, pairId };
   }
@@ -105,6 +108,7 @@ interface NodeCopyParams<N extends GraphNode> {
   readonly offset: Point;
 }
 
+// NOTE: a posição da exceção é relativa à tarefa; ela só se desloca junto quando a tarefa também foi copiada.
 function copyNode<N extends GraphNode>(params: NodeCopyParams<N>): N {
   const { node, nodeIds, branchIds, createId, offset } = params;
   const id = nodeIds.get(node.id) ?? createId();
@@ -116,7 +120,6 @@ function copyNode<N extends GraphNode>(params: NodeCopyParams<N>): N {
     };
     return { ...node, id, data, position };
   }
-  // NOTE: a posição da exceção é relativa à tarefa; ela só se desloca junto quando a tarefa também foi copiada.
   const parentInClip = nodeIds.get(node.parentId);
   const parentId = parentInClip ?? node.parentId;
   const position =

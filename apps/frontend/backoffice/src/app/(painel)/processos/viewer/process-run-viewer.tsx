@@ -96,6 +96,18 @@ interface RunLevelsProps extends StepStates {
  * O desenho já lido: a legenda, a trilha dos subprocessos abertos, o nível atual com as marcas da execução e o painel
  * do bloco selecionado. A arrumação de cada nível (blocos arrastados, raias redimensionadas, "Organizar") vale só
  * nesta tela.
+ *
+ * WHY: o caminho que vale é o que a trilha confirma; se o desenho mudar com um subprocesso aberto, o diagrama volta ao
+ * último nível que ainda existe em vez de mostrar um nível que sumiu.
+ *
+ * NOTE: `openStep` leva à etapa pedida no painel: abre o nível dela, seleciona o bloco e traz a tela até ele.
+ *
+ * NOTE: ao mudar a largura de uma raia nesta tela (`resizeLaneOnScreen`), os blocos das colunas à direita a acompanham,
+ * como no editor.
+ *
+ * WHY: o pedido de enquadrar é do nível em que foi feito; noutro nível o bloco dele não existe.
+ *
+ * WHY: cada nível é um diagrama novo; remontar faz o React Flow enquadrar o nível aberto.
  */
 function RunLevels({
   document,
@@ -113,8 +125,6 @@ function RunLevels({
     () => pathCrumbs({ root, path: openPath }),
     [root, openPath],
   );
-  // WHY: o caminho que vale é o que a trilha confirma; se o desenho mudar com um subprocesso aberto, o diagrama volta
-  // ao último nível que ainda existe em vez de mostrar um nível que sumiu.
   const path = useMemo(() => crumbs.map((crumb) => crumb.nodeId), [crumbs]);
   const level = useMemo(
     () => toProcessGraph(graphAt({ root, path }) ?? EMPTY_GRAPH),
@@ -189,7 +199,6 @@ function RunLevels({
     }
   }
 
-  /** Leva à etapa pedida no painel: abre o nível dela, seleciona o bloco e traz a tela até ele. */
   function openStep(stepRef: StepRef) {
     const location = locateStep(stepRef);
     const graph = graphAt({ root, path: location.path });
@@ -212,7 +221,6 @@ function RunLevels({
     askFocus(location.nodeId);
   }
 
-  /** A raia muda de largura nesta tela, e os blocos das colunas à direita a acompanham, como no editor. */
   function resizeLaneOnScreen({ laneId, width }: LaneResize) {
     arrange({
       key,
@@ -260,7 +268,6 @@ function RunLevels({
   }
 
   function openLevel(next: ProcessPath) {
-    // WHY: o pedido de enquadrar é do nível em que foi feito; noutro nível o bloco dele não existe.
     setFocus(null);
     setOpenPath(next);
   }
@@ -303,7 +310,6 @@ function RunLevels({
       <div className="process-run-viewer__body">
         <div className="process-run-viewer__canvas">
           <RunCanvas
-            // WHY: cada nível é um diagrama novo; remontar faz o React Flow enquadrar o nível aberto.
             key={key}
             level={level}
             nodes={arrangement.nodes}
@@ -341,6 +347,8 @@ export interface ProcessRunViewerProps extends StepStates {
  * em destaque, a navegação para dentro dos subprocessos e o painel com os dados do bloco selecionado. Os blocos podem
  * ser arrastados e as raias redimensionadas para ler melhor, sem mudar a versão publicada. Desenho ilegível vira estado
  * de erro.
+ *
+ * WHY: a arrumação da tela é do desenho em que foi feita; outro desenho começa do que está publicado.
  */
 export function ProcessRunViewer({
   documentText,
@@ -354,14 +362,13 @@ export function ProcessRunViewer({
       <div role="alert" className="text-center py-5">
         <p className="mb-1">Não foi possível ler o desenho deste processo.</p>
         <p className="small text-body-secondary mb-0">
-          O desenho desta versão, guardado neste navegador, está ilegível.
+          O desenho desta versão, como o serviço o guardou, está ilegível.
         </p>
       </div>
     );
   }
   return (
     <RunLevels
-      // WHY: a arrumação da tela é do desenho em que foi feita; outro desenho começa do que está publicado.
       key={documentText}
       document={reading.document}
       states={states}

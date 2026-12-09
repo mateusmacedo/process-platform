@@ -1,14 +1,28 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
-import type { ProcessVersion } from '@/shared/process/catalog';
+import { failed } from '@/shared/api/api-result';
+import {
+  type FakeProcessApi,
+  fakeProcessApi,
+} from '@/shared/api/process-api-fake';
+import type { VersionSummary } from '@/shared/api/process-contract';
 
+import { payloadOfText } from './document-payload';
 import { DOCUMENT_VERSION } from './model/document';
 import { serializeDocument } from './model/draft';
 import { block } from './model/test-graph';
 import { RevisionCompare } from './revision-compare';
 
-function textWith(label: string): string {
-  return serializeDocument({
+const WORKSPACE_ID = 'w-1';
+
+function documentWith(label: string) {
+  const text = serializeDocument({
     version: DOCUMENT_VERSION,
     lanes: [],
     graph: {
@@ -16,35 +30,63 @@ function textWith(label: string): string {
       edges: [],
     },
   });
+  return payloadOfText(text) ?? {};
 }
 
-function versionOf(version: number, documentText: string): ProcessVersion {
-  return {
-    version,
-    publishedAt: '2026-11-28T10:00:00.000Z',
-    documentText,
-    plan: { startId: 'review', steps: [] },
-  };
+function setup() {
+  const api = fakeProcessApi([
+    {
+      name: 'Compras',
+      document: documentWith('Revisar o contrato'),
+      versions: [
+        { document: documentWith('Revisar') },
+        { document: documentWith('Revisar') },
+      ],
+    },
+  ]);
+  return api;
 }
 
-const versions = [
-  versionOf(1, textWith('Revisar')),
-  versionOf(2, textWith('Revisar')),
-];
+function summaries(api: FakeProcessApi): readonly VersionSummary[] {
+  return api.versionsOf('p-1');
+}
+
+function renderCompare(
+  api: FakeProcessApi,
+  versions: readonly VersionSummary[] = summaries(api),
+) {
+  return render(
+    <RevisionCompare
+      source={{ api, workspaceId: WORKSPACE_ID }}
+      processId="p-1"
+      versions={versions}
+    />,
+  );
+}
 
 /** Abre a comparação, que começa recolhida atrás do botão. */
 function openCompare() {
   fireEvent.click(screen.getByRole('button', { name: 'Comparar revisões' }));
 }
 
+function compareButton() {
+  return screen.getByRole('button', { name: 'Comparar' }) as HTMLButtonElement;
+}
+
 describe('RevisionCompare', () => {
-  it('compara a última versão com o rascunho salvo e mostra o que mudou', () => {
-    render(
-      <RevisionCompare
-        versions={versions}
-        draftText={textWith('Revisar o contrato')}
-      />,
-    );
+  it('compara a última versão com o rascunho pelo serviço e mostra o que mudou, com os nomes', async () => {
+    const api = setup();
+    api.respondComparison(({ from, to }) => ({
+      from,
+      to,
+      nodes: {
+        added: [],
+        removed: [],
+        changed: [{ id: 'review', fields: ['título'] }],
+      },
+      edges: { added: [], removed: [], changed: [] },
+    }));
+    renderCompare(api);
     openCompare();
 
     expect((screen.getByLabelText('Comparar') as HTMLSelectElement).value).toBe(
@@ -53,69 +95,98 @@ describe('RevisionCompare', () => {
     expect((screen.getByLabelText('com') as HTMLSelectElement).value).toBe(
       'draft',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Comparar' }));
+    fireEvent.click(compareButton());
 
-    const blocks = screen.getByRole('region', { name: 'Blocos (1)' });
+    const blocks = await screen.findByRole('region', { name: 'Blocos (1)' });
     expect(within(blocks).getByText('Alterado')).toBeTruthy();
+    expect(within(blocks).getByText('Revisar o contrato')).toBeTruthy();
     expect(within(blocks).getByText('Mudou: título')).toBeTruthy();
+    expect(api.calls).toContain('compareRevisions');
   });
 
-  it('diz quando as duas revisões têm o mesmo processo', () => {
-    render(<RevisionCompare versions={versions} draftText={null} />);
+  it('diz quando as duas revisões têm o mesmo processo', async () => {
+    renderCompare(setup());
     openCompare();
 
-    expect((screen.getByLabelText('Comparar') as HTMLSelectElement).value).toBe(
-      '1',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Comparar' }));
+    fireEvent.click(compareButton());
 
-    expect(screen.getByRole('status').textContent).toContain('mesmo processo');
+    expect(await screen.findByText(/mesmo processo/)).toBeTruthy();
   });
 
-  it('não deixa comparar a revisão com ela mesma e limpa o resultado ao trocar a escolha', () => {
-    render(<RevisionCompare versions={versions} draftText={null} />);
+  it('mostra a conexão que mudou com os nomes das pontas', async () => {
+    const api = setup();
+    api.respondComparison(({ from, to }) => ({
+      from,
+      to,
+      nodes: { added: [], removed: [], changed: [] },
+      edges: { added: ['e-9'], removed: [], changed: [] },
+    }));
+    renderCompare(api);
     openCompare();
-    fireEvent.click(screen.getByRole('button', { name: 'Comparar' }));
 
-    fireEvent.change(screen.getByLabelText('com'), { target: { value: '1' } });
+    fireEvent.click(compareButton());
 
-    expect(screen.queryByRole('status')).toBeNull();
-    expect(
-      (screen.getByRole('button', { name: 'Comparar' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-    fireEvent.change(screen.getByLabelText('Comparar'), {
-      target: { value: '2' },
+    const connections = await screen.findByRole('region', {
+      name: 'Conexões (1)',
     });
-    expect(
-      (screen.getByRole('button', { name: 'Comparar' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(false);
+    expect(within(connections).getByText('Acrescentado')).toBeTruthy();
+    expect(within(connections).getByText('Conexão e-9')).toBeTruthy();
   });
 
-  it('avisa quando uma das revisões está ilegível', () => {
-    render(
-      <RevisionCompare
-        versions={[versionOf(1, '{quebrado')]}
-        draftText={textWith('X')}
-      />,
-    );
+  it('não deixa comparar a revisão com ela mesma e limpa o resultado ao trocar a escolha', async () => {
+    renderCompare(setup());
+    openCompare();
+    fireEvent.click(compareButton());
+    await screen.findByText(/mesmo processo/);
+
+    fireEvent.change(screen.getByLabelText('com'), { target: { value: '2' } });
+
+    expect(screen.queryByText(/mesmo processo/)).toBeNull();
+    expect(compareButton().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Comparar'), {
+      target: { value: '1' },
+    });
+    expect(compareButton().disabled).toBe(false);
+  });
+
+  it('mostra a mensagem do serviço quando a comparação falha', async () => {
+    const api = setup();
+    api.failNext('compareRevisions', failed({ kind: 'timeout' }));
+    renderCompare(api);
     openCompare();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Comparar' }));
+    fireEvent.click(compareButton());
 
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Não foi possível ler uma das revisões.',
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'O servidor demorou demais para responder. Tente de novo.',
+      ),
     );
   });
 
-  it('some quando só existe uma revisão', () => {
-    const { container } = render(
-      <RevisionCompare
-        versions={[versions[0] as ProcessVersion]}
-        draftText={null}
-      />,
-    );
+  it('marca no seletor a versão desativada', async () => {
+    const api = setup();
+    await api.deactivateVersion({
+      workspaceId: WORKSPACE_ID,
+      processId: 'p-1',
+      version: 1,
+    });
+    renderCompare(api);
+    openCompare();
+
+    const options = Array.from(
+      (screen.getByLabelText('Comparar') as HTMLSelectElement).options,
+    ).map((option) => option.textContent);
+
+    expect(options).toEqual([
+      'Versão 1 (desativada)',
+      'Versão 2',
+      'Rascunho salvo',
+    ]);
+  });
+
+  it('some quando o processo não tem versão publicada', () => {
+    const { container } = renderCompare(setup(), []);
 
     expect(container.textContent).toBe('');
   });

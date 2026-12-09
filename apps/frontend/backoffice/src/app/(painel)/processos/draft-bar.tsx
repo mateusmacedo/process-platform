@@ -3,30 +3,31 @@ import CIcon from '@coreui/icons-react';
 import { CButton, CSpinner } from '@coreui/react';
 import type { ReactNode } from 'react';
 import type { DraftStatus } from './use-draft';
-import { useStoragePlace } from './use-storage-place';
 
 export interface DraftBarProps {
   readonly status: DraftStatus;
   readonly everSaved: boolean;
+  /** A pessoa pode gravar o rascunho; sem isso, não há "Salvar rascunho" e a barra avisa que a tela não grava. */
+  readonly canSave: boolean;
   readonly onSave: () => void;
   /** Ações depois do salvamento, como a publicação do processo do catálogo. */
   readonly children?: ReactNode;
 }
 
-interface StatusTextParams extends Pick<DraftBarProps, 'status' | 'everSaved'> {
-  /** Onde o rascunho fica guardado ("neste navegador", "no servidor"). */
-  readonly place: string;
-}
+type StatusTextParams = Pick<DraftBarProps, 'status' | 'everSaved'>;
+
+const READ_ONLY_TEXT =
+  'Você só pode ler este processo: o que mudar aqui não é gravado.';
 
 function statusText(params: Readonly<StatusTextParams>) {
-  const { status, everSaved, place } = params;
+  const { status, everSaved } = params;
   switch (status) {
     case 'saving':
       return 'Salvando…';
     case 'failed':
       return 'Falha ao salvar o rascunho. A edição continua aqui.';
     case 'saved':
-      return `Rascunho salvo ${place}.`;
+      return 'Rascunho salvo no servidor.';
     case 'unsaved':
       return everSaved ? 'Alterações não salvas.' : 'Rascunho ainda não salvo.';
   }
@@ -36,37 +37,38 @@ function statusText(params: Readonly<StatusTextParams>) {
 export function DraftBar({
   status,
   everSaved,
+  canSave,
   onSave,
   children,
 }: Readonly<DraftBarProps>) {
-  const place = useStoragePlace();
   const failed = status === 'failed';
+  const tone = failed ? 'text-danger-emphasis' : 'text-body-secondary';
   return (
     <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-      <output
-        className={`small ${failed ? 'text-danger-emphasis' : 'text-body-secondary'}`}
-      >
-        {statusText({ status, everSaved, place })}
+      <output className={`small ${tone} ${canSave ? '' : 'me-auto'}`}>
+        {canSave ? statusText({ status, everSaved }) : READ_ONLY_TEXT}
       </output>
-      <CButton
-        color={failed ? 'danger' : 'primary'}
-        variant={failed ? 'outline' : undefined}
-        size="sm"
-        className="ms-auto"
-        disabled={status === 'saving' || status === 'saved'}
-        onClick={onSave}
-      >
-        {status === 'saving' ? (
-          <CSpinner size="sm" aria-hidden="true" className="me-1" />
-        ) : (
-          <CIcon
-            icon={failed ? cilReload : cilSave}
-            aria-hidden="true"
-            className="me-1"
-          />
-        )}
-        {failed ? 'Tentar novamente' : 'Salvar rascunho'}
-      </CButton>
+      {canSave ? (
+        <CButton
+          color={failed ? 'danger' : 'primary'}
+          variant={failed ? 'outline' : undefined}
+          size="sm"
+          className="ms-auto"
+          disabled={status === 'saving' || status === 'saved'}
+          onClick={onSave}
+        >
+          {status === 'saving' ? (
+            <CSpinner size="sm" aria-hidden="true" className="me-1" />
+          ) : (
+            <CIcon
+              icon={failed ? cilReload : cilSave}
+              aria-hidden="true"
+              className="me-1"
+            />
+          )}
+          {failed ? 'Tentar novamente' : 'Salvar rascunho'}
+        </CButton>
+      ) : null}
       {children}
     </div>
   );

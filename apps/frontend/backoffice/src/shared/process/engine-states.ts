@@ -63,6 +63,8 @@ interface ReachedParams {
 /**
  * Endereços das etapas a que a execução chegou: o início do processo, o destino de cada caminho percorrido e o
  * início do processo interno de cada subprocesso alcançado.
+ *
+ * NOTE: `places` traz cada subprocesso antes das etapas internas dele; uma passada basta para todos os níveis.
  */
 function reachedRefs(params: ReachedParams): ReadonlySet<StepRef> {
   const { plan, places, taken } = params;
@@ -72,7 +74,6 @@ function reachedRefs(params: ReachedParams): ReadonlySet<StepRef> {
       reached.add(stepRef);
     }
   }
-  // NOTE: `places` traz cada subprocesso antes das etapas internas dele; uma passada basta para todos os níveis.
   for (const place of places) {
     const entry = innerStart(place);
     if (entry !== undefined && reached.has(place.stepRef)) {

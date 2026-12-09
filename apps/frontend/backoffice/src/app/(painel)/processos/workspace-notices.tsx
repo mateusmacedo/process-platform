@@ -1,7 +1,6 @@
 import { CAlert, CButton } from '@coreui/react';
 import { useState } from 'react';
 import type { ProcessWorkspace } from './use-process-workspace';
-import { useStoragePlace } from './use-storage-place';
 
 export interface WorkspaceNoticesProps {
   readonly workspace: ProcessWorkspace;
@@ -52,15 +51,16 @@ function ConflictNotice({
   );
 }
 
-/** Avisos da página de processos: o do endereço, o do rascunho antigo e os da leitura e da gravação do catálogo. */
+/**
+ * Avisos da página de processos: o do endereço, o da leitura do catálogo e o do conflito de gravação do rascunho. Com
+ * uma escolha do conflito em andamento (recarregar ou manter), as duas ficam travadas.
+ */
 export function WorkspaceNotices({
   workspace,
 }: Readonly<WorkspaceNoticesProps>) {
-  const place = useStoragePlace();
-  const { access } = workspace;
-  /** Uma escolha desta área está em andamento: recarregar, manter ou gravar de novo. */
+  const { catalog, conflict } = workspace;
   const [resolving, setResolving] = useState(false);
-  const busy = access.loading || resolving;
+  const busy = catalog.loading || resolving;
 
   async function resolve(action: () => Promise<unknown>) {
     setResolving(true);
@@ -80,19 +80,14 @@ export function WorkspaceNotices({
           {workspace.notice}
         </CAlert>
       )}
-      {workspace.legacyUnreadable ? (
-        <CAlert color="warning" dismissible className="py-2 small">
-          O rascunho salvo não pôde ser lido; o exemplo foi aberto no lugar.
-        </CAlert>
-      ) : null}
-      {access.loadFailure === null ? null : (
+      {catalog.loadFailure === null ? null : (
         <CAlert color="danger" className="py-2 small">
-          {`Os processos não puderam ser recarregados. ${access.loadFailure.message}`}
+          {`Os processos não puderam ser recarregados. ${catalog.loadFailure.message}`}
         </CAlert>
       )}
-      {access.conflict === null ? null : (
+      {conflict === null ? null : (
         <ConflictNotice
-          message={access.conflict.message}
+          message={conflict.message}
           busy={busy}
           onReload={() => {
             void resolve(workspace.reloadFromServer);
@@ -102,25 +97,6 @@ export function WorkspaceNotices({
           }}
         />
       )}
-      {access.storageFailed ? (
-        <CAlert color="danger" className="py-2 small">
-          <p className="mb-2">
-            {`O catálogo de processos não pôde ser gravado ${place}. As mudanças ficam só nesta tela até a próxima gravação dar certo.`}
-          </p>
-          <CButton
-            color="danger"
-            variant="outline"
-            size="sm"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void resolve(access.retrySave);
-            }}
-          >
-            Tentar de novo
-          </CButton>
-        </CAlert>
-      ) : null}
     </>
   );
 }

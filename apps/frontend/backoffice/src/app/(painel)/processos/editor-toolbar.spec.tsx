@@ -74,6 +74,12 @@ describe('EditorToolbar', () => {
     expect(button('Simular').disabled).toBe(true);
   });
 
+  it('deixa a simulação desligada quando o editor não tem o serviço', () => {
+    renderToolbar({ onSimulate: undefined });
+
+    expect(button('Simular').disabled).toBe(true);
+  });
+
   it('desliga o que não se aplica ao estado atual', () => {
     renderToolbar({
       canUndo: false,

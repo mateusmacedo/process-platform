@@ -1,3 +1,6 @@
+/** O mock do `ResizeObserver` não guarda alvos, então não há o que soltar nem desligar. */
+const NOTHING_TO_RELEASE = (): void => undefined;
+
 /**
  * O que o React Flow precisa e o jsdom não tem, como manda o guia de testes do React Flow: `ResizeObserver`,
  * `DOMMatrixReadOnly` e medidas de elemento. Chame no topo de cada spec que renderiza o canvas.
@@ -16,13 +19,9 @@ export function mockReactFlow(): void {
       }, 0);
     }
 
-    unobserve() {
-      // NOTE: o mock não guarda alvos, então não há o que soltar.
-    }
+    readonly unobserve = NOTHING_TO_RELEASE;
 
-    disconnect() {
-      // NOTE: idem, nada a desligar.
-    }
+    readonly disconnect = NOTHING_TO_RELEASE;
   }
 
   class DOMMatrixReadOnlyMock {

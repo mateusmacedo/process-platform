@@ -8,13 +8,19 @@ import {
 import { createEditorDocument } from './editor-document';
 import { createMappingCommands } from './mapping-commands';
 import type { Graph } from './model/blocks';
-import { type Lane, laneIssues } from './model/document';
+import type { Lane } from './model/document';
+import { serializeDocument } from './model/draft';
 import { ownerAt } from './model/subprocess';
-import { levelIssues } from './model/validation';
 import { createStepFieldCommands } from './step-field-commands';
 import { createStructureCommands } from './structure-commands';
 import { useConnectionCommands } from './use-connection-commands';
 import { useDocumentHistory } from './use-document-history';
+import {
+  type DocumentValidator,
+  type EditorValidation,
+  useDocumentValidation,
+} from './use-document-validation';
+import { issuesAt, processErrorCount } from './validation-issues';
 
 function defaultCreateId(): string {
   return crypto.randomUUID();
@@ -24,29 +30,35 @@ export interface UseProcessEditorParams {
   readonly initial: Graph;
   readonly lanes?: readonly Lane[];
   readonly createId?: () => string;
+  /** Valida o desenho a cada edição; sem ele, o editor não mostra problemas. */
+  readonly validator?: DocumentValidator;
 }
 
-/** Estado e comandos do editor: o que a barra, a biblioteca, o painel e o canvas chamam. */
+/**
+ * Estado e comandos do editor: o que a barra, a biblioteca, o painel e o canvas chamam.
+ *
+ * NOTE: `owner` é o subprocesso dono do canvas aberto: as expressões de dentro leem as entradas que ele declara.
+ */
 export function useProcessEditor(params: UseProcessEditorParams) {
   const createId = params.createId ?? defaultCreateId;
   const history = useDocumentHistory(() =>
     createEditorDocument({ graph: params.initial, lanes: params.lanes }),
   );
   const clipboard: ClipboardRef = useRef(null);
-  const { document, graph, change, changeDocument, path, lanes } = history;
-  const atRoot = path.length === 0;
-  /** Subprocesso dono do canvas aberto: as expressões de dentro leem as entradas que ele declara. */
+  const { document, graph, change, changeDocument, path } = history;
   const owner = useMemo(
     () => ownerAt({ root: document.graph, path }),
     [document, path],
   );
-  // NOTE: as raias são do processo principal; os subprocessos não têm raias próprias.
+  const text = useMemo(() => serializeDocument(document), [document]);
+  const validation = useDocumentValidation({
+    text,
+    validator: params.validator,
+  });
+  const { result } = validation;
   const issues = useMemo(
-    () => [
-      ...(atRoot ? laneIssues(lanes) : []),
-      ...levelIssues({ graph, owner }),
-    ],
-    [atRoot, lanes, graph, owner],
+    () => (result === null ? [] : issuesAt({ result, path })),
+    [result, path],
   );
   const connections = useConnectionCommands({ graph, change, createId });
   const commands = createEditCommands({ change, createId, graph, clipboard });
@@ -60,9 +72,18 @@ export function useProcessEditor(params: UseProcessEditorParams) {
     path,
   });
 
+  const editorValidation: EditorValidation = {
+    status: validation.status,
+    failure: validation.failure,
+    retry: validation.retry,
+    adopt: validation.adopt,
+    errors: result === null ? 0 : processErrorCount(result),
+  };
+
   return {
     ...history,
     issues,
+    validation: editorValidation,
     ...connections,
     ...commands,
     ...branches,

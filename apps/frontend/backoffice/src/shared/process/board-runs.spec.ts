@@ -204,19 +204,20 @@ describe('boardRunsOf', () => {
 });
 
 describe('sortRuns', () => {
-  /** Execução só com o que a ordem olha. */
-  function runAt(overrides: Partial<BoardRun>): BoardRun {
+  function runWithOrderFields(overrides: Partial<BoardRun>): BoardRun {
     return { ...onlyRun({ process: deliveryRun() }), ...overrides };
   }
 
   it('põe as atrasadas primeiro e, depois, as iniciadas há mais tempo', () => {
-    const recent = runAt({ startedAt: '2026-11-26T09:00:00.000Z' });
-    const old = runAt({ startedAt: '2026-11-20T09:00:00.000Z' });
-    const lateRecent = runAt({
+    const recent = runWithOrderFields({
+      startedAt: '2026-11-26T09:00:00.000Z',
+    });
+    const old = runWithOrderFields({ startedAt: '2026-11-20T09:00:00.000Z' });
+    const lateRecent = runWithOrderFields({
       startedAt: '2026-11-25T09:00:00.000Z',
       overdue: true,
     });
-    const lateOld = runAt({
+    const lateOld = runWithOrderFields({
       startedAt: '2026-11-22T09:00:00.000Z',
       overdue: true,
     });
@@ -230,8 +231,8 @@ describe('sortRuns', () => {
   });
 
   it('mantém no empate a ordem em que as execuções vieram, sem mexer na lista recebida', () => {
-    const first = runAt({ cardLabel: 'QD-1' });
-    const second = runAt({ cardLabel: 'QD-2' });
+    const first = runWithOrderFields({ cardLabel: 'QD-1' });
+    const second = runWithOrderFields({ cardLabel: 'QD-2' });
     const given = [first, second];
 
     expect(sortRuns(given)).toEqual([first, second]);

@@ -52,7 +52,11 @@ export interface RunListTableProps {
   readonly runs: readonly BoardRun[];
 }
 
-/** Tabela das execuções em andamento, uma por linha, com o link do card no quadro e o do diagrama da execução. */
+/**
+ * Tabela das execuções em andamento, uma por linha, com o link do card no quadro e o do diagrama da execução.
+ *
+ * NOTE: o `aria-label` do link do diagrama diz de que card ele é, para os links da coluna não soarem todos iguais.
+ */
 export function RunListTable({ runs }: Readonly<RunListTableProps>) {
   return (
     <div className="table-responsive">
@@ -99,7 +103,6 @@ export function RunListTable({ runs }: Readonly<RunListTableProps>) {
               </td>
               <td>
                 <Link
-                  // NOTE: o nome diz de que card é o diagrama, para os links da coluna não soarem todos iguais.
                   aria-label={`Ver diagrama de ${run.cardLabel}`}
                   className="btn btn-sm btn-outline-primary text-nowrap"
                   href={runDiagramHref(run.ref)}

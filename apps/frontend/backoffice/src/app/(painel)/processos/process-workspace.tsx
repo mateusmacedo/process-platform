@@ -1,31 +1,34 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { usePanelApi } from '@/shared/api/panel-api-context';
-import {
-  latestVersion,
-  type ProcessDefinition,
-} from '@/shared/process/catalog';
-import { createHttpCatalogStore } from '@/shared/process/catalog-http-store';
-import {
-  type CatalogStore,
-  createBrowserCatalogStore,
-} from '@/shared/process/catalog-store';
+
+import { useOptionalSession } from '@/core/session/session-context';
 import { ErrorState } from '@/shared/ui/states';
+
 import {
   type ActiveProcessStore,
   createSessionActiveProcessStore,
 } from './active-process-store';
+import type { BlockCatalog } from './block-catalog';
 import { createCatalogActions } from './catalog-actions';
 import { type CatalogDialog, CatalogDialogs } from './catalog-dialogs';
-import { createCatalogDraftStore } from './catalog-draft-store';
-import type { StarterProcess } from './catalog-seed';
-import { createBrowserDraftStore, type DraftStore } from './draft-store';
+import { sampleDocument } from './document-payload';
+import type { OpenedReady } from './load-opened-process';
 import type { Graph } from './model/blocks';
-import type { CallableProcess } from './model/subprocess-call';
 import { ProcessEditor } from './process-editor';
+import {
+  type ProcessPermissions,
+  useProcessPermissions,
+} from './process-permissions';
 import { ProcessSwitcher } from './process-switcher';
-import { type EditorPublication, publishDraft } from './publication';
+import {
+  createPublishKeys,
+  type EditorPublication,
+  type PublishKeys,
+  publishDraft,
+} from './publication';
+import { useBlockCatalogReading } from './use-block-catalog';
+import { useEditorServices } from './use-editor-services';
 import {
   useProcessWorkspace,
   type ProcessWorkspace as Workspace,
@@ -33,105 +36,136 @@ import {
 import { WorkspaceNotices } from './workspace-notices';
 
 export interface ProcessWorkspaceProps {
-  /** Desenho com que abre o processo que ainda não tem rascunho: o menor fluxo completo. */
+  /** Desenho com que nasce o processo novo: o menor fluxo completo. */
   readonly sample: Graph;
-  /** Processo que entra publicado na primeira carga do catálogo do navegador; com a API do painel, não é usado. */
-  readonly starter: StarterProcess;
-  /** Onde o catálogo é guardado; por padrão, a API do painel ou, sem ela, o `localStorage` do navegador. */
-  readonly catalogStore?: CatalogStore;
-  /** Rascunho da versão anterior do editor, levado para o catálogo na primeira carga. */
-  readonly legacyStore?: DraftStore;
   /** Processo aberto por último nesta aba; por padrão, o `sessionStorage`. */
   readonly activeStore?: ActiveProcessStore;
 }
 
-function nowIso(): string {
-  return new Date().toISOString();
-}
+const NO_WORKSPACE_MESSAGE =
+  'Escolha um espaço de trabalho para ver os processos.';
 
-interface CallableParams {
-  readonly definitions: readonly ProcessDefinition[];
-  /** O processo aberto, que não chama a si mesmo. */
-  readonly exceptId: string;
-}
-
-/** Os outros processos ativos que têm versão publicada, na ordem do catálogo. */
-function callableProcesses(params: CallableParams): CallableProcess[] {
-  const callable: CallableProcess[] = [];
-  for (const definition of params.definitions) {
-    const usable =
-      definition.id !== params.exceptId &&
-      !definition.archived &&
-      definition.versions.length > 0;
-    if (usable) {
-      callable.push({
-        definitionId: definition.id,
-        name: definition.name,
-        versions: definition.versions,
-      });
-    }
-  }
-  return callable;
-}
-
-interface OpenProcessProps {
+interface ReadyEditorProps {
   readonly workspace: Workspace;
+  readonly opened: OpenedReady;
   readonly sample: Graph;
+  readonly keys: PublishKeys;
+  readonly permissions: ProcessPermissions;
+  readonly blocks: BlockCatalog;
   readonly onShowVersions: () => void;
 }
 
 /** O editor do processo aberto, remontado a cada troca de processo e a cada rascunho substituído por uma versão. */
-function OpenProcess({
+function ReadyEditor({
   workspace,
+  opened,
   sample,
+  keys,
+  permissions,
+  blocks,
   onShowVersions,
-}: Readonly<OpenProcessProps>) {
-  const { active, current, generation } = workspace;
-  const { commit } = workspace.access;
-  const definitionId = active?.id;
-  const draftStore = useMemo(
-    () =>
-      definitionId === undefined
-        ? undefined
-        : createCatalogDraftStore({
-            definitionId,
-            current,
-            commit,
-            now: nowIso,
-          }),
-    [definitionId, current, commit],
-  );
-  if (active === undefined || draftStore === undefined) {
-    return (
-      <p className="text-body-secondary">
-        Nenhum processo aberto. Crie um processo novo ou restaure um em
-        Arquivados.
-      </p>
-    );
+}: Readonly<ReadyEditorProps>) {
+  const { active, generation, catalog } = workspace;
+  const { source, refresh } = catalog;
+  const { validator, simulator } = useEditorServices({
+    source,
+    processId: active?.id,
+  });
+  if (active === undefined || source === null) {
+    return null;
   }
+  const { store } = opened;
   const publication: EditorPublication = {
-    latest: latestVersion(active),
-    versionCount: active.versions.length,
-    publish: (request) =>
-      publishDraft({
+    latest: opened.latest,
+    versionCount: active.lastVersion ?? 0,
+    publish: async (request) => {
+      const outcome = await publishDraft({
         ...request,
-        commit,
-        definitionId: active.id,
-        at: nowIso(),
-      }),
+        ...source,
+        processId: active.id,
+        store,
+        keys,
+      });
+      if (outcome.kind === 'published') {
+        workspace.markPublished({
+          version: outcome.version,
+          sourceRevision: store.revisionId(),
+          documentText: request.documentText,
+        });
+        void refresh();
+      }
+      return outcome;
+    },
     onShowVersions,
-    callable: callableProcesses({
-      definitions: workspace.current().definitions,
-      exceptId: active.id,
-    }),
+    canPublish: permissions.publish,
+    callable: opened.callable,
   };
   return (
     <ProcessEditor
       key={`${active.id}:${generation}`}
       initial={sample}
-      store={draftStore}
+      store={store}
       publication={publication}
       guardRef={workspace.guardRef}
+      validator={validator}
+      simulator={simulator}
+      canSave={permissions.update}
+      catalog={blocks}
+    />
+  );
+}
+
+interface OpenProcessProps {
+  readonly workspace: Workspace;
+  readonly sample: Graph;
+  readonly permissions: ProcessPermissions;
+  readonly blocks: BlockCatalog;
+  readonly onShowVersions: () => void;
+}
+
+/** O que a área do editor mostra: o vazio, a espera, a falha de abertura ou o editor do processo aberto. */
+function OpenProcess({
+  workspace,
+  sample,
+  permissions,
+  blocks,
+  onShowVersions,
+}: Readonly<OpenProcessProps>) {
+  const { active, opened } = workspace;
+  const keys = useMemo(createPublishKeys, []);
+  if (active === undefined) {
+    return (
+      <p className="text-body-secondary">
+        Nenhum processo neste espaço. Crie um processo novo ou restaure um em
+        Arquivados.
+      </p>
+    );
+  }
+  if (opened.kind === 'failed') {
+    return (
+      <ErrorState
+        message="Não foi possível abrir o processo."
+        detail={opened.message}
+        onRetry={workspace.retryOpen}
+      />
+    );
+  }
+  if (opened.kind !== 'ready') {
+    return (
+      <output className="d-block small text-body-secondary mb-3">
+        Carregando o editor…
+      </output>
+    );
+  }
+  return (
+    <ReadyEditor
+      workspace={workspace}
+      opened={opened}
+      sample={sample}
+      keys={keys}
+      permissions={permissions}
+      blocks={blocks}
+      onShowVersions={onShowVersions}
     />
   );
 }
@@ -142,7 +176,7 @@ interface WorkspaceOpeningProps {
 
 /** Antes de o editor abrir: o catálogo ainda está sendo lido ou a leitura falhou e pode ser tentada de novo. */
 function WorkspaceOpening({ workspace }: Readonly<WorkspaceOpeningProps>) {
-  const { loadFailure, reload } = workspace.access;
+  const { loadFailure, reload } = workspace.catalog;
   if (loadFailure !== null) {
     return (
       <ErrorState
@@ -161,43 +195,30 @@ function WorkspaceOpening({ workspace }: Readonly<WorkspaceOpeningProps>) {
   );
 }
 
-/**
- * Página do editor com o catálogo: o seletor do processo aberto, as ações do catálogo e o editor do processo. O
- * catálogo vem da API do painel ou do navegador, então tudo é lido depois de montar.
- */
-export function ProcessWorkspace({
-  sample,
-  starter,
-  catalogStore,
-  legacyStore,
-  activeStore,
-}: Readonly<ProcessWorkspaceProps>) {
-  const api = usePanelApi();
-  const [stores] = useState(() => ({
-    catalogStore:
-      catalogStore ??
-      (api === null
-        ? createBrowserCatalogStore()
-        : createHttpCatalogStore(api.processDefinitions)),
-    legacyStore: legacyStore ?? createBrowserDraftStore(),
-    activeStore: activeStore ?? createSessionActiveProcessStore(),
-  }));
-  const workspace = useProcessWorkspace({
-    ...stores,
-    starter,
-    remote: api !== null,
-  });
-  const actions = createCatalogActions(workspace);
+interface WorkspaceBodyProps extends ProcessWorkspaceProps {
+  readonly activeStore: ActiveProcessStore;
+}
+
+/** O seletor, os avisos, o editor e as janelas do espaço de trabalho ativo. */
+function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
+  const workspace = useProcessWorkspace({ activeStore });
+  const permissions = useProcessPermissions();
+  const blocks = useBlockCatalogReading(workspace.catalog.source);
+  const newDocument = useMemo(() => sampleDocument(sample), [sample]);
+  const actions = createCatalogActions({ workspace, newDocument });
   const [dialog, setDialog] = useState<CatalogDialog | null>(null);
   if (!workspace.ready) {
     return <WorkspaceOpening workspace={workspace} />;
   }
+  const { opened } = workspace;
   return (
     <>
       <ProcessSwitcher
         live={workspace.live}
         active={workspace.active}
+        latest={opened.kind === 'ready' ? opened.latest : undefined}
         archivedCount={workspace.archived.length}
+        permissions={permissions}
         onSelect={workspace.requestOpen}
         onDuplicate={actions.duplicate}
         onOpenDialog={(kind) => setDialog({ kind })}
@@ -206,14 +227,41 @@ export function ProcessWorkspace({
       <OpenProcess
         workspace={workspace}
         sample={sample}
+        permissions={permissions}
+        blocks={blocks}
         onShowVersions={() => setDialog({ kind: 'versions' })}
       />
       <CatalogDialogs
         workspace={workspace}
         actions={actions}
+        permissions={permissions}
         dialog={dialog}
         onDialog={setDialog}
       />
     </>
+  );
+}
+
+/**
+ * Página do editor com os processos do espaço de trabalho ativo, que vivem no serviço `process`: o seletor do processo
+ * aberto, as ações de catálogo e o editor. Sem espaço ativo, só diz o que falta. Trocar de espaço recomeça a página.
+ */
+export function ProcessWorkspace({
+  sample,
+  activeStore,
+}: Readonly<ProcessWorkspaceProps>) {
+  const workspaceId = useOptionalSession()?.activeWorkspace?.id;
+  const [store] = useState(
+    () => activeStore ?? createSessionActiveProcessStore(),
+  );
+  if (workspaceId === undefined) {
+    return (
+      <output className="d-block text-body-secondary py-5 mb-3 text-center">
+        {NO_WORKSPACE_MESSAGE}
+      </output>
+    );
+  }
+  return (
+    <WorkspaceBody key={workspaceId} sample={sample} activeStore={store} />
   );
 }

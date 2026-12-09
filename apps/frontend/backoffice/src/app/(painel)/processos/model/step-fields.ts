@@ -162,7 +162,11 @@ interface PatchedFieldParams {
   readonly patch: StepFieldPatch;
 }
 
-/** Só a lista de opções tem opções: trocar o tipo cria a lista vazia ou tira as opções que sobraram. */
+/**
+ * Só a lista de opções tem opções: trocar o tipo cria a lista vazia ou tira as opções que sobraram.
+ *
+ * NOTE: a chave e o valor inicial apagados saem do campo, em vez de ficarem como texto vazio.
+ */
 function patchedField({ field, patch }: PatchedFieldParams): StepField {
   const changed = { ...field, ...patch };
   let base: StepField = {
@@ -171,7 +175,6 @@ function patchedField({ field, patch }: PatchedFieldParams): StepField {
     type: changed.type,
     required: changed.required,
   };
-  // NOTE: a chave e o valor inicial apagados saem do campo, em vez de ficarem como texto vazio.
   if (changed.key) {
     base = { ...base, key: changed.key };
   }

@@ -126,6 +126,7 @@ interface FieldValue {
   readonly value: string | boolean | undefined;
 }
 
+// NOTE: a caixa obrigatória só vale marcada; desmarcada, conta como sem valor.
 function readCheckbox(params: FieldValue): Reading {
   const { field, value } = params;
   if (value === undefined) {
@@ -137,7 +138,6 @@ function readCheckbox(params: FieldValue): Reading {
   if (value) {
     return filled({ text: CHECKED_TEXT, data: true });
   }
-  // NOTE: a caixa obrigatória só vale marcada; desmarcada, conta como sem valor.
   return field.required ? EMPTY : filled({ text: UNCHECKED_TEXT, data: false });
 }
 
@@ -146,6 +146,7 @@ interface FieldText {
   readonly text: string;
 }
 
+// NOTE: nos dados a data segue como `AAAA-MM-DD`, que compara certo como texto.
 function readText(params: FieldText): Reading {
   const { field, text } = params;
   if (field.type === 'number') {
@@ -154,7 +155,6 @@ function readText(params: FieldText): Reading {
   }
   if (field.type === 'date') {
     const date = calendarDate(text);
-    // NOTE: nos dados a data segue como `AAAA-MM-DD`, que compara certo como texto.
     return date === undefined ? INVALID : filled({ text: date, data: text });
   }
   if (field.type === 'choice') {
@@ -184,6 +184,8 @@ function readValue(params: FieldValue): Reading {
  * Confere os valores preenchidos contra os campos da etapa. Aceita quando todo obrigatório tem valor e nenhum valor
  * foge do tipo: número finito, data `AAAA-MM-DD` do calendário, opção da lista, caixa marcada quando obrigatória.
  * Valor de campo que a etapa não tem é ignorado.
+ *
+ * WHY: `hasOwn` evita ler `constructor` e afins do protótipo quando o id do campo coincide com eles.
  */
 export function validateValues(params: ValidateValuesParams): ValuesCheck {
   const { fields = [], values = {} } = params;
@@ -192,7 +194,6 @@ export function validateValues(params: ValidateValuesParams): ValuesCheck {
   const missing: string[] = [];
   const invalid: string[] = [];
   for (const field of fields) {
-    // WHY: `hasOwn` evita ler `constructor` e afins do protótipo quando o id do campo coincide com eles.
     const value = Object.hasOwn(values, field.id)
       ? values[field.id]
       : undefined;
@@ -222,6 +223,7 @@ function toOptions(value: unknown): string[] | undefined {
   return options ? [...new Set(options)] : undefined;
 }
 
+// WHY: lista sem opção nunca recebe valor; obrigatória, travaria a etapa para sempre.
 function toField(value: unknown): StepField | null {
   if (
     !isRecord(value) ||
@@ -246,7 +248,6 @@ function toField(value: unknown): StepField | null {
     return field;
   }
   const options = toOptions(value.options);
-  // WHY: lista sem opção nunca recebe valor; obrigatória, travaria a etapa para sempre.
   return options ? { ...field, options } : null;
 }
 

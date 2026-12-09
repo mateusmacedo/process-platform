@@ -58,6 +58,10 @@ export interface ProcessCanvasProps {
 /**
  * O canvas do React Flow ligado ao estado do editor: drop dos blocos da biblioteca, ligação solta numa área vazia
  * (abre a biblioteca filtrada) e as raias ao fundo, só no processo principal.
+ *
+ * WHY: a assinatura posicional de `handleConnectEnd` é a que o React Flow chama no `onConnectEnd`.
+ *
+ * NOTE: "Ajustar à tela" fica só na barra do editor, sem botão repetido para o leitor de tela.
  */
 export function ProcessCanvas({
   editor,
@@ -99,7 +103,6 @@ export function ProcessCanvas({
     editor.addBlock({ kind, position: blockOrigin(point) });
   }
 
-  // WHY: a assinatura posicional é a que o React Flow chama no `onConnectEnd`.
   function handleConnectEnd(
     event: MouseEvent | TouchEvent,
     state: FinalConnectionState,
@@ -164,7 +167,6 @@ export function ProcessCanvas({
                 />
               ) : null}
               <Background gap={SNAP_GRID[0]} />
-              {/* NOTE: "Ajustar à tela" fica só na barra do editor, sem botão repetido para o leitor de tela. */}
               <Controls showFitView={false} showInteractive={false} />
               <MiniMap pannable zoomable />
             </ReactFlow>

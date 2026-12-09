@@ -244,4 +244,29 @@ describe('sanitizeBlockData: dados entre etapas', () => {
     });
     expect(adjusted).toBe(4);
   });
+
+  it('mantém a versão que o subprocesso chama', () => {
+    const called = { definitionId: 'p-9', name: 'Cobrança', version: 3 };
+
+    const result = sanitizeBlockData({
+      label: 'Cobrar',
+      raw: { label: 'Cobrar', called },
+    });
+
+    expect(result.data.called).toEqual(called);
+    expect(result.adjusted).toBe(0);
+  });
+
+  it('descarta a chamada que não tem processo, nome e número de versão', () => {
+    const result = sanitizeBlockData({
+      label: 'Cobrar',
+      raw: {
+        label: 'Cobrar',
+        called: { definitionId: 'p-9', name: 'Cobrança', version: 0 },
+      },
+    });
+
+    expect(result.data).toEqual({ label: 'Cobrar' });
+    expect(result.adjusted).toBe(1);
+  });
 });

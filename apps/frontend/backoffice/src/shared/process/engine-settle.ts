@@ -62,7 +62,11 @@ function passThrough(params: StopParams): Flow {
   return next;
 }
 
-/** Trata a chegada de uma ficha à etapa: o caminho termina, a ficha para ali ou segue adiante sozinha. */
+/**
+ * Trata a chegada de uma ficha à etapa: o caminho termina, a ficha para ali ou segue adiante sozinha.
+ *
+ * WHY: escolha sem nenhuma saída para escolher prenderia a ficha para sempre; o caminho termina ali.
+ */
 function arrive(params: StopParams): Flow {
   const { place } = params;
   const { step } = place;
@@ -81,7 +85,6 @@ function arrive(params: StopParams): Flow {
     return rest({ flow, place, mark: { waiting: true } });
   }
   const resolution = resolutionOf(step);
-  // WHY: escolha sem nenhuma saída para escolher prenderia a ficha para sempre; o caminho termina ali.
   if (resolution === 'choose' && choicesOf(step).length === 0) {
     return depart({ flow, place });
   }
@@ -96,7 +99,11 @@ interface FinishedScope {
   readonly place: Place;
 }
 
-/** Subprocesso em andamento que ficou sem ficha interna: a ficha de escopo dele já pode seguir. */
+/**
+ * Subprocesso em andamento que ficou sem ficha interna: a ficha de escopo dele já pode seguir.
+ *
+ * NOTE: ficha de escopo fora do roteiro fica onde está; não há saída por onde levá-la.
+ */
 function finishedScope(flow: Flow): FinishedScope | undefined {
   for (const token of flow.tokens) {
     if (!token.scope) {
@@ -108,7 +115,6 @@ function finishedScope(flow: Flow): FinishedScope | undefined {
     if (busy) {
       continue;
     }
-    // NOTE: ficha de escopo fora do roteiro fica onde está; não há saída por onde levá-la.
     const place = locate({ plan: flow.plan, stepRef: token.stepRef });
     if (place !== undefined) {
       return { token, place };
@@ -197,7 +203,11 @@ export interface ConcludeParams {
   readonly flow: Flow;
 }
 
-/** Execução depois do avanço; sem fichas, ela termina com o desfecho do último caminho encerrado. */
+/**
+ * Execução depois do avanço; sem fichas, ela termina com o desfecho do último caminho encerrado.
+ *
+ * NOTE: a execução que não produziu dado nenhum segue sem o campo, como as anteriores a esse recurso.
+ */
 function closeFlow(params: ConcludeParams): ProcessRun {
   const { run, flow } = params;
   const moved: ProcessRun = {
@@ -205,7 +215,6 @@ function closeFlow(params: ConcludeParams): ProcessRun {
     tokens: flow.tokens,
     nextToken: flow.nextToken,
     takenExits: flow.takenExits,
-    // NOTE: a execução que não produziu dado nenhum segue sem o campo, como as anteriores a esse recurso.
     data: Object.keys(flow.data).length > 0 ? flow.data : run.data,
     milestone: flow.milestone,
   };

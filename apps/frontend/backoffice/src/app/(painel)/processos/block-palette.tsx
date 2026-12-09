@@ -1,10 +1,12 @@
 import { cilPlus } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
+import { CButton } from '@coreui/react';
 import { type DragEvent, useId } from 'react';
 
+import type { BlockCatalog } from './block-catalog';
+import { useBlockCatalog } from './block-catalog-context';
 import {
   BLOCK_CATEGORIES,
-  BLOCK_SPECS,
   type BlockKind,
   type BlockSpec,
 } from './model/blocks';
@@ -54,12 +56,71 @@ function PaletteItem({ spec, onAdd }: Readonly<PaletteItemProps>) {
   );
 }
 
+interface PaletteGroupsProps {
+  readonly specs: readonly BlockSpec[];
+  readonly onAdd: (kind: BlockKind) => void;
+}
+
+function PaletteGroups({ specs, onAdd }: Readonly<PaletteGroupsProps>) {
+  return BLOCK_CATEGORIES.map(({ category, label }) => {
+    const inCategory = specs.filter((spec) => spec.category === category);
+    if (inCategory.length === 0) {
+      return null;
+    }
+    return (
+      <div key={category} className="mb-3">
+        <h3 className="process-palette__group">{label}</h3>
+        <ul className="list-unstyled d-grid gap-2 mb-0" aria-label={label}>
+          {inCategory.map((spec) => (
+            <PaletteItem key={spec.kind} spec={spec} onAdd={onAdd} />
+          ))}
+        </ul>
+      </div>
+    );
+  });
+}
+
+interface PaletteBodyProps {
+  readonly catalog: BlockCatalog;
+  readonly onAdd: (kind: BlockKind) => void;
+}
+
+/** Os grupos de blocos, ou o estado da leitura do catálogo de nós: carregando ou falha com nova tentativa. */
+function PaletteBody({ catalog, onAdd }: Readonly<PaletteBodyProps>) {
+  if (catalog.kind === 'loading') {
+    return (
+      <output className="d-block small text-body-secondary">
+        Carregando os blocos…
+      </output>
+    );
+  }
+  if (catalog.kind === 'failed') {
+    return (
+      <div role="alert" className="small">
+        <p className="mb-2">{`Não foi possível carregar os blocos. ${catalog.message}`}</p>
+        <CButton
+          color="primary"
+          variant="outline"
+          size="sm"
+          type="button"
+          onClick={catalog.retry}
+        >
+          Tentar de novo
+        </CButton>
+      </div>
+    );
+  }
+  return <PaletteGroups specs={catalog.specs} onAdd={onAdd} />;
+}
+
 /**
- * Biblioteca de blocos, agrupada por categoria. O item inteiro é arrastável, e o botão "+" insere no centro do canvas,
- * que é o caminho pelo teclado. O arraste fica no item, e não no botão, porque o Firefox não arrasta elemento `button`.
+ * Biblioteca de blocos, agrupada por categoria, com os tipos que o serviço oferece. O item inteiro é arrastável, e o
+ * botão "+" insere no centro do canvas, que é o caminho pelo teclado. O arraste fica no item, e não no botão, porque o
+ * Firefox não arrasta elemento `button`.
  */
 export function BlockPalette({ onAdd }: Readonly<BlockPaletteProps>) {
   const headingId = useId();
+  const catalog = useBlockCatalog();
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className="h6">
@@ -68,18 +129,7 @@ export function BlockPalette({ onAdd }: Readonly<BlockPaletteProps>) {
       <p className="small text-body-secondary">
         Arraste para o canvas ou use o + para inserir no centro.
       </p>
-      {BLOCK_CATEGORIES.map(({ category, label }) => (
-        <div key={category} className="mb-3">
-          <h3 className="process-palette__group">{label}</h3>
-          <ul className="list-unstyled d-grid gap-2 mb-0" aria-label={label}>
-            {BLOCK_SPECS.filter((spec) => spec.category === category).map(
-              (spec) => (
-                <PaletteItem key={spec.kind} spec={spec} onAdd={onAdd} />
-              ),
-            )}
-          </ul>
-        </div>
-      ))}
+      <PaletteBody catalog={catalog} onAdd={onAdd} />
     </section>
   );
 }

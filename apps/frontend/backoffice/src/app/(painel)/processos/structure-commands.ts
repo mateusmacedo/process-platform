@@ -83,6 +83,9 @@ export interface MoveToLaneChange {
 /**
  * Operações que mexem em mais de um elemento de uma vez. Cada uma é um único passo do histórico, então desfazer volta
  * tudo de uma vez: a conexão dividida, o bloco criado e ligado, a conversão, a raia trocada e a organização.
+ *
+ * WHY: o arraste da borda pede uma largura a cada movimento; com a mesma chave (`lane:<id>:width`), o gesto inteiro é
+ * um passo só.
  */
 export function createStructureCommands(params: StructureCommandsParams) {
   const { change, changeDocument, createId, path } = params;
@@ -187,7 +190,6 @@ export function createStructureCommands(params: StructureCommandsParams) {
   function resizeLaneTo({ laneId, width }: Readonly<ResizeLaneChange>) {
     changeDocument({
       update: (document) => resizeLane({ document, laneId, width }),
-      // WHY: o arraste da borda pede uma largura a cada movimento; com a mesma chave, o gesto inteiro é um passo só.
       key: `lane:${laneId}:width`,
     });
   }

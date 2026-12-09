@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { BlockCatalogProvider } from './block-catalog-context';
 import { BlockPicker, compatibleSpecs } from './block-picker';
+import { specOf } from './model/blocks';
 
 describe('compatibleSpecs', () => {
   it('no meio da conexão, só blocos com entrada e saída', () => {
@@ -24,6 +26,22 @@ describe('compatibleSpecs', () => {
 
     expect(kinds).toContain('end');
     expect(kinds).not.toContain('annotation');
+  });
+});
+
+describe('compatibleSpecs com os blocos do serviço', () => {
+  it('filtra pelos limites que o serviço informa', () => {
+    const specs = [
+      { ...specOf('task'), input: 'none' as const },
+      specOf('timer'),
+      { ...specOf('end'), output: 'none' as const },
+    ];
+
+    const kinds = compatibleSpecs({ purpose: 'edge', edgeId: 'e' }, specs).map(
+      (spec) => spec.kind,
+    );
+
+    expect(kinds).toEqual(['timer']);
   });
 });
 
@@ -55,5 +73,58 @@ describe('BlockPicker', () => {
     render(<BlockPicker request={null} onPick={vi.fn()} onCancel={vi.fn()} />);
 
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('oferece só os blocos que o serviço devolveu', async () => {
+    render(
+      <BlockCatalogProvider
+        value={{ kind: 'ready', specs: [specOf('task'), specOf('timer')] }}
+      >
+        <BlockPicker
+          request={{ purpose: 'edge', edgeId: 'e' }}
+          onPick={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </BlockCatalogProvider>,
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Inserir bloco na conexão',
+    });
+
+    expect(
+      within(dialog).getAllByRole('button', { name: /^(Etapa|Temporizador)/ }),
+    ).toHaveLength(2);
+    expect(
+      within(dialog).queryByRole('region', { name: 'Desvios' }),
+    ).toBeNull();
+  });
+
+  it('avisa a leitura do catálogo e a falha dela', async () => {
+    const { rerender } = render(
+      <BlockCatalogProvider value={{ kind: 'loading' }}>
+        <BlockPicker
+          request={{ purpose: 'edge', edgeId: 'e' }}
+          onPick={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </BlockCatalogProvider>,
+    );
+    expect(await screen.findByText('Carregando os blocos…')).toBeTruthy();
+
+    rerender(
+      <BlockCatalogProvider
+        value={{ kind: 'failed', message: 'Sem rede.', retry: vi.fn() }}
+      >
+        <BlockPicker
+          request={{ purpose: 'edge', edgeId: 'e' }}
+          onPick={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </BlockCatalogProvider>,
+    );
+
+    expect(
+      screen.getByText('Não foi possível carregar os blocos. Sem rede.'),
+    ).toBeTruthy();
   });
 });

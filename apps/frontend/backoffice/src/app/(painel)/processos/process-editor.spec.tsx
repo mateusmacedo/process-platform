@@ -3,18 +3,27 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { Position } from '@xyflow/react';
 
+import type { ValidationIssue } from '@/shared/api/process-contract';
+import { isRecord } from '@/shared/process/stored-values';
+
 import { BLOCK_DRAG_TYPE } from './block-palette';
 import { CanvasActionsProvider } from './canvas-actions';
 import { ProcessConnectionLine } from './connection-line';
+import { memoryDraftStore } from './memory-draft-store-test-kit';
 import { sampleProcess } from './model/sample-process';
 import { ProcessEditor } from './process-editor';
 import { mockReactFlow } from './react-flow-test-setup';
+import type { DocumentValidator } from './use-document-validation';
 
 mockReactFlow();
+
+/** A validação espera a edição acalmar antes de pedir ao serviço; o teste dá folga a essa espera. */
+const SETTLE_MS = 3000;
 
 function canvas() {
   return screen.getByLabelText('Canvas do processo');
@@ -35,9 +44,52 @@ function key({ target, init }: Readonly<KeyParams>) {
   fireEvent.keyDown(target, init);
 }
 
-async function renderEditor() {
-  render(<ProcessEditor initial={sampleProcess} />);
+async function renderEditor(validator?: DocumentValidator) {
+  render(
+    <ProcessEditor
+      initial={sampleProcess}
+      store={memoryDraftStore()}
+      validator={validator}
+    />,
+  );
   await within(canvas()).findByText('Primeira etapa');
+}
+
+function nodesOf(document: Record<string, unknown>): readonly unknown[] {
+  const { graph } = document;
+  if (!isRecord(graph) || !Array.isArray(graph.nodes)) {
+    return [];
+  }
+  return graph.nodes;
+}
+
+function errorOf(
+  code: string,
+  nodeId: string | undefined,
+  message: string,
+): ValidationIssue {
+  return {
+    key: nodeId === undefined ? code : `${code}:${nodeId}`,
+    code,
+    severity: 'error',
+    nodeId,
+    message,
+  };
+}
+
+/** O serviço simulado: acusa o que o teste combinou a respeito do desenho que recebe. */
+function validatorOf(
+  issuesOf: (nodes: readonly unknown[]) => ValidationIssue[],
+): DocumentValidator {
+  return async (document) => ({
+    ok: true,
+    value: { issues: issuesOf(nodesOf(document)), levels: [] },
+  });
+}
+
+function nodeIdOfType(nodes: readonly unknown[], type: string) {
+  const found = nodes.find((node) => isRecord(node) && node.type === type);
+  return isRecord(found) && typeof found.id === 'string' ? found.id : undefined;
 }
 
 describe('ProcessEditor', () => {
@@ -54,8 +106,23 @@ describe('ProcessEditor', () => {
     expect(issueStatus()).toBe('Sem problemas');
   });
 
-  it('insere a Decisão pela biblioteca com os ramos e o painel dela', async () => {
-    await renderEditor();
+  it('insere a Decisão pela biblioteca e mostra no bloco os problemas que o serviço aponta', async () => {
+    await renderEditor(
+      validatorOf((nodes) => {
+        const id = nodeIdOfType(nodes, 'decision');
+        return id === undefined
+          ? []
+          : [
+              errorOf(
+                'no-input',
+                id,
+                'Decisão exclusiva não tem conexão de entrada.',
+              ),
+              errorOf('no-output-yes', id, 'O ramo Sim não tem conexão.'),
+              errorOf('no-output-no', id, 'O ramo Não não tem conexão.'),
+            ];
+      }),
+    );
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Inserir Decisão exclusiva' }),
@@ -64,12 +131,51 @@ describe('ProcessEditor', () => {
     expect(within(canvas()).getByText('Sim')).toBeTruthy();
     expect(within(canvas()).getByText('Não')).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Ramos' })).toBeTruthy();
-    expect(issueStatus()).toBe('3 problemas: 3 erros');
+    await waitFor(() => expect(issueStatus()).toBe('3 problemas: 3 erros'), {
+      timeout: SETTLE_MS,
+    });
     expect(
       within(canvas()).getAllByText(
         /Problemas: Decisão exclusiva não tem conexão/,
       ),
     ).toHaveLength(1);
+  });
+
+  it('avisa que não conseguiu validar e valida de novo a pedido', async () => {
+    const validator = vi
+      .fn<DocumentValidator>()
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { kind: 'network', message: 'Sem conexão com o servidor.' },
+      })
+      .mockResolvedValue({ ok: true, value: { issues: [], levels: [] } });
+    await renderEditor(validator);
+
+    const notice = await screen.findByRole('alert');
+    expect(notice.textContent).toContain(
+      'Não foi possível validar o processo agora. Sem conexão com o servidor.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), {
+      timeout: SETTLE_MS,
+    });
+    expect(validator).toHaveBeenCalledTimes(2);
+  });
+
+  it('segue editando depois de a validação falhar', async () => {
+    const validator = vi.fn<DocumentValidator>().mockResolvedValue({
+      ok: false,
+      error: { kind: 'network', message: 'Sem conexão com o servidor.' },
+    });
+    await renderEditor(validator);
+    await screen.findByRole('alert');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Inserir Temporizador' }),
+    );
+
+    expect(within(canvas()).getByText('Temporizador')).toBeTruthy();
   });
 
   it('desfaz, refaz, duplica e exclui pelos atalhos de teclado', async () => {
@@ -170,8 +276,20 @@ describe('ProcessEditor', () => {
     expect(fireEvent.drop(canvas(), { dataTransfer: fileDrag })).toBe(true);
   });
 
-  it('limpa o canvas, ajusta a tela e aponta a falta do Início', async () => {
-    await renderEditor();
+  it('limpa o canvas, ajusta a tela e mostra a falta do Início que o serviço aponta', async () => {
+    await renderEditor(
+      validatorOf((nodes) =>
+        nodes.length === 0
+          ? [
+              errorOf(
+                'missing-start',
+                undefined,
+                'O processo não tem um bloco Início.',
+              ),
+            ]
+          : [],
+      ),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Ajustar à tela' }));
     fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
@@ -181,7 +299,9 @@ describe('ProcessEditor', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: 'Limpar' }));
 
     expect(within(canvas()).queryByText('Primeira etapa')).toBeNull();
-    expect(issueStatus()).toBe('1 problema: 1 erro');
+    await waitFor(() => expect(issueStatus()).toBe('1 problema: 1 erro'), {
+      timeout: SETTLE_MS,
+    });
     expect(
       screen.getByText('O processo não tem um bloco Início.'),
     ).toBeTruthy();

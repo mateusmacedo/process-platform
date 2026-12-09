@@ -26,8 +26,8 @@ export interface EditorToolbarProps extends ArrangeGroupProps {
   readonly onDelete: () => void;
   readonly onFitView: () => void;
   readonly onClear: () => void;
-  /** Abre a simulação; o processo com erro não simula. */
-  readonly onSimulate: () => void;
+  /** Abre a simulação; o processo com erro não simula, e sem ele (editor sem o serviço) a simulação fica desligada. */
+  readonly onSimulate?: () => void;
 }
 
 interface ToolbarAction {
@@ -107,6 +107,8 @@ function historyActions({
   ];
 }
 
+// NOTE: a duplicação copia blocos; conexões sozinhas não têm o que duplicar, então "Duplicar" fica desligado sem bloco
+// selecionado. Excluir vale para as duas.
 function selectionActions({
   hasSelection,
   selectedNodes,
@@ -118,7 +120,6 @@ function selectionActions({
       label: 'Duplicar',
       icon: cilClone,
       onClick: onDuplicate,
-      // NOTE: a duplicação copia blocos; conexões sozinhas não têm o que duplicar. Excluir vale para as duas.
       disabled: selectedNodes === 0,
       shortcut: 'Control+D Meta+D',
     },
@@ -143,8 +144,8 @@ function canvasActions({
     {
       label: 'Simular',
       icon: cilMediaPlay,
-      onClick: onSimulate,
-      disabled: isEmpty || issueCount.errors > 0,
+      onClick: () => onSimulate?.(),
+      disabled: onSimulate === undefined || isEmpty || issueCount.errors > 0,
     },
     {
       label: 'Ajustar à tela',

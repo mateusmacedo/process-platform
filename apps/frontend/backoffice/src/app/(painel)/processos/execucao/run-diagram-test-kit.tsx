@@ -3,18 +3,16 @@ import { Activity } from 'react';
 
 import type { Session } from '@/core/session/session';
 import type { PanelApi } from '@/shared/api/panel-api';
+import type { FakeProcessSeed } from '@/shared/api/process-api-fake';
 import {
   type FakeServiceBoard,
   serviceCard,
 } from '@/shared/process/board-service-records';
-import {
-  TEST_CREATED_AT,
-  testDefinition,
-} from '@/shared/process/catalog-test-data';
 import { begin } from '@/shared/process/engine-test-kit';
 import { linearPlan } from '@/shared/process/engine-test-plans';
 import type { ProcessRun } from '@/shared/process/run';
 
+import { payloadOfText } from '../document-payload';
 import { DOCUMENT_VERSION } from '../model/document';
 import { serializeDocument } from '../model/draft';
 import { block, link } from '../model/test-graph';
@@ -47,17 +45,17 @@ const documentText = serializeDocument({
   },
 });
 
-const definition = testDefinition({
+const diagramDocument = payloadOfText(documentText) ?? {};
+
+/** O processo do serviço, com o desenho publicado na versão da execução (e nas anteriores, com o mesmo desenho). */
+const diagramProcess: FakeProcessSeed = {
   id: diagramRun.definitionId,
-  versions: [
-    {
-      version: diagramRun.version,
-      publishedAt: TEST_CREATED_AT,
-      documentText,
-      plan: linearPlan,
-    },
-  ],
-});
+  name: 'Entrega',
+  document: diagramDocument,
+  versions: Array.from({ length: diagramRun.version }, () => ({
+    document: diagramDocument,
+  })),
+};
 
 /** O quadro `board-1` com o card `QD-1 Atender o pedido`, que segue a execução dada; sem ela, o card fica sem processo. */
 export function boardWith(process: ProcessRun | undefined): FakeServiceBoard {
@@ -74,11 +72,11 @@ export function boardWith(process: ProcessRun | undefined): FakeServiceBoard {
   };
 }
 
-/** O serviço com o card em `diagramRun` e a definição do processo com o desenho da versão dela. */
+/** Os serviços com o card em `diagramRun` e o processo com o desenho da versão dela. */
 export function diagramServer(): ServiceServer {
   return serviceServer({
     boards: [boardWith(diagramRun)],
-    definitions: [definition],
+    processes: [diagramProcess],
   });
 }
 

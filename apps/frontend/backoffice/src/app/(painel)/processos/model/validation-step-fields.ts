@@ -1,9 +1,6 @@
 import type { StepField } from '@/shared/process/fields';
 
-import { blockName, hasStepFields, kindOf } from './blocks';
 import { nameKey } from './names';
-import { stepFieldName } from './step-fields';
-import type { NewIssue, NodeRulesParams } from './validation-rule';
 
 /** O que há de errado com o nome de um campo: está em branco ou repete o de um campo anterior do bloco. */
 export type FieldNameProblem = 'blank' | 'repeated';
@@ -27,8 +24,7 @@ function lacksOptions(field: StepField): boolean {
 }
 
 /**
- * O que falta em cada campo, na ordem da lista. É a mesma conta para a lista de problemas e para o aviso ao lado do
- * campo no painel, para os dois nunca discordarem.
+ * O que falta em cada campo, na ordem da lista, para o aviso ao lado do campo no painel.
  */
 export function stepFieldProblems(
   fields: readonly StepField[],
@@ -52,40 +48,4 @@ export function stepFieldProblems(
     });
   }
   return problems;
-}
-
-/**
- * Campos a preencher precisam de nome, de nomes distintos no bloco (o nome é o que a pessoa lê ao resolver a etapa e
- * o que fica no histórico) e, quando são lista, de ao menos uma opção. Tipo de bloco sem campos fica de fora.
- */
-export function stepFieldRules(params: NodeRulesParams): NewIssue[] {
-  const { node } = params;
-  if (!hasStepFields(kindOf(node))) {
-    return [];
-  }
-  const name = blockName(node);
-  const issues: NewIssue[] = [];
-  for (const problem of stepFieldProblems(node.data.fields ?? [])) {
-    const { field, position } = problem;
-    const fieldName = stepFieldName({ field, position });
-    if (problem.name === 'blank') {
-      issues.push({
-        code: `unnamed-field:${field.id}`,
-        message: `${name}: o campo ${position} de "Campos a preencher" está sem nome.`,
-      });
-    }
-    if (problem.name === 'repeated') {
-      issues.push({
-        code: `duplicate-field:${field.id}`,
-        message: `${name}: há mais de um campo chamado "${fieldName}".`,
-      });
-    }
-    if (problem.lacksOptions) {
-      issues.push({
-        code: `field-without-options:${field.id}`,
-        message: `${name}: a lista "${fieldName}" não tem opções.`,
-      });
-    }
-  }
-  return issues;
 }

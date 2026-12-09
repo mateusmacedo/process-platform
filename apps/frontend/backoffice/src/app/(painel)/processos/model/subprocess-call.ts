@@ -1,18 +1,12 @@
 import type { CalledProcess, InnerProcess } from './blocks';
 import { parseDocument } from './draft';
 
-/** Uma versão publicada que um subprocesso pode chamar. */
-export interface CallableVersion {
-  readonly version: number;
-  /** Texto do desenho como foi publicado. */
-  readonly documentText: string;
-}
-
-/** Um processo do catálogo com versões publicadas, que outro processo pode chamar. */
+/** Um processo do catálogo com versões ativas, que outro processo pode chamar; o texto de cada versão se lê ao escolher. */
 export interface CallableProcess {
   readonly definitionId: string;
   readonly name: string;
-  readonly versions: readonly CallableVersion[];
+  /** Os números das versões publicadas e ativas. */
+  readonly versions: readonly number[];
 }
 
 /** Quantos níveis de subprocesso a cópia pode ter; acima disso, o desenho fica pesado para abrir e executar. */
@@ -31,8 +25,10 @@ export function nestingDepth(graph: InnerProcess): number {
 }
 
 export interface CallPatchParams {
-  readonly callable: CallableProcess;
-  readonly version: number;
+  /** A versão escolhida: o processo, o nome dele e o número. */
+  readonly called: CalledProcess;
+  /** Texto do desenho como foi publicado, lido do serviço ao escolher. */
+  readonly documentText: string;
 }
 
 export type CallPatch =
@@ -51,9 +47,8 @@ export type CallPatch =
  * subprocesso embutido; e não há ciclo, porque a versão copiada já está publicada e não muda.
  */
 export function callPatch(params: CallPatchParams): CallPatch {
-  const { callable, version } = params;
-  const published = callable.versions.find((item) => item.version === version);
-  const reading = published ? parseDocument(published.documentText) : null;
+  const { called, documentText } = params;
+  const reading = parseDocument(documentText);
   if (reading === null) {
     return {
       ok: false,
@@ -72,13 +67,6 @@ export function callPatch(params: CallPatchParams): CallPatch {
   }
   return {
     ok: true,
-    patch: {
-      called: {
-        definitionId: callable.definitionId,
-        name: callable.name,
-        version,
-      },
-      process,
-    },
+    patch: { called, process },
   };
 }

@@ -1,9 +1,8 @@
 import { render, screen } from '@testing-library/react';
 
-import { PANEL_API_OFF_MESSAGE } from '@/shared/api/panel-api';
-import { PanelApiProvider } from '@/shared/api/panel-api-context';
-
+import { ServiceProviders, serviceServer } from '../service-test-kit';
 import ProcessRunsPage, { metadata } from './page';
+import { startRemoteList, stopRemoteList } from './run-list-remote-test-kit';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -13,19 +12,21 @@ function openAddress(search: string): void {
   window.history.replaceState(null, '', `/processos/execucao${search}`);
 }
 
-/** A página com a API do painel desligada, que dispensa o servidor simulado. */
+/** A página sobre o serviço `board` simulado, sem nenhum quadro. */
 function renderPage(): void {
   render(
-    <PanelApiProvider value={null}>
+    <ServiceProviders api={serviceServer({ boards: [] }).api}>
       <ProcessRunsPage />
-    </PanelApiProvider>,
+    </ServiceProviders>,
   );
 }
 
 describe('ProcessRunsPage', () => {
+  beforeEach(startRemoteList);
+
   afterEach(() => {
     openAddress('');
-    window.localStorage.clear();
+    stopRemoteList();
   });
 
   it('dá à aba o título da página', () => {
@@ -40,7 +41,9 @@ describe('ProcessRunsPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Execuções' }),
     ).toBeTruthy();
-    expect(await screen.findByText(PANEL_API_OFF_MESSAGE)).toBeTruthy();
+    expect(
+      await screen.findByText('Nenhuma execução em andamento.'),
+    ).toBeTruthy();
   });
 
   it('com a execução indicada no endereço, mostra o cabeçalho do diagrama e a volta para a lista', async () => {

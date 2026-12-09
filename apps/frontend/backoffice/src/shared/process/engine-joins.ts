@@ -43,13 +43,17 @@ function blockersOf(params: BlockersParams): readonly RunToken[] {
 /**
  * Junção que dispara agora, com todas as fichas paradas: a que tem ficha em espera e nenhuma outra ficha do nível
  * consegue alcançar. A regra vale para a sincronização paralela e para a junção inclusiva.
+ *
+ * NOTE: ficha em espera fora do roteiro fica onde está; não há saída por onde levá-la.
+ *
+ * WHY: junções que só esperam fichas paradas em outras junções esperariam umas pelas outras para sempre; sem nenhuma
+ * que dispare pela regra, a de espera mais antiga dispara e desfaz o impasse.
  */
 export function joinToFire(params: JoinParams): Place | undefined {
   const { plan, tokens } = params;
   let stalled: Place | undefined;
   for (const stepRef of waitingRefs(tokens)) {
     const join = locate({ plan, stepRef });
-    // NOTE: ficha em espera fora do roteiro fica onde está; não há saída por onde levá-la.
     if (join === undefined) {
       continue;
     }
@@ -62,7 +66,5 @@ export function joinToFire(params: JoinParams): Place | undefined {
       stalled = join;
     }
   }
-  // WHY: junções que só esperam fichas paradas em outras junções esperariam umas pelas outras para sempre; sem
-  // nenhuma que dispare pela regra, a de espera mais antiga dispara e desfaz o impasse.
   return stalled;
 }

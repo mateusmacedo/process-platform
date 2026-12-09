@@ -9,15 +9,18 @@ export function readRequestedProcess(): string | null {
   return requested === null || requested === '' ? null : requested;
 }
 
-/** Põe o processo aberto no endereço, sem recarregar a página nem criar entrada nova no histórico. */
+/**
+ * Põe o processo aberto no endereço, sem recarregar a página nem criar entrada nova no histórico.
+ *
+ * WHY: o Next integra o `replaceState` nativo ao roteador; o endereço muda sem recarregar nem criar entrada nova no
+ * histórico do navegador.
+ */
 export function writeProcessAddress(definitionId: string): void {
   const url = new URL(window.location.href);
   url.searchParams.set(PROCESS_PARAM, definitionId);
   if (url.href === window.location.href) {
     return;
   }
-  // WHY: o Next integra o `replaceState` nativo ao roteador; o endereço muda sem recarregar nem criar entrada nova
-  // no histórico do navegador.
   window.history.replaceState(
     null,
     '',
