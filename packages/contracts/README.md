@@ -2,6 +2,8 @@
 
 Os esquemas das mensagens entre os serviços (comandos, eventos e atividades), em JSON Schema 2020-12, com os exemplos válidos e inválidos de cada um ([ADR 0031](../../docs/adr/0031-contratos-entre-linguagens.md)). O contrato HTTP de cada serviço não mora aqui: é o OpenAPI gerado e versionado na pasta do serviço (`apps/backend/<serviço>/openapi/openapi.yaml`).
 
+Moram aqui também os casos de conformidade do dialeto de expressões CEL ([ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)), que o painel e o serviço `process` rodam para provar que calculam igual.
+
 Projeto Nx `contracts` (tags `type:lib` e `scope:shared`), criado pelo gerador `@nx/js:library`. O que ele entrega são os arquivos JSON; o `build` (`tsc`) só compila a conferência em `dist/`, que o `validate` roda.
 
 ## Mensagens
@@ -20,6 +22,7 @@ packages/contracts/
   schemas/<nome>.v<n>.json                 um arquivo por mensagem e versão
   examples/<nome>.v<n>/valid/<caso>.json   exemplos que o esquema aceita
   examples/<nome>.v<n>/invalid/<caso>.json exemplos que o esquema recusa
+  conformance/expression-cases.json        os casos de conformidade do dialeto de expressões
   src/check-contracts.ts                   a conferência do target validate: o relatório e a entrada
   src/contract-sources.ts                  a leitura dos esquemas e dos exemplos
   src/schema-check.ts                      o nome, a identidade e a compilação de cada esquema
@@ -34,6 +37,22 @@ Cada esquema:
 - não fecha o objeto (`additionalProperties`): acrescentar um campo opcional na mesma versão é compatível, e o consumidor ignora o campo que não conhece.
 
 A outbox do `board` grava os mesmos campos do envelope, com o `body` como o texto JSON do fato; na mensagem, o `body` é o objeto.
+
+## Casos de conformidade das expressões
+
+[`conformance/expression-cases.json`](./conformance/expression-cases.json) é a fonte única dos casos que dizem o que uma expressão CEL calcula e quais dados ela lê. Cada caso traz o `name`, a `expression` e o `result` esperado, sobre o `scope` do arquivo (os dados das etapas e as entradas):
+
+- `evaluate`: `result.ok` diz se a expressão foi calculada; `value` é o resultado (todo número é decimal, e a data é texto); `message`, quando existe, é o texto em PT-BR que as duas implementações produzem igual. Sem `message`, só o `ok` vale: o texto de uma operação com tipo errado e a posição de um erro de escrita dependem da biblioteca;
+- `check`: `result.ok` diz se a escrita confere; `references` são os caminhos dos dados lidos, sem repetição e na ordem em que aparecem.
+
+Quem roda os casos:
+
+| Implementação                        | Teste                                                                                                                                   |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Painel (TypeScript, `@bufbuild/cel`) | `cel-expressions.conformance.spec.ts`, em `apps/frontend/backoffice/src/shared/process`, pelo Vitest                                    |
+| Serviço `process` (Java, `dev.cel`)  | `CelExpressionEngineConformanceTest`, em `apps/backend/process`, pelo JUnit; o `build.gradle` copia o arquivo para o classpath de teste |
+
+Caso novo vale para as duas linguagens: acrescente-o ao arquivo e rode os dois testes. Divergência entre as implementações que o dialeto não cubra entra aqui como caso, antes de se corrigir qualquer um dos lados.
 
 ## Evolução
 
