@@ -247,10 +247,11 @@ class InterpreterTest {
 
     run.apply(complete("t"));
 
+    List<RunToken> tokens = before.tokens();
+
     assertEquals(RunState.Status.RUNNING, before.status());
-    assertEquals(1, before.tokens().size());
-    assertThrows(UnsupportedOperationException.class,
-        () -> before.tokens().clear());
+    assertEquals(1, tokens.size());
+    assertThrows(UnsupportedOperationException.class, tokens::clear);
   }
 
   @Test

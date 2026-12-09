@@ -1,7 +1,5 @@
 package dev.playground.process.core.domain.model;
 
-import java.time.DateTimeException;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,8 +10,8 @@ import java.util.regex.Pattern;
 /**
  * Os valores que uma pessoa preenche ao resolver a etapa, conferidos contra
  * os campos dela como o {@code validateValues} do painel
- * ({@code fields.ts}): todo obrigatório com valor e nenhum valor fora do
- * tipo. Valor de campo que a etapa não tem é ignorado.
+ * ({@code fields.ts}): cada campo obrigatório com valor e nenhum valor fora
+ * do tipo. Valor de campo que a etapa não tem é ignorado.
  */
 final class RunFieldValues {
 
@@ -138,10 +136,10 @@ final class RunFieldValues {
     if (!present) {
       return Reading.EMPTY;
     }
-    if (!(value instanceof Boolean checked)) {
+    if (!(value instanceof Boolean)) {
       return Reading.INVALID;
     }
-    if (checked) {
+    if (Boolean.TRUE.equals(value)) {
       return Reading.filled(CHECKED_TEXT, true);
     }
     return field.required()
@@ -184,12 +182,11 @@ final class RunFieldValues {
     if (!match.matches()) {
       return null;
     }
-    try {
-      LocalDate.of(Integer.parseInt(match.group(1)),
-          Integer.parseInt(match.group(2)), Integer.parseInt(match.group(3)));
-    } catch (DateTimeException e) {
-      return null;
-    }
-    return match.group(3) + "/" + match.group(2) + "/" + match.group(1);
+    String year = match.group(1);
+    String month = match.group(2);
+    String day = match.group(3);
+    boolean real = CalendarText.isRealDate(Integer.parseInt(year),
+        Integer.parseInt(month), Integer.parseInt(day));
+    return real ? day + "/" + month + "/" + year : null;
   }
 }

@@ -2,7 +2,7 @@ package dev.playground.process.core.domain.model;
 
 import dev.playground.process.core.domain.port.out.ExpressionEngine;
 import dev.playground.process.core.domain.port.out.ExpressionEngine.Evaluated;
-import dev.playground.process.core.domain.port.out.ExpressionEngine.Evaluation;
+import dev.playground.process.core.domain.port.out.ExpressionEngine.NotEvaluated;
 import dev.playground.process.core.domain.port.out.ExpressionEngine.Scope;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -61,24 +61,29 @@ final class RunExpressions {
   /** Uma condição: só verdadeiro ou falso servem de resultado. */
   static Computed rule(ExpressionEngine engine, String expression,
       Scope scope) {
-    Evaluation evaluation = engine.evaluate(expression, scope);
-    if (!(evaluation instanceof Evaluated evaluated)) {
-      return Computed.failed(problemOf(evaluation));
-    }
-    if (evaluated.value() instanceof Boolean met) {
-      return Computed.of(met);
-    }
-    return Computed.failed(NOT_A_CONDITION);
+    return switch (engine.evaluate(expression, scope)) {
+      case Evaluated(Object value) -> asCondition(value);
+      case NotEvaluated(String problem) -> Computed.failed(problem);
+    };
   }
 
   /** Um dado calculado: texto, número finito ou verdadeiro/falso. */
   static Computed value(ExpressionEngine engine, String expression,
       Scope scope) {
-    Evaluation evaluation = engine.evaluate(expression, scope);
-    if (!(evaluation instanceof Evaluated evaluated)) {
-      return Computed.failed(problemOf(evaluation));
+    return switch (engine.evaluate(expression, scope)) {
+      case Evaluated(Object value) -> asData(value);
+      case NotEvaluated(String problem) -> Computed.failed(problem);
+    };
+  }
+
+  private static Computed asCondition(Object value) {
+    if (value instanceof Boolean met) {
+      return Computed.of(met);
     }
-    Object value = evaluated.value();
+    return Computed.failed(NOT_A_CONDITION);
+  }
+
+  private static Computed asData(Object value) {
     if (value instanceof String || value instanceof Boolean) {
       return Computed.of(value);
     }
@@ -87,9 +92,5 @@ final class RunExpressions {
       return Computed.of(number.doubleValue());
     }
     return Computed.failed(NOT_A_VALUE);
-  }
-
-  private static String problemOf(Evaluation evaluation) {
-    return ((ExpressionEngine.NotEvaluated) evaluation).message();
   }
 }

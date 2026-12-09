@@ -81,11 +81,11 @@ final class DataRules {
     }
     if (!DataKeys.isDataKey(key)) {
       return List.of(nodeIssue("data-key-format", node,
-          "a chave \"" + key + "\" não serve; " + KEY_FORMAT_TEXT));
+          keyText(key) + " não serve; " + KEY_FORMAT_TEXT));
     }
     if (repeated.contains(key)) {
       return List.of(nodeIssue("data-key-repeated", node,
-          "a chave \"" + key + "\" é usada por mais de um bloco"));
+          keyText(key) + " é usada por mais de um bloco"));
     }
     return List.of();
   }
@@ -102,14 +102,14 @@ final class DataRules {
       }
       String name = field.nameAt(position);
       if (!DataKeys.isDataKey(key)) {
-        issues.add(fieldIssue("field-key-format", node, field, "a chave \""
-            + key + "\" do campo " + name + " não serve; " + KEY_FORMAT_TEXT));
+        issues.add(fieldIssue("field-key-format", node, field, keyText(key)
+            + " do campo " + name + " não serve; " + KEY_FORMAT_TEXT));
       } else if (DataKeys.STEP_DATA.contains(key)) {
         issues.add(fieldIssue("field-key-reserved", node, field,
-            "a chave \"" + key + "\" do campo " + name + " é reservada"));
+            keyText(key) + " do campo " + name + " é reservada"));
       } else if (seen.contains(key)) {
         issues.add(fieldIssue("field-key-repeated", node, field,
-            "a chave \"" + key + "\" é usada por mais de um campo"));
+            keyText(key) + " é usada por mais de um campo"));
       }
       seen.add(key);
     }
@@ -212,7 +212,7 @@ final class DataRules {
             .about(field));
       } else if (seen.contains(key)) {
         issues.add(itemIssue(code + "-repeated", node, mapping.id(),
-            "a chave \"" + key + "\" é usada por mais de uma " + noun)
+            keyText(key) + " é usada por mais de uma " + noun)
             .about(field));
       }
       seen.add(key);
@@ -239,6 +239,10 @@ final class DataRules {
   private static String writtenKey(Node node) {
     String key = node.data().text(NodeField.KEY);
     return key == null ? null : Names.trim(key);
+  }
+
+  private static String keyText(String key) {
+    return "a chave \"" + key + "\"";
   }
 
   private static ValidationIssue nodeIssue(String code, Node node,

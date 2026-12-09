@@ -285,7 +285,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   public record Boundary(String id, String name, String trigger,
       boolean interrupting, Duration timeout, String target) implements Way {
 
-    public static final String TIMEOUT = "timeout";
+    public static final String TIMEOUT_TRIGGER = "timeout";
 
     public Boundary {
       Objects.requireNonNull(id, "id");
@@ -294,7 +294,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     }
 
     public boolean byTime() {
-      return TIMEOUT.equals(trigger);
+      return TIMEOUT_TRIGGER.equals(trigger);
     }
   }
 

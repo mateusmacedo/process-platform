@@ -68,10 +68,13 @@ class ProcessModelTest {
 
   @Test
   void refusesAVersionBelowTheFirst() {
+    GraphHash hash = GraphHash.of(Graph.empty());
+    DraftRevisionId revision = new DraftRevisionId("r");
+    PersonId author = new PersonId("p");
+
     assertThrows(IllegalArgumentException.class,
-        () -> new VersionSummary(0,
-            GraphHash.of(Graph.empty()), new DraftRevisionId("r"),
-            new PersonId("p"), Instant.EPOCH, VersionState.ACTIVE));
+        () -> new VersionSummary(0, hash, revision, author, Instant.EPOCH,
+            VersionState.ACTIVE));
   }
 
   @Test

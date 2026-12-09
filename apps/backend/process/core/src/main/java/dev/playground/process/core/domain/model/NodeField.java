@@ -9,7 +9,7 @@ import java.util.Optional;
  * nome que a comparação de revisões mostra.
  *
  * <p>
- * NOTE: o título e a raia valem para todo nó e ficam no próprio
+ * NOTE: o título e a raia valem para qualquer nó e ficam no próprio
  * {@link Node}; {@code options} só existe nos campos de escolha.
  */
 public enum NodeField {

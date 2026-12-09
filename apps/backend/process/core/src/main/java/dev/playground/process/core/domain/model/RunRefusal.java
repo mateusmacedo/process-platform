@@ -9,6 +9,8 @@ import java.util.Objects;
  */
 public record RunRefusal(String code, String message) {
 
+  private static final String WRONG_ACTION = "wrong-action";
+
   public static final RunRefusal MISSING_START = new RunRefusal(
       "missing-start", "O processo não tem um bloco Início.");
   public static final RunRefusal NOT_RUNNING = new RunRefusal("not-running",
@@ -20,14 +22,14 @@ public record RunRefusal(String code, String message) {
   public static final RunRefusal NOT_ACTIONABLE = new RunRefusal(
       "not-actionable", "Esta etapa não espera uma ação agora.");
   public static final RunRefusal CHOICE_EXPECTED = new RunRefusal(
-      "wrong-action", "Esta etapa pede a escolha de um caminho.");
+      WRONG_ACTION, "Esta etapa pede a escolha de um caminho.");
   public static final RunRefusal NOTHING_TO_CHOOSE = new RunRefusal(
-      "wrong-action", "Esta etapa não tem caminhos para escolher.");
+      WRONG_ACTION, "Esta etapa não tem caminhos para escolher.");
   public static final RunRefusal NOT_AN_ACTIVITY = new RunRefusal(
-      "wrong-action", "Esta etapa não é uma atividade.");
-  public static final RunRefusal NO_DEADLINE = new RunRefusal("wrong-action",
+      WRONG_ACTION, "Esta etapa não é uma atividade.");
+  public static final RunRefusal NO_DEADLINE = new RunRefusal(WRONG_ACTION,
       "Esta etapa não tem prazo que vença.");
-  public static final RunRefusal NO_MESSAGE = new RunRefusal("wrong-action",
+  public static final RunRefusal NO_MESSAGE = new RunRefusal(WRONG_ACTION,
       "Esta etapa não espera uma mensagem.");
   public static final RunRefusal ONE_EXIT_ONLY = new RunRefusal("exit-count",
       "Escolha um único caminho.");

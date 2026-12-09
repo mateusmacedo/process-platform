@@ -52,11 +52,12 @@ class GraphModelTest {
   @Test
   void nodeDataRefusesAValueOfAnotherType() {
     NodeData data = NodeData.empty();
+    List<String> branches = List.of("Sim");
 
     assertThrows(IllegalArgumentException.class,
         () -> data.with(NodeField.DUE_IN, "48 horas"));
     assertThrows(IllegalArgumentException.class,
-        () -> data.with(NodeField.BRANCHES, List.of("Sim")));
+        () -> data.with(NodeField.BRANCHES, branches));
     assertThrows(NullPointerException.class,
         () -> data.with(NodeField.ROLE, null));
   }

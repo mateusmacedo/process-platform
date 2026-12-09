@@ -126,12 +126,12 @@ public final class PublishVersion {
         clock.instant());
     return CalledVersions
         .of(versions, command.workspace(), document.graph())
-        .flatMap(called -> persist(command, context, read, published,
-            document, called));
+        .flatMap(called -> persist(context, read, published, document,
+            called));
   }
 
-  private Uni<VersionSummary> persist(Command command,
-      CommandContext context, ProcessSummary read,
+  private Uni<VersionSummary> persist(CommandContext context,
+      ProcessSummary read,
       ProcessDefinition.Published published, ProcessDocument document,
       PublishedGraphs called) {
     List<ValidationIssue> issues = validator.validate(document.graph(),

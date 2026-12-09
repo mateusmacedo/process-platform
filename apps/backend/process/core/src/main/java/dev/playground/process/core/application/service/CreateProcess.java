@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 
 /**
  * O processo novo, já com a primeira revisão do rascunho (o documento do
- * pedido): todo processo tem um rascunho desde a criação.
+ * pedido): cada processo tem um rascunho desde a criação.
  */
 public final class CreateProcess {
 
