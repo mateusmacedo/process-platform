@@ -2355,3 +2355,12 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Por quê**: segue o que o PR #20 fez na mesma fase e mantém cada commit dentro de um projeto do Nx.
 - **Fonte**: log da validação de 09/12/2026, 12:21 a 12:28, e o histórico do PR #20 (`refactor(board): clear the pull request findings ...`).
 - **Registro**: no momento da escolha, antes dos commits.
+
+### Fechamento (09/12/2026): e2e do PR #31 reprovado no `board-access.spec.ts`
+
+- **Fato**: na segunda rodada do CI do PR #31, o quality gate passou, mas o e2e reprovou num teste que este PR não mudou: `board-access.spec.ts`, "sem boards:read no workspace ativo (...)". O `getByText('Esta área não está liberada para você')` achou dois elementos, o `<h1>` da página e o anunciador de rota do Next.js (`#__next-route-announcer__`, `role="alert"`), que repete o título depois da navegação; o modo estrito do Playwright recusa. O resultado depende de quando o anunciador preenche o texto: na primeira rodada do CI e na validação local o mesmo teste passou. O `process-access.spec.ts` deste PR usa o mesmo localizador.
+- **Opções**: 1) procurar pelo papel, `getByRole('heading', { name: 'Esta área não está liberada para você' })`, nos dois specs, como o `sem-acesso/page.spec.tsx` do painel já faz: ganha um localizador que só casa o título e segue a prioridade por papel acessível. 2) `getByText(...).first()`: cala o modo estrito sem dizer qual elemento se quer. 3) repetir o CI até passar: proibido, a falha voltaria.
+- **Escolhida**: 1, pelo orquestrador.
+- **Por quê**: corrige a causa, que é o localizador ambíguo, e não o sintoma; o teste passa a conferir o título que a pessoa vê.
+- **Fonte**: log do job E2E do CI (run 48338033290) e os dois specs.
+- **Registro**: no momento da escolha, antes da correção.
