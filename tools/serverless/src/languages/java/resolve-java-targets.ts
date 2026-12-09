@@ -22,6 +22,35 @@ const GRADLE_INPUTS = [
   { runtime: 'java -version 2>&1' },
 ];
 
+// WHY: `^production` cobre os projetos Gradle aninhados (por exemplo o core),
+// que o Nx atribui a outro projeto e o @nx/gradle liga como dependência; sem
+// ele, mudar o core deixaria o zip em cache velho.
+const BUILD_INPUTS = [
+  '{projectRoot}/src/main/**/*',
+  '^production',
+  ...GRADLE_INPUTS,
+];
+
+// WHY: `quarkusBuild` gera o build/function.zip sem passar pelo `check`
+// (testes e spotless), que têm targets próprios inferidos pelo @nx/gradle.
+const quarkusBuildCommand = (gradleCommand: string, project: string): string =>
+  `${gradleCommand} ${project}:quarkusBuild --console=plain`;
+
+// WHY: no Floci vale o build JVM, rápido para o ciclo de dev; os stages da AWS
+// recebem o nativo. Como no Go, o build tem a mesma defaultConfiguration do
+// deploy, porque o Nx só repassa às dependências a configuration digitada.
+function javaBuildConfigurations(
+  jvmBuild: string,
+  nativeBuild: string,
+): Record<string, { command: string }> {
+  return Object.fromEntries(
+    DEPLOY_CONFIGURATIONS.map((name) => [
+      name,
+      { command: name === 'floci' ? jvmBuild : nativeBuild },
+    ]),
+  );
+}
+
 export function gradleProjectPath(
   projectRoot: string,
   declared: string | undefined,
@@ -32,6 +61,8 @@ export function gradleProjectPath(
   return `:${projectRoot.split('/').filter(Boolean).join(':')}`;
 }
 
+// WHY: sem target `test` aqui: o @nx/gradle já infere `test` na mesma raiz e o
+// plugin, registrado depois, sobrescreveria o dele.
 export function resolveJavaTargets(
   ctx: TargetContext,
   manifest: Pick<ServerlessManifest, 'gradleProject'>,
@@ -40,27 +71,15 @@ export function resolveJavaTargets(
   const { buildTargetName, gradleCommand } = ctx.options;
   const project = gradleProjectPath(ctx.projectRoot, manifest.gradleProject);
 
-  // WHY: `quarkusBuild` gera o build/function.zip sem passar pelo `check`
-  // (testes e spotless), que têm targets próprios inferidos pelo @nx/gradle.
-  const jvmBuild = `${gradleCommand} ${project}:quarkusBuild --console=plain`;
+  const jvmBuild = quarkusBuildCommand(gradleCommand, project);
   const nativeBuild = `${jvmBuild} ${QUARKUS_NATIVE_FLAGS}`;
   const defaultConfiguration = pickDefaultConfiguration(
     DEPLOY_CONFIGURATIONS,
     ctx.options.defaultConfiguration,
   );
 
-  // WHY: no Floci vale o build JVM, rápido para o ciclo de dev; os stages da
-  // AWS recebem o nativo. Como no Go, o build tem a mesma defaultConfiguration
-  // do deploy, porque o Nx só repassa às dependências a configuration digitada.
-  const buildConfigurations = Object.fromEntries(
-    DEPLOY_CONFIGURATIONS.map((name) => [
-      name,
-      { command: name === 'floci' ? jvmBuild : nativeBuild },
-    ]),
-  );
+  const buildConfigurations = javaBuildConfigurations(jvmBuild, nativeBuild);
 
-  // WHY: sem target `test` aqui: o @nx/gradle já infere `test` na mesma raiz
-  // e o plugin, registrado depois, sobrescreveria o dele.
   return {
     [buildTargetName]: factory.withMetadata(
       {
@@ -68,15 +87,7 @@ export function resolveJavaTargets(
         configurations: buildConfigurations,
         ...(defaultConfiguration ? { defaultConfiguration } : {}),
         cache: true,
-        // WHY: `^production` cobre os projetos Gradle aninhados (por exemplo o
-        // core), que o Nx atribui a outro projeto e o @nx/gradle liga como
-        // dependência; sem ele, mudar o core deixaria o zip em cache velho.
-        inputs: [
-          '{projectRoot}/src/main/**/*',
-          '^production',
-          ...GRADLE_INPUTS,
-          ...factory.pluginInputs,
-        ],
+        inputs: [...BUILD_INPUTS, ...factory.pluginInputs],
         outputs: ['{projectRoot}/build'],
       },
       'Compila pelo Gradle: JVM no Floci, nativo nos stages da AWS',

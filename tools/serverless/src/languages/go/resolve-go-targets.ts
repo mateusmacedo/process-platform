@@ -45,6 +45,21 @@ export function architectureFromManifest(
   return last ? AWS_TO_GO_ARCH[last] : undefined;
 }
 
+// WHY: o Nx só repassa às dependências a configuration pedida na linha de
+// comando; sem `-c`, cada target usa a própria defaultConfiguration. O build
+// precisa da mesma do deploy para o binário casar com o SLS_ARCH.
+function goBuildConfigurations(
+  ctx: TargetContext,
+  architecture: GoArch,
+): Record<string, { architecture: GoArch }> {
+  return Object.fromEntries(
+    DEPLOY_CONFIGURATIONS.map((name) => [
+      name,
+      { architecture: name === 'floci' ? ctx.hostGoArch : architecture },
+    ]),
+  );
+}
+
 export function resolveGoTargets(
   ctx: TargetContext,
   manifest: Pick<ServerlessManifest, 'architecture' | 'goPackage'>,
@@ -61,15 +76,7 @@ export function resolveGoTargets(
     ctx.options.defaultConfiguration,
   );
 
-  // WHY: o Nx só repassa às dependências a configuration pedida na linha de
-  // comando; sem `-c`, cada target usa a própria defaultConfiguration. O build
-  // precisa da mesma do deploy para o binário casar com o SLS_ARCH.
-  const buildConfigurations = Object.fromEntries(
-    DEPLOY_CONFIGURATIONS.map((name) => [
-      name,
-      { architecture: name === 'floci' ? ctx.hostGoArch : architecture },
-    ]),
-  );
+  const buildConfigurations = goBuildConfigurations(ctx, architecture);
 
   return {
     [testTargetName]: factory.withMetadata(

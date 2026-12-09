@@ -69,14 +69,16 @@ export function normalizePackagePath(
   return { path: normalized };
 }
 
+// WHY: -buildvcs=false tira o estado do git do binário; sem isso o artefato
+// muda a cada commit e o cache do build nunca reaproveita.
+const NO_VCS_STAMP_FLAG = '-buildvcs=false';
+
 export function goBuildArgs(
   options: Pick<GoBuildOptions, 'trimpath' | 'ldflags' | 'tags'>,
   binaryPath: string,
   packagePath: string | undefined,
 ): string[] {
-  // WHY: -buildvcs=false tira o estado do git do binário; sem isso o artefato
-  // muda a cada commit e o cache do build nunca reaproveita.
-  const args = ['build', '-buildvcs=false'];
+  const args = ['build', NO_VCS_STAMP_FLAG];
   if (options.trimpath) {
     args.push('-trimpath');
   }

@@ -184,6 +184,15 @@ function artifactsToVerify(
   return fallback ? [fallback] : [];
 }
 
+// WHY: só dispensa o artefato quando todas as funções usam imagem de container;
+// um manifesto misto ainda precisa do zip.
+function artifactNotRequired(input: ValidationInput): boolean {
+  return (
+    !ARTIFACT_REQUIRED_OPERATIONS.has(input.operation) ||
+    allFunctionsUseContainerImage(input.manifest)
+  );
+}
+
 function artifactRules(
   input: ValidationInput,
   errors: string[],
@@ -191,12 +200,7 @@ function artifactRules(
   fallback?: string,
 ): void {
   const { manifest, absProjectRoot, operation } = input;
-  // WHY: só dispensa o artefato quando todas as funções usam imagem de
-  // container; um manifesto misto ainda precisa do zip.
-  if (
-    !ARTIFACT_REQUIRED_OPERATIONS.has(operation) ||
-    allFunctionsUseContainerImage(manifest)
-  ) {
+  if (artifactNotRequired(input)) {
     return;
   }
 

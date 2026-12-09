@@ -138,6 +138,13 @@ export function createTargetFactory(
   };
 }
 
+// WHY: impede que um `--stage` repassado na linha de comando sobrescreva o
+// stage que o pre-remove validou.
+const removeOptionsWithoutForwardedArgs = (projectRoot: string) => ({
+  cwd: projectRoot,
+  forwardAllArgs: false,
+});
+
 // WHY: toda linguagem suportada compila o artefato no target de build, então
 // validar, empacotar, implantar e invocar dependem dele.
 export function commonServerlessTargets(
@@ -186,9 +193,7 @@ export function commonServerlessTargets(
       'Remove a stack do stage da configuration',
       {
         dependsOn: [preRemoveTargetName],
-        // WHY: impede que um `--stage` repassado na linha de comando
-        // sobrescreva o stage que o pre-remove validou.
-        options: { cwd: ctx.projectRoot, forwardAllArgs: false },
+        options: removeOptionsWithoutForwardedArgs(ctx.projectRoot),
       },
     ),
     [options.invokeLocalTargetName]: factory.serverless(

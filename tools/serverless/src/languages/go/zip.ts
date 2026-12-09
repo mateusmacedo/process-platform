@@ -19,6 +19,11 @@ const UNIX_REGULAR_FILE = 0o100000;
 const DOS_TIME = 0;
 const DOS_DATE = (1 << 5) | 1;
 
+// WHY: o runtime provided.al2023 só executa o bootstrap se o bit de execução
+// vier nos atributos Unix da entrada.
+const unixExternalAttributes = (mode: number): number =>
+  ((UNIX_REGULAR_FILE | mode) << 16) >>> 0;
+
 export function createZip(entries: readonly ZipEntry[]): Buffer {
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
@@ -58,9 +63,7 @@ export function createZip(entries: readonly ZipEntry[]): Buffer {
     central.writeUInt16LE(0, 32);
     central.writeUInt16LE(0, 34);
     central.writeUInt16LE(0, 36);
-    // WHY: o runtime provided.al2023 só executa o bootstrap se o bit de
-    // execução vier nos atributos Unix da entrada.
-    central.writeUInt32LE(((UNIX_REGULAR_FILE | entry.mode) << 16) >>> 0, 38);
+    central.writeUInt32LE(unixExternalAttributes(entry.mode), 38);
     central.writeUInt32LE(offset, 42);
 
     localParts.push(local, name, compressed);

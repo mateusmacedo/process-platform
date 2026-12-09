@@ -43,6 +43,10 @@ function workspaceWith(files: Record<string, string>): string {
   return root;
 }
 
+// NOTE: um diretório no lugar do serverless.yml passa no existsSync e falha no
+// readFileSync (EISDIR).
+const MANIFEST_AS_DIRECTORY = { 'serverless.yml/leia-me.txt': 'x' };
+
 // NOTE: `null` representa o contexto sem nome de projeto; `undefined` usaria o
 // padrão do parâmetro.
 const contextFor = (
@@ -202,9 +206,7 @@ package:
   });
 
   it('devolve uma rejeição, e não lança, quando a leitura do manifesto falha', async () => {
-    // NOTE: um diretório no lugar do serverless.yml passa no existsSync e
-    // falha no readFileSync (EISDIR).
-    const root = workspaceWith({ 'serverless.yml/leia-me.txt': 'x' });
+    const root = workspaceWith(MANIFEST_AS_DIRECTORY);
 
     const result = validateExecutor(
       { stack: 'go', stage: 'local' },

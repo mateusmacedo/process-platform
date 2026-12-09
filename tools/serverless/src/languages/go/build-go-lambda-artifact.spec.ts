@@ -34,6 +34,12 @@ done
 exit "\${FAKE_GO_BUILD_EXIT:-0}"
 `;
 
+// NOTE: o go falso responde ao `version` e se mata com SIGTERM no build.
+const FAKE_GO_KILLED_BY_SIGTERM = `#!/bin/sh
+if [ "$1" = "version" ]; then exit 0; fi
+kill -TERM $$
+`;
+
 const BUILD_OPTIONS = {
   architecture: 'arm64',
   trimpath: true,
@@ -53,6 +59,12 @@ function pathWithFakeGo(script: string = FAKE_GO): string {
   writeFileSync(goPath, script);
   chmodSync(goPath, 0o755);
   return binDir;
+}
+
+// WHY: um diretório no lugar do `.tmp` faz o writeFileSync falhar (EISDIR), sem
+// depender de disco cheio nem de permissão.
+function blockTempFileWithDirectory(path: string): void {
+  mkdirSync(`${path}.tmp`);
 }
 
 describe('goBuildArgs', () => {
@@ -207,9 +219,7 @@ describe('writeFileAtomic', () => {
   it('mantém o artefato anterior quando a escrita falha', () => {
     const path = join(tempDir(), 'bootstrap.zip');
     writeFileSync(path, 'antigo');
-    // WHY: um diretório no lugar do `.tmp` faz o writeFileSync falhar (EISDIR),
-    // sem depender de disco cheio nem de permissão.
-    mkdirSync(`${path}.tmp`);
+    blockTempFileWithDirectory(path);
 
     expect(() => writeFileAtomic(path, Buffer.from('novo'))).toThrow();
 
@@ -316,14 +326,7 @@ describe('buildGoLambdaArtifact quando o go build é interrompido', () => {
   });
 
   it('informa o sinal que encerrou o processo', () => {
-    // NOTE: o go falso responde ao `version` e se mata com SIGTERM no build.
-    vi.stubEnv(
-      'PATH',
-      pathWithFakeGo(`#!/bin/sh
-if [ "$1" = "version" ]; then exit 0; fi
-kill -TERM $$
-`),
-    );
+    vi.stubEnv('PATH', pathWithFakeGo(FAKE_GO_KILLED_BY_SIGTERM));
     const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
 
     const result = buildGoLambdaArtifact({
