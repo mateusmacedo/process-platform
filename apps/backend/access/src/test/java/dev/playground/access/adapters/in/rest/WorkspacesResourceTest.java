@@ -85,12 +85,19 @@ class WorkspacesResourceTest {
         .post("/workspaces").then().statusCode(415);
   }
 
+  /**
+   * WHY: no servidor de eventos simulado da Lambda, que só existe no teste, a
+   * resposta grande sai sem {@code Content-Length} e o cliente espera o fim da
+   * conexão; com os workspaces da suíte inteira e as 17 permissões de cada um,
+   * a lista passa desse tamanho. O {@code Connection: close} encerra a resposta.
+   */
   @Test
   void listsEveryWorkspaceForThePlatformAdmin() {
     String name = AccessSeeds.uniqueName("Lista");
     seeds.workspace(name);
 
-    given().when().get("/workspaces").then().statusCode(200)
+    given().header("Connection", "close").when().get("/workspaces").then()
+        .statusCode(200)
         .body("items.name", hasItem(name)).body("nextCursor", nullValue());
   }
 
