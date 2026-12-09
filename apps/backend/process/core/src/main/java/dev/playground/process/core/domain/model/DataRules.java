@@ -1,0 +1,260 @@
+package dev.playground.process.core.domain.model;
+
+import dev.playground.process.core.domain.port.out.ExpressionEngine;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Os dados que passam de um nó a outro: chaves que não servem ou se repetem e
+ * expressões com erro de escrita ou que leem um dado que não existe
+ * ({@code validation-data.ts}).
+ */
+final class DataRules {
+
+  private static final String KEY_FORMAT_TEXT = "use letras minúsculas, "
+      + "números e \"_\", começando por letra";
+
+  private final ExpressionEngine expressions;
+
+  DataRules(ExpressionEngine expressions) {
+    this.expressions = Objects.requireNonNull(expressions, "expressions");
+  }
+
+  /** {@code owner} é o subprocesso dono do canvas, ou {@code null}. */
+  List<ValidationIssue> of(Graph graph, Node owner) {
+    List<OfferedStep> steps = OfferedStep.of(graph);
+    Set<String> inputs = owner == null ? null : declaredInputs(owner);
+    Set<String> repeated = repeatedKeys(graph);
+    List<ValidationIssue> issues = new ArrayList<>();
+    for (Node node : graph.nodes()) {
+      issues.addAll(blockKeyIssues(node, repeated));
+      if (!node.type().hasDataKey()) {
+        continue;
+      }
+      Set<String> upstream = GraphPaths.upstream(graph, node.id());
+      DataContext context = new DataContext(steps, inputs, upstream);
+      issues.addAll(fieldKeyIssues(node));
+      issues.addAll(initialIssues(node, context));
+      issues.addAll(ruleIssues(node, context));
+      issues.addAll(subprocessIssues(node, context));
+    }
+    return issues;
+  }
+
+  /** Entradas que o subprocesso declara com chave válida. */
+  static Set<String> declaredInputs(Node node) {
+    Set<String> keys = new LinkedHashSet<>();
+    for (DataMapping mapping : node.data().dataInputs()) {
+      String key = Names.trim(mapping.key());
+      if (DataKeys.isDataKey(key)) {
+        keys.add(key);
+      }
+    }
+    return keys;
+  }
+
+  private static Set<String> repeatedKeys(Graph graph) {
+    Set<String> seen = new HashSet<>();
+    Set<String> repeated = new HashSet<>();
+    for (Node node : graph.nodes()) {
+      String key = writtenKey(node);
+      if (!node.type().hasDataKey() || !DataKeys.isDataKey(key)) {
+        continue;
+      }
+      if (!seen.add(key)) {
+        repeated.add(key);
+      }
+    }
+    return repeated;
+  }
+
+  private static List<ValidationIssue> blockKeyIssues(Node node,
+      Set<String> repeated) {
+    String key = writtenKey(node);
+    if (!node.type().hasDataKey() || key == null || key.isEmpty()) {
+      return List.of();
+    }
+    if (!DataKeys.isDataKey(key)) {
+      return List.of(nodeIssue("data-key-format", node,
+          "a chave \"" + key + "\" não serve; " + KEY_FORMAT_TEXT));
+    }
+    if (repeated.contains(key)) {
+      return List.of(nodeIssue("data-key-repeated", node,
+          "a chave \"" + key + "\" é usada por mais de um bloco"));
+    }
+    return List.of();
+  }
+
+  private static List<ValidationIssue> fieldKeyIssues(Node node) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    Set<String> seen = new HashSet<>();
+    int position = 0;
+    for (StepField field : node.data().fields()) {
+      position++;
+      String key = field.key() == null ? "" : Names.trim(field.key());
+      if (key.isEmpty()) {
+        continue;
+      }
+      String name = field.nameAt(position);
+      if (!DataKeys.isDataKey(key)) {
+        issues.add(fieldIssue("field-key-format", node, field, "a chave \""
+            + key + "\" do campo " + name + " não serve; " + KEY_FORMAT_TEXT));
+      } else if (DataKeys.STEP_DATA.contains(key)) {
+        issues.add(fieldIssue("field-key-reserved", node, field,
+            "a chave \"" + key + "\" do campo " + name + " é reservada"));
+      } else if (seen.contains(key)) {
+        issues.add(fieldIssue("field-key-repeated", node, field,
+            "a chave \"" + key + "\" é usada por mais de um campo"));
+      }
+      seen.add(key);
+    }
+    return issues;
+  }
+
+  private List<ValidationIssue> initialIssues(Node node,
+      DataContext context) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    int position = 0;
+    for (StepField field : node.data().fields()) {
+      position++;
+      String expression = field.initial() == null
+          ? ""
+          : Names.trim(field.initial());
+      if (expression.isEmpty()) {
+        continue;
+      }
+      String where = "o valor inicial do campo " + field.nameAt(position);
+      checked(node, "field-initial", field.id(), where, expression, context)
+          .map(issue -> issue.about(NodeField.FIELDS)).ifPresent(issues::add);
+    }
+    return issues;
+  }
+
+  private List<ValidationIssue> ruleIssues(Node node, DataContext context) {
+    if (!Boolean.TRUE.equals(node.data().flag(NodeField.AUTOMATIC))) {
+      return List.of();
+    }
+    List<ValidationIssue> issues = new ArrayList<>();
+    String defaultBranch = node.data().text(NodeField.DEFAULT_BRANCH_ID);
+    boolean hasDefault = false;
+    for (Branch branch : node.data().branches()) {
+      if (branch.id().equals(defaultBranch)) {
+        hasDefault = true;
+        continue;
+      }
+      issues.addAll(conditionIssues(node, branch, context));
+    }
+    if (!hasDefault) {
+      issues.add(nodeIssue("rule-no-default", node,
+          "sem caminho padrão, uma pessoa escolhe quando nenhuma condição for "
+              + "atendida")
+          .warning().about(NodeField.DEFAULT_BRANCH_ID));
+    }
+    return issues;
+  }
+
+  private List<ValidationIssue> conditionIssues(Node node, Branch branch,
+      DataContext context) {
+    String trimmedLabel = Names.trim(branch.label());
+    String name = trimmedLabel.isEmpty() ? "sem nome" : trimmedLabel;
+    String expression = branch.condition() == null
+        ? ""
+        : Names.trim(branch.condition());
+    if (expression.isEmpty()) {
+      return List.of(itemIssue("rule-missing", node, branch.id(), "o ramo "
+          + name + " precisa de uma condição para a decisão seguir sozinha")
+          .about(NodeField.BRANCHES));
+    }
+    String where = "a condição do ramo " + name;
+    return checked(node, "rule-condition", branch.id(), where, expression,
+        context).map(issue -> List.of(issue.about(NodeField.BRANCHES)))
+        .orElse(List.of());
+  }
+
+  private List<ValidationIssue> subprocessIssues(Node node,
+      DataContext context) {
+    if (node.kind() != NodeKind.SUBPROCESS) {
+      return List.of();
+    }
+    List<ValidationIssue> issues = new ArrayList<>(mappingIssues(node,
+        context, node.data().dataInputs(), "entrada", "data-input",
+        NodeField.DATA_INPUTS));
+    Graph inner = node.data().process();
+    List<OfferedStep> innerSteps = inner == null
+        ? List.of()
+        : OfferedStep.of(inner);
+    DataContext innerContext = new DataContext(innerSteps,
+        declaredInputs(node), null);
+    issues.addAll(mappingIssues(node, innerContext, node.data().dataOutputs(),
+        "saída", "data-output", NodeField.DATA_OUTPUTS));
+    return issues;
+  }
+
+  private List<ValidationIssue> mappingIssues(Node node, DataContext context,
+      List<DataMapping> mappings, String noun, String code, NodeField field) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    Set<String> seen = new HashSet<>();
+    int position = 0;
+    for (DataMapping mapping : mappings) {
+      position++;
+      String key = Names.trim(mapping.key());
+      String name = key.isEmpty()
+          ? noun + " " + position
+          : noun + " \"" + key + "\"";
+      if (!DataKeys.isDataKey(key)) {
+        issues.add(itemIssue(code + "-key", node, mapping.id(),
+            "a " + name + " precisa de uma chave; " + KEY_FORMAT_TEXT)
+            .about(field));
+      } else if (seen.contains(key)) {
+        issues.add(itemIssue(code + "-repeated", node, mapping.id(),
+            "a chave \"" + key + "\" é usada por mais de uma " + noun)
+            .about(field));
+      }
+      seen.add(key);
+      String expression = Names.trim(mapping.expression());
+      if (expression.isEmpty()) {
+        issues.add(itemIssue(code + "-blank", node, mapping.id(),
+            "a " + name + " precisa de uma expressão").about(field));
+        continue;
+      }
+      checked(node, code + "-expression", mapping.id(), "a " + name,
+          expression, context).map(issue -> issue.about(field))
+          .ifPresent(issues::add);
+    }
+    return issues;
+  }
+
+  private Optional<ValidationIssue> checked(Node node, String code,
+      String itemId, String where, String expression, DataContext context) {
+    return ExpressionFinding.of(expressions, expression, context)
+        .map(finding -> itemIssue(code, node, itemId,
+            where + ": " + finding.text()).withSeverity(finding.severity()));
+  }
+
+  private static String writtenKey(Node node) {
+    String key = node.data().text(NodeField.KEY);
+    return key == null ? null : Names.trim(key);
+  }
+
+  private static ValidationIssue nodeIssue(String code, Node node,
+      String text) {
+    return ValidationIssue.ofNode(code, node.id(), node.name() + ": " + text
+        + ".").about(NodeField.KEY);
+  }
+
+  private static ValidationIssue fieldIssue(String code, Node node,
+      StepField field, String text) {
+    return itemIssue(code, node, field.id(), text).about(NodeField.FIELDS);
+  }
+
+  private static ValidationIssue itemIssue(String code, Node node,
+      String itemId, String text) {
+    return ValidationIssue.ofNodeItem(code, node.id(), itemId,
+        node.name() + ": " + text + ".");
+  }
+}

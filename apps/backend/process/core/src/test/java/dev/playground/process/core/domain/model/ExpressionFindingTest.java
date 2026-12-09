@@ -1,0 +1,48 @@
+package dev.playground.process.core.domain.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import dev.playground.process.core.domain.port.out.ExpressionEngine;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class ExpressionFindingTest {
+
+  private static final DataContext EMPTY = new DataContext(List.of(), null,
+      null);
+
+  @Test
+  void keepsTheWritingErrorOfTheLanguageWithoutTheFinalPeriod() {
+    Optional<ExpressionFinding> withPeriod = ExpressionFinding
+        .of(broken("Mal escrita."), "x", EMPTY);
+    Optional<ExpressionFinding> withoutPeriod = ExpressionFinding
+        .of(broken("Mal escrita"), "x", EMPTY);
+
+    assertEquals(new ExpressionFinding(Severity.ERROR, "Mal escrita"),
+        withPeriod.get());
+    assertEquals(new ExpressionFinding(Severity.ERROR, "Mal escrita"),
+        withoutPeriod.get());
+  }
+
+  @Test
+  void findsNothingInAnExpressionThatReadsNoData() {
+    assertEquals(Optional.empty(),
+        ExpressionFinding.of(new FakeExpressions(), "1.0 + 2.0", EMPTY));
+  }
+
+  private static ExpressionEngine broken(String message) {
+    return new ExpressionEngine() {
+
+      @Override
+      public Evaluation evaluate(String expression, Scope scope) {
+        return new NotEvaluated(message);
+      }
+
+      @Override
+      public Check check(String expression) {
+        return new Broken(message, 0);
+      }
+    };
+  }
+}

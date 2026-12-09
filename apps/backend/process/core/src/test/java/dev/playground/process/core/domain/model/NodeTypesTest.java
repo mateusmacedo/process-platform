@@ -1,0 +1,164 @@
+package dev.playground.process.core.domain.model;
+
+import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class NodeTypesTest {
+
+  @Test
+  void listsTheEighteenKindsInTheOrderOfTheEditorLibrary() {
+    List<String> order = new ArrayList<>();
+    for (NodeType type : NodeTypes.all()) {
+      order.add(type.kind().value());
+    }
+
+    assertEquals(List.of("start", "wait-event", "timer", "exception", "end",
+        "task", "human-task", "approval", "automated-task", "send-message",
+        "subprocess", "decision", "merge", "inclusive-split",
+        "inclusive-join", "parallel-split", "parallel-join", "annotation"),
+        order);
+  }
+
+  @Test
+  void describesInputLimitAndOutputModeAsTheEditor() {
+    assertType(NodeKind.START, InputLimit.NONE, OutputMode.SINGLE);
+    assertType(NodeKind.APPROVAL, InputLimit.ONE, OutputMode.VERDICTS);
+    assertType(NodeKind.WAIT_EVENT, InputLimit.ONE, OutputMode.EVENTS);
+    assertType(NodeKind.DECISION, InputLimit.ONE, OutputMode.BRANCHES);
+    assertType(NodeKind.MERGE, InputLimit.MANY, OutputMode.SINGLE);
+    assertType(NodeKind.EXCEPTION, InputLimit.NONE, OutputMode.SINGLE);
+    assertType(NodeKind.END, InputLimit.MANY, OutputMode.NONE);
+    assertType(NodeKind.ANNOTATION, InputLimit.NONE, OutputMode.NONE);
+  }
+
+  @Test
+  void listsTheConfigurationFieldsOfEachKindInThePanelOrder() {
+    NodeType approval = NodeTypes.of(NodeKind.APPROVAL);
+
+    assertEquals(List.of(NodeField.DESCRIPTION, NodeField.KEY,
+        NodeField.ROLE, NodeField.INSTRUCTIONS, NodeField.DUE_IN,
+        NodeField.MILESTONE, NodeField.FIELDS), fieldsOf(approval));
+    assertEquals(Requirement.EXPECTED, approval.fields().get(2)
+        .requirement());
+    assertEquals(List.of(), fieldsOf(NodeTypes.of(NodeKind.ANNOTATION)));
+  }
+
+  @Test
+  void marksRequiredAndConditionalFields() {
+    assertEquals(Requirement.REQUIRED, requirementOf(NodeKind.DECISION,
+        NodeField.BRANCHES));
+    assertEquals(Requirement.REQUIRED, requirementOf(NodeKind.PARALLEL_JOIN,
+        NodeField.PAIR_ID));
+    assertEquals(Requirement.CONDITIONAL, requirementOf(NodeKind.TIMER,
+        NodeField.UNTIL));
+    assertEquals(Requirement.CONDITIONAL, requirementOf(NodeKind.END,
+        NodeField.OUTCOME_LABEL));
+    assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.SUBPROCESS,
+        NodeField.CALLED));
+  }
+
+  @Test
+  void tellsWhichKindsHaveKeysStepFieldsBranchesAndExceptions() {
+    assertTrue(NodeTypes.of(NodeKind.WAIT_EVENT).hasDataKey());
+    assertFalse(NodeTypes.of(NodeKind.TIMER).hasDataKey());
+    assertTrue(NodeTypes.of(NodeKind.SEND_MESSAGE).hasStepFields());
+    assertFalse(NodeTypes.of(NodeKind.SUBPROCESS).hasStepFields());
+    assertTrue(NodeTypes.of(NodeKind.INCLUSIVE_SPLIT).hasBranches());
+    assertTrue(NodeTypes.of(NodeKind.SUBPROCESS).acceptsExceptions());
+    assertFalse(NodeTypes.of(NodeKind.TASK).acceptsExceptions());
+    assertTrue(NodeTypes.of(NodeKind.INCLUSIVE_JOIN).gathers());
+    assertFalse(NodeTypes.of(NodeKind.END).gathers());
+  }
+
+  @Test
+  void pairsEachJoinWithItsSplit() {
+    assertEquals(Optional.of(NodeKind.PARALLEL_SPLIT),
+        NodeTypes.of(NodeKind.PARALLEL_JOIN).pairedSplit());
+    assertEquals(Optional.of(NodeKind.INCLUSIVE_SPLIT),
+        NodeTypes.of(NodeKind.INCLUSIVE_JOIN).pairedSplit());
+    assertEquals(Optional.empty(), NodeTypes.of(NodeKind.MERGE)
+        .pairedSplit());
+  }
+
+  @Test
+  void catalogsTheFixedOutputPorts() {
+    NodeType wait = NodeTypes.of(NodeKind.WAIT_EVENT);
+
+    assertEquals(List.of(Ports.RECEIVED, Ports.EXPIRED),
+        wait.outputPorts().stream().map(PortSpec::id).toList());
+    assertEquals(NodeField.DEADLINE, wait.outputPorts().get(1).presentWith());
+    assertNull(wait.outputPorts().get(0).presentWith());
+    assertEquals(List.of(), NodeTypes.of(NodeKind.DECISION).outputPorts());
+    assertEquals(PortMeaning.EXCEPTION, NodeTypes.of(NodeKind.EXCEPTION)
+        .outputPorts().get(0).meaning());
+    assertEquals(2, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
+    assertEquals(1, NodeTypes.VERSION);
+  }
+
+  @Test
+  void givesTheRealOutputsOfEachNodeInTheScreenOrder() {
+    Node decision = node("d", NodeKind.DECISION).with(NodeField.BRANCHES,
+        TestGraphs.branches("a", "b"));
+    Node parallel = node("p", NodeKind.PARALLEL_SPLIT)
+        .with(NodeField.BRANCHES, TestGraphs.branches("x"));
+
+    assertEquals(List.of(new OutputPort("a", PortMeaning.CONDITION, "Ramo a"),
+        new OutputPort("b", PortMeaning.CONDITION, "Ramo b")),
+        Ports.outputsOf(decision));
+    assertEquals(PortMeaning.PARALLEL, Ports.outputsOf(parallel).get(0)
+        .meaning());
+    assertEquals(List.of(Ports.APPROVED, Ports.REJECTED),
+        Ports.outputIdsOf(node("ap", NodeKind.APPROVAL)));
+    assertEquals(List.of(), Ports.outputsOf(node("e", NodeKind.END)));
+    assertEquals(List.of(new OutputPort("out", PortMeaning.NEXT, null)),
+        Ports.outputsOf(node("t", NodeKind.TASK)));
+  }
+
+  @Test
+  void waitOffersTheExpiredOutputOnlyWithADeadline() {
+    Node wait = node("w", NodeKind.WAIT_EVENT);
+
+    assertEquals(List.of(Ports.RECEIVED), Ports.outputIdsOf(wait));
+    assertEquals(List.of(Ports.RECEIVED, Ports.EXPIRED), Ports.outputIdsOf(
+        wait.with(NodeField.DEADLINE, new Duration(1, "hours"))));
+  }
+
+  @Test
+  void namesTheExceptionOutputByItsTrigger() {
+    Node exception = node("x", NodeKind.EXCEPTION);
+
+    assertEquals("Erro técnico", Ports.outputsOf(exception).get(0).label());
+    assertEquals("Tempo esgotado", Ports.outputsOf(exception
+        .with(NodeField.EXCEPTION_TRIGGER, "timeout")).get(0).label());
+    assertNull(Ports.outputsOf(exception
+        .with(NodeField.EXCEPTION_TRIGGER, "other")).get(0).label());
+  }
+
+  private static void assertType(NodeKind kind, InputLimit input,
+      OutputMode output) {
+    NodeType type = NodeTypes.of(kind);
+    assertEquals(input, type.input(), kind.value());
+    assertEquals(output, type.output(), kind.value());
+  }
+
+  private static List<NodeField> fieldsOf(NodeType type) {
+    return type.fields().stream().map(FieldSpec::field).toList();
+  }
+
+  private static Requirement requirementOf(NodeKind kind, NodeField field) {
+    for (FieldSpec spec : NodeTypes.of(kind).fields()) {
+      if (spec.field() == field) {
+        return spec.requirement();
+      }
+    }
+    return null;
+  }
+}

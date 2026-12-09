@@ -1,0 +1,47 @@
+package dev.playground.process.core.domain.model;
+
+import dev.playground.process.core.domain.port.out.ExpressionEngine;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Falso da linguagem de expressão: a expressão que termina num operador está
+ * mal escrita; as demais leem os caminhos {@code a.b.c} que aparecem fora de
+ * texto entre aspas, sem repetição e na ordem.
+ */
+final class FakeExpressions implements ExpressionEngine {
+
+  private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"");
+  private static final Pattern PATH = Pattern
+      .compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*");
+  private static final Set<String> LITERALS = Set.of("true", "false", "null");
+
+  @Override
+  public Evaluation evaluate(String expression, Scope scope) {
+    return new NotEvaluated("O falso não calcula.");
+  }
+
+  @Override
+  public Check check(String expression) {
+    String trimmed = expression.strip();
+    if (trimmed.endsWith(">") || trimmed.endsWith("+")) {
+      return new Broken(
+          "A expressão tem um erro de escrita perto da posição "
+              + trimmed.length() + ".",
+          trimmed.length());
+    }
+    Matcher paths = PATH.matcher(QUOTED.matcher(trimmed).replaceAll(""));
+    Set<List<String>> references = new LinkedHashSet<>();
+    while (paths.find()) {
+      if (!LITERALS.contains(paths.group())) {
+        references.add(Arrays.asList(paths.group().split("\\.")));
+      }
+    }
+    return new Checked(new ArrayList<>(references));
+  }
+}

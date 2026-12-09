@@ -1,0 +1,139 @@
+package dev.playground.process.core.domain.model;
+
+import static dev.playground.process.core.domain.model.TestGraphs.around;
+import static dev.playground.process.core.domain.model.TestGraphs.graph;
+import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class GraphHashTest {
+
+  @Test
+  void writesTheCanonicalFormWithSortedMembersAndEffectivePorts() {
+    Graph graph = graph(List.of(Node.of("s", NodeKind.START, "Início")
+        .inLane("l1")), List.of(new Edge("e1", "s", null, "t", null, null)))
+        .withLanes(List.of(new Lane("l1", "Compras")));
+
+    String text = CanonicalGraph.text(graph);
+
+    assertEquals("{\"edges\":[{\"id\":\"e1\",\"source\":\"s\","
+        + "\"sourcePort\":\"out\",\"target\":\"t\",\"targetPort\":\"in\"}],"
+        + "\"format\":1,\"lanes\":[{\"id\":\"l1\",\"name\":\"Compras\"}],"
+        + "\"nodes\":[{\"data\":{},\"id\":\"s\",\"kind\":\"start\","
+        + "\"label\":\"Início\",\"laneId\":\"l1\"}]}", text);
+  }
+
+  @Test
+  void writesEveryKindOfFieldValue() {
+    Graph inner = graph(List.of(node("i", NodeKind.TASK)), List.of());
+    Node node = node("n", NodeKind.SUBPROCESS).attachedTo("p")
+        .with(NodeField.DUE_IN, new Duration(1.5, "hours"))
+        .with(NodeField.TIMEOUT, new Duration(2, "days"))
+        .with(NodeField.SCHEDULE,
+            new Schedule("monthly", "09:00", "2026-12-08", 1.0, null, true))
+        .with(NodeField.DEADLINE, new Duration(3, "weeks"))
+        .with(NodeField.CALLED, new CalledProcess("p2", "Pagar", 4))
+        .with(NodeField.PROCESS, inner)
+        .with(NodeField.AUTOMATIC, false)
+        .with(NodeField.BRANCHES, List.of(new Branch("b", "Sim", "x", "d")))
+        .with(NodeField.FIELDS, List.of(new StepField("f", "F", "choice",
+            true, List.of("a"), "k", "1.0")))
+        .with(NodeField.DATA_INPUTS, List.of(new DataMapping("m", "k", "e")));
+
+    String text = CanonicalGraph.text(graph(List.of(node), List.of()));
+
+    assertContains(text, "\"dueIn\":{\"amount\":1.5,\"unit\":\"hours\"}");
+    assertContains(text, "\"timeout\":{\"amount\":2,\"unit\":\"days\"}");
+    assertContains(text, "\"schedule\":{\"date\":\"2026-12-08\","
+        + "\"monthDay\":\"last\",\"recurrence\":\"monthly\","
+        + "\"time\":\"09:00\",\"weekday\":1}");
+    assertContains(text, "\"called\":{\"definitionId\":\"p2\","
+        + "\"name\":\"Pagar\",\"version\":4}");
+    assertContains(text, "\"process\":{\"edges\":[],\"nodes\":[");
+    assertContains(text, "\"automatic\":false");
+    assertContains(text, "\"branches\":[{\"condition\":\"x\","
+        + "\"description\":\"d\",\"id\":\"b\",\"label\":\"Sim\"}]");
+    assertContains(text, "\"fields\":[{\"id\":\"f\",\"initial\":\"1.0\","
+        + "\"key\":\"k\",\"label\":\"F\",\"options\":[\"a\"],"
+        + "\"required\":true,\"type\":\"choice\"}]");
+    assertContains(text, "\"dataInputs\":[{\"expression\":\"e\","
+        + "\"id\":\"m\",\"key\":\"k\"}]");
+    assertContains(text, "\"parentId\":\"p\"");
+  }
+
+  @Test
+  void writesAMonthDayAsANumberAndOmitsAbsentOptions() {
+    Node node = node("n", NodeKind.START).with(NodeField.SCHEDULE,
+        new Schedule("monthly", "09:00", null, null, 5.0, false))
+        .with(NodeField.FIELDS, List.of(StepField.of("f", "F", "text")));
+
+    String text = CanonicalGraph.text(graph(List.of(node), List.of()));
+
+    assertContains(text, "\"monthDay\":5,");
+    assertContains(text, "{\"id\":\"f\",\"label\":\"F\",\"required\":false");
+  }
+
+  @Test
+  void escapesQuotesBackslashesAndControlCharacters() {
+    Node node = Node.of("n", NodeKind.TASK,
+        "a\"b\\c\nd\re\tf\bg\fh\u0001ç");
+
+    String text = CanonicalGraph.text(graph(List.of(node), List.of()));
+
+    assertContains(text,
+        "\"label\":\"a\\\"b\\\\c\\nd\\re\\tf\\bg\\fh\\u0001ç\"");
+  }
+
+  @Test
+  void writesHugeOrFractionalNumbersAsJava() {
+    Node node = node("n", NodeKind.TASK).with(NodeField.DUE_IN,
+        new Duration(1e20, "hours"));
+
+    assertContains(CanonicalGraph.text(graph(List.of(node), List.of())),
+        "\"amount\":1.0E20");
+  }
+
+  @Test
+  void hashesTheSameProcessToTheSameValue() {
+    Graph first = around(node("t", NodeKind.TASK));
+    Graph second = around(node("t", NodeKind.TASK));
+
+    GraphHash hash = GraphHash.of(first);
+
+    assertEquals(hash, GraphHash.of(second));
+    assertEquals(64, hash.value().length());
+  }
+
+  @Test
+  void hashesADifferentProcessToAnotherValue() {
+    Graph first = around(node("t", NodeKind.TASK));
+    Graph second = around(Node.of("t", NodeKind.TASK, "Outro título"));
+
+    assertNotEquals(GraphHash.of(first), GraphHash.of(second));
+  }
+
+  @Test
+  void hashesTheCanonicalTextWithSha256() {
+    assertEquals("{\"edges\":[],\"format\":1,\"lanes\":[],\"nodes\":[]}",
+        CanonicalGraph.text(Graph.empty()));
+    assertEquals(
+        "c174f6b6fd83a5589088b20569249573a38b4ce813acaecbb7900d8308a89a5c",
+        GraphHash.of(Graph.empty()).value());
+  }
+
+  @Test
+  void refusesAHashOutOfTheFormat() {
+    assertThrows(IllegalArgumentException.class,
+        () -> new GraphHash("ABC"));
+  }
+
+  private static void assertContains(String text, String part) {
+    if (!text.contains(part)) {
+      throw new AssertionError("sem [" + part + "] em " + text);
+    }
+  }
+}
