@@ -36,10 +36,6 @@
   - changed-files:
       - any-glob-to-any-file: 'apps/frontend/backoffice-e2e/**'
 
-'area:mock':
-  - changed-files:
-      - any-glob-to-any-file: 'apps/frontend/backoffice-mock/**'
-
 'area:shared':
   - changed-files:
       - all-globs-to-any-file:
