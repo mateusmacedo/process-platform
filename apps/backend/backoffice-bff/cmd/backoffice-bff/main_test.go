@@ -30,46 +30,39 @@ func TestBuildRouterMontaOServicoComAConfiguracaoEOSegredo(t *testing.T) {
 	}
 }
 
-func TestBuildRouterSoRegistraAAPIDoPainelComOEndereco(t *testing.T) {
-	cases := map[string]struct {
-		panelAPI string
-		want     int
-	}{
-		"sem PANEL_API_BASE_URL": {"", http.StatusNotFound},
-		"com PANEL_API_BASE_URL": {"http://127.0.0.1:4010", http.StatusUnauthorized},
+func TestBuildRouterRegistraAsRotasDeCadaServicoDoPainel(t *testing.T) {
+	cases := map[string]string{
+		"board":   "/panel-api/v1/workspaces/ws-1/boards",
+		"process": "/panel-api/v1/workspaces/ws-1/processes",
 	}
-	for label, test := range cases {
+	for label, path := range cases {
 		t.Run(label, func(t *testing.T) {
-			values := localEnvironment()
-			values[envPanelAPI] = test.panelAPI
-			router, err := buildRouter(context.Background(), environment(values), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
+			router, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
 			if err != nil {
 				t.Fatalf("erro inesperado: %v", err)
 			}
 			recorder := httptest.NewRecorder()
 
-			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/panel-api/process-definitions", nil))
+			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 
-			if recorder.Code != test.want {
-				t.Fatalf("status esperado %d, recebido %d", test.want, recorder.Code)
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("sem sessão, status esperado 401, recebido %d", recorder.Code)
 			}
 		})
 	}
 }
 
-func TestBuildRouterSempreRegistraAsRotasDoBoard(t *testing.T) {
-	values := localEnvironment()
-	values[envPanelAPI] = ""
-	router, err := buildRouter(context.Background(), environment(values), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
+func TestBuildRouterNaoRegistraMaisAsRotasAntigasDasDefinicoes(t *testing.T) {
+	router, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
 	if err != nil {
 		t.Fatalf("erro inesperado: %v", err)
 	}
 	recorder := httptest.NewRecorder()
 
-	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/panel-api/v1/workspaces/ws-1/boards", nil))
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/panel-api/process-definitions", nil))
 
-	if recorder.Code != http.StatusUnauthorized {
-		t.Fatalf("sem sessão, status esperado 401, recebido %d", recorder.Code)
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("a rota antiga deveria responder 404, recebido %d", recorder.Code)
 	}
 }
 

@@ -16,6 +16,11 @@ type relayer interface {
 	Relay(ctx context.Context, accessToken string, call relay.Call) (relay.Reply, error)
 }
 
+// NOTE: o prefixo por onde o painel chega aos serviços de domínio de um
+// workspace (board e process); cada serviço é dono dos seus recursos, e a lista
+// de rotas de cada um decide o que passa.
+const panelAPIPrefix = "/panel-api"
+
 // unavailableReply é o que o painel recebe, e o evento que vai para o log,
 // quando o serviço não responde.
 type unavailableReply struct {

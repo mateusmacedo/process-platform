@@ -14,15 +14,14 @@ import (
 // NOTE: publicBaseURL é a origem do painel, por onde o navegador alcança o
 // BFF; secureCookies só fica desligado com o painel em http://localhost;
 // accessBaseURL é o endereço da API de autorização; boardBaseURL, o do serviço
-// de quadros; panelAPIBaseURL, o da API do painel, que é opcional: sem ele, as
-// rotas das definições de processo não existem.
+// de quadros; processBaseURL, o do serviço de processos.
 type config struct {
 	publicBaseURL   string
 	secureCookies   bool
 	clientSecretARN string
 	accessBaseURL   string
 	boardBaseURL    string
-	panelAPIBaseURL string
+	processBaseURL  string
 	oidc            oidc.Config
 }
 
@@ -41,7 +40,7 @@ const (
 	envBackchannel = "OIDC_BACKCHANNEL_BASE_URL"
 	envAccessBase  = "ACCESS_BASE_URL"
 	envBoardBase   = "BOARD_BASE_URL"
-	envPanelAPI    = "PANEL_API_BASE_URL"
+	envProcessBase = "PROCESS_BASE_URL"
 )
 
 // WHY: todos os problemas voltam de uma vez, para a partida falhar com a
@@ -55,6 +54,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 	secretARN := environment.required(envSecretARN)
 	accessBase := environment.requiredURL(envAccessBase)
 	boardBase := environment.requiredURL(envBoardBase)
+	processBase := environment.requiredURL(envProcessBase)
 	secureCookies := environment.checkOrigin(envPublicBase, publicBase)
 	environment.checkOrigin(envIssuer, issuer)
 
@@ -64,7 +64,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		clientSecretARN: secretARN,
 		accessBaseURL:   accessBase,
 		boardBaseURL:    boardBase,
-		panelAPIBaseURL: environment.optionalURL(envPanelAPI),
+		processBaseURL:  processBase,
 		oidc: oidc.Config{
 			Issuer:             issuer,
 			ClientID:           clientID,
