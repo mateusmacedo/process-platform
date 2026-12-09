@@ -21,8 +21,10 @@ public enum Permission {
   PROCESSES_READ("processes:read"),
   PROCESSES_CREATE("processes:create"),
   PROCESSES_UPDATE("processes:update"),
+  PROCESSES_PUBLISH("processes:publish"),
   EXECUTIONS_READ("executions:read"),
   EXECUTIONS_START("executions:start"),
+  EXECUTIONS_MANAGE("executions:manage"),
   TASKS_READ("tasks:read"),
   TASKS_ASSIGN("tasks:assign"),
   TASKS_COMPLETE("tasks:complete");
