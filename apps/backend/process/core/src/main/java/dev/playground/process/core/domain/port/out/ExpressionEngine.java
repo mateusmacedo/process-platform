@@ -10,11 +10,12 @@ import java.util.Objects;
  * um subprocesso.
  *
  * <p>
- * NOTE: os valores que uma expressão enxerga são {@link Double} (todo número,
- * inclusive o inteiro escrito na expressão), {@link Boolean} e {@link String}
- * (texto e data no formato {@code AAAA-MM-DD}, que compara como texto). O que
- * não dá para calcular ou conferir volta como valor, nunca como exceção, com o
- * motivo seguro para exibir. Não faz I/O e não lê relógio: é determinística.
+ * NOTE: os valores que uma expressão enxerga são {@link Double} (qualquer
+ * número, inclusive o inteiro escrito na expressão), {@link Boolean} e
+ * {@link String} (texto e data no formato {@code AAAA-MM-DD}, que compara
+ * como texto). O que não dá para calcular ou conferir volta como valor, nunca
+ * como exceção, com o motivo seguro para exibir. Não faz I/O e não lê
+ * relógio: é determinística.
  */
 public interface ExpressionEngine {
 

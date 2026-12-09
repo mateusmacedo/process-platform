@@ -27,7 +27,7 @@ public final class Interpreter {
       return new InterpreterResult.Refused(RunRefusal.MISSING_START);
     }
     RunFlow flow = RunFlow.open(plan, RunState.initial(), expressions);
-    flow.record(new RunEffect.ProcessStarted());
+    flow.addEffect(new RunEffect.ProcessStarted());
     flow.arrive(start);
     return RunSettle.conclude(flow);
   }

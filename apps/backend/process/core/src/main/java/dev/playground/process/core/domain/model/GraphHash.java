@@ -31,7 +31,7 @@ public record GraphHash(String value) {
   }
 
   /**
-   * WHY: todo Java traz o SHA-256 (exigência da especificação da
+   * WHY: qualquer Java traz o SHA-256 (exigência da especificação da
    * plataforma); a falta dele é defeito do ambiente, não do grafo.
    */
   private static MessageDigest sha256() {

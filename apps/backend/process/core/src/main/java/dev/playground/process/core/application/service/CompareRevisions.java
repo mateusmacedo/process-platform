@@ -2,6 +2,7 @@ package dev.playground.process.core.application.service;
 
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.Graph;
+import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.ProcessSummary;
@@ -75,7 +76,7 @@ public final class CompareRevisions {
       return drafts
           .find(command.workspace(), command.process(),
               summary.draftRevision().id())
-          .map(document -> document.graph());
+          .map(ProcessDocument::graph);
     }
     return versions
         .find(command.workspace(), command.process(), numberOf(side))

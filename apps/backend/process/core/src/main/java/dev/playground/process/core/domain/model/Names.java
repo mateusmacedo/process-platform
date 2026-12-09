@@ -40,7 +40,7 @@ final class Names {
 
   private static boolean isSpace(char c) {
     return c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r'
-        || c == ' ' || c == '﻿' || c == ' ' || c == ' '
+        || c == '\u00A0' || c == '\uFEFF' || c == '\u2028' || c == '\u2029'
         || Character.getType(c) == Character.SPACE_SEPARATOR;
   }
 }

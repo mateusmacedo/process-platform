@@ -7,7 +7,7 @@ import java.util.Map;
 /** As portas dos nós: os ids fixos e as saídas reais de cada nó. */
 public final class Ports {
 
-  /** Id da entrada de todo nó que aceita ligação. */
+  /** Id da entrada de cada nó que aceita ligação. */
   public static final String INPUT = "in";
   /** Id da saída dos nós de saída única. */
   public static final String SINGLE_OUTPUT = "out";
@@ -16,9 +16,11 @@ public final class Ports {
   public static final String APPROVED = "approved";
   public static final String REJECTED = "rejected";
 
-  private static final Map<String, String> EXCEPTION_LABEL = Map.of("error",
-      "Erro técnico", "timeout", "Tempo esgotado");
-  private static final String DEFAULT_EXCEPTION_TRIGGER = "error";
+  private static final String ERROR_TRIGGER = "error";
+  private static final String TIMEOUT_TRIGGER = "timeout";
+  private static final String DEFAULT_EXCEPTION_TRIGGER = ERROR_TRIGGER;
+  private static final Map<String, String> EXCEPTION_LABEL = Map.of(
+      ERROR_TRIGGER, "Erro técnico", TIMEOUT_TRIGGER, "Tempo esgotado");
 
   private Ports() {
   }

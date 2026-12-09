@@ -69,7 +69,7 @@ final class RunFlow {
     return List.copyOf(effects);
   }
 
-  void record(RunEffect effect) {
+  void addEffect(RunEffect effect) {
     effects.add(effect);
   }
 
@@ -101,7 +101,7 @@ final class RunFlow {
     if (name == null) {
       return;
     }
-    record(new RunEffect.MilestoneReached(place.ref(), place.step().name(),
+    addEffect(new RunEffect.MilestoneReached(place.ref(), place.step().name(),
         name));
     int count = milestone == null ? 1 : milestone.count() + 1;
     milestone = new RunState.Milestone(name, count);
@@ -119,13 +119,13 @@ final class RunFlow {
   void open(RunPlace place) {
     RunToken token = rest(place, RunToken.State.PENDING);
     RunStep step = place.step();
-    record(new RunEffect.StepOpened(place.ref(), token.id(), step.kind(),
+    addEffect(new RunEffect.StepOpened(place.ref(), token.id(), step.kind(),
         step.name(), step.waiting()));
   }
 
   /** Encerra um caminho; na raiz, o desfecho vale para a execução. */
   void endPath(RunPlace place, RunStep.Outcome ending) {
-    record(new RunEffect.PathEnded(place.ref(), place.step().name(),
+    addEffect(new RunEffect.PathEnded(place.ref(), place.step().name(),
         ending));
     if (place.scope() == null) {
       outcome = ending;
@@ -157,7 +157,7 @@ final class RunFlow {
       return new RunState(RunState.Status.RUNNING, tokens, nextToken,
           List.copyOf(takenExits), data, null, milestone);
     }
-    record(new RunEffect.ProcessFinished(outcome));
+    addEffect(new RunEffect.ProcessFinished(outcome));
     return new RunState(RunState.Status.COMPLETED, List.of(), nextToken,
         List.copyOf(takenExits), data, outcome, milestone);
   }

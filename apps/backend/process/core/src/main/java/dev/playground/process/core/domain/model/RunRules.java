@@ -83,7 +83,7 @@ final class RunRules {
     flow.forgetWithin(place.ref());
     flow.keep(place.ref(),
         new RunStepData(Map.of(), null, null, mapped.values()));
-    flow.record(new RunEffect.SubprocessEntered(place.ref(),
+    flow.addEffect(new RunEffect.SubprocessEntered(place.ref(),
         place.step().name(), mapped.values()));
     notice(flow, place, INPUTS_NOT_EVALUATED, "Entradas não calculadas.",
         mapped.problems());
@@ -97,7 +97,7 @@ final class RunRules {
     RunStep step = place.step();
     List<RunStep.Mapping> mappings = step.dataOutputs();
     if (mappings.isEmpty()) {
-      flow.record(new RunEffect.SubprocessFinished(place.ref(), step.name(),
+      flow.addEffect(new RunEffect.SubprocessFinished(place.ref(), step.name(),
           Map.of()));
       return;
     }
@@ -108,7 +108,7 @@ final class RunRules {
     Map<String, Object> inputs = before == null ? Map.of() : before.inputs();
     flow.keep(place.ref(),
         new RunStepData(mapped.values(), null, null, inputs));
-    flow.record(new RunEffect.SubprocessFinished(place.ref(), step.name(),
+    flow.addEffect(new RunEffect.SubprocessFinished(place.ref(), step.name(),
         mapped.values()));
     notice(flow, place, OUTPUTS_NOT_EVALUATED, "Saídas não calculadas.",
         mapped.problems());
@@ -163,7 +163,7 @@ final class RunRules {
       taken.add(new RunEffect.ExitTaken(exit.id(), exit.name(), condition));
       names.add(exit.name());
     }
-    flow.record(new RunEffect.DecisionTaken(place.ref(), place.step().name(),
+    flow.addEffect(new RunEffect.DecisionTaken(place.ref(), place.step().name(),
         taken, byDefault));
     flow.keep(place.ref(),
         RunStepData.of(Map.of(), String.join(EXIT_SEPARATOR, names), null));
@@ -174,7 +174,7 @@ final class RunRules {
 
   private static void leaveToPerson(RunFlow flow, RunPlace place,
       String reason) {
-    flow.record(new RunEffect.DecisionLeftToPerson(place.ref(),
+    flow.addEffect(new RunEffect.DecisionLeftToPerson(place.ref(),
         place.step().name(), reason));
     flow.open(place);
   }
@@ -201,7 +201,7 @@ final class RunRules {
       return;
     }
     String message = summary + " " + String.join(" ", problems);
-    flow.record(new RunEffect.NodeProblem(place.ref(), place.step().name(),
+    flow.addEffect(new RunEffect.NodeProblem(place.ref(), place.step().name(),
         code, message));
   }
 }

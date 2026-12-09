@@ -45,7 +45,7 @@ final class RunSettle {
       arrive(flow, place);
       return true;
     }
-    RunToken scope = finishedScope(flow);
+    FinishedScope scope = finishedScope(flow);
     if (scope != null) {
       leaveScope(flow, scope);
       return true;
@@ -129,14 +129,21 @@ final class RunSettle {
     }
   }
 
-  /** A ficha de escopo de um subprocesso que ficou sem ficha dentro. */
-  private static RunToken finishedScope(RunFlow flow) {
+  /** A ficha de escopo de um subprocesso sem ficha dentro e onde ela está. */
+  private record FinishedScope(RunToken token, RunPlace place) {
+  }
+
+  /** O subprocesso que ficou sem ficha dentro, já localizado no plano. */
+  private static FinishedScope finishedScope(RunFlow flow) {
     List<RunToken> tokens = flow.tokens();
     for (RunToken token : tokens) {
       boolean finished = token.state() == RunToken.State.SCOPE
           && !hasTokenWithin(tokens, token.ref());
-      if (finished && RunPlace.locate(flow.plan(), token.ref()) != null) {
-        return token;
+      RunPlace place = finished
+          ? RunPlace.locate(flow.plan(), token.ref())
+          : null;
+      if (place != null) {
+        return new FinishedScope(token, place);
       }
     }
     return null;
@@ -152,9 +159,10 @@ final class RunSettle {
     return false;
   }
 
-  private static void leaveScope(RunFlow flow, RunToken scope) {
-    RunPlace place = RunPlace.locate(flow.plan(), scope.ref());
-    flow.removeTokens(token -> token.id().equals(scope.id()));
+  private static void leaveScope(RunFlow flow, FinishedScope scope) {
+    RunPlace place = scope.place();
+    String scopeTokenId = scope.token().id();
+    flow.removeTokens(token -> token.id().equals(scopeTokenId));
     RunRules.leaveWithOutputs(flow, place);
     flow.depart(place, place.step().firstExit());
   }

@@ -221,13 +221,16 @@ class ProcessDefinitionTest {
         new DraftRevisionId("r1"), GRAPH, AUTHOR, AT);
     ProcessVersion stray = new ProcessVersion(4, GRAPH, GraphHash.of(GRAPH),
         1, AUTHOR, AT, VersionState.ACTIVE);
+    ProcessDefinition definition = saved.definition();
+    DraftRevision revision = saved.revision();
+    Graph otherGraph = Graph.empty();
+    Optional<ProcessVersion> noLatest = Optional.empty();
+    Optional<ProcessVersion> strayLatest = Optional.of(stray);
 
     assertThrows(IllegalArgumentException.class,
-        () -> saved.definition().publish(saved.revision(), Graph.empty(),
-            Optional.empty(), AUTHOR, AT));
+        () -> definition.publish(revision, otherGraph, noLatest, AUTHOR, AT));
     assertThrows(IllegalArgumentException.class,
-        () -> saved.definition().publish(saved.revision(), GRAPH,
-            Optional.of(stray), AUTHOR, AT));
+        () -> definition.publish(revision, GRAPH, strayLatest, AUTHOR, AT));
   }
 
   @Test
@@ -245,17 +248,19 @@ class ProcessDefinitionTest {
   @Test
   void refusesNumbersOutOfTheSequence() {
     GraphHash hash = GraphHash.of(GRAPH);
+    DraftRevisionId revisionId = new DraftRevisionId("r");
+    Revision unsaved = Revision.unsaved();
 
     assertThrows(IllegalArgumentException.class, () -> new ProcessVersion(0,
         GRAPH, hash, 1, AUTHOR, AT, VersionState.ACTIVE));
     assertThrows(IllegalArgumentException.class, () -> new ProcessVersion(1,
         GRAPH, hash, 0, AUTHOR, AT, VersionState.ACTIVE));
-    assertThrows(IllegalArgumentException.class, () -> new DraftRevision(
-        new DraftRevisionId("r"), 0, AUTHOR, AT, hash));
+    assertThrows(IllegalArgumentException.class,
+        () -> new DraftRevision(revisionId, 0, AUTHOR, AT, hash));
     assertThrows(IllegalArgumentException.class, () -> new ProcessDefinition(
-        ID, WORKSPACE, "P", null, false, -1, 0, Revision.unsaved()));
+        ID, WORKSPACE, "P", null, false, -1, 0, unsaved));
     assertThrows(IllegalArgumentException.class, () -> new ProcessDefinition(
-        ID, WORKSPACE, "P", null, false, 0, -1, Revision.unsaved()));
+        ID, WORKSPACE, "P", null, false, 0, -1, unsaved));
   }
 
   @Test

@@ -1,7 +1,7 @@
 package dev.playground.process.core.domain.model;
 
-import java.time.DateTimeException;
-import java.time.LocalDate;
+import java.time.Month;
+import java.time.YearMonth;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -57,12 +57,13 @@ final class CalendarText {
     return isDate(parts[0]) && isTime(time);
   }
 
-  private static boolean isRealDate(int year, int month, int day) {
-    try {
-      LocalDate.of(year, month, day);
-      return true;
-    } catch (DateTimeException e) {
-      return false;
-    }
+  /** Dia que existe no calendário: recusa 31/02 e o mês 13. */
+  static boolean isRealDate(int year, int month, int day) {
+    return isMonth(month) && YearMonth.of(year, month).isValidDay(day);
+  }
+
+  private static boolean isMonth(int month) {
+    return month >= Month.JANUARY.getValue()
+        && month <= Month.DECEMBER.getValue();
   }
 }

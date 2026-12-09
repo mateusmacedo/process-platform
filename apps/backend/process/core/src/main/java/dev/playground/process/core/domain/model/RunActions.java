@@ -116,7 +116,7 @@ final class RunActions {
       flow.removeTokens(item -> item.id().equals(token.id())
           || RunRefs.isWithin(item.ref(), token.ref()));
     }
-    flow.record(effect);
+    flow.addEffect(effect);
     if (stepData != null) {
       flow.keep(place.ref(), stepData);
     }

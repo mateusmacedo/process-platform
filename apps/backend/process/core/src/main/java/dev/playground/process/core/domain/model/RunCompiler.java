@@ -157,7 +157,7 @@ final class RunCompiler {
     boolean interrupting = !Boolean.FALSE
         .equals(data.flag(NodeField.INTERRUPTING));
     Duration timeout = data.duration(NodeField.TIMEOUT);
-    boolean timed = RunStep.Boundary.TIMEOUT.equals(trigger)
+    boolean timed = RunStep.Boundary.TIMEOUT_TRIGGER.equals(trigger)
         && timeout != null && timeout.isValid();
     return new RunStep.Boundary(exception.id(), exception.name(), trigger,
         interrupting, timed ? timeout : null,

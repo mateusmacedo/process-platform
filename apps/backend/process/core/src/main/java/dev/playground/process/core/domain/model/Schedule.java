@@ -14,7 +14,7 @@ package dev.playground.process.core.domain.model;
 public record Schedule(String recurrence, String time, String date,
     Double weekday, Double monthDay, boolean lastDayOfMonth) {
 
-  /** Último dia que todo mês tem; depois dele, só "último dia". */
+  /** Último dia que qualquer mês tem; depois dele, só "último dia". */
   public static final int LAST_COMMON_MONTH_DAY = 28;
   private static final int SATURDAY = 6;
 

@@ -107,7 +107,7 @@ public final class GraphValidator {
 
   /**
    * Nós fora do alcance do Início e nós presos num ciclo que nunca chega a um
-   * Fim. Sem Início, "inalcançável" valeria para todo nó e só repetiria o
+   * Fim. Sem Início, "inalcançável" valeria para cada nó e só repetiria o
    * problema principal.
    */
   private static List<ValidationIssue> flowIssues(Graph level,

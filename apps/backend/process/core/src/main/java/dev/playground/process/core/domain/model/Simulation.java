@@ -42,8 +42,7 @@ public final class Simulation {
       PublishedGraphs published) {
     RunLevel plan = RunLevel.of(graph, published);
     InterpreterResult started = interpreter.start(plan);
-    if (started instanceof InterpreterResult.Refused refused) {
-      RunRefusal refusal = refused.refusal();
+    if (started instanceof InterpreterResult.Refused(RunRefusal refusal)) {
       return SimulationResult.notStarted(new SimulationResult.Issue(
           refusal.code(), null, null, null, refusal.message()));
     }
@@ -68,9 +67,9 @@ public final class Simulation {
     for (RunEvent answer : answers) {
       InterpreterResult result = interpreter.apply(plan, state,
           withSamples(answer, samples));
-      if (result instanceof InterpreterResult.Refused refused) {
+      if (result instanceof InterpreterResult.Refused(RunRefusal refusal)) {
         return new Replay(state, trail, applied,
-            answerIssue(answer, applied, refused.refusal()));
+            answerIssue(answer, applied, refusal));
       }
       InterpreterResult.Accepted next = (InterpreterResult.Accepted) result;
       state = next.state();
@@ -93,14 +92,12 @@ public final class Simulation {
       return answer;
     }
     return switch (answer) {
-      case RunEvent.Complete complete -> new RunEvent.Complete(complete.step(),
-          complete.token(), merged(sample, complete.values()),
-          complete.note());
-      case RunEvent.Choose choose -> new RunEvent.Choose(choose.step(),
-          choose.token(), choose.exits(), merged(sample, choose.values()),
-          choose.note());
-      case RunEvent.ActivityResult result -> new RunEvent.ActivityResult(
-          result.step(), result.token(), merged(sample, result.values()));
+      case RunEvent.Complete(String step, String token, Map<String, Object> values, String note) ->
+        new RunEvent.Complete(step, token, merged(sample, values), note);
+      case RunEvent.Choose(String step, String token, List<String> exits, Map<String, Object> values, String note) ->
+        new RunEvent.Choose(step, token, exits, merged(sample, values), note);
+      case RunEvent.ActivityResult(String step, String token, Map<String, Object> values) ->
+        new RunEvent.ActivityResult(step, token, merged(sample, values));
       default -> answer;
     };
   }
@@ -123,12 +120,10 @@ public final class Simulation {
       List<RunEffect> trail) {
     List<SimulationResult.Issue> issues = new ArrayList<>();
     for (RunEffect effect : trail) {
-      if (effect instanceof RunEffect.DecisionLeftToPerson left) {
-        issues.add(nodeIssue(RunRules.UNDECIDED, left.step(), left.name(),
-            left.reason()));
-      } else if (effect instanceof RunEffect.NodeProblem problem) {
-        issues.add(nodeIssue(problem.code(), problem.step(), problem.name(),
-            problem.message()));
+      if (effect instanceof RunEffect.DecisionLeftToPerson(String step, String name, String reason)) {
+        issues.add(nodeIssue(RunRules.UNDECIDED, step, name, reason));
+      } else if (effect instanceof RunEffect.NodeProblem(String step, String name, String code, String message)) {
+        issues.add(nodeIssue(code, step, name, message));
       }
     }
     return issues;

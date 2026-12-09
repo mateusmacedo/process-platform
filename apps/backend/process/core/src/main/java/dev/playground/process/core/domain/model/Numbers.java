@@ -1,7 +1,7 @@
 package dev.playground.process.core.domain.model;
 
 /**
- * Números como o documento os traz: todo número é decimal, e "inteiro" é o
+ * Números como o documento os traz: cada número é decimal, e "inteiro" é o
  * decimal sem parte fracionária.
  */
 final class Numbers {

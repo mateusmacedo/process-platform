@@ -34,7 +34,14 @@ public final class ProcessError extends RuntimeException {
   }
 
   private final Code code;
-  private final List<ValidationIssue> issues;
+
+  /**
+   * WHY: o erro nunca é serializado, porque o entrypoint o traduz na resposta
+   * dentro do processo; {@code transient} cumpre o {@code Serializable}
+   * herdado de {@code Throwable} sem exigir que {@link ValidationIssue} seja
+   * serializável.
+   */
+  private final transient List<ValidationIssue> issues;
 
   private ProcessError(Code code, String message) {
     this(code, message, List.of());

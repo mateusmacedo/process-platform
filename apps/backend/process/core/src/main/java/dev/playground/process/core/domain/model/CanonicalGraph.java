@@ -19,6 +19,7 @@ import java.util.TreeMap;
 public final class CanonicalGraph {
 
   public static final int FORMAT = 1;
+  private static final String LABEL = "label";
 
   private CanonicalGraph() {
   }
@@ -61,7 +62,7 @@ public final class CanonicalGraph {
     members.put("data", data(node.data()));
     members.put("id", string(node.id()));
     members.put("kind", string(node.kind().value()));
-    members.put("label", string(node.label()));
+    members.put(LABEL, string(node.label()));
     putText(members, "laneId", node.laneId());
     putText(members, "parentId", node.parentId());
     return object(members);
@@ -70,7 +71,7 @@ public final class CanonicalGraph {
   private static String edge(Edge edge) {
     Map<String, String> members = new TreeMap<>();
     members.put("id", string(edge.id()));
-    putText(members, "label", edge.label());
+    putText(members, LABEL, edge.label());
     members.put("source", string(edge.source()));
     members.put("sourcePort", string(edge.outputPort()));
     members.put("target", string(edge.target()));
@@ -153,7 +154,7 @@ public final class CanonicalGraph {
     putText(members, "condition", branch.condition());
     putText(members, "description", branch.description());
     members.put("id", string(branch.id()));
-    members.put("label", string(branch.label()));
+    members.put(LABEL, string(branch.label()));
     return object(members);
   }
 
@@ -162,7 +163,7 @@ public final class CanonicalGraph {
     members.put("id", string(field.id()));
     putText(members, "initial", field.initial());
     putText(members, "key", field.key());
-    members.put("label", string(field.label()));
+    members.put(LABEL, string(field.label()));
     if (field.options() != null) {
       members.put("options", list(field.options()));
     }

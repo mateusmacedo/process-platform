@@ -26,14 +26,14 @@ final class RunOpenSteps {
     }
     for (RunToken token : state.tokens()) {
       List<RunPlace> trail = trailOf(plan, token.ref());
-      if (trail != null) {
+      if (!trail.isEmpty()) {
         open.add(describe(token, trail, state, expressions));
       }
     }
     return open;
   }
 
-  /** Os lugares do caminho até a etapa, ou {@code null} fora do processo. */
+  /** Os lugares do caminho até a etapa, ou nenhum fora do processo. */
   private static List<RunPlace> trailOf(RunLevel plan, String ref) {
     List<RunPlace> trail = new ArrayList<>();
     RunLevel level = plan;
@@ -41,7 +41,7 @@ final class RunOpenSteps {
     for (String id : ref.split(RunRefs.SEPARATOR, -1)) {
       RunPlace place = level == null ? null : RunPlace.in(level, scope, id);
       if (place == null) {
-        return null;
+        return List.of();
       }
       trail.add(place);
       level = place.step().inner();
