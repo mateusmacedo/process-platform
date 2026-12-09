@@ -1,0 +1,290 @@
+package dev.playground.process.core.domain.model;
+
+import static dev.playground.process.core.domain.model.RunDriver.choose;
+import static dev.playground.process.core.domain.model.RunDriver.complete;
+import static dev.playground.process.core.domain.model.RunGraphs.automatic;
+import static dev.playground.process.core.domain.model.RunGraphs.branch;
+import static dev.playground.process.core.domain.model.RunGraphs.gateway;
+import static dev.playground.process.core.domain.model.RunGraphs.task;
+import static dev.playground.process.core.domain.model.RunGraphs.withFields;
+import static dev.playground.process.core.domain.model.TestGraphs.around;
+import static dev.playground.process.core.domain.model.TestGraphs.end;
+import static dev.playground.process.core.domain.model.TestGraphs.graph;
+import static dev.playground.process.core.domain.model.TestGraphs.link;
+import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class SimulationTest {
+
+  private static final Simulation SIMULATION = new Simulation(
+      new ScriptedExpressions());
+
+  @Test
+  void simulatesUntilTheFirstStepThatNeedsAPerson() {
+    SimulationResult result = run(approvalFlow(), Map.of(), List.of());
+
+    assertEquals(SimulationResult.Status.RUNNING, result.status());
+    assertFalse(result.finished());
+    RunOpenStep open = result.open().get(0);
+    assertEquals("token-1", open.token());
+    assertEquals("ok", open.step());
+    assertEquals(RunStep.Resolution.CHOOSE, open.resolution());
+    assertEquals(List.of(new RunOpenStep.Choice("approved", "Aprovado"),
+        new RunOpenStep.Choice("rejected", "Rejeitado")), open.choices());
+    assertEquals("Diretoria", open.role());
+    assertEquals(RunGraphs.hours(8), open.times().dueIn());
+    assertEquals(0, result.applied());
+  }
+
+  @Test
+  void replaysTheAnswersInOrderUntilTheEnd() {
+    List<RunEvent> answers = List.of(
+        new RunEvent.Choose("ok", "token-1", List.of("approved"), Map.of(),
+            null),
+        complete("pay"));
+
+    SimulationResult result = SIMULATION.run(approvalFlow(), null, answers,
+        PublishedGraphs.none());
+
+    assertTrue(result.finished());
+    assertEquals("Concluído", result.outcome().label());
+    assertEquals(2, result.applied());
+    assertEquals(List.of(), result.open());
+    assertEquals(List.of(), result.issues());
+    assertEquals(new RunEffect.ProcessFinished(RunStep.Outcome.COMPLETED),
+        result.trail().get(result.trail().size() - 1));
+  }
+
+  @Test
+  void fillsTheFieldsTheAnswerLeavesEmptyWithTheSampleData() {
+    Node form = withFields(task("t"), RunGraphs.required("a", "text"),
+        RunGraphs.required("b", "number"));
+    Map<String, Map<String, Object>> input = Map.of("t",
+        Map.of("a", "exemplo", "b", "10"));
+
+    SimulationResult result = run(around(form), input,
+        List.of(complete("t", Map.of("b", "20"))));
+
+    assertEquals(Map.of("campo_a", "exemplo", "campo_b", 20.0),
+        result.data().get("t").values());
+  }
+
+  @Test
+  void theSampleDataFillsTheValuesOfEveryAnswerThatHasThem() {
+    Node activity = withFields(node("a", NodeKind.AUTOMATED_TASK),
+        RunGraphs.field("r", "text"));
+    Node approval = withFields(node("ok", NodeKind.APPROVAL),
+        RunGraphs.field("n", "text"));
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), activity, approval,
+            node("w", NodeKind.WAIT_EVENT), end("e")),
+        List.of(link("s", "a"), link("a", "ok"),
+            link("ok", Ports.APPROVED, "w"), link("w", Ports.RECEIVED, "e")));
+    Map<String, Map<String, Object>> input = Map.of("a", Map.of("r", "R-1"),
+        "ok", Map.of("n", "nota"), "w", Map.of("x", "1"), "e", Map.of());
+    List<RunEvent> answers = List.of(
+        new RunEvent.ActivityResult("a", null, Map.of()),
+        choose("ok", Ports.APPROVED),
+        new RunEvent.MessageReceived("w", null));
+
+    SimulationResult result = run(drawing, input, answers);
+
+    assertTrue(result.finished());
+    assertEquals(Map.of("campo_r", "R-1"), result.data().get("a").values());
+    assertEquals(Map.of("campo_n", "nota"), result.data().get("ok").values());
+  }
+
+  @Test
+  void stopsAtTheFirstRefusedAnswerAndSaysWhichOne() {
+    List<RunEvent> answers = List.of(choose("ok", "rejected"),
+        complete("pay"));
+
+    SimulationResult result = run(approvalFlow(), Map.of(), answers);
+
+    assertEquals(0, result.applied());
+    assertEquals(List.of(new SimulationResult.Issue("note-required", "ok",
+        "ok", 0, "Informe o motivo da rejeição.")), result.issues());
+    assertEquals(List.of("ok"),
+        result.open().stream().map(RunOpenStep::step).toList());
+  }
+
+  @Test
+  void reportsADrawingThatCannotStart() {
+    SimulationResult result = SIMULATION.run(
+        graph(List.of(task("t")), List.of()), null, List.of(),
+        PublishedGraphs.none());
+
+    assertEquals(SimulationResult.Status.NOT_STARTED, result.status());
+    assertEquals(List.of(new SimulationResult.Issue("missing-start", null,
+        null, null, "O processo não tem um bloco Início.")), result.issues());
+    assertNull(result.outcome());
+  }
+
+  @Test
+  void reportsTheRuleThatDidNotDecideAndTheDataThatWasNotComputed() {
+    Node decision = automatic(gateway("d", NodeKind.DECISION,
+        branch("a", "never"), branch("b", null)));
+    Node payment = RunGraphs.subprocess("p", around(task("it")))
+        .with(NodeField.DATA_INPUTS,
+            List.of(new DataMapping("i", "valor", "etapas.x.valor")));
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), decision, payment, end("e")),
+        List.of(link("s", "d"), link("d", "a", "p"), link("d", "b", "e"),
+            link("p", "e")));
+    Simulation simulation = new Simulation(
+        new ScriptedExpressions().returning("never", false));
+
+    SimulationResult result = simulation.run(drawing, Map.of(),
+        List.of(choose("d", "a")), PublishedGraphs.none());
+
+    assertEquals(List.of(
+        new SimulationResult.Issue("rule-undecided", "d", "d", null,
+            "d: Nenhuma condição foi atendida. A escolha ficou com uma "
+                + "pessoa."),
+        new SimulationResult.Issue("inputs-not-evaluated", "p", "p", null,
+            "p: Entradas não calculadas. valor: O dado etapas.x.valor "
+                + "não existe.")),
+        result.issues());
+  }
+
+  @Test
+  void theSameRequestGivesTheSameResult() {
+    List<RunEvent> answers = List.of(choose("ok", "approved"));
+
+    SimulationResult first = run(approvalFlow(), Map.of(), answers);
+    SimulationResult second = run(approvalFlow(), Map.of(), answers);
+
+    assertEquals(first, second);
+  }
+
+  @Test
+  void showsTheStateOfEachStepForTheDiagram() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            task("ta"), RunGraphs.subprocess("sp", around(task("it"))),
+            node("j", NodeKind.PARALLEL_JOIN), end("e"),
+            node("lone", NodeKind.END)),
+        List.of(link("s", "p"), link("p", "a", "ta"), link("p", "b", "sp"),
+            link("ta", "j"), link("sp", "j"), link("j", "e")));
+
+    SimulationResult result = run(drawing, Map.of(),
+        List.of(complete("ta")));
+
+    assertEquals(Map.of("s", RunStepStates.State.DONE, "p",
+        RunStepStates.State.DONE, "ta", RunStepStates.State.DONE,
+        "sp/s", RunStepStates.State.DONE, "sp", RunStepStates.State.ACTIVE,
+        "sp/it", RunStepStates.State.ACTIVE, "j",
+        RunStepStates.State.WAITING), result.states());
+    assertTrue(result.takenExits().contains("ta:out"));
+  }
+
+  @Test
+  void aStepClosedByAnExceptionIsDoneAndOneLeftOpenIsActive() {
+    Node closing = RunGraphs.exception("x", "h");
+    Node aside = RunGraphs.exception("y", "k").with(NodeField.INTERRUPTING,
+        false);
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            node("h", NodeKind.HUMAN_TASK), node("k", NodeKind.HUMAN_TASK),
+            closing, aside, task("tx"), task("ty")),
+        List.of(link("s", "p"), link("p", "a", "h"), link("p", "b", "k"),
+            link("x", "tx"), link("y", "ty")));
+
+    SimulationResult result = run(drawing, Map.of(),
+        List.of(RunDriver.raise("h", "x"), RunDriver.raise("k", "y")));
+
+    assertEquals(RunStepStates.State.DONE, result.states().get("h"));
+    assertEquals(RunStepStates.State.ACTIVE, result.states().get("k"));
+    assertEquals(List.of("k", "tx", "ty"),
+        result.open().stream().map(RunOpenStep::step).toList());
+  }
+
+  @Test
+  void describesTheTokensThatDoNotWaitForAPerson() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            task("ta"), RunGraphs.subprocess("sp", around(task("it"))),
+            node("j", NodeKind.PARALLEL_JOIN), end("e")),
+        List.of(link("s", "p"), link("p", "a", "ta"), link("p", "b", "sp"),
+            link("ta", "j"), link("sp", "j"), link("j", "e")));
+
+    List<RunOpenStep> open = run(drawing, Map.of(), List.of(complete("ta")))
+        .open();
+
+    RunOpenStep scope = open.get(0);
+    assertEquals(RunToken.State.SCOPE, scope.state());
+    assertNull(scope.resolution());
+    assertNull(scope.waiting());
+    RunOpenStep inside = open.get(1);
+    assertEquals(List.of("sp"), inside.within());
+    assertEquals(RunStep.Resolution.COMPLETE, inside.resolution());
+    assertEquals(List.of(), inside.choices());
+    RunOpenStep waiting = open.get(2);
+    assertEquals(RunToken.State.WAITING, waiting.state());
+    assertEquals(RunOpenStep.Times.NONE, waiting.times());
+  }
+
+  @Test
+  void computesTheValuesTheFieldsStartWith() {
+    Node form = withFields(task("t"),
+        RunGraphs.field("n", "number").withInitial("number"),
+        RunGraphs.field("d", "date").withInitial("date"),
+        RunGraphs.choice("c", "A", "B").withInitial("choice"),
+        RunGraphs.field("b", "checkbox").withInitial("flag"),
+        RunGraphs.field("t", "text").withInitial("text"),
+        RunGraphs.field("x", "number").withInitial("text"),
+        RunGraphs.field("y", "date").withInitial("text"),
+        RunGraphs.field("z", "choice").withOptions(List.of("A"))
+            .withInitial("flag"),
+        RunGraphs.field("w", "checkbox").withInitial("text"),
+        RunGraphs.field("v", "text").withInitial("blank"),
+        RunGraphs.field("u", "text").withInitial("broken"),
+        RunGraphs.field("plain", "text"));
+    Simulation simulation = new Simulation(new ScriptedExpressions()
+        .returning("number", 1500.0).returning("date", "2026-12-08")
+        .returning("choice", "B").returning("flag", true)
+        .returning("text", " olá ").returning("blank", "  ")
+        .failing("broken", "Não calcula."));
+
+    SimulationResult result = simulation.run(around(form), Map.of(),
+        List.of(), PublishedGraphs.none());
+
+    assertEquals(Map.of("n", "1500", "d", "2026-12-08", "c", "B", "b", true,
+        "t", "olá"), result.open().get(0).initialValues());
+  }
+
+  @Test
+  void aTokenOutsideTheProcessIsNotDescribed() {
+    RunLevel plan = RunGraphs.plan(around(task("t")));
+    RunState state = new RunState(RunState.Status.RUNNING,
+        List.of(new RunToken("token-1", "t/x", RunToken.State.PENDING),
+            new RunToken("token-2", "x", RunToken.State.PENDING)),
+        3, List.of(), Map.of(), null, null);
+
+    assertEquals(List.of(),
+        RunOpenSteps.of(plan, state, new ScriptedExpressions()));
+  }
+
+  private static SimulationResult run(Graph drawing,
+      Map<String, Map<String, Object>> input, List<RunEvent> answers) {
+    return SIMULATION.run(drawing, input, answers, PublishedGraphs.none());
+  }
+
+  /** Aprovação da diretoria ({@code ok}), pagamento ({@code pay}) e o Fim. */
+  private static Graph approvalFlow() {
+    Node approval = node("ok", NodeKind.APPROVAL).inLane("dir")
+        .with(NodeField.DUE_IN, RunGraphs.hours(8));
+    return graph(
+        List.of(node("s", NodeKind.START), approval, task("pay"), end("e")),
+        List.of(link("s", "ok"), link("ok", Ports.APPROVED, "pay"),
+            link("ok", Ports.REJECTED, "e"), link("pay", "e")))
+        .withLanes(List.of(new Lane("dir", "Diretoria")));
+  }
+}

@@ -1,0 +1,170 @@
+package dev.playground.process.core.domain.model;
+
+import static dev.playground.process.core.domain.model.RunGraphs.exception;
+import static dev.playground.process.core.domain.model.RunGraphs.hours;
+import static dev.playground.process.core.domain.model.RunGraphs.plan;
+import static dev.playground.process.core.domain.model.RunGraphs.task;
+import static dev.playground.process.core.domain.model.RunGraphs.timeout;
+import static dev.playground.process.core.domain.model.TestGraphs.around;
+import static dev.playground.process.core.domain.model.TestGraphs.graph;
+import static dev.playground.process.core.domain.model.TestGraphs.link;
+import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Arrays;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class RunCompilerTest {
+
+  @Test
+  void keepsOnlyTheFieldsThatCanBeFilled() {
+    Node form = RunGraphs.withFields(task("t"),
+        StepField.of("a", " Nome ", "text"), StepField.of("b", " ", "text"),
+        StepField.of(" ", "Sem id", "text"), StepField.of("c", "Cor", "color"),
+        RunGraphs.choice("d", " ", "  "),
+        RunGraphs.choice("e", " Sim ", "Sim", "Não").withInitial(" x "),
+        StepField.of("a", "Repetido", "text"),
+        new StepField("f", "Lista", StepField.CHOICE, false, null, null,
+            null));
+
+    List<StepField> fields = step(around(form), "t").fields();
+
+    assertEquals(List.of("a", "e"),
+        fields.stream().map(StepField::id).toList());
+    assertEquals("Nome", fields.get(0).label());
+    assertEquals(List.of("Sim", "Não"), fields.get(1).options());
+    assertEquals("x", fields.get(1).initial());
+  }
+
+  @Test
+  void givesEachFieldTheKeyTheExpressionsRead() {
+    Node form = RunGraphs.withFields(task("t"),
+        StepField.of("a", "Valor", "number").withKey("total"),
+        StepField.of("b", "Valor", "number"),
+        StepField.of("c", "Saída", "text"),
+        StepField.of("d", "Outro", "text").withKey("not a key"));
+
+    List<StepField> fields = step(around(form), "t").fields();
+
+    assertEquals(List.of("total", "valor", "saida_2", "outro"),
+        fields.stream().map(StepField::key).toList());
+  }
+
+  @Test
+  void keepsTheSubprocessMappingsWithAValidKeyAndAnExpression() {
+    Node payment = RunGraphs.subprocess("p", around(task("t")))
+        .with(NodeField.DATA_INPUTS, List.of(
+            new DataMapping("1", " valor ", " etapas.a.b "),
+            new DataMapping("2", "valor", "outra"),
+            new DataMapping("3", "Valor", "x"),
+            new DataMapping("4", "vazio", "  ")));
+
+    RunStep step = step(around(payment), "p");
+
+    assertEquals(List.of(new RunStep.Mapping("valor", "etapas.a.b")),
+        step.dataInputs());
+    assertEquals(List.of(), step.dataOutputs());
+  }
+
+  @Test
+  void theRoleIsTheOneOfTheNodeOrTheNameOfTheLane() {
+    Node withRole = node("a", NodeKind.HUMAN_TASK)
+        .with(NodeField.ROLE, " Financeiro ").inLane("l1");
+    Node inLane = node("b", NodeKind.HUMAN_TASK).inLane("l1");
+    Node elsewhere = node("c", NodeKind.HUMAN_TASK).inLane("gone");
+    Graph drawing = graph(List.of(node("s", NodeKind.START), withRole, inLane,
+        elsewhere), List.of())
+        .withLanes(List.of(new Lane("l1", " Compras ")));
+
+    assertEquals("Financeiro", step(drawing, "a").role());
+    assertEquals("Compras", step(drawing, "b").role());
+    assertNull(step(drawing, "c").role());
+  }
+
+  @Test
+  void theExceptionsAttachedToTheStepBecomeItsBoundaries() {
+    Node guarded = node("h", NodeKind.HUMAN_TASK);
+    Node aside = exception("x", "h").with(NodeField.INTERRUPTING, false)
+        .with(NodeField.EXCEPTION_TRIGGER, "error");
+    Node late = timeout("y", "h", hours(1));
+    Node broken = exception("z", "h").with(NodeField.EXCEPTION_TRIGGER,
+        "timeout");
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), guarded, aside, late, broken,
+            exception("w", "other"), task("next")),
+        List.of(link("s", "h"), link("x", "next"), link("y", "x")));
+
+    List<RunStep.Boundary> boundaries = step(drawing, "h").boundaries();
+
+    assertEquals(List.of(
+        new RunStep.Boundary("x", "x", "error", false, null, "next"),
+        new RunStep.Boundary("y", "y", "timeout", true, hours(1), null),
+        new RunStep.Boundary("z", "z", "timeout", true, null, null)),
+        boundaries);
+    assertFalse(plan(drawing).step("x").isPresent());
+  }
+
+  @Test
+  void readsTheTimesOfTheStep() {
+    Node byDuration = node("a", NodeKind.TIMER).with(NodeField.DURATION,
+        hours(3));
+    Node byDate = node("b", NodeKind.TIMER).with(NodeField.TIMER_MODE, "until")
+        .with(NodeField.UNTIL, "2026-12-31T18:00");
+    Node badDate = node("c", NodeKind.TIMER).with(NodeField.TIMER_MODE,
+        "until").with(NodeField.UNTIL, "amanhã");
+    Node attended = node("d", NodeKind.APPROVAL).with(NodeField.DUE_IN,
+        hours(4));
+    Graph drawing = graph(List.of(node("s", NodeKind.START), byDuration,
+        byDate, badDate, attended), List.of());
+
+    assertEquals(hours(3), step(drawing, "a").duration());
+    assertNull(step(drawing, "a").until());
+    assertEquals("2026-12-31T18:00", step(drawing, "b").until());
+    assertNull(step(drawing, "b").duration());
+    assertNull(step(drawing, "c").until());
+    assertEquals(hours(4), step(drawing, "d").dueIn());
+    assertNull(step(drawing, "a").dueIn());
+    assertNull(step(drawing, "a").deadline());
+  }
+
+  @Test
+  void tellsWhatEachKindWaitsFor() {
+    Graph drawing = graph(Arrays.asList(node("s", NodeKind.START),
+        node("a", NodeKind.APPROVAL), node("m", NodeKind.MERGE),
+        node("p", NodeKind.SUBPROCESS), node("x", NodeKind.SEND_MESSAGE)),
+        List.of());
+
+    assertEquals(RunStep.Waiting.PERSON, step(drawing, "a").waiting());
+    assertNull(step(drawing, "m").waiting());
+    assertEquals(RunStep.Waiting.PERSON, step(drawing, "p").waiting());
+    assertEquals(RunStep.Waiting.ACTIVITY, step(drawing, "x").waiting());
+    assertTrue(step(drawing, "x").isActivity());
+    assertEquals("m", step(drawing, "m").dataKey());
+    assertEquals("a", step(drawing, "a").dataKey());
+  }
+
+  @Test
+  void aDrawingWithoutStartHasNothingToRun() {
+    assertSame(RunLevel.EMPTY, plan(graph(List.of(task("t")), List.of())));
+  }
+
+  @Test
+  void anExitWithoutLabelIsNamedByWhatItMeans() {
+    RunStep.Exit next = new RunStep.Exit("out", PortMeaning.NEXT, null, null,
+        null);
+    RunStep.Exit branch = new RunStep.Exit("b", PortMeaning.PARALLEL, null,
+        null, null);
+
+    assertEquals("Seguir", next.name());
+    assertEquals("Ramo", branch.name());
+  }
+
+  private static RunStep step(Graph drawing, String id) {
+    return plan(drawing).step(id).orElseThrow();
+  }
+}

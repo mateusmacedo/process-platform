@@ -1,0 +1,148 @@
+package dev.playground.process.core.domain.model;
+
+import dev.playground.process.core.domain.port.out.ExpressionEngine;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * A simulação do desenho em edição (ADR 0039): o interpretador percorre o
+ * grafo desde o Início com as respostas já dadas, em ordem, e devolve onde
+ * parou. Sem estado entre pedidos: cada pedido traz o grafo, os dados de
+ * exemplo e todas as respostas, e a mesma entrada dá sempre a mesma saída.
+ */
+public final class Simulation {
+
+  private final Interpreter interpreter;
+  private final ExpressionEngine expressions;
+
+  public Simulation(ExpressionEngine expressions) {
+    this.expressions = Objects.requireNonNull(expressions, "expressions");
+    this.interpreter = new Interpreter(expressions);
+  }
+
+  /** As respostas aceitas até a primeira recusa, com o estado e a trilha. */
+  private record Replay(RunState state, List<RunEffect> trail, int applied,
+      SimulationResult.Issue refusal) {
+  }
+
+  /**
+   * Simula o desenho.
+   *
+   * <p>
+   * NOTE: {@code input} são os dados de exemplo pelo endereço da etapa e o
+   * id do campo; valem nos campos que a resposta não preenche.
+   * {@code published} traz as versões chamadas por subprocesso, para o nó
+   * que não traz a cópia do desenho delas.
+   */
+  public SimulationResult run(Graph graph,
+      Map<String, Map<String, Object>> input, List<RunEvent> answers,
+      PublishedGraphs published) {
+    RunLevel plan = RunLevel.of(graph, published);
+    InterpreterResult started = interpreter.start(plan);
+    if (started instanceof InterpreterResult.Refused refused) {
+      RunRefusal refusal = refused.refusal();
+      return SimulationResult.notStarted(new SimulationResult.Issue(
+          refusal.code(), null, null, null, refusal.message()));
+    }
+    InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) started;
+    Replay replay = replay(plan, accepted, samplesOf(input), answers);
+    RunState state = replay.state();
+    List<SimulationResult.Issue> issues = issuesOf(replay.trail());
+    if (replay.refusal() != null) {
+      issues.add(replay.refusal());
+    }
+    return new SimulationResult(statusOf(state), state.outcome(),
+        replay.trail(), RunOpenSteps.of(plan, state, expressions),
+        RunStepStates.of(plan, state), state.takenExits(), state.data(),
+        replay.applied(), issues);
+  }
+
+  private Replay replay(RunLevel plan, InterpreterResult.Accepted started,
+      Map<String, Map<String, Object>> samples, List<RunEvent> answers) {
+    RunState state = started.state();
+    List<RunEffect> trail = new ArrayList<>(started.effects());
+    int applied = 0;
+    for (RunEvent answer : answers) {
+      InterpreterResult result = interpreter.apply(plan, state,
+          withSamples(answer, samples));
+      if (result instanceof InterpreterResult.Refused refused) {
+        return new Replay(state, trail, applied,
+            answerIssue(answer, applied, refused.refusal()));
+      }
+      InterpreterResult.Accepted next = (InterpreterResult.Accepted) result;
+      state = next.state();
+      trail.addAll(next.effects());
+      applied++;
+    }
+    return new Replay(state, trail, applied, null);
+  }
+
+  private static Map<String, Map<String, Object>> samplesOf(
+      Map<String, Map<String, Object>> input) {
+    return input == null ? Map.of() : input;
+  }
+
+  /** A resposta com os dados de exemplo nos campos que ela não preenche. */
+  private static RunEvent withSamples(RunEvent answer,
+      Map<String, Map<String, Object>> samples) {
+    Map<String, Object> sample = samples.get(answer.step());
+    if (sample == null || sample.isEmpty()) {
+      return answer;
+    }
+    return switch (answer) {
+      case RunEvent.Complete complete -> new RunEvent.Complete(complete.step(),
+          complete.token(), merged(sample, complete.values()),
+          complete.note());
+      case RunEvent.Choose choose -> new RunEvent.Choose(choose.step(),
+          choose.token(), choose.exits(), merged(sample, choose.values()),
+          choose.note());
+      case RunEvent.ActivityResult result -> new RunEvent.ActivityResult(
+          result.step(), result.token(), merged(sample, result.values()));
+      default -> answer;
+    };
+  }
+
+  private static Map<String, Object> merged(Map<String, Object> sample,
+      Map<String, Object> values) {
+    Map<String, Object> merged = new LinkedHashMap<>(sample);
+    merged.putAll(values);
+    return merged;
+  }
+
+  private static SimulationResult.Issue answerIssue(RunEvent answer,
+      int index, RunRefusal refusal) {
+    return new SimulationResult.Issue(refusal.code(), answer.step(),
+        RunRefs.idOf(answer.step()), index, refusal.message());
+  }
+
+  /** A regra que não decidiu e o dado que não pôde ser calculado. */
+  private static List<SimulationResult.Issue> issuesOf(
+      List<RunEffect> trail) {
+    List<SimulationResult.Issue> issues = new ArrayList<>();
+    for (RunEffect effect : trail) {
+      if (effect instanceof RunEffect.DecisionLeftToPerson left) {
+        issues.add(nodeIssue(RunRules.UNDECIDED, left.step(), left.name(),
+            left.reason()));
+      } else if (effect instanceof RunEffect.NodeProblem problem) {
+        issues.add(nodeIssue(problem.code(), problem.step(), problem.name(),
+            problem.message()));
+      }
+    }
+    return issues;
+  }
+
+  private static SimulationResult.Issue nodeIssue(String code, String step,
+      String name, String message) {
+    return new SimulationResult.Issue(code, step, RunRefs.idOf(step), null,
+        name + ": " + message);
+  }
+
+  private static SimulationResult.Status statusOf(RunState state) {
+    return state.status() == RunState.Status.COMPLETED
+        ? SimulationResult.Status.COMPLETED
+        : SimulationResult.Status.RUNNING;
+  }
+}

@@ -1,0 +1,101 @@
+package dev.playground.process.core.domain.model;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Um acontecimento que faz a execução avançar a partir de uma etapa parada
+ * (ADR 0039). O início é a outra entrada do interpretador
+ * ({@link Interpreter#start}).
+ *
+ * <p>
+ * NOTE: {@code step} é o endereço da etapa ({@code <subprocesso>/<nó>});
+ * {@code token} é o id da ficha que a resposta viu e pode faltar: sem ele,
+ * vale a ficha mais antiga parada na etapa; com ele, a ficha precisa ainda
+ * estar ali. {@code values} são os valores pelo id do campo: texto, número
+ * ou, na caixa de marcação, verdadeiro ou falso. {@code note} pode faltar.
+ */
+public sealed interface RunEvent {
+
+  String step();
+
+  String token();
+
+  /** Uma pessoa concluiu a etapa. */
+  record Complete(String step, String token, Map<String, Object> values,
+      String note) implements RunEvent {
+
+    public Complete {
+      Objects.requireNonNull(step, "step");
+      values = copy(values);
+    }
+  }
+
+  /** Uma pessoa escolheu por onde seguir, pelos ids das saídas. */
+  record Choose(String step, String token, List<String> exits,
+      Map<String, Object> values, String note) implements RunEvent {
+
+    public Choose {
+      Objects.requireNonNull(step, "step");
+      exits = List.copyOf(exits);
+      values = copy(values);
+    }
+  }
+
+  /** Uma exceção presa à etapa foi acionada, pelo id do nó da exceção. */
+  record Raise(String step, String token, String exception, String note)
+      implements
+        RunEvent {
+
+    public Raise {
+      Objects.requireNonNull(step, "step");
+      Objects.requireNonNull(exception, "exception");
+    }
+  }
+
+  /** A atividade (tarefa automatizada ou envio de mensagem) terminou. */
+  record ActivityResult(String step, String token,
+      Map<String, Object> values) implements RunEvent {
+
+    public ActivityResult {
+      Objects.requireNonNull(step, "step");
+      values = copy(values);
+    }
+  }
+
+  /**
+   * Um prazo da etapa venceu: o do temporizador, o da espera por evento ou o
+   * de uma exceção por tempo; {@code exception} escolhe a exceção e pode
+   * faltar.
+   */
+  record DeadlineReached(String step, String token, String exception)
+      implements
+        RunEvent {
+
+    public DeadlineReached {
+      Objects.requireNonNull(step, "step");
+    }
+  }
+
+  /** Chegou a mensagem que a espera por evento aguardava. */
+  record MessageReceived(String step, String token) implements RunEvent {
+
+    public MessageReceived {
+      Objects.requireNonNull(step, "step");
+    }
+  }
+
+  /**
+   * WHY: o valor nulo fica no mapa, porque é um valor recusado pelo campo, e
+   * não um campo sem valor.
+   */
+  private static Map<String, Object> copy(Map<String, Object> values) {
+    if (values == null) {
+      return Map.of();
+    }
+    return Collections.unmodifiableMap(new LinkedHashMap<>(values));
+  }
+}
