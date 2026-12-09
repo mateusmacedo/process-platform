@@ -1,0 +1,203 @@
+package dev.playground.process.config;
+
+import dev.playground.process.adapters.out.persistence.DraftsBucket;
+import dev.playground.process.adapters.out.persistence.TableName;
+import dev.playground.process.core.application.service.ArchiveProcess;
+import dev.playground.process.core.application.service.CompareRevisions;
+import dev.playground.process.core.application.service.CreateProcess;
+import dev.playground.process.core.application.service.DeactivateVersion;
+import dev.playground.process.core.application.service.DuplicateProcess;
+import dev.playground.process.core.application.service.EditProcess;
+import dev.playground.process.core.application.service.ListNodeTypes;
+import dev.playground.process.core.application.service.ListProcesses;
+import dev.playground.process.core.application.service.ListRevisions;
+import dev.playground.process.core.application.service.ListVersions;
+import dev.playground.process.core.application.service.PublishVersion;
+import dev.playground.process.core.application.service.ReadDraft;
+import dev.playground.process.core.application.service.ReadVersion;
+import dev.playground.process.core.application.service.RestoreProcess;
+import dev.playground.process.core.application.service.SaveDraft;
+import dev.playground.process.core.application.service.SimulateProcess;
+import dev.playground.process.core.application.service.ValidateProcess;
+import dev.playground.process.core.application.service.ViewProcess;
+import dev.playground.process.core.domain.model.DraftRevisionId;
+import dev.playground.process.core.domain.model.GraphValidator;
+import dev.playground.process.core.domain.model.ProcessId;
+import dev.playground.process.core.domain.model.Simulation;
+import dev.playground.process.core.domain.port.out.Definitions;
+import dev.playground.process.core.domain.port.out.DraftDocuments;
+import dev.playground.process.core.domain.port.out.ExpressionEngine;
+import dev.playground.process.core.domain.port.out.Grants;
+import dev.playground.process.core.domain.port.out.Receipts;
+import dev.playground.process.core.domain.port.out.Versions;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Singleton;
+import java.time.Clock;
+
+/**
+ * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à
+ * mão e entregues ao container. {@code Grants} chega como proxy do bean de
+ * cada requisição, e por isso os casos de uso podem viver a aplicação
+ * inteira.
+ */
+@ApplicationScoped
+public class UseCases {
+
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  TableName tableName(ProcessConfig config) {
+    return new TableName(config.tableName());
+  }
+
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  DraftsBucket draftsBucket(ProcessConfig config) {
+    return new DraftsBucket(config.draftsBucket());
+  }
+
+  /** NOTE: {@code Singleton}, porque um {@code Clock} do JDK não aceita proxy. */
+  @Produces
+  @Singleton
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
+  @Produces
+  @ApplicationScoped
+  GraphValidator graphValidator(ExpressionEngine expressions) {
+    return new GraphValidator(expressions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListProcesses listProcesses(Grants grants, Definitions definitions) {
+    return new ListProcesses(grants, definitions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewProcess viewProcess(Grants grants, Definitions definitions) {
+    return new ViewProcess(grants, definitions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreateProcess createProcess(Grants grants, Definitions definitions,
+      DraftDocuments drafts, Clock clock) {
+    return new CreateProcess(grants, definitions, drafts, clock,
+        () -> new ProcessId(Ids.newId()),
+        () -> new DraftRevisionId(Ids.newId()));
+  }
+
+  @Produces
+  @ApplicationScoped
+  EditProcess editProcess(Grants grants, Definitions definitions,
+      Clock clock) {
+    return new EditProcess(grants, definitions, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ArchiveProcess archiveProcess(Grants grants, Definitions definitions,
+      Clock clock) {
+    return new ArchiveProcess(grants, definitions, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RestoreProcess restoreProcess(Grants grants, Definitions definitions,
+      Clock clock) {
+    return new RestoreProcess(grants, definitions, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DuplicateProcess duplicateProcess(Grants grants, Definitions definitions,
+      DraftDocuments drafts, Receipts receipts, Clock clock) {
+    return new DuplicateProcess(grants, definitions, drafts, receipts, clock,
+        () -> new ProcessId(Ids.newId()),
+        () -> new DraftRevisionId(Ids.newId()));
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReadDraft readDraft(Grants grants, Definitions definitions,
+      DraftDocuments drafts) {
+    return new ReadDraft(grants, definitions, drafts);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SaveDraft saveDraft(Grants grants, Definitions definitions,
+      DraftDocuments drafts, Clock clock) {
+    return new SaveDraft(grants, definitions, drafts, clock,
+        () -> new DraftRevisionId(Ids.newId()));
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListRevisions listRevisions(Grants grants, Definitions definitions) {
+    return new ListRevisions(grants, definitions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListNodeTypes listNodeTypes(Grants grants) {
+    return new ListNodeTypes(grants);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ValidateProcess validateProcess(Grants grants, Definitions definitions,
+      Versions versions, GraphValidator validator) {
+    return new ValidateProcess(grants, definitions, versions, validator);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SimulateProcess simulateProcess(Grants grants, Definitions definitions,
+      Versions versions, ExpressionEngine expressions) {
+    return new SimulateProcess(grants, definitions, versions,
+        new Simulation(expressions));
+  }
+
+  @Produces
+  @ApplicationScoped
+  CompareRevisions compareRevisions(Grants grants, Definitions definitions,
+      DraftDocuments drafts, Versions versions) {
+    return new CompareRevisions(grants, definitions, drafts, versions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  PublishVersion publishVersion(Grants grants, Definitions definitions,
+      DraftDocuments drafts, Versions versions, Receipts receipts,
+      GraphValidator validator, Clock clock) {
+    return new PublishVersion(grants, definitions, drafts, versions, receipts,
+        validator, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListVersions listVersions(Grants grants, Definitions definitions,
+      Versions versions) {
+    return new ListVersions(grants, definitions, versions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReadVersion readVersion(Grants grants, Definitions definitions,
+      Versions versions) {
+    return new ReadVersion(grants, definitions, versions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeactivateVersion deactivateVersion(Grants grants, Definitions definitions,
+      Versions versions) {
+    return new DeactivateVersion(grants, definitions, versions);
+  }
+}
