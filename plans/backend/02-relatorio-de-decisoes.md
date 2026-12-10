@@ -2399,3 +2399,21 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Fonte**: `gradle-batch.impl.js`, `get-exclude-task.js` e `schema.json` do `@nx/gradle` 24.1.1; `nx show project` das seis aplicações; `target-merging.js` do Nx (`resolveNxTokensInOptions`).
 - **Registro**: no momento da escolha, antes da mudança.
 - **Resultado** (09/12/2026, 20:2x): com a correção, o comando do `pre-push` passou nas seis aplicações. Depois, com uma linha em branco acrescentada só ao `DataReferences.java` (e desfeita em seguida), o cenário que falhava se repetiu: `process:quarkusGenerateAppModel` e `process:quarkusGenerateCode` vieram do cache, e o `compileJava` e o `compileTestJava` rodaram. O comando passou, sem nenhuma falha de resolução. A rule `services-java` ganhou a descrição desta parte, e o PR #31 passa a fechar também a #30.
+
+### Fechamento (09/12/2026): merge, limpeza e registro no Project
+
+- **Feito**: o PR #31 entrou na `main` por rebase em 09/12/2026, às 20:43 (`6247877`), com todos os checks verdes, o quality gate OK e nenhum achado aberto no SonarCloud. A #5 e a #30 fecharam pelo `Closes`, e no Project as duas e o PR ficaram em `Done`. Na cópia local, o `git cherry` confirmou os 42 commits na `main`, e a árvore da branch era idêntica à da `main`. Depois disso, a branch `feat/GH-5-process-modeling` foi apagada (era `99970b9c`), e as referências remotas e o registro de worktrees foram limpos.
+- **Opções do status update**: 1) `ON_TRACK`, início em 2026-12-01 e data-alvo 2026-12-31: a 02 fechou em 09/12, antes da janela prevista (10/12 a 12/12). 2) `AT_RISK`, porque o plano 03 ainda descreve o Step Functions: perde, porque o realinhamento é trabalho de preparação da 03, que ainda não começou.
+- **Escolhida**: 1, pelo orquestrador. O risco do plano 03 vai na seção "Riscos". A milestone "02 Modelagem e publicação" fecha, porque a issue da entrega fechou (rule `github-tracking`).
+- **Fonte**: `gh pr view 31`, `gh issue view 5` e `gh issue view 30`, o Project 6 e o cronograma do índice dos planos.
+- **Registro**: no momento da escolha, antes de publicar; esta entrada fica na cópia de trabalho da `main` e entra no primeiro commit da entrega 03.
+
+### Fechamento (09/12/2026): revisão do cronograma depois da 02
+
+- **Fato**: a 02 fechou em 09/12/2026, três dias antes do fim previsto (12/12). A rule `github-tracking` pede revisar as datas das entregas seguintes a cada entrega fechada.
+- **Opções**: 1) antecipar em três dias a 03 e todas as seguintes, com a linha de corte (11, 10 e 08) ganhando folga antes de 31/12. 2) manter as datas, com os três dias de folga antes da 03. 3) antecipar só a 03 e manter as outras.
+- **Escolhida**: 1, **decidida pelo mantenedor** (a opção 1 foi apresentada como recomendada na pergunta).
+- **Novas datas**: 03 de 10/12 a 12/12; 04 de 13/12 a 14/12; 05 de 15/12 a 16/12; 06 de 17/12 a 18/12; 07 de 19/12 a 20/12; 09 em 21/12; 11 de 22/12 a 23/12; 10 de 24/12 a 25/12; 08 de 26/12 a 28/12. A 02 fica com as datas reais, de 08/12 a 09/12. As datas mudam nos campos "Start date" e "Target date" do Project 6, no prazo das milestones e na tabela do índice dos planos, e sai um status update da mudança de cronograma.
+- **Fonte**: pergunta e resposta na sessão de 09/12/2026; datas atuais lidas do Project 6, das milestones e do índice dos planos.
+- **Registro**: no momento da decisão, antes de mudar as datas.
+- **Feito** (09/12/2026, 21:58): as datas mudaram nos campos do Project 6 (com a 02 nas datas reais, de 08/12 a 09/12), no prazo das nove milestones e na tabela do índice dos planos; saiu o status update da mudança de cronograma. O primeiro texto dele repetia o "cerca de 4,8 pontos por dia" do índice, que é de 07/12 e já não vale; foi corrigido no próprio status update para a conta de agora: faltam 92 pontos para 22 dias (cerca de 4,2 por dia), e o ritmo medido de 01/12 a 09/12 foi de cerca de 4,3 (39 pontos em 9 dias).

@@ -49,16 +49,16 @@ O progresso fica **só nos planos**: checkbox por passo e o "Registro" de cada a
 | ---------- | ------ | ----------------- | ---------- |
 | 00         | 01/12  | 04/12 (concluída) | 13         |
 | 01         | 04/12  | 08/12 (concluída) | 13         |
-| 02         | 10/12  | 12/12             | 13         |
-| 03         | 13/12  | 15/12             | 13         |
-| 04         | 16/12  | 17/12             | 8          |
-| 05         | 18/12  | 19/12             | 8          |
-| 06         | 20/12  | 21/12             | 8          |
-| 07         | 22/12  | 23/12             | 8          |
-| 09         | 24/12  | 24/12             | 8          |
-| 11 (corte) | 25/12  | 26/12             | 13         |
-| 10 (corte) | 27/12  | 28/12             | 13         |
-| 08 (corte) | 29/12  | 31/12             | 13         |
+| 02         | 08/12  | 09/12 (concluída) | 13         |
+| 03         | 10/12  | 12/12             | 13         |
+| 04         | 13/12  | 14/12             | 8          |
+| 05         | 15/12  | 16/12             | 8          |
+| 06         | 17/12  | 18/12             | 8          |
+| 07         | 19/12  | 20/12             | 8          |
+| 09         | 21/12  | 21/12             | 8          |
+| 11 (corte) | 22/12  | 23/12             | 13         |
+| 10 (corte) | 24/12  | 25/12             | 13         |
+| 08 (corte) | 26/12  | 28/12             | 13         |
 
 ## Decisões tomadas
 
@@ -183,3 +183,4 @@ Cada uma com a recomendação e a entrega que ela bloqueia. O detalhe e os trade
 - 08/12/2026: entrega 02 em andamento na branch `feat/GH-5-process-modeling` (issue #5 em `In Progress`). O mantenedor pediu a entrega até o fim pelo caminho recomendado, com as escolhas no [relatório de decisões da 02](./02-relatorio-de-decisoes.md). Decididas P08, P14 e P24 pela recomendação; plano 02 revisto para o `process` e o Temporal (ADR 0039).
 - 09/12/2026: entrega 02 concluída, sem commit, na branch `feat/GH-5-process-modeling`: modelagem, validação, simulação, comparação e publicação de processos no serviço `process` (ADR 0039), o painel só pela API, o mock e a flag retirados; P08, P14 e P24 decididas pela recomendação; os 02.13, 02.15 e 02.17 retirados ou passados à 03 com o Temporal. Validação de fechamento e conferência pela tela registradas no plano 02; as escolhas, no [relatório de decisões da 02](./02-relatorio-de-decisoes.md). Commit e PR aguardam o pedido do mantenedor; a issue #5 segue `In Progress` até o merge. Próxima pela ordem: 03 (Execução e vínculo).
 - 09/12/2026: entrega 02 em revisão no PR [#31](https://github.com/mateusmacedo/process-platform/pull/31) (31 commits; a #5 fecha no merge). O relatório de decisões foi auditado contra as fontes e completado, e a falha intermitente do `pre-push` no Gradle do `process` está na [#30](https://github.com/mateusmacedo/process-platform/issues/30).
+- 09/12/2026: entrega 02 concluída e integrada pelo PR [#31](https://github.com/mateusmacedo/process-platform/pull/31) (merge por rebase, `6247877`); #5 e #30 fechadas, milestone 02 fechada e status update publicado. A 02 fechou três dias antes do fim previsto, e o mantenedor decidiu antecipar em três dias a 03 e as seguintes (tabela acima, Project 6 e prazos das milestones). Próxima: 03 (#6), começando pelo realinhamento do plano ao Temporal.
