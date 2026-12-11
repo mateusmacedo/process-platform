@@ -264,20 +264,12 @@ func TestBoardRoutesAceitamOsMaioresPedidosLegitimos(t *testing.T) {
 		"anexo no teto, em base64 no JSON": {
 			"/panel-api/v1/workspaces/ws-1/cards/card-1/attachments", attachmentUpload(binaryFile(attachmentCeilingBytes)),
 		},
-		"campo de transição no teto": {
-			"/panel-api/v1/workspaces/ws-1/boards/board-1/legacy-bindings",
-			[]byte(`{"value":"` + strings.Repeat("a", 256<<10) + `"}`),
-		},
 	}
 	for label, test := range cases {
 		t.Run(label, func(t *testing.T) {
 			service := &stubRelay{reply: relay.Reply{Status: http.StatusOK}}
-			method := http.MethodPost
-			if strings.HasSuffix(test.path, "legacy-bindings") {
-				method = http.MethodPut
-			}
 
-			response := boardThrough(service, writingFromPanel(httptest.NewRequest(method, test.path, bytes.NewReader(test.body))))
+			response := boardThrough(service, writingFromPanel(httptest.NewRequest(http.MethodPost, test.path, bytes.NewReader(test.body))))
 
 			if response.StatusCode != http.StatusOK || len(service.calls) != 1 || !bytes.Equal(service.calls[0].Body, test.body) {
 				t.Fatalf("esperava o pedido de %d bytes repassado inteiro, recebido %d", len(test.body), response.StatusCode)

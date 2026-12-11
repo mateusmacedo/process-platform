@@ -34,6 +34,8 @@ func TestBuildRouterRegistraAsRotasDeCadaServicoDoPainel(t *testing.T) {
 	cases := map[string]string{
 		"board":   "/panel-api/v1/workspaces/ws-1/boards",
 		"process": "/panel-api/v1/workspaces/ws-1/processes",
+		"run":     "/panel-api/v1/workspaces/ws-1/runs",
+		"task":    "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1",
 	}
 	for label, path := range cases {
 		t.Run(label, func(t *testing.T) {

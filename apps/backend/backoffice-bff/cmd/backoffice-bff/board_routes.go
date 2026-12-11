@@ -13,6 +13,9 @@ var boardRoutePatterns = []string{
 	"PATCH /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}",
 	"GET /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/archive",
+	"GET /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/bindings",
+	"PUT /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/bindings/{bindingKey}",
+	"DELETE /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/bindings/{bindingKey}",
 	"GET /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/cards",
 	"POST /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/cards",
 	"POST /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/card-types",
@@ -34,8 +37,6 @@ var boardRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/labels",
 	"PATCH /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/labels/{labelId}",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/labels/{labelId}",
-	"PUT /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/legacy-bindings",
-	"DELETE /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/legacy-bindings",
 	"PUT /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}",
 	"GET /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}",
@@ -44,6 +45,7 @@ var boardRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/archive",
 	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/restore",
 	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/copies",
+	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/delegations",
 	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/moves",
 	"PUT /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/assignee",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/assignee",
@@ -68,30 +70,26 @@ var boardRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/due/reopen",
 	"PUT /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/labels/{labelId}",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/labels/{labelId}",
-	"PUT /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/legacy-process",
-	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/legacy-process",
-	"PUT /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/legacy-step-of",
-	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/legacy-step-of",
 	"PUT /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/parent",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/parent",
 	"GET /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/relations",
 	"PUT /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/relations/{relatedCardId}",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/relations/{relatedCardId}",
+	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/runs",
 	"PUT /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/type",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/type",
 }
 
 // WHY: os comandos do board são granulares; o maior pedido legítimo é o anexo
-// no teto de 500 KB, que chega em base64 dentro do JSON com cerca de 683 KB (os
-// campos de transição vão até 256 KB). O teto deixa folga sobre ele e impede
-// que um pedido grande ocupe a memória da função; mesmo em base64, no evento
-// da Lambda, fica abaixo dos 6 MB que ela recebe por invocação.
+// no teto de 500 KB, que chega em base64 dentro do JSON com cerca de 683 KB. O
+// teto deixa folga sobre ele e impede que um pedido grande ocupe a memória da
+// função; mesmo em base64, no evento da Lambda, fica abaixo dos 6 MB que ela
+// recebe por invocação.
 const boardMaxRequestBytes = 1 << 20
 
-// WHY: a página de cartões pode trazer os campos de transição de cada um (até
-// 128 KB por cartão). O teto fica abaixo dos 6 MB que a Lambda devolve numa
-// invocação síncrona; acima disso a resposta falharia na Lambda de qualquer
-// jeito.
+// WHY: a página de cartões é a maior resposta do board. O teto fica abaixo dos
+// 6 MB que a Lambda devolve numa invocação síncrona; acima disso a resposta
+// falharia na Lambda de qualquer jeito.
 const boardMaxReplyBytes = 5 << 20
 
 func boardRelay(sessions *core.Sessions, sessionCookies cookies, client relayer) relayRoutes {

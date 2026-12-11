@@ -66,6 +66,15 @@ const boardTimeout = 10 * time.Second
 // de novo, fica abaixo dos 29 s dela.
 const processTimeout = 10 * time.Second
 
+// WHY: o run e o task também são outras funções e consultam o access a cada
+// comando; o prazo é o do board, que já cobre a partida a frio dos dois juntos.
+// O pior caminho desta função, chamar o serviço, renovar o token no provedor e
+// chamar de novo, fica abaixo dos 29 s dela.
+const (
+	runTimeout  = 10 * time.Second
+	taskTimeout = 10 * time.Second
+)
+
 func buildRouter(
 	ctx context.Context,
 	getenv func(string) string,
@@ -100,10 +109,14 @@ func buildRouter(
 	}
 	boardHTTP := forwardingRequestID(&http.Client{Timeout: boardTimeout})
 	processHTTP := forwardingRequestID(&http.Client{Timeout: processTimeout})
+	runHTTP := forwardingRequestID(&http.Client{Timeout: runTimeout})
+	taskHTTP := forwardingRequestID(&http.Client{Timeout: taskTimeout})
 	relays := []relayRoutes{
 		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
 		boardRelay(sessions, sessionCookies, relay.NewClient(settings.boardBaseURL, boardHTTP, boardMaxReplyBytes)),
 		processRelay(sessions, sessionCookies, relay.NewClient(settings.processBaseURL, processHTTP, processMaxReplyBytes)),
+		runRelay(sessions, sessionCookies, relay.NewClient(settings.runBaseURL, runHTTP, runMaxReplyBytes)),
+		taskRelay(sessions, sessionCookies, relay.NewClient(settings.taskBaseURL, taskHTTP, taskMaxReplyBytes)),
 	}
 	return newRouter(handlers, protection, relays...), nil
 }

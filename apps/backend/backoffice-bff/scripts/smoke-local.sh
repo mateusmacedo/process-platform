@@ -189,6 +189,8 @@ sign_in_at_provider() {
 
 [[ -n "${BOARD_BASE_URL}" ]] || { fail "o board não está implantado no Floci (pnpm nx deploy board)"; exit 1; }
 [[ -n "${PROCESS_BASE_URL}" ]] || { fail "o process não está implantado no Floci (pnpm nx deploy process)"; exit 1; }
+[[ -n "${RUN_BASE_URL}" ]] || { fail "o run não está implantado no Floci (pnpm nx deploy run)"; exit 1; }
+[[ -n "${TASK_BASE_URL}" ]] || { fail "o task não está implantado no Floci (pnpm nx deploy task)"; exit 1; }
 lambda_api_id="$(aws apigatewayv2 get-apis --query "Items[?Name=='local-backoffice-bff'].ApiId | [0]" --output text)"
 [[ -n "${lambda_api_id}" && "${lambda_api_id}" != None ]] ||
   { fail "o BFF não está implantado no Floci (pnpm nx deploy backoffice-bff)"; exit 1; }
@@ -293,6 +295,11 @@ expect "salvar o rascunho sem If-Match responde o 428 do process" \
     "$(jq -cn --argjson document "${process_document}" '{document: $document}')")" 428
 expect "o 428 volta com o código do process" "$(jq -r .error.code "${work_dir}/body")" precondition_required
 
+expect "o run responde a lista de execuções pelo BFF" \
+  "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/runs")" 200
+expect "o task responde a lista de tarefas pelo BFF" \
+  "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/tasks")" 200
+
 readonly lambda_cards_url="${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/cards"
 expect "na Lambda, a lista de quadros responde 200" \
   "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/boards")" 200
@@ -300,6 +307,10 @@ expect "na Lambda, a lista traz o quadro criado" "$(jq -r '.items[0].id' "${work
 expect "na Lambda, a lista de processos responde 200" \
   "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/processes")" 200
 expect "na Lambda, a lista traz o processo criado" "$(jq -r '.items[0].id' "${work_dir}/body")" "${process_id}"
+expect "na Lambda, a lista de execuções responde 200" \
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/runs")" 200
+expect "na Lambda, a lista de tarefas responde 200" \
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/tasks")" 200
 expect "na Lambda, anexar 500 KB responde 201" \
   "$(write_panel POST "${lambda_cards_url}/${card_id}/attachments" lambda-attachment -H "${json_content_type}" \
     --data-binary "@${upload_json}")" 201
