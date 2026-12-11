@@ -15,13 +15,13 @@
     },
     "type": {
       "type": "string",
-      "description": "Gatilho do serviço: http (API Gateway, com a aplicação e o núcleo) ou dynamodb-stream (consumidor do DynamoDB Streams, uma aplicação separada sobre o núcleo de um serviço que já existe).",
-      "enum": ["http", "dynamodb-stream"],
+      "description": "Gatilho do serviço: http (API Gateway, com a aplicação e o núcleo), dynamodb-stream (consumidor do DynamoDB Streams, uma aplicação separada sobre o núcleo de um serviço que já existe) ou worker (aplicação só de container, sem Lambda, com Dockerfile e os targets docker:*, sobre o núcleo de um serviço que já existe).",
+      "enum": ["http", "dynamodb-stream", "worker"],
       "default": "http"
     },
     "service": {
       "type": "string",
-      "description": "Só no tipo dynamodb-stream: o serviço Java do qual a aplicação faz parte. Ela usa o <service>-core e fica em apps/backend/<service>/<resto do nome>; o nome precisa começar por <service>-."
+      "description": "Só nos tipos dynamodb-stream e worker: o serviço Java do qual a aplicação faz parte. Ela usa o <service>-core e fica em apps/backend/<service>/<resto do nome>; o nome precisa começar por <service>-."
     },
     "streamParam": {
       "type": "string",
@@ -29,7 +29,7 @@
     },
     "directory": {
       "type": "string",
-      "description": "Diretório do serviço (padrão: apps/backend/<name> no http e apps/backend/<service>/<resto do nome> no dynamodb-stream)."
+      "description": "Diretório do serviço (padrão: apps/backend/<name> no http e apps/backend/<service>/<resto do nome> no dynamodb-stream e no worker)."
     },
     "domain": {
       "type": "string",
@@ -47,14 +47,14 @@
     },
     "memorySize": {
       "type": "integer",
-      "description": "Memória da Lambda em MB.",
+      "description": "Memória da Lambda em MB (sem efeito no worker).",
       "minimum": 128,
       "maximum": 10240,
       "default": 256
     },
     "timeout": {
       "type": "integer",
-      "description": "Timeout da Lambda em segundos (o HTTP API corta em 30 s; padrão 29 no http e 60 no dynamodb-stream).",
+      "description": "Timeout da Lambda em segundos (o HTTP API corta em 30 s; padrão 29 no http e 60 no dynamodb-stream; sem efeito no worker).",
       "minimum": 1,
       "maximum": 900
     },

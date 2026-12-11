@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Variáveis do <%= serviceName %> no container local, no formato do
+# `docker run --env-file` (NOME=valor por linha), lidas do contrato SSM do
+# Floci. Quem chama é o `pnpm nx docker:run <%= serviceName %>`, pelo
+# `tools/container/image.sh run --env-from`.
+set -euo pipefail
+
+readonly region="${AWS_REGION:-us-east-1}"
+
+# WHY: o container está na rede <%= dockerNetwork %>, onde o Floci atende pelo
+# nome do serviço do compose, e não por localhost.
+cat <<EOF
+AWS_ENDPOINT_URL=http://floci:4566
+AWS_REGION=${region}
+AWS_ACCESS_KEY_ID=test
+AWS_SECRET_ACCESS_KEY=test
+LOG_LEVEL=${LOG_LEVEL:-INFO}
+EOF

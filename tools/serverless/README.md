@@ -146,11 +146,12 @@ bit de execução, então o artefato é reprodutível.
 pnpm nx g ./tools/serverless:service-go payments --type=sqs --architecture=arm64
 pnpm nx g ./tools/serverless:service-java access
 pnpm nx g ./tools/serverless:service-java board-consumer --type=dynamodb-stream --service=board
+pnpm nx g ./tools/serverless:service-java run-worker --type=worker --service=run
 ```
 
 Tipos: `http` (HTTP API), `sqs` (fila com DLQ) e `scheduled` (EventBridge) no
-`service-go`; `http` e `dynamodb-stream` (consumidor do DynamoDB Streams) no
-`service-java`. Os
+`service-go`; `http`, `dynamodb-stream` (consumidor do DynamoDB Streams) e
+`worker` (aplicação só de container) no `service-java`. Os
 serviços vão para `apps/backend/<nome>`, com `frameworkVersion: '4'`,
 `stage: ${opt:stage, 'local'}` e parâmetros em
 `${ssm:/playground/<stage>/<região>/<serviço>/<recurso>/<atributo>, <padrão>}`.
@@ -201,7 +202,8 @@ execuções: `spotlessApply` da aplicação e do núcleo, `resolveAndLockAll
 gerador avisa qual comando rodar à mão e o serviço continua gerado. O pacote
 Java é `<basePackage>.<nome sem hífens>` (`--basePackage`, padrão
 `dev.playground`), e um nome que vira palavra reservada do Java é recusado.
-O gerador não cria `Dockerfile` nem os targets `docker:*`.
+Nos tipos `http` e `dynamodb-stream`, o gerador não cria `Dockerfile` nem os
+targets `docker:*`; o `worker` cria (abaixo).
 
 No `service-java`, o tipo `dynamodb-stream` cria a aplicação Quarkus separada
 de gatilhos não HTTP de um serviço Java que já existe
@@ -220,6 +222,24 @@ que para no primeiro registro que falha e devolve `batchItemFailures`), o
 `ReportBatchItemFailures`, e cria a fila de falhas do gatilho, que é da função
 pela regra 5 do ADR 0004. O timeout padrão é 60 s. O Gradle roda duas vezes:
 `spotlessApply` e `resolveAndLockAll --write-locks`, só da aplicação.
+
+No `service-java`, o tipo `worker` cria a aplicação de container de um serviço
+Java que já existe ([ADR 0008](../../docs/adr/0008-adapters-de-runtime.md)),
+com as mesmas regras de nome, pasta e pacote do `dynamodb-stream`
+(`--service=<serviço>` obrigatório, sobre o `<serviço>-core`; `run-worker`
+vira `apps/backend/run/worker` e `dev.playground.run.worker`). Ela não tem
+extensão de Lambda, `serverless.yml` nem rota HTTP de domínio: só o
+`quarkus-smallrye-health`, os logs JSON e o `WorkerLifecycle` em `config/`
+(partida, parada e prontidão, que cai no `SIGTERM` enquanto o trabalho drena).
+O gerador cria também o `Dockerfile` (fast-jar em JVM, Gradle dentro da
+imagem, bases fixadas por digest, UID 10001, `exec java` como PID 1), o
+`scripts/container-env.sh` (as variáveis do container local, lidas do SSM) e
+os targets `docker:build`, `docker:run` (na rede `playground-floci`, com as
+variáveis do script) e `docker:push-floci` no `project.json`, todos pelo
+`tools/container/image.sh` ([guia](../../docs/guides/imagens-de-container.md)).
+As opções `streamParam`, `memorySize` e `timeout` não se aplicam, e o
+Serverless não entra no `package.json` da raiz. O Gradle roda duas vezes, como
+no `dynamodb-stream`, só da aplicação.
 
 ### Lib Java
 
@@ -282,10 +302,12 @@ de `nx reset`.
   repositório. O primeiro serviço Java de fila ou agendado define o modelo,
   que então vira template, de preferência como outra função da aplicação de
   gatilhos não HTTP.
-- **Imagem de container no `service-java`**: o gerador não cria o
-  `Dockerfile` nem os targets `docker:*`, e hoje nenhum serviço do repositório
-  tem imagem. O primeiro serviço Java em container define o modelo, que então
-  vira template.
+- **Imagem de container nos tipos `http` e `dynamodb-stream`**: só o
+  `worker` nasce com `Dockerfile` e os targets `docker:*`. O serviço HTTP que
+  for para container reaproveita o modelo do `worker`.
+- **Driver de fila no template do `worker`**: o laço de long-polling do SQS
+  nasceu à mão no `run-worker` (`adapters/in/queue`); o segundo worker de fila
+  o leva para o template.
 
 ## Testes
 

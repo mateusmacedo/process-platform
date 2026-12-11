@@ -16,8 +16,8 @@ import { biomeFormatTask } from '../shared/biome-format.js';
 import { gradleTasks } from '../shared/gradle-tasks.js';
 import { serviceJavaGenerator } from './generator.js';
 import {
+  componentGradleInvocations,
   serviceGradleInvocations,
-  streamGradleInvocations,
 } from './gradle-invocations.js';
 
 // WHY: o formatador real depende do que o workspace tem instalado; o que
@@ -252,12 +252,12 @@ describe('serviceJavaGenerator', () => {
     expect(tree.exists(ROOT)).toBe(false);
   });
 
-  it('recusa as opções do consumidor do stream no tipo http', async () => {
+  it('recusa no tipo http as opções das aplicações de outro serviço', async () => {
     await expect(generate({ service: 'board' })).rejects.toThrow(
-      'só se aplicam ao tipo dynamodb-stream',
+      'só se aplicam aos tipos dynamodb-stream e worker',
     );
     await expect(generate({ streamParam: 'board/table' })).rejects.toThrow(
-      'só se aplicam ao tipo dynamodb-stream',
+      'só se aplicam aos tipos dynamodb-stream e worker',
     );
     expect(read('settings.gradle')).toBe(SETTINGS);
   });
@@ -438,7 +438,7 @@ project(':board-consumer').projectDir =
     expect(gradleTasks).toHaveBeenCalledWith({
       workspaceRoot: tree.root,
       projectName: 'board-consumer',
-      invocations: streamGradleInvocations('board-consumer'),
+      invocations: componentGradleInvocations('board-consumer'),
     });
     expect(callback).toBeTypeOf('function');
   });

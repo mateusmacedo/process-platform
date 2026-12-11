@@ -1,0 +1,29 @@
+package <%= javaPackage %>.config;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import io.quarkus.runtime.ShutdownEvent;
+import io.quarkus.runtime.StartupEvent;
+import org.eclipse.microprofile.health.HealthCheckResponse.Status;
+import org.junit.jupiter.api.Test;
+
+class WorkerLifecycleTest {
+
+  @Test
+  void isReadyAfterStarting() {
+    WorkerLifecycle lifecycle = new WorkerLifecycle();
+
+    lifecycle.started(new StartupEvent());
+
+    assertEquals(Status.UP, lifecycle.call().getStatus());
+  }
+
+  @Test
+  void isNotReadyWhileStopping() {
+    WorkerLifecycle lifecycle = new WorkerLifecycle();
+
+    lifecycle.stopping(new ShutdownEvent());
+
+    assertEquals(Status.DOWN, lifecycle.call().getStatus());
+  }
+}
