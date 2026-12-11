@@ -40,6 +40,28 @@ variable "clients" {
   }))
 }
 
+variable "resource_servers" {
+  description = "Servidores de recursos do pool, pelo identificador, com os escopos que os clients de máquina podem pedir."
+  type = map(object({
+    name   = string
+    scopes = map(string)
+  }))
+  default = {}
+}
+
+variable "machine_clients" {
+  description = "App clients de máquina (credenciais de cliente, com segredo), por nome, com os escopos no formato `<servidor>/<escopo>`."
+  type = map(object({
+    scopes = list(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for client in values(var.machine_clients) : length(client.scopes) > 0])
+    error_message = "Todo client de máquina pede pelo menos um escopo."
+  }
+}
+
 variable "access_token_validity_minutes" {
   description = "Validade do access token e do ID token, em minutos."
   type        = number

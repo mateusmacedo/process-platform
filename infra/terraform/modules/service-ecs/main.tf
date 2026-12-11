@@ -3,7 +3,7 @@ data "aws_region" "current" {}
 locals {
   resource_name = "${var.name}-ecs"
 
-  container = {
+  base_container = {
     name         = var.name
     image        = var.image
     essential    = true
@@ -22,6 +22,22 @@ locals {
       }
     }
   }
+
+  # WHY: sem o comando, a chave healthCheck nem entra na definição; um null
+  # nela faria o plan mostrar diferença a cada execução.
+  container_health_checks = [
+    for command in var.health_check_command == null ? [] : [var.health_check_command] : {
+      healthCheck = {
+        command     = command
+        interval    = 10
+        timeout     = 5
+        retries     = 3
+        startPeriod = 30
+      }
+    }
+  ]
+
+  container = merge(local.base_container, local.container_health_checks...)
 }
 
 data "aws_iam_policy_document" "assume_ecs_tasks" {
@@ -106,7 +122,12 @@ resource "aws_ecs_task_definition" "this" {
   tags = var.tags
 }
 
+# NOTE: sem ALB (load_balancer_enabled = false, o caso de um worker que só
+# consome fila), não há target group nem regra; a saúde fica com o health check
+# do container (health_check_command).
 resource "aws_lb_target_group" "this" {
+  count = var.load_balancer_enabled ? 1 : 0
+
   name                 = local.resource_name
   vpc_id               = var.vpc_id
   target_type          = "ip"
@@ -134,7 +155,7 @@ resource "aws_ecs_service" "this" {
   launch_type                        = "FARGATE"
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
-  health_check_grace_period_seconds  = 30
+  health_check_grace_period_seconds  = var.load_balancer_enabled ? 30 : null
   propagate_tags                     = "SERVICE"
 
   network_configuration {
@@ -143,10 +164,14 @@ resource "aws_ecs_service" "this" {
     assign_public_ip = var.assign_public_ip
   }
 
-  load_balancer {
-    target_group_arn = aws_lb_target_group.this.arn
-    container_name   = var.name
-    container_port   = var.container_port
+  dynamic "load_balancer" {
+    for_each = aws_lb_target_group.this
+
+    content {
+      target_group_arn = load_balancer.value.arn
+      container_name   = var.name
+      container_port   = var.container_port
+    }
   }
 
   deployment_circuit_breaker {

@@ -3,6 +3,9 @@
 #
 # NOTE: o Floci é descartável; o destroy local precisa levar o pool junto, por
 # isso a proteção contra exclusão fica desligada aqui.
+#
+# NOTE: o client de máquina do run lê as versões publicadas no process, para o
+# worker do Temporal carregar o grafo (ADR 0030 e ADR 0033).
 module "identity" {
   source = "../../../modules/cognito"
 
@@ -17,6 +20,17 @@ module "identity" {
       callback_urls = ["${var.backoffice_url}/auth/callback"]
       logout_urls   = ["${var.backoffice_url}/entrar"]
     }
+  }
+
+  resource_servers = {
+    playground-services = {
+      name   = "Serviços da plataforma"
+      scopes = { "processes.read" = "Ler versões publicadas de processos" }
+    }
+  }
+
+  machine_clients = {
+    run = { scopes = ["playground-services/processes.read"] }
   }
 
   groups = {
@@ -40,5 +54,19 @@ resource "aws_secretsmanager_secret_version" "backoffice_cognito_client" {
   secret_string = jsonencode({
     client_id     = module.identity.client_ids["backoffice"]
     client_secret = module.identity.client_secrets["backoffice"]
+  })
+}
+
+resource "aws_secretsmanager_secret" "run_cognito_client" {
+  name                    = "playground/local/run/cognito-client"
+  description             = "Cognito machine client credentials used by the run worker"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "run_cognito_client" {
+  secret_id = aws_secretsmanager_secret.run_cognito_client.id
+  secret_string = jsonencode({
+    client_id     = module.identity.machine_client_ids["run"]
+    client_secret = module.identity.machine_client_secrets["run"]
   })
 }

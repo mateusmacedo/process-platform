@@ -23,6 +23,8 @@ locals {
     flatten([
       for name in keys(var.services) : ["${name}/ecr-repository/url", "${name}/ecr-repository/arn"]
     ]),
+    flatten([for svc in values(var.services) : values(svc.environment_parameters)]),
+    flatten([for svc in values(var.services) : [for permission in svc.task_permissions : permission.resource_parameters]]),
   ))
 }
 
@@ -88,8 +90,19 @@ locals {
       image              = "${local.contract["${name}/ecr-repository/url"]}:${coalesce(svc.image_tag, local.image_tag)}"
       ecr_repository_arn = local.contract["${name}/ecr-repository/arn"]
       host               = "${name}.${var.domain_name}"
+      environment = merge(svc.environment, {
+        for variable, parameter in svc.environment_parameters : variable => (
+          svc.parameter_host == null
+          ? local.contract[parameter]
+          : replace(local.contract[parameter], svc.parameter_host.from, svc.parameter_host.to)
+        )
+        }, svc.image_tag_variable == null ? {} : {
+        (svc.image_tag_variable) = coalesce(svc.image_tag, local.image_tag)
+      })
     })
   }
+
+  routed_services = { for name, svc in local.services : name => svc if svc.load_balancer }
 
   ec2_services = { for name, svc in local.services : name => svc if contains(keys(svc.stages), "ec2") }
   ecs_services = { for name, svc in local.services : name => svc if contains(keys(svc.stages), "ecs") }
@@ -133,6 +146,28 @@ module "ecs" {
   cpu                = each.value.cpu
   memory             = each.value.memory
   log_retention_days = 7
+
+  load_balancer_enabled = each.value.load_balancer
+  health_check_command  = each.value.health_check_command
+}
+
+# NOTE: as permissões do serviço ficam na role da task, identity-based, com os
+# ARNs lidos do contrato SSM (ADR 0009).
+resource "aws_iam_role_policy" "ecs_task" {
+  for_each = { for name, svc in local.ecs_services : name => svc if length(svc.task_permissions) > 0 }
+
+  name = "service"
+  role = module.ecs[each.key].task_role_name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      for permission in each.value.task_permissions : {
+        Effect   = "Allow"
+        Action   = permission.actions
+        Resource = [for parameter in permission.resource_parameters : local.contract[parameter]]
+      }
+    ]
+  })
 }
 
 module "eks" {
@@ -150,7 +185,7 @@ module "eks" {
 
 module "route" {
   source   = "../../../modules/service-route"
-  for_each = local.services
+  for_each = local.routed_services
 
   listener_arn  = local.platform.listener_arn
   priority      = each.value.priority

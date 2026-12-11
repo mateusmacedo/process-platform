@@ -86,6 +86,51 @@ resource "aws_cognito_user_pool_client" "this" {
   }
 }
 
+resource "aws_cognito_resource_server" "this" {
+  for_each = var.resource_servers
+
+  identifier   = each.key
+  name         = each.value.name
+  user_pool_id = aws_cognito_user_pool.this.id
+
+  dynamic "scope" {
+    for_each = each.value.scopes
+    content {
+      scope_name        = scope.key
+      scope_description = scope.value
+    }
+  }
+}
+
+# WHY: o client de máquina serve a um serviço que consulta outro sem pessoa na
+# ponta (ADR 0033): só credenciais de cliente, sem URL de retorno, sem fluxo de
+# pessoa e com o escopo de leitura que o serviço consultado confere.
+resource "aws_cognito_user_pool_client" "machine" {
+  for_each = var.machine_clients
+
+  name         = each.key
+  user_pool_id = aws_cognito_user_pool.this.id
+
+  generate_secret     = true
+  explicit_auth_flows = ["ALLOW_REFRESH_TOKEN_AUTH"]
+
+  allowed_oauth_flows_user_pool_client = true
+  allowed_oauth_flows                  = ["client_credentials"]
+  allowed_oauth_scopes                 = each.value.scopes
+  supported_identity_providers         = ["COGNITO"]
+
+  prevent_user_existence_errors = "ENABLED"
+  enable_token_revocation       = true
+
+  access_token_validity = var.access_token_validity_minutes
+
+  token_validity_units {
+    access_token = "minutes"
+  }
+
+  depends_on = [aws_cognito_resource_server.this]
+}
+
 resource "aws_cognito_user_group" "this" {
   for_each = var.groups
 

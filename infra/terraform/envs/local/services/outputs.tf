@@ -1,7 +1,7 @@
 output "routes" {
   description = "Como cada serviço é alcançado no ALB (host e path), com o peso de cada estágio."
   value = {
-    for name, svc in local.services : name => {
+    for name, svc in local.routed_services : name => {
       host    = svc.host
       path    = "/${name}"
       weights = module.route[name].weights
