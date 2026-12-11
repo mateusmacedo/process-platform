@@ -1,11 +1,7 @@
 import type { ApiResult } from '@/shared/api/api-result';
 
-import type { Board } from '../model/board';
-import {
-  boardProcess,
-  delegatedPair,
-  processBoard,
-} from '../model/process-test-data';
+import type { Board, BoardCard } from '../model/board';
+import { testBoard } from '../model/board-test-data';
 import {
   boardMembersOf,
   boardSeedOf,
@@ -16,12 +12,21 @@ import { boardFromService } from './service-board';
 import { cardFromService } from './service-cards';
 
 const WORKSPACE_ID = 'w-1';
-const PAIR = delegatedPair({ ownerId: 'c1', childId: 'c2', stepRef: 'a' });
-const PLAIN = processBoard({
-  todo: [PAIR.owner],
-  doing: [PAIR.child],
+const OWNER: BoardCard = {
+  id: 'c1',
+  title: 'Dono',
+  run: { runId: 'run-1', startPending: false },
+};
+const CHILD: BoardCard = {
+  id: 'c2',
+  title: 'Filho',
+  parentId: 'c1',
+  delegatedTaskId: 'run-1.a-1',
+};
+const PLAIN = testBoard({
+  todo: [OWNER],
+  doing: [CHILD],
   rules: { doneWaitsProcess: true, childInherits: true },
-  processes: [boardProcess()],
 });
 const BOARD: Board = {
   ...PLAIN,
@@ -35,7 +40,6 @@ const BOARD: Board = {
     ...PLAIN.config,
     keyPrefix: 'OP',
     people: [{ id: 'p-bia', name: 'Bia' }],
-    startBindings: [{ id: 's1', laneId: 'doing', process: boardProcess() }],
   },
 };
 
@@ -47,7 +51,7 @@ function acceptedValue<T>(result: ApiResult<T>): T {
 }
 
 describe('semente do serviço simulado a partir do quadro da tela', () => {
-  it('devolve à tela as colunas, as regras, as etiquetas e os campos de transição do quadro', async () => {
+  it('devolve à tela as colunas, as regras e as etiquetas do quadro', async () => {
     const service = createFakeBoardService();
     service.seed(boardSeedOf(BOARD));
 
@@ -62,15 +66,13 @@ describe('semente do serviço simulado a partir do quadro da tela', () => {
     expect(read.config.keyPrefix).toBe('OP');
     expect(read.config.doneLaneId).toBe('done');
     expect(read.config.rules).toEqual(BOARD.config.rules);
-    expect(read.config.startBindings).toEqual(BOARD.config.startBindings);
-    expect(read.processes).toEqual(BOARD.processes);
     expect(read.labels).toEqual(BOARD.labels);
     expect(read.lanes[1]).toEqual(
       expect.objectContaining({ wipLimit: 2, wipStrict: true, locked: true }),
     );
   });
 
-  it('devolve à tela o processo do card e a etapa delegada ao filho', async () => {
+  it('devolve à tela a execução reservada no card e a etapa delegada ao filho', async () => {
     const service = createFakeBoardService();
     service.seed(boardSeedOf(BOARD));
 
@@ -81,8 +83,8 @@ describe('semente do serviço simulado a partir do quadro da tela', () => {
       await service.cards.viewCard({ workspaceId: WORKSPACE_ID, cardId: 'c2' }),
     );
 
-    expect(cardFromService(owner).process).toEqual(PAIR.owner.process);
-    expect(cardFromService(child).stepOf).toEqual(PAIR.child.stepOf);
+    expect(cardFromService(owner).run).toEqual(OWNER.run);
+    expect(cardFromService(child).delegatedTaskId).toBe('run-1.a-1');
     expect(cardFromService(child).parentId).toBe('c1');
   });
 

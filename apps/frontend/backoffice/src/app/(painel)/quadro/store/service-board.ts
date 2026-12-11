@@ -6,7 +6,7 @@ import type {
 } from '@/shared/api/board-contract';
 
 import type { Board, BoardLane, BoardRules, LanePage } from '../model/board';
-import { cardTypesOf, legacyBindingsOf } from './service-catalog';
+import { cardTypesOf } from './service-catalog';
 
 export const LANE_LOADING: LanePage = { kind: 'loading' };
 
@@ -58,22 +58,16 @@ export interface WithSummaryParams {
   readonly summary: BoardSummary;
 }
 
-/**
- * O quadro com o que o serviço devolveu dele: prefixo, coluna de conclusão, regras, etiquetas e, do campo de
- * transição, os inícios automáticos e os roteiros de processo.
- */
+/** O quadro com o que o serviço devolveu dele: prefixo, coluna de conclusão, regras e etiquetas. */
 export function withSummary({ board, summary }: WithSummaryParams): Board {
-  const legacy = legacyBindingsOf(summary.legacyBindings);
   return {
     ...board,
     labels: summary.labels,
-    processes: legacy.processes,
     config: {
       ...board.config,
       keyPrefix: summary.codePrefix,
       doneLaneId: summary.doneColumnId ?? undefined,
       rules: rulesOf(summary.rules),
-      startBindings: legacy.startBindings,
     },
   };
 }

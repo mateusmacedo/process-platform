@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { RunEvent, RunEventKind } from '@/shared/process/run';
+import type { RunEvent, RunEventKind } from '@/shared/process/step-marks';
 
 import { RunStepPanel, type RunStepPanelProps } from './run-step-panel';
 import type { BlockInfo, StepDetails } from './step-details';

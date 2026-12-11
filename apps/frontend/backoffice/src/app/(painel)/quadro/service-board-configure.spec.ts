@@ -8,14 +8,13 @@ import { configureParts } from './service-board-configure';
 const board = SERVICE_TEST_BOARD;
 
 describe('configureParts', () => {
-  it('pede só o que mudou: prefixo válido, coluna de conclusão, regras e inícios automáticos', () => {
+  it('pede só o que mudou: prefixo válido, coluna de conclusão e regras', () => {
     const parts = configureParts({
       board,
       settings: {
         keyPrefix: 'vd',
         doneLaneId: null,
         rules: { parentWaitsChildren: true },
-        startBindings: [],
       },
     });
 
@@ -24,7 +23,6 @@ describe('configureParts', () => {
       { kind: 'done-column', columnId: null },
       { kind: 'rule', rule: 'parentWaitsChildren', enabled: true },
       { kind: 'rule', rule: 'childInherits', enabled: false },
-      { kind: 'legacy-bindings', startBindings: [], processes: [] },
     ]);
   });
 
@@ -35,7 +33,6 @@ describe('configureParts', () => {
         keyPrefix: '1',
         doneLaneId: 'done',
         rules: { childInherits: true },
-        startBindings: board.config.startBindings,
       },
     });
 

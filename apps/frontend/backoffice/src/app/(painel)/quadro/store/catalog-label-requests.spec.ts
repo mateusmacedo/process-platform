@@ -1,7 +1,6 @@
 import { succeeded } from '@/shared/api/api-result';
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 
-import { boardProcess } from '../model/process-test-data';
 import {
   boardWithTodo,
   cardOnScreen,
@@ -133,46 +132,5 @@ describe('sendCatalogIntent: etiquetas', () => {
       kind: 'refused',
       message: BOARD_ERROR_MESSAGES.not_found,
     });
-  });
-});
-
-describe('sendCatalogIntent: vínculos de processo', () => {
-  it('grava os inícios automáticos e os roteiros no campo de transição do quadro', async () => {
-    const { store } = await loadedStore();
-    const process = boardProcess();
-
-    const outcome = await store.send({
-      kind: 'legacy-bindings',
-      startBindings: [{ id: 'sb-1', laneId: 'todo', process }],
-      processes: [process],
-    });
-
-    const config = store.snapshot().board?.config;
-    expect(outcome.kind).toBe('done');
-    expect(config?.startBindings).toEqual([
-      expect.objectContaining({ id: 'sb-1', laneId: 'todo', process }),
-    ]);
-    expect(store.snapshot().board?.processes).toEqual([process]);
-  });
-
-  it('tira o campo do serviço quando os dois ficam vazios', async () => {
-    const { service, store } = await loadedStore();
-    const storeLegacyBindings = vi.spyOn(service.board, 'storeLegacyBindings');
-    const process = boardProcess();
-    await store.send({
-      kind: 'legacy-bindings',
-      startBindings: [],
-      processes: [process],
-    });
-
-    await store.send({
-      kind: 'legacy-bindings',
-      startBindings: [],
-      processes: [],
-    });
-
-    expect(storeLegacyBindings.mock.calls[1][0].value).toBeNull();
-    expect(store.snapshot().board?.processes).toBeUndefined();
-    expect(store.snapshot().board?.config.startBindings).toBeUndefined();
   });
 });

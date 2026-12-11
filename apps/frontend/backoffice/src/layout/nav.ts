@@ -67,8 +67,18 @@ export const navItems: readonly NavItem[] = [
         href: '/processos',
         permission: 'processes:read',
       },
-      { kind: 'link', name: 'Execuções', href: '/processos/execucao' },
-      { kind: 'link', name: 'Tarefas', href: '/processos/tarefas' },
+      {
+        kind: 'link',
+        name: 'Execuções',
+        href: '/processos/execucao',
+        permission: 'executions:read',
+      },
+      {
+        kind: 'link',
+        name: 'Tarefas',
+        href: '/processos/tarefas',
+        permission: 'tasks:read',
+      },
     ],
   },
   {

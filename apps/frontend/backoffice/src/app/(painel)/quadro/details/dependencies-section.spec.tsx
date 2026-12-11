@@ -7,12 +7,12 @@ import {
 } from '@testing-library/react';
 
 import type { Board } from '../model/board';
-import { cardOf, processBoard } from '../model/process-test-data';
+import { cardOf, testBoard } from '../model/board-test-data';
 import { DependenciesSection } from './dependencies-section';
 
 // C é bloqueado por B (pendente) e por E (concluído); B é bloqueado por A; D está solto.
 function chainBoard(withoutDoneLane = false): Board {
-  return processBoard({
+  return testBoard({
     todo: [
       { id: 'a', title: 'A' },
       { id: 'b', title: 'B', blockedBy: ['a'] },
@@ -223,7 +223,7 @@ describe('DependenciesSection', () => {
   });
 
   it('diz quando nenhum outro card pode bloquear o card', async () => {
-    const board = processBoard({ todo: [{ id: 'a', title: 'A' }] });
+    const board = testBoard({ todo: [{ id: 'a', title: 'A' }] });
     setup({ board, cardId: 'a' });
 
     expect(

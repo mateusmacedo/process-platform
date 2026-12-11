@@ -111,9 +111,31 @@ describe('allowsRoute', () => {
     expect(allows({ pathname: '/processos', platformAdmin: true })).toBe(true);
   });
 
-  it('não exige processes:read nas execuções e nas tarefas, que leem os quadros', () => {
-    expect(allows({ pathname: '/processos/execucao' })).toBe(true);
-    expect(allows({ pathname: '/processos/tarefas' })).toBe(true);
+  it('abre as execuções só a quem tem executions:read ou administra a plataforma', () => {
+    expect(
+      allows({
+        pathname: '/processos/execucao',
+        permissions: ['executions:read'],
+      }),
+    ).toBe(true);
+    expect(
+      allows({ pathname: '/processos/execucao', permissions: ['tasks:read'] }),
+    ).toBe(false);
+    expect(
+      allows({ pathname: '/processos/execucao', platformAdmin: true }),
+    ).toBe(true);
+  });
+
+  it('abre as tarefas só a quem tem tasks:read ou administra a plataforma', () => {
+    expect(
+      allows({ pathname: '/processos/tarefas', permissions: ['tasks:read'] }),
+    ).toBe(true);
+    expect(
+      allows({ pathname: '/processos/tarefas', permissions: ['boards:read'] }),
+    ).toBe(false);
+    expect(
+      allows({ pathname: '/processos/tarefas', platformAdmin: true }),
+    ).toBe(true);
   });
 
   it('abre o quadro a quem tem boards:read, também abaixo da rota', () => {
@@ -138,7 +160,6 @@ describe('allowsRoute', () => {
 
   it('deixa livres a rota de item sem permissão e a que nenhum item cobre', () => {
     expect(allows({ pathname: '/' })).toBe(true);
-    expect(allows({ pathname: '/processos/tarefas' })).toBe(true);
     expect(allows({ pathname: '/sem-acesso' })).toBe(true);
   });
 

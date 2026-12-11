@@ -14,8 +14,6 @@ export interface BoardOverlaysProps {
   readonly screen: BoardScreen;
   /** Com ela, o quadro tem a janela "Configurar quadro". */
   readonly settings: BoardSettings | undefined;
-  /** Nome de quem age nos processos dos cards. */
-  readonly author: string;
 }
 
 /**
@@ -27,7 +25,6 @@ export interface BoardOverlaysProps {
 export function BoardOverlays({
   screen,
   settings,
-  author,
 }: Readonly<BoardOverlaysProps>) {
   const { board, commands, feedback, focus, blockedByLock } = screen;
   const { panel, archiveView, dialogs, listDialogs } = screen.windows;
@@ -66,7 +63,6 @@ export function BoardOverlays({
           onCopyLink: screen.isClient && canCopyLinks() ? copyLink : undefined,
           onAnnounce: feedback.announce,
         }}
-        author={author}
         onClose={panel.close}
       />
       <BoardDialogs

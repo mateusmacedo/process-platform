@@ -1,21 +1,23 @@
 import { render, screen } from '@testing-library/react';
 
+import { SessionProvider } from '@/core/session/session-context';
+import { PanelApiProvider } from '@/shared/api/panel-api-context';
+import { fakeProcessApi } from '@/shared/api/process-api-fake';
 import {
-  ServiceProviders,
-  serviceServer,
-  workspaceSession,
-} from '../processos/service-test-kit';
+  panelApiOf,
+  testSession,
+} from '@/shared/process/process-providers-test-kit';
+
 import BoardPage, { metadata } from './page';
 
 describe('BoardPage', () => {
   it('mostra o título e, sem espaço de trabalho ativo, pede para escolher um', () => {
     render(
-      <ServiceProviders
-        api={serviceServer({}).api}
-        session={workspaceSession(null)}
-      >
-        <BoardPage />
-      </ServiceProviders>,
+      <SessionProvider value={testSession(null)}>
+        <PanelApiProvider value={panelApiOf(fakeProcessApi())}>
+          <BoardPage />
+        </PanelApiProvider>
+      </SessionProvider>,
     );
 
     expect(

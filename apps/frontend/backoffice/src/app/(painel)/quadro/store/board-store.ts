@@ -140,6 +140,8 @@ export interface BoardCommandStore {
   readonly send: (intent: BoardIntent) => Promise<IntentOutcome>;
   /** Lê a página seguinte dos cards da coluna, ou de novo a primeira, depois de uma falha. */
   readonly loadMore: (columnId: string) => Promise<void>;
+  /** Relê um card que o serviço mudou sem a tela pedir (a reserva da execução, quando ela começa ou termina). */
+  readonly rereadCard: (cardId: string) => Promise<void>;
   readonly retry: () => void;
   /** Relê o quadro quando nada espera para ser enviado; `null` quando há envio pendente ou a leitura falha. */
   readonly refresh: () => Promise<Board | null>;

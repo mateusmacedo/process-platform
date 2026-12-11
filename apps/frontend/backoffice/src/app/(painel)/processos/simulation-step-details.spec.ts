@@ -1,9 +1,24 @@
 import type { SimulationResult } from '@/shared/api/process-simulation-contract';
-import { end, planOf, step } from '@/shared/process/engine-test-kit';
-import { linearPlan, nestedPlan } from '@/shared/process/engine-test-plans';
 
 import { simulationStepDetails } from './simulation-step-details';
 import { resultOf } from './simulation-test-kit';
+import type { DocumentStep } from './viewer/document-steps';
+
+/** O desenho start > a > b > end, como o diagrama o lê. */
+const LINEAR: readonly DocumentStep[] = [
+  { stepRef: 'start', label: 'start', kind: 'start' },
+  { stepRef: 'a', label: 'a', kind: 'task' },
+  { stepRef: 'b', label: 'b', kind: 'task' },
+  { stepRef: 'end', label: 'end', kind: 'end' },
+];
+
+/** O desenho start > sub[check] > end. */
+const NESTED: readonly DocumentStep[] = [
+  { stepRef: 'start', label: 'start', kind: 'start' },
+  { stepRef: 'sub', label: 'sub', kind: 'subprocess' },
+  { stepRef: 'sub/check', label: 'check', kind: 'task' },
+  { stepRef: 'end', label: 'end', kind: 'end' },
+];
 
 const ANSWERED_A: SimulationResult = resultOf({
   applied: 1,
@@ -45,7 +60,7 @@ const ANSWERED_A: SimulationResult = resultOf({
 describe('simulationStepDetails', () => {
   it('junta, por etapa, o estado da resposta, os dados e os registros da trilha', () => {
     const details = simulationStepDetails({
-      plan: linearPlan,
+      steps: LINEAR,
       result: ANSWERED_A,
     });
 
@@ -63,7 +78,7 @@ describe('simulationStepDetails', () => {
 
   it('traz a etapa aberta só com o estado e a que a simulação não alcançou sem nada', () => {
     const details = simulationStepDetails({
-      plan: linearPlan,
+      steps: LINEAR,
       result: ANSWERED_A,
     });
 
@@ -92,9 +107,7 @@ describe('simulationStepDetails', () => {
       states: new Map([['a', 'done']]),
     });
 
-    const decided = simulationStepDetails({ plan: linearPlan, result }).get(
-      'a',
-    );
+    const decided = simulationStepDetails({ steps: LINEAR, result }).get('a');
 
     expect(decided?.entries).toEqual([
       { label: 'Caminho seguido', value: 'Sim' },
@@ -105,11 +118,11 @@ describe('simulationStepDetails', () => {
   });
 
   it('chama de parecer a observação da aprovação', () => {
-    const plan = planOf([
-      step({ id: 'start', kind: 'start', to: 'review' }),
-      step({ id: 'review', kind: 'approval', to: 'end' }),
-      end({ id: 'end' }),
-    ]);
+    const steps: readonly DocumentStep[] = [
+      { stepRef: 'start', label: 'start', kind: 'start' },
+      { stepRef: 'review', label: 'review', kind: 'approval' },
+      { stepRef: 'end', label: 'end', kind: 'end' },
+    ];
     const result = resultOf({
       trail: [
         {
@@ -125,7 +138,7 @@ describe('simulationStepDetails', () => {
       states: new Map([['review', 'done']]),
     });
 
-    const review = simulationStepDetails({ plan, result }).get('review');
+    const review = simulationStepDetails({ steps, result }).get('review');
 
     expect(review?.entries).toEqual([
       { label: 'Caminho seguido', value: 'Aprovado' },
@@ -164,7 +177,7 @@ describe('simulationStepDetails', () => {
       ]),
     });
 
-    const details = simulationStepDetails({ plan: nestedPlan, result });
+    const details = simulationStepDetails({ steps: NESTED, result });
 
     expect(details.get('sub')?.entries).toEqual([
       { label: 'Entrada: valor', value: '1500' },
@@ -193,7 +206,7 @@ describe('simulationStepDetails', () => {
       states: new Map([['a', 'done']]),
     });
 
-    const details = simulationStepDetails({ plan: linearPlan, result });
+    const details = simulationStepDetails({ steps: LINEAR, result });
 
     expect(details.get('a')?.entries).toEqual([
       { label: 'Volumes', value: '5' },

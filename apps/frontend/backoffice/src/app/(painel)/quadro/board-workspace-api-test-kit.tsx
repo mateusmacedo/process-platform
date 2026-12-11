@@ -3,11 +3,13 @@ import { Activity, type ReactElement } from 'react';
 
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
-import { PlanOfDocumentProvider } from '@/shared/process/plan-of-document-context';
+import { fakeProcessApi } from '@/shared/api/process-api-fake';
+import { fakeRunApi } from '@/shared/api/run-api-fake';
+import { fakeTaskApi } from '@/shared/api/task-api-fake';
 
-import { planOfDocument } from '../processos/version-plan';
 import { BoardWorkspace } from './board-workspace';
 import type {
   BoardSeed,
@@ -52,16 +54,17 @@ export function workspaceTree(params: TreeParams): ReactElement {
   const panelApi: PanelApi = {
     board: service.board,
     cards: service.cards,
-    processes: {} as PanelApi['processes'],
+    processes: fakeProcessApi(),
+    bindings: fakeBindingApi(),
+    tasks: fakeTaskApi(),
+    runs: fakeRunApi(),
   };
   return (
     <SessionProvider value={session}>
       <PanelApiProvider value={panelApi}>
-        <PlanOfDocumentProvider value={planOfDocument}>
-          <Activity mode={params.visible === false ? 'hidden' : 'visible'}>
-            <BoardWorkspace people={withPeople ? service.people : undefined} />
-          </Activity>
-        </PlanOfDocumentProvider>
+        <Activity mode={params.visible === false ? 'hidden' : 'visible'}>
+          <BoardWorkspace people={withPeople ? service.people : undefined} />
+        </Activity>
       </PanelApiProvider>
     </SessionProvider>
   );

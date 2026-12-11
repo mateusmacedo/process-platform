@@ -1,9 +1,5 @@
-import type { StepState } from '@/shared/process/engine-states';
-import {
-  type FieldValues,
-  parseFields,
-  type StepField,
-} from '@/shared/process/fields';
+import { parseFields, type StepField } from '@/shared/process/fields';
+import type { StepState } from '@/shared/process/step-marks';
 import {
   isCount,
   isFilledText,
@@ -11,6 +7,7 @@ import {
   knownOption,
 } from '@/shared/process/stored-values';
 import { listOf } from './access-contract';
+import { toFieldValues } from './field-values-contract';
 import type {
   OpenChoice,
   OpenException,
@@ -78,19 +75,6 @@ function toTimes(value: unknown): OpenTimes {
   };
 }
 
-/** Os valores iniciais dos campos como a tela os preenche: texto ou marca; um número vira o texto dele. */
-function toInitialValues(value: unknown): FieldValues {
-  const values: Record<string, string | boolean> = {};
-  for (const [id, initial] of Object.entries(recordOrEmpty(value))) {
-    if (typeof initial === 'string' || typeof initial === 'boolean') {
-      values[id] = initial;
-    } else if (typeof initial === 'number') {
-      values[id] = String(initial);
-    }
-  }
-  return values;
-}
-
 function fieldsOf(value: unknown): readonly StepField[] {
   return parseFields(value ?? []) ?? [];
 }
@@ -126,7 +110,7 @@ function toOpenStep(value: unknown): OpenStep | null {
     multiple: value.multiple === true,
     exceptions,
     fields: fieldsOf(value.fields),
-    initialValues: toInitialValues(value.initialValues),
+    initialValues: toFieldValues(value.initialValues),
     times: toTimes(value.times),
   };
 }

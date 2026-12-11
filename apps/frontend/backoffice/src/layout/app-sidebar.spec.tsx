@@ -26,7 +26,7 @@ function ShellState() {
 const SIGNED_IN_SESSION: Session = {
   status: 'ready',
   user: { displayName: 'Ana' },
-  permissions: new Set(['boards:read', 'processes:read']),
+  permissions: new Set(['boards:read', 'processes:read', 'executions:read']),
   reload: () => undefined,
 };
 

@@ -21,7 +21,6 @@ describe('serviço simulado do quadro: sementes', () => {
         labels: [],
         cardTypes: [],
         columns: [],
-        legacyBindings: null,
         cardCount: 0,
         revision: 1,
       }),

@@ -18,6 +18,7 @@ import {
 import { createFakeCardCore } from './fake-card-core';
 import { createFakeCardDetails } from './fake-card-details';
 import { createFakeCardExtras } from './fake-card-extras';
+import { createFakeCardProcess } from './fake-card-process';
 import { createFakeCardTree } from './fake-card-tree';
 import type { BoardServiceApi } from './intent-acceptance';
 
@@ -71,6 +72,7 @@ export function createFakeBoardService(): FakeBoardService {
     ...createFakeCardDetails(world),
     ...createFakeCardTree(world),
     ...createFakeCardExtras(world),
+    ...createFakeCardProcess(world),
   };
   return {
     board: { ...createFakeBoardApi(world), ...createFakeBoardCatalog(world) },

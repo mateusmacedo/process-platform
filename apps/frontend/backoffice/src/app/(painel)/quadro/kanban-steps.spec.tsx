@@ -6,17 +6,96 @@ import {
   within,
 } from '@testing-library/react';
 
+import type { Session } from '@/core/session/session';
+import {
+  type FakeTaskApi,
+  fakeTask,
+  fakeTaskApi,
+  taskRefusal,
+} from '@/shared/api/task-api-fake';
+
 import {
   detailsPanel,
   renderBoard,
   showView,
   tableCardTitles,
 } from './board-screen-test-kit';
-import { processBoard } from './model/process-test-data';
+import type { Board } from './model/board';
 import { boardStorageKey } from './model/workspace';
-import { STEPS_NOW, stepsBoard } from './pending-steps-test-data';
+import { serviceSession } from './service-screen-test-kit';
 import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import { boardViewKey } from './use-board-view';
+
+const TASK_PERMISSIONS = ['tasks:read', 'tasks:complete'];
+
+function stepsBoard(): Board {
+  return {
+    lanes: [
+      {
+        id: 'todo',
+        title: 'A fazer',
+        cards: [
+          { id: 'c-1', title: 'Contrato Alfa', number: 1, assigneeId: 'p-ana' },
+        ],
+      },
+      {
+        id: 'doing',
+        title: 'Em andamento',
+        cards: [{ id: 'c-2', title: 'Compra de notebooks', number: 2 }],
+      },
+    ],
+    archive: [],
+    labels: [],
+    nextNumber: 3,
+    config: { keyPrefix: 'QD', people: [{ id: 'p-ana', name: 'Ana' }] },
+  };
+}
+
+function boardTasks(): FakeTaskApi {
+  return fakeTaskApi([
+    fakeTask({
+      taskId: 'run-1.a-1',
+      boardId: SCREEN_BOARD_ID,
+      cardId: 'c-1',
+      stepName: 'Revisar contrato',
+      fields: [{ id: 'f-1', label: 'Parecer', type: 'text', required: true }],
+    }),
+    fakeTask({
+      taskId: 'run-2.a-1',
+      boardId: SCREEN_BOARD_ID,
+      cardId: 'c-2',
+      stepName: 'Escolher fornecedor',
+      nodeKind: 'decision',
+      resolution: 'choose',
+      choices: [
+        { id: 'x-1', name: 'Fornecedor A' },
+        { id: 'x-2', name: 'Fornecedor B' },
+      ],
+    }),
+    fakeTask({ taskId: 'run-9.a-1', boardId: 'b-outro', cardId: 'c-9' }),
+  ]);
+}
+
+function sessionWith(extra: readonly string[]): Session {
+  const base = serviceSession();
+  return { ...base, permissions: new Set([...base.permissions, ...extra]) };
+}
+
+interface StepsParams {
+  readonly tasks?: FakeTaskApi;
+  readonly permissions?: readonly string[];
+}
+
+async function renderSteps(params: StepsParams = {}): Promise<FakeTaskApi> {
+  const tasks = params.tasks ?? boardTasks();
+  await renderBoard({
+    board: stepsBoard(),
+    tasks,
+    session: sessionWith(params.permissions ?? TASK_PERMISSIONS),
+  });
+  showView('Etapas');
+  return tasks;
+}
 
 function table(): HTMLElement {
   return screen.getByRole('table', {
@@ -24,100 +103,35 @@ function table(): HTMLElement {
   });
 }
 
-function row(card: string): HTMLElement {
-  return within(table()).getByRole('row', { name: new RegExp(card) });
-}
-
-function roleFilter(): HTMLSelectElement {
-  return screen.getByLabelText('Papel') as HTMLSelectElement;
-}
-
-function chooseRole(value: string) {
-  fireEvent.change(roleFilter(), { target: { value } });
-}
-
-// NOTE: só o relógio é simulado, para a etapa atrasada não depender do dia em que o teste roda.
-function freezeDate() {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(STEPS_NOW));
-}
-
 describe('ServiceKanbanBoard: visão "Etapas"', () => {
-  beforeEach(freezeDate);
-
   afterEach(() => {
-    vi.useRealTimers();
     localStorage.clear();
   });
 
-  it('lista as etapas pendentes do quadro, da que vence primeiro para as sem prazo', async () => {
-    await renderBoard({ board: stepsBoard() });
+  it('lista as tarefas abertas do quadro lidas do serviço, com o cartão, a coluna e o responsável', async () => {
+    const tasks = await renderSteps();
 
-    showView('Etapas');
-
-    expect(
-      screen
-        .getByRole('button', { name: 'Etapas' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(screen.queryByRole('region', { name: 'A fazer' })).toBeNull();
-    expect(tableCardTitles()).toEqual([
-      'Contrato',
-      'Proposta',
-      'Cadastro',
-      'Auditoria',
-    ]);
-    expect(
-      within(table())
-        .getAllByRole('rowheader')
-        .map((header) => header.textContent),
-    ).toEqual(['Analisar', 'Revisar', 'a', 'checkem sub']);
-  });
-
-  it('destaca a etapa atrasada e conta as etapas e as atrasadas', async () => {
-    await renderBoard({ board: stepsBoard() });
-
-    showView('Etapas');
-
-    expect(within(row('Contrato')).getByText('Atrasada')).toBeTruthy();
-    expect(within(table()).getAllByText('Atrasada')).toHaveLength(1);
-    expect(screen.getByText('4 etapas pendentes, 1 atrasada')).toBeTruthy();
-  });
-
-  it('filtra as etapas por papel, inclusive as sem papel', async () => {
-    await renderBoard({ board: stepsBoard() });
-    showView('Etapas');
-    expect(Array.from(roleFilter().options, (option) => option.text)).toEqual([
-      'Todos os papéis',
-      'Analista',
-      'Revisor',
-      'Sem papel',
-    ]);
-
-    chooseRole('role:Revisor');
-    expect(tableCardTitles()).toEqual(['Proposta']);
-    expect(screen.getByText('1 de 4 etapas pendentes')).toBeTruthy();
-
-    chooseRole('none');
-    expect(tableCardTitles()).toEqual(['Cadastro', 'Auditoria']);
-
-    chooseRole('all');
-    expect(tableCardTitles()).toHaveLength(4);
-  });
-
-  it('abre o card ao acionar o título da linha e devolve o foco a ele ao fechar o painel', async () => {
-    await renderBoard({ board: stepsBoard() });
-    showView('Etapas');
-    const title = within(row('Contrato')).getByRole('button', {
-      name: 'Contrato',
+    expect(await screen.findByText('2 etapas pendentes')).toBeTruthy();
+    expect(tableCardTitles()).toEqual(['Contrato Alfa', 'Compra de notebooks']);
+    const first = within(table()).getByRole('row', { name: /Contrato Alfa/ });
+    expect(first.textContent).toContain('A fazer');
+    expect(first.textContent).toContain('Revisar contrato');
+    expect(first.textContent).toContain('Ana');
+    expect(tasks.listings.at(-1)).toMatchObject({
+      boardId: SCREEN_BOARD_ID,
+      state: 'open',
     });
+  });
+
+  it('abre o cartão ao acionar o título da linha e devolve o foco a ele ao fechar o painel', async () => {
+    await renderSteps();
+    const title = await screen.findByRole('button', { name: 'Contrato Alfa' });
 
     fireEvent.click(title);
 
     expect(
-      (within(detailsPanel()).getByLabelText('Título') as HTMLInputElement)
-        .value,
-    ).toBe('Contrato');
+      within(detailsPanel()).getByLabelText<HTMLInputElement>('Título').value,
+    ).toBe('Contrato Alfa');
     fireEvent.click(
       within(detailsPanel()).getByRole('button', {
         name: 'Fechar os detalhes',
@@ -126,89 +140,101 @@ describe('ServiceKanbanBoard: visão "Etapas"', () => {
     await waitFor(() => expect(document.activeElement).toBe(title));
   });
 
-  it('soma a busca da barra do quadro ao filtro por papel', async () => {
-    await renderBoard({ board: stepsBoard() });
-    showView('Etapas');
+  it('aplica a busca da barra do quadro pelo cartão dono da etapa', async () => {
+    await renderSteps();
+    await screen.findByText('2 etapas pendentes');
 
     fireEvent.change(screen.getByRole('searchbox'), {
-      target: { value: 'contrato' },
+      target: { value: 'notebooks' },
     });
-    expect(tableCardTitles()).toEqual(['Contrato']);
-    expect(
-      screen.getByText('1 de 4 etapas pendentes, 1 atrasada'),
-    ).toBeTruthy();
 
-    chooseRole('role:Revisor');
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(
-      screen.getByText('Nenhuma etapa pendente com os filtros escolhidos.'),
-    ).toBeTruthy();
-    expect(screen.getByText('0 de 4 etapas pendentes')).toBeTruthy();
+    expect(tableCardTitles()).toEqual(['Compra de notebooks']);
+    expect(screen.getByText('1 de 2 etapas pendentes')).toBeTruthy();
   });
 
-  it('volta a mostrar todos os papéis quando o papel escolhido fica sem etapa', async () => {
-    await renderBoard({ board: stepsBoard() });
-    showView('Etapas');
-    chooseRole('role:Analista');
-    expect(tableCardTitles()).toEqual(['Contrato']);
+  it('decide a tarefa pela rota do serviço e relê a lista', async () => {
+    const tasks = await renderSteps();
 
     fireEvent.click(
-      within(row('Contrato')).getByRole('button', { name: 'Contrato' }),
+      await screen.findByRole('button', {
+        name: 'Decidir: Escolher fornecedor',
+      }),
     );
-    fireEvent.click(
-      within(detailsPanel()).getByRole('button', { name: 'Arquivar card' }),
-    );
-
-    await waitFor(() => {
-      expect(roleFilter().value).toBe('all');
-      expect(tableCardTitles()).toEqual(['Proposta', 'Cadastro', 'Auditoria']);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Decidir: Escolher fornecedor',
     });
-    expect(screen.getByText('3 etapas pendentes')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Caminho'), {
+      target: { value: 'x-2' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Seguir pelo caminho' }),
+    );
+
+    expect(
+      await screen.findByText(
+        'Escolher fornecedor: Decisão gravada. O processo segue em instantes.',
+      ),
+    ).toBeTruthy();
+    expect(tasks.decisions[0]).toMatchObject({
+      taskId: 'run-2.a-1',
+      action: 'choose',
+      exits: ['x-2'],
+    });
+    await waitFor(() => expect(tableCardTitles()).toEqual(['Contrato Alfa']));
+  });
+
+  it('sem tasks:complete, lista as etapas sem oferecer a decisão', async () => {
+    await renderSteps({ permissions: ['tasks:read'] });
+
+    await screen.findByText('2 etapas pendentes');
+    expect(screen.queryByRole('button', { name: /^Decidir/ })).toBeNull();
+  });
+
+  it('sem tasks:read, explica a permissão que falta', async () => {
+    const tasks = await renderSteps({ permissions: [] });
+
+    expect(
+      screen.getByText(
+        'Ver as etapas pede a permissão de ver tarefas neste espaço.',
+      ),
+    ).toBeTruthy();
+    expect(tasks.listings).toEqual([]);
+  });
+
+  it('avisa a falha da leitura e lê de novo', async () => {
+    const tasks = boardTasks();
+    tasks.failNext('listTasks', taskRefusal({ status: 500, code: 'internal' }));
+    await renderSteps({ tasks });
+
+    expect(
+      await screen.findByText('Não foi possível carregar as etapas do quadro.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByText('2 etapas pendentes')).toBeTruthy();
+  });
+
+  it('explica quando nenhum cartão tem etapa pendente', async () => {
+    await renderSteps({ tasks: fakeTaskApi() });
+
+    expect(
+      await screen.findByText('Nenhuma etapa pendente no quadro.'),
+    ).toBeTruthy();
   });
 
   it('grava a visão como preferência e a retoma ao reabrir o quadro', async () => {
-    await renderBoard({ board: stepsBoard() });
-    showView('Etapas');
+    await renderSteps();
     expect(
       localStorage.getItem(boardViewKey(boardStorageKey(SCREEN_BOARD_ID))),
     ).toContain('"mode":"steps"');
 
     cleanup();
-    await renderBoard({ board: stepsBoard() });
-
-    expect(table()).toBeTruthy();
-  });
-
-  it('explica quando nenhum card tem etapa pendente', async () => {
     await renderBoard({
-      board: processBoard({ todo: [{ id: 'a', title: 'Card A' }] }),
+      board: stepsBoard(),
+      tasks: boardTasks(),
+      session: sessionWith(TASK_PERMISSIONS),
     });
 
-    showView('Etapas');
-
-    expect(screen.getByText('Nenhuma etapa pendente no quadro.')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'As etapas dos processos em andamento nos cards aparecem aqui.',
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByLabelText('Papel')).toBeNull();
-  });
-
-  it('conta uma só etapa no singular', async () => {
-    const board = stepsBoard();
-    const single = {
-      ...board,
-      lanes: board.lanes.map((lane) => ({
-        ...lane,
-        cards: lane.cards.filter((card) => card.id === 'proposta'),
-      })),
-    };
-    await renderBoard({ board: single });
-
-    showView('Etapas');
-
-    expect(screen.getByText('1 etapa pendente')).toBeTruthy();
+    expect(await screen.findByText('2 etapas pendentes')).toBeTruthy();
   });
 });

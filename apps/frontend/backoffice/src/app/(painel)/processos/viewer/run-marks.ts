@@ -1,10 +1,10 @@
-import type { StepState } from '@/shared/process/engine-states';
 import {
   type ExitKey,
   exitKey,
   type StepRef,
+  type StepState,
   stepRefOf,
-} from '@/shared/process/plan';
+} from '@/shared/process/step-marks';
 
 import {
   type Graph,

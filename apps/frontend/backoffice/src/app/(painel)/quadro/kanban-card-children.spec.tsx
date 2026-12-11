@@ -11,7 +11,7 @@ import {
 } from './board-screen-test-kit';
 import { openLaneMenu } from './lane-screen-test-kit';
 import type { Board } from './model/board';
-import { processBoard } from './model/process-test-data';
+import { testBoard } from './model/board-test-data';
 import { readingsDone } from './service-screen-test-kit';
 import type {
   FakeBoardService,
@@ -20,7 +20,7 @@ import type {
 
 /** Projeto > Fase > (Tarefa, Ajuste); Avulso não tem pai nem filho. */
 function board(): Board {
-  return processBoard({
+  return testBoard({
     todo: [
       { id: 'projeto', title: 'Projeto' },
       { id: 'fase', title: 'Fase', parentId: 'projeto' },

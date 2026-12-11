@@ -28,7 +28,6 @@ import {
   workspacePath,
 } from './board-routes';
 import type { HttpClient, HttpRequest } from './http-client';
-import { type BoardLegacyApi, createBoardLegacyApi } from './legacy-api';
 
 export interface BoardsListing extends InWorkspace {
   readonly cursor?: string;
@@ -58,12 +57,9 @@ export interface RuleChoice extends OnBoard, Command {
 
 /**
  * As rotas do quadro e das colunas no serviço `board`, pelo BFF, na própria origem (`/panel-api/v1/workspaces/{ws}`):
- * cada ação é um comando com a chave da intenção. Os catálogos e o campo de transição têm interface própria.
+ * cada ação é um comando com a chave da intenção. Os catálogos e as colunas têm interface própria.
  */
-export interface BoardApi
-  extends BoardCatalogApi,
-    BoardLegacyApi,
-    BoardColumnApi {
+export interface BoardApi extends BoardCatalogApi, BoardColumnApi {
   readonly listBoards: (
     listing: BoardsListing,
   ) => Promise<ApiResult<Page<BoardSummary>>>;
@@ -111,7 +107,6 @@ function doneColumnRequest(choice: DoneColumnChoice): HttpRequest {
 export function createBoardApi(client: HttpClient): BoardApi {
   return {
     ...createBoardCatalogApi(client),
-    ...createBoardLegacyApi(client),
     ...createBoardColumnApi(client),
     listBoards: (listing) =>
       call({

@@ -1,6 +1,5 @@
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 
-import { runningCard, runOf } from '../model/process-test-data';
 import {
   boardWithTodo,
   cardOnScreen,
@@ -87,48 +86,49 @@ describe('sendCardExtraIntent: comentários', () => {
   });
 });
 
-describe('sendCardExtraIntent: campos de transição', () => {
-  it('grava a execução do processo no card e a tira com null', async () => {
+describe('sendCardExtraIntent: processo do card', () => {
+  it('pede o início à mão e mostra a execução reservada no card', async () => {
     const { service, store } = await loadedStore();
-    const run = runOf(runningCard({ id: 'k-a' }));
-    const storeCardLegacy = vi.spyOn(service.cards, 'storeCardLegacy');
+    const startCardRun = vi.spyOn(service.cards, 'startCardRun');
 
-    await store.send({ kind: 'card-process', cardId: 'k-a', process: run });
-    const running = cardOnScreen({
-      board: store.snapshot().board,
+    await store.send({
+      kind: 'start-run',
       cardId: 'k-a',
-    })?.process;
-    await store.send({ kind: 'card-process', cardId: 'k-a', process: null });
-
-    expect(storeCardLegacy.mock.calls[0][0]).toMatchObject({
-      field: 'process',
-      value: run,
+      bindingKey: 'compras',
     });
-    expect(running).toEqual(run);
+
+    expect(startCardRun.mock.calls[0]?.[0]).toMatchObject({
+      cardId: 'k-a',
+      bindingKey: 'compras',
+    });
     expect(
-      cardOnScreen({ board: store.snapshot().board, cardId: 'k-a' })?.process,
-    ).toBeUndefined();
+      cardOnScreen({ board: store.snapshot().board, cardId: 'k-a' })?.run,
+    ).toEqual({ runId: 'run-k-a', startPending: true });
   });
 
-  it('grava a etapa de outro card que este executa e desfaz a ligação com null', async () => {
+  it('delega a etapa e põe o card filho no fim da coluna do dono, com a tarefa', async () => {
     const { service, store } = await loadedStore();
-    const storeCardLegacy = vi.spyOn(service.cards, 'storeCardLegacy');
-    const link = { cardId: 'k-b', tokenId: 'token-1' };
+    const delegateTask = vi.spyOn(service.cards, 'delegateTask');
 
-    await store.send({ kind: 'card-step-of', cardId: 'k-a', stepOf: link });
-    const linked = cardOnScreen({
-      board: store.snapshot().board,
+    const outcome = await store.send({
+      kind: 'delegate-task',
       cardId: 'k-a',
-    })?.stepOf;
-    await store.send({ kind: 'card-step-of', cardId: 'k-a', stepOf: null });
-
-    expect(storeCardLegacy.mock.calls[0][0]).toMatchObject({
-      field: 'stepOf',
-      value: link,
+      taskId: 'run-1.a-1',
     });
-    expect(linked).toEqual(link);
-    expect(
-      cardOnScreen({ board: store.snapshot().board, cardId: 'k-a' })?.stepOf,
-    ).toBeUndefined();
+
+    expect(delegateTask.mock.calls[0]?.[0]).toMatchObject({
+      cardId: 'k-a',
+      taskId: 'run-1.a-1',
+    });
+    expect(outcome.kind).toBe('done');
+    const createdId = outcome.kind === 'done' ? outcome.createdId : undefined;
+    const child = cardOnScreen({
+      board: store.snapshot().board,
+      cardId: createdId ?? '',
+    });
+    expect(child).toMatchObject({
+      parentId: 'k-a',
+      delegatedTaskId: 'run-1.a-1',
+    });
   });
 });

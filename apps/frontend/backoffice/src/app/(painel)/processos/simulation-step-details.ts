@@ -7,13 +7,11 @@ import type {
   SubprocessFinishedEffect,
   TakenExit,
 } from '@/shared/api/process-simulation-contract';
-import { allPlaces, type Place } from '@/shared/process/engine-places';
-import type { ProcessPlan, StepRef } from '@/shared/process/plan';
-import type { RunEvent } from '@/shared/process/run';
-import type { DataEntry } from '@/shared/process/run-data-view';
+import type { DataEntry, RunEvent, StepRef } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
 import { shown } from './simulation-trail-text';
+import type { DocumentStep } from './viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from './viewer/step-details';
 
 /**
@@ -127,13 +125,13 @@ function followedExits(trace: StepTrace): readonly TakenExit[] {
 }
 
 interface EntriesParams {
-  readonly place: Place;
+  readonly step: DocumentStep;
   readonly trace: StepTrace;
 }
 
 /** O que a etapa deixou para as seguintes, na ordem em que o painel de uma execução mostra: entrada, dados, caminho e observação. */
 function entriesOf(params: Readonly<EntriesParams>): DataEntry[] {
-  const { place, trace } = params;
+  const { step, trace } = params;
   const entries: DataEntry[] = [];
   if (trace.entered) {
     entries.push(
@@ -154,15 +152,15 @@ function entriesOf(params: Readonly<EntriesParams>): DataEntry[] {
   }
   const note = trace.resolved?.note;
   if (note) {
-    const label = place.step.kind === 'approval' ? 'Parecer' : 'Observação';
+    const label = step.kind === 'approval' ? 'Parecer' : 'Observação';
     entries.push({ label, value: note });
   }
   return entries;
 }
 
 export interface SimulationStepDetailsParams {
-  /** O roteiro compilado do desenho que foi simulado: de onde vêm as etapas e os nomes delas. */
-  readonly plan: ProcessPlan;
+  /** As etapas do desenho que foi simulado: de onde vêm os endereços e os nomes delas. */
+  readonly steps: readonly DocumentStep[];
   readonly result: SimulationResult;
 }
 
@@ -174,17 +172,17 @@ export interface SimulationStepDetailsParams {
 export function simulationStepDetails(
   params: Readonly<SimulationStepDetailsParams>,
 ): ReadonlyMap<StepRef, StepDetails> {
-  const { plan, result } = params;
+  const { steps, result } = params;
   const traces = tracesOf(result.trail);
   const details = new Map<StepRef, StepDetails>();
-  for (const place of allPlaces(plan)) {
-    const { stepRef } = place;
+  for (const step of steps) {
+    const { stepRef } = step;
     const trace = traces.get(stepRef) ?? { events: [] };
     details.set(stepRef, {
       stepRef,
-      name: place.step.label.trim() || UNNAMED_STEP,
+      name: step.label.trim() || UNNAMED_STEP,
       state: result.states.get(stepRef),
-      entries: entriesOf({ place, trace }),
+      entries: entriesOf({ step, trace }),
       events: trace.events,
     });
   }

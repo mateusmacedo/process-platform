@@ -78,34 +78,9 @@ function ruleParts({ board, settings }: ConfigureRequest): ConfigurePart[] {
   return parts;
 }
 
-function bindingsPart({ board, settings }: ConfigureRequest): ConfigurePart[] {
-  const { startBindings } = settings;
-  if (
-    startBindings === undefined ||
-    startBindings === board.config.startBindings
-  ) {
-    return [];
-  }
-  return [
-    {
-      part: 'os inícios automáticos de processo',
-      intent: {
-        kind: 'legacy-bindings',
-        startBindings,
-        processes: board.processes ?? [],
-      },
-    },
-  ];
-}
-
 /** Um comando por parte da configuração que mudou, na ordem da janela. */
 export function configureParts(request: ConfigureRequest): ConfigurePart[] {
-  return [
-    ...prefixPart(request),
-    ...donePart(request),
-    ...ruleParts(request),
-    ...bindingsPart(request),
-  ];
+  return [...prefixPart(request), ...donePart(request), ...ruleParts(request)];
 }
 
 export interface ServiceConfigureParams {

@@ -1,8 +1,11 @@
 import type { ApiResult } from './api-result';
+import { type BindingApi, createBindingApi } from './binding-api';
 import { type BoardApi, createBoardApi } from './board-api';
 import { type CardApi, createCardApi } from './card-api';
 import { createHttpClient, type HttpClient } from './http-client';
 import { createProcessApi, type ProcessApi } from './process-api';
+import { createRunApi, type RunApi } from './run-api';
+import { createTaskApi, type TaskApi } from './task-api';
 
 /** Tudo o que o painel chama na API dele. */
 export interface PanelApi {
@@ -12,6 +15,12 @@ export interface PanelApi {
   readonly cards: CardApi;
   /** As definições de processo, o rascunho e as versões no serviço `process`. */
   readonly processes: ProcessApi;
+  /** Os vínculos entre o quadro e as versões publicadas dos processos, no serviço `board`. */
+  readonly bindings: BindingApi;
+  /** As tarefas humanas e a decisão de cada uma, no serviço `task`. */
+  readonly tasks: TaskApi;
+  /** As execuções, a linha do tempo de cada uma e os pedidos de cancelar, pausar e retomar, no serviço `run`. */
+  readonly runs: RunApi;
 }
 
 export interface PanelApiConfig {
@@ -67,6 +76,9 @@ export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
     board: createBoardApi(client),
     cards: createCardApi(client),
     processes: createProcessApi(client),
+    bindings: createBindingApi(client),
+    tasks: createTaskApi(client),
+    runs: createRunApi(client),
   };
 }
 

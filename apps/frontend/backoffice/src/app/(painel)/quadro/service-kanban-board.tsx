@@ -13,8 +13,6 @@ export interface ServiceKanbanBoardProps {
   readonly storageKey: string;
   /** Com ela, o quadro ganha a janela "Configurar quadro", com nome e prefixo do código. */
   readonly settings?: BoardSettings;
-  /** Nome de quem age nos processos dos cards. */
-  readonly author?: string;
   readonly boardId: string;
 }
 
@@ -26,7 +24,6 @@ export function ServiceKanbanBoard({
   store,
   storageKey,
   settings,
-  author = 'Você',
   boardId,
 }: Readonly<ServiceKanbanBoardProps>) {
   const feedback = useBoardFeedback();
@@ -37,7 +34,6 @@ export function ServiceKanbanBoard({
       feedback={feedback}
       storageKey={storageKey}
       settings={settings}
-      author={author}
       boardId={boardId}
     />
   );

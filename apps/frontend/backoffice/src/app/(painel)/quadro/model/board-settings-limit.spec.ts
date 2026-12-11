@@ -1,6 +1,5 @@
 import { configureBoard } from './board-settings';
 import { createBoard } from './board-state';
-import { toLanes } from './stored-items';
 
 const board = createBoard({
   lanes: [
@@ -40,14 +39,5 @@ describe('configureBoard e as colunas com limite', () => {
     expect(configureBoard({ board, limitLaneIds: ['doing'] }).lanes).toBe(
       board.lanes,
     );
-  });
-
-  it('lê o recurso de limite gravado na coluna', () => {
-    const lanes = toLanes([
-      { id: 'a', title: 'A', cards: [], wipEnabled: true },
-      { id: 'b', title: 'B', cards: [], wipEnabled: 'sim' },
-    ]);
-
-    expect(lanes?.map((lane) => lane.wipEnabled)).toEqual([true, undefined]);
   });
 });

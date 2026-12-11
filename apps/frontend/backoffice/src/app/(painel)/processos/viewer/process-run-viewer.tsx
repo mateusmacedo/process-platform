@@ -6,8 +6,11 @@ import { CButton } from '@coreui/react';
 import type { NodeChangeset } from '@xyflow/react';
 import { useMemo, useState } from 'react';
 
-import type { StepStates } from '@/shared/process/engine-states';
-import { type StepRef, stepRefOf } from '@/shared/process/plan';
+import {
+  type StepRef,
+  type StepStates,
+  stepRefOf,
+} from '@/shared/process/step-marks';
 import type { LaneResize } from '../lanes-layer';
 import { autoLayout } from '../model/auto-layout';
 import type { Graph } from '../model/blocks';

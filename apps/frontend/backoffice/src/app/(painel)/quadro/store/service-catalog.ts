@@ -3,16 +3,8 @@ import type {
   CardTypeData,
   LabelData,
 } from '@/shared/api/board-contract';
-import { keepValid, type UnknownRecord } from '@/shared/process/stored-values';
 
-import type {
-  Board,
-  BoardCardType,
-  BoardProcess,
-  BoardStartBinding,
-} from '../model/board';
-import { toStartBinding } from '../model/stored-bindings';
-import { toProcesses } from '../model/stored-process';
+import type { Board, BoardCardType } from '../model/board';
 import { fieldsOfSchema } from './card-type-fields';
 
 /** O tipo do catálogo do serviço no formato da tela, com os campos lidos do esquema. */
@@ -97,34 +89,4 @@ export function withoutLabel({ board, labelId }: WithoutLabelParams): Board {
     ),
   }));
   return { ...board, labels, lanes };
-}
-
-/** O que o campo de transição do quadro guarda: os inícios automáticos de processo e os roteiros deles. */
-export interface LegacyBindings {
-  readonly startBindings?: readonly BoardStartBinding[];
-  readonly processes?: readonly BoardProcess[];
-}
-
-/** Lê o campo de transição do quadro com os leitores do que o quadro gravava; o item fora do formato fica de fora. */
-export function legacyBindingsOf(value: UnknownRecord | null): LegacyBindings {
-  if (value === null) {
-    return {};
-  }
-  return {
-    startBindings: keepValid({
-      value: value.startBindings,
-      parse: toStartBinding,
-    }),
-    processes: toProcesses(value.processes),
-  };
-}
-
-/** O campo de transição do quadro a gravar; `null` quando não há nada, para o serviço tirar o campo. */
-export function legacyBindingsValue(bindings: LegacyBindings): object | null {
-  const startBindings = bindings.startBindings ?? [];
-  const processes = bindings.processes ?? [];
-  if (startBindings.length === 0 && processes.length === 0) {
-    return null;
-  }
-  return { startBindings, processes };
 }

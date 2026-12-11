@@ -1,10 +1,22 @@
 import { useState } from 'react';
 
-import { NO_TASK_FILTER, type TaskFilter } from '@/shared/process/board-tasks';
 import { isRecord } from '@/shared/process/stored-values';
 
-/** Onde a caixa de tarefas guarda, neste navegador, o filtro escolhido. */
-export const TASK_FILTER_STORAGE_KEY = 'backoffice:processos:tarefas:filtro:v1';
+/**
+ * Onde a tela de tarefas guarda, neste navegador, o filtro escolhido.
+ *
+ * NOTE: a versão 2 é o filtro por quadro; o da versão 1 (papel, responsável e atrasadas) não vale mais, porque a
+ * tarefa do serviço não traz papel nem prazo.
+ */
+export const TASK_FILTER_STORAGE_KEY = 'backoffice:processos:tarefas:filtro:v2';
+
+/** O que a pessoa escolheu ver na tela de tarefas. */
+export interface TaskFilter {
+  /** O quadro das tarefas; vazio, todos. */
+  readonly boardId: string;
+}
+
+export const NO_TASK_FILTER: TaskFilter = { boardId: '' };
 
 /**
  * O filtro gravado; o que falta, ou vem fora do formato, vale como "sem filtro".
@@ -15,14 +27,10 @@ function readStored(): TaskFilter {
   try {
     const raw = window.localStorage.getItem(TASK_FILTER_STORAGE_KEY);
     const data: unknown = raw === null ? null : JSON.parse(raw);
-    if (!isRecord(data)) {
+    if (!isRecord(data) || typeof data.boardId !== 'string') {
       return NO_TASK_FILTER;
     }
-    return {
-      role: typeof data.role === 'string' ? data.role : '',
-      assignee: typeof data.assignee === 'string' ? data.assignee : '',
-      overdueOnly: data.overdueOnly === true,
-    };
+    return { boardId: data.boardId };
   } catch {
     return NO_TASK_FILTER;
   }
@@ -40,18 +48,17 @@ function store(filter: TaskFilter): void {
 
 export interface TaskFilterAccess {
   readonly filter: TaskFilter;
-  readonly change: (patch: Partial<TaskFilter>) => void;
+  readonly change: (filter: TaskFilter) => void;
 }
 
 /**
- * O filtro da caixa de tarefas, lembrado neste navegador. NOTE: só é usado depois de a lista carregar, no navegador,
- * por isso lê o armazenamento já na primeira renderização.
+ * O filtro da tela de tarefas, lembrado neste navegador. NOTE: a tela só monta no navegador, depois da sessão, por
+ * isso lê o armazenamento já na primeira renderização.
  */
 export function useTaskFilter(): TaskFilterAccess {
   const [filter, setFilter] = useState<TaskFilter>(readStored);
 
-  function change(patch: Partial<TaskFilter>) {
-    const next = { ...filter, ...patch };
+  function change(next: TaskFilter) {
     setFilter(next);
     store(next);
   }

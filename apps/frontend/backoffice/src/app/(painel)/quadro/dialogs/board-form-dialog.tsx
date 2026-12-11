@@ -1,11 +1,6 @@
 import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-import type {
-  BoardCardType,
-  BoardLane,
-  BoardRules,
-  BoardStartBinding,
-} from '../model/board';
+import type { BoardLane, BoardRules } from '../model/board';
 import {
   isValidKeyPrefix,
   normalizeKeyPrefix,
@@ -14,7 +9,6 @@ import {
 import { BoardIdentityFields } from './board-identity-fields';
 import { BoardRulesField } from './board-rules-field';
 import { DoneLaneField } from './done-lane-field';
-import { StartBindingsField } from './start-bindings-field';
 
 export interface BoardFormValues {
   readonly name: string;
@@ -23,8 +17,6 @@ export interface BoardFormValues {
   readonly doneLaneId?: string;
   /** Só na configuração de um quadro existente: o conjunto inteiro das regras. */
   readonly rules?: BoardRules;
-  /** Só na configuração de um quadro existente: o conjunto inteiro dos inícios automáticos. */
-  readonly startBindings?: readonly BoardStartBinding[];
 }
 
 export interface BoardFormDialogProps {
@@ -38,10 +30,8 @@ export interface BoardFormDialogProps {
   readonly validateName: (name: string) => string | null;
   /** Texto de apoio do campo do prefixo. */
   readonly prefixHelp?: string;
-  /** Colunas do quadro; com elas, a janela também configura a coluna de conclusão, as regras e os inícios automáticos. */
+  /** Colunas do quadro; com elas, a janela também configura a coluna de conclusão e as regras. */
   readonly lanes?: readonly BoardLane[];
-  /** Tipos de card do quadro, para o início automático de processo. */
-  readonly cardTypes?: readonly BoardCardType[];
   readonly onSave: (values: BoardFormValues) => void;
   readonly onCancel: () => void;
   /** Conteúdo extra da janela, depois dos campos. */
@@ -63,7 +53,6 @@ export function BoardFormDialog({
   validateName,
   prefixHelp,
   lanes,
-  cardTypes = [],
   onSave,
   onCancel,
   children,
@@ -73,9 +62,6 @@ export function BoardFormDialog({
   const [prefixEdited, setPrefixEdited] = useState(!suggestPrefix);
   const [doneLaneId, setDoneLaneId] = useState(initial.doneLaneId ?? '');
   const [rules, setRules] = useState(initial.rules ?? {});
-  const [startBindings, setStartBindings] = useState(
-    initial.startBindings ?? [],
-  );
 
   const validName = validateName(name);
   const keyPrefix = normalizeKeyPrefix(prefix);
@@ -106,7 +92,6 @@ export function BoardFormDialog({
         keyPrefix,
         doneLaneId: doneLaneId || undefined,
         rules,
-        startBindings,
       });
     } else {
       onSave({ name: validName, keyPrefix });
@@ -145,13 +130,6 @@ export function BoardFormDialog({
               rules={rules}
               hasDoneLane={lanes.some((lane) => lane.id === doneLaneId)}
               onChange={setRules}
-            />
-            <StartBindingsField
-              lanes={lanes}
-              doneLaneId={doneLaneId}
-              cardTypes={cardTypes}
-              bindings={startBindings}
-              onChange={setStartBindings}
             />
           </>
         ) : null}

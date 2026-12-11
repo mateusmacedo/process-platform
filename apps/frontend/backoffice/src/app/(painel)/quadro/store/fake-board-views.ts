@@ -28,7 +28,6 @@ export function summaryOf(board: FakeBoard): BoardSummary {
     doneColumnId: board.doneColumnId,
     labels: board.labels,
     cardCount,
-    legacyBindings: board.legacyBindings,
     revision: board.revision,
   };
 }
@@ -91,8 +90,9 @@ export function cardOf({ board, card }: CardOnBoardParams): CardData {
     relatedCardIds: card.relatedCardIds,
     children: { total: children.length, done: done.length },
     archived: card.archived,
-    legacyProcess: card.legacyProcess,
-    legacyStepOf: card.legacyStepOf,
+    runId: card.runId,
+    startPending: card.startPending,
+    delegatedTaskId: card.delegatedTaskId,
     revision: card.revision,
   };
 }

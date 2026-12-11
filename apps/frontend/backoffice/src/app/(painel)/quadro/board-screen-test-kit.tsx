@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 
 import type { Session } from '@/core/session/session';
+import type { PanelApi } from '@/shared/api/panel-api';
 import {
   type FakeProcessSeed,
   fakeProcessApi,
@@ -28,6 +29,10 @@ export interface BoardScreenOptions {
   readonly session?: Session;
   /** Outros quadros do espaço, semeados depois do quadro da tela, que continua sendo o aberto. */
   readonly otherBoards?: readonly BoardSeed[];
+  /** O serviço de tarefas; sem ele, um serviço sem tarefas. */
+  readonly tasks?: PanelApi['tasks'];
+  /** As execuções do serviço `run`; por padrão, nenhuma. */
+  readonly runs?: PanelApi['runs'];
 }
 
 /**
@@ -51,6 +56,8 @@ export async function renderBoard(
     service,
     processes: fakeProcessApi(options.catalog),
     session: options.session,
+    tasks: options.tasks,
+    runs: options.runs,
   });
   await boardOnScreen();
   return service;

@@ -1,4 +1,3 @@
-import { boardProcess } from '../model/process-test-data';
 import type { BoardIntent } from './board-intents';
 import { createFakeBoardService } from './board-service-test-kit';
 import { BOARD_SEED, WORKSPACE_ID } from './command-store-test-kit';
@@ -35,14 +34,6 @@ const ROUTE_BY_INTENT: ReadonlyArray<readonly [BoardIntent, string]> = [
   [{ kind: 'add-label', name: 'Nova', color: 'info' }, 'addLabel'],
   [{ kind: 'edit-label', labelId: 'l-1', name: 'Outra' }, 'changeLabel'],
   [{ kind: 'remove-label', labelId: 'l-1' }, 'removeLabel'],
-  [
-    {
-      kind: 'legacy-bindings',
-      startBindings: [],
-      processes: [boardProcess()],
-    },
-    'storeLegacyBindings',
-  ],
   [{ kind: 'add-comment', cardId: 'k-a', text: 'Oi' }, 'addComment'],
   [
     { kind: 'remove-comment', cardId: 'k-a', commentId: 'm-1' },
@@ -70,8 +61,11 @@ const ROUTE_BY_INTENT: ReadonlyArray<readonly [BoardIntent, string]> = [
     { kind: 'remove-attachment', cardId: 'k-a', attachmentId: 'a-1' },
     'removeAttachment',
   ],
-  [{ kind: 'card-process', cardId: 'k-a', process: null }, 'storeCardLegacy'],
-  [{ kind: 'card-step-of', cardId: 'k-a', stepOf: null }, 'storeCardLegacy'],
+  [{ kind: 'start-run', cardId: 'k-a', bindingKey: 'compras' }, 'startCardRun'],
+  [
+    { kind: 'delegate-task', cardId: 'k-a', taskId: 'run-1.a-1' },
+    'delegateTask',
+  ],
   [{ kind: 'set-card-type', cardId: 'k-a', typeId: null }, 'chooseCardType'],
   [
     { kind: 'card-label', cardId: 'k-a', labelId: 'l-1', on: true },

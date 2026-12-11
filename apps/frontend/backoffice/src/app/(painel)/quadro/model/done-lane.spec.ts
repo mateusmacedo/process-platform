@@ -1,4 +1,5 @@
 import type { Board } from './board';
+import { DONE_LANE, laneCardIds, testBoard } from './board-test-data';
 import { addCard } from './cards';
 import {
   doneLaneOf,
@@ -6,7 +7,6 @@ import {
   movedIntoDone,
   moveToDone,
 } from './done-lane';
-import { DONE_LANE, laneCardIds, processBoard } from './process-test-data';
 
 interface LockParams {
   readonly board: Board;
@@ -25,9 +25,9 @@ function withLockedLane(params: LockParams): Board {
 
 describe('doneLaneOf', () => {
   it('encontra a coluna de conclusão e ignora a que não existe mais', () => {
-    const board = processBoard();
+    const board = testBoard();
     expect(doneLaneOf(board)?.id).toBe(DONE_LANE);
-    expect(doneLaneOf(processBoard({ withoutDoneLane: true }))).toBeUndefined();
+    expect(doneLaneOf(testBoard({ withoutDoneLane: true }))).toBeUndefined();
     const gone = { ...board, config: { ...board.config, doneLaneId: 'x' } };
     expect(doneLaneOf(gone)).toBeUndefined();
   });
@@ -35,7 +35,7 @@ describe('doneLaneOf', () => {
 
 describe('enteredDone e movedIntoDone', () => {
   it('separam o card levado de outra coluna do criado na coluna de conclusão', () => {
-    const before = processBoard({ todo: [{ id: 'a', title: 'A' }] });
+    const before = testBoard({ todo: [{ id: 'a', title: 'A' }] });
     const moved = moveToDone({ board: before, cardId: 'a' });
     const lanes = addCard({
       lanes: moved.lanes,
@@ -53,7 +53,7 @@ describe('enteredDone e movedIntoDone', () => {
   });
 
   it('não contam nada sem coluna de conclusão', () => {
-    const board = processBoard({
+    const board = testBoard({
       todo: [{ id: 'a', title: 'A' }],
       withoutDoneLane: true,
     });
@@ -61,7 +61,7 @@ describe('enteredDone e movedIntoDone', () => {
   });
 
   it('não contam os cards da coluna que passou a ser a de conclusão', () => {
-    const before = processBoard({
+    const before = testBoard({
       todo: [{ id: 'a', title: 'A' }],
       withoutDoneLane: true,
     });
@@ -74,7 +74,7 @@ describe('enteredDone e movedIntoDone', () => {
 });
 
 describe('moveToDone', () => {
-  const board = processBoard({
+  const board = testBoard({
     todo: [{ id: 'a', title: 'A' }],
     done: [{ id: 'd', title: 'D' }],
   });

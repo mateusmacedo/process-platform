@@ -163,8 +163,8 @@ describe('createBoardApi', () => {
   });
 });
 
-describe('createBoardApi: catálogos e campo de transição', () => {
-  it('entrega junto do quadro as rotas das etiquetas, dos tipos e dos vínculos', async () => {
+describe('createBoardApi: catálogos', () => {
+  it('entrega junto do quadro as rotas das etiquetas e dos tipos', async () => {
     const { api, fetchMock } = apiAnswering(
       apiResponse({
         body: { id: 'l-1', name: 'Urgente', color: 'danger', revision: 8 },
@@ -177,12 +177,10 @@ describe('createBoardApi: catálogos e campo de transição', () => {
       color: 'danger',
       ...KEY,
     });
-    await api.storeLegacyBindings({ ...ON_BOARD, value: null, ...KEY });
 
     const sent = fetchMock.mock.calls.map((call) => sentRequest(call));
     expect(sent.map((request) => [request.method, request.url])).toEqual([
       ['POST', `${BASE}/labels`],
-      ['DELETE', `${BASE}/legacy-bindings`],
     ]);
   });
 });

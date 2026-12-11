@@ -6,7 +6,7 @@ import { type ChildProgress, progressText } from './model/completion';
 import { type DueStatus, dueStatus, formatShortDate } from './model/due';
 import { cardLabels } from './model/labels';
 import type { ListRow, ListSort, ListSortKey } from './model/views';
-import { ProcessBadge } from './process-badge';
+import { hasProcessBadge, ProcessBadge } from './process-badge';
 
 const COLUMNS: readonly {
   readonly key: ListSortKey;
@@ -123,7 +123,9 @@ export function BoardList({
                     {card.dueDate ? formatShortDate(card.dueDate) : '—'}
                   </td>
                   <td>{childProgress ? progressText(childProgress) : '—'}</td>
-                  <td>{card.process ? <ProcessBadge card={card} /> : '—'}</td>
+                  <td>
+                    {hasProcessBadge(card) ? <ProcessBadge card={card} /> : '—'}
+                  </td>
                   <td>
                     {cardLabels({ card, labels }).map((label) => (
                       <span

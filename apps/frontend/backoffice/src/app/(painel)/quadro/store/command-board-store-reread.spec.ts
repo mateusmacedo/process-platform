@@ -36,6 +36,18 @@ describe('createCommandBoardStore: releitura e espera', () => {
     expect(await idle.store.refresh()).toBeNull();
   });
 
+  it('relê só o card pedido, com o que o serviço mudou nele', async () => {
+    const { service, store } = setupStore(LIMITED_BOARD_SEED);
+    await store.load();
+    service.editElsewhere({ cardId: 'k-a', title: 'Papel novo' });
+
+    await store.rereadCard('k-a');
+
+    expect(titlesIn({ board: store.snapshot().board, laneId: 'todo' })[0]).toBe(
+      'Papel novo',
+    );
+  });
+
   it('avisa quem acompanha a cada mudança, até deixar de acompanhar', async () => {
     const { store } = setupStore(LIMITED_BOARD_SEED);
     const listener = vi.fn();

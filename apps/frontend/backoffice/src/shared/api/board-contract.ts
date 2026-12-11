@@ -46,8 +46,6 @@ export interface BoardSummary {
   readonly doneColumnId: string | null;
   readonly labels: readonly LabelData[];
   readonly cardCount: number;
-  /** Campo de transição dos vínculos e roteiros do motor do navegador, opaco para o serviço. */
-  readonly legacyBindings: UnknownRecord | null;
   readonly revision: number;
 }
 
@@ -113,8 +111,12 @@ export interface CardData {
   readonly children: ChildrenCount;
   /** `null` nas colunas; preenchido no cartão arquivado. */
   readonly archived: ArchivedData | null;
-  readonly legacyProcess: UnknownRecord | null;
-  readonly legacyStepOf: UnknownRecord | null;
+  /** A execução reservada para o cartão, enquanto ela não se encerra. */
+  readonly runId: string | null;
+  /** O início da execução reservada foi pedido e ainda não chegou ao serviço `run`. */
+  readonly startPending: boolean;
+  /** A tarefa de outro cartão que este cartão filho executa, no formato `<runId>.<activationId>`. */
+  readonly delegatedTaskId: string | null;
   readonly revision: number;
 }
 

@@ -3,7 +3,6 @@ import {
   checklistChange,
   relationChanges,
 } from './activity-links';
-import { processChanges } from './activity-process';
 import type { Board, BoardCard, BoardLabel } from './board';
 import type { CardActivity } from './card-activity';
 import { cardTypeName, cardTypesOf } from './card-types';
@@ -193,7 +192,6 @@ export function changesOf(params: ChangesOfParams): readonly CardActivity[] {
   changes.push(
     ...blockerChanges({ before, after, titles, at }),
     ...relationChanges({ before, after, at }),
-    ...processChanges({ before, after, at }),
   );
   return changes;
 }

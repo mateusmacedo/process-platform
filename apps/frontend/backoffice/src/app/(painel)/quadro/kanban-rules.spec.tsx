@@ -2,20 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import type { BoardRuleName } from '@/shared/api/board-contract';
 
-import {
-  announcement,
-  detailsPanel,
-  openCard,
-  renderBoard,
-} from './board-screen-test-kit';
+import { announcement, renderBoard } from './board-screen-test-kit';
 import type { Board } from './model/board';
-import {
-  boardProcess,
-  type ProcessBoardParams,
-  processBoard,
-  runningCard,
-} from './model/process-test-data';
-import { readingsDone, WORKSPACE_ID } from './service-screen-test-kit';
+import { type TestBoardParams, testBoard } from './model/board-test-data';
+import { WORKSPACE_ID } from './service-screen-test-kit';
 import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import type { FakeBoardService } from './store/board-service-test-kit';
 
@@ -33,8 +23,8 @@ const NEEDS_DONE_LANE =
   'Depende da coluna de conclusão: escolha uma acima para usar esta regra.';
 
 /** Quadro com o card "Tarefa" na coluna A fazer. */
-function plainBoard(params: ProcessBoardParams = {}): Board {
-  return processBoard({
+function plainBoard(params: TestBoardParams = {}): Board {
+  return testBoard({
     todo: [{ id: 't1', title: 'Tarefa', number: 1 }],
     ...params,
   });
@@ -226,33 +216,5 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
 
     expect(inherits.checked).toBe(true);
     expect(document.activeElement).toBe(inherits);
-  });
-
-  it('a regra gravada passa a valer: o card com processo em andamento não entra na coluna de conclusão', async () => {
-    await renderBoard({
-      board: processBoard({
-        todo: [runningCard({ id: 'c1' })],
-        processes: [boardProcess()],
-      }),
-    });
-    const dialog = await openSettings();
-    fireEvent.click(rule(dialog, 'Conclusão espera o processo'));
-    await save(dialog);
-    openCard('Card c1');
-    await readingsDone();
-
-    fireEvent.change(within(detailsPanel()).getByLabelText('Coluna'), {
-      target: { value: 'done' },
-    });
-
-    expect(
-      await screen.findByText(
-        'O card Card c1 tem o processo Processo em andamento: conclua ou cancele o processo antes de levar o card para Concluído.',
-      ),
-    ).toBeTruthy();
-    const lane = within(detailsPanel()).getByLabelText<HTMLSelectElement>(
-      'Coluna',
-    );
-    expect(lane.value).toBe('todo');
   });
 });

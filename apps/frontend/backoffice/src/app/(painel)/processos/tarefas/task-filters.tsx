@@ -1,71 +1,47 @@
 import { CButton, CFormSelect } from '@coreui/react';
 import { useId } from 'react';
-
-import {
-  NO_TASK_FILTER,
-  type TaskFilter,
-  UNASSIGNED,
-} from '@/shared/process/board-tasks';
-import { CheckField } from '@/shared/ui/check-field';
+import type { BoardOption } from '../use-card-subjects';
+import { NO_TASK_FILTER, type TaskFilter } from './use-task-filter';
 
 export interface TaskFiltersProps {
   readonly filter: TaskFilter;
-  /** Papéis que aparecem nas tarefas. */
-  readonly roles: readonly string[];
-  /** Responsáveis que aparecem nas tarefas. */
-  readonly assignees: readonly string[];
-  readonly onChange: (patch: Partial<TaskFilter>) => void;
+  /** Os quadros do workspace que a pessoa pode ler. */
+  readonly boards: readonly BoardOption[];
+  readonly onChange: (filter: TaskFilter) => void;
 }
 
-/** Filtros da caixa de tarefas: papel da etapa, responsável pelo card e só as atrasadas. */
+/**
+ * Filtro da tela de tarefas: o quadro das tarefas, aplicado pelo serviço. O quadro lembrado que a pessoa não vê mais
+ * continua no seletor, para ela poder tirá-lo.
+ */
 export function TaskFilters({
   filter,
-  roles,
-  assignees,
+  boards,
   onChange,
 }: Readonly<TaskFiltersProps>) {
   const id = useId();
-  const filtering =
-    filter.role !== '' || filter.assignee !== '' || filter.overdueOnly;
+  const known = boards.some((board) => board.id === filter.boardId);
   return (
     <fieldset className="d-flex flex-wrap align-items-end gap-3 mb-3">
       <legend className="visually-hidden">Filtrar as tarefas</legend>
       <CFormSelect
-        id={`${id}-role`}
+        id={`${id}-board`}
         size="sm"
-        label="Papel"
-        value={filter.role}
-        onChange={(event) => onChange({ role: event.target.value })}
+        label="Quadro"
+        value={filter.boardId}
+        onChange={(event) => onChange({ boardId: event.target.value })}
       >
-        <option value="">Todos os papéis</option>
-        {roles.map((role) => (
-          <option key={role} value={role}>
-            {role}
+        <option value="">Todos os quadros</option>
+        {boards.map((board) => (
+          <option key={board.id} value={board.id}>
+            {board.name}
           </option>
         ))}
+        {filter.boardId !== '' && !known ? (
+          <option value={filter.boardId}>Quadro escolhido antes</option>
+        ) : null}
       </CFormSelect>
-      <CFormSelect
-        id={`${id}-assignee`}
-        size="sm"
-        label="Responsável"
-        value={filter.assignee}
-        onChange={(event) => onChange({ assignee: event.target.value })}
-      >
-        <option value="">Todos os responsáveis</option>
-        <option value={UNASSIGNED}>Sem responsável</option>
-        {assignees.map((assignee) => (
-          <option key={assignee} value={assignee}>
-            {assignee}
-          </option>
-        ))}
-      </CFormSelect>
-      <CheckField
-        id={`${id}-overdue`}
-        label="Só atrasadas"
-        checked={filter.overdueOnly}
-        onChange={(overdueOnly) => onChange({ overdueOnly })}
-      />
-      {filtering ? (
+      {filter.boardId === '' ? null : (
         <CButton
           type="button"
           color="secondary"
@@ -73,9 +49,9 @@ export function TaskFilters({
           size="sm"
           onClick={() => onChange(NO_TASK_FILTER)}
         >
-          Limpar filtros
+          Limpar filtro
         </CButton>
-      ) : null}
+      )}
     </fieldset>
   );
 }

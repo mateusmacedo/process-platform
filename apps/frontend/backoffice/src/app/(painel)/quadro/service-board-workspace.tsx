@@ -45,7 +45,6 @@ export function ServiceBoardWorkspace({
       people={people}
       workspaceId={workspaceId}
       canCreate={canCreate}
-      author={session?.user?.displayName}
     />
   );
 }
@@ -53,8 +52,6 @@ export function ServiceBoardWorkspace({
 interface WorkspaceBoardsProps extends ServiceBoardWorkspaceProps {
   readonly workspaceId: string;
   readonly canCreate: boolean;
-  /** Nome de quem age nos processos dos cards. */
-  readonly author?: string;
 }
 
 function WorkspaceBoards({
@@ -62,7 +59,6 @@ function WorkspaceBoards({
   people,
   workspaceId,
   canCreate,
-  author,
 }: Readonly<WorkspaceBoardsProps>) {
   const store = useCommandWorkspaceStore({ api, people, workspaceId });
   const related = useServiceRelatedBoards({ api, workspaceId });
@@ -90,8 +86,8 @@ function WorkspaceBoards({
             boardId={active.id}
             store={store.board(active.id)}
             storageKey={boardStorageKey(active.id)}
-            author={author}
             settings={{
+              boardId: active.id,
               name: active.name,
               validateName: (name) =>
                 validBoardName({ boards, name, boardId: active.id }),

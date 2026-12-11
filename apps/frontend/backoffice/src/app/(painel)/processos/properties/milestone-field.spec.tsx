@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { compiled } from '../model/plan-compile-test-kit';
 import { block } from '../model/test-graph';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
 import { MilestoneField } from './milestone-field';
@@ -54,23 +53,5 @@ describe('MilestoneField', () => {
     });
 
     expect(update).toHaveBeenCalledWith({ milestone: undefined });
-  });
-});
-
-describe('marco do bloco no roteiro', () => {
-  it('leva o nome sem os espaços das pontas e deixa de fora o nome em branco', () => {
-    const named = block({
-      id: 'review',
-      type: 'human-task',
-      data: { label: 'Revisar', milestone: '  Em revisão ' },
-    });
-    const blank = block({
-      id: 'review',
-      type: 'human-task',
-      data: { label: 'Revisar', milestone: '   ' },
-    });
-
-    expect(compiled(named)?.milestone).toBe('Em revisão');
-    expect(compiled(blank)?.milestone).toBeUndefined();
   });
 });

@@ -16,7 +16,7 @@ import {
 } from './model/completion';
 import { type DueStatus, dueStatus, formatShortDate } from './model/due';
 import { initials } from './model/people';
-import { ProcessBadge } from './process-badge';
+import { hasProcessBadge, ProcessBadge } from './process-badge';
 
 const NEUTRAL_BADGE = 'bg-body-secondary text-body border';
 
@@ -79,7 +79,7 @@ export function KanbanCardMeta({
     attachments > 0 ||
     relations > 0 ||
     assignee !== undefined ||
-    card.process !== undefined;
+    hasProcessBadge(card);
   if (!hasMeta) {
     return null;
   }

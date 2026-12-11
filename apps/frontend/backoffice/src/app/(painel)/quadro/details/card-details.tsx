@@ -40,8 +40,6 @@ export interface CardDetailsProps {
   readonly location: CardLocation;
   readonly board: Board;
   readonly commands: BoardCommands;
-  /** Nome de quem age no processo do card. */
-  readonly author: string;
   readonly actions: CardDetailsActions;
 }
 
@@ -51,7 +49,6 @@ export function CardDetails({
   board,
   commands,
   actions,
-  author,
 }: Readonly<CardDetailsProps>) {
   const descriptionId = useId();
   const relationsScope = useRelationsScope();
@@ -100,17 +97,12 @@ export function CardDetails({
       />
       <DelegatedStepSection
         card={card}
-        board={board}
-        commands={commands}
-        author={author}
         onOpenCard={actions.onOpenCard}
         onAnnounce={actions.onAnnounce}
       />
       <ProcessSection
-        location={location}
-        board={board}
+        card={card}
         commands={commands}
-        author={author}
         onOpenCard={actions.onOpenCard}
         onAnnounce={actions.onAnnounce}
       />

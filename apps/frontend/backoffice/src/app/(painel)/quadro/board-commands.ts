@@ -8,16 +8,23 @@ import type {
   UpdateCardTypeChange,
   UpdateLabelChange,
 } from './catalog-changes';
-import type { BoardLane, BoardRules, BoardStartBinding } from './model/board';
+import type { BoardLane, BoardRules } from './model/board';
 import type { CardAttachment, CardRelation } from './model/card-extras';
 import type { CardFieldValue } from './model/card-field-types';
 import type { CardPatch } from './model/cards';
 import type { RelationTarget } from './model/relations';
-import type {
-  AdvanceProcessChange,
-  DelegateStepChange,
-  StartProcessChange,
-} from './process-changes';
+
+export interface StartRunChange {
+  readonly cardId: string;
+  readonly bindingKey: string;
+}
+
+export interface DelegateTaskChange {
+  /** O card dono da etapa. */
+  readonly cardId: string;
+  /** A tarefa da etapa, no formato `<runId>.<activationId>`. */
+  readonly taskId: string;
+}
 
 export interface SetLanesChange {
   readonly lanes: readonly BoardLane[];
@@ -140,8 +147,6 @@ export interface ConfigureSettings {
   readonly doneLaneId?: string | null;
   /** O conjunto inteiro das regras do quadro: a que não vier ligada fica desligada. */
   readonly rules?: BoardRules;
-  /** O conjunto inteiro dos inícios automáticos de processo. */
-  readonly startBindings?: readonly BoardStartBinding[];
 }
 
 export interface BlockerChange {
@@ -232,26 +237,19 @@ export interface BoardCommands {
   readonly archiveCard: (cardId: string) => void;
   readonly restoreArchived: (entryId: string) => void;
 
-  /** Inicia o processo no card. Devolve o motivo da recusa, ou `undefined` quando iniciou. */
-  readonly startProcess: (
-    change: StartProcessChange,
-  ) => Promise<string | undefined>;
-  /** Age numa etapa do processo do card. Devolve o motivo da recusa, ou `undefined` quando aplicou. */
-  readonly advanceProcess: (
-    change: AdvanceProcessChange,
-  ) => Promise<string | undefined>;
-  /** Tira do card a execução concluída ou cancelada; o histórico do card fica. */
-  readonly removeProcess: (cardId: string) => void;
-  /** Entrega a etapa a um card filho novo. Devolve o id dele, ou `undefined` quando o quadro recusou e avisou. */
-  readonly delegateStep: (
-    change: DelegateStepChange,
-  ) => Promise<string | undefined>;
   /**
-   * Age, a partir do card filho, na etapa que ele executa; `cardId` é o do filho. A etapa resolvida leva o filho para
-   * a coluna de conclusão. Devolve o motivo da recusa, ou `undefined` quando aplicou.
+   * Inicia à mão o processo de um vínculo do quadro: o `board` reserva a execução no card, e o `run` a começa. Devolve
+   * se o quadro aceitou; a recusa já foi avisada.
    */
-  readonly resolveDelegatedStep: (
-    change: AdvanceProcessChange,
+  readonly startRun: (change: StartRunChange) => Promise<boolean>;
+  /**
+   * Relê o card no quadro: o processo dele mudou fora da tela (a execução começou ou terminou), e o `board` já mudou a
+   * reserva que o card mostra.
+   */
+  readonly rereadCard: (cardId: string) => void;
+  /** Entrega a etapa a um card filho novo. Devolve o id dele, ou `undefined` quando o quadro recusou e avisou. */
+  readonly delegateTask: (
+    change: DelegateTaskChange,
   ) => Promise<string | undefined>;
 
   /**

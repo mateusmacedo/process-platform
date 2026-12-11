@@ -1,0 +1,198 @@
+import { useRef, useState } from 'react';
+
+import { usePanelApi } from '@/shared/api/panel-api-context';
+import type { TaskDecision } from '@/shared/api/task-api';
+import type { DecisionReceipt, TaskData } from '@/shared/api/task-contract';
+import { taskErrorMessage } from '@/shared/api/task-errors';
+
+import { type FieldValues, type RefusedValues, validateValues } from './fields';
+
+/** Resolver a etapa (concluir ou escolher o caminho) ou acionar uma exceção dela. */
+export type DecisionMode = 'resolve' | 'raise';
+
+export interface FieldChange {
+  readonly fieldId: string;
+  readonly value: string | boolean;
+}
+
+export interface ExitChange {
+  readonly exitId: string;
+  readonly chosen: boolean;
+}
+
+export interface TaskDecisionForm {
+  readonly mode: DecisionMode;
+  readonly values: FieldValues;
+  readonly exits: readonly string[];
+  readonly exception: string;
+  readonly note: string;
+  /** Por que a decisão não seguiu, em PT-BR; `undefined` sem problema. */
+  readonly problem?: string;
+  readonly busy: boolean;
+  readonly setMode: (mode: DecisionMode) => void;
+  readonly setValue: (change: FieldChange) => void;
+  /** Marca ou desmarca o caminho; fora da decisão inclusiva, escolher um troca o anterior. */
+  readonly setExit: (change: ExitChange) => void;
+  readonly setException: (exception: string) => void;
+  readonly setNote: (note: string) => void;
+  /** Envia a decisão; devolve o recibo ou `null` quando ela não seguiu. */
+  readonly submit: () => Promise<DecisionReceipt | null>;
+}
+
+export interface UseTaskDecisionParams {
+  readonly task: TaskData;
+  readonly workspaceId: string;
+}
+
+type DecisionBody = Omit<
+  TaskDecision,
+  'workspaceId' | 'taskId' | 'idempotencyKey'
+>;
+
+type Drafted =
+  | { readonly ok: true; readonly body: DecisionBody }
+  | { readonly ok: false; readonly problem: string };
+
+interface DraftParams {
+  readonly task: TaskData;
+  readonly mode: DecisionMode;
+  readonly values: FieldValues;
+  readonly exits: readonly string[];
+  readonly exception: string;
+  readonly note: string;
+}
+
+function noteOf(note: string): string | undefined {
+  const trimmed = note.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+function valuesProblem(refused: RefusedValues): string {
+  if (refused.missing.length > 0) {
+    return `Preencha: ${refused.missing.join(', ')}.`;
+  }
+  return `Confira o valor de: ${refused.invalid.join(', ')}.`;
+}
+
+/** A decisão que o formulário descreve, ou o que falta nela, antes de ir ao serviço. */
+function draftDecision(params: DraftParams): Drafted {
+  const { task, mode, values, exits, exception } = params;
+  const note = noteOf(params.note);
+  if (mode === 'raise') {
+    return exception === ''
+      ? { ok: false, problem: 'Escolha a exceção a acionar.' }
+      : { ok: true, body: { action: 'raise', exception, note } };
+  }
+  const check = validateValues({ fields: task.fields, values });
+  if (!check.ok) {
+    return { ok: false, problem: valuesProblem(check) };
+  }
+  if (task.resolution === 'complete') {
+    return { ok: true, body: { action: 'complete', values: check.data, note } };
+  }
+  if (exits.length === 0) {
+    return {
+      ok: false,
+      problem: 'Escolha o caminho por onde o processo segue.',
+    };
+  }
+  return {
+    ok: true,
+    body: { action: 'choose', exits, values: check.data, note },
+  };
+}
+
+/**
+ * O formulário de decisão de uma tarefa: os campos (começando pelos valores iniciais que o processo calculou), o
+ * caminho ou a exceção e a observação, com a chave da intenção (a mesma em cada nova tentativa da mesma decisão, e outra
+ * quando o formulário muda).
+ */
+export function useTaskDecision(
+  params: UseTaskDecisionParams,
+): TaskDecisionForm {
+  const { task, workspaceId } = params;
+  const { tasks } = usePanelApi();
+  const intentKey = useRef<string | null>(null);
+  const [mode, setModeState] = useState<DecisionMode>('resolve');
+  const [values, setValues] = useState<FieldValues>(task.initialValues);
+  const [exits, setExits] = useState<readonly string[]>([]);
+  const [exception, setExceptionState] = useState('');
+  const [note, setNoteState] = useState('');
+  const [problem, setProblem] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const many = task.nodeKind === 'inclusive-split';
+
+  function changed() {
+    intentKey.current = null;
+    setProblem(undefined);
+  }
+
+  function setExit({ exitId, chosen }: ExitChange) {
+    changed();
+    setExits((current) => {
+      const others = current.filter((id) => id !== exitId);
+      if (!chosen) {
+        return others;
+      }
+      return many ? [...others, exitId] : [exitId];
+    });
+  }
+
+  async function submit(): Promise<DecisionReceipt | null> {
+    const drafted = draftDecision({
+      task,
+      mode,
+      values,
+      exits,
+      exception,
+      note,
+    });
+    if (!drafted.ok) {
+      setProblem(drafted.problem);
+      return null;
+    }
+    intentKey.current ??= crypto.randomUUID();
+    setBusy(true);
+    setProblem(undefined);
+    const result = await tasks.decideTask({
+      workspaceId,
+      taskId: task.taskId,
+      idempotencyKey: intentKey.current,
+      ...drafted.body,
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setProblem(taskErrorMessage(result.error));
+      return null;
+    }
+    return result.value;
+  }
+
+  return {
+    mode,
+    values,
+    exits,
+    exception,
+    note,
+    problem,
+    busy,
+    setMode: (next) => {
+      changed();
+      setModeState(next);
+    },
+    setValue: ({ fieldId, value }) => {
+      changed();
+      setValues((current) => ({ ...current, [fieldId]: value }));
+    },
+    setExit,
+    setException: (next) => {
+      changed();
+      setExceptionState(next);
+    },
+    setNote: (next) => {
+      changed();
+      setNoteState(next);
+    },
+    submit,
+  };
+}

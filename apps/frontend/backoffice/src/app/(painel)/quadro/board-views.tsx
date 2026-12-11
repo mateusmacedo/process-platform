@@ -16,10 +16,12 @@ import type { BoardScreen } from './use-board-screen';
 
 export interface BoardViewsProps {
   readonly screen: BoardScreen;
+  /** O quadro no serviço, de onde a visão "Etapas" lê as tarefas. */
+  readonly boardId?: string;
 }
 
 /** A visão escolhida na barra: as etapas pendentes, a lista, as linhas por card pai ou as colunas. */
-export function BoardViews({ screen }: Readonly<BoardViewsProps>) {
+export function BoardViews({ screen, boardId }: Readonly<BoardViewsProps>) {
   const { board, shown, view, moves } = screen;
   const { panel } = screen.windows;
   const people = useBoardPeople();
@@ -28,9 +30,9 @@ export function BoardViews({ screen }: Readonly<BoardViewsProps>) {
     return (
       <PendingStepsView
         board={board}
+        boardId={boardId}
         people={people}
         filter={screen.filter}
-        isClient={screen.isClient}
         onOpen={panel.open}
       />
     );

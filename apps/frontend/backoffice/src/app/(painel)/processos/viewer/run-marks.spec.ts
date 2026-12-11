@@ -1,5 +1,9 @@
-import type { StepState } from '@/shared/process/engine-states';
-import { type ExitKey, exitKey, type StepRef } from '@/shared/process/plan';
+import {
+  type ExitKey,
+  exitKey,
+  type StepRef,
+  type StepState,
+} from '@/shared/process/step-marks';
 
 import type { Graph, GraphEdge, GraphNode } from '../model/blocks';
 import { block, decisionBranches, link } from '../model/test-graph';

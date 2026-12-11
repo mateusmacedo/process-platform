@@ -42,10 +42,20 @@ describe('decisão automática', () => {
     });
   });
 
-  it('mostra junto da condição o problema dela', () => {
+  it('mostra junto da condição o problema que a validação do serviço devolveu', () => {
     renderBlock({
       graph: flowWith(decision('etapas.pedido.total > 1')),
       nodeId: 'decisao',
+      issues: [
+        {
+          key: 'rule-condition:decisao:alto',
+          nodeId: 'decisao',
+          branchId: 'alto',
+          severity: 'error',
+          message:
+            'Valor alto?: a condição do ramo Alto: o bloco Pedido não tem o dado "total".',
+        },
+      ],
     });
 
     const input = screen.getByLabelText('Condição do ramo Alto');

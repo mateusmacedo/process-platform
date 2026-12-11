@@ -112,6 +112,7 @@ export function useBoard(params: UseBoardParams): BoardState {
     board,
     refuse: (text) => onRefused?.(text),
     setArchiveLaneHidden,
+    rereadCard: store.rereadCard,
   });
 
   return {

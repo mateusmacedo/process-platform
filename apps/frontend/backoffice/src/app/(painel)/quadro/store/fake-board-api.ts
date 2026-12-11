@@ -2,7 +2,6 @@ import { type ApiResult, succeeded } from '@/shared/api/api-result';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { BoardCatalogApi } from '@/shared/api/board-catalog-api';
 import type { BoardDetails, BoardSummary } from '@/shared/api/board-contract';
-import type { BoardLegacyApi } from '@/shared/api/legacy-api';
 import { createFakeColumnRoutes } from './fake-board-columns';
 import {
   type FakeBoard,
@@ -14,11 +13,8 @@ import {
 import { cardTypeOf, columnOf, summaryOf } from './fake-board-views';
 import type { FakeWorld } from './fake-board-world';
 
-/** O quadro e as colunas, sem os catálogos e o campo de transição, que têm rotas próprias. */
-export type FakeBoardLayoutApi = Omit<
-  BoardApi,
-  keyof BoardCatalogApi | keyof BoardLegacyApi
->;
+/** O quadro e as colunas, sem os catálogos, que têm rotas próprias. */
+export type FakeBoardLayoutApi = Omit<BoardApi, keyof BoardCatalogApi>;
 
 type BoardRoutes = Pick<
   FakeBoardLayoutApi,
@@ -63,7 +59,6 @@ function createBoardRoute(world: FakeWorld): BoardApi['createBoard'] {
           doneColumnId: null,
           labels: [],
           cardTypes: [],
-          legacyBindings: null,
           revision: 1,
           columns: [],
         };

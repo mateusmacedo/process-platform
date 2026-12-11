@@ -1,13 +1,7 @@
 import type { BoardRuleName } from '@/shared/api/board-contract';
 import type { ProblemField } from '@/shared/api/problem';
-import type { ProcessRun } from '@/shared/process/run';
 
-import type {
-  BoardProcess,
-  BoardStartBinding,
-  CardStepLink,
-  LabelColor,
-} from '../model/board';
+import type { LabelColor } from '../model/board';
 import type {
   CardFieldDefinition,
   CardFieldValue,
@@ -165,7 +159,7 @@ export type CardTreeIntent =
       readonly on: boolean;
     };
 
-/** O que o card tem fora do item dele e os campos de transição que o motor de processos do navegador grava. */
+/** O que o card tem fora do item dele e o que o `board` faz com o processo do card: o início à mão e a delegação. */
 export type CardExtraIntent =
   | {
       readonly kind: 'add-comment';
@@ -190,16 +184,16 @@ export type CardExtraIntent =
       readonly attachmentId: string;
     }
   | {
-      readonly kind: 'card-process';
+      /** Início à mão do processo de um vínculo do quadro; o `board` reserva a execução no card. */
+      readonly kind: 'start-run';
       readonly cardId: string;
-      /** `null` tira a execução do card. */
-      readonly process: ProcessRun | null;
+      readonly bindingKey: string;
     }
   | {
-      readonly kind: 'card-step-of';
+      /** A etapa do processo do card entregue a um card filho novo, que o `board` cria. */
+      readonly kind: 'delegate-task';
       readonly cardId: string;
-      /** `null` desfaz a ligação com a etapa do outro card. */
-      readonly stepOf: CardStepLink | null;
+      readonly taskId: string;
     };
 
 /** Os catálogos do quadro (tipos de card e etiquetas) e os vínculos de processo dele. */
@@ -233,13 +227,7 @@ export type CatalogIntent =
       readonly name?: string;
       readonly color?: LabelColor;
     }
-  | { readonly kind: 'remove-label'; readonly labelId: string }
-  | {
-      /** Os inícios automáticos e os roteiros do quadro; os dois vazios tiram o campo do serviço. */
-      readonly kind: 'legacy-bindings';
-      readonly startBindings: readonly BoardStartBinding[];
-      readonly processes: readonly BoardProcess[];
-    };
+  | { readonly kind: 'remove-label'; readonly labelId: string };
 
 /**
  * Como a intenção terminou: aceita (com o id do que ela criou) ou recusada, com o motivo para a tela e, quando o

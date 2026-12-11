@@ -15,7 +15,6 @@ describe('toBoardSummary', () => {
         id: 'b-1',
         rules: 'nenhuma',
         labels: [{ id: 'l-1', name: 'X', color: 'roxo' }],
-        legacyBindings: { startBindings: [] },
       }),
     ).toEqual({
       id: 'b-1',
@@ -25,7 +24,6 @@ describe('toBoardSummary', () => {
       doneColumnId: null,
       labels: [],
       cardCount: 0,
-      legacyBindings: { startBindings: [] },
       revision: 0,
     });
   });

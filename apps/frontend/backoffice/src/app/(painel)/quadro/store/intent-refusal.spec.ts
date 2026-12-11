@@ -42,7 +42,6 @@ const DETAILS: BoardDetails = {
   doneColumnId: null,
   labels: [],
   cardCount: 3,
-  legacyBindings: null,
   revision: 2,
   cardTypes: [],
   columns: [

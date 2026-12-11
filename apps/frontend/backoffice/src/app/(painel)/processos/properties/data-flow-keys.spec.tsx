@@ -111,8 +111,20 @@ describe('chave e valor inicial dos campos', () => {
     });
   });
 
-  it('mostra junto do campo o problema do valor inicial', () => {
-    renderBlock({ graph: flowWith(review), nodeId: 'revisar' });
+  it('mostra junto do campo o problema do valor inicial que a validação do serviço devolveu', () => {
+    renderBlock({
+      graph: flowWith(review),
+      nodeId: 'revisar',
+      issues: [
+        {
+          key: 'field-initial:revisar:f-total',
+          nodeId: 'revisar',
+          severity: 'error',
+          message:
+            'Revisar: o valor inicial do campo Total: o bloco Pedido não tem o dado "desconto".',
+        },
+      ],
+    });
 
     const input = screen.getByLabelText('Valor inicial do campo Total');
 

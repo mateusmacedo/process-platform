@@ -1,111 +1,85 @@
 import Link from 'next/link';
 
-import type { BoardRun, BoardRunStep } from '@/shared/process/board-runs';
-import { runViewRef } from '@/shared/process/run-view-store';
+import type { RunData } from '@/shared/api/run-contract';
+import { runDiagramHref } from '@/shared/process/run-links';
 
-import { runDiagramHref } from './run-links';
+import type { CardSubjects } from '../use-card-subjects';
+import { runProcessText, runStatusText } from './run-texts';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
   timeStyle: 'short',
 });
 
-function progressText(run: BoardRun): string {
-  const { done, total } = run.progress;
-  return `${done} de ${total} ${total === 1 ? 'etapa' : 'etapas'}`;
+interface MomentProps {
+  /** Data e hora, ISO 8601. */
+  readonly at: string;
 }
 
-interface CurrentStepsProps {
-  readonly steps: readonly BoardRunStep[];
-}
-
-/** As etapas em que a execução está parada. A espera numa junção e o atraso vêm escritos, e não só na cor. */
-function CurrentSteps({ steps }: Readonly<CurrentStepsProps>) {
-  if (steps.length === 0) {
-    return <span className="text-body-secondary">Sem etapa ativa</span>;
+function Moment({ at }: Readonly<MomentProps>) {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) {
+    return <>—</>;
   }
-  return (
-    <ul className="list-unstyled mb-0">
-      {steps.map((step) => (
-        <li key={step.tokenId}>
-          {step.label}
-          {step.waiting && (
-            <>
-              {' '}
-              <span className="badge border text-body">Em espera</span>
-            </>
-          )}
-          {step.overdue && (
-            <>
-              {' '}
-              <span className="badge text-bg-danger">Atrasada</span>
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+  return <time dateTime={at}>{moment.format(date)}</time>;
+}
+
+interface RunCardProps {
+  readonly run: RunData;
+  readonly subjects: CardSubjects;
+}
+
+/** O cartão da execução: o link que o abre no quadro, ou por que ele não aparece. */
+function RunCard({ run, subjects }: Readonly<RunCardProps>) {
+  const card = subjects.card(run.cardId);
+  if (card === undefined) {
+    return <span className="text-body-secondary">Carregando…</span>;
+  }
+  if (card === null) {
+    return <span className="text-body-secondary">Cartão indisponível</span>;
+  }
+  return <Link href={card.href}>{card.label}</Link>;
 }
 
 export interface RunListTableProps {
-  /** Execuções em andamento, já na ordem em que aparecem. */
-  readonly runs: readonly BoardRun[];
+  readonly runs: readonly RunData[];
+  readonly subjects: CardSubjects;
 }
 
-/**
- * Tabela das execuções em andamento, uma por linha, com o link do card no quadro e o do diagrama da execução.
- *
- * NOTE: o `aria-label` do link do diagrama diz de que card ele é, para os links da coluna não soarem todos iguais.
- */
-export function RunListTable({ runs }: Readonly<RunListTableProps>) {
+/** Tabela das execuções, uma por linha, com o processo, a situação, o cartão, o quadro e o link do diagrama. */
+export function RunListTable({ runs, subjects }: Readonly<RunListTableProps>) {
   return (
     <div className="table-responsive">
       <table className="table table-hover align-middle mb-0">
-        <caption className="visually-hidden">Execuções em andamento</caption>
+        <caption className="visually-hidden">Execuções de processo</caption>
         <thead>
           <tr>
             <th scope="col">Processo</th>
-            <th scope="col">Card</th>
+            <th scope="col">Situação</th>
+            <th scope="col">Cartão</th>
             <th scope="col">Quadro</th>
-            <th scope="col">Etapa atual</th>
-            <th scope="col">Progresso</th>
-            <th scope="col">Início</th>
-            <th scope="col">Diagrama</th>
+            <th scope="col">Iniciada em</th>
+            <th scope="col">
+              <span className="visually-hidden">Ações</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {runs.map((run) => (
-            <tr key={runViewRef(run.ref)}>
-              <th className="fw-normal" scope="row">
-                {run.processName}{' '}
-                <span className="badge text-bg-secondary">
-                  Versão {run.version}
-                </span>
-                {run.paused ? (
-                  <>
-                    {' '}
-                    <span className="badge text-bg-warning">Pausada</span>
-                  </>
-                ) : null}
-              </th>
+            <tr key={run.runId}>
+              <td>{runProcessText(run)}</td>
+              <td>{runStatusText(run)}</td>
               <td>
-                <Link href={run.cardHref}>{run.cardLabel}</Link>
+                <RunCard run={run} subjects={subjects} />
               </td>
-              <td>{run.boardName}</td>
+              <td>{subjects.boardName(run.boardId) ?? '—'}</td>
               <td>
-                <CurrentSteps steps={run.steps} />
-              </td>
-              <td className="text-nowrap">{progressText(run)}</td>
-              <td className="text-nowrap">
-                <time dateTime={run.startedAt}>
-                  {moment.format(new Date(run.startedAt))}
-                </time>
+                <Moment at={run.startedAt} />
               </td>
               <td>
                 <Link
-                  aria-label={`Ver diagrama de ${run.cardLabel}`}
-                  className="btn btn-sm btn-outline-primary text-nowrap"
-                  href={runDiagramHref(run.ref)}
+                  href={runDiagramHref(run.runId)}
+                  aria-label={`Ver o diagrama da execução de ${runProcessText(run)}`}
                 >
                   Ver diagrama
                 </Link>

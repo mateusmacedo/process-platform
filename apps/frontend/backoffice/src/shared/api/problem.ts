@@ -21,6 +21,8 @@ export interface Problem {
   readonly fields?: readonly ProblemField[];
   /** Os problemas do grafo de um `422 invalid_graph`, como vieram; quem os lê é o cliente de processos. */
   readonly issues?: readonly unknown[];
+  /** O que a pessoa pode fazer no lugar do movimento recusado (`409 card_guarded_column`), como veio do `board`. */
+  readonly allowedActions?: readonly string[];
 }
 
 export interface ProblemSource {
@@ -68,13 +70,22 @@ function serviceErrorAsProblem(source: ProblemSource): Problem | null {
     return null;
   }
   const fields = refusedFields(body.fields);
+  const allowedActions = actionsOf(body.allowedActions);
   return {
     type: optionalText(body.code) ?? UNTYPED_PROBLEM,
     title: body.message,
     status,
     ...(fields.length > 0 ? { fields } : {}),
     ...(Array.isArray(body.issues) ? { issues: body.issues } : {}),
+    ...(allowedActions.length > 0 ? { allowedActions } : {}),
   };
+}
+
+function actionsOf(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter(isFilledText);
 }
 
 /** Os campos recusados que vieram no formato do contrato; o que vier fora dele fica de fora. */

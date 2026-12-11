@@ -5,10 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
 import { useIsClient } from '@/shared/hooks/use-is-client';
+import { RUN_PARAM, RUNS_HREF } from '@/shared/process/run-links';
 import { LoadingState } from '@/shared/ui/states';
 
 import { RunDiagram } from './run-diagram';
-import { REF_PARAM, RUNS_HREF } from './run-links';
 import { RunList } from './run-list';
 
 const LIST_TITLE = 'Execuções';
@@ -22,19 +22,19 @@ const LIST_TITLE = 'Execuções';
  * WHY: o diagrama lê o endereço ao montar; a chave o monta de novo quando o endereço passa a pedir outra execução.
  */
 function RunsByAddress() {
-  const ref = useSearchParams().get(REF_PARAM) || null;
+  const runId = useSearchParams().get(RUN_PARAM) || null;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const shownRef = useRef(ref);
+  const shownRun = useRef(runId);
 
   useEffect(() => {
-    if (shownRef.current === ref) {
+    if (shownRun.current === runId) {
       return;
     }
-    shownRef.current = ref;
+    shownRun.current = runId;
     headingRef.current?.focus();
-  }, [ref]);
+  }, [runId]);
 
-  if (ref === null) {
+  if (runId === null) {
     return (
       <>
         <h1 ref={headingRef} tabIndex={-1} className="h4 mb-2">
@@ -52,14 +52,14 @@ function RunsByAddress() {
         </h1>
         <Link href={RUNS_HREF}>Todas as execuções</Link>
       </div>
-      <RunDiagram key={ref} />
+      <RunDiagram key={runId} runId={runId} />
     </>
   );
 }
 
 /**
- * Página das execuções. Sem a referência no endereço (`?ref=`), que é como o menu a abre, mostra a lista das execuções
- * em andamento; com ela, o diagrama daquela execução e o link de volta para a lista.
+ * Página das execuções. Sem a execução no endereço (`?run=`), que é como o menu a abre, mostra a lista das execuções do
+ * workspace; com ela, o diagrama daquela execução e o link de volta para a lista.
  *
  * WHY: o servidor não conhece o endereço completo, e ler o endereço na renderização dele tiraria a rota do build
  * estático. Por isso a primeira renderização é só o carregamento, e o endereço é lido no navegador.

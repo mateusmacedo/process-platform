@@ -155,39 +155,39 @@ describe('comentários, anexos e histórico do serviço simulado', () => {
     expect(failureOf(unknown)).toMatchObject({ status: 404 });
   });
 
-  it('guarda e tira os campos de transição do card', async () => {
+  it('reserva a execução do início à mão e recusa o segundo início', async () => {
     const { service, key, onCard } = setupFake(SEED);
 
-    const process = await service.cards.storeCardLegacy({
+    const started = await service.cards.startCardRun({
       ...onCard('k-a'),
       ...key(),
-      field: 'process',
-      value: { runId: 'r-1' },
+      bindingKey: 'compras',
     });
-    const stepOf = await service.cards.storeCardLegacy({
+    const again = await service.cards.startCardRun({
       ...onCard('k-a'),
       ...key(),
-      field: 'stepOf',
-      value: { cardId: 'k-b' },
-    });
-    const cleared = await service.cards.storeCardLegacy({
-      ...onCard('k-a'),
-      ...key(),
-      field: 'process',
-      value: null,
+      bindingKey: 'compras',
     });
 
-    expect(process).toMatchObject({
+    expect(started).toMatchObject({
       ok: true,
-      value: { legacyProcess: { runId: 'r-1' } },
+      value: { runId: 'run-k-a', startPending: true },
     });
-    expect(stepOf).toMatchObject({
-      ok: true,
-      value: { legacyStepOf: { cardId: 'k-b' } },
+    expect(failureOf(again)).toMatchObject({ status: 409 });
+  });
+
+  it('cria o card filho da etapa delegada na coluna do dono', async () => {
+    const { service, key, onCard } = setupFake(SEED);
+
+    const child = await service.cards.delegateTask({
+      ...onCard('k-a'),
+      ...key(),
+      taskId: 'run-1.a-1',
     });
-    expect(cleared).toMatchObject({
+
+    expect(child).toMatchObject({
       ok: true,
-      value: { legacyProcess: null, legacyStepOf: { cardId: 'k-b' } },
+      value: { parentId: 'k-a', delegatedTaskId: 'run-1.a-1' },
     });
   });
 });

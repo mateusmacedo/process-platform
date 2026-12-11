@@ -13,9 +13,9 @@ import {
 } from './board-routes';
 import { type CardDetailsApi, createCardDetailsApi } from './card-details-api';
 import { type CardExtrasApi, createCardExtrasApi } from './card-extras-api';
+import { type CardProcessApi, createCardProcessApi } from './card-process-api';
 import { type CardTreeApi, createCardTreeApi } from './card-tree-api';
 import type { HttpClient } from './http-client';
-import { type CardLegacyApi, createCardLegacyApi } from './legacy-api';
 
 export interface CardsListing extends OnBoard {
   readonly columnId: string;
@@ -46,14 +46,14 @@ export interface CardMove extends OnCard, Command {
 
 /**
  * As rotas dos cartões no serviço `board`, pelo BFF, na própria origem: a leitura é paginada por coluna, e cada ação é
- * um comando com a chave da intenção. O conteúdo, a posição, os extras e os campos de transição do cartão estão nas
- * interfaces de cada capacidade.
+ * um comando com a chave da intenção. O conteúdo, a posição, os extras e o processo do cartão (início à mão e
+ * delegação) estão nas interfaces de cada capacidade.
  */
 export interface CardApi
   extends CardDetailsApi,
     CardTreeApi,
     CardExtrasApi,
-    CardLegacyApi {
+    CardProcessApi {
   readonly listCards: (
     listing: CardsListing,
   ) => Promise<ApiResult<Page<CardData>>>;
@@ -84,7 +84,7 @@ export function createCardApi(client: HttpClient): CardApi {
     ...createCardDetailsApi(client),
     ...createCardTreeApi(client),
     ...createCardExtrasApi(client),
-    ...createCardLegacyApi(client),
+    ...createCardProcessApi(client),
     listCards: (listing) =>
       call({
         client,

@@ -9,12 +9,12 @@ import {
   showView,
 } from './board-screen-test-kit';
 import type { Board } from './model/board';
-import { processBoard } from './model/process-test-data';
+import { testBoard } from './model/board-test-data';
 import { readingsDone } from './service-screen-test-kit';
 
 /** Beta é bloqueado por Alfa; Gama e Delta estão soltos; Fim já está na coluna de conclusão. */
 function board(): Board {
-  return processBoard({
+  return testBoard({
     todo: [
       { id: 'alfa', title: 'Alfa' },
       { id: 'beta', title: 'Beta', blockedBy: ['alfa'] },
@@ -180,7 +180,7 @@ describe('ServiceKanbanBoard: dependências entre cards', () => {
 
   it('leva o foco ao título da lista quando o último card possível vira bloqueador', async () => {
     await renderBoard({
-      board: processBoard({
+      board: testBoard({
         todo: [
           { id: 'um', title: 'Um' },
           { id: 'dois', title: 'Dois' },

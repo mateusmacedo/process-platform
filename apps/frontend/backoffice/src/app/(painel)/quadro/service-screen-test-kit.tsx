@@ -8,11 +8,13 @@ import {
 
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
-import { PlanOfDocumentProvider } from '@/shared/process/plan-of-document-context';
+import { fakeProcessApi } from '@/shared/api/process-api-fake';
+import { fakeRunApi } from '@/shared/api/run-api-fake';
+import { fakeTaskApi } from '@/shared/api/task-api-fake';
 
-import { planOfDocument } from '../processos/version-plan';
 import { BoardWorkspace } from './board-workspace';
 import {
   type BoardSeed,
@@ -47,8 +49,14 @@ export function serviceWith(...boards: readonly BoardSeed[]): FakeBoardService {
 }
 
 export interface ServiceWorkspaceOptions {
-  /** O serviço de processos; sem ele, a tela não lê processos. */
+  /** O serviço de processos; sem ele, um serviço sem processos. */
   readonly processes?: PanelApi['processes'];
+  /** Os vínculos do `board`; sem eles, um quadro sem vínculos. */
+  readonly bindings?: PanelApi['bindings'];
+  /** O serviço de tarefas; sem ele, um serviço sem tarefas. */
+  readonly tasks?: PanelApi['tasks'];
+  /** As execuções do serviço `run`; por padrão, nenhuma. */
+  readonly runs?: PanelApi['runs'];
   /** Sem ela, a sessão de quem usa o quadro no workspace ativo. */
   readonly session?: Session;
 }
@@ -65,14 +73,15 @@ export function renderServiceWorkspace(
   const panelApi: PanelApi = {
     board: service.board,
     cards: service.cards,
-    processes: options.processes ?? ({} as PanelApi['processes']),
+    processes: options.processes ?? fakeProcessApi(),
+    bindings: options.bindings ?? fakeBindingApi(),
+    tasks: options.tasks ?? fakeTaskApi(),
+    runs: options.runs ?? fakeRunApi(),
   };
   return render(
     <SessionProvider value={options.session ?? serviceSession()}>
       <PanelApiProvider value={panelApi}>
-        <PlanOfDocumentProvider value={planOfDocument}>
-          <BoardWorkspace people={service.people} />
-        </PlanOfDocumentProvider>
+        <BoardWorkspace people={service.people} />
       </PanelApiProvider>
     </SessionProvider>,
   );

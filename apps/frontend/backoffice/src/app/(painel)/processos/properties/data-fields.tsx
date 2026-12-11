@@ -2,11 +2,11 @@ import { CFormInput } from '@coreui/react';
 import { useId } from 'react';
 
 import { isDataKey } from '@/shared/process/data-keys';
-import { STEPS_ROOT } from '@/shared/process/expression';
 import { CheckField } from '@/shared/ui/check-field';
 
 import { FIELD_LABEL } from '../model/conversion';
 import { stepKeys } from '../model/data-catalog';
+import { STEPS_ROOT } from '../model/expression-roots';
 import type { FieldProps } from './field-controls';
 
 export const KEY_FORMAT_HELP =

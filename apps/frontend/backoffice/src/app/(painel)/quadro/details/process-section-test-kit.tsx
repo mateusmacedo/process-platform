@@ -1,0 +1,116 @@
+import { type RenderResult, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
+
+import { SessionProvider } from '@/core/session/session-context';
+import { fakeBindingApi } from '@/shared/api/binding-api-fake';
+import type { BindingData } from '@/shared/api/binding-contract';
+import type { BoardApi } from '@/shared/api/board-api';
+import type { CardApi } from '@/shared/api/card-api';
+import { PanelApiProvider } from '@/shared/api/panel-api-context';
+import {
+  type FakeProcessApi,
+  fakeProcessApi,
+} from '@/shared/api/process-api-fake';
+import { type FakeRunApi, fakeRunApi } from '@/shared/api/run-api-fake';
+import { type FakeTaskApi, fakeTaskApi } from '@/shared/api/task-api-fake';
+import {
+  TEST_WORKSPACE_ID,
+  testSession,
+} from '@/shared/process/process-providers-test-kit';
+
+import type { BoardCommands } from '../board-commands';
+import { CardProcessScopeProvider } from '../card-process-scope';
+
+export const TEST_BOARD_ID = 'board-1';
+
+/** Tudo que a seção de processo pode fazer, quando o teste não restringe. */
+export const ALL_PROCESS_PERMISSIONS: readonly string[] = [
+  'executions:read',
+  'executions:start',
+  'executions:manage',
+  'tasks:complete',
+  'boards:update',
+];
+
+/** Um vínculo do quadro que vale para qualquer tipo de cartão, com o que o teste não informar. */
+export function testBinding(overrides: Partial<BindingData> = {}): BindingData {
+  return {
+    bindingKey: 'compras',
+    version: 1,
+    trigger: { columnId: 'col-1', cardTypeMatch: 'any', cardTypeId: null },
+    processId: 'p-1',
+    processVersion: 3,
+    milestones: [],
+    guardedColumnIds: [],
+    manualColumnChangesDuringRun: 'allowed',
+    activatedBy: 'person-1',
+    activatedAt: '2026-12-10T12:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export type ProcessCommandsFake = Pick<
+  BoardCommands,
+  'startRun' | 'delegateTask' | 'rereadCard'
+>;
+
+/**
+ * Os comandos do quadro que a seção chama, simulados: o início é aceito, a delegação cria o filho `child-1` e a
+ * releitura do card só é anotada.
+ */
+export function fakeProcessCommands(): ProcessCommandsFake {
+  return {
+    startRun: vi.fn(async () => true),
+    delegateTask: vi.fn(async () => 'child-1'),
+    rereadCard: vi.fn(),
+  };
+}
+
+export interface ProcessScreenParams {
+  readonly runs?: FakeRunApi;
+  readonly tasks?: FakeTaskApi;
+  /** Sem ele, o processo `p-1` ("Compras"), sem versão publicada. */
+  readonly processes?: FakeProcessApi;
+  readonly bindings?: readonly BindingData[];
+  /** As permissões da pessoa no workspace; por padrão, todas as da seção. */
+  readonly permissions?: readonly string[];
+  readonly children: ReactNode;
+}
+
+/** A tela montada, com os serviços simulados para o teste conferir o que a seção pediu. */
+export interface ProcessScreen extends RenderResult {
+  readonly runs: FakeRunApi;
+  readonly tasks: FakeTaskApi;
+}
+
+/** Monta a seção de processo do card com a sessão, a API simulada e o escopo do quadro. */
+export function renderProcessScreen(
+  params: ProcessScreenParams,
+): ProcessScreen {
+  const {
+    runs = fakeRunApi(),
+    tasks = fakeTaskApi(),
+    processes = fakeProcessApi([{ id: 'p-1', name: 'Compras' }]),
+    bindings = [],
+    permissions = ALL_PROCESS_PERMISSIONS,
+    children,
+  } = params;
+  const api = {
+    board: {} as BoardApi,
+    cards: {} as CardApi,
+    processes,
+    bindings: fakeBindingApi(bindings),
+    tasks,
+    runs,
+  };
+  const view = render(
+    <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>
+      <PanelApiProvider value={api}>
+        <CardProcessScopeProvider boardId={TEST_BOARD_ID}>
+          {children}
+        </CardProcessScopeProvider>
+      </PanelApiProvider>
+    </SessionProvider>,
+  );
+  return { ...view, runs, tasks };
+}
