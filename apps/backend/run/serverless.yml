@@ -19,11 +19,13 @@ params:
   default:
     lambdaRuntime: provided.al2023
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
     lambdaRuntime: java21
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -48,6 +50,9 @@ custom:
 # cross-compile: o executável tem a arquitetura da máquina do build.
 # NOTE: os parâmetros dos contratos da plataforma (L1) não têm valor padrão: o
 # deploy falha se eles ainda não estiverem no SSM.
+# NOTE: a projeção grava com TransactWriteItems só de Put com condição (a
+# permissão vale por ação da transação), lê a execução e o recibo com GetItem
+# e as listas e a linha do tempo com Query.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -62,6 +67,20 @@ provider:
     RUN_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     RUN_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
     RUN_OIDC_URL: ${param:oidcUrl}
+    RUN_TABLE_NAME: ${ssm:${self:custom.ssm}/run/table/name}
+    RUN_ACCESS_URL: ${param:accessUrl}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:Query
+          Resource:
+            - ${ssm:${self:custom.ssm}/run/table/arn}
+            - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi1
+            - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi2
 
 package:
   individually: true
@@ -78,6 +97,24 @@ functions:
           method: get
       - httpApi:
           path: /v1/workspaces/{workspaceId}/runs
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/timeline
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/cancellations
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/pauses
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/resumptions
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/runs
           method: get
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o

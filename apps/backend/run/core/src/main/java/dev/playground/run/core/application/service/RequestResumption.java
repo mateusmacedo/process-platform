@@ -1,0 +1,29 @@
+package dev.playground.run.core.application.service;
+
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.port.out.Grants;
+import dev.playground.run.core.domain.port.out.Runs;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/**
+ * Pede a retomada da execução pausada; ela segue pausada até o motor retomar, e
+ * o pedido vai ao worker ({@code run.resume-requested.v1}). Recusa com {@code
+ * run_not_paused} a execução ativa e com {@code run_closed} a encerrada ou em
+ * cancelamento.
+ */
+public final class RequestResumption {
+
+  private final RunInterventions interventions;
+
+  public RequestResumption(Grants grants, Runs runs, Clock clock) {
+    this.interventions = new RunInterventions(grants, runs, clock);
+  }
+
+  public Uni<ProcessRun> execute(InterventionRequest request) {
+    Objects.requireNonNull(request, "request");
+    return interventions.apply(request,
+        (run, by) -> run.requestResumption(request.reason(), by));
+  }
+}

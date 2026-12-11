@@ -1,0 +1,30 @@
+plugins {
+  id 'io.quarkus'
+}
+
+// WHY: o consumidor do stream é uma aplicação separada, só com a extensão
+// quarkus-amazon-lambda, porque a quarkus-amazon-lambda-http recusa outra
+// classe de handler no mesmo artefato (ADR 0008). Ele roda só na Lambda e usa
+// o núcleo do serviço do qual faz parte, e nunca a aplicação HTTP dele. O
+// publicador e a varredura da outbox vêm da lib outbox, com o cliente do
+// DynamoDB dela e o do EventBridge da extensão (ADR 0040).
+dependencies {
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
+  implementation project(':run-core')
+  implementation project(':outbox')
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-eventbridge'
+  implementation 'software.amazon.awssdk:netty-nio-client'
+  implementation 'io.quarkus:quarkus-amazon-lambda'
+  implementation 'io.quarkus:quarkus-arc'
+  implementation 'io.quarkus:quarkus-jackson'
+  implementation 'io.quarkus:quarkus-logging-json'
+
+  testImplementation 'io.quarkus:quarkus-junit'
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}

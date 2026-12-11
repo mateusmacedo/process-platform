@@ -1,42 +1,704 @@
 ---
-openapi: 3.1.0
 components:
   schemas:
+    Detail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field"
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/Detail"
+    Field:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+    InterventionBody:
+      type: object
+      properties:
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+    JsonObject:
+      type: object
+      additionalProperties: true
+    RunActivation:
+      type: object
+      properties:
+        taskId:
+          type:
+          - string
+          - "null"
+        step:
+          type: string
+        stepName:
+          type: string
+        waiting:
+          type: string
+          enum:
+          - person
+          - milestone
+        milestone:
+          type:
+          - string
+          - "null"
+    RunClosing:
+      type: object
+      properties:
+        cause:
+          type: string
+          enum:
+          - completed
+          - cancelled
+          - failed
+        outcome:
+          anyOf:
+          - $ref: "#/components/schemas/RunOutcome"
+          - type: "null"
+        reason:
+          type:
+          - string
+          - "null"
+        closedAt:
+          type: string
+    RunOutcome:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - completed
+          - rejected
+          - cancelled
+          - expired
+          - other
+        label:
+          type: string
+    RunPending:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - cancel
+          - pause
+          - resume
+        requestedBy:
+          type: string
+        reason:
+          type:
+          - string
+          - "null"
+        requestedAt:
+          type: string
+    RunResponse:
+      type: object
+      properties:
+        runId:
+          type: string
+        cardId:
+          type: string
+        boardId:
+          type: string
+        processId:
+          type: string
+        processVersion:
+          type: integer
+          format: int32
+        processName:
+          type:
+          - string
+          - "null"
+        bindingKey:
+          type: string
+        bindingVersion:
+          type: integer
+          format: int32
+        milestones:
+          type: array
+          items:
+            type: string
+        trigger:
+          type: string
+          enum:
+          - column
+          - manual
+        startedBy:
+          type: string
+        startedAt:
+          type: string
+        lifecycle:
+          type: string
+          enum:
+          - active
+          - paused
+          - cancelling
+          - closed
+        activations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunActivation"
+        stepStates:
+          anyOf:
+          - $ref: "#/components/schemas/RunStepStates"
+          - type: "null"
+        data:
+          type:
+          - object
+          - "null"
+          additionalProperties:
+            $ref: "#/components/schemas/RunStepData"
+        pending:
+          anyOf:
+          - $ref: "#/components/schemas/RunPending"
+          - type: "null"
+        closing:
+          anyOf:
+          - $ref: "#/components/schemas/RunClosing"
+          - type: "null"
+    RunStepData:
+      type: object
+      properties:
+        values:
+          type: object
+          additionalProperties: {}
+        exit:
+          type:
+          - string
+          - "null"
+        note:
+          type:
+          - string
+          - "null"
+        inputs:
+          type: object
+          additionalProperties: {}
+    RunStepStates:
+      type: object
+      properties:
+        states:
+          type: object
+          additionalProperties:
+            type: string
+        takenExits:
+          type: array
+          items:
+            type: string
+    RunTimelineResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineEntryResponse"
+        nextCursor:
+          type:
+          - string
+          - "null"
     RunsResponse:
       type: object
       properties:
         items:
           type: array
-          items: {}
+          items:
+            $ref: "#/components/schemas/RunResponse"
         nextCursor:
+          type:
+          - string
+          - "null"
+    TimelineEntryResponse:
+      type: object
+      properties:
+        eventId:
           type: string
+        type:
+          type: string
+        occurredAt:
+          type: string
+        actor:
+          type: string
+        correlationId:
+          type: string
+        causationId:
+          type: string
+        body:
+          $ref: "#/components/schemas/JsonObject"
   securitySchemes:
     SecurityScheme:
-      type: openIdConnect
       description: Authentication
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+openapi: 3.1.0
+tags:
+- name: Runs Resource
 paths:
-  /v1/workspaces/{workspaceId}/runs:
+  /v1/workspaces/{workspaceId}/cards/{cardId}/runs:
     get:
+      tags:
+      - Runs Resource
       parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
       - name: workspaceId
         in: path
         required: true
         schema:
           type: string
+          pattern: \S
+      - description: O nextCursor da página anterior
+        name: cursor
+        in: query
+        schema:
+          type: string
       responses:
+        "400":
+          description: Cursor de outra lista
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: "Uma página das execuções do cartão, da iniciada há mais tempo\
+            \ para a mais nova"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/RunsResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       summary: List
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/runs:
+    get:
       tags:
       - Runs Resource
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - description: O nextCursor da página anterior
+        name: cursor
+        in: query
+        schema:
+          type: string
+      - description: "O ciclo de vida das execuções; sem ele, todos"
+        schema:
+          type: string
+          enum:
+          - active
+          - paused
+          - cancelling
+          - closed
+        name: state
+        in: query
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Uma página das execuções, pelo ciclo de vida e, dentro dele,\
+            \ da iniciada há mais tempo para a mais nova"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunsResponse"
+        "400":
+          description: Ciclo de vida desconhecido ou cursor de outra lista
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/runs/{runId}:
+    get:
+      tags:
+      - Runs Resource
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "A execução: ciclo de vida, etapas em curso, pedido pendente,\
+            \ encerramento e versão"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "404":
+          description: Execução não encontrada ou com o início pendente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/runs/{runId}/cancellations:
+    post:
+      tags:
+      - Runs Resource
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterventionBody"
+        required: true
+      responses:
+        "202":
+          description: "O pedido gravado, a caminho do motor"
+          headers:
+            Location:
+              description: O caminho da execução
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          description: Motivo longo demais ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Execução não encontrada ou com o início pendente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A execução já foi encerrada (run_closed), a chave de idempotê\
+            ncia foi usada em outro pedido (idempotency_key_reused) ou outro pedido\
+            \ mudava a execução ao mesmo tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Cancel
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/runs/{runId}/pauses:
+    post:
+      tags:
+      - Runs Resource
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterventionBody"
+        required: true
+      responses:
+        "202":
+          description: "O pedido gravado, a caminho do motor"
+          headers:
+            Location:
+              description: O caminho da execução
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          description: Motivo longo demais ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Execução não encontrada ou com o início pendente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A execução está encerrada ou em cancelamento (run_closed),\
+            \ já está pausada (run_paused), a chave de idempotência foi usada em outro\
+            \ pedido (idempotency_key_reused) ou outro pedido mudava a execução ao\
+            \ mesmo tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Pause
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/runs/{runId}/resumptions:
+    post:
+      tags:
+      - Runs Resource
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterventionBody"
+        required: true
+      responses:
+        "202":
+          description: "O pedido gravado, a caminho do motor"
+          headers:
+            Location:
+              description: O caminho da execução
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          description: Motivo longo demais ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Execução não encontrada ou com o início pendente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A execução está encerrada ou em cancelamento (run_closed),\
+            \ não está pausada (run_not_paused), a chave de idempotência foi usada\
+            \ em outro pedido (idempotency_key_reused) ou outro pedido mudava a execuç\
+            ão ao mesmo tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Resume
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/runs/{runId}/timeline:
+    get:
+      tags:
+      - Runs Resource
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - description: O nextCursor da página anterior
+        name: cursor
+        in: query
+        schema:
+          type: string
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Uma página da linha do tempo, do registro mais recente ao\
+            \ mais antigo"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunTimelineResponse"
+        "400":
+          description: Cursor inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Execução não encontrada ou com o início pendente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Timeline
       security:
       - SecurityScheme: []
 info:

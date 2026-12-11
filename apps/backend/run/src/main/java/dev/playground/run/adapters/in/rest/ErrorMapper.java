@@ -28,7 +28,9 @@ public class ErrorMapper {
       case INVALID_INPUT -> BAD_REQUEST;
       case FORBIDDEN -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
-      case CONFLICT -> CONFLICT;
+      case CONFLICT, RUN_CLOSED, RUN_PAUSED, RUN_NOT_PAUSED,
+          IDEMPOTENCY_KEY_REUSED ->
+        CONFLICT;
     };
   }
 }

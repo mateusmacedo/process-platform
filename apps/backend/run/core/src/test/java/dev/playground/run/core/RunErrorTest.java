@@ -20,5 +20,11 @@ class RunErrorTest {
     assertEquals("invalid_input", RunError.invalidInput("x").code().value());
     assertEquals("forbidden", RunError.forbidden("x").code().value());
     assertEquals("conflict", RunError.conflict("x").code().value());
+    assertEquals("run_closed", RunError.runClosed("x").code().value());
+    assertEquals("run_paused", RunError.runPaused("x").code().value());
+    assertEquals("run_not_paused",
+        RunError.runNotPaused("x").code().value());
+    assertEquals("idempotency_key_reused",
+        RunError.idempotencyKeyReused("x").code().value());
   }
 }

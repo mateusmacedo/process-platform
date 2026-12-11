@@ -1,0 +1,17 @@
+package dev.playground.run.core.domain.port.out;
+
+import dev.playground.run.core.domain.model.ProcessRef;
+import dev.playground.run.core.domain.model.PublishedVersion;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
+
+/**
+ * NOTE: consulta ao {@code process} com a credencial de máquina do {@code run}
+ * (ADR 0033), com prazo curto e sem efeito. Emite a versão publicada, ou
+ * {@code null} quando ela não existe no workspace; a falha do {@code process}
+ * chega como falha do {@code Uni}.
+ */
+public interface ProcessVersions {
+
+  Uni<PublishedVersion> find(WorkspaceId workspace, ProcessRef version);
+}

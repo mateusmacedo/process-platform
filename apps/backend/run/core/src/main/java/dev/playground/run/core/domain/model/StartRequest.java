@@ -1,0 +1,30 @@
+package dev.playground.run.core.domain.model;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * O pedido de início que o {@code board} grava ao reservar a execução no
+ * cartão ({@code run.start-requested.v1}): a execução reservada, o cartão e o
+ * quadro, o vínculo e a versão do processo que ele fixou e as chaves dos
+ * marcos que o vínculo liga a uma coluna, sem repetição.
+ */
+public record StartRequest(WorkspaceId workspace, RunId run, CardId card,
+    BoardId board, BindingRef binding, ProcessRef process,
+    List<String> milestones, Trigger trigger) {
+
+  public StartRequest {
+    Objects.requireNonNull(workspace, "workspace");
+    Objects.requireNonNull(run, "run");
+    Objects.requireNonNull(card, "card");
+    Objects.requireNonNull(board, "board");
+    Objects.requireNonNull(binding, "binding");
+    Objects.requireNonNull(process, "process");
+    for (String milestone : milestones) {
+      Texts.require(milestone, "a chave do marco");
+    }
+    milestones = List.copyOf(new LinkedHashSet<>(milestones));
+    Objects.requireNonNull(trigger, "trigger");
+  }
+}

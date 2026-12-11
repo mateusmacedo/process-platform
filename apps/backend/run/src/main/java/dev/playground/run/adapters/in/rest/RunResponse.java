@@ -1,0 +1,155 @@
+package dev.playground.run.adapters.in.rest;
+
+import dev.playground.run.core.domain.model.Activation;
+import dev.playground.run.core.domain.model.Closing;
+import dev.playground.run.core.domain.model.Intervention;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.StepStates;
+import dev.playground.run.core.domain.model.TaskId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+/**
+ * NOTE: a execução como a API a mostra: o cartão, a versão do processo e do
+ * vínculo, o ciclo de vida, as etapas em curso (com a tarefa, quando esperam
+ * uma pessoa), o estado de cada etapa para o diagrama, o pedido de
+ * intervenção que o motor ainda não cumpriu e o encerramento, com a causa e o
+ * desfecho do Fim, e os dados do processo (o que cada etapa deixou para as
+ * seguintes, na forma da simulação do {@code process}). A ficha do
+ * interpretador e a revisão ficam fora, porque são do motor e da gravação;
+ * {@code stepStates} e {@code data} são {@code null} até o primeiro passo do
+ * workflow e nas execuções gravadas antes deles.
+ */
+public record RunResponse(String runId, String cardId, String boardId,
+    String processId, int processVersion,
+    @Schema(nullable = true) String processName, String bindingKey,
+    int bindingVersion, List<String> milestones,
+    @Schema(enumeration = {
+        "column", "manual"}) String trigger,
+    String startedBy, String startedAt,
+    @Schema(enumeration = {"active", "paused", "cancelling",
+        "closed"}) String lifecycle,
+    List<RunActivation> activations,
+    @Schema(nullable = true) RunStepStates stepStates,
+    @Schema(nullable = true) Map<String, RunStepData> data,
+    @Schema(nullable = true) RunPending pending,
+    @Schema(nullable = true) RunClosing closing) {
+
+  /**
+   * O estado de cada etapa alcançada, pelo endereço dela no desenho
+   * ({@code active}, {@code waiting} numa junção, ou {@code done}), e as
+   * saídas percorridas ({@code <endereço>:<saída>}), na forma da simulação do
+   * {@code process}.
+   */
+  public record RunStepStates(Map<String, String> states,
+      List<String> takenExits) {
+  }
+
+  /**
+   * O que uma etapa deixou, pelo endereço dela: os valores pela chave do dado
+   * (texto, número ou verdadeiro e falso), o nome da saída seguida, a
+   * observação de quem agiu e as entradas que o subprocesso recebeu.
+   */
+  public record RunStepData(Map<String, Object> values,
+      @Schema(nullable = true) String exit,
+      @Schema(nullable = true) String note, Map<String, Object> inputs) {
+  }
+
+  /** A etapa em curso: a tarefa de uma pessoa ou a espera de um marco. */
+  public record RunActivation(@Schema(nullable = true) String taskId,
+      String step, String stepName,
+      @Schema(enumeration = {
+          "person", "milestone"}) String waiting,
+      @Schema(nullable = true) String milestone) {
+  }
+
+  /** O pedido de cancelar, pausar ou retomar que o motor ainda não cumpriu. */
+  public record RunPending(
+      @Schema(enumeration = {
+          "cancel", "pause", "resume"}) String kind,
+      String requestedBy, @Schema(nullable = true) String reason,
+      String requestedAt) {
+  }
+
+  /** O encerramento: a causa, o desfecho do Fim e o motivo. */
+  public record RunClosing(
+      @Schema(enumeration = {
+          "completed", "cancelled", "failed"}) String cause,
+      @Schema(nullable = true) RunOutcome outcome,
+      @Schema(nullable = true) String reason, String closedAt) {
+  }
+
+  /** O desfecho do Fim em que a execução concluída terminou. */
+  public record RunOutcome(
+      @Schema(enumeration = {
+          "completed", "rejected", "cancelled", "expired",
+          "other"}) String kind,
+      String label) {
+  }
+
+  static RunResponse of(ProcessRun run) {
+    return new RunResponse(run.id().value(), run.card().value(),
+        run.board().value(), run.process().processId(),
+        run.process().version(), run.processName().orElse(null),
+        run.binding().key(), run.binding().version(), run.milestones(),
+        run.trigger().value(), run.startedBy().value(),
+        run.startedAt().toString(), run.lifecycle().value(),
+        activationsOf(run),
+        run.steps().map(RunResponse::stepStatesOf).orElse(null),
+        run.steps().map(RunResponse::dataOf).orElse(null),
+        run.pending().map(RunResponse::pendingOf).orElse(null),
+        run.closing().map(RunResponse::closingOf).orElse(null));
+  }
+
+  private static List<RunActivation> activationsOf(ProcessRun run) {
+    List<RunActivation> activations = new ArrayList<>();
+    for (Activation activation : run.activations()) {
+      boolean person = activation.waiting() == Activation.Waiting.PERSON;
+      activations.add(new RunActivation(
+          person ? TaskId.of(run.id(), activation.id()).value() : null,
+          activation.step(), activation.stepName(),
+          activation.waiting().name().toLowerCase(Locale.ROOT),
+          activation.milestone().orElse(null)));
+    }
+    return activations;
+  }
+
+  private static RunStepStates stepStatesOf(StepStates steps) {
+    Map<String, String> states = new LinkedHashMap<>();
+    for (Map.Entry<String, StepStates.State> entry : steps.states()
+        .entrySet()) {
+      states.put(entry.getKey(), entry.getValue().value());
+    }
+    return new RunStepStates(states, steps.takenExits());
+  }
+
+  private static Map<String, RunStepData> dataOf(StepStates steps) {
+    Map<String, RunStepData> data = new LinkedHashMap<>();
+    for (Map.Entry<String, StepStates.StepData> entry : steps.data()
+        .entrySet()) {
+      StepStates.StepData stepData = entry.getValue();
+      data.put(entry.getKey(), new RunStepData(stepData.values(),
+          stepData.exit().orElse(null), stepData.note().orElse(null),
+          stepData.inputs()));
+    }
+    return data;
+  }
+
+  private static RunPending pendingOf(Intervention pending) {
+    return new RunPending(pending.kind().name().toLowerCase(Locale.ROOT),
+        pending.by().value(), pending.reason().orElse(null),
+        pending.at().toString());
+  }
+
+  private static RunClosing closingOf(Closing closing) {
+    return new RunClosing(closing.cause().value(), closing.outcome()
+        .map(outcome -> new RunOutcome(outcome.kind().value(),
+            outcome.label()))
+        .orElse(null), closing.reason().orElse(null),
+        closing.at().toString());
+  }
+}

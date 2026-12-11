@@ -1,0 +1,242 @@
+package dev.playground.run.core.domain.model;
+
+import static dev.playground.run.core.RunSamples.NOW;
+import static dev.playground.run.core.RunSamples.TOKEN_1;
+import static dev.playground.run.core.RunSamples.TOKEN_2;
+import static dev.playground.run.core.RunSamples.activeRun;
+import static dev.playground.run.core.RunSamples.approvalForm;
+import static dev.playground.run.core.RunSamples.bySystem;
+import static dev.playground.run.core.RunSamples.occurrence;
+import static dev.playground.run.core.RunSamples.simpleForm;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.run.core.domain.model.InterpreterEffect.DecisionTaken;
+import dev.playground.run.core.domain.model.InterpreterEffect.Finished;
+import dev.playground.run.core.domain.model.InterpreterEffect.MilestoneReached;
+import dev.playground.run.core.domain.model.InterpreterEffect.MilestoneSettled;
+import dev.playground.run.core.domain.model.InterpreterEffect.StepOpened;
+import dev.playground.run.core.domain.model.InterpreterEffect.StepWithdrawn;
+import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
+import dev.playground.run.core.domain.model.RunFact.RunClosed;
+import dev.playground.run.core.domain.model.RunFact.StepDecided;
+import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class ProcessRunEffectsTest {
+
+  private static final String EVENT = "evt-step";
+  private static final StepOpened APPROVAL = new StepOpened(TOKEN_1,
+      "n-approve", "Aprovar compra", approvalForm());
+  private static final MilestoneReached APPROVED_MILESTONE = new MilestoneReached(
+      TOKEN_2, "n-approve", "Aprovar compra", "approved");
+  private static final Outcome DONE = new Outcome(Outcome.Kind.COMPLETED,
+      "Comprado");
+  private static final MilestoneResult APPLIED = new MilestoneResult(
+      "approved", MilestoneResult.Result.APPLIED, "col-approved",
+      Optional.empty());
+
+  @Test
+  void openingAStepWaitsForAPersonAndDispatchesTheTask() {
+    Change<ProcessRun> opened = activeRun().project(APPROVAL,
+        bySystem(EVENT));
+
+    assertEquals(List.of(new Activation(TOKEN_1, "n-approve",
+        "Aprovar compra", Activation.Waiting.PERSON, Optional.empty())),
+        opened.state().activations());
+    assertEquals(List.of(new TaskDispatched(occurrence("system", EVENT),
+        "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "n-approve",
+        "Aprovar compra", approvalForm())), opened.facts());
+  }
+
+  @Test
+  void openingTheSameActivationAgainChangesNothing() {
+    ProcessRun waiting = activeRun().project(APPROVAL, bySystem(EVENT))
+        .state();
+
+    assertTrue(waiting.project(APPROVAL, bySystem(EVENT)).isEmpty());
+  }
+
+  @Test
+  void aDecisionOfAPersonEndsTheActivation() {
+    ProcessRun waiting = activeRun().project(APPROVAL, bySystem(EVENT))
+        .state();
+    DecisionTaken taken = new DecisionTaken(Optional.of(TOKEN_1), "n-approve",
+        "Aprovar compra", List.of("x-ok"));
+
+    Change<ProcessRun> decided = waiting.project(taken, bySystem("evt-2"));
+
+    assertTrue(decided.state().activations().isEmpty());
+    assertEquals(List.of(new StepDecided(occurrence("system", "evt-2"),
+        Optional.of("token-1"), "n-approve", "Aprovar compra",
+        List.of("x-ok"))), decided.facts());
+  }
+
+  @Test
+  void aDecisionOfTheRuleKeepsTheStepsInCourse() {
+    ProcessRun waiting = activeRun().project(APPROVAL, bySystem(EVENT))
+        .state();
+    DecisionTaken taken = new DecisionTaken(Optional.empty(), "n-route",
+        "Rota", List.of("x-big"));
+
+    Change<ProcessRun> decided = waiting.project(taken, bySystem("evt-2"));
+
+    assertEquals(waiting.activations(), decided.state().activations());
+    assertEquals(List.of(new StepDecided(occurrence("system", "evt-2"),
+        Optional.empty(), "n-route", "Rota", List.of("x-big"))),
+        decided.facts());
+  }
+
+  @Test
+  void aDecisionOfAnActivationNoLongerInCourseChangesNothing() {
+    DecisionTaken taken = new DecisionTaken(Optional.of(TOKEN_1), "n-approve",
+        "Aprovar compra", List.of("x-ok"));
+
+    assertTrue(activeRun().project(taken, bySystem(EVENT)).isEmpty());
+  }
+
+  @Test
+  void aMilestoneLinkedToAColumnWaitsForTheBoard() {
+    Change<ProcessRun> reached = activeRun().project(APPROVED_MILESTONE,
+        bySystem(EVENT));
+
+    assertTrue(reached.state().awaitsMilestone("approved"));
+    assertFalse(reached.state().awaitsMilestone("delivered"));
+    assertEquals(List.of(new MilestoneRequested(occurrence("system", EVENT),
+        "token-2", "c-1", "b-1", "approved")), reached.facts());
+  }
+
+  @Test
+  void aMilestoneWithoutColumnOrAlreadyAwaitedDoesNotWaitAgain() {
+    MilestoneReached unlinked = new MilestoneReached(TOKEN_1, "n-x", "X",
+        "unlinked");
+    ProcessRun waiting = activeRun().project(APPROVED_MILESTONE,
+        bySystem(EVENT)).state();
+
+    assertTrue(activeRun().project(unlinked, bySystem(EVENT)).isEmpty());
+    assertTrue(
+        waiting.project(APPROVED_MILESTONE, bySystem(EVENT)).isEmpty());
+  }
+
+  @Test
+  void settlingTheMilestoneEndsTheWait() {
+    ProcessRun waiting = activeRun().project(APPROVED_MILESTONE,
+        bySystem(EVENT)).state();
+
+    Change<ProcessRun> settled = waiting
+        .project(new MilestoneSettled(TOKEN_2, APPLIED),
+            bySystem("evt-applied"));
+
+    assertFalse(settled.state().awaitsMilestone("approved"));
+    assertEquals(List.of(new RunFact.MilestoneSettled(
+        occurrence("system", "evt-applied"), "token-2", "approved", "applied",
+        "col-approved", Optional.empty())), settled.facts());
+  }
+
+  @Test
+  void aRefusedMilestoneKeepsTheReasonOfTheBoard() {
+    ProcessRun waiting = activeRun().project(APPROVED_MILESTONE,
+        bySystem(EVENT)).state();
+    MilestoneResult refused = new MilestoneResult("approved",
+        MilestoneResult.Result.REFUSED, "col-approved",
+        Optional.of("column_removed"));
+
+    Change<ProcessRun> settled = waiting.project(
+        new MilestoneSettled(TOKEN_2, refused), bySystem("evt-refused"));
+
+    assertFalse(settled.state().awaitsMilestone("approved"));
+    assertEquals(List.of(new RunFact.MilestoneSettled(
+        occurrence("system", "evt-refused"), "token-2", "approved", "refused",
+        "col-approved", Optional.of("column_removed"))), settled.facts());
+  }
+
+  @Test
+  void aStepThatLeftWithoutTheDecisionOfThePersonWithdrawsTheTask() {
+    ProcessRun waiting = activeRun().project(APPROVAL, bySystem(EVENT))
+        .state();
+
+    Change<ProcessRun> withdrawn = waiting.project(
+        new StepWithdrawn(TOKEN_1, "approve", "Aprovar",
+            StepWithdrawn.Reason.INTERRUPTED),
+        bySystem("evt-raised"));
+
+    assertTrue(withdrawn.state().activations().isEmpty());
+    assertEquals(List.of(new RunFact.TaskWithdrawn(
+        occurrence("system", "evt-raised"), "r-1.token-1", "token-1",
+        "interrupted")), withdrawn.facts());
+  }
+
+  @Test
+  void withdrawingAStepThatDoesNotAwaitAPersonChangesNothing() {
+    ProcessRun waiting = activeRun().project(APPROVED_MILESTONE,
+        bySystem(EVENT)).state();
+    StepWithdrawn ofMilestone = new StepWithdrawn(TOKEN_2, "s", "S",
+        StepWithdrawn.Reason.PATH_ENDED);
+    StepWithdrawn unknown = new StepWithdrawn(TOKEN_1, "s", "S",
+        StepWithdrawn.Reason.PATH_ENDED);
+
+    assertTrue(waiting.project(ofMilestone, bySystem(EVENT)).isEmpty());
+    assertTrue(waiting.project(unknown, bySystem(EVENT)).isEmpty());
+  }
+
+  @Test
+  void settlingAnActivationThatDoesNotAwaitAMilestoneChangesNothing() {
+    ProcessRun waiting = activeRun().project(APPROVAL, bySystem(EVENT))
+        .state();
+
+    assertTrue(waiting.project(new MilestoneSettled(TOKEN_1, APPLIED),
+        bySystem(EVENT)).isEmpty());
+    assertTrue(waiting.project(new MilestoneSettled(TOKEN_2, APPLIED),
+        bySystem(EVENT)).isEmpty());
+  }
+
+  @Test
+  void finishingClosesWithTheOutcomeAndNoStepInCourse() {
+    ProcessRun waiting = activeRun().project(APPROVAL, bySystem(EVENT))
+        .state();
+
+    Change<ProcessRun> finished = waiting.project(new Finished(DONE),
+        bySystem("evt-end"));
+
+    ProcessRun run = finished.state();
+    assertTrue(run.isClosed());
+    assertTrue(run.activations().isEmpty());
+    assertEquals(Optional.of(new Closing(Closing.Cause.COMPLETED,
+        Optional.of(DONE), Optional.empty(), NOW)), run.closing());
+    assertEquals(List.of(new RunClosed(occurrence("system", "evt-end"), "c-1",
+        "b-1", "completed", Optional.of(DONE), Optional.empty())),
+        finished.facts());
+  }
+
+  @Test
+  void effectsAfterTheEndChangeNothing() {
+    ProcessRun closed = activeRun().project(new Finished(DONE),
+        bySystem(EVENT)).state();
+    StepOpened another = new StepOpened(TOKEN_2, "n-pay", "Pagar",
+        simpleForm());
+
+    assertTrue(closed.project(another, bySystem("evt-late")).isEmpty());
+    assertTrue(closed.project(new DecisionTaken(Optional.empty(), "n-route",
+        "Rota", List.of()), bySystem("evt-late")).isEmpty());
+    assertTrue(
+        closed.project(APPROVED_MILESTONE, bySystem("evt-late")).isEmpty());
+    assertTrue(
+        closed.project(new Finished(DONE), bySystem("evt-late")).isEmpty());
+  }
+
+  @Test
+  void aDecisionEndsOnlyItsOwnActivation() {
+    ProcessRun waiting = activeRun().project(APPROVAL, bySystem(EVENT))
+        .state().project(APPROVED_MILESTONE, bySystem(EVENT)).state();
+    DecisionTaken taken = new DecisionTaken(Optional.of(TOKEN_1), "n-approve",
+        "Aprovar compra", List.of("x-ok"));
+
+    ProcessRun decided = waiting.project(taken, bySystem("evt-2")).state();
+
+    assertEquals(List.of(TOKEN_2),
+        decided.activations().stream().map(Activation::id).toList());
+  }
+}

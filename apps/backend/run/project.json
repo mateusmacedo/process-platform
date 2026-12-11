@@ -10,6 +10,13 @@
       "options": {
         "command": "bash {projectRoot}/scripts/smoke-local.sh"
       }
+    },
+    "smoke:journey": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/smoke-journey.sh"
+      }
     }
   }
 }

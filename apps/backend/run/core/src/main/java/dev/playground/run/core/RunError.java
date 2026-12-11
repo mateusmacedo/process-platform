@@ -4,7 +4,11 @@ import java.util.Objects;
 
 /**
  * NOTE: o código é estável e é o que o entrypoint traduz para a fronteira; a
- * mensagem é segura para exibir a quem chama.
+ * mensagem é segura para exibir a quem chama. {@code conflict} é a gravação
+ * recusada porque a execução mudou desde a leitura; os pedidos que o estado
+ * da execução não comporta têm código próprio ({@code run_closed},
+ * {@code run_paused}, {@code run_not_paused}), e a chave de idempotência
+ * usada antes num pedido diferente, {@code idempotency_key_reused}.
  */
 public final class RunError extends RuntimeException {
 
@@ -12,7 +16,11 @@ public final class RunError extends RuntimeException {
     INVALID_INPUT("invalid_input"),
     FORBIDDEN("forbidden"),
     NOT_FOUND("not_found"),
-    CONFLICT("conflict");
+    CONFLICT("conflict"),
+    RUN_CLOSED("run_closed"),
+    RUN_PAUSED("run_paused"),
+    RUN_NOT_PAUSED("run_not_paused"),
+    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused");
 
     private final String value;
 
@@ -46,6 +54,22 @@ public final class RunError extends RuntimeException {
 
   public static RunError conflict(String message) {
     return new RunError(Code.CONFLICT, message);
+  }
+
+  public static RunError runClosed(String message) {
+    return new RunError(Code.RUN_CLOSED, message);
+  }
+
+  public static RunError runPaused(String message) {
+    return new RunError(Code.RUN_PAUSED, message);
+  }
+
+  public static RunError runNotPaused(String message) {
+    return new RunError(Code.RUN_NOT_PAUSED, message);
+  }
+
+  public static RunError idempotencyKeyReused(String message) {
+    return new RunError(Code.IDEMPOTENCY_KEY_REUSED, message);
   }
 
   public Code code() {

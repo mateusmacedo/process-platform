@@ -1,0 +1,79 @@
+package dev.playground.run.config;
+
+import dev.playground.run.core.application.service.ListRunTimeline;
+import dev.playground.run.core.application.service.ListRuns;
+import dev.playground.run.core.application.service.RequestCancellation;
+import dev.playground.run.core.application.service.RequestPause;
+import dev.playground.run.core.application.service.RequestResumption;
+import dev.playground.run.core.application.service.ViewRun;
+import dev.playground.run.core.domain.port.out.Grants;
+import dev.playground.run.core.domain.port.out.RunTimeline;
+import dev.playground.run.core.domain.port.out.Runs;
+import dev.playground.run.persistence.TableName;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Singleton;
+import java.time.Clock;
+
+/**
+ * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à
+ * mão e entregues ao container. {@code Grants} chega como proxy do bean de
+ * cada requisição, e por isso os casos de uso podem viver a aplicação
+ * inteira.
+ */
+@ApplicationScoped
+public class UseCases {
+
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  TableName tableName(RunConfig config) {
+    return new TableName(config.tableName());
+  }
+
+  /** NOTE: {@code Singleton}, porque um {@code Clock} do JDK não aceita proxy. */
+  @Produces
+  @Singleton
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewRun viewRun(Grants grants, Runs runs) {
+    return new ViewRun(grants, runs);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListRuns listRuns(Grants grants, Runs runs) {
+    return new ListRuns(grants, runs);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListRunTimeline listRunTimeline(Grants grants, Runs runs,
+      RunTimeline timeline) {
+    return new ListRunTimeline(grants, runs, timeline);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RequestCancellation requestCancellation(Grants grants, Runs runs,
+      Clock clock) {
+    return new RequestCancellation(grants, runs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RequestPause requestPause(Grants grants, Runs runs, Clock clock) {
+    return new RequestPause(grants, runs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RequestResumption requestResumption(Grants grants, Runs runs,
+      Clock clock) {
+    return new RequestResumption(grants, runs, clock);
+  }
+}
