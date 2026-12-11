@@ -1,0 +1,34 @@
+# <%= serviceName %>
+
+Worker do serviço `<%= ownerService %>`, em Java 21 com Quarkus: uma aplicação só de container (ECS, EKS ou EC2), sem extensão de Lambda e sem rota HTTP de domínio, sobre o núcleo `<%= coreProject %>` ([ADR 0008](<%= offsetFromRoot %>docs/adr/0008-adapters-de-runtime.md)). O build é o Gradle multi-projeto da raiz do repositório, sempre pelo wrapper `./gradlew`, e a imagem segue o [guia de imagens de container](<%= offsetFromRoot %>docs/guides/imagens-de-container.md).
+
+## Contrato de container
+
+- Porta de `PORT` (padrão `8080`) e health em `/health` (`/health/live` e `/health/ready`).
+- Logs JSON no stdout, com o nível de `LOG_LEVEL`.
+- No `SIGTERM`, a prontidão cai (`WorkerLifecycle`) e cada adaptador drena o trabalho em curso no `ShutdownEvent`, dentro do prazo de parada do orquestrador (30 s).
+- Configuração por variável de ambiente, lida do contrato SSM por quem implanta (o Terraform no ECS, o `scripts/container-env.sh` no `docker:run`).
+
+## Estrutura
+
+- `config/`: o `WorkerLifecycle` (partida, parada e prontidão). Os adaptadores entram nos pacotes da rule `services-java` (`adapters/in/queue`, `adapters/in/engine`, `adapters/out/...`).
+
+## Comandos
+
+```bash
+pnpm nx test <%= serviceName %>
+pnpm nx spotlessCheck <%= serviceName %>
+pnpm nx docker:build <%= serviceName %>       # imagem playground/<%= serviceName %>:<tag>
+pnpm nx docker:run <%= serviceName %>         # na rede <%= dockerNetwork %>, com as variáveis de scripts/container-env.sh
+pnpm nx docker:push-floci <%= serviceName %>  # publica no ECR do Floci (playground-<%= serviceName %>)
+docker stop playground-<%= serviceName %>     # SIGTERM: drena e sai
+```
+
+## Dependências
+
+O projeto tem o próprio lock (`gradle.lockfile`). Depois de mudar uma dependência:
+
+```bash
+./gradlew :<%= serviceName %>:resolveAndLockAll --write-locks
+./gradlew --write-verification-metadata sha256 :<%= serviceName %>:quarkusBuild
+```

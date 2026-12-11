@@ -58,6 +58,7 @@ const TYPE_DESCRIPTION: Readonly<Record<ServiceType, string>> = {
   sqs: 'consumidor de fila SQS',
   scheduled: 'agendado pelo EventBridge',
   'dynamodb-stream': 'consumidor do DynamoDB Streams',
+  worker: 'worker em container',
 };
 
 function parseExtraTags(raw: string | undefined): string[] {

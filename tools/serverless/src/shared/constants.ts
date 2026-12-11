@@ -18,6 +18,7 @@ export const SERVICE_TYPES: readonly ServiceType[] = [
 export const JAVA_SERVICE_TYPES: readonly ServiceType[] = [
   'http',
   'dynamodb-stream',
+  'worker',
 ];
 
 export const QUEUE_OWNERSHIPS: readonly QueueOwnership[] = [

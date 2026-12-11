@@ -1,0 +1,23 @@
+plugins {
+  id 'io.quarkus'
+}
+
+// WHY: o worker é a aplicação de container do serviço, sem extensão de Lambda
+// e sem rota HTTP de domínio: o servidor HTTP do Quarkus só atende o health
+// (ADR 0008). Ele usa o núcleo do serviço do qual faz parte, e nunca as outras
+// aplicações dele.
+dependencies {
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  implementation project(':<%= coreProject %>')
+  implementation 'io.quarkus:quarkus-arc'
+  implementation 'io.quarkus:quarkus-smallrye-health'
+  implementation 'io.quarkus:quarkus-logging-json'
+
+  testImplementation 'io.quarkus:quarkus-junit'
+  testImplementation 'io.rest-assured:rest-assured'
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}

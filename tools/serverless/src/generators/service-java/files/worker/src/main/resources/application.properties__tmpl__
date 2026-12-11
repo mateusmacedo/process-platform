@@ -1,0 +1,22 @@
+quarkus.application.name=<%= serviceName %>
+
+# Contrato de container: a porta de PORT e o health em /health.
+quarkus.http.port=${PORT:8080}
+quarkus.smallrye-health.root-path=/health
+# WHY: o servidor HTTP só atende o health. No SIGTERM, o Quarkus espera as
+# requisições em curso, e o trabalho do worker drena nos observadores do
+# ShutdownEvent; a soma dos prazos cabe nos 30 s de parada do orquestrador
+# (stopTimeout do ECS e --stop-timeout do docker:run).
+quarkus.shutdown.timeout=5s
+
+quarkus.log.level=${LOG_LEVEL:INFO}
+# WHY: formato mínimo comum com Go (`time`, `level`, `message`). O Quarkus só
+# renomeia a chave: o valor do nível sai em maiúsculas.
+quarkus.log.console.json.key-overrides=timestamp=time
+%dev.quarkus.log.console.json.enabled=false
+%test.quarkus.log.console.json.enabled=false
+
+# WHY: com a porta fixa (8081), dois projetos testados ao mesmo tempo disputam
+# a porta, e um deles falha com BindException; com 0, o Quarkus escolhe uma
+# porta livre.
+%test.quarkus.http.test-port=0

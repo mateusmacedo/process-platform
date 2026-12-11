@@ -15,10 +15,11 @@ export function serviceGradleInvocations(
   ];
 }
 
-// WHY: o consumidor do stream não escolhe runtime no build (só roda na Lambda)
-// e usa o núcleo de outro serviço, que já tem os próprios locks; por isso só
-// ele é formatado e tem o lock gravado.
-export function streamGradleInvocations(
+// WHY: o consumidor do stream e o worker não escolhem runtime no build (um só
+// roda na Lambda, o outro só em container) e usam o núcleo do serviço do qual
+// fazem parte, que já tem os próprios locks; por isso só a aplicação nova é
+// formatada e tem o lock gravado.
+export function componentGradleInvocations(
   serviceName: string,
 ): GradleInvocation[] {
   const app = `:${serviceName}`;

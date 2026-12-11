@@ -1,6 +1,11 @@
 export type Stack = 'go' | 'java';
 
-export type ServiceType = 'http' | 'sqs' | 'scheduled' | 'dynamodb-stream';
+export type ServiceType =
+  | 'http'
+  | 'sqs'
+  | 'scheduled'
+  | 'dynamodb-stream'
+  | 'worker';
 
 export type QueueOwnership = 'external' | 'owned';
 
