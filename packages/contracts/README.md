@@ -8,12 +8,25 @@ Projeto Nx `contracts` (tags `type:lib` e `scope:shared`), criado pelo gerador `
 
 ## Mensagens
 
-| Esquema                                             | Produtor | Consumidor previsto        | O que é                                                                 |
-| --------------------------------------------------- | -------- | -------------------------- | ----------------------------------------------------------------------- |
-| [`card.created.v1`](./schemas/card.created.v1.json) | `board`  | `run` (início de execução) | Cartão criado numa coluna, por uma pessoa ou por uma política do quadro |
-| [`card.moved.v1`](./schemas/card.moved.v1.json)     | `board`  | `run` (início de execução) | Cartão que mudou de lugar, para outra coluna ou dentro da mesma         |
+| Esquema                                                                       | Produtor | Consumidor previsto                 | O que é                                                                                                                                                 |
+| ----------------------------------------------------------------------------- | -------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`card.created.v1`](./schemas/card.created.v1.json)                           | `board`  | nenhum fora do `board` por enquanto | Cartão criado numa coluna, por uma pessoa ou por uma política do quadro                                                                                 |
+| [`card.moved.v1`](./schemas/card.moved.v1.json)                               | `board`  | nenhum fora do `board` por enquanto | Cartão que mudou de lugar, para outra coluna ou dentro da mesma                                                                                         |
+| [`run.start-requested.v1`](./schemas/run.start-requested.v1.json)             | `board`  | `run`                               | Pedido de início da execução de um processo para um cartão, com o vínculo, a versão publicada e os marcos ligados a uma coluna                          |
+| [`task.dispatched.v1`](./schemas/task.dispatched.v1.json)                     | `run`    | `task`                              | Tarefa de uma etapa que pede uma pessoa, com as saídas, as exceções, os campos e os valores iniciais calculados                                         |
+| [`task.decided.v1`](./schemas/task.decided.v1.json)                           | `task`   | `run` e `board`                     | Decisão da pessoa sobre a tarefa: concluir, escolher as saídas ou acionar uma exceção                                                                   |
+| [`task.completion-requested.v1`](./schemas/task.completion-requested.v1.json) | `board`  | `task`                              | Pedido de conclusão da tarefa que o cartão filho executa, quando uma pessoa o leva para a coluna de conclusão                                           |
+| [`run.decision-rejected.v1`](./schemas/run.decision-rejected.v1.json)         | `run`    | `task`                              | Decisão que o workflow recusou: execução pausada ou encerrada, etapa já resolvida ou decisão que não cabe na etapa (`invalid_decision`, com a mensagem) |
+| [`task.withdrawn.v1`](./schemas/task.withdrawn.v1.json)                       | `run`    | `task`                              | Etapa que fechou sem a decisão da pessoa (exceção interruptiva, prazo ou fim do caminho): a tarefa fica superada                                        |
+| [`card.milestone-requested.v1`](./schemas/card.milestone-requested.v1.json)   | `run`    | `board`                             | Pedido para mover o cartão para a coluna do marco que a execução alcançou                                                                               |
+| [`card.milestone-applied.v1`](./schemas/card.milestone-applied.v1.json)       | `board`  | `run`                               | Resultado do pedido de marco: aplicado, ou recusado com o motivo                                                                                        |
+| [`run.paused.v1`](./schemas/run.paused.v1.json)                               | `run`    | `task`                              | Execução pausada: bloqueia a decisão das tarefas abertas dela                                                                                           |
+| [`run.resumed.v1`](./schemas/run.resumed.v1.json)                             | `run`    | `task`                              | Execução retomada: libera a decisão das tarefas abertas dela                                                                                            |
+| [`run.closed.v1`](./schemas/run.closed.v1.json)                               | `run`    | `board` e `task`                    | Execução encerrada, com a causa e o desfecho nomeado: libera a reserva do cartão e fecha as tarefas abertas                                             |
 
-Só o fato com consumidor fora do serviço vira mensagem com esquema; os demais fatos do `board` ficam na outbox dele, sem esquema ([ADR 0037](../../docs/adr/0037-modelo-de-dominio-do-board.md)). Hoje nenhum evento sai do `board`: o barramento chega com o primeiro consumidor, e o publicador valida cada evento contra o esquema antes de publicar.
+Só o fato com consumidor fora do serviço vira mensagem com esquema; os demais fatos do `board` ficam na outbox dele, sem esquema ([ADR 0037](../../docs/adr/0037-modelo-de-dominio-do-board.md)). O `card.created.v1` e o `card.moved.v1` têm esquema, mas nenhum consumidor fora do `board` por enquanto: o início da execução é o `run.start-requested.v1`, gravado na transação do movimento ([ADR 0040](../../docs/adr/0040-topologia-de-mensagens-da-execucao.md)). Os comandos internos do `run`, que vão da API do `run` ao worker (`run.cancel-requested.v1`, `run.pause-requested.v1` e `run.resume-requested.v1`), não saem do serviço e ficam sem esquema aqui.
+
+As mensagens são publicadas pela lib `outbox` (`packages/outbox`): as funções `publisher` e `sweep` das aplicações de gatilhos não HTTP de cada serviço validam o corpo contra o esquema e o põem no barramento de domínio, que entrega cada tipo na fila de entrada do consumidor ([ADR 0040](../../docs/adr/0040-topologia-de-mensagens-da-execucao.md)).
 
 ## Estrutura
 
@@ -32,9 +45,11 @@ packages/contracts/
 Cada esquema:
 
 - declara `$schema` `https://json-schema.org/draft/2020-12/schema` e `$id` `urn:playground:contracts:<nome>.v<n>`;
-- traz o envelope do [ADR 0032](../../docs/adr/0032-outbox-eventos-e-idempotencia.md) inteiro, com `type` fixo no nome do arquivo (`const`), e o corpo do fato em `body`, um objeto. O envelope se repete em cada arquivo, sem `$ref` entre arquivos, para cada linguagem ler um esquema sozinho; um teste confere que ele é o mesmo em todos os esquemas;
+- traz o envelope do [ADR 0032](../../docs/adr/0032-outbox-eventos-e-idempotencia.md) inteiro, com `type` fixo no nome do arquivo (`const`), `origin` fixo no serviço que publica (`const`) e o corpo do fato em `body`, um objeto. O envelope se repete em cada arquivo, sem `$ref` entre arquivos, para cada linguagem ler um esquema sozinho; um teste confere que ele é o mesmo em todos os esquemas, salvo o `origin` e as descrições;
+- tem o `aggregateId` e o `aggregateVersion` do agregado que o serviço produtor grava: o cartão no `board`, a execução no `run` e a tarefa no `task`; a descrição de cada esquema diz qual é;
 - usa `format` só como anotação (`date-time` no `occurredAt`) e confere o formato pelo `pattern`, que o Ajv e o validador do Java aplicam do mesmo jeito;
-- não fecha o objeto (`additionalProperties`): acrescentar um campo opcional na mesma versão é compatível, e o consumidor ignora o campo que não conhece.
+- liga campos do `body` por `if`/`then`/`else` dentro dele (a ação `choose` exige `exits`, o resultado `refused` exige `reason`);
+- não fecha o objeto (`additionalProperties`): acrescentar um campo opcional na mesma versão é compatível, e o consumidor ignora o campo que não conhece. O `values` do `task.decided.v1` é um mapa, e o `additionalProperties` dele só tipa os valores.
 
 A outbox do `board` grava os mesmos campos do envelope, com o `body` como o texto JSON do fato; na mensagem, o `body` é o objeto.
 
@@ -47,12 +62,11 @@ A outbox do `board` grava os mesmos campos do envelope, com o `body` como o text
 
 Quem roda os casos:
 
-| Implementação                        | Teste                                                                                                                                   |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Painel (TypeScript, `@bufbuild/cel`) | `cel-expressions.conformance.spec.ts`, em `apps/frontend/backoffice/src/shared/process`, pelo Vitest                                    |
-| Serviço `process` (Java, `dev.cel`)  | `CelExpressionEngineConformanceTest`, em `apps/backend/process`, pelo JUnit; o `build.gradle` copia o arquivo para o classpath de teste |
+| Implementação            | Teste                                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend Java (`dev.cel`) | `CelExpressionEngineConformanceTest`, na lib `packages/process-cel`, pelo JUnit; o `build.gradle` copia o arquivo para o classpath de teste |
 
-Caso novo vale para as duas linguagens: acrescente-o ao arquivo e rode os dois testes. Divergência entre as implementações que o dialeto não cubra entra aqui como caso, antes de se corrigir qualquer um dos lados.
+Só o backend avalia CEL (o `process` na simulação e o `run` na execução, pela mesma lib `process-cel`); o painel não tem mais avaliador próprio. Caso novo entra no arquivo e roda pelo teste do `process-cel`.
 
 ## Evolução
 

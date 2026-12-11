@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:task.decided.v1",
+  "title": "task.decided.v1",
+  "description": "Evento do task para o run e o board: uma pessoa decidiu a tarefa. O run entrega a decisão ao workflow como update com o eventId como identificador; o board leva para a conclusão o cartão filho de uma etapa delegada quando a ação é complete ou choose.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "task.decided.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da tarefa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador da tarefa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da tarefa depois da decisão, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem decidiu: o ID interno da pessoa no access.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: a Idempotency-Key do pedido de decisão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "task"
+    },
+    "occurredAt": {
+      "description": "Instante da decisão, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "A decisão de uma pessoa sobre a etapa de uma tarefa: concluir, escolher as saídas ou acionar uma exceção, com os valores dos campos e a nota.",
+      "type": "object",
+      "required": ["taskId", "runId", "activationId", "step", "action"],
+      "properties": {
+        "taskId": {
+          "description": "Tarefa decidida.",
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "description": "Execução da tarefa.",
+          "type": "string",
+          "minLength": 1
+        },
+        "activationId": {
+          "description": "Ativação que a tarefa resolve, a mesma do task.dispatched.v1.",
+          "type": "string",
+          "minLength": 1
+        },
+        "step": {
+          "description": "Chave da etapa, a mesma do task.dispatched.v1.",
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "description": "O que a pessoa fez: concluiu a etapa (complete), escolheu por onde seguir (choose) ou acionou uma exceção presa à etapa (raise).",
+          "enum": ["complete", "choose", "raise"]
+        },
+        "exits": {
+          "description": "Ids das saídas escolhidas, sem repetição; obrigatório em choose, e só o inclusive-split aceita mais de uma.",
+          "type": "array",
+          "items": {
+            "description": "Id da saída escolhida.",
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "values": {
+          "description": "Valores preenchidos, pelo id do campo da etapa: texto, número ou verdadeiro e falso; nulo quando o campo recusa o valor.",
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "note": {
+          "description": "Nota da pessoa, quando deu uma.",
+          "type": "string"
+        },
+        "exception": {
+          "description": "Id da exceção acionada; obrigatório em raise.",
+          "type": "string",
+          "minLength": 1
+        },
+        "interrupting": {
+          "description": "Só na ação raise: se a exceção acionada encerra a etapa (verdadeiro) ou a deixa aberta, com a tarefa ainda à espera da decisão (falso). Sem o campo, a exceção é interruptiva.",
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "choose"
+              }
+            },
+            "required": ["action"]
+          },
+          "then": {
+            "required": ["exits"],
+            "properties": {
+              "exits": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "raise"
+              }
+            },
+            "required": ["action"]
+          },
+          "then": {
+            "required": ["exception"],
+            "properties": {
+              "exception": {}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

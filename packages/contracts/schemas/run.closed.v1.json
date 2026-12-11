@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:run.closed.v1",
+  "title": "run.closed.v1",
+  "description": "Evento do run para o board e o task: a execução terminou. O board libera a reserva do cartão só se o runId ainda for o dele e aplica o que o vínculo manda para o fim do processo; o task fecha as tarefas abertas da execução.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição; é determinístico (execução e passo), e a repetição da atividade gera o mesmo evento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.closed.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução e do cartão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois do encerramento, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem encerrou: o ID interno da pessoa no access que cancelou, ou system quando a execução terminou sozinha ou falhou.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o eventId da mensagem que levou ao fim, ou a Idempotency-Key do cancelamento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante do encerramento, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "O encerramento da execução: como terminou, o desfecho nomeado e o motivo, quando há.",
+      "type": "object",
+      "required": ["runId", "cardId", "boardId", "cause"],
+      "properties": {
+        "runId": {
+          "description": "Execução encerrada.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cardId": {
+          "description": "Cartão da execução, cuja reserva só é liberada se ainda for deste runId.",
+          "type": "string",
+          "minLength": 1
+        },
+        "boardId": {
+          "description": "Quadro do cartão.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cause": {
+          "description": "Como a execução terminou: percorreu o desenho até o fim (completed), foi cancelada por um pedido (cancelled) ou falhou (failed).",
+          "enum": ["completed", "cancelled", "failed"]
+        },
+        "outcome": {
+          "description": "O desfecho nomeado que o processo declara no Fim; obrigatório quando a execução foi concluída.",
+          "type": "object",
+          "required": ["kind", "label"],
+          "properties": {
+            "kind": {
+              "description": "Tipo do desfecho.",
+              "enum": ["completed", "rejected", "cancelled", "expired", "other"]
+            },
+            "label": {
+              "description": "Nome do desfecho como a tela o mostra.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "reason": {
+          "description": "Motivo, quando há: o texto da falha ou o que a pessoa disse ao cancelar.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "cause": {
+                "const": "completed"
+              }
+            },
+            "required": ["cause"]
+          },
+          "then": {
+            "required": ["outcome"],
+            "properties": {
+              "outcome": {}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

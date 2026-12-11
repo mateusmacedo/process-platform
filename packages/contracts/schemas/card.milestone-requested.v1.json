@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:card.milestone-requested.v1",
+  "title": "card.milestone-requested.v1",
+  "description": "Comando do run para o board: mover o cartão para a coluna que o vínculo liga ao marco que a execução alcançou. O workflow só pede os marcos que o início listou e só segue depois do card.milestone-applied.v1.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição; é determinístico (execução e passo), e a repetição da atividade gera o mesmo evento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "card.milestone-requested.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução e do cartão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois de alcançar o marco, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "system: o pedido é do workflow, e o movimento resultante também leva system.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o eventId da mensagem que levou a execução ao marco.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante em que a execução alcançou o marco, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "O marco que a execução alcançou e o cartão que deve ir para a coluna dele.",
+      "type": "object",
+      "required": ["runId", "cardId", "boardId", "milestone"],
+      "properties": {
+        "runId": {
+          "description": "Execução que alcançou o marco.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cardId": {
+          "description": "Cartão da execução.",
+          "type": "string",
+          "minLength": 1
+        },
+        "boardId": {
+          "description": "Quadro do cartão.",
+          "type": "string",
+          "minLength": 1
+        },
+        "milestone": {
+          "description": "Chave do marco alcançado, uma das que o run.start-requested.v1 trouxe; o board procura a coluna dela no vínculo fixado no cartão.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

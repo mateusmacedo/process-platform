@@ -19,6 +19,12 @@ const VALID_PATH = `examples/${MESSAGE}/valid/ok.json`;
 const INVALID_PATH = `examples/${MESSAGE}/invalid/without-name.json`;
 const MISSING_ROOT = join(PROJECT_ROOT, 'does-not-exist');
 const MESSAGE_PARTS = ['type', 'body'];
+const PUBLISHING_SERVICES = ['board', 'run', 'task'];
+
+interface EnvelopeProperty {
+  readonly name: string;
+  readonly definition: Record<string, unknown>;
+}
 
 function schemaFor(overrides: SchemaOverrides = {}): Record<string, unknown> {
   const message = overrides.message ?? MESSAGE;
@@ -65,13 +71,33 @@ function messagesOf(input: ContractSources): string[] {
   return messages;
 }
 
+// WHY: a descrição acompanha o agregado de cada mensagem, e o `origin` é
+// fixo no serviço que publica; o resto da definição é o envelope comum.
+function structureOf({
+  name,
+  definition,
+}: EnvelopeProperty): Record<string, unknown> {
+  const varying =
+    name === 'origin' ? ['description', 'const'] : ['description'];
+  const structure: Record<string, unknown> = {};
+  for (const [keyword, value] of Object.entries(definition)) {
+    if (!varying.includes(keyword)) {
+      structure[keyword] = value;
+    }
+  }
+  return structure;
+}
+
 function envelopeOf(schema: ContractFile): Record<string, unknown> {
   const parsed = JSON.parse(schema.text);
-  const properties = parsed.properties as Record<string, unknown>;
+  const properties = parsed.properties as Record<
+    string,
+    Record<string, unknown>
+  >;
   const envelope: Record<string, unknown> = {};
   for (const [name, definition] of Object.entries(properties)) {
     if (!MESSAGE_PARTS.includes(name)) {
-      envelope[name] = definition;
+      envelope[name] = structureOf({ name, definition });
     }
   }
   return { required: parsed.required, properties: envelope };
@@ -82,8 +108,8 @@ describe('contratos do projeto', () => {
     const report = checkContracts(readContractSources(PROJECT_ROOT));
 
     expect(report.problems).toEqual([]);
-    expect(report.schemas).toBe(2);
-    expect(report.examples).toBe(18);
+    expect(report.schemas).toBe(13);
+    expect(report.examples).toBe(146);
   });
 
   it('mantém o mesmo envelope em todos os esquemas', () => {
@@ -91,6 +117,14 @@ describe('contratos do projeto', () => {
 
     for (const schema of others) {
       expect(envelopeOf(schema)).toEqual(envelopeOf(first));
+    }
+  });
+
+  it('fixa o origin de cada esquema no serviço que publica', () => {
+    for (const schema of readContractSources(PROJECT_ROOT).schemas) {
+      const origin = JSON.parse(schema.text).properties.origin.const;
+
+      expect(PUBLISHING_SERVICES).toContain(origin);
     }
   });
 });
@@ -255,7 +289,18 @@ describe('readContractSources', () => {
 
     expect(read.schemas.map((schema) => schema.path)).toEqual([
       'schemas/card.created.v1.json',
+      'schemas/card.milestone-applied.v1.json',
+      'schemas/card.milestone-requested.v1.json',
       'schemas/card.moved.v1.json',
+      'schemas/run.closed.v1.json',
+      'schemas/run.decision-rejected.v1.json',
+      'schemas/run.paused.v1.json',
+      'schemas/run.resumed.v1.json',
+      'schemas/run.start-requested.v1.json',
+      'schemas/task.completion-requested.v1.json',
+      'schemas/task.decided.v1.json',
+      'schemas/task.dispatched.v1.json',
+      'schemas/task.withdrawn.v1.json',
     ]);
     expect(read.examples[0]?.path).toBe(
       'examples/card.created.v1/invalid/body-as-text.json',
@@ -278,7 +323,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 2 esquemas e 18 exemplos conferidos',
+      'ok: 13 esquemas e 146 exemplos conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });

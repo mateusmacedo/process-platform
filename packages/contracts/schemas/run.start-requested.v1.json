@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:run.start-requested.v1",
+  "title": "run.start-requested.v1",
+  "description": "Comando do board para o run: iniciar a execução de um processo para um cartão, na versão publicada e pelo vínculo que o board fixou no cartão. O board grava o pedido na mesma transação em que reserva o runId no cartão.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.start-requested.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace do cartão e da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador do cartão que reservou a execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão do cartão depois da reserva, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem pediu o início: o ID interno da pessoa no access que moveu o cartão para a coluna de gatilho ou iniciou a execução à mão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: a Idempotency-Key do pedido (o movimento ou o início manual).",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "board"
+    },
+    "occurredAt": {
+      "description": "Instante da reserva, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "O pedido de início: a execução reservada, o cartão e o quadro, o vínculo e a versão do processo que ele fixou e os marcos que o vínculo liga a uma coluna.",
+      "type": "object",
+      "required": [
+        "runId",
+        "cardId",
+        "boardId",
+        "bindingKey",
+        "bindingVersion",
+        "processId",
+        "processVersion",
+        "milestones",
+        "trigger"
+      ],
+      "properties": {
+        "runId": {
+          "description": "Identificador da execução, reservado pelo board no cartão; o run o usa como workflowId, e o motor recusa um segundo início com o mesmo valor.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cardId": {
+          "description": "Cartão da execução.",
+          "type": "string",
+          "minLength": 1
+        },
+        "boardId": {
+          "description": "Quadro do cartão.",
+          "type": "string",
+          "minLength": 1
+        },
+        "bindingKey": {
+          "description": "Chave do vínculo entre a coluna e o processo, no quadro.",
+          "type": "string",
+          "minLength": 1
+        },
+        "bindingVersion": {
+          "description": "Versão do vínculo em uso quando o cartão reservou a execução; fica fixa no cartão até a execução acabar.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "processId": {
+          "description": "Processo do vínculo.",
+          "type": "string",
+          "minLength": 1
+        },
+        "processVersion": {
+          "description": "Número da versão publicada do processo que o vínculo fixou e que a execução segue.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "milestones": {
+          "description": "Chaves dos marcos do processo que o vínculo liga a uma coluna, sem repetição; o workflow só pede ao board o movimento desses. Vazia quando nenhum marco tem coluna.",
+          "type": "array",
+          "items": {
+            "description": "Chave do marco.",
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "trigger": {
+          "description": "Como a execução começou: pelo movimento de uma pessoa para a coluna de gatilho (column) ou pelo início manual no cartão (manual).",
+          "enum": ["column", "manual"]
+        }
+      }
+    }
+  }
+}

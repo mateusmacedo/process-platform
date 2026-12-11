@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:task.withdrawn.v1",
+  "title": "task.withdrawn.v1",
+  "description": "Aviso do run para o task: a etapa da tarefa fechou sem a decisão da pessoa, por uma exceção interruptiva ou um prazo, ou pelo fim do caminho dela, e a tarefa fica superada.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do aviso, que o consumidor registra para descartar a repetição; é determinístico (execução e passo), e a repetição da atividade gera o mesmo aviso.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "task.withdrawn.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois do fechamento da etapa, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "system: o fechamento da etapa é do workflow.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o evento da execução que fechou a etapa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante do fechamento da etapa, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "A tarefa cuja etapa fechou sem a decisão da pessoa e o motivo, para o task marcá-la como superada.",
+      "type": "object",
+      "required": ["taskId", "runId", "activationId", "reason"],
+      "properties": {
+        "taskId": {
+          "description": "Tarefa da etapa que fechou.",
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "description": "Execução da tarefa.",
+          "type": "string",
+          "minLength": 1
+        },
+        "activationId": {
+          "description": "Ativação da etapa que fechou (a ficha token-<n> do interpretador).",
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "description": "Por que a etapa fechou: uma exceção interruptiva acionada pelo workflow ou o prazo da etapa (interrupted), ou o fim do caminho em que ela estava (path_ended).",
+          "enum": ["interrupted", "path_ended"]
+        }
+      }
+    }
+  }
+}

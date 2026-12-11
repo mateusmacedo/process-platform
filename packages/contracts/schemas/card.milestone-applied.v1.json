@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:card.milestone-applied.v1",
+  "title": "card.milestone-applied.v1",
+  "description": "Evento do board para o run: o resultado do pedido de marco. O workflow segue só depois dele, e a recusa chega com o motivo.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "card.milestone-applied.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace do cartão e da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador do cartão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão do cartão depois do movimento do marco; na recusa, a que ele já tinha.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "system: o movimento do marco é do vínculo, e não de uma pessoa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o eventId do card.milestone-requested.v1 que o run espera.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "board"
+    },
+    "occurredAt": {
+      "description": "Instante em que o board decidiu o pedido, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "O resultado do pedido de marco: o cartão foi para a coluna do marco ou o board recusou o movimento, com o motivo.",
+      "type": "object",
+      "required": ["runId", "cardId", "milestone", "result", "columnId"],
+      "properties": {
+        "runId": {
+          "description": "Execução que pediu o marco.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cardId": {
+          "description": "Cartão da execução.",
+          "type": "string",
+          "minLength": 1
+        },
+        "milestone": {
+          "description": "Chave do marco pedido, a mesma do card.milestone-requested.v1.",
+          "type": "string",
+          "minLength": 1
+        },
+        "result": {
+          "description": "O que o board fez: moveu o cartão para a coluna do marco (applied) ou recusou o movimento (refused).",
+          "enum": ["applied", "refused"]
+        },
+        "columnId": {
+          "description": "Coluna que o vínculo liga ao marco: o destino do movimento, aplicado ou recusado.",
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "description": "Código do motivo da recusa, o mesmo da regra do board que a causou (por exemplo column_removed, column_locked ou card_archived); obrigatório em refused.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "refused"
+              }
+            },
+            "required": ["result"]
+          },
+          "then": {
+            "required": ["reason"],
+            "properties": {
+              "reason": {}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

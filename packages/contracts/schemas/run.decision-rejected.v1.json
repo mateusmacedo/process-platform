@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:run.decision-rejected.v1",
+  "title": "run.decision-rejected.v1",
+  "description": "Evento do run para o task: o workflow recusou a decisão de uma tarefa, porque a execução estava pausada ou encerrada, porque a etapa já tinha sido resolvida ou porque a decisão não cabe na etapa.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição; é determinístico (execução e passo), e a repetição da atividade gera o mesmo evento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.decision-rejected.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois da recusa, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "system: a recusa é do workflow.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o eventId do task.decided.v1 recusado.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante da recusa, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "A decisão que o workflow recusou e o motivo, para o task devolver a tarefa à pessoa (aberta) ou marcá-la como superada.",
+      "type": "object",
+      "required": ["taskId", "runId", "reason"],
+      "properties": {
+        "taskId": {
+          "description": "Tarefa cuja decisão foi recusada.",
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "description": "Execução da tarefa.",
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "description": "Por que o workflow recusou: a execução estava pausada (run_paused, e a tarefa volta a aberta), já estava encerrada (run_closed) ou a etapa já tinha sido resolvida (step_already_resolved), e nos dois a tarefa fica superada; ou a decisão não cabe na etapa (invalid_decision: ação, saída, exceção ou valor que o interpretador recusa), e a tarefa volta a aberta com a mensagem.",
+          "enum": [
+            "run_paused",
+            "run_closed",
+            "step_already_resolved",
+            "invalid_decision"
+          ]
+        },
+        "message": {
+          "description": "Texto da recusa para a pessoa, em PT-BR, como o interpretador o escreve; vem sobretudo com invalid_decision. Sem ele, o task mostra um texto genérico.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:task.completion-requested.v1",
+  "title": "task.completion-requested.v1",
+  "description": "Comando do board para o task: concluir a tarefa da etapa que um cartão filho executa, porque uma pessoa levou o filho para a coluna de conclusão e a etapa não pede escolha nem campo obrigatório. O board grava o pedido na mesma transação do movimento do filho, e o task aplica a decisão complete em nome da pessoa.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "task.completion-requested.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace do cartão filho e da tarefa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador do cartão filho que foi para a coluna de conclusão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão do cartão filho depois do movimento, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem levou o cartão filho para a conclusão: o ID interno da pessoa no access; o task grava a decisão em nome dela, e o board já conferiu que ela tem tasks:complete.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: a Idempotency-Key do movimento do cartão filho.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "board"
+    },
+    "occurredAt": {
+      "description": "Instante do movimento do cartão filho, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "O pedido de conclusão: a tarefa que o cartão filho executa, a execução dela e o cartão filho.",
+      "type": "object",
+      "required": ["taskId", "runId", "cardId", "cardTitle"],
+      "properties": {
+        "taskId": {
+          "description": "Tarefa que o cartão filho executa e que o task conclui.",
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "description": "Execução da tarefa, a do elo do cartão filho; o task só conclui a tarefa dessa execução.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cardId": {
+          "description": "Cartão filho que foi para a coluna de conclusão.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cardTitle": {
+          "description": "Título do cartão filho, para a nota da decisão.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
