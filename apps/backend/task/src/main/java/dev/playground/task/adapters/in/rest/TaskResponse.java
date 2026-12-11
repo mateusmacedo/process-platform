@@ -1,0 +1,126 @@
+package dev.playground.task.adapters.in.rest;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.playground.task.core.domain.model.Decided;
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.TaskForm;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+/**
+ * A tarefa humana de uma etapa, como a pessoa a vê: a execução, o cartão e o
+ * quadro a que pertence, a etapa com o que dá para fazer nela e os valores
+ * com que os campos começam ({@code initialValues}, pelo id do campo: o texto
+ * do campo ou a marca da caixa, calculados pelo interpretador), a última
+ * decisão, quando houver, e por que o processo a recusou ({@code rejection}),
+ * até a pessoa decidir de novo.
+ *
+ * <p>
+ * NOTE: sem dado técnico do motor: a ficha da ativação, a pausa da execução
+ * com a versão dela e a revisão ficam fora; o estado {@code blocked} já diz
+ * que a execução está pausada.
+ */
+public record TaskResponse(String taskId, String runId, String cardId,
+    String boardId, String processId, int processVersion, String step,
+    String stepName,
+    @Schema(enumeration = {
+        "open", "blocked", "decided", "superseded",
+        "closed"}) String state,
+    @Schema(enumeration = {"task", "human-task", "approval", "decision",
+        "inclusive-split", "subprocess", "automated-task", "send-message",
+        "timer", "wait-event"}) String nodeKind,
+    @Schema(enumeration = {"complete", "choose"}) String resolution,
+    List<StepOption> choices, List<StepException> exceptions,
+    List<StepField> fields, Map<String, Object> initialValues,
+    @Schema(nullable = true) Decision decision,
+    String openedAt, @Schema(nullable = true) String rejection) {
+
+  /** Uma saída que a escolha aceita. */
+  public record StepOption(String id, String name) {
+  }
+
+  /**
+   * Uma exceção que dá para acionar: a interruptiva encerra a etapa; a não
+   * interruptiva abre o caminho dela e deixa a tarefa aberta.
+   */
+  public record StepException(String id, String name, boolean interrupting) {
+  }
+
+  /** Um campo a preencher; {@code options} só existe no campo de lista. */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record StepField(String id, String label,
+      @Schema(enumeration = {
+          "text", "long-text", "number", "date", "choice",
+          "checkbox"}) String type,
+      boolean required, List<String> options) {
+  }
+
+  /**
+   * O que a pessoa decidiu: a ação, as saídas escolhidas, os valores pelo id
+   * do campo, a nota e a exceção acionada, quem decidiu e quando.
+   */
+  public record Decision(
+      @Schema(enumeration = {
+          "complete", "choose", "raise"}) String action,
+      List<String> exits,
+      Map<String, Object> values, @Schema(nullable = true) String note,
+      @Schema(nullable = true) String exception, String decidedBy,
+      String decidedAt) {
+
+    static Decision of(Decided decided) {
+      return new Decision(decided.decision().action().value(),
+          decided.decision().exits(), decided.decision().values(),
+          decided.decision().note().orElse(null),
+          decided.decision().exception().orElse(null), decided.by().value(),
+          decided.at().toString());
+    }
+  }
+
+  static TaskResponse of(HumanTask task) {
+    TaskForm form = task.form();
+    return new TaskResponse(task.id().value(), task.run().value(),
+        task.card().value(), task.board().value(), task.process().processId(),
+        task.process().version(), task.step(), task.stepName(),
+        task.state().value(), form.kind().value(), form.resolution().value(),
+        options(form.choices()), exceptions(form.exceptions()),
+        fields(form.fields()), form.initialValues(),
+        task.decided().map(Decision::of).orElse(null),
+        task.openedAt().toString(), task.rejection().orElse(null));
+  }
+
+  private static List<StepException> exceptions(
+      List<TaskForm.ExceptionOption> exceptions) {
+    List<StepException> shown = new ArrayList<>();
+    for (TaskForm.ExceptionOption exception : exceptions) {
+      shown.add(new StepException(exception.id(), exception.name(),
+          exception.interrupting()));
+    }
+    return shown;
+  }
+
+  private static List<StepOption> options(List<TaskForm.Option> options) {
+    List<StepOption> shown = new ArrayList<>();
+    for (TaskForm.Option option : options) {
+      shown.add(new StepOption(option.id(), option.name()));
+    }
+    return shown;
+  }
+
+  private static List<StepField> fields(List<TaskForm.FormField> fields) {
+    List<StepField> shown = new ArrayList<>();
+    for (TaskForm.FormField field : fields) {
+      shown.add(new StepField(field.id(), field.label(), field.type().value(),
+          field.required(), optionsOf(field)));
+    }
+    return shown;
+  }
+
+  private static List<String> optionsOf(TaskForm.FormField field) {
+    if (field.type() == TaskForm.FieldType.CHOICE) {
+      return field.options();
+    }
+    return null;
+  }
+}

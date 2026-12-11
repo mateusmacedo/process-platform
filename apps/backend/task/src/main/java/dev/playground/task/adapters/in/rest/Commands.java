@@ -1,0 +1,67 @@
+package dev.playground.task.adapters.in.rest;
+
+import dev.playground.task.core.TaskError;
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.CommandRequest;
+import dev.playground.task.core.domain.model.IdempotencyKey;
+import dev.playground.task.core.domain.model.TaskId;
+import dev.playground.task.core.domain.model.WorkspaceId;
+import dev.playground.task.core.domain.port.out.Grants;
+import dev.playground.task.persistence.Receipt;
+import dev.playground.task.persistence.Receipts;
+import io.smallrye.mutiny.Uni;
+import jakarta.enterprise.context.ApplicationScoped;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * NOTE: cada pedido de escrita na tarefa passa por aqui (ADR 0032). Antes do
+ * caso de uso, o recibo da chave de quem pede, na tarefa: com o mesmo pedido,
+ * a resposta sai de novo do recibo, sem gravar nada; com outro pedido,
+ * {@code idempotency_key_reused}. Sem recibo, o caso de uso roda com a chave,
+ * o hash do pedido e o {@code requestId} como correlação.
+ */
+@ApplicationScoped
+public class Commands {
+
+  static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+  static final String KEY_FORMAT = "[\\x21-\\x7E]{1,128}";
+  private static final String KEY_REUSED = "A chave de idempotência já foi"
+      + " usada em outro pedido.";
+
+  private final Grants grants;
+  private final Receipts receipts;
+  private final IncomingRequest incoming;
+
+  Commands(Grants grants, Receipts receipts, IncomingRequest incoming) {
+    this.grants = grants;
+    this.receipts = receipts;
+    this.incoming = incoming;
+  }
+
+  <T> Uni<T> run(WorkspaceId workspace, TaskId task, String key,
+      Function<CommandRequest, Uni<T>> command,
+      Function<Receipt, Uni<T>> replay) {
+    IdempotencyKey idempotencyKey = new IdempotencyKey(key);
+    String hash = incoming.hash();
+    return grants.in(workspace)
+        .flatMap(granted -> receipts.find(workspace,
+            Actor.of(granted.person()), idempotencyKey, task))
+        .flatMap(receipt -> answer(receipt, hash, () -> command
+            .apply(new CommandRequest(idempotencyKey, hash,
+                incoming.requestId())),
+            replay));
+  }
+
+  private static <T> Uni<T> answer(Receipt receipt, String hash,
+      Supplier<Uni<T>> command, Function<Receipt, Uni<T>> replay) {
+    if (receipt == null) {
+      return command.get();
+    }
+    if (!receipt.answers(hash)) {
+      return Uni.createFrom()
+          .failure(TaskError.idempotencyKeyReused(KEY_REUSED));
+    }
+    return replay.apply(receipt);
+  }
+}

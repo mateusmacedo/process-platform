@@ -20,5 +20,9 @@ class TaskErrorTest {
     assertEquals("invalid_input", TaskError.invalidInput("x").code().value());
     assertEquals("forbidden", TaskError.forbidden("x").code().value());
     assertEquals("conflict", TaskError.conflict("x").code().value());
+    assertEquals("task_closed", TaskError.taskClosed("x").code().value());
+    assertEquals("run_paused", TaskError.runPaused("x").code().value());
+    assertEquals("idempotency_key_reused",
+        TaskError.idempotencyKeyReused("x").code().value());
   }
 }

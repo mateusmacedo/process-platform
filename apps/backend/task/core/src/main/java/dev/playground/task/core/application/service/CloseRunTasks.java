@@ -1,0 +1,40 @@
+package dev.playground.task.core.application.service;
+
+import dev.playground.task.core.domain.model.CommandContext;
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.WorkspaceId;
+import dev.playground.task.core.domain.port.out.Tasks;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Fecha as tarefas da execução encerrada ({@code run.closed.v1}); a superada
+ * e a já fechada ficam como estão.
+ */
+public final class CloseRunTasks {
+
+  public record Command(WorkspaceId workspace, RunId run,
+      CommandContext context) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(run, "run");
+      Objects.requireNonNull(context, "context");
+    }
+  }
+
+  private final RunTasksUpdate update;
+
+  public CloseRunTasks(Tasks tasks, Clock clock) {
+    this.update = new RunTasksUpdate(tasks, clock);
+  }
+
+  public Uni<List<HumanTask>> execute(Command command) {
+    Objects.requireNonNull(command, "command");
+    return update.apply(command.workspace(), command.run(),
+        command.context(), (task, by) -> task.close(by));
+  }
+}

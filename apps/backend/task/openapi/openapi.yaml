@@ -1,42 +1,428 @@
 ---
-openapi: 3.1.0
 components:
   schemas:
+    Decision:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - complete
+          - choose
+          - raise
+        exits:
+          type: array
+          items:
+            type: string
+        values:
+          type: object
+          additionalProperties: {}
+        note:
+          type:
+          - string
+          - "null"
+        exception:
+          type:
+          - string
+          - "null"
+        decidedBy:
+          type: string
+        decidedAt:
+          type: string
+    DecisionReceiptResponse:
+      type: object
+      properties:
+        taskId:
+          type: string
+        state:
+          type: string
+          enum:
+          - decided
+          - open
+        decision:
+          $ref: "#/components/schemas/Decision"
+        delivery:
+          type: string
+          enum:
+          - pending
+    DecisionRequest:
+      type: object
+      required:
+      - action
+      properties:
+        action:
+          type: string
+          enum:
+          - complete
+          - choose
+          - raise
+          pattern: complete|choose|raise
+        exits:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            pattern: \S
+        values:
+          type:
+          - object
+          - "null"
+          additionalProperties:
+            $ref: "#/components/schemas/FieldValue"
+        note:
+          type:
+          - string
+          - "null"
+        exception:
+          type:
+          - string
+          - "null"
+    Detail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field"
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/Detail"
+    Field:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+    FieldValue:
+      description: "Texto, número, booleano ou nulo"
+    StepException:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        interrupting:
+          type: boolean
+    StepField:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+          enum:
+          - text
+          - long-text
+          - number
+          - date
+          - choice
+          - checkbox
+        required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+    StepOption:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    TaskResponse:
+      type: object
+      properties:
+        taskId:
+          type: string
+        runId:
+          type: string
+        cardId:
+          type: string
+        boardId:
+          type: string
+        processId:
+          type: string
+        processVersion:
+          type: integer
+          format: int32
+        step:
+          type: string
+        stepName:
+          type: string
+        state:
+          type: string
+          enum:
+          - open
+          - blocked
+          - decided
+          - superseded
+          - closed
+        nodeKind:
+          type: string
+          enum:
+          - task
+          - human-task
+          - approval
+          - decision
+          - inclusive-split
+          - subprocess
+          - automated-task
+          - send-message
+          - timer
+          - wait-event
+        resolution:
+          type: string
+          enum:
+          - complete
+          - choose
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepOption"
+        exceptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepException"
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepField"
+        initialValues:
+          type: object
+          additionalProperties: {}
+        decision:
+          anyOf:
+          - $ref: "#/components/schemas/Decision"
+          - type: "null"
+        openedAt:
+          type: string
+        rejection:
+          type:
+          - string
+          - "null"
     TasksResponse:
       type: object
       properties:
         items:
           type: array
-          items: {}
+          items:
+            $ref: "#/components/schemas/TaskResponse"
         nextCursor:
-          type: string
+          type:
+          - string
+          - "null"
   securitySchemes:
     SecurityScheme:
-      type: openIdConnect
       description: Authentication
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+openapi: 3.1.0
+tags:
+- name: Tasks Resource
 paths:
   /v1/workspaces/{workspaceId}/tasks:
     get:
+      tags:
+      - Tasks Resource
       parameters:
       - name: workspaceId
         in: path
         required: true
         schema:
           type: string
+          pattern: \S
+      - description: "O quadro das tarefas; sem ele, o workspace inteiro"
+        name: boardId
+        in: query
+        schema:
+          type: string
+      - description: O nextCursor da página anterior
+        name: cursor
+        in: query
+        schema:
+          type: string
+      - description: "O estado das tarefas; sem ele, todos"
+        schema:
+          type: string
+          enum:
+          - open
+          - blocked
+          - decided
+          - superseded
+          - closed
+        name: state
+        in: query
       responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: OK
+          description: "Uma página das tarefas, pelo estado e, dentro dele, da aberta\
+            \ há mais tempo para a mais nova"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TasksResponse"
+        "400":
+          description: Estado desconhecido ou cursor de outra lista
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       summary: List
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}:
+    get:
       tags:
       - Tasks Resource
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: A tarefa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "404":
+          description: Tarefa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}/decisions:
+    post:
+      tags:
+      - Tasks Resource
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tarefa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "202":
+          description: "O recibo: a decisão gravada, a caminho do processo"
+          headers:
+            Location:
+              description: O caminho da tarefa
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionReceiptResponse"
+        "400":
+          description: "Entrada inválida, decisão que a etapa não aceita ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A tarefa já foi decidida ou fechada (task_closed), a execuç\
+            ão está pausada (run_paused), a chave de idempotência foi usada em outro\
+            \ pedido (idempotency_key_reused) ou outro pedido mudava a tarefa ao mesmo\
+            \ tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Decide
       security:
       - SecurityScheme: []
 info:
