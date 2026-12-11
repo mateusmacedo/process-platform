@@ -9,7 +9,7 @@ Serviços de backend, todos no mesmo nível ([ADR 0026](../../docs/adr/0026-apps
 
 ## Serviço novo e `serverless.yml`
 
-- Serviço novo nasce do generator do plugin local: `pnpm nx g ./tools/serverless:service-java <nome>` (tipo `http`), que gera a aplicação Quarkus e o `<nome>-core` e inclui os dois no `settings.gradle` (as regras de Java, Gradle e Spotless estão na rule `services-java`), ou `pnpm nx g ./tools/serverless:service-go <nome> --type=http|sqs|scheduled`. O consumidor do DynamoDB Streams de um serviço Java que já existe nasce de `pnpm nx g ./tools/serverless:service-java <serviço>-<nome> --type=dynamodb-stream --service=<serviço>`, em `apps/backend/<serviço>/<nome>` e sobre o `<serviço>-core` (referência: `board-consumer`). Rode com `--dry-run` antes. Detalhes no [guia](../../docs/guides/servico-serverless.md).
+- Serviço novo nasce do generator do plugin local: `pnpm nx g ./tools/serverless:service-java <nome>` (tipo `http`), que gera a aplicação Quarkus e o `<nome>-core` e inclui os dois no `settings.gradle` (as regras de Java, Gradle e Spotless estão na rule `services-java`), ou `pnpm nx g ./tools/serverless:service-go <nome> --type=http|sqs|scheduled`. O consumidor do DynamoDB Streams de um serviço Java que já existe nasce de `pnpm nx g ./tools/serverless:service-java <serviço>-<nome> --type=dynamodb-stream --service=<serviço>`, em `apps/backend/<serviço>/<nome>` e sobre o `<serviço>-core` (referência: `board-consumer`), e o worker em container (aplicação Quarkus sem Lambda, com `Dockerfile`), de `--type=worker --service=<serviço>` (referência: `run-worker`, o worker do Temporal). Rode com `--dry-run` antes. Detalhes no [guia](../../docs/guides/servico-serverless.md).
 - Todo `serverless.yml` declara `custom.nxServerless` (linguagem e tipo); sem isso o plugin não infere os targets.
 - Dono de cada recurso, pela regra do [ADR 0004](../../docs/adr/0004-serverless-e-terraform.md): o `serverless.yml` declara só o que pertence 1:1 à Lambda e pode morrer com ela. No tipo `sqs`, o gerador usa `--queue=external` por padrão (o serviço só declara o gatilho e lê ARN e URL da fila do SSM); `--queue=owned` cria fila e DLQ no serviço e só serve para fila descartável de um único consumidor. No `dynamodb-stream`, a tabela e o stream são do Terraform (o serviço lê o ARN do stream do SSM), e a fila de falhas do gatilho, que guarda só a posição dos lotes que esgotaram as tentativas, é do `serverless.yml`.
 
@@ -45,7 +45,7 @@ O Java tem a estrutura na rule `services-java`: aplicação Quarkus em `src/` e 
 
 Detalhes e decisões no [guia](../../docs/guides/imagens-de-container.md).
 
-- Hoje nenhum serviço tem imagem OCI. O serviço que for para container ganha um `Dockerfile` na própria pasta.
+- Hoje só o `run-worker` (o worker do Temporal, [ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) tem imagem OCI. O serviço que for para container ganha um `Dockerfile` na própria pasta.
 - Declare e use os targets do Nx `docker:build`, `docker:run` e `docker:push-floci` (este publica no ECR do Floci, no repositório `playground-<projeto>`). Não rode `docker build` direto: o `@nx/docker` inferiria o contexto errado, e os `project.json` o sobrescrevem.
 - O contexto do build é a raiz do workspace, com o `.dockerignore` da raiz. A tag é única, de `bash tools/container/image-tag.sh`, e serve para build, push e Terraform: a imagem é construída uma vez e promovida sem rebuild ([ADR 0008](../../docs/adr/0008-adapters-de-runtime.md)).
 

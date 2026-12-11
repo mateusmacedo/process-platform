@@ -76,3 +76,4 @@ Definição do mantenedor (02/12/2026): um ADR reflete a decisão **em vigor** e
 | [0037](./0037-modelo-de-dominio-do-board.md)                                 | Modelo de domínio do board: comandos, fatos e políticas        | Aceito                                                      |
 | [0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md)       | Relação entre cartões gravada nas duas pontas numa transação   | Aceito                                                      |
 | [0039](./0039-modelagem-simulacao-e-publicacao-de-processos.md)              | Modelagem, simulação e publicação de processos no `process`    | Aceito                                                      |
+| [0040](./0040-topologia-de-mensagens-da-execucao.md)                         | Topologia de mensagens da execução de processos                | Aceito                                                      |

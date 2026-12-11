@@ -38,7 +38,10 @@ access/core  (dev.playground.access.core, Java puro)
 access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
   adapters/in/rest/         recursos JAX-RS, corpos de requisição e resposta, tradução de erro
   adapters/in/stream/       handler de lote do DynamoDB Streams e tradução do registro no caso de uso (na aplicação de gatilhos não HTTP)
-  adapters/out/expression/  adaptador da linguagem de expressão (o CEL, atrás da porta `ExpressionEngine`)
+  adapters/in/queue/        consumidor de fila SQS: lote na Lambda ou long-polling no container, traduzindo a mensagem no caso de uso
+  adapters/in/engine/       workflow e atividades do motor de execução, chamados pelo Temporal (no worker do `run`)
+  adapters/out/engine/      cliente do motor de execução, atrás da porta `ExecutionEngine`
+  adapters/out/events/      publicação no barramento de domínio (o `PutEvents` do publicador da outbox)
   adapters/out/persistence/ adaptadores das portas de dados (DynamoDB e S3) e os itens da tabela
   adapters/out/rest/        adaptadores que consultam outro serviço por HTTP (REST Client do Quarkus)
   adapters/out/validation/  adaptadores de biblioteca de validação (o validador de JSON Schema)
@@ -48,6 +51,7 @@ access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
 - **Um caso de uso por classe, com um único método público `execute`** e nome de ação (`CreateRole`, e não `ManageRoles` com `create` e `update`). O caso de uso carrega, chama o domínio, persiste e devolve; a regra de negócio fica no `domain/model` (skill `skill-ddd`).
 - A dependência aponta para dentro: `adapters` e `config` conhecem o núcleo; `application` conhece `domain`; `domain` não conhece ninguém.
 - Não crie pasta fora desta lista nem nome de camada próprio. Caso que a lista não cobre é levado ao usuário, com as referências, antes de escrever.
+- Lib de domínio em `packages/` (código de núcleo que dois serviços usam, como a `process-graph`) mantém as camadas do núcleo de onde o código saiu, sob o pacote da lib (`dev.playground.process.graph.domain.model`, `.domain.port.out`), e é Java puro, como o `core`. Lib de adaptadores (como a `board-persistence`) e lib de adaptador de biblioteca (como a `process-cel`, o CEL atrás da porta `ExpressionEngine`) podem ser planas, no pacote da lib.
 - O tipo `http` do gerador `service-java` ainda não segue esta estrutura; o `dynamodb-stream` já nasce com `adapters/in/stream`.
 
 ## Gradle e Quarkus

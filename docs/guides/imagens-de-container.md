@@ -1,6 +1,16 @@
 # Guia: imagens de container
 
-As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../adr/0008-adapters-de-runtime.md)): construídas **uma vez**, com a tag imutável `sha-<commit>`, e promovidas sem rebuild. A Lambda continua com o zip. **Hoje nenhum serviço tem imagem**: as de Go e de Quarkus foram provadas com os serviços de exemplo do template, removidos depois, e este guia guarda as decisões e as medidas delas para o primeiro serviço que for para container (o `Dockerfile` e os targets deles estão no histórico do git).
+As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../adr/0008-adapters-de-runtime.md)): construídas **uma vez**, com a tag imutável `sha-<commit>`, e promovidas sem rebuild. A Lambda continua com o zip. **Hoje a única imagem é a do `run-worker`**, o worker do `run` ([README](../../apps/backend/run/worker/README.md)), que nasceu do tipo `worker` do gerador `service-java` (`Dockerfile`, `scripts/container-env.sh` e os targets `docker:*`). As imagens de Go e de Quarkus HTTP foram provadas com os serviços de exemplo do template, removidos depois; o `Dockerfile` e os targets deles estão no histórico do git.
+
+## O que cada imagem é
+
+| Projeto      | Runtime                                                                 | Usuário | Porta | `GET /health`                                      | Tamanho |
+| ------------ | ----------------------------------------------------------------------- | ------- | ----- | -------------------------------------------------- | ------- |
+| `run-worker` | `fast-jar` em `eclipse-temurin:21-jre-noble` (só container, sem Lambda) | `10001` | 8080  | `200` com JSON (`worker`, `temporal`, `run-inbox`) | 357 MB  |
+
+Medido em 10/12/2026: partida em 1,8 s no `docker:run` e 5,4 s na task do ECS do Floci; de 156 a 310 MiB de memória (156 MiB com o teto de 1 GiB da task); no `SIGTERM`, drena e sai com 143 em 0,6 s, sem mensagem nem tarefa em curso.
+
+As bases são fixadas por digest (`tag@sha256:...`). Para atualizar, troque tag e digest juntos; o digest do índice multi-arquitetura vem de `docker buildx imagetools inspect <imagem:tag>`.
 
 ## O que cada imagem era
 
@@ -9,24 +19,23 @@ As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../ad
 | Go      | binário estático em `gcr.io/distroless/static-debian12:nonroot`           | `65532` | 8080  | `204` sem corpo | 11 MB   |
 | Quarkus | `fast-jar` em `eclipse-temurin:21-jre-noble` (modo `-Pruntime=container`) | `10001` | 8080  | `200` com JSON  | 307 MB  |
 
-As bases são fixadas por digest (`tag@sha256:...`). Para atualizar, troque tag e digest juntos; o digest do índice multi-arquitetura vem de `docker buildx imagetools inspect <imagem:tag>`.
-
 ## Comandos
 
 ```bash
 pnpm nx docker:build <serviço>          # playground/<serviço>:<tag>
 pnpm nx docker:run <serviço>            # HOST_PORT muda a porta do host (padrão 8080)
+docker stop playground-<serviço>        # SIGTERM no container do docker:run
 pnpm nx docker:push-floci <serviço>     # constrói e publica no ECR do Floci (playground-<serviço>)
 bash tools/container/image-tag.sh        # imprime a tag, para quem precisa dela fora do Nx
 ```
 
-O serviço com imagem declara os três targets no próprio `project.json`. Todos chamam `tools/container/image.sh`, que concentra o nome da imagem e o push; a tag vem de `tools/container/image-tag.sh`. O `docker:push-floci` depende do `docker:build`, roda sem cache e faz tudo sozinho: login no ECR do Floci, retag e push. Se o repositório não existe, ele para e manda rodar `pnpm nx apply infra-local-platform`.
+O serviço com imagem declara os três targets no próprio `project.json`. Todos chamam `tools/container/image.sh`, que concentra o nome da imagem e o push; a tag vem de `tools/container/image-tag.sh`. O `run` do script aceita `--network <rede>` (o `run-worker` usa a `playground-floci`, a do Floci e do Temporal locais) e `--env-from <script>`, um script que imprime `NOME=valor` por linha (o `scripts/container-env.sh` do projeto, que lê o contrato SSM); o container se chama `playground-<projeto>` e tem 30 s de prazo de parada, o mesmo `stopTimeout` da task do ECS. O `docker:push-floci` depende do `docker:build`, roda sem cache e faz tudo sozinho: login no ECR do Floci, retag e push. Se o repositório não existe, ele para e manda rodar `pnpm nx apply infra-local-platform`.
 
 ## Decisões
 
-- **Tag** (`tools/container/image-tag.sh`, a mesma para o build, o push e o Terraform): `sha-<7 caracteres do commit>` quando as entradas do build coincidem com o commit, e `sha-<7>-dirty-<12 hex do conteúdo>` quando não. O hash cobre o caminho e o conteúdo de `apps/backend` (sem os `.md`), do Gradle da raiz, de `tools/java` e do `.dockerignore`; outras pastas não mexem na tag. O mesmo conteúdo dá a mesma tag, e conteúdo diferente nunca reaproveita uma tag já publicada. `IMAGE_TAG` no ambiente sobrescreve. O commit inteiro vai no rótulo `org.opencontainers.image.revision`.
+- **Tag** (`tools/container/image-tag.sh`, a mesma para o build, o push e o Terraform): `sha-<7 caracteres do commit>` quando as entradas do build coincidem com o commit, e `sha-<7>-dirty-<12 hex do conteúdo>` quando não. O hash cobre o caminho e o conteúdo de `apps/backend` e `packages` (sem os `.md`), do Gradle da raiz, de `tools/java` e do `.dockerignore`; outras pastas não mexem na tag. O mesmo conteúdo dá a mesma tag, e conteúdo diferente nunca reaproveita uma tag já publicada. `IMAGE_TAG` no ambiente sobrescreve. O commit inteiro vai no rótulo `org.opencontainers.image.revision`.
 - **Contexto de build**: a raiz do workspace, com o `.dockerignore` da raiz. O `@nx/docker` infere `docker:build` com a **pasta do projeto** como contexto e nomeia a imagem pelo caminho; por isso o `project.json` de cada serviço sobrescreve `docker:build` e `docker:run`, e zera o `dependsOn` (o `build` do Nx gera o zip de Lambda, que a imagem não usa).
-- **Jar do Quarkus dentro da imagem**: o Gradle roda na etapa `build` do `Dockerfile`, com o cache do Gradle num cache mount. O `build` do Nx escreve o zip de Lambda na mesma pasta `build/`, e trocar o `runtime` ali sobrescreveria o artefato do deploy.
+- **Jar do Quarkus dentro da imagem**: o Gradle roda na etapa `build` do `Dockerfile`, com o cache do Gradle num cache mount. O `build` do Nx escreve o zip de Lambda na mesma pasta `build/`, e trocar o `runtime` ali sobrescreveria o artefato do deploy. A etapa copia `apps/backend` e `packages` inteiros, porque o Gradle 9 recusa um projeto do `settings.gradle` sem a pasta dele; por isso `packages` entra no hash da tag.
 - **Heap do Quarkus**: `JAVA_OPTS` padrão `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError`, pensado para uma EC2 micro de 1 GiB. Sobrescreva por ambiente, sem novo build. Medido: cerca de 100 MB de RSS e 2,3 s até responder, com 1 GiB e 1 CPU.
 
 ## Push no ECR do Floci
@@ -44,9 +53,10 @@ aws --endpoint-url http://localhost:4566 ecr list-images --repository-name playg
 ## Operação
 
 - **ALB**: os serviços Go (o `backoffice-bff` e os gerados pelo `service-go`) devolvem `204` em `/health`; o matcher do target group deve aceitar `200-204`, porque o padrão do ALB é só `200`. Os probes do Kubernetes aceitam 200 a 399.
+- **ECS sem ALB** (o worker, que não recebe tráfego): `load_balancer = false` no `services.auto.tfvars` do `infra-local-services` (módulo `service-ecs` com `load_balancer_enabled = false`), sem target group nem regra, e a saúde no health check do container (`health_check_command`, o `curl` da JRE em `/health/live`). O Floci 2.6.0 roda a task e repõe a parada, mas não repassa o health check ao Docker: o `healthStatus` fica `UNKNOWN`.
 - **Rootfs somente leitura**: o Go sobe assim; o Quarkus precisa de `/tmp` gravável (`--tmpfs /tmp` no Docker, `emptyDir` no pod). Sem isso ele falha na partida.
 - **SIGTERM**: o Go sai com código 0 e o Quarkus com 143 (convenção da JVM, 128 + 15), os dois em menos de 1 s e com o desligamento registrado no log.
-- **Sem `HEALTHCHECK`** na imagem: o Go roda em distroless, sem shell nem `curl`. Quem checa a saúde é o orquestrador (ALB, ECS, probe).
+- **Sem `HEALTHCHECK`** na imagem: o Go roda em distroless, sem shell nem `curl`. Quem checa a saúde é o orquestrador (ALB, health check do container no ECS, probe).
 
 ## Fora do escopo hoje
 
