@@ -1,5 +1,10 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.RunEffect;
+import dev.playground.process.graph.domain.model.RunOpenStep;
+import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.RunStepData;
+import dev.playground.process.graph.domain.model.RunStepStates;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;

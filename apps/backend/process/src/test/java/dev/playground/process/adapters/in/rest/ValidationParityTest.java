@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.process.adapters.out.expression.CelExpressionEngine;
+import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.core.domain.model.GraphValidator;
 import dev.playground.process.core.domain.model.ValidationIssue;
 import java.io.IOException;
@@ -65,7 +65,7 @@ class ValidationParityTest {
     JsonNode content = read(fixture);
 
     List<ValidationIssue> found = validator
-        .validate(GraphDocument.read(content.get("document")).graph());
+        .validate(ProcessDocuments.graphOf(content.get("document")));
 
     assertEquals(expected(content.get("issues")), comparable(found));
   }
@@ -84,7 +84,7 @@ class ValidationParityTest {
     JsonNode content = read("rule-parallel-jump-java-only.json");
 
     List<ValidationIssue> found = validator
-        .validate(GraphDocument.read(content.get("document")).graph());
+        .validate(ProcessDocuments.graphOf(content.get("document")));
 
     assertEquals(0, content.get("issues").size());
     assertEquals(List.of("parallel-jump:a1-y-m", "parallel-jump:b1-out-m"),

@@ -1,9 +1,9 @@
 package dev.playground.process.adapters.in.rest;
 
-import dev.playground.process.core.domain.model.RunStep;
-import dev.playground.process.core.domain.model.RunStepData;
-import dev.playground.process.core.domain.model.RunStepStates;
+import dev.playground.process.graph.domain.model.RunStepStates;
 import dev.playground.process.core.domain.model.SimulationResult;
+import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.RunStepData;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

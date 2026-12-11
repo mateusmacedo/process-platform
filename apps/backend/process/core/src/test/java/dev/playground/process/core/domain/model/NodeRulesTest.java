@@ -1,17 +1,22 @@
 package dev.playground.process.core.domain.model;
 
-import static dev.playground.process.core.domain.model.TestGraphs.around;
-import static dev.playground.process.core.domain.model.TestGraphs.branches;
-import static dev.playground.process.core.domain.model.TestGraphs.end;
-import static dev.playground.process.core.domain.model.TestGraphs.graph;
-import static dev.playground.process.core.domain.model.TestGraphs.issue;
-import static dev.playground.process.core.domain.model.TestGraphs.keys;
-import static dev.playground.process.core.domain.model.TestGraphs.link;
-import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static dev.playground.process.core.domain.model.TestIssues.issue;
+import static dev.playground.process.core.domain.model.TestIssues.keys;
+import static dev.playground.process.graph.domain.model.TestGraphs.around;
+import static dev.playground.process.graph.domain.model.TestGraphs.branches;
+import static dev.playground.process.graph.domain.model.TestGraphs.end;
+import static dev.playground.process.graph.domain.model.TestGraphs.graph;
+import static dev.playground.process.graph.domain.model.TestGraphs.link;
+import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Ports;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

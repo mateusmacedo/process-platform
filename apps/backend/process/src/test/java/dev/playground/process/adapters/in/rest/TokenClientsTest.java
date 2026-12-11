@@ -1,0 +1,127 @@
+package dev.playground.process.adapters.in.rest;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.process.config.ProcessConfig;
+import jakarta.json.Json;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.jose4j.jwt.JwtClaims;
+import org.jose4j.jwt.consumer.JwtContext;
+import org.junit.jupiter.api.Test;
+
+class TokenClientsTest {
+
+  private static final String SCOPE = "playground-services/processes.read";
+
+  private static TokenClients clients(Optional<String> machine) {
+    return new TokenClients(new Settings(machine));
+  }
+
+  private static JwtContext tokenOf(String client) {
+    JwtClaims claims = new JwtClaims();
+    claims.setStringClaim("client_id", client);
+    return new JwtContext("", claims, List.of());
+  }
+
+  @Test
+  void acceptsThePersonClientAndTheMachineClient() throws Exception {
+    TokenClients clients = clients(Optional.of("run-client"));
+
+    assertNull(clients.validate(tokenOf("panel-client")));
+    assertNull(clients.validate(tokenOf("run-client")));
+    assertEquals("o client_id other não é aceito",
+        clients.validate(tokenOf("other")));
+  }
+
+  @Test
+  void refusesAnyMachineClientWhenNoneIsConfigured() throws Exception {
+    TokenClients clients = clients(Optional.empty());
+
+    assertEquals("o client_id run-client não é aceito",
+        clients.validate(tokenOf("run-client")));
+  }
+
+  @Test
+  void tellsTheMachineTokenAndItsReadingScope() {
+    TokenClients clients = clients(Optional.of("run-client"));
+    JsonWebToken machine = new ClaimsToken(Map.of("client_id",
+        Json.createValue("run-client"), "scope",
+        Json.createValue("playground-services/other " + SCOPE)));
+    JsonWebToken person = new ClaimsToken(Map.of("client_id", "panel-client"));
+    JsonWebToken narrow = new ClaimsToken(
+        Map.of("client_id", "run-client", "scope",
+            "playground-services/other"));
+
+    assertTrue(clients.isMachine(machine));
+    assertTrue(clients.readsVersions(machine));
+    assertFalse(clients.isMachine(person));
+    assertFalse(clients.readsVersions(person));
+    assertTrue(clients.isMachine(narrow));
+    assertFalse(clients.readsVersions(narrow));
+    assertFalse(clients.isMachine(new ClaimsToken(Map.of("client_id", 7))));
+  }
+
+  private record Settings(Optional<String> machine)
+      implements
+        ProcessConfig {
+
+    @Override
+    public String tableName() {
+      return "process-test";
+    }
+
+    @Override
+    public String draftsBucket() {
+      return "drafts-test";
+    }
+
+    @Override
+    public ProcessConfig.Token token() {
+      return new ProcessConfig.Token() {
+
+        @Override
+        public String personClientId() {
+          return "panel-client";
+        }
+
+        @Override
+        public Optional<String> machineClientId() {
+          return machine;
+        }
+
+        @Override
+        public String machineScope() {
+          return SCOPE;
+        }
+      };
+    }
+  }
+
+  private record ClaimsToken(Map<String, Object> claims)
+      implements
+        JsonWebToken {
+
+    @Override
+    public String getName() {
+      return "sub";
+    }
+
+    @Override
+    public Set<String> getClaimNames() {
+      return claims.keySet();
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T> T getClaim(String claimName) {
+      return (T) claims.get(claimName);
+    }
+  }
+}

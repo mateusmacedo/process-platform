@@ -1,12 +1,19 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.PublishedGraphs;
+import dev.playground.process.graph.domain.model.SubprocessCalls;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * As recusas da chamada a subprocesso viram problemas do nó: a versão
- * chamada precisa existir e ter menos de {@value SubprocessCall#MAX_DEPTH}
+ * chamada precisa existir e ter menos de {@value SubprocessCalls#MAX_DEPTH}
  * níveis de subprocesso. No editor elas só barravam a escolha da versão;
  * aqui valem também para o desenho que chega pronto.
  */
@@ -35,7 +42,7 @@ final class CallRules {
     if (version.isEmpty()) {
       return List.of(issue(UNREADABLE, node, SubprocessCall.UNREADABLE));
     }
-    if (SubprocessCall.depthOf(version.get()) >= SubprocessCall.MAX_DEPTH) {
+    if (SubprocessCalls.depthOf(version.get()) >= SubprocessCalls.MAX_DEPTH) {
       return List.of(issue(TOO_DEEP, node, SubprocessCall.TOO_DEEP));
     }
     return List.of();

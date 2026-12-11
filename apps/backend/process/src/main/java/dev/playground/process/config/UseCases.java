@@ -2,6 +2,7 @@ package dev.playground.process.config;
 
 import dev.playground.process.adapters.out.persistence.DraftsBucket;
 import dev.playground.process.adapters.out.persistence.TableName;
+import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.core.application.service.ArchiveProcess;
 import dev.playground.process.core.application.service.CompareRevisions;
 import dev.playground.process.core.application.service.CreateProcess;
@@ -26,10 +27,10 @@ import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.Simulation;
 import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.DraftDocuments;
-import dev.playground.process.core.domain.port.out.ExpressionEngine;
 import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.core.domain.port.out.Receipts;
 import dev.playground.process.core.domain.port.out.Versions;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
@@ -63,6 +64,12 @@ public class UseCases {
   @Singleton
   Clock clock() {
     return Clock.systemUTC();
+  }
+
+  @Produces
+  @ApplicationScoped
+  ExpressionEngine expressionEngine() {
+    return new CelExpressionEngine();
   }
 
   @Produces

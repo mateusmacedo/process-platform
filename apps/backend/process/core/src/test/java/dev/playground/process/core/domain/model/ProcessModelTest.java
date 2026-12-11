@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.port.out.Receipt;
+import dev.playground.process.graph.domain.model.Graph;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -83,5 +84,23 @@ class ProcessModelTest {
         WS, "  Admissão ", null, false, 0, 0, Revision.unsaved());
 
     assertEquals("admissão", definition.nameKey());
+  }
+
+  @Test
+  void idsAreNeverBlank() {
+    assertThrows(IllegalArgumentException.class, () -> new ProcessId(" "));
+    assertThrows(IllegalArgumentException.class,
+        () -> new WorkspaceId(""));
+    assertThrows(IllegalArgumentException.class, () -> new PersonId(" "));
+    assertThrows(IllegalArgumentException.class,
+        () -> new DraftRevisionId(""));
+    assertEquals("p", new ProcessId("p").value());
+  }
+
+  @Test
+  void eachEnumOfTheModelNamesItsValueAsTheDocumentWrites() {
+    assertEquals("warning", Severity.WARNING.value());
+    assertEquals("changed", RevisionChange.CHANGED.value());
+    assertEquals("deactivated", VersionState.DEACTIVATED.value());
   }
 }

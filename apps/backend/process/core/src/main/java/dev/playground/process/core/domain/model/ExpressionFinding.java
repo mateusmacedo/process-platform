@@ -1,9 +1,10 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.core.domain.port.out.ExpressionEngine;
-import dev.playground.process.core.domain.port.out.ExpressionEngine.Broken;
-import dev.playground.process.core.domain.port.out.ExpressionEngine.Check;
-import dev.playground.process.core.domain.port.out.ExpressionEngine.Checked;
+import dev.playground.process.graph.domain.model.OfferedStep;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Broken;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Check;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Checked;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.List;
 import java.util.Optional;
 

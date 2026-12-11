@@ -2,7 +2,7 @@ package dev.playground.process.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.process.core.domain.port.out.ExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;

@@ -24,10 +24,10 @@ Todas as rotas de `/v1` ficam sob `/v1/workspaces/{workspaceId}`; o processo de 
 | `GET /processes/{id}/comparisons?from=&to=`                             | `processes:read`                     | O que mudou entre `draft` ou o número de uma versão                                                                                           |
 | `POST /processes/{id}/simulations`                                      | `processes:read`                     | Simula o documento do corpo etapa a etapa (`{ document, input, answers }`): trilha, etapas abertas e problemas por nó, sem estado no servidor |
 | `POST /processes/{id}/versions`                                         | `processes:publish`                  | Publica a revisão do `If-Match`: `201`, `Location`; `Idempotency-Key` obrigatória; `422 invalid_graph`                                        |
-| `GET /processes/{id}/versions`, `GET /processes/{id}/versions/{number}` | `processes:read`                     | As versões e o grafo exato de uma                                                                                                             |
+| `GET /processes/{id}/versions`, `GET /processes/{id}/versions/{number}` | `processes:read`                     | As versões e, na de uma, o nome atual do processo e o grafo exato; abertas também ao client de máquina do `run`                               |
 | `POST /processes/{id}/versions/{number}/deactivation`                   | `processes:publish`                  | Tira a versão de novos inícios (`204`); ela continua legível                                                                                  |
 
-Toda rota `/v1` exige o access token (`Bearer`), validado pelo `quarkus-oidc` com o emissor, as chaves e os claims exigidos lidos da configuração; sem ele, `401`. A mudança sem `If-Match` responde `428`, e com revisão velha, `412` (no rascunho, com o `ETag` da corrente). O `ETag` sai entre aspas.
+Toda rota `/v1` exige o access token (`Bearer`), validado pelo `quarkus-oidc` com o emissor, as chaves e os claims exigidos lidos da configuração; sem ele, `401`. O `client_id` do token é o do painel (a pessoa, com as permissões lidas no `access`) ou o do client de máquina do `run` ([ADR 0033](../../../docs/adr/0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)), conferido pelo validador `TokenClients`: a máquina não vai ao `access`, tem só `processes:read` e só com o escopo `playground-services/processes.read`, e qualquer rota fora da leitura de versões recusa o token dela com `403 forbidden` (`MachineCallers`, pelas rotas marcadas com `@OpenToMachine`). A mudança sem `If-Match` responde `428`, e com revisão velha, `412` (no rascunho, com o `ETag` da corrente). O `ETag` sai entre aspas.
 
 ## Erros
 
@@ -39,16 +39,17 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` ([ADR 0031]
 
 ## Configuração
 
-| Variável                | Para quê                                       |
-| ----------------------- | ---------------------------------------------- |
-| `PROCESS_OIDC_URL`      | Endereço pelo qual o serviço alcança o emissor |
-| `PROCESS_JWT_ISSUER`    | Emissor esperado no `iss` do token             |
-| `PROCESS_JWT_CLIENT_ID` | `client_id` exigido no token                   |
-| `PROCESS_TABLE_NAME`    | Tabela do serviço (L2, pelo SSM)               |
-| `PROCESS_DRAFTS_BUCKET` | Bucket dos rascunhos (L2, pelo SSM)            |
-| `PROCESS_S3_PATH_STYLE` | Endereço do bucket por caminho (Floci)         |
-| `PROCESS_ACCESS_URL`    | Endereço do `access`, consultado a cada pedido |
-| `LOG_LEVEL`             | Nível do log (padrão `INFO`)                   |
+| Variável                    | Para quê                                                                                                 |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `PROCESS_OIDC_URL`          | Endereço pelo qual o serviço alcança o emissor                                                           |
+| `PROCESS_JWT_ISSUER`        | Emissor esperado no `iss` do token                                                                       |
+| `PROCESS_JWT_CLIENT_ID`     | `client_id` do painel aceito no token                                                                    |
+| `PROCESS_MACHINE_CLIENT_ID` | `client_id` do client de máquina do `run`, aceito só na leitura de versões (SSM `run/cognito-client/id`) |
+| `PROCESS_TABLE_NAME`        | Tabela do serviço (L2, pelo SSM)                                                                         |
+| `PROCESS_DRAFTS_BUCKET`     | Bucket dos rascunhos (L2, pelo SSM)                                                                      |
+| `PROCESS_S3_PATH_STYLE`     | Endereço do bucket por caminho (Floci)                                                                   |
+| `PROCESS_ACCESS_URL`        | Endereço do `access`, consultado a cada pedido                                                           |
+| `LOG_LEVEL`                 | Nível do log (padrão `INFO`)                                                                             |
 
 ## Dados
 
@@ -73,8 +74,14 @@ Desenho da tabela do serviço. Ela é criada pelo Terraform na camada de dados (
 
 São dois projetos Gradle, que viram dois projetos do Nx, com os pacotes da rule `services-java` de `apps/backend`:
 
-- `process-core` (`core/`): o domínio e os casos de uso, sem Quarkus no classpath. O erro do serviço, `ProcessError`, com `code` estável, fica na raiz do núcleo; as camadas `domain/model`, `domain/port/out` (as portas `Grants`, `Definitions`, `DraftDocuments`, `Versions` e `Receipts`) e `application/service` (um caso de uso por classe) ficam direto no pacote do núcleo (`dev.playground.process.core`). Os fakes em memória das portas ficam nos test fixtures do núcleo e servem aos testes dos dois projetos.
-- `process` (`src/`): a aplicação Quarkus. Os recursos JAX-RS, o mapeador do documento do editor e a tradução de erro ficam em `adapters/in/rest`; o DynamoDB (cliente de baixo nível, em transações condicionais) e o S3, em `adapters/out/persistence`; a consulta de permissões ao `access`, em `adapters/out/rest`; o CEL, em `adapters/out/expression`; e a montagem dos casos de uso, em `config`.
+- `process-core` (`core/`): o domínio e os casos de uso, sem Quarkus no classpath. O erro do serviço, `ProcessError`, com `code` estável, fica na raiz do núcleo; as camadas `domain/model`, `domain/port/out` (as portas `Grants`, `Definitions`, `DraftDocuments`, `Versions` e `Receipts`) e `application/service` (um caso de uso por classe) ficam direto no pacote do núcleo (`dev.playground.process.core`). O que é só da modelagem (rascunho, revisões, publicação, simulação e validação do desenho) fica aqui e usa o grafo da `process-graph`. Os fakes em memória das portas ficam nos test fixtures do núcleo e servem aos testes dos dois projetos.
+- `process` (`src/`): a aplicação Quarkus. Os recursos JAX-RS, a tradução do documento do editor no núcleo (`ProcessDocuments`, sobre a lib `process-document`) e a tradução de erro ficam em `adapters/in/rest`; o DynamoDB (cliente de baixo nível, em transações condicionais) e o S3, em `adapters/out/persistence`; a consulta de permissões ao `access`, em `adapters/out/rest`; e a montagem dos casos de uso, em `config`, que também produz o `ExpressionEngine` com o `CelExpressionEngine` da lib `process-cel`.
+
+O grafo, o interpretador, o leitor do documento do editor e o adaptador do CEL moram em três libs de `packages/`, que o worker do `run` também usa ([ADR 0039](../../../docs/adr/0039-modelagem-simulacao-e-publicacao-de-processos.md)):
+
+- [`process-graph`](../../../packages/process-graph/README.md): o grafo, os 18 tipos de nó e o catálogo, o compilador e o interpretador puro da execução (`RunCompiler`, `Interpreter` e as classes `Run*`) e a porta `ExpressionEngine`. É Java puro, sem dependência de produção.
+- [`process-document`](../../../packages/process-document/README.md): o leitor e o escritor do documento do editor (`GraphDocument`), que recusa a estrutura quebrada com `InvalidDocument`; o `process` a traduz em `invalid_input`.
+- [`process-cel`](../../../packages/process-cel/README.md): o adaptador `CelExpressionEngine` da porta, com o `dev.cel:cel`, e os testes de conformidade do dialeto.
 
 Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.
 
@@ -96,8 +103,8 @@ curl -i localhost:8080/health
 ## Comandos
 
 ```bash
-pnpm nx run-many -t test -p process process-core
-pnpm nx run-many -t spotlessCheck -p process process-core
+pnpm nx run-many -t test -p process process-core process-graph process-cel
+pnpm nx run-many -t spotlessCheck -p process process-core process-graph process-cel
 pnpm nx build process     # zip JVM, para o Floci
 pnpm nx deploy process    # deploy no Floci
 pnpm nx smoke process     # health, 401 sem token e 200 com token de verdade, no Floci
@@ -111,6 +118,6 @@ O `build` usa a configuration `floci` (JVM, `java21`) por padrão e o build nati
 Cada projeto tem o próprio lock (`gradle.lockfile`), e o modo container tem o `gradle-container.lockfile`. Depois de mudar uma dependência:
 
 ```bash
-./gradlew :process:resolveAndLockAll :process-core:resolveAndLockAll --write-locks
+./gradlew :process:resolveAndLockAll :process-core:resolveAndLockAll :process-graph:resolveAndLockAll :process-cel:resolveAndLockAll --write-locks
 ./gradlew -Pruntime=container :process:resolveAndLockAll --write-locks
 ```

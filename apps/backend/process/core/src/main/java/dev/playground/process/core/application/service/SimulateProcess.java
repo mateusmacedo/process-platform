@@ -3,13 +3,13 @@ package dev.playground.process.core.application.service;
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
-import dev.playground.process.core.domain.model.RunEvent;
 import dev.playground.process.core.domain.model.Simulation;
 import dev.playground.process.core.domain.model.SimulationResult;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.core.domain.port.out.Versions;
+import dev.playground.process.graph.domain.model.RunEvent;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
@@ -59,8 +59,8 @@ public final class SimulateProcess {
         .invoke(granted -> granted.require(ProcessPermission.READ))
         .flatMap(granted -> ProcessLookup.require(definitions,
             command.workspace(), command.process()))
-        .flatMap(found -> CalledVersions.of(versions, command.workspace(),
-            command.document().graph()))
+        .flatMap(found -> CalledVersions.ofAllLevels(versions,
+            command.workspace(), command.document().graph()))
         .map(published -> simulation.run(command.document().graph(),
             command.input(), command.answers(), published));
   }

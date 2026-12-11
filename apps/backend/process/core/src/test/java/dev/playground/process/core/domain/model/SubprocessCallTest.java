@@ -1,13 +1,21 @@
 package dev.playground.process.core.domain.model;
 
-import static dev.playground.process.core.domain.model.TestGraphs.around;
-import static dev.playground.process.core.domain.model.TestGraphs.issue;
-import static dev.playground.process.core.domain.model.TestGraphs.keys;
-import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static dev.playground.process.core.domain.model.TestIssues.issue;
+import static dev.playground.process.core.domain.model.TestIssues.keys;
+import static dev.playground.process.graph.domain.model.TestGraphs.around;
+import static dev.playground.process.graph.domain.model.TestGraphs.nested;
+import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.playground.process.core.ProcessError;
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Lane;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.PublishedGraphs;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -54,23 +62,6 @@ class SubprocessCallTest {
   }
 
   @Test
-  void measuresTheDepthOfNestedSubprocesses() {
-    assertEquals(0, SubprocessCall.depthOf(Graph.empty()));
-    assertEquals(4, SubprocessCall.depthOf(nested(4)));
-  }
-
-  @Test
-  void listsTheCalledVersionsAtAnyLevelOnce() {
-    Node inner = node("q", NodeKind.SUBPROCESS).with(NodeField.CALLED,
-        CALLED);
-    Node outer = node("p", NodeKind.SUBPROCESS).with(NodeField.CALLED, CALLED)
-        .with(NodeField.PROCESS, Graph.of(List.of(inner), List.of()));
-
-    assertEquals(List.of(CALLED.ref()),
-        SubprocessCall.calledIn(around(outer)));
-  }
-
-  @Test
   void flagsACallToAVersionThatCannotBeRead() {
     Node call = node("p", NodeKind.SUBPROCESS).with(NodeField.CALLED,
         CALLED);
@@ -109,16 +100,5 @@ class SubprocessCallTest {
     assertEquals(List.of(), CallRules.of(around(call), published));
     assertEquals(List.of(), CallRules.of(around(notASubprocess),
         PublishedGraphs.none()));
-  }
-
-  /** Um desenho com {@code levels} subprocessos, um dentro do outro. */
-  private static Graph nested(int levels) {
-    Graph graph = Graph.empty();
-    for (int level = 0; level < levels; level++) {
-      Node sub = node("p" + level, NodeKind.SUBPROCESS)
-          .with(NodeField.PROCESS, graph);
-      graph = Graph.of(List.of(sub), List.of());
-    }
-    return graph;
   }
 }

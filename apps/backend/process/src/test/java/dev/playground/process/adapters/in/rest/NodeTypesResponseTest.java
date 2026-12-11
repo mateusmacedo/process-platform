@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.process.core.domain.model.NodeTypes;
+import dev.playground.process.graph.domain.model.NodeTypes;
 import java.io.IOException;
 import java.io.InputStream;
 import org.junit.jupiter.api.Test;

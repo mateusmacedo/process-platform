@@ -1,10 +1,10 @@
 package dev.playground.process.adapters.in.rest;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.process.core.domain.model.Duration;
-import dev.playground.process.core.domain.model.RunOpenStep;
-import dev.playground.process.core.domain.model.RunStep;
-import dev.playground.process.core.domain.model.StepField;
+import dev.playground.process.graph.domain.model.RunOpenStep;
+import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.StepField;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;

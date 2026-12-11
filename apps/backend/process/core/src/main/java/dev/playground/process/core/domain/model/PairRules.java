@@ -1,5 +1,11 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.Branch;
+import dev.playground.process.graph.domain.model.Edge;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

@@ -133,7 +133,7 @@ class VersionsResourceTest extends ResourceTestBase {
         .body("items", hasSize(2)).body("items[0].number", equalTo(2))
         .body("items[1].sourceRevision", equalTo(first));
     given().get(versions(id) + "/1").then().statusCode(200)
-        .body("number", equalTo(1))
+        .body("number", equalTo(1)).body("processName", equalTo("Admissão"))
         .body("document.graph.nodes", hasSize(3))
         .body("document.graph.nodes[1].data.label",
             equalTo("Primeira etapa"));

@@ -781,6 +781,8 @@ components:
           type: string
         active:
           type: boolean
+        processName:
+          type: string
         document:
           $ref: "#/components/schemas/JsonObject"
     VersionSummaryResponse:
