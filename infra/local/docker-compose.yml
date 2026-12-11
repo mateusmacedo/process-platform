@@ -40,6 +40,45 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
 
+  temporal:
+    # Tag e digest do índice multi-arch: atualizar os dois juntos. CLI 1.10.1
+    # com o servidor 1.32.2, a imagem da prova do motor (ADR 0029).
+    image: docker.io/temporalio/temporal:1.10.1@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225
+    command:
+      - server
+      - start-dev
+      - --ip
+      - 0.0.0.0
+      - --db-filename
+      - /home/temporal/temporal.db
+      - --namespace
+      - ${TEMPORAL_NAMESPACE:-playground-local}
+      - --search-attribute
+      - workspaceId=Keyword
+    ports:
+      - '127.0.0.1:${TEMPORAL_GRPC_PORT:-7233}:7233'
+      - '127.0.0.1:${TEMPORAL_UI_PORT:-8233}:8233'
+    volumes:
+      # WHY: /home/temporal é o único diretório da imagem do usuário temporal
+      # (uid 1000); o volume novo herda esse dono, e o SQLite consegue gravar.
+      - temporal-data:/home/temporal
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'temporal',
+          'operator',
+          'cluster',
+          'health',
+          '--address',
+          '127.0.0.1:7233',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    stop_grace_period: 30s
+    restart: unless-stopped
+
   floci-bootstrap:
     # Tag e digest do índice multi-arch: atualizar os dois juntos.
     image: docker.io/amazon/aws-cli:2.40.3@sha256:33a16c53ea442e918b58df67301ad76a8fb57082c39f7e78753b898c3f3e87c2
@@ -63,6 +102,7 @@ services:
       FLOCI_SEED_QUEUE_MAX_RECEIVES: ${FLOCI_SEED_QUEUE_MAX_RECEIVES:-5}
       FLOCI_SEED_TABLES: ${FLOCI_SEED_TABLES-}
       FLOCI_SEED_SSM_PARAMETERS: ${FLOCI_SEED_SSM_PARAMETERS-backoffice/app/name=Playground Backoffice}
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-playground-local}
     entrypoint: ['/bin/sh', '-c']
     command: ['bash /init/floci/bootstrap.sh']
     volumes:
@@ -71,6 +111,7 @@ services:
 
 volumes:
   floci-data:
+  temporal-data:
 
 networks:
   default:
