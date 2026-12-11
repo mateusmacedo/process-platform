@@ -3735,3 +3735,354 @@ Registradas em 11/12/2026, 14:55, logo depois da leitura do retorno.
 - **Pedido do mantenedor** (11/12/2026, 17:12): commit, push e PR agora; revisão de idiomas pulada.
 - **Como dividir os commits** (11/12/2026, por volta de 17:20, sem a hora lida no momento; registrada depois da escolha, ao fim da sequência de commits): opções: 1) um commit por tema e projeto, na ordem das dependências (registro no Gradle e no pnpm, ambiente local, Terraform, contratos, extração das libs do `process`, `process`, `outbox`, persistência e serviço de cada domínio, BFF, gerador, painel, e2e, documentação, CI e planos), com a extração das libs num commit só, para o git manter as 87 renomeações; ganha um histórico que se lê por parte do sistema e fica bem abaixo do limite de 100 commits do merge por rebase. 2) um commit por passo do plano; perde, porque os passos cruzam os mesmos arquivos e a divisão exigiria quebrar arquivos entre commits. Escolhida: 1: 24 commits novos (25 com o da 02), sem atribuição, cada um pelo `commitlint` e pelo `pre-commit`.
 - **Push e PR** (11/12/2026, 17:24): o push passou pela trava e pelo `heavy-run`, com o `pre-push` (259 tarefas, 255 do cache); o PR #32 foi aberto pelo `pr-create.mjs` (dry-run antes), com a milestone "03 Execução e vínculo", as labels da issue e o Project em "In Progress". O corpo não cita os planos (higiene de referências efêmeras).
+
+### Correção dos achados do PR #32
+
+- **Pedido do mantenedor** (11/12/2026, 17:38): "com CI ok, pode fazer merge".
+- **Resultado do CI** (11/12/2026, 17:42): todos os checks passaram, menos a "Análise" do SonarQube: o quality gate falhou na confiabilidade do código novo (nota D, por causa do `java:S8912` CRITICAL no `MachineSecret` do worker), com segurança A, manutenibilidade A, cobertura de 93,8%, duplicação de 1,2% e nenhum hotspot; o PR tem 159 achados abertos em 31 regras. O merge espera, porque o gate é obrigatório e todo achado se corrige na causa antes do merge (rules `github-tracking` e `ci-quality`).
+- **Achados `docker:S8431` no `Dockerfile` do worker (2)** (11/12/2026, 17:44): pedem tag ou digest, e não os dois; a rule `security` exige `tag@digest`, a documentação do Renovate recomenda essa forma (o tag fica para a leitura e para as atualizações de versão), e a rule `ci-quality` proíbe desligar ou suprimir regra. É contradição entre convenções do repositório: vai ao mantenedor com a recomendação, e os dois achados esperam a decisão (rule `conventions-first`).
+- **Achado `java:S5960` no `RunDriver` (1)** (11/12/2026, 17:44): o `RunDriver` mora em `src/testFixtures` da `process-graph`, o conjunto de fontes do Gradle só para testes, mas o `sonar-project.properties` classifica como teste só `src/test`; o Sonar o leu como código de produção. Opções: 1) classificar `**/src/testFixtures/**` como teste, junto de `**/src/test/**` (em `sonar.test.inclusions` e em `sonar.exclusions`, como já se faz com `src/test`); ganha a causa: o arquivo é de teste, e a asserção é o propósito dele. 2) tirar a asserção do auxiliar de teste; perde, porque muda um auxiliar de teste para caber numa classificação errada. Escolhida: 1. Não esconde achado: o arquivo continua analisado, agora como teste.
+- **Divisão das correções** (11/12/2026, 17:44): três agentes com listas exclusivas, a partir do levantamento dos 159 achados (`/tmp/claude-1000/s/543096109970/scratchpad/sonar-pr32.json`): A, o `run-worker` e a `outbox` (62); B, o resto do `run` e a `run-persistence` (42); C, o `task`, o `board`, as persistências deles, a `process-document`, o painel e a sonda do `infra/local` (52). Cada um corrige na causa, sem `NOSONAR` nem supressão, valida só os projetos que mudou e devolve cada correção com as opções; os commits por tema, o push e a nova análise ficam com o orquestrador. Opções consideradas: um agente só; perde, porque são 156 achados em 20 projetos.
+- **Decisão do mantenedor sobre o `docker:S8431`** (11/12/2026, 17:56, pelo menu, na opção recomendada): manter `tag@digest` nas imagens (rule `security` e recomendação do Renovate) e abrir uma exceção documentada: a regra `docker:S8431` fica desativada num perfil de qualidade próprio do SonarCloud para Docker, criado pelo mantenedor, com o registro no ADR 0015 e na rule `ci-quality`. Os dois achados do `Dockerfile` do worker se fecham na próxima análise com o perfil novo; o código não muda.
+
+#### Agente B (resto do `run` e `run-persistence`): escolhas do retorno
+
+Origem: retorno do agente B, lido em 11/12/2026, 17:56; retorno completo em `/tmp/claude-1000/s/543096109970/scratchpad/sonar/retorno-b.md`. O agente numerou as escolhas D1 a D10; aqui viram SB1 a SB10. Os 42 achados foram corrigidos na causa, sem supressão; adotadas pelo orquestrador no momento da leitura. As recomendações fora do escopo (o `Uni<Boolean>` da porta `ExecutionEngine.cancel` e o `WHY:` do `InMemoryRuns`) vão para o Escoteiro do fechamento.
+
+#### SB1 (17:50) `java:S5411` em `Cancellations.forward`: o que fazer com o `Boolean` nulo vindo da porta
+
+- **Questão**: `engine.cancel(run)` devolve `Uni<Boolean>` (porta `ExecutionEngine`, implementada no `run-worker`, fora do meu escopo). O `if (known)` desembrulha o `Boolean` e lança NPE se vier nulo.
+- **Opções**:
+  1. Trocar o tipo da porta por um tipo do domínio (enum ou `boolean` num record). Ganha: elimina o `Boolean` na causa. Perde: muda a porta e o adaptador `TemporalExecutionEngine` e os testes do `run-worker`, que são do agente A; fora da minha lista.
+  2. `Boolean.TRUE.equals(known)` (a solução da própria regra). Ganha: correção local. Perde: o nulo cairia no caminho do fechamento local (fecha a execução como cancelada sem o motor).
+  3. `Boolean.FALSE.equals(known)` com os ramos invertidos. Ganha: correção local; só o "falso" explícito que o contrato da porta descreve ("emite falso quando o motor não conhece a execução") fecha a execução aqui; um nulo (contrato quebrado) não fecha nada localmente e o reconciliador segue responsável. Perde: nada em relação à 2, além de inverter a ordem dos ramos.
+- **Escolhida**: 3.
+- **Por quê**: fechar a execução sem o motor é o caminho de exceção; ele só deve acontecer com a resposta explícita que o contrato define. A opção 1 seria a mais limpa, mas exige mexer no `run-worker`; fica como recomendação.
+- **Fonte**: `apps/backend/run/core/src/main/java/dev/playground/run/core/domain/port/out/ExecutionEngine.java` (javadoc do `cancel`); descrição da regra `java:S5411` (MCP do SonarQube, `show_rule`).
+
+#### SB2 (17:50) `java:S5411` em `DeliverDecision.onClosedRun`
+
+- **Questão**: `handledBefore` é privado e devolve `Uni<Boolean>` que só emite `true` ou `false`; o `handled ? ... : ...` desembrulha o `Boolean`.
+- **Opções**:
+  1. `Boolean.TRUE.equals(handled)`. Ganha: mudança de uma linha, a solução da regra. Perde: nada; o método nunca emite nulo.
+  2. Reescrever `handledBefore` para devolver a ação (gravar a recusa ou não) em vez do `Boolean`. Ganha: some o `Boolean`. Perde: mistura busca e efeito num método só, e mexe mais no fluxo.
+- **Escolhida**: 1.
+- **Por quê**: menor mudança que trata o nulo explicitamente e mantém a busca separada do efeito.
+- **Fonte**: `DeliverDecision.java`, linhas 84 a 107.
+
+#### SB3 (17:50) `java:S1192` em `InterpreterEffect`: onde pôr os literais repetidos
+
+- **Questão**: `"activation"`, `"a etapa"` e `"o nome da etapa"` se repetem nos construtores compactos dos records aninhados na interface selada. Interface não tem campo privado: uma constante nela é `public static final` e vira API pública do modelo.
+- **Opções**:
+  1. Constantes na interface. Ganha: o que a regra sugere ao pé da letra. Perde: expõe textos de validação como API pública do domínio.
+  2. Constantes numa classe nova do pacote. Ganha: privadas ao pacote. Perde: arquivo novo só para três textos, longe de quem usa.
+  3. Métodos estáticos privados na interface (`requireActivation`, `requireStep`), com cada literal uma vez só. Ganha: nomes que dizem a regra ("toda etapa tem endereço e nome"), privados, perto de quem usa. Perde: um nível de indireção.
+- **Escolhida**: 3.
+- **Por quê**: mantém a visibilidade mínima e remove a repetição na causa (a mesma conferência escrita cinco vezes), e não só o literal.
+- **Fonte**: `InterpreterEffect.java`; padrão do repositório de constantes privadas perto de quem usa (`board/core/.../CardFieldsSchema.java`).
+
+#### SB4 (17:50) `java:S6213`: nomes no lugar de `record`
+
+- **Questão**: variáveis, parâmetros e métodos chamados `record` (identificador restrito).
+- **Opções**: para o registro do stream, `change`, `streamRecord` ou `entry`; para os fakes, `store` ou `put` (recibos) e `append` ou `add` (linha do tempo).
+- **Escolhida**: `change` para o `ChangeRecord` (o nome que o próprio tipo e a interface `Changes` usam); `streamRecord` para o nó JSON do evento em `ChangeRecord.allOf` e para o método de teste que monta o registro (o `change` já nomeia o nó `dynamodb` ali); `store` no `InMemoryReceipts` (o mesmo nome do fake de recibos do `board`); `append` no `InMemoryRunTimeline` (acrescenta o fato mais recente).
+- **Por quê**: seguir o vocabulário que já existe (`Changes.apply`, `board` `InMemoryReceipts.store`).
+- **Fonte**: `apps/backend/board/src/test/java/dev/playground/board/adapters/out/persistence/InMemoryReceipts.java` (método `store`).
+
+#### SB5 (17:50) `java:S1135` em `EventBodies`, linha 78: o "TODO" é a palavra portuguesa "todo"
+
+- **Questão**: o comentário é `O corpo com a execução, o campo que todo evento do serviço leva.`; a regra casa "todo" sem diferenciar maiúsculas. Não há tarefa pendente.
+- **Opções**:
+  1. Marcar como falso positivo. Proibido (rule `ci-quality`).
+  2. Reescrever a frase com "cada", sem mudar o sentido.
+  3. Apagar o comentário. Perde a explicação de por que o método existe.
+- **Escolhida**: 2.
+- **Por quê**: única opção permitida que preserva a informação; "cada evento" diz o mesmo.
+- **Fonte**: `packages/run-persistence/src/main/java/dev/playground/run/persistence/EventBodies.java:78`.
+
+#### SB6 (17:50) `java:S5976` em `RunItemTest`: forma do teste parametrizado
+
+- **Questão**: os três testes de recusa (`refusesAStoredValueItDoesNotKnow`, `refusesAStepStateItDoesNotKnow`, `refusesStepsStoredOutsideJson`) diferem só no atributo e no valor gravado.
+- **Opções**:
+  1. `@CsvSource` com delimitador `|`. Perde: JSON com aspas e vírgulas dentro do CSV, difícil de ler.
+  2. `@MethodSource` com `Arguments.of(atributo, valor)`. Ganha: valores legíveis, no padrão já usado no `run` (`ErrorMapperTest`).
+- **Escolhida**: 2.
+- **Fonte**: `apps/backend/run/src/test/java/dev/playground/run/adapters/in/rest/ErrorMapperTest.java`.
+
+#### SB7 (17:50) `java:S5778`: como deixar uma só chamada na lambda do `assertThrows`
+
+- **Questão**: as lambdas montam argumentos (`List.of("a")`, `Optional.of(...)`, `new ProcessRef(...)`, acessores do `run`) junto da chamada testada.
+- **Opções**:
+  1. Variáveis locais com nome antes do `assertThrows`, e na lambda só a chamada testada.
+  2. Helper de teste que monta o objeto. Ganha: menos linhas no `ProcessRunStartTest`. Perde: a lambda ainda chamaria o helper e os acessores.
+- **Escolhida**: 1, e no `ProcessRunStartTest` um helper privado que reconstrói a execução com o ciclo, o pedido e o encerramento dados (`withState`), chamado na lambda só com variáveis já prontas.
+- **Por quê**: Arrange antes do Act (rule `testing-conventions`), sem mudar o que cada teste confere. O `Uni` montado antes da lambda continua preguiçoso (o `InMemoryRuns` e o `MockedDynamo` só falham na assinatura ou devolvem o futuro falho), então a falha continua saindo no `await` dentro da lambda.
+- **Fonte**: `InMemoryRuns.java` (fixture), `MockedDynamo.refusesWrites`, `CommandRecords.commit` (`Uni.createFrom().completionStage(() -> ...)`, preguiçoso), `RunSamples.assertFails`.
+- **Detalhe**: chamadas sem argumento (`Optional.empty()`, `List.of()`, `Map.of()`) ficaram na lambda quando já estavam lá, porque a própria análise não as conta (as lambdas vizinhas com só elas não foram apontadas, por exemplo `RunValuesTest` linha 85 e 148); no `ProcessRunStepStatesTest` e no `ProcessRunStartTest` elas viraram variáveis (`absent`, `none`, `notClosed`) só para a chamada testada ficar sozinha e legível.
+
+#### SB8 (17:54) `java:S9068` nos fakes `InMemoryReceipts` e `InMemoryRunTimeline` da aplicação `run`
+
+- **Questão**: `@Singleton` ou `@ApplicationScoped`.
+- **Opções**:
+  1. `@ApplicationScoped`. Ganha: o escopo que os serviços usam (`board` `UseCases`, fakes do `access`). Exige tipo com proxy: classe não final, construtor sem argumentos, sem método final; os dois fakes cumprem (o `InMemoryRunTimeline` herda da fixture do núcleo, que também cumpre).
+  2. Manter `@Singleton` com `WHY:`. Só se justifica quando o tipo não admite proxy, como o `InMemoryRuns` da mesma pasta, que recebe os recibos no construtor e já tem o `WHY:`.
+- **Escolhida**: 1.
+- **Por quê**: os dois tipos admitem proxy; o `WHY:` seria justificativa sem causa. O `InMemoryRuns` passa a receber o proxy do `InMemoryReceipts` no construtor, o que o CDI aceita.
+- **Fonte**: `apps/backend/run/src/test/java/dev/playground/run/adapters/out/persistence/InMemoryRuns.java` (o `WHY:` do caso que não admite proxy); `apps/backend/access/src/test/.../InMemoryWorkspaces.java` (`@Mock @ApplicationScoped`).
+
+#### SB9 (17:54) `shell:S7679` em `smoke-journey.sh`: só o `ssm_value` ou também `ok` e `fail`
+
+- **Questão**: `ok()` e `fail()` também usam `$1` direto, mas a análise não os apontou.
+- **Opções**: 1. corrigir só o apontado (`ssm_value`); 2. corrigir as três funções.
+- **Escolhida**: 1.
+- **Por quê**: o escopo é a lista de achados; `ok` e `fail` são funções de uma linha de mensagem, e a análise não os acusou. Fica relatado como observação.
+- **Fonte**: `agent-b.json` (só a linha 38); `apps/backend/run/scripts/smoke-journey.sh`.
+
+#### SB10 (17:54, registrado às 17:56) Como validar
+
+- **Questão**: o comando pedido roda `spotlessCheck`, e as edições à mão podiam não bater com o formatador; uma falha de formato obrigaria a segunda rodada inteira.
+- **Opções**: 1. só o comando pedido; 2. o mesmo comando precedido de `spotlessApply` dos quatro projetos, numa única chamada do `heavy-run`, pela trava.
+- **Escolhida**: 2, com `run_in_background` e espera pela notificação da tarefa.
+- **Por quê**: uma rodada só, sem repetir a suíte por causa de quebra de linha; o `spotlessApply` só alcança `src/**/*.java` de cada projeto (`build.gradle` da raiz, `target 'src/**/*.java'`), então não toca o `run-worker`.
+- **Resultado do formatador**: o único ajuste foi no `case Closed(...)` do `ProcessRun.reconcile`, que o Eclipse 4.41 deixou numa linha só de 94 colunas (o formatador não quebra record pattern; o `SimulationEffectResponse` do `process` tem o mesmo formato). O `spotlessCheck` passa.
+
+- **Registro da exceção** (11/12/2026, 17:57): o ADR 0015 ganhou a "Exceção documentada" da `docker:S8431` na seção de decisão, e a rule `ci-quality` cita a exceção ao lado da proibição; `check-instructions` ok. O perfil de qualidade próprio para Docker é criado pelo mantenedor no SonarCloud (documentação do SonarQube Cloud, "Editing a quality profile": a desativação de regra vale em qualquer perfil próprio); os dois achados se fecham na análise seguinte.
+
+#### Agente A (`run-worker` e `outbox`): escolhas do retorno
+
+Origem: retorno do agente A, lido em 11/12/2026, 18:12; retorno completo em `/tmp/claude-1000/s/543096109970/scratchpad/sonar/retorno-a.md`. O agente numerou as escolhas E1 a E12; aqui viram SA1 a SA12 (SA8 e SA9 registradas depois da escolha, como o agente indica). Os 62 achados foram corrigidos na causa, sem supressão; adotadas pelo orquestrador no momento da leitura. A falha de tempo do Floci no `flociTest` (SA12) foi repetida só naquela classe, uma vez, com carga baixa, e passou. A troca de escopo da `outbox` é provada pelos `OutboxWiringTest` dos três consumers, que entram no `affected -t test` do lote. A Awaitility, sugerida pela regra `S2925`, seria dependência nova e não entra: o ajudante `FlociRuns.polled` usa o Mutiny, que o repositório já tem.
+
+#### SA1 (2026-12-11 17:48:15) `java:S1845` em `InterpreterWorkflow`: qual membro renomear
+
+- **Questão**: o campo `activities` (stub das atividades) colide com a constante `ACTIVITIES` (as `ActivityOptions`).
+- **Opções**: (a) renomear a constante para `ACTIVITY_OPTIONS`: ganha um nome que diz o tipo (opções, e não atividades), muda só uma linha privada, nenhum nome registrado no Temporal; perde nada. (b) renomear o campo `activities`: mexe em dezenas de chamadas `activities.x(...)` no workflow, sem ganho de clareza.
+- **Escolhida**: (a).
+- **Por quê**: a constante é `private static`, só usada na linha do stub; o Temporal não conhece o nome do campo nem da constante (o tipo da atividade vem da interface `RunActivities`), então não há efeito no replay nem no Worker Versioning.
+- **Fonte**: `grep -rn ACTIVITIES apps/backend/run/worker/src` (só `InterpreterWorkflow.java:64,73`; o `ACTIVITIES` de `EngineWorkerTest` é outra constante, de teste).
+
+#### SA2 (2026-12-11 17:48:15) `java:S108` em `InterpreterWorkflow.advance`: o `default -> {}` vazio
+
+- **Questão**: o `default` vazio do `switch` significa "os demais efeitos não aparecem na projeção". A regra aceita um comentário dentro do bloco, mas o `AGENTS.md` da raiz (seção Código, OBRIGATÓRIO) e a `~/.claude/rules/higiene.md` proíbem comentário dentro do corpo.
+- **Opções**: (a) comentário dentro do bloco: cala o Sonar, mas viola a convenção do repositório. (b) `default -> { break; }` ou chamada a método vazio: contorno que só cala a ferramenta (e o método vazio cai no `S1186`). (c) extrair o "o que o efeito vira na projeção" para um método `viewsOf(effect, open)` que devolve `List<EffectView>` (vazia para os efeitos que a projeção não mostra) e deixar no laço só o marco ligado a coluna, que divide o trecho: ganha o nome que explica o vazio, sem comentário; perde um pouco de proximidade entre os casos.
+- **Escolhida**: (c).
+- **Por quê**: é a correção na causa (o significado do vazio vira código com nome), segue a convenção de "o que pede comentário no meio do corpo vira função com nome" e não muda a sequência de comandos do workflow (mesmas atividades, na mesma ordem), logo não afeta o replay.
+- **Fonte**: `AGENTS.md` da raiz, seção "Código"; `RunEffect.java` de `packages/process-graph` (12 tipos, só 4 projetados).
+
+#### SA3 (2026-12-11 17:48:52) `java:S1845` em `RunWorkflow`: método `decide` x constante `DECIDE`
+
+- **Questão**: qual dos dois renomear sem mexer no contrato do Temporal.
+- **Opções**: (a) renomear a constante para `DECIDE_UPDATE`, mantendo o valor `"decide"`: o nome do update registrado no Temporal continua `decide`, as execuções gravadas (Worker Versioning `PINNED`) e os históricos do `RecordedHistoriesReplayTest` não mudam; muda o uso em `TemporalExecutionEngine`. (b) renomear o método `decide`: o nome do update vem do `name = DECIDE` e não mudaria, mas o método é a API do stub, citado no NOTE do Javadoc e no `validateDecide`; mexe em mais lugares sem ganho.
+- **Escolhida**: (a).
+- **Por quê**: troca só o identificador Java da constante, sem tocar no nome registrado; os 4 usos estão todos no `run-worker` (dentro da minha lista).
+- **Fonte**: `rg -n '\bDECIDE\b' --type java apps packages` (`RunWorkflow.java:25,30,33` e `TemporalExecutionEngine.java:153`).
+
+#### SA4 (2026-12-11 17:51:25) `java:S9068`: quais produtores viram `@ApplicationScoped` e quais ficam `@Singleton`
+
+- **Questão**: 17 produtores `@Singleton` (worker: `UseCases`, `InterventionRoutes`, `TemporalConnection`, `TestTemporal`; `outbox`: `OutboxProducers`). A regra aceita trocar o escopo ou explicar o `@Singleton` num comentário acima da declaração.
+- **Opções**: (a) trocar tudo para `@ApplicationScoped`: segue o padrão do `board`, mas para a `WorkerFactory` (classe `final` do SDK do Temporal com construtor `private`) o proxy só existiria se o ArC reescrevesse o bytecode da classe do SDK. (b) manter tudo `@Singleton` com comentário: cala a regra sem motivo real onde o tipo aceita proxy (contorno). (c) trocar onde o tipo aceita proxy (interfaces `InboxRoute`, `WorkflowServiceStubs`, `WorkflowClient`, `ScheduleClient`; classes do `run-core` e da `outbox`, que o ArC já torna proxiáveis, como faz com as classes `final` do `board-core`) e manter `@Singleton` só na `WorkerFactory` (produção e teste), com `WHY:` acima da declaração.
+- **Escolhida**: (c).
+- **Por quê**: é o que o briefing pede e o que o `board` faz (`apps/backend/board/src/main/java/dev/playground/board/config/UseCases.java`: casos de uso `final` do `board-core` produzidos como `@ApplicationScoped`); o ArC acrescenta o construtor sem argumentos e tira o `final` das classes da aplicação (`quarkus.arc.transform-unproxyable-classes`, padrão `true`). Conferi que o SDK não faz `cast` do cliente para a implementação: a `WorkerFactory` usa `WorkflowClient.getInternal()` (método da interface, que o proxy delega) e nem `WorkflowClientInternalImpl` nem `ScheduleClientImpl` fazem `checkcast` dos stubs (`javap -c` do `temporal-sdk-1.42.0`). O `WHY:` fica num Javadoc acima de `@Produces`, a mesma forma do `NOTE` do `TableName` e do `Clock`, que o Sonar aceitou (não há achado nessas linhas).
+- **Fonte**: Quarkus CDI reference (Context7 `/quarkusio/quarkus`, "Ability to handle final classes and methods" e "Constructor Injection"); `javap` de `io.temporal.worker.WorkerFactory` (`public final class`, construtor `private`); `OutboxPublisher` e `OutboxSweep` são `public class` com construtor com argumentos, o caso que o ArC resolve.
+
+#### SA5 (2026-12-11 17:52:54) `java:S8912` em `MachineSecret`: como manter o provedor de credenciais no container
+
+- **Questão**: o `CredentialsProvider` só é achado pelo nome (`quarkus.oidc-client.credentials.client-secret.provider.name=run-machine-client`), sem ponto de injeção; o ArC pode removê-lo como bean sem uso.
+- **Opções**: (a) `@Unremovable` na classe: o que a documentação do Quarkus pede para provedor de credenciais próprio; uma anotação, sem configuração espalhada. (b) `quarkus.arc.unremovable-types` no `application.properties`: mesmo efeito, mas longe da classe e fácil de perder num renome.
+- **Escolhida**: (a).
+- **Por quê**: guia de credenciais do Quarkus: o provedor "Must be @ApplicationScoped and @Unremovable"; é também a solução que a regra mostra.
+- **Fonte**: Context7 `/quarkusio/quarkus` (guia `credentials-provider`); `apps/backend/run/worker/src/main/resources/application.properties:96`.
+
+#### SA6 (2026-12-11 17:56:18) `java:S2925` (`Thread.sleep` em `FlociRuns` e `FlociRunStartTest`): como esperar nos testes contra o Floci
+
+- **Questão**: os dois `pause()` com `Thread.sleep(500)` servem a 7 laços escritos à mão (condição mais prazo) e ao `settle()` do `FlociRecoveryTest` (janela fixa de 2 s). A regra recomenda a espera por condição de uma biblioteca de polling (Awaitility).
+- **Opções**: (a) Awaitility: a ferramenta que a regra cita; dependência nova de teste, que pede a escolha do mantenedor (rule `process-enforcement`, "o que o repositório não oferece, pesquise e apresente") e o `gradle/verification-metadata.xml` da raiz, fora da minha lista. (b) trocar só o corpo do `pause()` por `Uni...delayIt().by(...).await()`, como o `FlociFollowChildrenTest` do `board-consumer` faz: diff mínimo, mas continua sendo uma pausa fixa com outro nome, contorno que só cala a ferramenta. (c) um único ajudante de polling em `FlociRuns` (`polled(leitura, condição, prazo)`), sobre o `repeat().withDelay(...).whilst(...)` e o `select().first(prazo)` do Mutiny, que já é dependência: a espera passa a ser por condição, num lugar só, e os 7 laços somem; o `settle()` vira "vigiar a revisão da projeção durante a janela", que termina cedo se a reentrega mudar algo. Perde: diff maior em 5 arquivos de teste do Floci, que só rodam no `flociTest`.
+- **Escolhida**: (c).
+- **Por quê**: corrige a causa (espera por condição, e não por tempo) com a biblioteca que o repositório já tem (ordem da rule `process-enforcement`: repositório antes de dependência nova), sem dependência nova nem arquivo fora da lista. Recomendação ao mantenedor: se quiser a Awaitility, ela substitui o `polled` num lugar só.
+- **Fonte**: Context7 `/smallrye/smallrye-mutiny` (`whilst` propaga o item que falha no teste e para; `withDelay` entre repetições); `javap` do `mutiny-3.3.0` (`UniRepeat.withDelay/whilst`, `MultiSelect.first(Duration)`); `grep awaitility` no lockfile do worker e no `gradle/verification-metadata.xml` (0 ocorrências).
+
+#### SA7 (2026-12-11 17:59:13) `java:S1186` em `FakeSqs.close()` vazio
+
+- **Questão**: a regra aceita comentário dentro do corpo, `UnsupportedOperationException` ou implementar; o comentário dentro do corpo é proibido pela convenção do repositório.
+- **Opções**: (a) comentário dentro do corpo: viola o `AGENTS.md` da raiz (seção Código). (b) `throw new UnsupportedOperationException()`: ninguém chama `close()` hoje (`rg 'close\(\)'` no pacote), mas muda o sentido de "fechar não tem efeito" para "fechar é proibido" e quebraria um teste futuro com `try-with-resources`. (c) implementar como o cliente de verdade: fechar cancela os recebimentos em long polling que ainda esperam e descarta os lotes programados, como o `close()` do fake de `MachineSecretTest`, que limpa o estado.
+- **Escolhida**: (c).
+- **Por quê**: completa o fake com o comportamento do `SqsAsyncClient` (fechar aborta as chamadas em curso), sem comentário no corpo e sem contrato artificial.
+- **Fonte**: `FakeSqs.java` (campos `waiting` e `batches`); `MachineSecretTest.java:49` (precedente de fake com `close()` que limpa o estado).
+
+#### SA8 (17:52, registrado às 2026-12-11 18:01:34) `java:S1192` em `OutboxItem`: quais nomes viram constante
+
+- **Questão**: a regra apontou 8 literais (os de 5 letras ou mais); `"type"`, `"body"` e `"aggregateVersion"` (2 vezes) não foram apontados, mas são da mesma lista de atributos do item.
+- **Opções**: (a) constante só para os 8 apontados: diff mínimo, mas a lista `TEXTS` ficaria metade constante, metade literal. (b) constante para os 11 atributos do envelope no item: a lista e os `put`/`get` ficam uniformes. (c) uma constante compartilhada com `OutboxEvent`: os nomes coincidem, mas um é atributo do item do DynamoDB e o outro, campo da mensagem JSON; acoplaria dois contratos.
+- **Escolhida**: (b), `private static final` em `OutboxItem`.
+- **Por quê**: corrige a duplicação na causa (o nome do atributo num lugar só) sem acoplar ao formato da mensagem; o `OutboxEvent` não tem achado (cada literal aparece 2 vezes lá).
+- **Fonte**: `rg` dos literais em `packages/outbox/src/main`.
+- **Nota**: o registro desta entrada saiu depois da edição (às 17:52 a escolha foi feita junto da edição); fica a hora real do registro.
+
+#### SA9 (17:47, registrado às 2026-12-11 18:01:34) `java:S6878`: forma do record pattern
+
+- **Questão**: tipos explícitos ou `var` nos componentes do record pattern.
+- **Opções**: (a) tipos explícitos: o tipo à vista, mas o formatador Eclipse 4.41 não quebra o pattern e as linhas passam muito de 80 colunas. (b) `var`: linhas menores, e é a forma que o repositório já usa (`InterpreterResult.Refused(var refused)` no próprio `InterpreterWorkflow`).
+- **Escolhida**: (b) (troquei de (a) para (b) depois de ver o resultado do `spotlessApply`).
+- **Por quê**: segue o precedente do arquivo; os tipos estão no record `EffectView`, ao lado.
+- **Fonte**: `InterpreterWorkflow.java` (`instanceof InterpreterResult.Refused(var refused)`); saída do `spotlessApply`.
+
+#### SA10 (2026-12-11 18:01:34) `java:S6213` em `HandlersTest`: nome do ajudante `record(...)`
+
+- **Opções**: (a) `streamRecord`: colide no olho com a variável local `streamRecord` do próprio método. (b) `streamRecordOf`: no padrão `xOf` do repositório (`eventOf`, `credentialsOf`) e sem ambiguidade.
+- **Escolhida**: (b).
+
+#### SA11 (2026-12-11 18:01:34) Validação
+
+- **Questão**: além do comando pedido, rodar o `flociTest`?
+- **Opções**: (a) só o comando pedido: não exercita os testes do Floci que mudei (5 arquivos, a espera por condição) nem os produtores do Temporal com o servidor de verdade (o perfil do Floci tira o `TestTemporal`). (b) também o `flociTest`, pelo `scripts/prove-start.sh` (que também mudei), pela trava e pelo `heavy-run`, depois do primeiro.
+- **Escolhida**: (b), um depois do outro.
+- **Por quê**: o briefing pede o `flociTest` quando muda o que o worker executa no Temporal (mudei o `InterpreterWorkflow` e o escopo dos clientes do Temporal), e a rule `agent-orchestration` manda rodar os testes dos arquivos alterados.
+
+#### SA12 (2026-12-11 18:08:49) Falha de tempo no `flociTest`: como confirmar
+
+- **Questão**: o `flociTest` (15 testes) terminou com 1 falha, `FlociInterventionsTest.cancelsARunWaitingForATask`, em 5,04 s, com `ApiCallTimeoutException` do SDK (duas tentativas de 2 s ao DynamoDB do Floci sem resposta) já no início do teste (`start.deliver(...)`, antes de qualquer espera do `polled`); às 18:03:43, no teste anterior, uma atividade `ApplyResult` teve o mesmo tempo esgotado. Carga medida às 18:06:32: load 1,52/1,46/1,05, 4,3 GB livres, Floci a 40% de CPU.
+- **Opções**: (a) rodar o `flociTest` inteiro de novo: proibido pela `resource-safety.md` para falha de tempo sob carga. (b) rodar só a classe que falhou, uma vez, com a mesma preparação do `prove-start.sh`, e relatar carga e tempo. (c) declarar como ambiental sem reexecutar: sem prova.
+- **Escolhida**: (b), com uma cópia do `prove-start.sh` no scratchpad (`prove-start-interventions.sh`), igual ao original exceto pela raiz fixa e pelo `--tests '*FlociInterventionsTest'` no Gradle; o script do repositório não aceita filtro.
+- **Fonte**: `build/test-results/flociTest/TEST-...FlociInterventionsTest.xml`; `a-floci.log`; `~/.claude/rules/resource-safety.md` ("Teste que estourou o tempo: rodar só aquele arquivo, uma vez").
+
+#### Agente C (`task`, `board`, painel e sonda do Floci): escolhas do retorno
+
+Origem: retorno do agente C, lido em 11/12/2026, 18:25; retorno completo em `/tmp/claude-1000/s/543096109970/scratchpad/sonar/retorno-c.md`. As escolhas do agente viram SC1 em diante. Os 52 achados foram corrigidos na causa, sem supressão; adotadas pelo orquestrador no momento da leitura. A falha intermitente de `process-section.spec.tsx` (a mesma da PB22) passou sozinha com carga baixa; o `useTaskDecision` com 95 linhas vai para o Escoteiro.
+
+#### SC1 (2026-12-11 17:46) Forma da promessa nos test kits sem `await` (`typescript:S7503`)
+
+- **Questão**: as funções `async` dos falsos não esperam nada; como devolver a promessa.
+- **Opções**: (a) tirar o `async` e devolver `Promise.resolve(...)`: ganha o padrão que o painel já usa (`access-test-kit.tsx`, `use-process-catalog.ts`, `use-simulation.spec.tsx`), perde nada; (b) manter `async` e inserir um `await` artificial: cala a regra sem motivo, é contorno.
+- **Escolhida**: (a).
+- **Por quê**: o código só precisa devolver uma promessa resolvida; o `await` não teria o que esperar.
+- **Fonte**: `rg 'Promise.resolve(succeeded'` em `apps/frontend/backoffice/src` (11 ocorrências).
+
+#### SC2 (2026-12-11 17:47) Aliases primitivos `StepRef` e `ExitKey` (`typescript:S6564`)
+
+- **Questão**: `export type StepRef = string` e `export type ExitKey = string` em `shared/process/step-marks.ts` são usados em cerca de 60 lugares de 15 arquivos.
+- **Opções**: (a) remover os dois e trocar as ocorrências por `string`, levando o significado para a documentação de `stepRefOf` e `exitKey` e para os nomes dos campos: é a correção que a regra descreve, sem cast; perde o nome do conceito no tipo; (b) tipo marcado (`string & { __brand }`): o tipo passa a proteger, mas exige cast em cada fronteira de contrato e muda o desenho dos tipos do painel; (c) `ExitKey` como template literal (`${string}:${string}`) e `StepRef` removido: mistura duas soluções para o mesmo problema (rule `typescript`, "problema igual, solução igual").
+- **Escolhida**: (a).
+- **Por quê**: os dois aliases só renomeiam `string` (não há outro alias primitivo no painel) e nenhuma convenção do repositório pede alias de primitivo; a rule `typescript` exige nome só em tipo de objeto. O formato de cada um continua documentado na função que o monta.
+- **Fonte**: `mcp__sonarqube__show_rule typescript:S6564`; `.agents/rules/typescript.md` (seção Estilo); `rg -c '\bStepRef\b'`.
+
+#### SC3 (2026-12-11 17:50) Nomes dos setters em `useTaskDecision` (`typescript:S6754`)
+
+- **Questão**: os setters de `mode`, `exception` e `note` se chamavam `setModeState`, `setExceptionState` e `setNoteState`, porque o hook devolve `setMode`, `setException` e `setNote` que também limpam a chave da intenção.
+- **Opções**: (a) setters no par `[x, setX]` e os embrulhos como funções nomeadas `changeMode`, `changeException` e `changeNote`, devolvidas nas mesmas chaves do contrato: mantém a interface `TaskDecisionForm` e segue o `setExit` já declarado como função; (b) `useReducer` para o formulário inteiro: mexe no hook todo sem ganho pedido; (c) mudar as chaves do contrato: quebra as telas que usam o hook.
+- **Escolhida**: (a).
+- **Por quê**: corrige o nome na causa, sem mudar o contrato nem o comportamento (cada mudança continua chamando `changed()`).
+- **Fonte**: `apps/frontend/backoffice/src/shared/process/use-task-decision.ts`.
+
+#### SC4 (2026-12-11 17:51) Aviso de carregamento do `ProcessStart` (`typescript:S6819`)
+
+- **Questão**: o `<p role="status">` de "Lendo os processos vinculados ao quadro…".
+- **Opções**: (a) `<output className="d-block ...">`, que tem o papel `status` implícito (aria-query 5.3.0, `statusRole.js`), no padrão que o painel já usa (`shared/ui/states.tsx`, `run-diagram.tsx`, `task-inbox.tsx`); (b) `<div role="status">`: a regra acusa do mesmo jeito.
+- **Escolhida**: (a).
+- **Por quê**: o componente só avisa; o papel acessível continua `status`, e nenhum spec consulta esse texto por papel (`rg "Lendo os processos"` só acha o componente), então os specs não mudam.
+- **Fonte**: `node_modules/.pnpm/aria-query@5.3.0/.../statusRole.js`; `rg '<output' apps/frontend/backoffice/src`.
+
+#### SC5 (2026-12-11 17:52) Formatação dos arquivos tocados
+
+- **Questão**: a troca dos aliases deixou imports fora do formato.
+- **Opções**: (a) `pnpm exec biome format --write` só nos 23 arquivos alterados do painel; (b) `pnpm format` no repositório inteiro: mexeria em arquivos de outros agentes.
+- **Escolhida**: (a).
+- **Por quê**: escopo exclusivo da lista do agente.
+- **Fonte**: briefing (lista de arquivos) e `.agents/rules/agent-orchestration.md`.
+
+#### SC6 (2026-12-11 17:58) Nome no lugar de `record` (`java:S6213`)
+
+- **Questão**: variáveis, parâmetros e o método de teste chamados `record` (identificador restrito) no `task-consumer`.
+- **Opções**: (a) os nomes que o `board-consumer` e o `run-consumer` já usam: `change` para o `ChangeRecord`, `streamRecord` para o registro do stream e para o método de teste, e `queueRecord` para o registro da fila SQS; (b) nomes novos (`entry`, `item`): uma terceira variação para o mesmo caso.
+- **Escolhida**: (a), com `queueRecord` como o par de `streamRecord` no adaptador de fila (o `board-consumer` também tem um `record` de fila, achado `AaJm1xuuSJoaCRd1GVE3`, que recebe o mesmo nome).
+- **Por quê**: "problema igual, solução igual"; o `StreamHandlerTest` do `task-consumer` fica idêntico ao do `board-consumer` (`diff` vazio nas linhas 20 a 125).
+- **Fonte**: `apps/backend/board/consumer/.../stream/StreamHandler.java:57`, `ChangeRecord.java:28`, `StreamHandlerTest.java:43`; `apps/backend/run/consumer/...` (leitura).
+
+#### SC7 (2026-12-11 17:59) Literal `"taskId"` repetido em `InboxMessages` (`java:S1192`)
+
+- **Questão**: `new TaskId(message.text("taskId"))` repetido três vezes.
+- **Opções**: (a) função `taskOf(message)`, igual à `runOf(message)` que a classe já tem: some a repetição da expressão inteira; (b) constante `TASK_ID = "taskId"`: fica a repetição da construção do `TaskId`.
+- **Escolhida**: (a).
+- **Por quê**: segue o padrão da própria classe (`runOf`, `reasonOf`, `refusalOf`, `withdrawalOf`).
+- **Fonte**: `apps/backend/task/consumer/.../queue/InboxMessages.java`.
+
+#### SC8 (2026-12-11 18:00) Uma só chamada que lança no `assertThrows` (`java:S5778`)
+
+- **Questão**: lambdas do `assertThrows` com mais de uma chamada que pode lançar.
+- **Opções**: (a) tirar os argumentos para variáveis locais antes do `assertThrows` e, no caso do `Uni`, montar o `Uni` fora e deixar só o `await` na lambda: é o padrão da correção do `board` (commit `750d996b`, `BoardRuleCommandsTest`, `BoardTest`, `CardArchiveTest`); (b) função auxiliar que monta o objeto inválido: esconde a chamada que lança atrás de outro nome.
+- **Escolhida**: (a). No `HumanTaskTest.aDecidedTaskKeepsItsDecision`, as 13 leituras de uma tarefa aberta viraram as constantes do `TaskSamples` com que ela é aberta (`TASK`, `WORKSPACE`, `RUN`, `TOKEN_1`, `CARD`, `BOARD`, `PROCESS`, `"n-approve"`, `"Aprovar compra"`, `NOW`) e 4 locais (`form`, `unknownPause`, `noDecision`, `unsaved`), os mesmos valores que o `opensForTheDecisionWithTheDispatchedStep` confere na tarefa aberta.
+- **Por quê**: o teste continua provando a mesma regra (tarefa `DECIDED` sem decisão é recusada) e a lambda fica só com o construtor.
+- **Fonte**: `git show 750d996b`; `TaskSamples.dispatch` e `openTask`.
+- **Nota**: o `InMemoryTasks` do núcleo grava pela interferência dentro do `Uni.createFrom().item(...)`, então montar o `Uni` fora da lambda não dispara a falha antes do `assertThrows` (`core/src/testFixtures/.../InMemoryTasks.java:107-167`).
+
+#### SC9 (2026-12-11 18:00) `null` como lista em `TaskResponse.optionsOf` (`java:S1168`)
+
+- **Questão**: `optionsOf` devolvia `null` para o campo que não é de lista, e o `@JsonInclude(NON_NULL)` da classe tirava `options` do JSON. O contrato diz que `options` só existe no campo de lista (`TasksResourceTest`: `fields[0]` sem a chave `options`).
+- **Opções**: (a) passar `field.options()` direto e pôr `@JsonInclude(NON_EMPTY)` só no componente `options`: o núcleo já garante que só o campo de lista tem opções (`TaskForm.FormField`), então a lista vazia fica fora do JSON como antes; muda só o campo de lista sem opções, que passa a sair sem `options` em vez de `[]`, e o painel lê os dois do mesmo jeito (`task-contract.ts:165`, `value.options ?? []`); (b) `@JsonInclude(NON_EMPTY)` na classe inteira: tiraria também o `label` vazio, que o núcleo aceita ("a tela mostra Campo N"); (c) `Optional<List<String>>` com `NON_ABSENT`: `Optional` como componente de record só para serializar.
+- **Escolhida**: (a).
+- **Por quê**: tira o `null` na causa sem mudar o formato do contrato para quem lê, e remove o método que só existia para devolver `null`.
+- **Fonte**: `apps/backend/task/openapi/openapi.yaml` (`StepField`), `TaskForm.java:127-151`, `apps/frontend/backoffice/src/shared/api/task-contract.ts:165-171`.
+
+#### SC10 (2026-12-11 18:01) Escopo e nome do fake `InMemoryReceipts` do `task` (`java:S9068`, `java:S6213`)
+
+- **Questão**: `@Singleton` sem motivo escrito e o método `record`.
+- **Opções**: (a) `@ApplicationScoped` e o método `store`, como o `InMemoryReceipts` do `board`: o fake não tem construtor com argumento, então o proxy do escopo normal funciona; (b) manter `@Singleton` com um `WHY:`: não há motivo real (o `WHY:` do `InMemoryTasks` vale para ele porque recebe os recibos no construtor).
+- **Escolhida**: (a); o `InMemoryTasks` do `task` passa a chamar `receipts.store(...)`.
+- **Por quê**: segue o fake equivalente do `board`, e o `@Singleton` do `InMemoryTasks` continua com o motivo dele.
+- **Fonte**: `apps/backend/board/src/test/.../InMemoryReceipts.java`; `apps/backend/task/src/test/.../InMemoryTasks.java:15-23`.
+
+#### SC11 (2026-12-11 18:02) Os três `java:S1135` não são TODO
+
+- **Questão**: o briefing tratou os achados de `Card.java:98`, `WipAdmission.java:4` e `EventBodies.java:47` como TODO de tarefa. Nenhum dos três tem TODO: a regra casou a palavra portuguesa "todo" ("todo cartão", "todo movimento", "todo evento"), sem diferenciar maiúscula.
+- **Opções**: (a) trocar a palavra por um sinônimo de mesmo sentido ("qualquer", "cada"), como o PR #20 fez nos mesmos achados do `board` (commit `750d996b`: `CardSearch` "todo cartão" virou "cada cartão", `CardFieldsSchema` "Todo o resto" virou "Cada uma das demais"); (b) marcar como falso positivo: proibido pela rule `ci-quality`; (c) reescrever como `NOTE:` (o que o briefing sugeriu para TODO de entrega futura): não se aplica, não há trabalho pendente.
+- **Escolhida**: (a): `Card.java` "qualquer cartão", `WipAdmission.java` "como qualquer movimento", `EventBodies.java` "o campo que cada evento do serviço leva".
+- **Por quê**: segue o precedente aceito pelo mantenedor no PR #20; o sentido dos três comentários fica o mesmo.
+- **Fonte**: `rg -n -i '\btodo\b'` nos três arquivos; `git show 750d996b`.
+- **Divergência com o briefing**: registrada aqui para quem orquestra; não houve TODO a resolver nem `NOTE:` a escrever.
+
+#### SC12 (2026-12-11 18:03) Valor de `ApplyMilestone.POLICY` igual ao literal `"milestone"` (`java:S1192`)
+
+- **Questão**: a regra pede usar a constante `POLICY` (`"milestone"`) no `Objects.requireNonNull(milestone, "milestone")`, mas ali o literal é o nome do componente do `Command`, e a constante é o nome da política no pedido de idempotência (`POLICY + "#" + cartão + "#" + marco`).
+- **Opções**: (a) usar `POLICY` na mensagem do `requireNonNull`: cala a regra misturando dois sentidos; (b) renomear o valor da política para `"milestone-requested"`, o fato que a dispara (`card.milestone-requested.v1`), como as políticas irmãs se chamam pelo gatilho (`CloseCardRun` "run-closed", `FinishDelegatedCard` "delegated-step-decided", `ReleaseDelegatedSteps` "run-closed-step"); muda o texto do pedido gravado no recibo, mas o `ApplyMilestone` nasceu nesta branch (`git cat-file -e origin/main:...` falha), então não há recibo gravado em ambiente nenhum além do Floci local, e nenhum teste nem documento cita `milestone#`; (c) renomear o componente `milestone` do `Command`: quebra o nome que o código inteiro usa para o texto do marco (`RunEffect.MilestoneReached.milestone`, `BoardMilestoneLane.milestone`, relatório 03).
+- **Escolhida**: (b).
+- **Por quê**: a coincidência some na origem, e o nome da política passa a seguir o das irmãs.
+- **Fonte**: `apps/backend/board/core/.../application/service/{ApplyMilestone,CloseCardRun,FinishDelegatedCard,ReleaseDelegatedSteps,FollowDoneChildren}.java`; `rg 'milestone#'` vazio em `apps`, `packages`, `docs` e `plans`.
+
+#### SC13 (2026-12-11 18:03) Prefixo `"O cartão "` em `DoneEntry` (`java:S1192`)
+
+- **Opções**: (a) a constante `Card.THE_CARD`, que o pacote já usa em 9 lugares (`RelationChange`, `CardDelegating`, `ColumnGuard`, `CardNesting`, `CardRunning`, `CardArchiving`) e o próprio `DoneEntry` na linha 55; (b) constante nova: duplicaria a existente.
+- **Escolhida**: (a).
+- **Fonte**: `rg 'THE_CARD' apps/backend/board/core`.
+
+#### SC14 (2026-12-11 18:04) Constante `MILESTONES` que colide com o campo `milestones` (`java:S1845`)
+
+- **Opções**: (a) renomear a constante para `MILESTONE_ENTRIES` (o `TypeReference` da lista de `Milestone` que o código lê em `entries`); (b) renomear o campo: o `@DynamoDbBean` mapeia o atributo pelo getter, e o nome do atributo gravado na tabela mudaria.
+- **Escolhida**: (a).
+- **Fonte**: `packages/board-persistence/.../BindingItem.java`; as libs irmãs usam `ENTRIES` (`LabelsJson`, `ChecklistJson`).
+
+#### SC15 (2026-12-11 18:04) Registro da fila no `board-consumer` e lambda do `CardDelegationsResourceTest`
+
+- `CommandsHandler` do `board-consumer`: `record` vira `queueRecord`, o mesmo nome do `task-consumer` (D6).
+- `CardDelegationsResourceTest:302` (`java:S1612`): `TaskCompletionRequested.class::isInstance`, a forma que a própria regra indica.
+
+#### SC16 (2026-12-11 18:06) Oito parâmetros nos construtores de `CreateCard` e `MoveCard` (`java:S107`)
+
+- **Questão**: os dois casos de uso passaram de 7 para 8 dependências nesta branch, com o `Bindings` e o `Supplier<RunId>` que iniciam a execução do vínculo quando o cartão nasce ou entra na coluna de gatilho (`BoardBindings#startingOnBirth` e `#startingOnEntry`).
+- **Opções**: (a) um record público `RunStarts(Bindings bindings, Supplier<RunId> runs)` em `application/service`, recebido pelos dois construtores no lugar dos dois parâmetros, no padrão do `ActivateBinding.Reads` (record de portas que o caso de uso recebe); o construtor desembrulha nos mesmos campos, e o corpo dos casos de uso não muda; os chamadores mudam (a raiz de composição `CardUseCases`, 10 testes do `board-core` e 3 testes Floci do `board-consumer`); (b) um record aninhado em cada caso de uso: duplica o mesmo par em dois lugares (rule `file-organization`: promover quando dois usam); (c) receber o `CardMoving` pronto no `MoveCard`: a classe é do pacote do núcleo e a raiz de composição, em outro pacote, não a monta; não resolve o `CreateCard`.
+- **Escolhida**: (a).
+- **Por quê**: agrupa o par que só existe junto (o vínculo e o id da execução que ele reserva), segue o padrão do mesmo serviço e deixa os dois construtores com 7 parâmetros, o limite da regra. `CopyCard` e `DelegateTask` têm 7 e não foram tocados.
+- **Fonte**: `apps/backend/board/core/.../application/service/ActivateBinding.java:63-74`; `.agents/rules/file-organization.md`; `rg 'new (CreateCard|MoveCard)\('`.
+
+#### SC17 (2026-12-11 18:07) Três testes de documento recusado (`java:S5976`)
+
+- **Opções**: (a) um `@ParameterizedTest(name = "{1}")` com `@MethodSource` de `Stream<Arguments>` (documento, caminho do erro), no padrão dos `ErrorMapperTest` dos serviços; (b) `@CsvSource`: o JSON com vírgulas e aspas fica ilegível; (c) com um argumento só de nome para a exibição: o parâmetro ficaria sem uso no corpo.
+- **Escolhida**: (a), `refusesADocumentOutOfShapeNamingWhereItIs(String document, String path)`; o caminho (`version`, `graph.nodes[0].data.dueIn`, `graph.nodes[0].data.label`) nomeia cada caso. O `junit-jupiter-params` já está no `gradle.lockfile` da lib.
+- **Fonte**: `apps/backend/board/src/test/.../ErrorMapperTest.java`; `packages/process-document/gradle.lockfile:18`.
+
+#### SC18 (2026-12-11 18:08) Literal `'executa'` na sonda do Floci (`shell:S1192`)
+
+- **Questão**: `"executa"` aparece 29 vezes como resultado do `record`; o `"falha"` aparece 48 vezes nas chamadas e 1 vez dentro do próprio `record`, que conta as falhas comparando o texto.
+- **Opções**: (a) constantes `OUTCOME_EXECUTES` e `OUTCOME_FAILS` acima do `record`, usadas nas 77 chamadas e na comparação: o vocabulário do resultado fica num lugar, e um erro de digitação em "falha" deixa de passar sem contar a falha; (b) só `OUTCOME_EXECUTES`: corrige o achado, mas deixa o outro resultado do mesmo `record` como literal, duas soluções para o mesmo problema.
+- **Escolhida**: (a). O "só responde" do comentário não tem chamada no script, então não ganhou constante.
+- **Por quê**: o contrato do `record` depende do texto exato; com as constantes, quem chama e quem compara usam o mesmo valor. Escopo: o mesmo arquivo da lista do agente.
+- **Fonte**: `infra/local/scripts/probe-orchestration.sh:132-140`; contagem com `rg -c`.
+
+- **Validação do lote de correções** (11/12/2026, 18:26): o mantenedor pediu commit e push o mais rápido possível, porque precisa trocar de conta. Opções: 1) commitar por projeto e deixar a validação dos afetados com o `pre-push` (lint, typecheck e test dos afetados, obrigatório), depois de cada agente ter validado os próprios projetos; ganha o tempo pedido sem pular hook. 2) rodar antes a validação completa do lote; perde, porque o `pre-push` roda os mesmos alvos e o tempo dobraria. Escolhida: 1. O `format:check` fica com o `pre-commit` (Biome nos arquivos do commit) e com o job `Format` do CI.
