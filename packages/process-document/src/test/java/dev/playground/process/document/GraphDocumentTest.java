@@ -22,7 +22,11 @@ import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Schedule;
 import dev.playground.process.graph.domain.model.StepField;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class GraphDocumentTest {
 
@@ -175,43 +179,31 @@ class GraphDocumentTest {
     assertEquals(3, data.at("/schedule/monthDay").intValue());
   }
 
-  @Test
-  void refusesADocumentOfAnotherVersion() throws Exception {
-    JsonNode json = JSON.readTree("""
-        {"version":1,"lanes":[],"graph":{"nodes":[],"edges":[]}}""");
-
-    InvalidDocument error = assertThrows(InvalidDocument.class,
-        () -> GraphDocument.read(json));
-
-    assertEquals("O documento do processo não tem o formato esperado em "
-        + "version.", error.getMessage());
+  static Stream<Arguments> documentsOutOfShape() {
+    return Stream.of(
+        Arguments.of("""
+            {"version":1,"lanes":[],"graph":{"nodes":[],"edges":[]}}""",
+            "version"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h",
+             "type":"human-task","data":{"label":"R","dueIn":"48 horas"}}],
+             "edges":[]}}""", "graph.nodes[0].data.dueIn"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h","data":{}}],
+             "edges":[]}}""", "graph.nodes[0].data.label"));
   }
 
-  @Test
-  void refusesAKnownFieldOfTheWrongTypeNamingWhereItIs() throws Exception {
-    JsonNode json = JSON.readTree("""
-        {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h",
-         "type":"human-task","data":{"label":"R","dueIn":"48 horas"}}],
-         "edges":[]}}""");
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("documentsOutOfShape")
+  void refusesADocumentOutOfShapeNamingWhereItIs(String document, String path)
+      throws Exception {
+    JsonNode json = JSON.readTree(document);
 
     InvalidDocument error = assertThrows(InvalidDocument.class,
         () -> GraphDocument.read(json));
 
     assertEquals("O documento do processo não tem o formato esperado em "
-        + "graph.nodes[0].data.dueIn.", error.getMessage());
-  }
-
-  @Test
-  void refusesANodeWithoutTitle() throws Exception {
-    JsonNode json = JSON.readTree("""
-        {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h","data":{}}],
-         "edges":[]}}""");
-
-    InvalidDocument error = assertThrows(InvalidDocument.class,
-        () -> GraphDocument.read(json));
-
-    assertEquals("O documento do processo não tem o formato esperado em "
-        + "graph.nodes[0].data.label.", error.getMessage());
+        + path + ".", error.getMessage());
   }
 
   @Test
