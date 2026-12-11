@@ -113,15 +113,17 @@ class ProcessRunStepStatesTest {
     StepStates.StepData data = new StepStates.StepData(
         Map.of("nome", "Ana", "valor", 500.0, "ok", true), Optional.of("Sim"),
         Optional.empty(), Map.of("pedido", 1));
+    Map<String, Object> listValue = Map.of("lista", List.of("a"));
+    Map<String, Object> blankInput = Map.of(" ", "a");
+    Map<String, Object> none = Map.of();
+    Optional<String> absent = Optional.empty();
 
     assertEquals(Map.of("nome", "Ana", "valor", 500.0, "ok", true),
         data.values());
     assertThrows(IllegalArgumentException.class,
-        () -> new StepStates.StepData(Map.of("lista", List.of("a")),
-            Optional.empty(), Optional.empty(), Map.of()));
+        () -> new StepStates.StepData(listValue, absent, absent, none));
     assertThrows(IllegalArgumentException.class,
-        () -> new StepStates.StepData(Map.of(), Optional.empty(),
-            Optional.empty(), Map.of(" ", "a")));
+        () -> new StepStates.StepData(none, absent, absent, blankInput));
   }
 
   @Test

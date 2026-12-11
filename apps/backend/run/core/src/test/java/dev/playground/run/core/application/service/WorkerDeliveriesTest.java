@@ -174,7 +174,7 @@ class WorkerDeliveriesTest {
   }
 
   private void recordFact(String eventId, String type, String cause) {
-    timeline.record(WORKSPACE, RUN, new TimelineEntry(eventId, type,
+    timeline.append(WORKSPACE, RUN, new TimelineEntry(eventId, type,
         "system", CLOCK.instant(), "corr-1", cause, "{}"));
   }
 

@@ -90,13 +90,10 @@ class ProcessRunStartTest {
     ProcessRun run = activeRun();
     Optional<Closing> closing = Optional.of(new Closing(Closing.Cause.FAILED,
         Optional.empty(), Optional.empty(), NOW));
+    Optional<Intervention> pending = run.pending();
 
     assertThrows(IllegalArgumentException.class,
-        () -> new ProcessRun(run.id(), run.workspace(), run.card(),
-            run.board(), run.process(), run.processName(), run.binding(),
-            run.milestones(), run.trigger(), run.startedBy(),
-            run.startedAt(), Lifecycle.ACTIVE, run.activations(),
-            run.steps(), run.pending(), closing, run.revision()));
+        () -> withState(run, Lifecycle.ACTIVE, pending, closing));
   }
 
   @Test
@@ -110,18 +107,20 @@ class ProcessRunStartTest {
         new IdempotencyKey("k-1"), NOW));
     Optional<Closing> closing = Optional.of(new Closing(Closing.Cause.FAILED,
         Optional.empty(), Optional.empty(), NOW));
+    Optional<Closing> notClosed = Optional.empty();
 
     assertThrows(IllegalArgumentException.class,
-        () -> new ProcessRun(run.id(), run.workspace(), run.card(),
-            run.board(), run.process(), run.processName(), run.binding(),
-            run.milestones(), run.trigger(), run.startedBy(),
-            run.startedAt(), Lifecycle.ACTIVE, run.activations(),
-            run.steps(), resume, Optional.empty(), run.revision()));
+        () -> withState(run, Lifecycle.ACTIVE, resume, notClosed));
     assertThrows(IllegalArgumentException.class,
-        () -> new ProcessRun(run.id(), run.workspace(), run.card(),
-            run.board(), run.process(), run.processName(), run.binding(),
-            run.milestones(), run.trigger(), run.startedBy(),
-            run.startedAt(), Lifecycle.CLOSED, run.activations(),
-            run.steps(), cancel, closing, run.revision()));
+        () -> withState(run, Lifecycle.CLOSED, cancel, closing));
+  }
+
+  /** A mesma execução com outro ciclo, outro pedido e outro encerramento. */
+  private static ProcessRun withState(ProcessRun run, Lifecycle lifecycle,
+      Optional<Intervention> pending, Optional<Closing> closing) {
+    return new ProcessRun(run.id(), run.workspace(), run.card(), run.board(),
+        run.process(), run.processName(), run.binding(), run.milestones(),
+        run.trigger(), run.startedBy(), run.startedAt(), lifecycle,
+        run.activations(), run.steps(), pending, closing, run.revision());
   }
 }

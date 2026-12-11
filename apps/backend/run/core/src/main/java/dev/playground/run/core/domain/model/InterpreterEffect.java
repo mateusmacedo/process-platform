@@ -20,9 +20,8 @@ public sealed interface InterpreterEffect {
       TaskForm form) implements InterpreterEffect {
 
     public StepOpened {
-      Objects.requireNonNull(activation, "activation");
-      Texts.require(step, "a etapa");
-      Texts.require(stepName, "o nome da etapa");
+      requireActivation(activation);
+      requireStep(step, stepName);
       Objects.requireNonNull(form, "form");
     }
   }
@@ -31,9 +30,8 @@ public sealed interface InterpreterEffect {
       String stepName, List<String> exits) implements InterpreterEffect {
 
     public DecisionTaken {
-      Objects.requireNonNull(activation, "activation");
-      Texts.require(step, "a etapa");
-      Texts.require(stepName, "o nome da etapa");
+      requireActivation(activation);
+      requireStep(step, stepName);
       exits = List.copyOf(exits);
     }
   }
@@ -42,9 +40,8 @@ public sealed interface InterpreterEffect {
       String stepName, String milestone) implements InterpreterEffect {
 
     public MilestoneReached {
-      Objects.requireNonNull(activation, "activation");
-      Texts.require(step, "a etapa");
-      Texts.require(stepName, "o nome da etapa");
+      requireActivation(activation);
+      requireStep(step, stepName);
       Texts.require(milestone, "a chave do marco");
     }
   }
@@ -55,7 +52,7 @@ public sealed interface InterpreterEffect {
         InterpreterEffect {
 
     public MilestoneSettled {
-      Objects.requireNonNull(activation, "activation");
+      requireActivation(activation);
       Objects.requireNonNull(answer, "answer");
     }
   }
@@ -83,9 +80,8 @@ public sealed interface InterpreterEffect {
     }
 
     public StepWithdrawn {
-      Objects.requireNonNull(activation, "activation");
-      Texts.require(step, "a etapa");
-      Texts.require(stepName, "o nome da etapa");
+      requireActivation(activation);
+      requireStep(step, stepName);
       Objects.requireNonNull(reason, "reason");
     }
   }
@@ -96,5 +92,15 @@ public sealed interface InterpreterEffect {
     public Finished {
       Objects.requireNonNull(outcome, "outcome");
     }
+  }
+
+  private static void requireActivation(Object activation) {
+    Objects.requireNonNull(activation, "activation");
+  }
+
+  /** Toda etapa projetada tem o endereço no desenho e o nome na tela. */
+  private static void requireStep(String step, String stepName) {
+    Texts.require(step, "a etapa");
+    Texts.require(stepName, "o nome da etapa");
   }
 }

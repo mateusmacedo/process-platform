@@ -184,9 +184,9 @@ class RunsResourceTest extends ResourceTestBase {
   void listsTheTimelineFromTheNewest() {
     store("r-1", "c-1", 0);
     RunId run = new RunId("r-1");
-    timeline.record(WORKSPACE, run, new TimelineEntry("e-1", "run.started.v1",
+    timeline.append(WORKSPACE, run, new TimelineEntry("e-1", "run.started.v1",
         "p-bruno", STARTED, "corr-1", "evt-r-1", "{\"runId\":\"r-1\"}"));
-    timeline.record(WORKSPACE, run, new TimelineEntry("e-2", "run.paused.v1",
+    timeline.append(WORKSPACE, run, new TimelineEntry("e-2", "run.paused.v1",
         "p-ana", STARTED.plusSeconds(60), "corr-2", "k-pause",
         "{\"runId\":\"r-1\"}"));
 

@@ -8,7 +8,7 @@ import dev.playground.run.persistence.Receipt;
 import dev.playground.run.persistence.Receipts;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
-import jakarta.inject.Singleton;
+import jakarta.enterprise.context.ApplicationScoped;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -17,12 +17,12 @@ import java.util.Map;
  * workspace, autor, chave e execução, como a tabela guarda.
  */
 @Mock
-@Singleton
+@ApplicationScoped
 public class InMemoryReceipts implements Receipts {
 
   private final Map<String, Receipt> stored = new HashMap<>();
 
-  public void record(WorkspaceId workspace, Actor actor, IdempotencyKey key,
+  public void store(WorkspaceId workspace, Actor actor, IdempotencyKey key,
       RunId run, Receipt receipt) {
     stored.put(keyOf(workspace, actor, key, run), receipt);
   }

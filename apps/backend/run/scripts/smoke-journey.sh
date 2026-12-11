@@ -35,7 +35,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "/playground/local/${region}/$1" --query Parameter.Value --output text
+  local parameter="$1"
+  aws_local ssm get-parameter --name "/playground/local/${region}/${parameter}" --query Parameter.Value --output text
 }
 
 ok() { printf 'ok     %s\n' "$1"; }

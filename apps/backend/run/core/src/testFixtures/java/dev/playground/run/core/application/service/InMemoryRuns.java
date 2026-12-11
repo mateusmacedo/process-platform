@@ -125,7 +125,7 @@ public class InMemoryRuns implements Runs {
       Predicate<ProcessRun> inState,
       Optional<CardId> card) {
     Comparator<ProcessRun> order = Comparator
-        .comparing((ProcessRun run) -> run.startedAt())
+        .comparing(ProcessRun::startedAt)
         .thenComparing(run -> run.id().value());
     if (card.isEmpty()) {
       order = Comparator

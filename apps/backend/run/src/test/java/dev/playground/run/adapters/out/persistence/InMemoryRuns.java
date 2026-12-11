@@ -35,7 +35,7 @@ public class InMemoryRuns
   public Uni<ProcessRun> save(WorkspaceId workspace, Change<ProcessRun> change,
       CommandContext context) {
     return super.save(workspace, change, context)
-        .invoke(saved -> receipts.record(workspace, context.actor(),
+        .invoke(saved -> receipts.store(workspace, context.actor(),
             context.key(), saved.id(), new Receipt(context.requestHash(),
                 Outcome.CHANGED, saved)));
   }

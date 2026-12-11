@@ -31,16 +31,16 @@ class StreamHandlerTest {
     }
 
     @Override
-    public Uni<Void> apply(ChangeRecord record) {
-      received.add(record);
-      if (record.sequenceNumber().equals(failing)) {
+    public Uni<Void> apply(ChangeRecord change) {
+      received.add(change);
+      if (change.sequenceNumber().equals(failing)) {
         return Uni.createFrom().failure(new IllegalStateException("falhou"));
       }
       return Uni.createFrom().voidItem();
     }
   }
 
-  private static String record(String sequence, String eventName) {
+  private static String streamRecord(String sequence, String eventName) {
     return """
         {"eventName":"%s","dynamodb":{"SequenceNumber":"%s",
         "NewImage":{"pk":{"S":"item-%s"},"total":{"N":"3"}}}}
@@ -61,8 +61,8 @@ class StreamHandlerTest {
   void handsEveryRecordInOrderAndReportsNoFailure() throws IOException {
     RecordedChanges changes = new RecordedChanges("none");
 
-    JsonNode response = handle(changes, record("1", "INSERT"),
-        record("2", "MODIFY"));
+    JsonNode response = handle(changes, streamRecord("1", "INSERT"),
+        streamRecord("2", "MODIFY"));
 
     assertEquals(0, response.path("batchItemFailures").size());
     assertEquals(List.of("1", "2"), changes.received.stream()
@@ -73,8 +73,8 @@ class StreamHandlerTest {
   void stopsAtTheFirstFailureAndReportsOnlyIt() throws IOException {
     RecordedChanges changes = new RecordedChanges("2");
 
-    JsonNode response = handle(changes, record("1", "INSERT"),
-        record("2", "INSERT"), record("3", "INSERT"));
+    JsonNode response = handle(changes, streamRecord("1", "INSERT"),
+        streamRecord("2", "INSERT"), streamRecord("3", "INSERT"));
 
     assertEquals(1, response.path("batchItemFailures").size());
     assertEquals("2", response.path("batchItemFailures").get(0)
@@ -94,7 +94,7 @@ class StreamHandlerTest {
   void readsTheTextAttributesOfTheNewImage() throws IOException {
     RecordedChanges changes = new RecordedChanges("none");
 
-    handle(changes, record("7", "INSERT"));
+    handle(changes, streamRecord("7", "INSERT"));
 
     ChangeRecord received = changes.received.get(0);
     assertTrue(received.isInsert());
@@ -106,6 +106,7 @@ class StreamHandlerTest {
   @Test
   void requiresEveryPartOfTheRecordAndTheHandler() {
     JsonNode image = JSON.createObjectNode();
+    RecordedChanges changes = new RecordedChanges("none");
     assertThrows(NullPointerException.class,
         () -> new ChangeRecord(null, "INSERT", image));
     assertThrows(NullPointerException.class,
@@ -113,7 +114,7 @@ class StreamHandlerTest {
     assertThrows(NullPointerException.class,
         () -> new ChangeRecord("1", "INSERT", null));
     assertThrows(NullPointerException.class,
-        () -> new StreamHandler(null, new RecordedChanges("none")));
+        () -> new StreamHandler(null, changes));
     assertThrows(NullPointerException.class,
         () -> new StreamHandler(JSON, null));
   }

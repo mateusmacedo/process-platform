@@ -14,9 +14,9 @@ public class LoggedChanges implements Changes {
   private static final Logger LOG = Logger.getLogger(LoggedChanges.class);
 
   @Override
-  public Uni<Void> apply(ChangeRecord record) {
+  public Uni<Void> apply(ChangeRecord change) {
     LOG.debugf("Stream record received sequenceNumber=%s eventName=%s",
-        record.sequenceNumber(), record.eventName());
+        change.sequenceNumber(), change.eventName());
     return Uni.createFrom().voidItem();
   }
 }
