@@ -1,0 +1,245 @@
+package dev.playground.run.worker.adapters.in.queue;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.playground.run.core.application.service.ConfirmMilestone;
+import dev.playground.run.core.application.service.DeliverDecision;
+import dev.playground.run.core.application.service.FakeExecutionEngine;
+import dev.playground.run.core.application.service.ForwardIntervention;
+import dev.playground.run.core.application.service.InMemoryProcessVersions;
+import dev.playground.run.core.application.service.InMemoryRunTimeline;
+import dev.playground.run.core.application.service.InMemoryRuns;
+import dev.playground.run.core.application.service.RecordRunStart;
+import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.Authorship;
+import dev.playground.run.core.domain.model.BindingRef;
+import dev.playground.run.core.domain.model.BoardId;
+import dev.playground.run.core.domain.model.CardId;
+import dev.playground.run.core.domain.model.CommandContext;
+import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.InterpreterEffect;
+import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.PersonId;
+import dev.playground.run.core.domain.model.ProcessRef;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.PublishedVersion;
+import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.StartRequest;
+import dev.playground.run.core.domain.model.TaskForm;
+import dev.playground.run.core.domain.model.Trigger;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+/**
+ * As rotas da {@code run-inbox}: cada tipo lê o corpo do esquema e entrega ao
+ * caso de uso do {@code run-core}, com o contexto da mensagem.
+ */
+class InboxRoutesForRunTest {
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final Duration WAIT = Duration.ofSeconds(5);
+  private static final WorkspaceId WORKSPACE = new WorkspaceId("ws-1");
+  private static final ProcessRef PROCESS = new ProcessRef("p-buy", 2);
+  private static final Clock CLOCK = Clock.fixed(
+      Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC);
+
+  private final InMemoryRuns runs = new InMemoryRuns();
+  private final InMemoryProcessVersions versions = new InMemoryProcessVersions();
+  private final FakeExecutionEngine engine = new FakeExecutionEngine();
+
+  private static InboxMessage message(String type, String eventId,
+      String actor, ObjectNode body) {
+    Actor author = "system".equals(actor)
+        ? Actor.system()
+        : Actor.of(new PersonId(actor));
+    return new InboxMessage(eventId, type, WORKSPACE.value(), body,
+        new CommandContext(author, new IdempotencyKey(eventId), "hash-1",
+            "corr-1"));
+  }
+
+  private static ObjectNode startBody(String runId, int version) {
+    ObjectNode body = JSON.createObjectNode().put("runId", runId)
+        .put("cardId", "c-1").put("boardId", "b-1").put("bindingKey", "k-buy")
+        .put("bindingVersion", 3).put("processId", "p-buy")
+        .put("processVersion", version).put("trigger", "column");
+    body.putArray("milestones").add("Em análise").add("Em análise");
+    return body;
+  }
+
+  private StartRequestedRoute startRoute() {
+    return new StartRequestedRoute(
+        new RecordRunStart(runs, versions, engine, CLOCK));
+  }
+
+  private ProcessRun waitingRun() {
+    ProcessRun started = ProcessRun.start(
+        new StartRequest(WORKSPACE, new RunId("r-1"), new CardId("c-1"),
+            new BoardId("b-1"), new BindingRef("k-buy", 3), PROCESS,
+            List.of("Em análise"), Trigger.COLUMN),
+        Optional.of(new PublishedVersion(PROCESS, "Compras", true)),
+        new Authorship(WORKSPACE, Actor.system(),
+            new IdempotencyKey("evt-start"), CLOCK.instant()))
+        .state();
+    TaskForm form = new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(), List.of(),
+        Map.of());
+    Authorship bySystem = new Authorship(WORKSPACE, Actor.system(),
+        new IdempotencyKey("evt-step"), CLOCK.instant());
+    ProcessRun opened = started
+        .project(new InterpreterEffect.StepOpened(
+            new ActivationId("token-2"), "t", "Triagem", form), bySystem)
+        .state();
+    return opened
+        .project(new InterpreterEffect.MilestoneReached(
+            new ActivationId("milestone-1"), "t", "Triagem", "Em análise"),
+            bySystem)
+        .state();
+  }
+
+  @Test
+  void recordsTheStartOnceAndStartsTheEngineOnEachDelivery() {
+    versions.publish(WORKSPACE,
+        new PublishedVersion(PROCESS, "Compras", true));
+    StartRequestedRoute route = startRoute();
+    InboxMessage start = message(route.type(), "evt-1", "p-ana",
+        startBody("r-1", 2));
+
+    route.deliver(start).await().atMost(WAIT);
+    route.deliver(start).await().atMost(WAIT);
+
+    ProcessRun run = runs.get(WORKSPACE, new RunId("r-1"));
+    assertEquals(Lifecycle.ACTIVE, run.lifecycle());
+    assertEquals(List.of("Em análise"), run.milestones());
+    assertEquals(List.of("start r-1 evt-1", "start r-1 evt-1"),
+        engine.calls());
+  }
+
+  @Test
+  void closesTheRunOfADeactivatedVersionWithoutStartingTheEngine() {
+    versions.publish(WORKSPACE,
+        new PublishedVersion(PROCESS, "Compras", false));
+    StartRequestedRoute route = startRoute();
+
+    route.deliver(message(route.type(), "evt-1", "p-ana",
+        startBody("r-1", 2))).await().atMost(WAIT);
+
+    ProcessRun run = runs.get(WORKSPACE, new RunId("r-1"));
+    assertEquals(Lifecycle.CLOSED, run.lifecycle());
+    assertEquals(Optional.of("A versão publicada do processo está desativada."),
+        run.closing().orElseThrow().reason());
+    assertTrue(engine.calls().isEmpty());
+  }
+
+  @Test
+  void refusesAStartWithoutTheFieldsOfTheSchema() {
+    StartRequestedRoute route = startRoute();
+    ObjectNode wrongTrigger = startBody("r-1", 2).put("trigger", "timer");
+    ObjectNode noVersion = startBody("r-1", 2).put("processVersion", "2");
+    ObjectNode badMilestones = startBody("r-1", 2).put("milestones", "x");
+
+    for (ObjectNode body : List.of(wrongTrigger, noVersion, badMilestones,
+        JSON.createObjectNode())) {
+      assertThrows(MalformedMessage.class, () -> route
+          .deliver(message(route.type(), "evt-1", "p-ana", body)));
+    }
+  }
+
+  @Test
+  void deliversTheDecisionToTheEngineWithTheEventAsItsId() {
+    runs.put(WORKSPACE, waitingRun());
+    TaskDecidedRoute route = new TaskDecidedRoute(
+        new DeliverDecision(runs, new InMemoryRunTimeline(), engine,
+            CLOCK));
+    ObjectNode body = JSON.createObjectNode().put("taskId", "r-1.token-2")
+        .put("runId", "r-1").put("activationId", "token-2").put("step", "t")
+        .put("action", "choose").put("note", "ok");
+    body.putArray("exits").add("yes");
+    body.putObject("values").put("n", 3).put("b", true).putNull("x")
+        .put("s", "a");
+
+    route.deliver(message(route.type(), "evt-d", "p-bruno", body)).await()
+        .atMost(WAIT);
+
+    assertEquals(List.of("deliver r-1 r-1.token-2 evt-d"), engine.calls());
+  }
+
+  @Test
+  void refusesADecisionWithAnUnknownActionOrValue() {
+    TaskDecidedRoute route = new TaskDecidedRoute(
+        new DeliverDecision(runs, new InMemoryRunTimeline(), engine,
+            CLOCK));
+    ObjectNode unknown = JSON.createObjectNode().put("taskId", "r-1.t")
+        .put("runId", "r-1").put("activationId", "t").put("step", "t")
+        .put("action", "skip");
+    ObjectNode nested = unknown.deepCopy().put("action", "complete");
+    nested.putObject("values").putObject("deep");
+    ObjectNode notObject = unknown.deepCopy().put("action", "complete")
+        .put("values", "x");
+    ObjectNode exitsNotText = unknown.deepCopy().put("action", "choose");
+    exitsNotText.putArray("exits").add(1);
+
+    for (ObjectNode body : List.of(unknown, nested, notObject,
+        exitsNotText)) {
+      assertThrows(MalformedMessage.class, () -> route
+          .deliver(message(route.type(), "evt-d", "p-bruno", body)));
+    }
+  }
+
+  @Test
+  void deliversTheAnswerToTheMilestoneTheRunStillAwaits() {
+    runs.put(WORKSPACE, waitingRun());
+    MilestoneAppliedRoute route = new MilestoneAppliedRoute(
+        new ConfirmMilestone(runs, engine));
+    ObjectNode body = JSON.createObjectNode().put("runId", "r-1")
+        .put("cardId", "c-1").put("milestone", "Em análise")
+        .put("result", "refused").put("columnId", "col-1")
+        .put("reason", "column_removed");
+    ObjectNode unknown = body.deepCopy().put("result", "maybe");
+
+    route.deliver(message(route.type(), "evt-m", "system", body)).await()
+        .atMost(WAIT);
+
+    assertEquals(List.of("milestone r-1 Em análise refused evt-m"),
+        engine.calls());
+    assertThrows(MalformedMessage.class, () -> route
+        .deliver(message(route.type(), "evt-n", "system", unknown)));
+  }
+
+  @Test
+  void takesTheInterventionsTheRunAwaitsToTheEngine() {
+    InterventionRoutes routes = new InterventionRoutes();
+    ForwardIntervention forward = new ForwardIntervention(runs, engine, CLOCK);
+    InboxRoute cancel = routes.cancelRequested(forward);
+    InboxRoute pause = routes.pauseRequested(forward);
+    InboxRoute resume = routes.resumeRequested(forward);
+    Authorship byAna = new Authorship(WORKSPACE, Actor.of(new PersonId("p-1")),
+        new IdempotencyKey("k-1"), CLOCK.instant());
+    runs.put(WORKSPACE, waitingRun().requestCancellation(Optional.empty(),
+        byAna).state());
+    ObjectNode body = JSON.createObjectNode().put("runId", "r-1");
+
+    cancel.deliver(message(cancel.type(), "evt-c", "p-1", body)).await()
+        .atMost(WAIT);
+    pause.deliver(message(pause.type(), "evt-p", "p-1", body)).await()
+        .atMost(WAIT);
+    resume.deliver(message(resume.type(), "evt-r", "p-1", body)).await()
+        .atMost(WAIT);
+
+    assertEquals(List.of("run.cancel-requested.v1", "run.pause-requested.v1",
+        "run.resume-requested.v1"),
+        List.of(cancel.type(), pause.type(), resume.type()));
+    assertEquals(List.of("cancel r-1"), engine.calls());
+  }
+}

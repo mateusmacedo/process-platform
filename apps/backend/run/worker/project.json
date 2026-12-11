@@ -1,0 +1,47 @@
+{
+  "name": "run-worker",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": ["type:app", "stack:java", "platform:serverless", "scope:run"],
+  "targets": {
+    "docker:build": {
+      "executor": "nx:run-commands",
+      "dependsOn": [],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/container/image.sh build {projectName} {projectRoot}/Dockerfile"
+      }
+    },
+    "docker:run": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["docker:build"],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/container/image.sh run {projectName} --network playground-floci --env-from {projectRoot}/scripts/container-env.sh"
+      }
+    },
+    "docker:push-floci": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["docker:build"],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/container/image.sh push-floci {projectName}"
+      }
+    },
+    "promote": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/promote-version.sh"
+      }
+    },
+    "smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/smoke-local.sh"
+      }
+    }
+  }
+}

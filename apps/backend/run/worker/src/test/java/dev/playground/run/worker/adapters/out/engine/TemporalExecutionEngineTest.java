@@ -1,0 +1,273 @@
+package dev.playground.run.worker.adapters.out.engine;
+
+import static dev.playground.process.graph.domain.model.RunGraphs.task;
+import static dev.playground.process.graph.domain.model.TestGraphs.around;
+import static dev.playground.process.graph.domain.model.TestGraphs.end;
+import static dev.playground.process.graph.domain.model.TestGraphs.graph;
+import static dev.playground.process.graph.domain.model.TestGraphs.link;
+import static dev.playground.process.graph.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.Authorship;
+import dev.playground.run.core.domain.model.BindingRef;
+import dev.playground.run.core.domain.model.BoardId;
+import dev.playground.run.core.domain.model.CardId;
+import dev.playground.run.core.domain.model.Closing;
+import dev.playground.run.core.domain.model.CommandContext;
+import dev.playground.run.core.domain.model.Decision;
+import dev.playground.run.core.domain.model.DecisionVerdict;
+import dev.playground.run.core.domain.model.EngineState;
+import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.MilestoneResult;
+import dev.playground.run.core.domain.model.ProcessRef;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.PublishedVersion;
+import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.StartRequest;
+import dev.playground.run.core.domain.model.TaskId;
+import dev.playground.run.core.domain.model.Trigger;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
+import dev.playground.run.worker.adapters.in.engine.EffectView;
+import dev.playground.run.worker.adapters.in.engine.EngineResult;
+import dev.playground.run.worker.adapters.in.engine.Projection;
+import dev.playground.run.worker.adapters.in.engine.VersionDocuments;
+import dev.playground.run.worker.adapters.in.engine.WorkflowRig;
+import io.temporal.client.WorkflowFailedException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
+
+class TemporalExecutionEngineTest {
+
+  private static final Duration WAIT = Duration.ofSeconds(10);
+  private static final String MILESTONE = "Em análise";
+  private static final CommandContext CAUSE = new CommandContext(
+      Actor.system(), new IdempotencyKey(WorkflowRig.CAUSE), "hash",
+      WorkflowRig.CORRELATION);
+
+  private record Settings(String address, String namespace, String taskQueue,
+      Duration drainTimeout) implements TemporalSettings {
+  }
+
+  private static TemporalExecutionEngine engineOn(WorkflowRig rig) {
+    return new TemporalExecutionEngine(rig.client(), new Settings(
+        "localhost:7233", "test", WorkflowRig.QUEUE, Duration.ofSeconds(5)));
+  }
+
+  private static ProcessRun run(String id, List<String> milestones) {
+    WorkspaceId workspace = new WorkspaceId(WorkflowRig.WORKSPACE);
+    ProcessRef process = new ProcessRef("p-buy", 2);
+    StartRequest request = new StartRequest(workspace, new RunId(id),
+        new CardId("c-1"), new BoardId("b-1"), new BindingRef("k-buy", 1),
+        process, milestones, Trigger.COLUMN);
+    return ProcessRun.start(request,
+        Optional.of(new PublishedVersion(process, "Compras", true)),
+        new Authorship(workspace, Actor.system(),
+            new IdempotencyKey(WorkflowRig.CAUSE), Instant.EPOCH))
+        .state();
+  }
+
+  private static Decision complete(String activation, String step) {
+    return new Decision(new TaskId("r-1." + activation),
+        new ActivationId(activation), step, Decision.Action.COMPLETE,
+        List.of(), Map.of(), Optional.empty(), Optional.empty(),
+        Actor.system());
+  }
+
+  private static DecisionVerdict deliver(TemporalExecutionEngine engine,
+      ProcessRun run, Decision decision, String eventId) {
+    return engine.deliver(run, decision, new IdempotencyKey(eventId)).await()
+        .atMost(WAIT);
+  }
+
+  /** O veredito do motor ou a falha que ele lançou. */
+  private static Object outcomeOf(Supplier<Object> call) {
+    try {
+      return call.get();
+    } catch (RuntimeException failure) {
+      return failure;
+    }
+  }
+
+  private static StepOpened startedStep(WorkflowRig rig) {
+    return assertInstanceOf(StepOpened.class,
+        rig.activities().nextProjection().effects().get(0));
+  }
+
+  @Test
+  void startsOneWorkflowPerRunWithTheWorkspaceToSearchBy() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      Projection first = rig.activities().nextProjection();
+
+      assertEquals(1, rig.activities().loads().size());
+      assertEquals(WorkflowRig.CAUSE, first.cause());
+      assertEquals(WorkflowRig.WORKSPACE, rig.stub("r-1").describe()
+          .getTypedSearchAttributes().get(TemporalExecutionEngine.WORKSPACE));
+      assertInstanceOf(EngineState.Running.class,
+          engine.describe(run).await().atMost(WAIT));
+    }
+  }
+
+  @Test
+  void deliversTheDecisionAndTranslatesTheRefusalOfTheValidator() {
+    Graph twoSteps = graph(
+        List.of(node("s", NodeKind.START), task("t"), task("u"), end("e")),
+        List.of(link("s", "t"), link("t", "u"), link("u", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(twoSteps)) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      StepOpened opened = startedStep(rig);
+
+      DecisionVerdict gone = deliver(engine, run, complete("token-99", "t"),
+          "e-0");
+      engine.pause(run).await().atMost(WAIT);
+      rig.activities().nextResult();
+      DecisionVerdict paused = deliver(engine, run,
+          complete(opened.activation(), "t"), "e-1");
+      engine.resume(run).await().atMost(WAIT);
+      rig.activities().nextResult();
+      Decision invalid = new Decision(new TaskId("r-1.x"),
+          new ActivationId(opened.activation()), "t", Decision.Action.CHOOSE,
+          List.of("out"), Map.of(), Optional.empty(), Optional.empty(),
+          Actor.system());
+      Object invalidOutcome = outcomeOf(
+          () -> deliver(engine, run, invalid, "e-3"));
+      DecisionVerdict accepted = deliver(engine, run,
+          complete(opened.activation(), "t"), "e-2");
+      DecisionVerdict repeated = deliver(engine, run,
+          complete(opened.activation(), "t"), "e-2");
+
+      assertEquals(new DecisionVerdict.Rejected(
+          DecisionVerdict.Rejected.Reason.STEP_ALREADY_RESOLVED), gone);
+      assertEquals(new DecisionVerdict.Rejected(
+          DecisionVerdict.Rejected.Reason.RUN_PAUSED), paused);
+      assertEquals(new DecisionVerdict.Accepted(), accepted);
+      assertEquals(new DecisionVerdict.Accepted(), repeated);
+      assertEquals("e-2", rig.activities().nextProjection().cause());
+      DecisionVerdict.Rejected invalidVerdict = assertInstanceOf(
+          DecisionVerdict.Rejected.class, invalidOutcome,
+          () -> "veio " + invalidOutcome);
+      assertEquals(DecisionVerdict.Rejected.Reason.INVALID_DECISION,
+          invalidVerdict.reason());
+      assertTrue(invalidVerdict.message().isPresent());
+    }
+  }
+
+  @Test
+  void aDecisionAfterTheEndIsRefusedAsClosed() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      StepOpened opened = startedStep(rig);
+      deliver(engine, run, complete(opened.activation(), "t"), "e-1");
+      rig.activities().nextProjection();
+      rig.stub("r-1").getResult(Object.class);
+
+      DecisionVerdict late = deliver(engine, run,
+          complete(opened.activation(), "t"), "e-2");
+
+      assertEquals(new DecisionVerdict.Rejected(
+          DecisionVerdict.Rejected.Reason.RUN_CLOSED), late);
+      assertEquals(Closing.Cause.COMPLETED,
+          assertInstanceOf(EngineState.Closed.class,
+              engine.describe(run).await().atMost(WAIT)).cause());
+    }
+  }
+
+  @Test
+  void confirmsTheMilestoneOnceAndIgnoresAClosedWorkflow() {
+    try (WorkflowRig rig = WorkflowRig.of(
+        around(task("t").with(NodeField.MILESTONE, MILESTONE)))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of(MILESTONE));
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      rig.activities().nextProjection();
+      MilestoneResult applied = new MilestoneResult(MILESTONE,
+          MilestoneResult.Result.APPLIED, "col-1", Optional.empty());
+
+      engine.confirmMilestone(run, applied, new IdempotencyKey("e-applied"))
+          .await().atMost(WAIT);
+      Projection settled = rig.activities().nextProjection();
+      engine.cancel(run).await().atMost(WAIT);
+      rig.activities().nextResult();
+      assertThrows(WorkflowFailedException.class,
+          () -> rig.stub("r-1").getResult(Object.class));
+      engine.confirmMilestone(run, applied, new IdempotencyKey("e-late"))
+          .await().atMost(WAIT);
+      boolean known = engine.cancel(run).await().atMost(WAIT);
+
+      assertTrue(known);
+      assertEquals("e-applied", settled.cause());
+      assertInstanceOf(EffectView.MilestoneSettled.class,
+          settled.effects().get(0));
+      assertEquals(Closing.Cause.CANCELLED,
+          assertInstanceOf(EngineState.Closed.class,
+              engine.describe(run).await().atMost(WAIT)).cause());
+    }
+  }
+
+  @Test
+  void tellsThatItDoesNotKnowARunWhoseWorkflowNeverStarted() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+
+      boolean known = engine.cancel(run("r-never", List.of())).await()
+          .atMost(WAIT);
+
+      assertFalse(known);
+    }
+  }
+
+  @Test
+  void describesThePauseAndTheFailureOfTheWorkflow() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")));
+        WorkflowRig missing = new WorkflowRig(VersionDocuments.missing())) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      TemporalExecutionEngine failing = engineOn(missing);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      rig.activities().nextProjection();
+      failing.start(run, CAUSE).await().atMost(WAIT);
+      EngineResult closed = missing.activities().nextResult();
+      missing.stub("r-1").getResult(Object.class);
+
+      engine.pause(run).await().atMost(WAIT);
+      rig.activities().nextResult();
+      engine.pause(run("r-never", List.of())).await().atMost(WAIT);
+
+      assertInstanceOf(EngineState.Paused.class,
+          engine.describe(run).await().atMost(WAIT));
+      rig.stub("r-1").terminate("teste");
+      EngineState.Closed terminated = assertInstanceOf(
+          EngineState.Closed.class, engine.describe(run).await().atMost(WAIT));
+      assertEquals(Closing.Cause.FAILED, terminated.cause());
+      assertEquals(Optional.of("A execução foi encerrada no motor."),
+          terminated.reason());
+      EngineState.Closed failed = assertInstanceOf(EngineState.Closed.class,
+          failing.describe(run).await().atMost(WAIT));
+      assertEquals(Closing.Cause.FAILED, failed.cause());
+      assertEquals(Optional.of(closed.reason()), failed.reason());
+    }
+  }
+}

@@ -1,0 +1,27 @@
+package dev.playground.run.worker.adapters.in.engine;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * O estado da execução dentro do workflow, para a consulta: em andamento,
+ * concluída ou com falha; pausada ou não; o desfecho, os dados das etapas e
+ * as etapas abertas, pelo endereço. Os dados são os valores que cada etapa
+ * gravou, pela chave dela.
+ *
+ * <p>
+ * NOTE: {@code status} é {@code starting} antes de o grafo ser carregado.
+ */
+public record RunView(String status, boolean paused, String outcomeKind,
+    String outcomeLabel, String reason, Map<String, Map<String, Object>> data,
+    List<String> openSteps) {
+
+  public static final String STARTING = "starting";
+  public static final String RUNNING = "running";
+  public static final String COMPLETED = "completed";
+  public static final String FAILED = "failed";
+
+  public RunView {
+    openSteps = List.copyOf(openSteps);
+  }
+}

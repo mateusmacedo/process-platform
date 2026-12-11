@@ -1,0 +1,81 @@
+plugins {
+  id 'io.quarkus'
+}
+
+// WHY: o worker é a aplicação de container do serviço, sem extensão de Lambda
+// e sem rota HTTP de domínio: o servidor HTTP do Quarkus só atende o health
+// (ADR 0008). Ele usa o núcleo do serviço do qual faz parte, e nunca as outras
+// aplicações dele.
+// NOTE: o SDK do Temporal fica só aqui, nos adaptadores do motor, e roda sobre
+// o protobuf e o gRPC do BOM do Quarkus (ADR 0029). A fila de entrada é lida
+// pelo cliente SQS da mesma família do cliente do DynamoDB
+// (quarkus-amazon-services). O grafo da versão vem do process, com o token de
+// máquina do run que o cliente OIDC do Quarkus pede e renova (ADR 0033), e o
+// interpretador e a CEL rodam dentro do workflow (ADR 0029). O process-core entra
+// só nos testes, para a equivalência entre a simulação e o workflow
+// (ADR 0039).
+def temporalVersion = '1.42.0'
+
+dependencies {
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
+  implementation project(':run-core')
+  implementation project(':run-persistence')
+  implementation project(':process-graph')
+  implementation project(':process-cel')
+  implementation project(':process-document')
+  implementation 'io.quarkus:quarkus-arc'
+  implementation 'io.quarkus:quarkus-jackson'
+  implementation 'io.quarkus:quarkus-smallrye-health'
+  implementation 'io.quarkus:quarkus-logging-json'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-sqs'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-secretsmanager'
+  implementation 'software.amazon.awssdk:netty-nio-client'
+  implementation 'io.quarkus:quarkus-rest-client-jackson'
+  implementation 'io.quarkus:quarkus-oidc-client'
+  implementation 'io.quarkus:quarkus-rest-client-oidc-filter'
+  implementation "io.temporal:temporal-sdk:${temporalVersion}"
+
+  testImplementation 'io.quarkus:quarkus-junit'
+  testImplementation 'io.rest-assured:rest-assured'
+  testImplementation 'org.mockito:mockito-core'
+  testImplementation "io.temporal:temporal-testing:${temporalVersion}"
+  testImplementation testFixtures(project(':run-core'))
+  testImplementation testFixtures(project(':process-graph'))
+  testImplementation project(':process-core')
+}
+
+// WHY: o teste marcado com a tag floci fala com o Floci, o Temporal local e o
+// process implantado, e fica fora do test, que o CI roda sem eles (ADR 0028);
+// o flociTest roda só ele, sempre de novo, porque o resultado depende do
+// ambiente, e não dos arquivos. Os dados vêm do scripts/prove-start.sh.
+def flociTag = 'floci'
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  useJUnitPlatform {
+    excludeTags flociTag
+  }
+}
+
+tasks.register('flociTest', Test) {
+  description = 'Roda os testes de integração contra o Floci e o Temporal local.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform {
+    includeTags flociTag
+  }
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  systemProperty 'quarkus.jacoco.enabled', 'false'
+  jacoco {
+    enabled = false
+  }
+  outputs.upToDateWhen { false }
+  testLogging {
+    showStandardStreams = true
+  }
+  shouldRunAfter 'test'
+}

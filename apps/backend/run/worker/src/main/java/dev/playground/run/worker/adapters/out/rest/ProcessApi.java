@@ -1,0 +1,54 @@
+package dev.playground.run.worker.adapters.out.rest;
+
+import dev.playground.run.core.domain.model.ProcessRef;
+import dev.playground.run.core.domain.model.PublishedVersion;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.run.core.domain.port.out.ProcessVersions;
+import io.smallrye.mutiny.Uni;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.WebApplicationException;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
+/**
+ * Consulta ao {@code process} com a credencial de máquina do {@code run}
+ * (ADR 0030 e ADR 0033): a versão publicada, para o registro do início, e o
+ * documento dela, para a atividade que carrega o grafo.
+ *
+ * <p>
+ * NOTE: a versão que não existe no workspace (404) volta vazia; outra falha
+ * do {@code process} chega como falha do {@code Uni}, e quem chamou tenta de
+ * novo (a fila ou a atividade).
+ */
+@ApplicationScoped
+public class ProcessApi implements ProcessVersions {
+
+  private static final int NOT_FOUND = 404;
+
+  private final ProcessClient client;
+
+  public ProcessApi(@RestClient ProcessClient client) {
+    this.client = client;
+  }
+
+  @Override
+  public Uni<PublishedVersion> find(WorkspaceId workspace,
+      ProcessRef version) {
+    return document(workspace.value(), version.processId(), version.version())
+        .map(found -> found == null
+            ? null
+            : new PublishedVersion(version, found.processName(),
+                found.active()));
+  }
+
+  /** O documento da versão, ou {@code null} quando ela não existe. */
+  public Uni<VersionDocument> document(String workspaceId, String processId,
+      int version) {
+    return client.version(workspaceId, processId, version).onFailure(
+        ProcessApi::isNotFound).recoverWithNull();
+  }
+
+  private static boolean isNotFound(Throwable failure) {
+    return failure instanceof WebApplicationException rejected
+        && rejected.getResponse().getStatus() == NOT_FOUND;
+  }
+}
