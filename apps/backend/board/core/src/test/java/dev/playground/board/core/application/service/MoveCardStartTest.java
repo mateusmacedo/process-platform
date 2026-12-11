@@ -46,7 +46,8 @@ class MoveCardStartTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final MoveCard moveCard = new MoveCard(purchases.grants,
       purchases.boards, purchases.columns, purchases.cards,
-      purchases.bindings, purchases.tasks, PurchasesBoard::nextRun, CLOCK);
+      new RunStarts(purchases.bindings, PurchasesBoard::nextRun),
+      purchases.tasks, CLOCK);
 
   @BeforeEach
   void storeTheContractAndTheBinding() {

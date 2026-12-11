@@ -95,8 +95,8 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   }
 
   /**
-   * O cartão que não executa etapa delegada de outro cartão: todo cartão que
-   * não nasceu de uma delegação ({@link CardDelegating}).
+   * O cartão que não executa etapa delegada de outro cartão: qualquer cartão
+   * que não nasceu de uma delegação ({@link CardDelegating}).
    */
   public Card(CardId id, BoardId board, ColumnId column, long number,
       Position position, String title, String description,

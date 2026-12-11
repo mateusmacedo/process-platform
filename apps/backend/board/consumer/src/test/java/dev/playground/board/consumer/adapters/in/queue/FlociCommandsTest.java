@@ -14,6 +14,7 @@ import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
+import dev.playground.board.core.application.service.RunStarts;
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
@@ -218,14 +219,14 @@ class FlociCommandsTest {
   /** O cartão criado em "A fazer" e levado ao gatilho, com a execução. */
   private CardId runningCard(Contracts contracts) {
     CardId card = awaited(new CreateCard(grants, boards, columns, cards,
-        bindings, () -> new CardId("card-" + UUID.randomUUID()),
-        () -> new RunId("run-" + UUID.randomUUID()), clock)
+        new RunStarts(bindings, () -> new RunId("run-" + UUID.randomUUID())),
+        () -> new CardId("card-" + UUID.randomUUID()), clock)
         .execute(new CreateCard.Command(workspace, contracts.board(),
             contracts.todo(), "Contrato de locação", "", request())))
         .card().id();
-    awaited(new MoveCard(grants, boards, columns, cards, bindings,
-        (anyWorkspace, anyTask) -> Uni.createFrom().nullItem(),
-        () -> new RunId("run-" + UUID.randomUUID()), clock)
+    awaited(new MoveCard(grants, boards, columns, cards,
+        new RunStarts(bindings, () -> new RunId("run-" + UUID.randomUUID())),
+        (anyWorkspace, anyTask) -> Uni.createFrom().nullItem(), clock)
         .execute(new MoveCard.Command(workspace, card, contracts.review(),
             Optional.empty(), Optional.empty(), request())));
     return card;

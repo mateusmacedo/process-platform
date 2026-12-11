@@ -40,11 +40,12 @@ class GuardedColumnsTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final MoveCard moveCard = new MoveCard(purchases.grants,
       purchases.boards, purchases.columns, purchases.cards,
-      purchases.bindings, purchases.tasks, PurchasesBoard::nextRun, CLOCK);
+      new RunStarts(purchases.bindings, PurchasesBoard::nextRun),
+      purchases.tasks, CLOCK);
   private final CreateCard createCard = new CreateCard(purchases.grants,
       purchases.boards, purchases.columns, purchases.cards,
-      purchases.bindings, () -> new CardId("card-new"),
-      PurchasesBoard::nextRun, CLOCK);
+      new RunStarts(purchases.bindings, PurchasesBoard::nextRun),
+      () -> new CardId("card-new"), CLOCK);
 
   @BeforeEach
   void allowUpdates() {

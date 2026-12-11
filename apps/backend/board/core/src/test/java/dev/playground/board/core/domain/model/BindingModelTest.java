@@ -152,16 +152,16 @@ class BindingModelTest {
 
   @Test
   void numbersTheVersionsFromOneAndShowsThemAsRevision() {
+    BindingTerms terms = BindingSamples.terms(TODO);
     BoardBindingVersion second = BindingSamples.version(BOARD,
-        BindingSamples.REVIEW, 2, BindingSamples.terms(TODO));
+        BindingSamples.REVIEW, 2, terms);
 
     assertEquals(new Revision(2), second.revision());
     assertEquals("b-1/contract-review", second.aggregateId());
     assertEquals(TODO, second.trigger().column());
     assertEquals(BindingSamples.PROCESS, second.process());
     assertThrows(IllegalArgumentException.class,
-        () -> BindingSamples.version(BOARD, BindingSamples.REVIEW, 0,
-            BindingSamples.terms(TODO)));
+        () -> BindingSamples.version(BOARD, BindingSamples.REVIEW, 0, terms));
   }
 
   @Test
@@ -181,7 +181,8 @@ class BindingModelTest {
   @Test
   void recognizesTheReservationOfTheSameRequest() {
     IdempotencyKey key = new IdempotencyKey("key-1");
-    RunReservation reservation = new RunReservation(new RunId("run-1"),
+    RunId run = new RunId("run-1");
+    RunReservation reservation = new RunReservation(run,
         BindingSamples.REVIEW, 1, BindingSamples.PROCESS, RunTrigger.MANUAL,
         "p-ana", key, AT);
     CommandContext same = new CommandContext(Actor.of(new PersonId("p-ana")),
@@ -196,7 +197,7 @@ class BindingModelTest {
     assertFalse(reservation.madeBy(otherKey));
     assertFalse(reservation.madeBy(otherPerson));
     assertThrows(IllegalArgumentException.class,
-        () -> new RunReservation(new RunId("run-1"), BindingSamples.REVIEW, 0,
+        () -> new RunReservation(run, BindingSamples.REVIEW, 0,
             BindingSamples.PROCESS, RunTrigger.MANUAL, "p-ana", key, AT));
   }
 }

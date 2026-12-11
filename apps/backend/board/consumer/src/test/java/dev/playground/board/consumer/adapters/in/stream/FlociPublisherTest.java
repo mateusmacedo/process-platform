@@ -13,6 +13,7 @@ import dev.playground.board.core.application.service.AddColumn;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.MoveCard;
+import dev.playground.board.core.application.service.RunStarts;
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
@@ -247,18 +248,18 @@ class FlociPublisherTest {
   }
 
   private CardId card(Contracts contracts) {
-    return awaited(new CreateCard(grants, boards, columns, cards, bindings,
-        () -> new CardId("card-" + UUID.randomUUID()),
-        () -> new RunId("run-" + UUID.randomUUID()), clock)
+    return awaited(new CreateCard(grants, boards, columns, cards,
+        new RunStarts(bindings, () -> new RunId("run-" + UUID.randomUUID())),
+        () -> new CardId("card-" + UUID.randomUUID()), clock)
         .execute(new CreateCard.Command(workspace, contracts.board(),
             contracts.todo(), "Contrato de locação", "", request())))
         .card().id();
   }
 
   private void move(CardId card, ColumnId target) {
-    awaited(new MoveCard(grants, boards, columns, cards, bindings,
-        (anyWorkspace, anyTask) -> Uni.createFrom().nullItem(),
-        () -> new RunId("run-" + UUID.randomUUID()), clock)
+    awaited(new MoveCard(grants, boards, columns, cards,
+        new RunStarts(bindings, () -> new RunId("run-" + UUID.randomUUID())),
+        (anyWorkspace, anyTask) -> Uni.createFrom().nullItem(), clock)
         .execute(new MoveCard.Command(workspace, card, target,
             Optional.empty(), Optional.empty(), request())));
   }

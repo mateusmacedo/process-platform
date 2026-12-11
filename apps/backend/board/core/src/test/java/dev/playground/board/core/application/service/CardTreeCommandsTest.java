@@ -371,8 +371,9 @@ class CardTreeCommandsTest {
   void refusesToChangeAnArchivedCardOrUseItAsReference() {
     archive(TAPE);
     MoveCard moveCard = new MoveCard(purchases.grants, purchases.boards,
-        purchases.columns, purchases.cards, purchases.bindings, purchases.tasks,
-        PurchasesBoard::nextRun, CLOCK);
+        purchases.columns, purchases.cards,
+        new RunStarts(purchases.bindings, PurchasesBoard::nextRun),
+        purchases.tasks, CLOCK);
     AddChecklistItem addItem = new AddChecklistItem(purchases.grants,
         purchases.boards, purchases.cards, () -> new ChecklistItemId("i-1"),
         CLOCK);

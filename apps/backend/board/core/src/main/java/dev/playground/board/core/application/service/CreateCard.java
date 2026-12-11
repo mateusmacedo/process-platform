@@ -79,15 +79,15 @@ public final class CreateCard {
   private final Clock clock;
 
   public CreateCard(Grants grants, Boards boards, Columns columns, Cards cards,
-      Bindings bindings, Supplier<CardId> ids, Supplier<RunId> runs,
-      Clock clock) {
+      RunStarts starts, Supplier<CardId> ids, Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.columns = Objects.requireNonNull(columns, "columns");
     this.cards = Objects.requireNonNull(cards, "cards");
-    this.bindings = Objects.requireNonNull(bindings, "bindings");
+    Objects.requireNonNull(starts, "starts");
+    this.bindings = starts.bindings();
     this.ids = Objects.requireNonNull(ids, "ids");
-    this.runs = Objects.requireNonNull(runs, "runs");
+    this.runs = starts.runs();
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 

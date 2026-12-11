@@ -9,6 +9,7 @@ import dev.playground.board.core.application.service.ListCardActivity;
 import dev.playground.board.core.application.service.ListCards;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.RestoreCard;
+import dev.playground.board.core.application.service.RunStarts;
 import dev.playground.board.core.application.service.ViewCard;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.RunId;
@@ -42,8 +43,8 @@ public class CardUseCases {
   @ApplicationScoped
   CreateCard createCard(Grants grants, Boards boards, Columns columns,
       Cards cards, Bindings bindings, Clock clock) {
-    return new CreateCard(grants, boards, columns, cards, bindings,
-        () -> new CardId(Ids.newId()), () -> new RunId(Ids.newId()), clock);
+    return new CreateCard(grants, boards, columns, cards, runStarts(bindings),
+        () -> new CardId(Ids.newId()), clock);
   }
 
   @Produces
@@ -63,8 +64,8 @@ public class CardUseCases {
   @ApplicationScoped
   MoveCard moveCard(Grants grants, Boards boards, Columns columns, Cards cards,
       Bindings bindings, Tasks tasks, Clock clock) {
-    return new MoveCard(grants, boards, columns, cards, bindings, tasks,
-        () -> new RunId(Ids.newId()), clock);
+    return new MoveCard(grants, boards, columns, cards, runStarts(bindings),
+        tasks, clock);
   }
 
   @Produces
@@ -101,5 +102,9 @@ public class CardUseCases {
   ListCardActivity listCardActivity(Grants grants, Cards cards,
       CardActivities activities) {
     return new ListCardActivity(grants, cards, activities);
+  }
+
+  private static RunStarts runStarts(Bindings bindings) {
+    return new RunStarts(bindings, () -> new RunId(Ids.newId()));
   }
 }

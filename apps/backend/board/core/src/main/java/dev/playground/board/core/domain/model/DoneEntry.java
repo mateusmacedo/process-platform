@@ -81,7 +81,7 @@ public record DoneEntry(Board board, Column done, Card card) {
     if (card.run().isEmpty()) {
       return;
     }
-    throw BoardError.cardBlocked("O cartão " + card.title()
+    throw BoardError.cardBlocked(Card.THE_CARD + card.title()
         + " tem um processo em andamento: conclua ou cancele o processo"
         + " antes de levar o cartão para " + done.name() + ".");
   }
@@ -93,7 +93,7 @@ public record DoneEntry(Board board, Column done, Card card) {
       return;
     }
     String counted = pending == 1 ? "1 filho" : pending + " filhos";
-    throw BoardError.cardBlocked("O cartão " + card.title() + " tem "
+    throw BoardError.cardBlocked(Card.THE_CARD + card.title() + " tem "
         + counted + " fora de " + done.name()
         + ": conclua os filhos antes de levar o cartão para lá.");
   }
@@ -110,7 +110,7 @@ public record DoneEntry(Board board, Column done, Card card) {
     if (pending.isEmpty()) {
       return;
     }
-    throw BoardError.cardBlocked("O cartão " + card.title()
+    throw BoardError.cardBlocked(Card.THE_CARD + card.title()
         + " está bloqueado por " + String.join(", ", pending)
         + ": conclua o que o bloqueia antes de levar o cartão para "
         + done.name() + ".");
