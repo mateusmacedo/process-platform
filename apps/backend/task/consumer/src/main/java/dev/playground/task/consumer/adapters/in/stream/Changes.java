@@ -9,5 +9,5 @@ import io.smallrye.mutiny.Uni;
  */
 public interface Changes {
 
-  Uni<Void> apply(ChangeRecord record);
+  Uni<Void> apply(ChangeRecord change);
 }

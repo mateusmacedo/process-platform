@@ -80,7 +80,7 @@ public class InboxMessages {
           .replaceWithVoid();
       case DECISION_REJECTED -> applyDecisionRejection
           .execute(new ApplyDecisionRejection.Command(message.workspace(),
-              new TaskId(message.text("taskId")), reasonOf(message),
+              taskOf(message), reasonOf(message),
               refusalOf(message), message.context()))
           .replaceWithVoid();
       case RUN_CLOSED -> closeRunTasks
@@ -89,12 +89,12 @@ public class InboxMessages {
           .replaceWithVoid();
       case COMPLETION_REQUESTED -> completeDelegatedTask
           .execute(new CompleteDelegatedTask.Command(message.workspace(),
-              new TaskId(message.text("taskId")), runOf(message),
+              taskOf(message), runOf(message),
               message.text("cardTitle"), message.personContext()))
           .invoke(InboxMessages::logCompletion).replaceWithVoid();
       case TASK_WITHDRAWN -> withdrawTask
           .execute(new WithdrawTask.Command(message.workspace(),
-              new TaskId(message.text("taskId")), runOf(message),
+              taskOf(message), runOf(message),
               new ActivationId(message.text("activationId")),
               withdrawalOf(message), message.context()))
           .replaceWithVoid();
@@ -110,6 +110,10 @@ public class InboxMessages {
   private static void logCompletion(HumanTask task) {
     LOG.infof("Completion requested by the child card handled taskId=%s"
         + " state=%s", task.id().value(), task.state().value());
+  }
+
+  private static TaskId taskOf(InboxMessage message) {
+    return new TaskId(message.text("taskId"));
   }
 
   private static RunId runOf(InboxMessage message) {

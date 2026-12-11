@@ -91,9 +91,9 @@ public class CommandsHandler implements RequestStreamHandler {
 
   private static List<Queued> queuedIn(JsonNode event) {
     List<Queued> batch = new ArrayList<>();
-    for (JsonNode record : event.path("Records")) {
-      batch.add(new Queued(record.path("messageId").asText(),
-          record.path("body").asText()));
+    for (JsonNode queueRecord : event.path("Records")) {
+      batch.add(new Queued(queueRecord.path("messageId").asText(),
+          queueRecord.path("body").asText()));
     }
     return batch;
   }

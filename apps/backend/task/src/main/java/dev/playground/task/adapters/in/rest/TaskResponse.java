@@ -48,13 +48,16 @@ public record TaskResponse(String taskId, String runId, String cardId,
   public record StepException(String id, String name, boolean interrupting) {
   }
 
-  /** Um campo a preencher; {@code options} só existe no campo de lista. */
-  @JsonInclude(JsonInclude.Include.NON_NULL)
+  /**
+   * Um campo a preencher; {@code options} só aparece no campo de lista, o
+   * único que o núcleo deixa ter opções.
+   */
   public record StepField(String id, String label,
       @Schema(enumeration = {
           "text", "long-text", "number", "date", "choice",
           "checkbox"}) String type,
-      boolean required, List<String> options) {
+      boolean required,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options) {
   }
 
   /**
@@ -112,15 +115,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
     List<StepField> shown = new ArrayList<>();
     for (TaskForm.FormField field : fields) {
       shown.add(new StepField(field.id(), field.label(), field.type().value(),
-          field.required(), optionsOf(field)));
+          field.required(), field.options()));
     }
     return shown;
-  }
-
-  private static List<String> optionsOf(TaskForm.FormField field) {
-    if (field.type() == TaskForm.FieldType.CHOICE) {
-      return field.options();
-    }
-    return null;
   }
 }

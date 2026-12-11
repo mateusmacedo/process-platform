@@ -45,15 +45,15 @@ class TaskValuesTest {
 
   @Test
   void theActorIsThePersonOrTheSystemAndTheRequestGetsIt() {
-    CommandRequest request = new CommandRequest(new IdempotencyKey("k-1"),
-        "hash", "corr");
+    IdempotencyKey key = new IdempotencyKey("k-1");
+    CommandRequest request = new CommandRequest(key, "hash", "corr");
 
     assertEquals("p-ana", Actor.of(ANA).value());
     assertEquals("system", Actor.system().value());
-    assertEquals(new CommandContext(Actor.of(ANA), new IdempotencyKey("k-1"),
-        "hash", "corr"), request.by(Actor.of(ANA)));
+    assertEquals(new CommandContext(Actor.of(ANA), key, "hash", "corr"),
+        request.by(Actor.of(ANA)));
     assertThrows(IllegalArgumentException.class,
-        () -> new CommandRequest(new IdempotencyKey("k-1"), "hash", " "));
+        () -> new CommandRequest(key, "hash", " "));
   }
 
   @Test
