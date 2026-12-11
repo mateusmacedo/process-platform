@@ -129,11 +129,14 @@ require_floci_up() {
   fi
 }
 
+readonly OUTCOME_EXECUTES="executa"
+readonly OUTCOME_FAILS="falha"
+
 # Registra o resultado de uma verificação: executa, só responde ou falha.
 record() {
   local check="$1" outcome="$2" detail="$3"
   RESULTS+=("${check}|${outcome}|${detail}")
-  if [[ "$outcome" == "falha" ]]; then
+  if [[ "$outcome" == "$OUTCOME_FAILS" ]]; then
     FAILURES=$((FAILURES + 1))
   fi
   print_result_line "$check" "$outcome" "$detail"
@@ -302,7 +305,7 @@ probe_create_state_machine() {
     --query stateMachineArn --output text 2>&1); then
     record "stepfunctions: criar máquina" "responde" "$arn"
   else
-    record "stepfunctions: criar máquina" "falha" "$arn"
+    record "stepfunctions: criar máquina" "$OUTCOME_FAILS" "$arn"
   fi
 }
 
@@ -311,7 +314,7 @@ probe_create_queue() {
   if url=$(awsl sqs create-queue --queue-name "$name" --query QueueUrl --output text 2>&1); then
     record "sqs: criar fila" "responde" "$url"
   else
-    record "sqs: criar fila" "falha" "$url"
+    record "sqs: criar fila" "$OUTCOME_FAILS" "$url"
   fi
 }
 
@@ -324,7 +327,7 @@ probe_create_table() {
     --query TableDescription.TableStatus --output text 2>&1); then
     record "dynamodb: criar tabela" "responde" "status ${status}"
   else
-    record "dynamodb: criar tabela" "falha" "$status"
+    record "dynamodb: criar tabela" "$OUTCOME_FAILS" "$status"
   fi
 }
 
@@ -333,9 +336,9 @@ probe_cleanup_leaves_nothing() {
   local remaining
   remaining=$(count_probe_resources)
   if [[ "$remaining" -eq 0 ]]; then
-    record "limpeza: zero recursos ${PROBE_PREFIX}" "executa" "todos os tipos que a sonda cria"
+    record "limpeza: zero recursos ${PROBE_PREFIX}" "$OUTCOME_EXECUTES" "todos os tipos que a sonda cria"
   else
-    record "limpeza: zero recursos ${PROBE_PREFIX}" "falha" "${remaining} recurso(s) restante(s)"
+    record "limpeza: zero recursos ${PROBE_PREFIX}" "$OUTCOME_FAILS" "${remaining} recurso(s) restante(s)"
   fi
 }
 
@@ -396,24 +399,24 @@ check_primitives_success() {
   output=$(awsl stepfunctions describe-execution --execution-arn "$execution" \
     --query output --output text)
   if [[ "$status" == "SUCCEEDED" ]] && same_json "$output" "$PRIMITIVES_EXPECTED_OUTPUT"; then
-    record "stepfunctions: Pass, Choice e Wait" "executa" "SUCCEEDED, saída ${output}"
+    record "stepfunctions: Pass, Choice e Wait" "$OUTCOME_EXECUTES" "SUCCEEDED, saída ${output}"
   else
-    record "stepfunctions: Pass, Choice e Wait" "falha" "status ${status}, saída ${output}"
+    record "stepfunctions: Pass, Choice e Wait" "$OUTCOME_FAILS" "status ${status}, saída ${output}"
   fi
 
   history=$(execution_history "$execution")
   elapsed=$(wait_duration_ms <<<"$history")
   if ((elapsed >= WAIT_MIN_MS && elapsed <= WAIT_MAX_MS)); then
-    record "stepfunctions: Wait de 5 s" "executa" "${elapsed} ms"
+    record "stepfunctions: Wait de 5 s" "$OUTCOME_EXECUTES" "${elapsed} ms"
   else
-    record "stepfunctions: Wait de 5 s" "falha" "${elapsed} ms (esperado ${WAIT_MIN_MS} a ${WAIT_MAX_MS})"
+    record "stepfunctions: Wait de 5 s" "$OUTCOME_FAILS" "${elapsed} ms (esperado ${WAIT_MIN_MS} a ${WAIT_MAX_MS})"
   fi
 
   states=$(entered_states <<<"$history")
   if [[ "$states" == "$PRIMITIVES_EXPECTED_STATES" ]]; then
-    record "stepfunctions: histórico em ordem" "executa" "$states"
+    record "stepfunctions: histórico em ordem" "$OUTCOME_EXECUTES" "$states"
   else
-    record "stepfunctions: histórico em ordem" "falha" "${states:-vazio}"
+    record "stepfunctions: histórico em ordem" "$OUTCOME_FAILS" "${states:-vazio}"
   fi
 }
 
@@ -424,9 +427,9 @@ check_primitives_default() {
     --query error --output text)
   states=$(execution_history "$execution" | entered_states)
   if [[ "$status" == "FAILED" && "$error" == "Probe.OtherRoute" && "$states" == "$DEFAULT_EXPECTED_STATES" ]]; then
-    record "stepfunctions: Choice segue o Default" "executa" "FAILED ${error}: ${states}"
+    record "stepfunctions: Choice segue o Default" "$OUTCOME_EXECUTES" "FAILED ${error}: ${states}"
   else
-    record "stepfunctions: Choice segue o Default" "falha" "status ${status}, erro ${error}, estados ${states:-vazio}"
+    record "stepfunctions: Choice segue o Default" "$OUTCOME_FAILS" "status ${status}, erro ${error}, estados ${states:-vazio}"
   fi
 }
 
@@ -435,12 +438,12 @@ probe_stepfunctions_primitives() {
   if ! machine=$(awsl stepfunctions create-state-machine --name "${PROBE_PREFIX}primitives" \
     --type STANDARD --definition "$PRIMITIVES_DEFINITION" --role-arn "$PROBE_ROLE_ARN" \
     --query stateMachineArn --output text 2>&1); then
-    record "stepfunctions: Pass, Choice e Wait" "falha" "$machine"
+    record "stepfunctions: Pass, Choice e Wait" "$OUTCOME_FAILS" "$machine"
     return
   fi
   if ! success=$(start_probe_execution "$machine" '{"route":"wait","input":"probe"}' 2>&1) ||
     ! other=$(start_probe_execution "$machine" '{"route":"other","input":"probe"}' 2>&1); then
-    record "stepfunctions: Pass, Choice e Wait" "falha" "${success:-} ${other:-}"
+    record "stepfunctions: Pass, Choice e Wait" "$OUTCOME_FAILS" "${success:-} ${other:-}"
     return
   fi
   check_primitives_success "$success"
@@ -485,9 +488,9 @@ check_heartbeat_caught() {
   output=$(execution_field "$execution" output)
   elapsed=$(execution_duration_ms "$execution")
   if [[ "$status" == "SUCCEEDED" ]] && ((elapsed < HEARTBEAT_LIMIT_MS)); then
-    record "stepfunctions: token sem heartbeat" "executa" "Catch de States.HeartbeatTimeout em ${elapsed} ms: ${output}"
+    record "stepfunctions: token sem heartbeat" "$OUTCOME_EXECUTES" "Catch de States.HeartbeatTimeout em ${elapsed} ms: ${output}"
   else
-    record "stepfunctions: token sem heartbeat" "falha" "fim ${status} em ${elapsed} ms, saída ${output}"
+    record "stepfunctions: token sem heartbeat" "$OUTCOME_FAILS" "fim ${status} em ${elapsed} ms, saída ${output}"
   fi
 }
 
@@ -527,7 +530,7 @@ check_callback_success() {
   local machine="$1" queue_url="$2" execution token waiting status output
   execution=$(start_probe_execution "$machine" '{"case":"success"}')
   if ! token=$(receive_token "$queue_url" success); then
-    record "stepfunctions: token com SendTaskSuccess" "falha" "nenhuma mensagem com o token na fila"
+    record "stepfunctions: token com SendTaskSuccess" "$OUTCOME_FAILS" "nenhuma mensagem com o token na fila"
     return
   fi
   waiting=$(execution_field "$execution" status)
@@ -535,9 +538,9 @@ check_callback_success() {
   status=$(wait_execution_end "$execution")
   output=$(execution_field "$execution" output)
   if [[ "$waiting" == "RUNNING" && "$status" == "SUCCEEDED" ]] && same_json "$output" "$CALLBACK_OUTPUT"; then
-    record "stepfunctions: token com SendTaskSuccess" "executa" "RUNNING até a resposta, depois SUCCEEDED com ${output}"
+    record "stepfunctions: token com SendTaskSuccess" "$OUTCOME_EXECUTES" "RUNNING até a resposta, depois SUCCEEDED com ${output}"
   else
-    record "stepfunctions: token com SendTaskSuccess" "falha" "esperando ${waiting}, fim ${status}, saída ${output}"
+    record "stepfunctions: token com SendTaskSuccess" "$OUTCOME_FAILS" "esperando ${waiting}, fim ${status}, saída ${output}"
   fi
 }
 
@@ -545,7 +548,7 @@ check_callback_failure() {
   local machine="$1" queue_url="$2" execution token status error
   execution=$(start_probe_execution "$machine" '{"case":"failure"}')
   if ! token=$(receive_token "$queue_url" failure); then
-    record "stepfunctions: token com SendTaskFailure" "falha" "nenhuma mensagem com o token na fila"
+    record "stepfunctions: token com SendTaskFailure" "$OUTCOME_FAILS" "nenhuma mensagem com o token na fila"
     return
   fi
   awsl stepfunctions send-task-failure --task-token "$token" --error "$CALLBACK_ERROR" \
@@ -553,9 +556,9 @@ check_callback_failure() {
   status=$(wait_execution_end "$execution")
   error=$(execution_field "$execution" error)
   if [[ "$status" == "FAILED" && "$error" == "$CALLBACK_ERROR" ]]; then
-    record "stepfunctions: token com SendTaskFailure" "executa" "FAILED com ${error}"
+    record "stepfunctions: token com SendTaskFailure" "$OUTCOME_EXECUTES" "FAILED com ${error}"
   else
-    record "stepfunctions: token com SendTaskFailure" "falha" "fim ${status}, erro ${error}"
+    record "stepfunctions: token com SendTaskFailure" "$OUTCOME_FAILS" "fim ${status}, erro ${error}"
   fi
 }
 
@@ -564,9 +567,9 @@ check_execution_error() {
   status=$(wait_execution_end "$execution")
   error=$(execution_field "$execution" error)
   if [[ "$status" == "FAILED" && "$error" == "$expected_error" ]]; then
-    record "$check" "executa" "FAILED com ${error}"
+    record "$check" "$OUTCOME_EXECUTES" "FAILED com ${error}"
   else
-    record "$check" "falha" "fim ${status}, erro ${error} (esperado ${expected_error})"
+    record "$check" "$OUTCOME_FAILS" "fim ${status}, erro ${error} (esperado ${expected_error})"
   fi
 }
 
@@ -578,7 +581,7 @@ probe_stepfunctions_callback() {
     ! short_timeout=$(create_callback_machine "${PROBE_PREFIX}callback-timeout" "$queue_url" '{"TimeoutSeconds":3}' 2>&1) ||
     ! no_heartbeat=$(create_callback_machine "${PROBE_PREFIX}callback-heartbeat" "$queue_url" \
       "$HEARTBEAT_LIMITS" '{"HeartbeatLost":{"Type":"Pass","End":true}}' 2>&1); then
-    record "stepfunctions: callback por token" "falha" "${queue_url:-} ${answered:-} ${short_timeout:-} ${no_heartbeat:-}"
+    record "stepfunctions: callback por token" "$OUTCOME_FAILS" "${queue_url:-} ${answered:-} ${short_timeout:-} ${no_heartbeat:-}"
     return
   fi
   timeout_run=$(start_probe_execution "$short_timeout" '{"case":"timeout"}')
@@ -595,15 +598,15 @@ probe_stepfunctions_parallel() {
     --type STANDARD --definition "$PARALLEL_DEFINITION" --role-arn "$PROBE_ROLE_ARN" \
     --query stateMachineArn --output text 2>&1) ||
     ! execution=$(start_probe_execution "$machine" '{}' 2>&1); then
-    record "stepfunctions: Parallel com junção" "falha" "${machine:-} ${execution:-}"
+    record "stepfunctions: Parallel com junção" "$OUTCOME_FAILS" "${machine:-} ${execution:-}"
     return
   fi
   status=$(wait_execution_end "$execution")
   output=$(execution_field "$execution" output)
   if [[ "$status" == "SUCCEEDED" ]] && same_json "$output" "$PARALLEL_EXPECTED_OUTPUT"; then
-    record "stepfunctions: Parallel com junção" "executa" "saídas na ordem dos ramos: ${output}"
+    record "stepfunctions: Parallel com junção" "$OUTCOME_EXECUTES" "saídas na ordem dos ramos: ${output}"
   else
-    record "stepfunctions: Parallel com junção" "falha" "fim ${status}, saída ${output}"
+    record "stepfunctions: Parallel com junção" "$OUTCOME_FAILS" "fim ${status}, saída ${output}"
   fi
 }
 
@@ -655,7 +658,7 @@ probe_stepfunctions_map() {
       --definition "$(map_definition "$queue_url")" --role-arn "$PROBE_ROLE_ARN" \
       --query stateMachineArn --output text 2>&1) ||
     ! execution=$(start_probe_execution "$machine" "{\"items\":${items}}" 2>&1); then
-    record "stepfunctions: Map com MaxConcurrency" "falha" "${queue_url:-} ${machine:-} ${execution:-}"
+    record "stepfunctions: Map com MaxConcurrency" "$OUTCOME_FAILS" "${queue_url:-} ${machine:-} ${execution:-}"
     return
   fi
   for ((round = 1; round <= MAP_ROUNDS && answered < MAP_ITEMS; round++)); do
@@ -670,9 +673,9 @@ probe_stepfunctions_map() {
   expected=$(jq -c '[.[] | {item: .}]' <<<"$items")
   if [[ "$status" == "SUCCEEDED" ]] && ((most_pending <= MAP_MAX_CONCURRENCY && answered == MAP_ITEMS)) &&
     same_json "$output" "$expected"; then
-    record "stepfunctions: Map com MaxConcurrency" "executa" "${MAP_ITEMS} itens, no máximo ${most_pending} tokens pendentes, saída na ordem"
+    record "stepfunctions: Map com MaxConcurrency" "$OUTCOME_EXECUTES" "${MAP_ITEMS} itens, no máximo ${most_pending} tokens pendentes, saída na ordem"
   else
-    record "stepfunctions: Map com MaxConcurrency" "falha" "fim ${status}, máximo ${most_pending} pendentes, ${answered} respondidos, saída ${output}"
+    record "stepfunctions: Map com MaxConcurrency" "$OUTCOME_FAILS" "fim ${status}, máximo ${most_pending} pendentes, ${answered} respondidos, saída ${output}"
   fi
 }
 
@@ -697,9 +700,9 @@ check_idempotent_start() {
   first=$(start_probe_execution_named "$version_arn" "$VERSIONED_RUN_NAME" '{"case":"versioned"}')
   second=$(start_probe_execution_named "$version_arn" "$VERSIONED_RUN_NAME" '{"case":"versioned"}' 2>&1 || true)
   if [[ -n "$first" && "$first" == "$second" ]]; then
-    record "stepfunctions: nome repetido, aberta" "executa" "a mesma execução"
+    record "stepfunctions: nome repetido, aberta" "$OUTCOME_EXECUTES" "a mesma execução"
   else
-    record "stepfunctions: nome repetido, aberta" "falha" "primeira ${first}, segunda ${second}"
+    record "stepfunctions: nome repetido, aberta" "$OUTCOME_FAILS" "primeira ${first}, segunda ${second}"
   fi
   VERSIONED_EXECUTION="$first"
 }
@@ -716,27 +719,27 @@ check_version_survives_update() {
   awsl stepfunctions update-state-machine --state-machine-arn "$machine" \
     --definition "$(versioned_definition "$queue_url" v2)" >/dev/null
   if ! token=$(receive_token "$queue_url" versioned); then
-    record "stepfunctions: versão 1 após o update" "falha" "nenhuma mensagem com o token na fila"
+    record "stepfunctions: versão 1 após o update" "$OUTCOME_FAILS" "nenhuma mensagem com o token na fila"
     return
   fi
   awsl stepfunctions send-task-success --task-token "$token" --task-output '{}' >/dev/null
   status=$(wait_execution_end "$execution")
   version=$(execution_field "$execution" output | jq -r '.version' 2>/dev/null || true)
   if [[ "$status" == "SUCCEEDED" && "$version" == "v1" ]]; then
-    record "stepfunctions: versão 1 após o update" "executa" "terminou com a definição v1"
+    record "stepfunctions: versão 1 após o update" "$OUTCOME_EXECUTES" "terminou com a definição v1"
   else
-    record "stepfunctions: versão 1 após o update" "falha" "fim ${status}, versão ${version:-ausente}"
+    record "stepfunctions: versão 1 após o update" "$OUTCOME_FAILS" "fim ${status}, versão ${version:-ausente}"
   fi
 }
 
 check_closed_name_rejected() {
   local version_arn="$1" answer
   if answer=$(start_probe_execution_named "$version_arn" "$VERSIONED_RUN_NAME" '{"case":"versioned"}' 2>&1); then
-    record "stepfunctions: nome repetido, encerrada" "falha" "aceitou de novo: ${answer}"
+    record "stepfunctions: nome repetido, encerrada" "$OUTCOME_FAILS" "aceitou de novo: ${answer}"
   elif [[ "$answer" == *ExecutionAlreadyExists* ]]; then
-    record "stepfunctions: nome repetido, encerrada" "executa" "ExecutionAlreadyExists"
+    record "stepfunctions: nome repetido, encerrada" "$OUTCOME_EXECUTES" "ExecutionAlreadyExists"
   else
-    record "stepfunctions: nome repetido, encerrada" "falha" "$answer"
+    record "stepfunctions: nome repetido, encerrada" "$OUTCOME_FAILS" "$answer"
   fi
 }
 
@@ -751,10 +754,10 @@ probe_stepfunctions_versions() {
       --query revisionId --output text 2>&1) ||
     ! version_arn=$(awsl stepfunctions publish-state-machine-version --state-machine-arn "$machine" \
       --revision-id "$revision" --query stateMachineVersionArn --output text 2>&1); then
-    record "stepfunctions: publicar versão" "falha" "${queue_url:-} ${machine:-} ${revision:-} ${version_arn:-}"
+    record "stepfunctions: publicar versão" "$OUTCOME_FAILS" "${queue_url:-} ${machine:-} ${revision:-} ${version_arn:-}"
     return
   fi
-  record "stepfunctions: publicar versão" "executa" "$version_arn"
+  record "stepfunctions: publicar versão" "$OUTCOME_EXECUTES" "$version_arn"
   check_idempotent_start "$version_arn"
   check_version_survives_update "$machine" "$queue_url"
   check_closed_name_rejected "$version_arn"
@@ -771,7 +774,7 @@ probe_stepfunctions_lambda() {
     }}
   }')
   if ! awsl lambda get-function --function-name "$PROBE_JAVA_FUNCTION" >/dev/null 2>&1; then
-    record "stepfunctions: Task com Lambda Java" "falha" "função ${PROBE_JAVA_FUNCTION} ausente; rode pnpm nx deploy access"
+    record "stepfunctions: Task com Lambda Java" "$OUTCOME_FAILS" "função ${PROBE_JAVA_FUNCTION} ausente; rode pnpm nx deploy access"
     return
   fi
   machine=$(awsl stepfunctions create-state-machine --name "${PROBE_PREFIX}lambda" --type STANDARD \
@@ -780,9 +783,9 @@ probe_stepfunctions_lambda() {
   status=$(wait_execution_end "$execution")
   output=$(execution_field "$execution" output)
   if [[ "$status" == "SUCCEEDED" ]] && same_json "$output" '{"statusCode":200}'; then
-    record "stepfunctions: Task com Lambda Java" "executa" "${PROBE_JAVA_FUNCTION} respondeu ${output}"
+    record "stepfunctions: Task com Lambda Java" "$OUTCOME_EXECUTES" "${PROBE_JAVA_FUNCTION} respondeu ${output}"
   else
-    record "stepfunctions: Task com Lambda Java" "falha" "fim ${status}, saída ${output}"
+    record "stepfunctions: Task com Lambda Java" "$OUTCOME_FAILS" "fim ${status}, saída ${output}"
   fi
 }
 
@@ -811,9 +814,9 @@ probe_stepfunctions_nested() {
     --query 'executions[0].status' --output text)
   if [[ "$status" == "SUCCEEDED" && "$child_status" == "SUCCEEDED" ]] && ((elapsed >= CHILD_MIN_MS)) &&
     same_json "$output" '{"childStatus":"SUCCEEDED","childOutput":{"child":"done"}}'; then
-    record "stepfunctions: filha com .sync:2" "executa" "a mãe esperou a filha (${elapsed} ms): ${output}"
+    record "stepfunctions: filha com .sync:2" "$OUTCOME_EXECUTES" "a mãe esperou a filha (${elapsed} ms): ${output}"
   else
-    record "stepfunctions: filha com .sync:2" "falha" "mãe ${status} em ${elapsed} ms, filha ${child_status}, saída ${output}"
+    record "stepfunctions: filha com .sync:2" "$OUTCOME_FAILS" "mãe ${status} em ${elapsed} ms, filha ${child_status}, saída ${output}"
   fi
 }
 
@@ -829,15 +832,15 @@ check_transaction_cancelled() {
       ConditionExpression: "attribute_exists(pk)"}}
   ]')
   if answer=$(awsl dynamodb transact-write-items --transact-items "$items" 2>&1); then
-    record "dynamodb: transação com condição falha" "falha" "a transação foi aceita"
+    record "dynamodb: transação com condição falha" "$OUTCOME_FAILS" "a transação foi aceita"
     return
   fi
   stored=$(awsl dynamodb get-item --table-name "$STREAM_TABLE" --key "$(dynamodb_key tx-written)" \
     --query 'Item.pk.S' --output text)
   if [[ "$answer" == *TransactionCanceledException* && "$answer" == *"None, ConditionalCheckFailed"* && "$stored" == "None" ]]; then
-    record "dynamodb: transação com condição falha" "executa" "cancelada inteira, motivos [None, ConditionalCheckFailed], nada gravado"
+    record "dynamodb: transação com condição falha" "$OUTCOME_EXECUTES" "cancelada inteira, motivos [None, ConditionalCheckFailed], nada gravado"
   else
-    record "dynamodb: transação com condição falha" "falha" "gravado: ${stored}; resposta: ${answer}"
+    record "dynamodb: transação com condição falha" "$OUTCOME_FAILS" "gravado: ${stored}; resposta: ${answer}"
   fi
 }
 
@@ -901,9 +904,9 @@ check_stream_reaches_lambda() {
   old_status=$(jq -r '.dynamodb.OldImage.status.S // empty' <<<"${record_json:-$NO_EXTRA_STATES}")
   new_status=$(jq -r '.dynamodb.NewImage.status.S // empty' <<<"${record_json:-$NO_EXTRA_STATES}")
   if [[ "$old_status" == "old" && "$new_status" == "new" ]]; then
-    record "dynamodb: stream aciona a Lambda" "executa" "MODIFY com OldImage e NewImage em cerca de ${elapsed} s"
+    record "dynamodb: stream aciona a Lambda" "$OUTCOME_EXECUTES" "MODIFY com OldImage e NewImage em cerca de ${elapsed} s"
   else
-    record "dynamodb: stream aciona a Lambda" "falha" "sem registro MODIFY com as duas imagens em ${STREAM_WAIT_SECONDS} s"
+    record "dynamodb: stream aciona a Lambda" "$OUTCOME_FAILS" "sem registro MODIFY com as duas imagens em ${STREAM_WAIT_SECONDS} s"
   fi
 }
 
@@ -911,7 +914,7 @@ check_ttl_behaviour() {
   local expired=$(($(date +%s) - 60)) deadline stored="presente"
   if ! awsl dynamodb update-time-to-live --table-name "$STREAM_TABLE" \
     --time-to-live-specification 'Enabled=true,AttributeName=expiresAt' >/dev/null 2>&1; then
-    record "dynamodb: TTL" "falha" "UpdateTimeToLive recusado"
+    record "dynamodb: TTL" "$OUTCOME_FAILS" "UpdateTimeToLive recusado"
     return
   fi
   awsl dynamodb put-item --table-name "$STREAM_TABLE" \
@@ -924,7 +927,7 @@ check_ttl_behaviour() {
     sleep 1
   done
   if [[ "$stored" == "None" ]]; then
-    record "dynamodb: TTL" "executa" "item vencido apagado em menos de ${TTL_WAIT_SECONDS} s"
+    record "dynamodb: TTL" "$OUTCOME_EXECUTES" "item vencido apagado em menos de ${TTL_WAIT_SECONDS} s"
   else
     record "dynamodb: TTL" "responde" "TTL ligado, item vencido ainda presente depois de ${TTL_WAIT_SECONDS} s"
   fi
@@ -936,7 +939,7 @@ probe_dynamodb() {
     --attribute-definitions AttributeName=pk,AttributeType=S \
     --key-schema AttributeName=pk,KeyType=HASH --billing-mode PAY_PER_REQUEST \
     --stream-specification StreamEnabled=true,StreamViewType=NEW_AND_OLD_IMAGES 2>&1); then
-    record "dynamodb: tabela com stream" "falha" "$answer"
+    record "dynamodb: tabela com stream" "$OUTCOME_FAILS" "$answer"
     return
   fi
   awsl dynamodb wait table-exists --table-name "$STREAM_TABLE"
@@ -979,9 +982,9 @@ check_rule_filters_detail_type() {
   matched=$(jq -s '[.[] | select(."detail-type" == "probe.match")] | length' <<<"$bodies")
   other=$(jq -s '[.[] | select(."detail-type" != "probe.match")] | length' <<<"$bodies")
   if ((matched == 1 && other == 0)); then
-    record "eventbridge: regra por detail-type" "executa" "só o probe.match chegou à fila"
+    record "eventbridge: regra por detail-type" "$OUTCOME_EXECUTES" "só o probe.match chegou à fila"
   else
-    record "eventbridge: regra por detail-type" "falha" "${matched} probe.match e ${other} outros na fila"
+    record "eventbridge: regra por detail-type" "$OUTCOME_FAILS" "${matched} probe.match e ${other} outros na fila"
   fi
 }
 
@@ -999,7 +1002,7 @@ check_native_execution_event() {
   bodies=$(drain_queue_bodies "$queue_url" "$NATIVE_EVENT_WAIT_SECONDS")
   arrived=$(jq -rs --arg m "$machine" '[.[] | select(.detail.stateMachineArn == $m) | .detail.status] | join(", ")' <<<"$bodies")
   if [[ -n "$arrived" ]]; then
-    record "eventbridge: evento nativo do Step Functions" "executa" "presente no barramento padrão: ${arrived}"
+    record "eventbridge: evento nativo do Step Functions" "$OUTCOME_EXECUTES" "presente no barramento padrão: ${arrived}"
   else
     record "eventbridge: evento nativo do Step Functions" "responde" "ausente: nenhum evento em ${NATIVE_EVENT_WAIT_SECONDS} s"
   fi
@@ -1022,9 +1025,9 @@ create_schedule_rule() {
 record_firings() {
   local check="$1" firings="$2" elapsed="$3"
   if ((firings >= SCHEDULE_MIN_FIRINGS)); then
-    record "$check" "executa" "${firings} disparos em ${elapsed} s"
+    record "$check" "$OUTCOME_EXECUTES" "${firings} disparos em ${elapsed} s"
   else
-    record "$check" "falha" "${firings} disparo(s) em ${SCHEDULE_WAIT_SECONDS} s"
+    record "$check" "$OUTCOME_FAILS" "${firings} disparo(s) em ${SCHEDULE_WAIT_SECONDS} s"
   fi
 }
 
@@ -1032,8 +1035,8 @@ check_schedule_fires_lambda() {
   local function_arn deadline firings=0 rule_firings=0 started
   if ! function_arn=$(awsl lambda get-function --function-name "$RECORDER_FUNCTION" \
     --query Configuration.FunctionArn --output text 2>&1); then
-    record "scheduler: rate(1 minute) na Lambda" "falha" "a Lambda ${RECORDER_FUNCTION} do DynamoDB não existe"
-    record "eventbridge: regra rate(1 minute) na Lambda" "falha" "a Lambda ${RECORDER_FUNCTION} do DynamoDB não existe"
+    record "scheduler: rate(1 minute) na Lambda" "$OUTCOME_FAILS" "a Lambda ${RECORDER_FUNCTION} do DynamoDB não existe"
+    record "eventbridge: regra rate(1 minute) na Lambda" "$OUTCOME_FAILS" "a Lambda ${RECORDER_FUNCTION} do DynamoDB não existe"
     return
   fi
   create_schedule_rule "$function_arn"
@@ -1112,9 +1115,9 @@ check_websocket_rejects_wrong_ticket() {
   local api_id="$1" result
   result=$(run_websocket_client "$(websocket_url "$api_id" wrong)" 3000)
   if [[ "$(jq -r '.opened' <<<"$result")" == "false" ]]; then
-    record "apigateway: WebSocket sem bilhete válido" "executa" "conexão recusada: ${result}"
+    record "apigateway: WebSocket sem bilhete válido" "$OUTCOME_EXECUTES" "conexão recusada: ${result}"
   else
-    record "apigateway: WebSocket sem bilhete válido" "falha" "conectou: ${result}"
+    record "apigateway: WebSocket sem bilhete válido" "$OUTCOME_FAILS" "conectou: ${result}"
   fi
 }
 
@@ -1132,21 +1135,21 @@ check_websocket_round_trip() {
   wait "$client" || true
   result=$(cat "$output")
   if [[ -n "$connection" && "$(jq -r '.opened' <<<"$result")" == "true" ]]; then
-    record "apigateway: WebSocket com bilhete" "executa" "conectou; \$connect com o authorizer, conexão ${connection}"
+    record "apigateway: WebSocket com bilhete" "$OUTCOME_EXECUTES" "conectou; \$connect com o authorizer, conexão ${connection}"
   else
-    record "apigateway: WebSocket com bilhete" "falha" "conexão ${connection:-sem \$connect}, cliente ${result}"
+    record "apigateway: WebSocket com bilhete" "$OUTCOME_FAILS" "conexão ${connection:-sem \$connect}, cliente ${result}"
     return
   fi
   if [[ "$(jq -r --arg m "$WEBSOCKET_PUSH" '.messages | index($m) != null' <<<"$result")" == "true" ]]; then
-    record "apigateway: PostToConnection" "executa" "o cliente recebeu ${WEBSOCKET_PUSH}"
+    record "apigateway: PostToConnection" "$OUTCOME_EXECUTES" "o cliente recebeu ${WEBSOCKET_PUSH}"
   else
-    record "apigateway: PostToConnection" "falha" "mensagens: $(jq -c '.messages' <<<"$result")"
+    record "apigateway: PostToConnection" "$OUTCOME_FAILS" "mensagens: $(jq -c '.messages' <<<"$result")"
   fi
   disconnected=$(wait_websocket_event "$api_id" DISCONNECT "$connection")
   if [[ -n "$disconnected" ]]; then
-    record "apigateway: \$disconnect ao fechar" "executa" "chamado para ${disconnected}"
+    record "apigateway: \$disconnect ao fechar" "$OUTCOME_EXECUTES" "chamado para ${disconnected}"
   else
-    record "apigateway: \$disconnect ao fechar" "falha" "nenhum \$disconnect em ${WEBSOCKET_EVENT_WAIT_SECONDS} s"
+    record "apigateway: \$disconnect ao fechar" "$OUTCOME_FAILS" "nenhum \$disconnect em ${WEBSOCKET_EVENT_WAIT_SECONDS} s"
   fi
 }
 
@@ -1154,7 +1157,7 @@ probe_websocket() {
   local recorder_arn authorizer_arn api_id
   if ! recorder_arn=$(awsl lambda get-function --function-name "$RECORDER_FUNCTION" \
     --query Configuration.FunctionArn --output text 2>&1); then
-    record "apigateway: WebSocket com bilhete" "falha" "a Lambda ${RECORDER_FUNCTION} do DynamoDB não existe"
+    record "apigateway: WebSocket com bilhete" "$OUTCOME_FAILS" "a Lambda ${RECORDER_FUNCTION} do DynamoDB não existe"
     return
   fi
   create_probe_function "$AUTHORIZER_FUNCTION" authorizer
@@ -1170,13 +1173,13 @@ probe_secrets() {
   if ! awsl secretsmanager create-secret --name "$SECRET_NAME" --secret-string "$SECRET_VALUE" >/dev/null 2>&1 ||
     ! stored=$(awsl secretsmanager get-secret-value --secret-id "$SECRET_NAME" \
       --query SecretString --output text 2>&1); then
-    record "secretsmanager: criar e ler" "falha" "${stored:-CreateSecret recusado}"
+    record "secretsmanager: criar e ler" "$OUTCOME_FAILS" "${stored:-CreateSecret recusado}"
     return
   fi
   if same_json "$stored" "$SECRET_VALUE"; then
-    record "secretsmanager: criar e ler" "executa" "GetSecretValue devolve o valor gravado"
+    record "secretsmanager: criar e ler" "$OUTCOME_EXECUTES" "GetSecretValue devolve o valor gravado"
   else
-    record "secretsmanager: criar e ler" "falha" "valor diferente do gravado"
+    record "secretsmanager: criar e ler" "$OUTCOME_FAILS" "valor diferente do gravado"
   fi
 }
 
@@ -1222,14 +1225,14 @@ probe_ecs_task() {
     --launch-type FARGATE \
     --network-configuration "awsvpcConfiguration={subnets=[${subnet}],assignPublicIp=DISABLED}" \
     --query 'tasks[0].taskArn' --output text 2>&1); then
-    record "ecs: task sem ALB alcança o Floci" "falha" "RunTask recusado: ${task_arn}"
+    record "ecs: task sem ALB alcança o Floci" "$OUTCOME_FAILS" "RunTask recusado: ${task_arn}"
     return
   fi
   state=$(wait_task_stopped "$task_arn")
   if [[ "$state" == $'STOPPED\t0' ]]; then
-    record "ecs: task sem ALB alcança o Floci" "executa" "container saiu com 0 depois do sts na rede do Floci"
+    record "ecs: task sem ALB alcança o Floci" "$OUTCOME_EXECUTES" "container saiu com 0 depois do sts na rede do Floci"
   else
-    record "ecs: task sem ALB alcança o Floci" "falha" "estado final: ${state//$'\t'/ }"
+    record "ecs: task sem ALB alcança o Floci" "$OUTCOME_FAILS" "estado final: ${state//$'\t'/ }"
   fi
 }
 
