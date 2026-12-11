@@ -1,13 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dragToArea } from './flow-drag';
-import { openBoard, openCard } from './support/board-screen';
+import { openBoard } from './support/board-screen';
+import { seedBinding } from './support/board-setup';
 import {
-  activeStep,
-  chooseProcess,
-  processSection,
+  openCardProcess,
+  openStepDecision,
+  startLinkedProcess,
 } from './support/card-process-screen';
-import { EXAMPLE_PROCESS } from './support/process-documents';
+import { EXAMPLE_PROCESS, MAIN_PROCESS_ID } from './support/process-documents';
 import {
   canvas,
   edge,
@@ -170,8 +171,10 @@ test.describe('editor de processos: campos a preencher', () => {
     ).not.toBeChecked();
   });
 
-  test('pede no card os campos obrigatórios do processo publicado', async ({
+  test('pede na decisão da etapa os campos obrigatórios da versão publicada', async ({
     page,
+    board,
+    processes,
   }) => {
     await openEditor(page);
     await selectNode(page, 'Primeira etapa');
@@ -195,21 +198,40 @@ test.describe('editor de processos: campos a preencher', () => {
       .getByLabel('Opções do campo Motivo')
       .fill('Compra\nVenda');
     await publish(page, 2);
+    await expect
+      .poll(() => processes.versionNumbers(MAIN_PROCESS_ID))
+      .toEqual([1, 2]);
+    seedBinding({
+      board,
+      binding: {
+        triggerColumnId: 'done',
+        processId: MAIN_PROCESS_ID,
+        processVersion: 2,
+      },
+    });
 
     await openBoard(page);
-    const section = processSection(await openCard(page, 'Item 1'));
-    await chooseProcess({ section, processName: EXAMPLE_PROCESS, version: 2 });
-    const step = activeStep(section, 'Primeira etapa');
-    await step.getByRole('button', { name: 'Concluir etapa' }).click();
-    await expect(step.getByRole('alert')).toHaveText(
-      'Preencha os campos obrigatórios: Valor, Motivo.',
+    const section = await openCardProcess({ page, cardTitle: 'Item 1' });
+    await startLinkedProcess({
+      section,
+      binding: `${EXAMPLE_PROCESS}, versão 2`,
+    });
+    const dialog = await openStepDecision({
+      page,
+      section,
+      stepName: 'Primeira etapa',
+    });
+    await expect(dialog).toContainText('Etapa, na versão 2 do processo.');
+    await dialog.getByRole('button', { name: 'Concluir etapa' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Preencha: Valor, Motivo.',
     );
 
-    await step.getByLabel('Valor', { exact: true }).fill('1500');
-    await step.getByLabel('Motivo', { exact: true }).selectOption('Venda');
-    await step.getByRole('button', { name: 'Concluir etapa' }).click();
+    await dialog.getByLabel('Valor', { exact: true }).fill('1500');
+    await dialog.getByLabel('Motivo', { exact: true }).selectOption('Venda');
+    await dialog.getByRole('button', { name: 'Concluir etapa' }).click();
 
-    await expect(step).toHaveCount(0);
-    await expect(section.getByText('Concluído', { exact: true })).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(section).toContainText('O processo terminou: Concluído.');
   });
 });

@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Page, Request, Route } from '@playwright/test';
 
 import type { MatchedOperation, OpenApiContract } from './openapi-contract';
+import { isPanelApiCall, type PanelCall } from './panel-api-routes';
 import {
   type Delivery,
   deliveryOf,
@@ -223,8 +224,8 @@ export interface ServiceFakeParams<World> {
   readonly world: World;
   readonly contract: OpenApiContract;
   readonly handlers: ServiceHandlers<World>;
-  /** As chamadas do painel que são deste serviço, pela URL. */
-  readonly owns: (url: URL) => boolean;
+  /** As chamadas do painel que são deste serviço, pelo endereço e pelo método, como o BFF as divide. */
+  readonly owns: (call: PanelCall) => boolean;
   /** O `code` da falha que o BFF devolve quando o serviço não responde (cenário `unavailable`). */
   readonly unavailableCode: string;
 }
@@ -239,7 +240,7 @@ export interface ServiceFake {
  * WHY: o e2e não sobe o BFF nem os serviços, e o CI não tem Floci; este fake responde no navegador às rotas do serviço
  * que o BFF repassa, como o BFF: só as operações do contrato (fora dele, `404 not_found`), `If-Match`, `ETag`,
  * `Idempotency-Key` (a repetição devolve a primeira resposta) e o status e o corpo do serviço sem mudança. Cada pedido
- * e cada resposta passam pelo OpenAPI do serviço.
+ * e cada resposta passam pelo OpenAPI do serviço. A chamada de outro serviço segue, pelo `fallback`, para o fake dele.
  */
 export async function installServiceFake<World>({
   page,
@@ -256,7 +257,13 @@ export async function installServiceFake<World>({
     violations: [],
     receipts: new Map(),
   };
-  await page.route(owns, async (route) => {
+  await page.route(isPanelApiCall, async (route) => {
+    const request = route.request();
+    const call = { url: new URL(request.url()), method: request.method() };
+    if (!owns(call)) {
+      await route.fallback();
+      return;
+    }
     const delivery = deliver({ state, route, unavailableCode });
     const slow = route.request().headers()[SCENARIO_HEADER] === 'slow';
     if (slow && delivery.status < 300) {

@@ -2,9 +2,12 @@ import { expect, type Page } from '@playwright/test';
 
 import { cardTitles, openBoard, openCard } from './support/board-screen';
 import { baselineBoard } from './support/board-service/baseline';
-import { withCardFields, withDoneLane } from './support/board-setup';
-import { startProcess } from './support/card-process-screen';
-import { EXAMPLE_PROCESS } from './support/process-documents';
+import {
+  seedBinding,
+  withCardFields,
+  withDoneLane,
+} from './support/board-setup';
+import { MAIN_PROCESS_ID } from './support/process-documents';
 import { test } from './support/session-test';
 
 const RULES = [
@@ -17,6 +20,8 @@ const RULES = [
 ];
 const LOCKED_RULES = RULES.slice(0, 5);
 const DONE_LANE = 'Concluído';
+const CARD_BLOCKED =
+  'O cartão não pode ir para a coluna de conclusão enquanto tiver bloqueios, filhos pendentes ou a etapa delegada ainda pedir dados.';
 
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Configurar quadro' }).click();
@@ -73,9 +78,10 @@ test.describe('quadro kanban: regras do quadro', () => {
     ).not.toBeChecked();
   });
 
-  test('com "Conclusão espera o processo", recusa levar o card com processo em andamento à conclusão', async ({
+  test('com "Conclusão espera o processo", o serviço recusa levar o card com processo em andamento à conclusão', async ({
     page,
     board,
+    runs,
   }) => {
     board.seedBoard(
       withDoneLane({
@@ -84,23 +90,21 @@ test.describe('quadro kanban: regras do quadro', () => {
         rules: ['doneWaitsProcess'],
       }),
     );
-    await openBoard(page);
-    await startProcess({
-      page,
-      cardTitle: 'Item 4',
-      processName: EXAMPLE_PROCESS,
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'todo', processId: MAIN_PROCESS_ID },
     });
+    runs.startOnCard({ cardId: 'item-4', bindingKey: MAIN_PROCESS_ID });
+    await openBoard(page);
+    const details = await openCard(page, 'Item 4');
 
-    const details = page.getByRole('dialog', { name: 'Detalhes do card' });
     await details.getByLabel('Coluna').selectOption({ label: DONE_LANE });
 
     await expect(
-      page.getByRole('alert').filter({
-        hasText: `O card Item 4 tem o processo ${EXAMPLE_PROCESS} em andamento: conclua ou cancele o processo antes de levar o card para ${DONE_LANE}.`,
-      }),
+      page.getByRole('alert').filter({ hasText: CARD_BLOCKED }),
     ).toBeVisible();
     await expect(cardTitles(page, 'Em andamento')).toHaveText(['Item 4']);
-    await expect(cardTitles(page, DONE_LANE)).toHaveCount(0);
+    expect(board.cardTitles({ columnName: DONE_LANE })).toEqual([]);
   });
 
   test('com "Conclusão espera as dependências", o serviço recusa levar o card bloqueado à conclusão', async ({
@@ -125,10 +129,7 @@ test.describe('quadro kanban: regras do quadro', () => {
     await details.getByLabel('Coluna').selectOption({ label: DONE_LANE });
 
     await expect(
-      page.getByRole('alert').filter({
-        hasText:
-          'O cartão não pode ir para a coluna de conclusão enquanto tiver bloqueios ou filhos pendentes.',
-      }),
+      page.getByRole('alert').filter({ hasText: CARD_BLOCKED }),
     ).toBeVisible();
     await expect(cardTitles(page, 'Em andamento')).toHaveText(['Item 4']);
     expect(board.cardTitles({ columnName: DONE_LANE })).toEqual([]);

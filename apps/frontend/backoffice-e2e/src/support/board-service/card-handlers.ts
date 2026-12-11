@@ -1,5 +1,10 @@
 import { admit, admitMove, placeNewCard, positionIn } from './card-placement';
 import {
+  startReservedRun,
+  triggeredBinding,
+  withReservedRun,
+} from './card-runs';
+import {
   type BoardAnswer,
   type BoardRequest,
   boardOfPath,
@@ -9,7 +14,13 @@ import {
   expectRevision,
   type HandlerTable,
 } from './handler';
-import type { CardRecord, JsonObject } from './records';
+import type {
+  BindingRecord,
+  BoardRecord,
+  CardRecord,
+  ColumnRecord,
+  JsonObject,
+} from './records';
 import { cardView } from './views';
 
 const OK = 200;
@@ -26,17 +37,23 @@ export interface CardChange {
   readonly request: BoardRequest;
   /** O card já com a mudança do comando, ainda na revisão lida. */
   readonly card: CardRecord;
+  /** O comando reservou uma execução para o card agora. */
+  readonly startPending?: boolean;
 }
 
 /** Grava o card na revisão seguinte e responde com ele, depois de um comando que o mudou. */
-export function commitCard({ request, card }: CardChange): BoardAnswer {
+export function commitCard({
+  request,
+  card,
+  startPending = false,
+}: CardChange): BoardAnswer {
   const saved = request.world.saveCard({
     ...card,
     revision: card.revision + 1,
   });
   return {
     status: OK,
-    body: cardView({ world: request.world, card: saved }),
+    body: cardView({ world: request.world, card: saved, startPending }),
     revision: saved.revision,
   };
 }
@@ -122,6 +139,31 @@ function editCard(request: BoardRequest): BoardAnswer {
   return commitCard({ request, card: edited });
 }
 
+interface MoveEffects {
+  readonly world: BoardRequest['world'];
+  readonly board: BoardRecord;
+  readonly column: ColumnRecord;
+  /** O card já gravado na coluna nova. */
+  readonly card: CardRecord;
+  /** O vínculo que a entrada na coluna acionou. */
+  readonly binding?: BindingRecord;
+}
+
+/**
+ * O que o `board` faz depois de gravar o movimento: pede ao `run` o início da execução reservada e, com o card filho
+ * na conclusão, pede ao `task` a conclusão da etapa que ele executa.
+ */
+function afterMove({ world, board, column, card, binding }: MoveEffects) {
+  if (binding !== undefined) {
+    startReservedRun({ world, card, binding, trigger: 'column' });
+  }
+  const childAtDone =
+    card.delegatedTaskId !== null && column.id === board.doneColumnId;
+  if (childAtDone && card.delegatedTaskId !== null) {
+    world.execution.completeByChild(card.delegatedTaskId);
+  }
+}
+
 function moveCard(request: BoardRequest): BoardAnswer {
   const { world } = request;
   const card = cardOf(request);
@@ -139,15 +181,31 @@ function moveCard(request: BoardRequest): BoardAnswer {
     beforeCardId: body.text('beforeCardId'),
     card,
   });
+  const changesColumn = column.id !== card.columnId;
+  const binding = changesColumn
+    ? triggeredBinding({ board, card, column })
+    : undefined;
   world.recordActivity({
     card,
     type: 'card.moved.v1',
     body: { fromColumnId: card.columnId, toColumnId: column.id },
   });
-  return commitCard({
+  const moved: CardRecord = { ...card, position, columnId: column.id };
+  const placed =
+    binding === undefined ? moved : withReservedRun({ card: moved, binding });
+  const answer = commitCard({
     request,
-    card: { ...card, position, columnId: column.id },
+    card: placed,
+    startPending: binding !== undefined,
   });
+  if (changesColumn) {
+    const saved = world.card({
+      workspaceId: board.workspaceId,
+      cardId: card.id,
+    });
+    afterMove({ world, board, column, card: saved, binding });
+  }
+  return answer;
 }
 
 /** Os handlers do card: criação, leitura, edição e movimento. */

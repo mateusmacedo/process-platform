@@ -148,21 +148,7 @@ function dueCommand({ change, type }: DueCommand): BoardHandler {
   };
 }
 
-interface LegacyField {
-  readonly field: 'legacyProcess' | 'legacyStepOf';
-  /** Limpa o campo; sem ele, grava o corpo do pedido. */
-  readonly clear: boolean;
-}
-
-function legacyField({ field, clear }: LegacyField): BoardHandler {
-  return (request) => {
-    const card = cardOf(request);
-    const value = clear ? null : bodyOf(request).json;
-    return commitCard({ request, card: { ...card, [field]: value } });
-  };
-}
-
-/** Os handlers do que o card carrega: tipo, responsável, pai, etiquetas, prazo e transição. */
+/** Os handlers do que o card carrega: tipo, responsável, pai, etiquetas e prazo. */
 export const CARD_DETAIL_HANDLERS: HandlerTable = {
   'put /cards/{cardId}/type': chooseType,
   'delete /cards/{cardId}/type': clearType,
@@ -184,21 +170,5 @@ export const CARD_DETAIL_HANDLERS: HandlerTable = {
   'post /cards/{cardId}/due/reopen': dueCommand({
     change: (card) => ({ ...card, dueDone: false }),
     type: 'card.due-reopened.v1',
-  }),
-  'put /cards/{cardId}/legacy-process': legacyField({
-    field: 'legacyProcess',
-    clear: false,
-  }),
-  'delete /cards/{cardId}/legacy-process': legacyField({
-    field: 'legacyProcess',
-    clear: true,
-  }),
-  'put /cards/{cardId}/legacy-step-of': legacyField({
-    field: 'legacyStepOf',
-    clear: false,
-  }),
-  'delete /cards/{cardId}/legacy-step-of': legacyField({
-    field: 'legacyStepOf',
-    clear: true,
   }),
 };

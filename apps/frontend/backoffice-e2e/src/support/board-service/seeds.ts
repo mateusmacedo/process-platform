@@ -22,7 +22,6 @@ export interface CardSeed {
   readonly fields?: JsonObject;
   readonly assigneeId?: string;
   readonly dueDate?: string;
-  readonly legacyProcess?: JsonObject;
 }
 
 export interface ColumnSeed {
@@ -103,8 +102,8 @@ export function cardOfSeed(params: CardOfSeedParams): CardRecord {
     blockedBy: [...(seed.blockedBy ?? [])],
     relatedCardIds: [...(seed.relatedCardIds ?? [])],
     archived: null,
-    legacyProcess: seed.legacyProcess ?? null,
-    legacyStepOf: null,
+    run: null,
+    delegatedTaskId: null,
     revision: 1,
     position: number,
   };

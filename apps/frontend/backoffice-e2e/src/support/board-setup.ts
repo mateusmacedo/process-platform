@@ -1,4 +1,11 @@
-import type { CardRecord } from './board-service/records';
+import { MAIN_BOARD_ID } from './board-service/baseline';
+import { addBindingVersion } from './board-service/bindings';
+import type {
+  BindingRecord,
+  CardRecord,
+  ManualColumnChanges,
+  MilestoneRecord,
+} from './board-service/records';
 import type { BoardSeed, CardSeed, ColumnSeed } from './board-service/seeds';
 import type { BoardWorld } from './board-service/world';
 
@@ -113,13 +120,53 @@ export function savedCard({
   return board.cards.find((card) => card.id === cardId);
 }
 
-/**
- * A situação do processo do card como está gravada no campo de transição (`running`, `completed`, `cancelled`), ou
- * `undefined` sem processo. Use com `expect.poll` antes de sair do quadro ou de recarregar a página.
- */
-export function savedProcessStatus(
-  params: SavedCardParams,
-): string | undefined {
-  const status = savedCard(params)?.legacyProcess?.status;
-  return typeof status === 'string' ? status : undefined;
+export interface BindingSeed {
+  /** A coluna de início do vínculo. */
+  readonly triggerColumnId: string;
+  readonly processId: string;
+  /** Sem ela, a versão 1. */
+  readonly processVersion?: number;
+  /** Sem ela, a chave do processo, como o painel cria a de um vínculo novo. */
+  readonly bindingKey?: string;
+  /** Sem ele, o quadro principal. */
+  readonly boardId?: string;
+  readonly milestones?: readonly MilestoneRecord[];
+  readonly guardedColumnIds?: readonly string[];
+  readonly manualColumnChangesDuringRun?: ManualColumnChanges;
+}
+
+export interface SeedBindingParams {
+  readonly board: BoardWorld;
+  readonly binding: BindingSeed;
+}
+
+/** Ativa um vínculo no quadro, na versão 1, como se alguém o tivesse ativado em "Configurar quadro". */
+export function seedBinding({
+  board,
+  binding,
+}: SeedBindingParams): BindingRecord {
+  const boardRecord = board.board({
+    workspaceId: board.workspaceId,
+    boardId: binding.boardId ?? MAIN_BOARD_ID,
+  });
+  const record: BindingRecord = {
+    bindingKey: binding.bindingKey ?? binding.processId,
+    version: 1,
+    trigger: {
+      columnId: binding.triggerColumnId,
+      cardTypeMatch: 'any',
+      cardTypeId: null,
+    },
+    processId: binding.processId,
+    processVersion: binding.processVersion ?? 1,
+    milestones: [...(binding.milestones ?? [])],
+    guardedColumnIds: [...(binding.guardedColumnIds ?? [])],
+    manualColumnChangesDuringRun:
+      binding.manualColumnChangesDuringRun ?? 'allowed',
+    activatedBy: board.actor,
+    activatedAt: new Date().toISOString(),
+    active: true,
+  };
+  addBindingVersion({ world: board, board: boardRecord, binding: record });
+  return record;
 }

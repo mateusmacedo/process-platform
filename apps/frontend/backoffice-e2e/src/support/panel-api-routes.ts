@@ -1,6 +1,16 @@
 const PANEL_API_PREFIX = '/panel-api';
 const WORKSPACE_API = /^\/panel-api\/v1\/workspaces\/[^/]+\//;
 const PROCESS_AREA = /^(processes(\/|$)|node-types$)/;
+const RUN_AREA = /^runs(\/|$)/;
+const CARD_RUNS = /^cards\/[^/]+\/runs$/;
+const TASK_AREA = /^tasks(\/|$)/;
+const READ_METHOD = 'GET';
+
+/** Uma chamada do painel à API dele: o endereço e o método, que juntos dizem o serviço dono. */
+export interface PanelCall {
+  readonly url: URL;
+  readonly method: string;
+}
 
 /** As chamadas do painel à API dele, que passam pelo BFF na própria origem (`/panel-api/*`). */
 export function isPanelApiCall(url: URL): boolean {
@@ -13,12 +23,33 @@ function workspaceAreaOf(url: URL): string | null {
 }
 
 /** As chamadas do painel ao serviço `process`: os processos e o catálogo de nós do workspace. */
-export function isProcessCall(url: URL): boolean {
+export function isProcessCall({ url }: PanelCall): boolean {
   const area = workspaceAreaOf(url);
   return area !== null && PROCESS_AREA.test(area);
 }
 
+/**
+ * As chamadas do painel ao serviço `run`: as execuções do workspace e a leitura das execuções de um card. O `POST` do
+ * mesmo caminho do card é o início à mão, do `board`, como no BFF.
+ */
+export function isRunCall({ url, method }: PanelCall): boolean {
+  const area = workspaceAreaOf(url);
+  if (area === null) {
+    return false;
+  }
+  return (
+    RUN_AREA.test(area) || (CARD_RUNS.test(area) && method === READ_METHOD)
+  );
+}
+
+/** As chamadas do painel ao serviço `task`: as tarefas do workspace e as decisões. */
+export function isTaskCall({ url }: PanelCall): boolean {
+  const area = workspaceAreaOf(url);
+  return area !== null && TASK_AREA.test(area);
+}
+
 /** As chamadas do painel ao serviço `board`: o resto do que o BFF repassa em `/v1/workspaces/{id}/...`. */
-export function isBoardCall(url: URL): boolean {
-  return workspaceAreaOf(url) !== null && !isProcessCall(url);
+export function isBoardCall(call: PanelCall): boolean {
+  const owned = isProcessCall(call) || isRunCall(call) || isTaskCall(call);
+  return workspaceAreaOf(call.url) !== null && !owned;
 }

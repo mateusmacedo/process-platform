@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { notFound } from '../service-refusal';
+import type { ExecutionPort } from './execution-port';
 import type {
   ActivityRecord,
   AttachmentRecord,
@@ -82,6 +83,7 @@ export class BoardWorld {
     string,
     readonly ActivityRecord[]
   >();
+  private executionPort: ExecutionPort | null = null;
 
   constructor({ workspaceId, members }: BoardWorldParams) {
     this.workspaceId = workspaceId;
@@ -122,7 +124,7 @@ export class BoardWorld {
       rules: [...(seed.rules ?? [])],
       doneColumnId: seed.doneColumnId ?? null,
       labels: (seed.labels ?? []).map((label) => ({ ...label })),
-      legacyBindings: null,
+      bindings: [],
       revision: 1,
       columns: seed.columns.map(columnOfSeed),
       cardTypes: (seed.cardTypes ?? []).map(cardTypeOfSeed),
@@ -286,5 +288,17 @@ export class BoardWorld {
   /** O card pelo título exato, em qualquer quadro; `undefined` sem ele. */
   cardByTitle(title: string): CardRecord | undefined {
     return this.cardList.find((card) => card.title === title);
+  }
+
+  /** Liga o quadro ao `run` e ao `task` simulados, que o `board` aciona na reserva, na delegação e na conclusão. */
+  connectExecution(port: ExecutionPort): void {
+    this.executionPort = port;
+  }
+
+  get execution(): ExecutionPort {
+    if (this.executionPort === null) {
+      throw new Error('O board simulado não está ligado ao run e ao task.');
+    }
+    return this.executionPort;
   }
 }

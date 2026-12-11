@@ -1,0 +1,137 @@
+import { intervene } from '../execution/interventions';
+import type {
+  InterventionKind,
+  JsonObject,
+  RunLifecycle,
+  RunRecord,
+  TimelineRecord,
+} from '../execution/records';
+import type { ExecutionWorld } from '../execution/world';
+import type {
+  ServiceAnswer,
+  ServiceHandler,
+  ServiceHandlers,
+  ServiceRequest,
+} from '../service-types';
+
+const OK = 200;
+const ACCEPTED = 202;
+const LIFECYCLES: readonly RunLifecycle[] = [
+  'active',
+  'paused',
+  'cancelling',
+  'closed',
+];
+
+type RunRequest = ServiceRequest<ExecutionWorld>;
+
+/** Os dados do processo no formato do `RunStepData` do `run`, pelo endereço da etapa. */
+function dataView(run: RunRecord): JsonObject {
+  const data: Record<string, JsonObject> = {};
+  for (const [step, stepData] of Object.entries(run.data)) {
+    data[step] = {
+      values: { ...stepData.values },
+      exit: stepData.exit,
+      note: stepData.note,
+      inputs: { ...stepData.inputs },
+    };
+  }
+  return data;
+}
+
+/** A execução no formato do `RunResponse` do `run`. */
+export function runView(run: RunRecord): JsonObject {
+  return {
+    runId: run.runId,
+    cardId: run.cardId,
+    boardId: run.boardId,
+    processId: run.processId,
+    processVersion: run.processVersion,
+    processName: run.processName,
+    bindingKey: run.bindingKey,
+    bindingVersion: run.bindingVersion,
+    milestones: [...run.milestones],
+    trigger: run.trigger,
+    startedBy: run.startedBy,
+    startedAt: run.startedAt,
+    lifecycle: run.lifecycle,
+    activations: run.activations.map((activation) => ({
+      taskId: activation.taskId,
+      step: activation.step,
+      stepName: activation.stepName,
+      waiting: activation.waiting,
+      milestone: activation.milestone,
+    })),
+    data: dataView(run),
+    pending: run.pending === null ? null : { ...run.pending },
+    closing:
+      run.closing === null
+        ? null
+        : {
+            ...run.closing,
+            outcome:
+              run.closing.outcome === null ? null : { ...run.closing.outcome },
+          },
+  };
+}
+
+function timelineEntryView(entry: TimelineRecord): JsonObject {
+  return { ...entry, body: { ...entry.body } };
+}
+
+/** Uma página só: o e2e não tem execuções nem fatos que passem do tamanho da página do serviço. */
+function runsPage(runs: readonly RunRecord[]): ServiceAnswer {
+  return { status: OK, body: { items: runs.map(runView), nextCursor: null } };
+}
+
+function lifecycleOf(query: URLSearchParams): RunLifecycle | undefined {
+  const state = query.get('state');
+  return LIFECYCLES.find((lifecycle) => lifecycle === state);
+}
+
+function listRuns({ world, query }: RunRequest): ServiceAnswer {
+  return runsPage(world.listRuns({ lifecycle: lifecycleOf(query) }));
+}
+
+function listCardRuns({ world, params }: RunRequest): ServiceAnswer {
+  return runsPage(world.runsOfCard(params.cardId));
+}
+
+function viewRun({ world, params }: RunRequest): ServiceAnswer {
+  return { status: OK, body: runView(world.run(params.runId)) };
+}
+
+function listTimeline({ world, params }: RunRequest): ServiceAnswer {
+  const run = world.run(params.runId);
+  const items = world.timeline(run.runId).map(timelineEntryView);
+  return { status: OK, body: { items, nextCursor: null } };
+}
+
+function reasonOf(body: unknown): string | null {
+  const reason = ((body ?? {}) as JsonObject).reason;
+  return typeof reason === 'string' && reason.trim() !== '' ? reason : null;
+}
+
+/** Pausar, retomar ou cancelar: `202` com a execução e o pedido pendente, que o motor atende logo depois. */
+function intervention(kind: InterventionKind): ServiceHandler<ExecutionWorld> {
+  return ({ world, params, body }) => {
+    const requested = intervene({
+      world,
+      runId: params.runId,
+      kind,
+      reason: reasonOf(body),
+    });
+    return { status: ACCEPTED, body: runView(requested) };
+  };
+}
+
+/** Os handlers do `run`, pelo método e pelo caminho do contrato depois de `/v1/workspaces/{workspaceId}`. */
+export const RUN_HANDLERS: ServiceHandlers<ExecutionWorld> = {
+  'get /runs': listRuns,
+  'get /cards/{cardId}/runs': listCardRuns,
+  'get /runs/{runId}': viewRun,
+  'get /runs/{runId}/timeline': listTimeline,
+  'post /runs/{runId}/cancellations': intervention('cancel'),
+  'post /runs/{runId}/pauses': intervention('pause'),
+  'post /runs/{runId}/resumptions': intervention('resume'),
+};

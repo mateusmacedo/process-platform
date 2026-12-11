@@ -1,0 +1,64 @@
+import type { DataValue, OutcomeKind } from './records';
+
+/** O que uma etapa resolvida sem pessoa deixou para as seguintes, como o interpretador guardaria. */
+export interface ScriptStepData {
+  readonly values?: Readonly<Record<string, DataValue>>;
+  /** O nome da saída seguida, como "Baixo" numa decisão automática. */
+  readonly exit?: string;
+  readonly inputs?: Readonly<Record<string, DataValue>>;
+}
+
+/** Uma etapa em que a execução para: o endereço do bloco no desenho e, na espera de um marco, o nome do marco. */
+export interface ScriptStep {
+  readonly step: string;
+  /** Com ele, a etapa espera o `board` levar o card ao marco, e não uma pessoa. */
+  readonly milestone?: string;
+  /**
+   * Os valores com que os campos da etapa começam, pelo id do campo: o que o interpretador calcularia pelas expressões
+   * de valor inicial, que o e2e não avalia.
+   */
+  readonly initialValues?: Readonly<Record<string, string | boolean>>;
+  /** As etapas que o `run` resolveu sozinho no caminho até esta (uma decisão automática), pelo endereço. */
+  readonly passedThrough?: Readonly<Record<string, ScriptStepData>>;
+}
+
+/** Uma parada da execução: as etapas abertas ao mesmo tempo; o texto é o endereço de uma etapa que espera uma pessoa. */
+export type ScriptStop = readonly (string | ScriptStep)[];
+
+/**
+ * O caminho que a execução de um processo percorre no e2e, porque o `run` simulado não interpreta o desenho: as
+ * paradas em ordem (a seguinte abre quando todas as etapas da atual foram decididas) e o desfecho depois da última.
+ */
+export interface RunScript {
+  readonly processId: string;
+  readonly stops: readonly ScriptStop[];
+  /** Sem ele, `completed`. */
+  readonly outcome?: OutcomeKind;
+}
+
+/** O "Processo de exemplo" da base do e2e: "Primeira etapa" e o fim. */
+export const EXAMPLE_RUN: RunScript = {
+  processId: 'process-1',
+  stops: [['task-1']],
+};
+
+/**
+ * O "Pedido de compra" com o valor alto: o pedido, a aprovação, a decisão pelo valor (que o `run` avalia sozinho), as
+ * cotações e a reserva em paralelo, a conferência dentro do subprocesso "Pagamento" e o fim "Compra feita".
+ */
+export const PURCHASE_RUN: RunScript = {
+  processId: 'process-purchase',
+  stops: [
+    ['request'],
+    ['approve'],
+    ['quote', 'reserve'],
+    ['payment/pay-check'],
+  ],
+};
+
+/** O "Pedido de compra" com a aprovação rejeitada: depois dela, o fim "Compra recusada". */
+export const REFUSED_PURCHASE_RUN: RunScript = {
+  processId: 'process-purchase',
+  stops: [['request'], ['approve']],
+  outcome: 'rejected',
+};

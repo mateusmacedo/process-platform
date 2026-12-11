@@ -166,20 +166,6 @@ function turnRuleOff(request: BoardRequest): BoardAnswer {
   return commitBoardAnswer({ request, board: { ...board, rules } });
 }
 
-function bindLegacy(request: BoardRequest): BoardAnswer {
-  const board = editableBoard(request);
-  const legacyBindings = bodyOf(request).json;
-  return commitBoardAnswer({ request, board: { ...board, legacyBindings } });
-}
-
-function unbindLegacy(request: BoardRequest): BoardAnswer {
-  const board = editableBoard(request);
-  return commitBoardAnswer({
-    request,
-    board: { ...board, legacyBindings: null },
-  });
-}
-
 interface LabelPick {
   readonly board: BoardRecord;
   readonly labelId: string;
@@ -259,8 +245,6 @@ export const BOARD_HANDLERS: HandlerTable = {
   'delete /boards/{boardId}/done-column': clearDoneColumn,
   'put /boards/{boardId}/rules/{rule}': turnRuleOn,
   'delete /boards/{boardId}/rules/{rule}': turnRuleOff,
-  'put /boards/{boardId}/legacy-bindings': bindLegacy,
-  'delete /boards/{boardId}/legacy-bindings': unbindLegacy,
   'post /boards/{boardId}/labels': createLabel,
   'patch /boards/{boardId}/labels/{labelId}': changeLabel,
   'delete /boards/{boardId}/labels/{labelId}': deleteLabel,

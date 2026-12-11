@@ -71,3 +71,43 @@ export function withRenamedBlock({
   );
   return { ...seed, draft: JSON.parse(text) as JsonObject };
 }
+
+export interface WithMilestoneParams {
+  readonly seed: ProcessSeed;
+  /** O bloco que ganha o marco, em todas as versões publicadas e no rascunho. */
+  readonly nodeId: string;
+  readonly milestone: string;
+}
+
+interface MilestoneInDocument {
+  readonly document: JsonObject;
+  readonly params: WithMilestoneParams;
+}
+
+function documentWithMilestone({
+  document,
+  params,
+}: MilestoneInDocument): JsonObject {
+  const graph = document.graph as JsonObject;
+  const nodes = (graph.nodes as readonly JsonObject[]).map((node) => {
+    if (node.id !== params.nodeId) {
+      return node;
+    }
+    const data = node.data as JsonObject;
+    return { ...node, data: { ...data, milestone: params.milestone } };
+  });
+  return { ...document, graph: { ...graph, nodes } };
+}
+
+/** O mesmo processo com um "Marco do quadro" num bloco, já publicado: o vínculo liga o marco a uma coluna. */
+export function withMilestone(params: WithMilestoneParams): ProcessSeed {
+  const { seed } = params;
+  return {
+    ...seed,
+    draft: documentWithMilestone({ document: seed.draft, params }),
+    versions: (seed.versions ?? []).map((version) => ({
+      ...version,
+      document: documentWithMilestone({ document: version.document, params }),
+    })),
+  };
+}

@@ -10,7 +10,9 @@
     "implicitDependencies": [
       "backoffice",
       "board",
-      "process"
+      "process",
+      "run",
+      "task"
     ]
   }
 }
