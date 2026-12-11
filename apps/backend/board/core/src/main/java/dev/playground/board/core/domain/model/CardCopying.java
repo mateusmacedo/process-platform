@@ -10,7 +10,7 @@ import java.util.Optional;
 /**
  * A cópia de cartões de um quadro: um cartão novo na coluna do original, com
  * o conteúdo dele e as etiquetas que o catálogo ainda tem; bloqueadores,
- * relações, filhos, anexos e campos de transição ficam no original.
+ * relações, filhos e anexos ficam no original.
  */
 public record CardCopying(BoardLabels catalog, CodePrefix prefix,
     Authorship by) {
@@ -36,7 +36,7 @@ public record CardCopying(BoardLabels catalog, CodePrefix prefix,
         original.type(), original.fields(), original.labelsIn(catalog),
         original.due(), original.checklist(), original.assignee(), copyParent,
         List.of(), List.of(), ChildCounts.none(), 0, Optional.empty(),
-        Revision.unsaved(), LegacyFields.none());
+        Revision.unsaved());
     Occurrence occurrence = by.occurrence(copyId.value());
     return new Change<>(copy,
         List.of(

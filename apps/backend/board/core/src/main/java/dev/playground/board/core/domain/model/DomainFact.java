@@ -11,7 +11,7 @@ package dev.playground.board.core.domain.model;
  */
 public sealed interface DomainFact
     permits BoardFact, ColumnFact, CardFact, CardTypeFact, CommentFact,
-    LegacyFact {
+    BindingFact {
 
   Occurrence occurrence();
 

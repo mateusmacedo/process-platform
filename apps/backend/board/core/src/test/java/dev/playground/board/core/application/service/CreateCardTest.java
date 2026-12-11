@@ -42,8 +42,8 @@ class CreateCardTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final Deque<CardId> ids = new ArrayDeque<>(List.of(FIRST, SECOND));
   private final CreateCard createCard = new CreateCard(purchases.grants,
-      purchases.boards, purchases.columns, purchases.cards, ids::removeFirst,
-      CLOCK);
+      purchases.boards, purchases.columns, purchases.cards, purchases.bindings,
+      ids::removeFirst, PurchasesBoard::nextRun, CLOCK);
 
   private CardView create(ColumnId column, String title) {
     return await(createCard.execute(

@@ -14,6 +14,7 @@ import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.RelationChange;
+import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
@@ -114,22 +115,47 @@ public interface Cards {
   Uni<Results> list(WorkspaceId workspace, Listing listing);
 
   /**
+   * O cartão que o índice da tarefa aponta como o filho que a executa;
+   * {@code null} quando a tarefa nunca foi delegada. O filho pode já ter
+   * saído do quadro: quem lê confere o elo no próprio cartão.
+   */
+  Uni<CardId> delegatedTo(WorkspaceId workspace, TaskId task);
+
+  /**
    * NOTE: {@code board} já tem o número seguinte, e {@code column}, a ocupação e
    * o fim com o cartão; o número do cartão é o que o quadro gravado precisa ter.
    * {@code parent} é o pai do cartão que nasce filho, já com ele na contagem
    * dos filhos e, quando a criação também muda o pai, com os fatos dele.
    */
   record NewCard(Board board, Column column, Change<Card> card,
-      Optional<Change<Card>> parent) {
+      Optional<Change<Card>> parent, Optional<DelegationClaim> claim) {
     public NewCard {
       requireBoard(board);
       Objects.requireNonNull(column, "column");
       Objects.requireNonNull(card, "card");
       Objects.requireNonNull(parent, "parent");
+      Objects.requireNonNull(claim, "claim");
+    }
+
+    public NewCard(Board board, Column column, Change<Card> card,
+        Optional<Change<Card>> parent) {
+      this(board, column, card, parent, Optional.empty());
     }
 
     public NewCard(Board board, Column column, Change<Card> card) {
       this(board, column, card, Optional.empty());
+    }
+  }
+
+  /**
+   * O índice da tarefa delegada, gravado com o cartão filho que nasce para
+   * executá-la: com a condição de não existir ou de ainda apontar para o
+   * filho lido antes ({@code released}), que já não segura a tarefa.
+   */
+  record DelegationClaim(TaskId task, Optional<CardId> released) {
+    public DelegationClaim {
+      Objects.requireNonNull(task, "task");
+      Objects.requireNonNull(released, "released");
     }
   }
 

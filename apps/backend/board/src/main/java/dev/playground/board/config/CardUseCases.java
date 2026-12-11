@@ -1,7 +1,6 @@
 package dev.playground.board.config;
 
 import dev.playground.board.core.application.service.ArchiveCard;
-import dev.playground.board.core.application.service.ClearCardLegacy;
 import dev.playground.board.core.application.service.CopyCard;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.EditCard;
@@ -10,9 +9,10 @@ import dev.playground.board.core.application.service.ListCardActivity;
 import dev.playground.board.core.application.service.ListCards;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.RestoreCard;
-import dev.playground.board.core.application.service.StoreCardLegacy;
 import dev.playground.board.core.application.service.ViewCard;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.RunId;
+import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CardActivities;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
@@ -20,6 +20,7 @@ import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
+import dev.playground.board.core.domain.port.out.Tasks;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import java.time.Clock;
@@ -40,9 +41,9 @@ public class CardUseCases {
   @Produces
   @ApplicationScoped
   CreateCard createCard(Grants grants, Boards boards, Columns columns,
-      Cards cards, Clock clock) {
-    return new CreateCard(grants, boards, columns, cards,
-        () -> new CardId(Ids.newId()), clock);
+      Cards cards, Bindings bindings, Clock clock) {
+    return new CreateCard(grants, boards, columns, cards, bindings,
+        () -> new CardId(Ids.newId()), () -> new RunId(Ids.newId()), clock);
   }
 
   @Produces
@@ -61,8 +62,9 @@ public class CardUseCases {
   @Produces
   @ApplicationScoped
   MoveCard moveCard(Grants grants, Boards boards, Columns columns, Cards cards,
-      Clock clock) {
-    return new MoveCard(grants, boards, columns, cards, clock);
+      Bindings bindings, Tasks tasks, Clock clock) {
+    return new MoveCard(grants, boards, columns, cards, bindings, tasks,
+        () -> new RunId(Ids.newId()), clock);
   }
 
   @Produces
@@ -82,8 +84,8 @@ public class CardUseCases {
   @Produces
   @ApplicationScoped
   CopyCard copyCard(Grants grants, Boards boards, Columns columns, Cards cards,
-      Clock clock) {
-    return new CopyCard(grants, boards, columns, cards,
+      Bindings bindings, Clock clock) {
+    return new CopyCard(grants, boards, columns, cards, bindings,
         () -> new CardId(Ids.newId()), clock);
   }
 
@@ -99,19 +101,5 @@ public class CardUseCases {
   ListCardActivity listCardActivity(Grants grants, Cards cards,
       CardActivities activities) {
     return new ListCardActivity(grants, cards, activities);
-  }
-
-  @Produces
-  @ApplicationScoped
-  StoreCardLegacy storeCardLegacy(Grants grants, Boards boards, Cards cards,
-      Clock clock) {
-    return new StoreCardLegacy(grants, boards, cards, clock);
-  }
-
-  @Produces
-  @ApplicationScoped
-  ClearCardLegacy clearCardLegacy(Grants grants, Boards boards, Cards cards,
-      Clock clock) {
-    return new ClearCardLegacy(grants, boards, cards, clock);
   }
 }

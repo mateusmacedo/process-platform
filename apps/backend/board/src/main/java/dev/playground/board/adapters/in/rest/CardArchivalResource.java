@@ -62,9 +62,11 @@ public class CardArchivalResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
-      description = "Cartão já arquivado, descendentes demais para uma"
-          + " transação, coluna travada (column_locked), disputa com outro"
-          + " pedido ou chave de idempotência reaproveitada",
+      description = "Cartão já arquivado, cartão da árvore com execução em"
+          + " curso (card_has_active_run: cancele antes), descendentes"
+          + " demais para uma transação, coluna travada (column_locked),"
+          + " disputa com outro pedido ou chave de idempotência"
+          + " reaproveitada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",

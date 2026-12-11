@@ -59,8 +59,10 @@ public class CardCopiesResource {
   @APIResponse(responseCode = "409",
       description = "Cartão arquivado, descendentes demais para uma"
           + " transação, coluna travada (column_locked), coluna cheia sob"
-          + " limite rígido (column_wip_limit), disputa com outro pedido ou"
-          + " chave de idempotência reaproveitada",
+          + " limite rígido (column_wip_limit), cópia que cairia numa coluna"
+          + " protegida por um vínculo do tipo dela (card_guarded_column, com"
+          + " as ações possíveis em error.allowedActions), disputa com outro"
+          + " pedido ou chave de idempotência reaproveitada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",

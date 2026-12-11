@@ -2,7 +2,6 @@ package dev.playground.board.config;
 
 import dev.playground.board.core.application.service.AddBoardLabel;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
-import dev.playground.board.core.application.service.ClearBoardLegacy;
 import dev.playground.board.core.application.service.ClearDoneColumn;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.DeleteBoard;
@@ -12,7 +11,6 @@ import dev.playground.board.core.application.service.EditBoardLabel;
 import dev.playground.board.core.application.service.EnableBoardRule;
 import dev.playground.board.core.application.service.ListBoards;
 import dev.playground.board.core.application.service.RemoveBoardLabel;
-import dev.playground.board.core.application.service.StoreBoardLegacy;
 import dev.playground.board.core.application.service.ViewBoard;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.LabelId;
@@ -124,19 +122,5 @@ public class UseCases {
   RemoveBoardLabel removeBoardLabel(Grants grants, Boards boards,
       Clock clock) {
     return new RemoveBoardLabel(grants, boards, clock);
-  }
-
-  @Produces
-  @ApplicationScoped
-  StoreBoardLegacy storeBoardLegacy(Grants grants, Boards boards,
-      Clock clock) {
-    return new StoreBoardLegacy(grants, boards, clock);
-  }
-
-  @Produces
-  @ApplicationScoped
-  ClearBoardLegacy clearBoardLegacy(Grants grants, Boards boards,
-      Clock clock) {
-    return new ClearBoardLegacy(grants, boards, clock);
   }
 }

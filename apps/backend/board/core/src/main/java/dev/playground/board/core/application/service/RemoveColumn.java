@@ -3,6 +3,7 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardBindings;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -13,6 +14,7 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -22,7 +24,8 @@ import java.util.Objects;
 
 /**
  * Remove a coluna sem cartões, sobre a revisão que quem pede leu. A última
- * coluna do quadro e a coluna de conclusão não saem.
+ * coluna do quadro, a coluna de conclusão e a coluna citada pela versão em uso
+ * de um vínculo ({@code column_in_use}) não saem.
  */
 public final class RemoveColumn {
 
@@ -41,13 +44,15 @@ public final class RemoveColumn {
   private final Grants grants;
   private final Boards boards;
   private final Columns columns;
+  private final Bindings bindings;
   private final Clock clock;
 
   public RemoveColumn(Grants grants, Boards boards, Columns columns,
-      Clock clock) {
+      Bindings bindings, Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.columns = Objects.requireNonNull(columns, "columns");
+    this.bindings = Objects.requireNonNull(bindings, "bindings");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
@@ -58,18 +63,21 @@ public final class RemoveColumn {
         .flatMap(context -> BoardLookup
             .require(boards, command.workspace(), command.board())
             .flatMap(board -> columns.of(command.workspace(), board.id())
-                .map(found -> removal(board, new BoardColumns(found), command,
-                    context)))
+                .flatMap(found -> bindings
+                    .current(command.workspace(), board.id())
+                    .map(inUse -> removal(board, new BoardColumns(found),
+                        new BoardBindings(inUse), command, context))))
             .flatMap(removal -> columns.delete(command.workspace(), removal,
                 context)));
   }
 
   private Change<Column> removal(Board board, BoardColumns all,
-      Command command, CommandContext context) {
+      BoardBindings inUse, Command command, CommandContext context) {
     Column read = all.require(command.column());
     read.revision().requireMatches(command.expected(), "A coluna");
     all.requireAnotherBesides(read.id());
     board.requireNotDone(read.id());
+    inUse.requireUnused(read);
     Authorship by = new Authorship(command.workspace(), context.actor(),
         clock.instant());
     return read.remove(by);

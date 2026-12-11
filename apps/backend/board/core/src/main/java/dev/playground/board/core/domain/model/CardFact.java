@@ -1,6 +1,7 @@
 package dev.playground.board.core.domain.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Fatos do cartão (ADR 0037), dos quais sai o histórico dele.
@@ -10,6 +11,8 @@ import java.util.List;
  * que só registra que ela mudou.
  */
 public sealed interface CardFact extends DomainFact {
+
+  String MILESTONE_APPLIED = "card.milestone-applied.v1";
 
   record CardCreated(Occurrence occurrence, String boardId, String columnId,
       long number, String title) implements CardFact {
@@ -358,6 +361,145 @@ public sealed interface CardFact extends DomainFact {
     @Override
     public String type() {
       return "card.copied.v1";
+    }
+  }
+
+  /**
+   * O cartão reservou a execução {@code runId} e pediu ao {@code run} que a
+   * inicie: o comando {@code run.start-requested.v1} de
+   * {@code packages/contracts}, com os marcos que o vínculo liga a uma coluna.
+   */
+  record RunStartRequested(Occurrence occurrence, String runId, String cardId,
+      String boardId, String bindingKey, int bindingVersion, String processId,
+      int processVersion, List<String> milestones, String trigger)
+      implements
+        CardFact {
+
+    public RunStartRequested {
+      milestones = List.copyOf(milestones);
+    }
+
+    @Override
+    public String type() {
+      return "run.start-requested.v1";
+    }
+  }
+  /**
+   * O cartão nasceu para executar a etapa de outro cartão: a tarefa, o dono e
+   * a execução dele (só no histórico do filho, sem consumidor fora).
+   */
+  record StepDelegated(Occurrence occurrence, String taskId,
+      String ownerCardId, String runId) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.step-delegated.v1";
+    }
+  }
+
+  /**
+   * O cartão filho que executa uma etapa delegada foi levado por uma pessoa
+   * para a coluna de conclusão, e o {@code board} pede ao {@code task} que
+   * conclua a tarefa em nome dela: o comando
+   * {@code task.completion-requested.v1} de {@code packages/contracts}.
+   */
+  record TaskCompletionRequested(Occurrence occurrence, String taskId,
+      String runId, String cardId, String cardTitle) implements CardFact {
+
+    @Override
+    public String type() {
+      return "task.completion-requested.v1";
+    }
+  }
+
+  /**
+   * O cartão filho deixou de executar a etapa delegada, porque a tarefa foi
+   * decidida com a ação {@code action} (só no histórico do filho, sem
+   * consumidor fora).
+   */
+  record StepReleased(Occurrence occurrence, String taskId, String runId,
+      String action) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.step-released.v1";
+    }
+  }
+
+  /**
+   * O cartão filho deixou de executar a etapa delegada sem a decisão da
+   * tarefa, porque a execução dela acabou pela causa {@code cause} (só no
+   * histórico do filho, sem consumidor fora).
+   */
+  record StepEnded(Occurrence occurrence, String taskId, String runId,
+      String cause) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.step-ended.v1";
+    }
+  }
+
+  /**
+   * A execução reservada no cartão acabou, pela causa que o {@code run}
+   * informou, e o cartão ficou livre para outra.
+   */
+  record RunReleased(Occurrence occurrence, String runId, String cause)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.run-released.v1";
+    }
+  }
+
+  /**
+   * O cartão foi para a coluna do marco que a execução pediu, ou já estava
+   * nela: a resposta ao {@code card.milestone-requested.v1}, com o resultado
+   * {@code applied}.
+   */
+  record MilestoneApplied(Occurrence occurrence, String runId, String cardId,
+      String milestone, String result, String columnId) implements CardFact {
+
+    public static final String APPLIED = "applied";
+
+    public MilestoneApplied {
+      if (!APPLIED.equals(result)) {
+        throw new IllegalArgumentException(
+            "o marco aplicado tem o resultado applied: " + result);
+      }
+    }
+
+    @Override
+    public String type() {
+      return MILESTONE_APPLIED;
+    }
+  }
+
+  /**
+   * O {@code board} recusou levar o cartão para a coluna do marco, com o
+   * código da regra que recusou: a resposta ao
+   * {@code card.milestone-requested.v1}, com o resultado {@code refused}.
+   */
+  record MilestoneRefused(Occurrence occurrence, String runId, String cardId,
+      String milestone, String result, String columnId, String reason)
+      implements
+        CardFact {
+
+    public static final String REFUSED = "refused";
+
+    public MilestoneRefused {
+      if (!REFUSED.equals(result)) {
+        throw new IllegalArgumentException(
+            "o marco recusado tem o resultado refused: " + result);
+      }
+      Objects.requireNonNull(reason, "reason");
+    }
+
+    @Override
+    public String type() {
+      return MILESTONE_APPLIED;
     }
   }
 }

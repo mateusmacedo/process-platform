@@ -28,6 +28,7 @@ import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WipLimit;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
@@ -67,6 +68,8 @@ final class PurchasesBoard {
       log);
   final SimpleFieldsValidator validator = new SimpleFieldsValidator();
   final FixedGrants grants = new FixedGrants();
+  final InMemoryBindings bindings = new InMemoryBindings(log);
+  final InMemoryTasks tasks = new InMemoryTasks();
 
   PurchasesBoard() {
     boards.put(stored(0));
@@ -76,6 +79,11 @@ final class PurchasesBoard {
     columns.put(WORKSPACE, column(TODO, "A fazer", first));
     columns.put(WORKSPACE, column(DOING, "Fazendo", second));
     columns.put(WORKSPACE, column(DONE, "Feito", third));
+  }
+
+  /** A execução que os casos de uso reservam nos testes. */
+  static RunId nextRun() {
+    return new RunId("run-1");
   }
 
   static Column column(ColumnId id, String name, Position position) {

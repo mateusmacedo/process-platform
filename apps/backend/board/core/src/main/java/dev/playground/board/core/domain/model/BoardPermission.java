@@ -2,12 +2,17 @@ package dev.playground.board.core.domain.model;
 
 import java.util.Optional;
 
-/** Permissões do catálogo do {@code access} que valem para quadros e cartões. */
+/**
+ * Permissões do catálogo do {@code access} que valem para quadros e cartões,
+ * inclusive a de iniciar a execução de um processo no cartão.
+ */
 public enum BoardPermission {
   READ("boards:read"),
   CREATE("boards:create"),
   UPDATE("boards:update"),
-  DELETE("boards:delete");
+  DELETE("boards:delete"),
+  START_EXECUTIONS("executions:start"),
+  COMPLETE_TASKS("tasks:complete");
 
   private final String value;
 

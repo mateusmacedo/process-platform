@@ -27,7 +27,8 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Optional<CardDue> due, Checklist checklist, Optional<PersonId> assignee,
     Optional<CardId> parent, List<CardId> blockers, List<CardId> relations,
     ChildCounts children, int attachments, Optional<Archival> archival,
-    Revision revision, LegacyFields legacy) {
+    Revision revision, Optional<RunReservation> run,
+    Optional<StepDelegation> delegation) {
 
   public static final int TITLE_MAX_LENGTH = 200;
   public static final int DESCRIPTION_MAX_LENGTH = 10_000;
@@ -48,7 +49,8 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Objects.requireNonNull(children, "children");
     Objects.requireNonNull(archival, "archival");
     Objects.requireNonNull(revision, "revision");
-    Objects.requireNonNull(legacy, "legacy");
+    Objects.requireNonNull(run, "run");
+    Objects.requireNonNull(delegation, "delegation");
     labels = List.copyOf(labels);
     blockers = List.copyOf(blockers);
     relations = List.copyOf(relations);
@@ -93,8 +95,24 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   }
 
   /**
-   * O cartão sem campos de transição: o novo, a cópia e o que o motor do
-   * painel ainda não usou.
+   * O cartão que não executa etapa delegada de outro cartão: todo cartão que
+   * não nasceu de uma delegação ({@link CardDelegating}).
+   */
+  public Card(CardId id, BoardId board, ColumnId column, long number,
+      Position position, String title, String description,
+      Optional<CardTypeId> type, CardFieldValues fields, List<LabelId> labels,
+      Optional<CardDue> due, Checklist checklist, Optional<PersonId> assignee,
+      Optional<CardId> parent, List<CardId> blockers, List<CardId> relations,
+      ChildCounts children, int attachments, Optional<Archival> archival,
+      Revision revision, Optional<RunReservation> run) {
+    this(id, board, column, number, position, title, description, type,
+        fields, labels, due, checklist, assignee, parent, blockers, relations,
+        children, attachments, archival, revision, run, Optional.empty());
+  }
+
+  /**
+   * O cartão sem execução reservada: o novo, a cópia e o que nunca iniciou um
+   * processo ({@link CardRunning}).
    */
   public Card(CardId id, BoardId board, ColumnId column, long number,
       Position position, String title, String description,
@@ -105,7 +123,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
       Revision revision) {
     this(id, board, column, number, position, title, description, type,
         fields, labels, due, checklist, assignee, parent, blockers, relations,
-        children, attachments, archival, revision, LegacyFields.none());
+        children, attachments, archival, revision, Optional.empty());
   }
 
   /** O cartão que está nas colunas, sem arquivamento e sem relações. */
@@ -313,93 +331,101 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
   Card placedAt(ColumnId newColumn, Position newPosition) {
     return new Card(id, board, newColumn, number, newPosition, title,
         description, type, fields, labels, due, checklist, assignee, parent,
-        blockers, relations, children, attachments, archival, revision,
-        legacy);
+        blockers, relations, children, attachments, archival, revision, run,
+        delegation);
   }
 
   Card withType(Optional<CardTypeId> newType, CardFieldValues values) {
     return new Card(id, board, column, number, position, title, description,
         newType, values, labels, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, legacy);
+        relations, children, attachments, archival, revision, run, delegation);
   }
 
   Card withLabels(List<LabelId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, changed, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, legacy);
+        relations, children, attachments, archival, revision, run, delegation);
   }
 
   Card withDue(Optional<CardDue> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, changed, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, legacy);
+        relations, children, attachments, archival, revision, run, delegation);
   }
 
   Card withChecklist(Checklist changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, changed, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, legacy);
+        relations, children, attachments, archival, revision, run, delegation);
   }
 
   Card withAssignee(Optional<PersonId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, changed, parent, blockers,
-        relations, children, attachments, archival, revision, legacy);
+        relations, children, attachments, archival, revision, run, delegation);
   }
 
   Card withParent(Optional<CardId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, changed, blockers,
-        relations, children, attachments, archival, revision, legacy);
+        relations, children, attachments, archival, revision, run, delegation);
   }
 
   Card withBlockers(List<CardId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, changed,
-        relations, children, attachments, archival, revision, legacy);
+        relations, children, attachments, archival, revision, run, delegation);
   }
 
   Card withRelations(List<CardId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        changed, children, attachments, archival, revision, legacy);
+        changed, children, attachments, archival, revision, run, delegation);
   }
 
   Card withArchival(Optional<Archival> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, changed, revision, legacy);
+        relations, children, attachments, changed, revision, run, delegation);
   }
 
-  Card withLegacy(LegacyFields changed) {
+  Card withRun(Optional<RunReservation> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, changed);
+        relations, children, attachments, archival, revision, changed,
+        delegation);
+  }
+
+  Card withDelegation(Optional<StepDelegation> changed) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, labels, due, checklist, assignee, parent, blockers,
+        relations, children, attachments, archival, revision, run,
+        changed);
   }
 
   private Card withTitle(String changed) {
     return new Card(id, board, column, number, position, changed,
         description, type, fields, labels, due, checklist, assignee, parent,
-        blockers, relations, children, attachments, archival, revision,
-        legacy);
+        blockers, relations, children, attachments, archival, revision, run,
+        delegation);
   }
 
   private Card withDescription(String changed) {
     return new Card(id, board, column, number, position, title, changed,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, legacy);
+        relations, children, attachments, archival, revision, run, delegation);
   }
 
   private Card withChildren(ChildCounts changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, changed, attachments, archival, revision, legacy);
+        relations, changed, attachments, archival, revision, run, delegation);
   }
 
   private Card withAttachments(int count) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, children, count, archival, revision, legacy);
+        relations, children, count, archival, revision, run, delegation);
   }
 
   private void requireOwn(Attachment attachment) {

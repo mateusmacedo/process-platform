@@ -78,7 +78,9 @@ public class BoardCardsResource {
   }
 
   @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
-      description = "Cartão criado no fim da coluna, com a revisão no ETag",
+      description = "Cartão criado no fim da coluna, com a revisão no ETag;"
+          + " na coluna de gatilho de um vínculo, com a execução reservada em"
+          + " runId e startPending verdadeiro",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
@@ -88,8 +90,10 @@ public class BoardCardsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
       description = "Coluna travada (column_locked), coluna cheia sob limite"
-          + " rígido (column_wip_limit) ou quadro disputado por outros"
-          + " pedidos (conflict)",
+          + " rígido (column_wip_limit), coluna protegida por um vínculo do"
+          + " tipo do cartão (card_guarded_column, com as ações possíveis em"
+          + " error.allowedActions) ou quadro disputado por outros pedidos"
+          + " (conflict)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
@@ -105,7 +109,8 @@ public class BoardCardsResource {
                 new BoardId(boardId), new ColumnId(request.columnId()),
                 request.title(), request.description(), request.parent(),
                 command))
-            .map(view -> CardReplies.reply(Outcome.CREATED, view)),
-        receipt -> replies.replay(workspaceId, receipt));
+            .map(view -> CardReplies.reply(Outcome.CREATED, view,
+                idempotencyKey)),
+        receipt -> replies.replay(workspaceId, receipt, idempotencyKey));
   }
 }

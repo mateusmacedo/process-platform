@@ -15,11 +15,15 @@ import static dev.playground.board.core.application.service.PurchasesBoard.occur
 import static dev.playground.board.core.application.service.PurchasesBoard.orderType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BindingTerms;
+import dev.playground.board.core.domain.model.BindingTrigger;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardFact.CardArchived;
@@ -31,12 +35,15 @@ import dev.playground.board.core.domain.model.CardFact.CardRestored;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.CardTypeMatch;
 import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.ColumnGuard;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.DomainFact;
+import dev.playground.board.core.domain.model.ManualColumnChanges;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import java.util.ArrayDeque;
@@ -71,7 +78,8 @@ class CardTreeCommandsTest {
   private final RestoreCard restoreCard = new RestoreCard(purchases.grants,
       purchases.boards, purchases.columns, purchases.cards, CLOCK);
   private final CopyCard copyCard = new CopyCard(purchases.grants,
-      purchases.boards, purchases.columns, purchases.cards, fresh::removeFirst,
+      purchases.boards, purchases.columns, purchases.cards, purchases.bindings,
+      fresh::removeFirst,
       CLOCK);
   private final ListArchivedCards listArchivedCards = new ListArchivedCards(
       purchases.grants, purchases.boards, purchases.cards);
@@ -317,6 +325,40 @@ class CardTreeCommandsTest {
     assertEquals(null, stored(new CardId("copy-3")));
   }
 
+  private void guard(CardTypeMatch type, ColumnId column) {
+    purchases.bindings.put(WORKSPACE,
+        BindingSamples.version(ID, BindingSamples.REVIEW, 2,
+            new BindingTerms(new BindingTrigger(TODO, type),
+                BindingSamples.PROCESS, List.of(), List.of(column),
+                ManualColumnChanges.ALLOWED)));
+  }
+
+  @Test
+  void refusesTheCopyOfADescendantThatWouldBeBornInAGuardedColumn() {
+    guard(CardTypeMatch.any(), DOING);
+    int written = purchases.log.facts().size();
+
+    BoardError error = assertThrows(BoardError.class, () -> copy(MOVE));
+
+    assertEquals(Code.CARD_GUARDED_COLUMN, error.code());
+    assertEquals(List.of(ColumnGuard.START_RUN), error.allowedActions());
+    assertEquals(List.of(), factsAfter(written));
+  }
+
+  @Test
+  void copiesTheTreeWhenNoCopyIsBornInAGuardedColumn() {
+    guard(CardTypeMatch.any(), DOING);
+
+    assertEquals(TODO, copy(TAPE).card().column());
+  }
+
+  @Test
+  void copiesIntoAColumnGuardedOnlyForAnotherCardType() {
+    guard(CardTypeMatch.of(ORDER), DOING);
+
+    assertEquals(TODO, copy(MOVE).card().column());
+  }
+
   @Test
   void refusesToCopyAnArchivedCard() {
     archive(MOVE);
@@ -329,7 +371,8 @@ class CardTreeCommandsTest {
   void refusesToChangeAnArchivedCardOrUseItAsReference() {
     archive(TAPE);
     MoveCard moveCard = new MoveCard(purchases.grants, purchases.boards,
-        purchases.columns, purchases.cards, CLOCK);
+        purchases.columns, purchases.cards, purchases.bindings, purchases.tasks,
+        PurchasesBoard::nextRun, CLOCK);
     AddChecklistItem addItem = new AddChecklistItem(purchases.grants,
         purchases.boards, purchases.cards, () -> new ChecklistItemId("i-1"),
         CLOCK);

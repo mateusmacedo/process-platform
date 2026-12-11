@@ -13,8 +13,6 @@ import dev.playground.board.core.domain.model.BoardFact.BoardRuleEnabled;
 import dev.playground.board.core.domain.model.BoardFact.CodePrefixChanged;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnChosen;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnCleared;
-import dev.playground.board.core.domain.model.LegacyFact.BoardLegacyCleared;
-import dev.playground.board.core.domain.model.LegacyFact.BoardLegacyStored;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -25,15 +23,13 @@ import java.util.Optional;
  * <p>
  * NOTE: {@code nextNumber} é o número que o próximo cartão recebe no código
  * ({@code QD-12}), e {@code cardCount} conta todos os cartões, inclusive os
- * arquivados; os dois mudam na mesma gravação que cria o cartão.
- * {@code legacy} são os campos de transição do motor de processos do painel,
- * que o quadro guarda sem ler. Cada mudança devolve o quadro novo e o fato
- * dela; a que não muda nada não tem fato.
+ * arquivados; os dois mudam na mesma gravação que cria o cartão. Cada
+ * mudança devolve o quadro novo e o fato dela; a que não muda nada não tem
+ * fato.
  */
 public record Board(BoardId id, WorkspaceId workspace, String name,
     CodePrefix codePrefix, BoardRules rules, Optional<ColumnId> doneColumn,
-    BoardLabels labels, long nextNumber, long cardCount, Revision revision,
-    LegacyFields legacy) {
+    BoardLabels labels, long nextNumber, long cardCount, Revision revision) {
 
   public static final int NAME_MAX_LENGTH = 80;
   private static final long FIRST_NUMBER = 1;
@@ -50,7 +46,6 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     Objects.requireNonNull(doneColumn, "doneColumn");
     Objects.requireNonNull(labels, "labels");
     Objects.requireNonNull(revision, "revision");
-    Objects.requireNonNull(legacy, "legacy");
     name = Text.required(name, "O nome do quadro é obrigatório");
     if (name.length() > NAME_MAX_LENGTH) {
       throw BoardError.invalidInput("O nome do quadro tem no máximo "
@@ -66,30 +61,18 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     }
   }
 
-  /**
-   * O quadro sem campos de transição: o novo e o que o motor do painel ainda
-   * não usou.
-   */
-  public Board(BoardId id, WorkspaceId workspace, String name,
-      CodePrefix codePrefix, BoardRules rules, Optional<ColumnId> doneColumn,
-      BoardLabels labels, long nextNumber, long cardCount, Revision revision) {
-    this(id, workspace, name, codePrefix, rules, doneColumn, labels,
-        nextNumber, cardCount, revision, LegacyFields.none());
-  }
-
   public static Change<Board> create(BoardId id, String name,
       CodePrefix codePrefix, Authorship by) {
     Board created = new Board(id, by.workspace(), name, codePrefix,
         BoardRules.none(), Optional.empty(), BoardLabels.none(), FIRST_NUMBER,
-        0,
-        Revision.unsaved(), LegacyFields.none());
+        0, Revision.unsaved());
     return Change.of(created, new BoardCreated(by.occurrence(id.value()),
         created.name(), codePrefix.value()));
   }
 
   public Change<Board> rename(String newName, Authorship by) {
     Board renamed = new Board(id, workspace, newName, codePrefix, rules,
-        doneColumn, labels, nextNumber, cardCount, revision, legacy);
+        doneColumn, labels, nextNumber, cardCount, revision);
     if (renamed.name().equals(name)) {
       return Change.none(this);
     }
@@ -102,7 +85,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, newPrefix, rules,
-        doneColumn, labels, nextNumber, cardCount, revision, legacy);
+        doneColumn, labels, nextNumber, cardCount, revision);
     return Change.of(changed,
         new CodePrefixChanged(by.occurrence(id.value()), newPrefix.value()));
   }
@@ -116,7 +99,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, codePrefix, rules,
-        Optional.of(column), labels, nextNumber, cardCount, revision, legacy);
+        Optional.of(column), labels, nextNumber, cardCount, revision);
     return Change.of(changed,
         new DoneColumnChosen(by.occurrence(id.value()), column.value()));
   }
@@ -126,7 +109,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, codePrefix, rules,
-        Optional.empty(), labels, nextNumber, cardCount, revision, legacy);
+        Optional.empty(), labels, nextNumber, cardCount, revision);
     return Change.of(changed,
         new DoneColumnCleared(by.occurrence(id.value())));
   }
@@ -136,8 +119,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
       return Change.none(this);
     }
     Board changed = new Board(id, workspace, name, codePrefix,
-        rules.with(rule), doneColumn, labels, nextNumber, cardCount, revision,
-        legacy);
+        rules.with(rule), doneColumn, labels, nextNumber, cardCount, revision);
     return Change.of(changed,
         new BoardRuleEnabled(by.occurrence(id.value()), rule.name()));
   }
@@ -148,7 +130,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     }
     Board changed = new Board(id, workspace, name, codePrefix,
         rules.without(rule), doneColumn, labels, nextNumber, cardCount,
-        revision, legacy);
+        revision);
     return Change.of(changed,
         new BoardRuleDisabled(by.occurrence(id.value()), rule.name()));
   }
@@ -209,7 +191,7 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     Board counted = new Board(id, workspace, name, codePrefix, rules,
         doneColumn, labels, Math.addExact(nextNumber, 1),
         Math.addExact(cardCount, 1),
-        revision, legacy);
+        revision);
     return new NumberedCard(counted, nextNumber);
   }
 
@@ -252,44 +234,8 @@ public record Board(BoardId id, WorkspaceId workspace, String name,
     }
   }
 
-  /**
-   * Guarda o valor de um campo de transição do quadro, sem ler; o mesmo valor
-   * fica como está, sem fato.
-   */
-  public Change<Board> storeLegacy(LegacyValue value, Authorship by) {
-    requireBoardField(value.field());
-    Optional<String> current = legacy.value(value.field());
-    if (current.isPresent() && current.get().equals(value.json())) {
-      return Change.none(this);
-    }
-    return Change.of(withLegacy(legacy.with(value)), new BoardLegacyStored(
-        by.occurrence(id.value()), value.field().jsonName()));
-  }
-
-  /** Tira o campo de transição do quadro; sem ele, fica como está. */
-  public Change<Board> clearLegacy(LegacyField field, Authorship by) {
-    requireBoardField(field);
-    if (legacy.value(field).isEmpty()) {
-      return Change.none(this);
-    }
-    return Change.of(withLegacy(legacy.without(field)),
-        new BoardLegacyCleared(by.occurrence(id.value()), field.jsonName()));
-  }
-
-  private Board withLegacy(LegacyFields changed) {
-    return new Board(id, workspace, name, codePrefix, rules, doneColumn,
-        labels, nextNumber, cardCount, revision, changed);
-  }
-
-  private static void requireBoardField(LegacyField field) {
-    if (field.owner() != LegacyField.Owner.BOARD) {
-      throw new IllegalArgumentException(
-          "o campo de transição não é do quadro: " + field.jsonName());
-    }
-  }
-
   private Board withLabels(BoardLabels changed) {
     return new Board(id, workspace, name, codePrefix, rules, doneColumn,
-        changed, nextNumber, cardCount, revision, legacy);
+        changed, nextNumber, cardCount, revision);
   }
 }

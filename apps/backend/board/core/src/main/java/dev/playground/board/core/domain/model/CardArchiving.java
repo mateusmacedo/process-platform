@@ -24,8 +24,10 @@ public final class CardArchiving {
   public static Change<Card> archiveWith(Card card, Card root,
       Authorship by) {
     card.requireLive();
+    requireNoRun(card);
     Card archived = card
-        .withArchival(Optional.of(new Archival(by.at(), root.id())));
+        .withArchival(Optional.of(new Archival(by.at(), root.id())))
+        .withDelegation(Optional.empty());
     return Change.of(archived,
         new CardArchived(by.occurrence(card.id().value()),
             card.column().value(), refUnlessSelf(card, root)));
@@ -71,5 +73,16 @@ public final class CardArchiving {
   /** O cartão arquivado ou restaurado junto, no fato; nulo quando é este. */
   private static CardRef refUnlessSelf(Card card, Card root) {
     return root.id().equals(card.id()) ? null : CardRef.of(root);
+  }
+
+  /**
+   * O cartão com execução reservada não vai para o arquivo: a execução
+   * ficaria presa num cartão que ninguém vê. Quem arquiva cancela antes.
+   */
+  private static void requireNoRun(Card card) {
+    if (card.run().isPresent()) {
+      throw BoardError.cardHasActiveRun(Card.THE_CARD + card.title()
+          + " tem uma execução em curso: cancele-a antes de arquivar.");
+    }
   }
 }

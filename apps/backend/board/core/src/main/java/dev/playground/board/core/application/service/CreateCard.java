@@ -3,16 +3,21 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardBindings;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.ColumnGuard;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.CommandRequest;
+import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -27,7 +32,11 @@ import java.util.function.Supplier;
  * Cria o cartão no fim da coluna, com o número seguinte do quadro. A coluna
  * travada e a de limite rígido cheia recusam o cartão; a de limite flexível
  * aceita. Com pai, do mesmo quadro, o cartão nasce filho dele ({@link
- * CardBirth}).
+ * CardBirth}). Na coluna de gatilho de um vínculo, o cartão nasce com a
+ * execução reservada e o pedido de início na mesma transação
+ * ({@link BoardBindings#startingOnBirth}). A coluna protegida por um vínculo
+ * do tipo do cartão recusa com {@code card_guarded_column} ({@link
+ * ColumnGuard}).
  *
  * <p>
  * NOTE: quando outro pedido muda o quadro ou a coluna entre a leitura e a
@@ -64,16 +73,21 @@ public final class CreateCard {
   private final Boards boards;
   private final Columns columns;
   private final Cards cards;
+  private final Bindings bindings;
   private final Supplier<CardId> ids;
+  private final Supplier<RunId> runs;
   private final Clock clock;
 
   public CreateCard(Grants grants, Boards boards, Columns columns, Cards cards,
-      Supplier<CardId> ids, Clock clock) {
+      Bindings bindings, Supplier<CardId> ids, Supplier<RunId> runs,
+      Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.columns = Objects.requireNonNull(columns, "columns");
     this.cards = Objects.requireNonNull(cards, "cards");
+    this.bindings = Objects.requireNonNull(bindings, "bindings");
     this.ids = Objects.requireNonNull(ids, "ids");
+    this.runs = Objects.requireNonNull(runs, "runs");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
@@ -97,10 +111,30 @@ public final class CreateCard {
                     new CardBirth.Request(id, command.column(),
                         command.title(), command.description(),
                         parent.map(Change::none)),
-                    by))))
+                    by)))
+            .flatMap(creation -> bindingsFor(command.workspace(), board)
+                .map(found -> started(found, creation, board, context, by))))
         .flatMap(creation -> WriteAttempts
             .stale(cards.create(creation, context))
             .map(card -> CardView.of(card, creation.board())));
+  }
+
+  /**
+   * WHY: a coluna de conclusão nunca dispara um vínculo, mas pode ser
+   * protegida por um; toda criação lê os vínculos do quadro.
+   */
+  private Uni<BoardBindings> bindingsFor(WorkspaceId workspace, Board board) {
+    return bindings.current(workspace, board.id()).map(BoardBindings::new);
+  }
+
+  private Cards.NewCard started(BoardBindings found, Cards.NewCard creation,
+      Board board, CommandContext context, Authorship by) {
+    ColumnGuard.outsideRun(found).requireBirth(creation.card().state(),
+        creation.column());
+    Change<Card> card = found.startingOnBirth(creation.card(), board,
+        runs.get(), context, by);
+    return new Cards.NewCard(creation.board(), creation.column(), card,
+        creation.parent());
   }
 
   private Uni<Optional<Card>> parentOf(Command command) {

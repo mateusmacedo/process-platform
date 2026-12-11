@@ -30,7 +30,8 @@ class RemoveColumnTest {
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final RemoveColumn removeColumn = new RemoveColumn(
-      purchases.grants, purchases.boards, purchases.columns, CLOCK);
+      purchases.grants, purchases.boards, purchases.columns,
+      purchases.bindings, CLOCK);
 
   @BeforeEach
   void allowUpdates() {

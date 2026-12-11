@@ -36,7 +36,8 @@ class MoveCardRulesTest {
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final MoveCard moveCard = new MoveCard(purchases.grants,
-      purchases.boards, purchases.columns, purchases.cards, CLOCK);
+      purchases.boards, purchases.columns, purchases.cards,
+      purchases.bindings, purchases.tasks, PurchasesBoard::nextRun, CLOCK);
 
   @BeforeEach
   void allowTheUpdates() {

@@ -2,12 +2,16 @@ package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.BoardBindings;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTree;
+import dev.playground.board.core.domain.model.CardTreeCopy;
+import dev.playground.board.core.domain.model.ColumnGuard;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -25,6 +29,8 @@ import java.util.function.Supplier;
  * Copia o cartão com os descendentes que estão nas colunas: cada cópia nasce
  * logo abaixo do original, com número novo do quadro, e as cópias formam a
  * mesma hierarquia, com a da raiz sob o pai do original ({@link CardTree}).
+ * A cópia que cairia numa coluna protegida por um vínculo do tipo dela recusa
+ * com {@code card_guarded_column} ({@link ColumnGuard#requireCopies}).
  *
  * <p>
  * NOTE: quando outro pedido muda o quadro, as colunas ou o pai entre a
@@ -50,15 +56,17 @@ public final class CopyCard {
   private final Boards boards;
   private final Columns columns;
   private final Cards cards;
+  private final Bindings bindings;
   private final Supplier<CardId> ids;
   private final Clock clock;
 
   public CopyCard(Grants grants, Boards boards, Columns columns, Cards cards,
-      Supplier<CardId> ids, Clock clock) {
+      Bindings bindings, Supplier<CardId> ids, Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.columns = Objects.requireNonNull(columns, "columns");
     this.cards = Objects.requireNonNull(cards, "cards");
+    this.bindings = Objects.requireNonNull(bindings, "bindings");
     this.ids = Objects.requireNonNull(ids, "ids");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
@@ -86,9 +94,18 @@ public final class CopyCard {
                 .flatMap(tree -> following(workspace, tree)
                     .map(next -> tree.copy(around.board(), around.columns(),
                         around.parent(), next, copyIds(tree), by)))))
+        .flatMap(copy -> guarded(workspace, copy))
         .flatMap(copy -> WriteAttempts
             .stale(cards.copy(workspace, copy, context))
             .map(saved -> CardView.of(saved, copy.board())));
+  }
+
+  private Uni<CardTreeCopy> guarded(WorkspaceId workspace,
+      CardTreeCopy copy) {
+    return bindings.current(workspace, copy.board().id())
+        .map(BoardBindings::new)
+        .invoke(found -> ColumnGuard.outsideRun(found).requireCopies(copy))
+        .replaceWith(copy);
   }
 
   /** O cartão logo depois de cada cartão da árvore na coluna, quando há. */

@@ -179,6 +179,21 @@ public record Column(ColumnId id, BoardId board, String name,
               + wip.get().max() + " cartões.",
           id.value(), occupancy, wip.get().max());
     }
+    return admitted(full);
+  }
+
+  /**
+   * Recebe o cartão que o marco de uma execução traz, acima de qualquer
+   * limite, como o painel faz: a coluna travada recusa, e a cheia o recebe e
+   * avisa que passou do limite. WHY: a espera por vaga no marco é da entrega
+   * 05; até lá, o processo não fica parado na coluna cheia.
+   */
+  public Admission admitBeyondLimit() {
+    requireUnlocked();
+    return admitted(wip.isPresent() && wip.get().isFull(occupancy));
+  }
+
+  private Admission admitted(boolean full) {
     Column admitted = new Column(id, board, name, position, wip, hidden, locked,
         Math.addExact(occupancy, 1), cardsEnd, revision);
     return new Admission(admitted, full);

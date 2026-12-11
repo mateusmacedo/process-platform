@@ -118,7 +118,9 @@ public class CardsResource {
   }
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
-      description = "Cartão no lugar novo, com a revisão nova no ETag",
+      description = "Cartão no lugar novo, com a revisão nova no ETag; na"
+          + " coluna de gatilho de um vínculo, com a execução reservada em"
+          + " runId e startPending verdadeiro",
       content = @Content(
           schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
@@ -128,12 +130,21 @@ public class CardsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
       description = "Coluna travada, limite rígido cheio, entrada na coluna"
-          + " de conclusão segura por uma regra do quadro (card_blocked),"
-          + " disputa com outro pedido ou chave de idempotência reaproveitada",
+          + " de conclusão segura por uma regra do quadro ou pela etapa"
+          + " delegada que ainda pede dados (card_blocked), coluna protegida"
+          + " pelo vínculo ou mudança de coluna barrada durante a execução"
+          + " (card_guarded_column, com as ações possíveis em"
+          + " error.allowedActions), disputa com outro pedido ou chave de"
+          + " idempotência reaproveitada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",
       description = "O cartão mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "503",
+      description = "O serviço de tarefas não respondeu ao levar o cartão"
+          + " filho de uma etapa delegada para a conclusão (task_unavailable)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
@@ -151,8 +162,9 @@ public class CardsResource {
             .execute(new MoveCard.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), request.target(), request.before(),
                 Revisions.fromOptionalIfMatch(ifMatch), command))
-            .map(view -> CardReplies.reply(Outcome.CHANGED, view)),
-        receipt -> replies.replay(workspaceId, receipt));
+            .map(view -> CardReplies.reply(Outcome.CHANGED, view,
+                idempotencyKey)),
+        receipt -> replies.replay(workspaceId, receipt, idempotencyKey));
   }
 
   private static RestResponse<CardResponse> withRevision(CardView view) {

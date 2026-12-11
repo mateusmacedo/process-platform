@@ -2,7 +2,6 @@ package dev.playground.board.adapters.out.persistence;
 
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -134,45 +133,6 @@ class FlociActivityTest {
         firstPage.getList("items"));
     all.addAll(rest);
     assertMostRecentFirst(all);
-  }
-
-  @Test
-  void keepsTheLegacyFieldsAtTheCapAcrossTheOtherWrites() {
-    String board = send("POST", "/boards", Map.of("name", "Transição"), 201)
-        .getString("id");
-    String todo = send("POST", "/boards/" + board + "/columns",
-        Map.of("name", "A fazer"), 201).getString("id");
-    String doing = send("POST", "/boards/" + board + "/columns",
-        Map.of("name", "Fazendo"), 201).getString("id");
-    String card = send("POST", "/boards/" + board + "/cards",
-        Map.of("columnId", todo, "title", "Com processo"), 201)
-        .getString("id");
-    String run = "x".repeat(128 * 1024 - 10);
-    String bindings = "y".repeat(256 * 1024 - 10);
-
-    send("PUT", "/cards/" + card + "/legacy-process", Map.of("run", run), 200);
-    send("PUT", "/cards/" + card + "/legacy-step-of",
-        Map.of("cardId", "c-1", "tokenId", "t-1"), 200);
-    send("PUT", "/boards/" + board + "/legacy-bindings",
-        Map.of("run", bindings), 200);
-    send("POST", "/cards/" + card + "/moves", Map.of("columnId", doing), 200);
-    String revision = read("/boards/" + board).getString("revision");
-    send("PATCH", "/boards/" + board, Map.of("name", "Transição 2"), 200,
-        null, revision);
-
-    JsonPath read = read("/cards/" + card);
-    assertEquals(run, read.getString("legacyProcess.run"));
-    assertEquals("t-1", read.getString("legacyStepOf.tokenId"));
-    assertEquals(run, read("/boards/" + board + "/cards?columnId=" + doing)
-        .getString("items[0].legacyProcess.run"));
-    assertEquals(bindings,
-        read("/boards/" + board).getString("legacyBindings.run"));
-    List<String> types = read("/cards/" + card + "/activity")
-        .getList("items.type");
-    assertFalse(types.stream().anyMatch(type -> type.contains("legacy")));
-
-    send("DELETE", "/boards/" + board + "/legacy-bindings", Map.of(), 200);
-    assertNull(read("/boards/" + board).get("legacyBindings"));
   }
 
   private static List<String> sortedTypes(Map<String, Object> first,

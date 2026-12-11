@@ -5,6 +5,7 @@ import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.rest.errors.ErrorReplies;
 import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,16 +25,33 @@ public class ErrorMapper {
   private static final int PRECONDITION_FAILED = 412;
   private static final int CONTENT_TOO_LARGE = 413;
   private static final int UNPROCESSABLE_CONTENT = 422;
+  private static final int SERVICE_UNAVAILABLE = 503;
 
   @ServerExceptionMapper
   public Response domain(BoardError error, HttpHeaders headers) {
     int status = statusOf(error.code());
+    if (error.code() == BoardError.Code.CARD_GUARDED_COLUMN) {
+      return guarded(error, headers);
+    }
     if (error.fields().isEmpty()) {
       return ErrorReplies.reply(status, error.code().value(),
           error.getMessage(), headers);
     }
     return ErrorReplies.reply(status, error.code().value(), error.getMessage(),
         fieldsOf(error.fields()), headers);
+  }
+
+  /**
+   * O corpo comum de erro com as ações que a coluna protegida oferece no
+   * lugar do movimento ({@link GuardedColumnResponse}).
+   */
+  private static Response guarded(BoardError error, HttpHeaders headers) {
+    GuardedColumnResponse body = new GuardedColumnResponse(
+        new GuardedColumnResponse.Detail(error.code().value(),
+            error.getMessage(), ErrorReplies.requestId(headers),
+            error.allowedActions()));
+    return Response.status(CONFLICT).type(MediaType.APPLICATION_JSON)
+        .entity(body).build();
   }
 
   private static List<ErrorResponse.Field> fieldsOf(
@@ -52,11 +70,14 @@ public class ErrorMapper {
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT, COLUMN_WIP_LIMIT, COLUMN_LOCKED, COLUMN_HAS_CARDS,
           COLUMN_WIP_BELOW_OCCUPANCY, BOARD_HAS_CARDS, IDEMPOTENCY_KEY_REUSED,
-          CARD_TYPE_IN_USE, CARD_BLOCKED ->
+          CARD_TYPE_IN_USE, CARD_BLOCKED, CARD_HAS_ACTIVE_RUN,
+          CARD_GUARDED_COLUMN, COLUMN_IN_USE, TASK_CLOSED, TASK_DELEGATED,
+          RUN_PAUSED ->
         CONFLICT;
       case PRECONDITION_FAILED -> PRECONDITION_FAILED;
-      case INVALID_CARD_FIELDS -> UNPROCESSABLE_CONTENT;
-      case ATTACHMENT_TOO_LARGE, LEGACY_FIELD_TOO_LARGE -> CONTENT_TOO_LARGE;
+      case INVALID_CARD_FIELDS, BINDING_INVALID -> UNPROCESSABLE_CONTENT;
+      case ATTACHMENT_TOO_LARGE -> CONTENT_TOO_LARGE;
+      case PROCESS_UNAVAILABLE, TASK_UNAVAILABLE -> SERVICE_UNAVAILABLE;
     };
   }
 }
