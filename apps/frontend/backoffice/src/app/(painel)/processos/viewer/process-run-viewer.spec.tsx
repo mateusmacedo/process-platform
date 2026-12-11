@@ -1,11 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import {
-  type ExitKey,
-  exitKey,
-  type StepRef,
-  type StepState,
-} from '@/shared/process/step-marks';
+import { exitKey, type StepState } from '@/shared/process/step-marks';
 
 import type { GraphNode } from '../model/blocks';
 import {
@@ -73,8 +68,8 @@ function drawingText(params: DrawingParams = {}): string {
 
 interface ViewerParams {
   readonly documentText?: string;
-  readonly states?: Readonly<Record<StepRef, StepState>>;
-  readonly taken?: readonly ExitKey[];
+  readonly states?: Readonly<Record<string, StepState>>;
+  readonly taken?: readonly string[];
 }
 
 function viewer(params: ViewerParams = {}) {

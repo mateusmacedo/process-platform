@@ -7,7 +7,7 @@ import type {
   SubprocessFinishedEffect,
   TakenExit,
 } from '@/shared/api/process-simulation-contract';
-import type { DataEntry, RunEvent, StepRef } from '@/shared/process/step-marks';
+import type { DataEntry, RunEvent } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
 import { shown } from './simulation-trail-text';
@@ -74,8 +74,8 @@ function eventOf(effect: StepEffect): RunEvent | null {
 
 function tracesOf(
   trail: readonly SimulationEffect[],
-): ReadonlyMap<StepRef, StepTrace> {
-  const traces = new Map<StepRef, StepTrace>();
+): ReadonlyMap<string, StepTrace> {
+  const traces = new Map<string, StepTrace>();
   for (const effect of trail) {
     if (!isStepEffect(effect)) {
       continue;
@@ -171,10 +171,10 @@ export interface SimulationStepDetailsParams {
  */
 export function simulationStepDetails(
   params: Readonly<SimulationStepDetailsParams>,
-): ReadonlyMap<StepRef, StepDetails> {
+): ReadonlyMap<string, StepDetails> {
   const { steps, result } = params;
   const traces = tracesOf(result.trail);
-  const details = new Map<StepRef, StepDetails>();
+  const details = new Map<string, StepDetails>();
   for (const step of steps) {
     const { stepRef } = step;
     const trace = traces.get(stepRef) ?? { events: [] };

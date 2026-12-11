@@ -113,9 +113,9 @@ describe('ProcessSection: dados do processo e releitura do cartão', () => {
     });
 
     expect(await screen.findByText('Aguardando sua decisão')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Dados do processo/ })).toBe(
-      null,
-    );
+    expect(
+      screen.queryByRole('button', { name: /Dados do processo/ }),
+    ).toBeNull();
   });
 
   it('pede ao quadro a releitura do cartão quando a execução do início pendente já começou, uma vez por leitura', async () => {

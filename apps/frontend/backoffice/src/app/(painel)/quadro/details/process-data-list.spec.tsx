@@ -32,8 +32,8 @@ describe('ProcessDataList', () => {
     ).toBeTruthy();
     expect(screen.getByText('1500')).toBeTruthy();
     fireEvent.click(toggle);
-    expect(screen.queryByRole('list', { name: 'Dados do processo' })).toBe(
-      null,
-    );
+    expect(
+      screen.queryByRole('list', { name: 'Dados do processo' }),
+    ).toBeNull();
   });
 });

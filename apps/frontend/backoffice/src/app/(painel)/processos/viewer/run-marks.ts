@@ -1,7 +1,5 @@
 import {
-  type ExitKey,
   exitKey,
-  type StepRef,
   type StepState,
   stepRefOf,
 } from '@/shared/process/step-marks';
@@ -30,8 +28,8 @@ export const MARK_TEXT: Readonly<Record<RunMark, string>> = {
 export const TAKEN_TEXT = 'Caminho percorrido';
 
 /** Endereço do subprocesso aberto no diagrama; `undefined` no processo principal. */
-export function levelScope(path: ProcessPath): StepRef | undefined {
-  let scope: StepRef | undefined;
+export function levelScope(path: ProcessPath): string | undefined {
+  let scope: string | undefined;
   for (const id of path) {
     scope = stepRefOf({ scope, id });
   }
@@ -43,21 +41,21 @@ export interface LevelRun {
   /** Blocos e conexões do nível mostrado. */
   readonly graph: Graph;
   /** Endereço do subprocesso que contém o nível; sem ele, o nível é o processo principal. */
-  readonly scope?: StepRef;
-  readonly states: ReadonlyMap<StepRef, StepState>;
-  readonly takenExits: ReadonlySet<ExitKey>;
+  readonly scope?: string;
+  readonly states: ReadonlyMap<string, StepState>;
+  readonly takenExits: ReadonlySet<string>;
 }
 
 interface ExceptionKeyParams {
   readonly node: GraphNode;
-  readonly scope?: StepRef;
+  readonly scope?: string;
 }
 
 /**
  * Chave do desvio por um Evento de exceção: o endereço da etapa a que ele está preso e o id do próprio bloco.
  * `undefined` quando o bloco está solto, porque sem etapa não há desvio.
  */
-function exceptionKey(params: ExceptionKeyParams): ExitKey | undefined {
+function exceptionKey(params: ExceptionKeyParams): string | undefined {
   const { node, scope } = params;
   if (node.parentId === undefined) {
     return undefined;
@@ -99,14 +97,14 @@ export function nodeMarks(params: LevelRun): ReadonlyMap<string, RunMark> {
 interface EdgeKeyParams {
   readonly graph: Graph;
   readonly edge: GraphEdge;
-  readonly scope?: StepRef;
+  readonly scope?: string;
 }
 
 /**
  * Chave da saída que a conexão representa, na convenção do motor. A conexão que sai de um Evento de exceção vale pelo
  * desvio da etapa a que ele está preso.
  */
-function edgeKey(params: EdgeKeyParams): ExitKey | undefined {
+function edgeKey(params: EdgeKeyParams): string | undefined {
   const { graph, edge, scope } = params;
   const source = graph.nodes.find((node) => node.id === edge.source);
   if (source === undefined) {

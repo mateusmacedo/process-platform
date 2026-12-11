@@ -113,11 +113,11 @@ export function useTaskDecision(
   const { task, workspaceId } = params;
   const { tasks } = usePanelApi();
   const intentKey = useRef<string | null>(null);
-  const [mode, setModeState] = useState<DecisionMode>('resolve');
+  const [mode, setMode] = useState<DecisionMode>('resolve');
   const [values, setValues] = useState<FieldValues>(task.initialValues);
   const [exits, setExits] = useState<readonly string[]>([]);
-  const [exception, setExceptionState] = useState('');
-  const [note, setNoteState] = useState('');
+  const [exception, setException] = useState('');
+  const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const many = task.nodeKind === 'inclusive-split';
@@ -125,6 +125,21 @@ export function useTaskDecision(
   function changed() {
     intentKey.current = null;
     setProblem(undefined);
+  }
+
+  function changeMode(next: DecisionMode) {
+    changed();
+    setMode(next);
+  }
+
+  function changeException(next: string) {
+    changed();
+    setException(next);
+  }
+
+  function changeNote(next: string) {
+    changed();
+    setNote(next);
   }
 
   function setExit({ exitId, chosen }: ExitChange) {
@@ -176,23 +191,14 @@ export function useTaskDecision(
     note,
     problem,
     busy,
-    setMode: (next) => {
-      changed();
-      setModeState(next);
-    },
+    setMode: changeMode,
     setValue: ({ fieldId, value }) => {
       changed();
       setValues((current) => ({ ...current, [fieldId]: value }));
     },
     setExit,
-    setException: (next) => {
-      changed();
-      setExceptionState(next);
-    },
-    setNote: (next) => {
-      changed();
-      setNoteState(next);
-    },
+    setException: changeException,
+    setNote: changeNote,
     submit,
   };
 }

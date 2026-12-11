@@ -4,13 +4,13 @@ import type {
 } from '@/shared/api/run-data-contract';
 import { fieldKeys } from '@/shared/process/field-keys';
 import type { DataValue, StepField, StepValues } from '@/shared/process/fields';
-import type { DataEntry, StepRef } from '@/shared/process/step-marks';
+import type { DataEntry } from '@/shared/process/step-marks';
 
 import type { VersionStep } from './version-steps';
 
 /** O que uma etapa deixou na execução, com o nome dela, pronto para a lista. */
 export interface StepDataView {
-  readonly stepRef: StepRef;
+  readonly stepRef: string;
   readonly name: string;
   readonly entries: readonly DataEntry[];
 }
@@ -103,7 +103,7 @@ function stepEntries({ stepData, step }: StepEntriesParams): DataEntry[] {
   return entries;
 }
 
-function nameOf(stepRef: StepRef, step: VersionStep | undefined): string {
+function nameOf(stepRef: string, step: VersionStep | undefined): string {
   if (step === undefined) {
     return stepRef;
   }
@@ -113,7 +113,7 @@ function nameOf(stepRef: StepRef, step: VersionStep | undefined): string {
 export interface ProcessDataViewsParams {
   readonly data: RunProcessData;
   /** As etapas do desenho da versão; sem elas (a leitura falhou), o nome é o endereço e o rótulo é a chave. */
-  readonly steps: ReadonlyMap<StepRef, VersionStep>;
+  readonly steps: ReadonlyMap<string, VersionStep>;
 }
 
 /**

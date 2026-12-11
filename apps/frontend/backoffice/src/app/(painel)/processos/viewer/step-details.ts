@@ -1,7 +1,6 @@
 import {
   type DataEntry,
   type RunEvent,
-  type StepRef,
   type StepState,
   stepRefPath,
 } from '@/shared/process/step-marks';
@@ -17,7 +16,7 @@ export const UNNAMED_STEP = 'Etapa sem nome';
 
 /** O que a execução tem a dizer sobre uma etapa do roteiro. */
 export interface StepDetails {
-  readonly stepRef: StepRef;
+  readonly stepRef: string;
   readonly name: string;
   /** Sem estado, a execução ainda não chegou à etapa. */
   readonly state?: StepState;
@@ -29,7 +28,7 @@ export interface StepDetails {
 
 /** As etapas que a execução já tocou: as que têm estado, dado ou registro. São as do índice do painel. */
 export function touchedSteps(
-  details: ReadonlyMap<StepRef, StepDetails>,
+  details: ReadonlyMap<string, StepDetails>,
 ): StepDetails[] {
   const touched: StepDetails[] = [];
   for (const step of details.values()) {
@@ -48,7 +47,7 @@ export interface StepLocation {
 }
 
 /** O endereço da etapa separado em caminho de subprocessos e bloco. */
-export function locateStep(stepRef: StepRef): StepLocation {
+export function locateStep(stepRef: string): StepLocation {
   const ids = stepRefPath(stepRef);
   const nodeId = ids.at(-1) ?? stepRef;
   return { path: ids.slice(0, -1), nodeId };

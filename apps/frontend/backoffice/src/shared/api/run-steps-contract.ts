@@ -1,9 +1,4 @@
-import type {
-  ExitKey,
-  StepRef,
-  StepState,
-  StepStates,
-} from '@/shared/process/step-marks';
+import type { StepState, StepStates } from '@/shared/process/step-marks';
 import {
   isFilledText,
   isRecord,
@@ -13,15 +8,15 @@ import { listOf } from './access-contract';
 
 const STEP_STATES: readonly StepState[] = ['active', 'waiting', 'done'];
 
-function exitKeyOrNull(value: unknown): ExitKey | null {
+function exitKeyOrNull(value: unknown): string | null {
   return isFilledText(value) ? value : null;
 }
 
-function statesOf(value: unknown): Map<StepRef, StepState> | null {
+function statesOf(value: unknown): Map<string, StepState> | null {
   if (!isRecord(value)) {
     return null;
   }
-  const states = new Map<StepRef, StepState>();
+  const states = new Map<string, StepState>();
   for (const [stepRef, stored] of Object.entries(value)) {
     const state = knownOption({ value: stored, options: STEP_STATES });
     if (stepRef.trim() === '' || state === undefined) {

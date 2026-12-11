@@ -1,6 +1,6 @@
 import type { ProcessDocumentPayload } from '@/shared/api/process-contract';
 import { parseFields, type StepField } from '@/shared/process/fields';
-import { type StepRef, stepRefOf } from '@/shared/process/step-marks';
+import { stepRefOf } from '@/shared/process/step-marks';
 import { isRecord } from '@/shared/process/stored-values';
 
 /** Uma etapa do desenho da versão, pelo que a lista dos dados precisa: o nome escrito, o tipo do bloco e os campos. */
@@ -12,8 +12,8 @@ export interface VersionStep {
 
 interface CollectParams {
   readonly level: unknown;
-  readonly scope?: StepRef;
-  readonly steps: Map<StepRef, VersionStep>;
+  readonly scope?: string;
+  readonly steps: Map<string, VersionStep>;
 }
 
 function textOf(value: unknown): string {
@@ -45,8 +45,8 @@ function collect({ level, scope, steps }: CollectParams): void {
  */
 export function versionSteps(
   document: ProcessDocumentPayload,
-): ReadonlyMap<StepRef, VersionStep> {
-  const steps = new Map<StepRef, VersionStep>();
+): ReadonlyMap<string, VersionStep> {
+  const steps = new Map<string, VersionStep>();
   collect({ level: document.graph, steps });
   return steps;
 }

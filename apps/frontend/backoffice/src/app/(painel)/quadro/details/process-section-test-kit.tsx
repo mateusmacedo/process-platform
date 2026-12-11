@@ -60,8 +60,8 @@ export type ProcessCommandsFake = Pick<
  */
 export function fakeProcessCommands(): ProcessCommandsFake {
   return {
-    startRun: vi.fn(async () => true),
-    delegateTask: vi.fn(async () => 'child-1'),
+    startRun: vi.fn(() => Promise.resolve(true)),
+    delegateTask: vi.fn(() => Promise.resolve('child-1')),
     rereadCard: vi.fn(),
   };
 }

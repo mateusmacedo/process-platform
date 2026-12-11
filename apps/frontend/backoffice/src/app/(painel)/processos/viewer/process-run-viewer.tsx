@@ -6,11 +6,7 @@ import { CButton } from '@coreui/react';
 import type { NodeChangeset } from '@xyflow/react';
 import { useMemo, useState } from 'react';
 
-import {
-  type StepRef,
-  type StepStates,
-  stepRefOf,
-} from '@/shared/process/step-marks';
+import { type StepStates, stepRefOf } from '@/shared/process/step-marks';
 import type { LaneResize } from '../lanes-layer';
 import { autoLayout } from '../model/auto-layout';
 import type { Graph } from '../model/blocks';
@@ -41,7 +37,7 @@ import {
 
 const EMPTY_GRAPH: Graph = { nodes: [], edges: [] };
 const NO_LANES: readonly Lane[] = [];
-const NO_DETAILS: ReadonlyMap<StepRef, StepDetails> = new Map();
+const NO_DETAILS: ReadonlyMap<string, StepDetails> = new Map();
 
 /** Como um nível está nesta tela: os blocos com a posição e a seleção de quem olha, e as raias na largura deles. */
 interface Arrangement {
@@ -92,7 +88,7 @@ interface ArrangeParams {
 
 interface RunLevelsProps extends StepStates {
   readonly document: ProcessDocument;
-  readonly details: ReadonlyMap<StepRef, StepDetails>;
+  readonly details: ReadonlyMap<string, StepDetails>;
 }
 
 /**
@@ -202,7 +198,7 @@ function RunLevels({
     }
   }
 
-  function openStep(stepRef: StepRef) {
+  function openStep(stepRef: string) {
     const location = locateStep(stepRef);
     const graph = graphAt({ root, path: location.path });
     if (!graph) {
@@ -342,7 +338,7 @@ export interface ProcessRunViewerProps extends StepStates {
   /** Desenho da versão em execução, no texto em que o editor o publica. */
   readonly documentText: string;
   /** O que a execução guardou de cada etapa, para o painel do bloco selecionado; sem isso, o painel só situa o bloco. */
-  readonly details?: ReadonlyMap<StepRef, StepDetails>;
+  readonly details?: ReadonlyMap<string, StepDetails>;
 }
 
 /**
