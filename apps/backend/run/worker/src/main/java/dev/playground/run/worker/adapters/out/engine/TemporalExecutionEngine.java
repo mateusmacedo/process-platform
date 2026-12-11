@@ -150,7 +150,7 @@ public class TemporalExecutionEngine implements ExecutionEngine {
   private DecisionVerdict decide(ProcessRun run, Decision decision,
       IdempotencyKey delivery) {
     UpdateOptions<Void> options = UpdateOptions.newBuilder(Void.class)
-        .setUpdateName(RunWorkflow.DECIDE).setUpdateId(delivery.value())
+        .setUpdateName(RunWorkflow.DECIDE_UPDATE).setUpdateId(delivery.value())
         .setWaitForStage(WorkflowUpdateStage.COMPLETED).build();
     try {
       stubOf(run).startUpdate(options, inputOf(decision, delivery))

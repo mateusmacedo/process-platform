@@ -43,6 +43,7 @@ import dev.playground.run.worker.adapters.in.engine.Projection;
 import dev.playground.run.worker.adapters.in.engine.VersionDocuments;
 import dev.playground.run.worker.adapters.in.engine.WorkflowRig;
 import io.temporal.client.WorkflowFailedException;
+import io.temporal.client.WorkflowStub;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -211,8 +212,9 @@ class TemporalExecutionEngineTest {
       Projection settled = rig.activities().nextProjection();
       engine.cancel(run).await().atMost(WAIT);
       rig.activities().nextResult();
+      WorkflowStub cancelled = rig.stub("r-1");
       assertThrows(WorkflowFailedException.class,
-          () -> rig.stub("r-1").getResult(Object.class));
+          () -> cancelled.getResult(Object.class));
       engine.confirmMilestone(run, applied, new IdempotencyKey("e-late"))
           .await().atMost(WAIT);
       boolean known = engine.cancel(run).await().atMost(WAIT);

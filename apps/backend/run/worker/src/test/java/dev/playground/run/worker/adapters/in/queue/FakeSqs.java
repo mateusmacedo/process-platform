@@ -87,8 +87,10 @@ final class FakeSqs implements SqsAsyncClient {
     return "sqs";
   }
 
-  // NOTE: a fila em memória não tem recurso a fechar.
+  /** Como o cliente de verdade, fechar encerra os recebimentos em espera. */
   @Override
   public void close() {
+    waiting.forEach(receive -> receive.cancel(true));
+    batches.clear();
   }
 }

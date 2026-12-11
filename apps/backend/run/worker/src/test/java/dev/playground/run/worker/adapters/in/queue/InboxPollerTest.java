@@ -246,9 +246,10 @@ class InboxPollerTest {
     InboxSettings settings = new InboxSamples.Settings(true, Optional.empty(),
         Duration.ofSeconds(20), 10, Duration.ofSeconds(5),
         Duration.ofSeconds(5));
+    RecordingRoute route = succeeding();
 
     IllegalStateException refused = assertThrows(IllegalStateException.class,
-        () -> started(settings, succeeding()));
+        () -> started(settings, route));
 
     assertTrue(refused.getMessage().contains("RUN_INBOX_QUEUE_URL"));
     assertTrue(sqs.receives.isEmpty());
@@ -257,9 +258,11 @@ class InboxPollerTest {
   @Test
   void refusesToStartWhenTheVisibilityDoesNotPassTheDeadline() {
     sqs.visibilitySeconds = 5;
+    InboxSettings settings = InboxSamples.reading();
+    RecordingRoute route = succeeding();
 
     IllegalStateException refused = assertThrows(IllegalStateException.class,
-        () -> started(InboxSamples.reading(), succeeding()));
+        () -> started(settings, route));
 
     assertEquals("A visibilidade da run-inbox (5 s) precisa passar do prazo"
         + " por mensagem (5 s)", refused.getMessage());

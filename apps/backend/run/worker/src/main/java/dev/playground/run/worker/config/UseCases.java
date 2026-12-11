@@ -42,52 +42,52 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   RecordRunStart recordRunStart(Runs runs, ProcessVersions versions,
       ExecutionEngine engine, Clock clock) {
     return new RecordRunStart(runs, versions, engine, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   DeliverDecision deliverDecision(Runs runs, RunTimeline timeline,
       ExecutionEngine engine, Clock clock) {
     return new DeliverDecision(runs, timeline, engine, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ConfirmMilestone confirmMilestone(Runs runs, ExecutionEngine engine) {
     return new ConfirmMilestone(runs, engine);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ProjectRunEffects projectRunEffects(Runs runs, Clock clock) {
     return new ProjectRunEffects(runs, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ApplyEngineResult applyEngineResult(Runs runs, Clock clock) {
     return new ApplyEngineResult(runs, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   RejectDecision rejectDecision(Runs runs, Clock clock) {
     return new RejectDecision(runs, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ForwardIntervention forwardIntervention(Runs runs,
       ExecutionEngine engine, Clock clock) {
     return new ForwardIntervention(runs, engine, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ReconcileRun reconcileRun(Runs runs, ExecutionEngine engine, Clock clock) {
     return new ReconcileRun(runs, engine, clock);
   }

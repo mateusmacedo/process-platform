@@ -22,15 +22,15 @@ import io.temporal.workflow.WorkflowMethod;
 @WorkflowInterface
 public interface RunWorkflow {
 
-  String DECIDE = "decide";
+  String DECIDE_UPDATE = "decide";
 
   @WorkflowMethod
   RunView run(RunInput input);
 
-  @UpdateMethod(name = DECIDE)
+  @UpdateMethod(name = DECIDE_UPDATE)
   void decide(DecisionInput decision);
 
-  @UpdateValidatorMethod(updateName = DECIDE)
+  @UpdateValidatorMethod(updateName = DECIDE_UPDATE)
   void validateDecide(DecisionInput decision);
 
   @SignalMethod

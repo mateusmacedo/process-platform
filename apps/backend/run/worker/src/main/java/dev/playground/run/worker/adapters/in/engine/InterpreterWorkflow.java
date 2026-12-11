@@ -61,7 +61,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   // WHY: a atividade tenta de novo sem limite (o motor é a verdade, e a
   // projeção só falta enquanto o DynamoDB ou o process estiverem fora), com a
   // espera crescendo até 1 min entre as tentativas.
-  private static final ActivityOptions ACTIVITIES = ActivityOptions
+  private static final ActivityOptions ACTIVITY_OPTIONS = ActivityOptions
       .newBuilder().setStartToCloseTimeout(Duration.ofSeconds(30))
       .setRetryOptions(RetryOptions.newBuilder()
           .setInitialInterval(Duration.ofSeconds(1)).setBackoffCoefficient(2)
@@ -70,7 +70,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunActivities activities = Workflow
-      .newActivityStub(RunActivities.class, ACTIVITIES);
+      .newActivityStub(RunActivities.class, ACTIVITY_OPTIONS);
   private final ExpressionEngine expressions = new CelExpressionEngine();
   private final Interpreter interpreter = new Interpreter(expressions);
   private final Deque<Pending> queue = new ArrayDeque<>();
@@ -225,10 +225,10 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   private void handle(Pending pending) {
     switch (pending) {
-      case Decided decided -> apply(decided.decision());
-      case Paused paused -> activities
+      case Decided(var decision) -> apply(decision);
+      case Paused() -> activities
           .applyResult(engineState(EngineResult.PAUSED));
-      case Resumed resumed -> activities
+      case Resumed() -> activities
           .applyResult(engineState(EngineResult.RUNNING));
     }
   }
@@ -269,39 +269,50 @@ public class InterpreterWorkflow implements RunWorkflow {
     String segmentCause = cause;
     Map<String, RunOpenStep> open = openByToken();
     for (RunEffect effect : accepted.effects()) {
-      switch (effect) {
-        case RunEffect.StepOpened opened when open
-            .containsKey(opened.token()) -> {
-          RunOpenStep step = open.get(opened.token());
-          dispatched.put(step.token(), step);
-          segment.add(EffectViews.opened(step));
-        }
-        case RunEffect.DecisionTaken taken -> segment
-            .add(new EffectView.DecisionTaken(null, taken.step(),
-                EffectViews.nameOr(taken.name(), taken.step()),
-                exitIds(taken.exits())));
-        case RunEffect.MilestoneReached reached when input.milestones()
-            .contains(reached.milestone()) -> {
-          String activation = MILESTONE_PREFIX + (++milestones);
-          segment.add(new EffectView.MilestoneReached(activation,
-              reached.step(), EffectViews.nameOr(reached.name(),
-                  reached.step()),
-              reached.milestone()));
-          project(segment, segmentCause, steps);
-          MilestoneAnswer answer = awaitAnswer(reached.milestone());
-          segment = new ArrayList<>(List.of(new EffectView.MilestoneSettled(
-              activation, answer.milestone(), answer.result(),
-              answer.columnId(), answer.reason())));
-          segmentCause = answer.eventId();
-        }
-        case RunEffect.ProcessFinished finished -> segment
-            .add(new EffectView.Finished(finished.outcome().kind(),
-                finished.outcome().label()));
-        default -> {
-        }
+      if (effect instanceof RunEffect.MilestoneReached reached
+          && input.milestones().contains(reached.milestone())) {
+        String activation = MILESTONE_PREFIX + (++milestones);
+        segment.add(new EffectView.MilestoneReached(activation,
+            reached.step(), EffectViews.nameOr(reached.name(),
+                reached.step()),
+            reached.milestone()));
+        project(segment, segmentCause, steps);
+        MilestoneAnswer answer = awaitAnswer(reached.milestone());
+        segment = new ArrayList<>(List.of(new EffectView.MilestoneSettled(
+            activation, answer.milestone(), answer.result(),
+            answer.columnId(), answer.reason())));
+        segmentCause = answer.eventId();
+      } else {
+        segment.addAll(viewsOf(effect, open));
       }
     }
     project(segment, segmentCause, steps);
+  }
+
+  /**
+   * O que o efeito mostra na projeção do passo. A etapa aberta sem ficha
+   * aberta, o marco sem coluna e os demais efeitos do interpretador não
+   * aparecem nela.
+   */
+  private List<EffectView> viewsOf(RunEffect effect,
+      Map<String, RunOpenStep> open) {
+    return switch (effect) {
+      case RunEffect.StepOpened opened when open
+          .containsKey(opened.token()) ->
+        List.of(dispatch(open.get(opened.token())));
+      case RunEffect.DecisionTaken taken -> List.of(
+          new EffectView.DecisionTaken(null, taken.step(),
+              EffectViews.nameOr(taken.name(), taken.step()),
+              exitIds(taken.exits())));
+      case RunEffect.ProcessFinished(var outcome) -> List.of(
+          new EffectView.Finished(outcome.kind(), outcome.label()));
+      default -> List.of();
+    };
+  }
+
+  private EffectView dispatch(RunOpenStep step) {
+    dispatched.put(step.token(), step);
+    return EffectViews.opened(step);
   }
 
   /**

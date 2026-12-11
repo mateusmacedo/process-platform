@@ -304,9 +304,10 @@ class EngineActivitiesTest {
     assertEquals(Lifecycle.ACTIVE, running);
     assertEquals(Optional.of("Sem grafo."),
         runs.get(WORKSPACE, RUN).closing().orElseThrow().reason());
+    EngineResult lost = new EngineResult("w-1", "r-1", "lost", null, null,
+        "k", "corr-1");
     assertThrows(IllegalArgumentException.class,
-        () -> activities.applyResult(new EngineResult("w-1", "r-1", "lost",
-            null, null, "k", "corr-1")));
+        () -> activities.applyResult(lost));
   }
 
   @Test
@@ -325,8 +326,9 @@ class EngineActivitiesTest {
     RunFact.DecisionRejected invalid = assertInstanceOf(
         RunFact.DecisionRejected.class, runs.facts().get(1));
     assertEquals(Optional.of("Preencha o campo Valor."), invalid.message());
+    Rejection lost = new Rejection("w-1", "r-1", "r-1.token-2", "lost", null,
+        "evt-9", "corr-1");
     assertThrows(IllegalArgumentException.class,
-        () -> activities.rejectDecision(new Rejection("w-1", "r-1",
-            "r-1.token-2", "lost", null, "evt-9", "corr-1")));
+        () -> activities.rejectDecision(lost));
   }
 }

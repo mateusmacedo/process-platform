@@ -22,7 +22,7 @@ public class TestTemporal {
       .newInstance();
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   @Alternative
   @Priority(1)
   WorkflowServiceStubs serviceStubs() {
@@ -30,13 +30,17 @@ public class TestTemporal {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   @Alternative
   @Priority(1)
   WorkflowClient workflowClient() {
     return ENVIRONMENT.getWorkflowClient();
   }
 
+  /**
+   * WHY: {@code Singleton}, porque a {@code WorkerFactory} do SDK é
+   * {@code final} e tem construtor privado, como na {@link TemporalConnection}.
+   */
   @Produces
   @Singleton
   @Alternative

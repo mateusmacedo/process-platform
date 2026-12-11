@@ -5,6 +5,7 @@ import static dev.playground.run.worker.FlociRuns.WAIT;
 import static dev.playground.run.worker.FlociRuns.command;
 import static dev.playground.run.worker.FlociRuns.completion;
 import static dev.playground.run.worker.FlociRuns.milestoneApplied;
+import static dev.playground.run.worker.FlociRuns.polled;
 import static dev.playground.run.worker.FlociRuns.timelineOf;
 import static dev.playground.run.worker.FlociRuns.waitFor;
 import static dev.playground.run.worker.FlociRuns.workspace;
@@ -22,6 +23,7 @@ import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.model.WorkspaceGrants;
@@ -41,12 +43,12 @@ import io.smallrye.mutiny.Uni;
 import io.temporal.api.enums.v1.WorkflowExecutionStatus;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowNotFoundException;
+import io.temporal.client.WorkflowStub;
 import io.temporal.worker.Worker;
 import io.temporal.worker.WorkerFactory;
 import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -181,17 +183,17 @@ class FlociRecoveryTest {
    * espera o último fato da primeira entrega antes de entregar de novo.
    */
   private void awaitFacts(RunId run, String type, long expected) {
-    Instant limit = Instant.now().plus(WAIT);
-    while (count(run, type) < expected && Instant.now().isBefore(limit)) {
-      FlociRuns.pause();
-    }
+    polled(() -> count(run, type), found -> found >= expected, WAIT);
   }
 
-  private static void settle() {
-    long rounds = SETTLE.toMillis() / 500;
-    for (long round = 0; round < rounds; round++) {
-      FlociRuns.pause();
-    }
+  /**
+   * A janela em que a reentrega teria efeito: termina antes se a projeção
+   * mudar, e o teste confere que ela não mudou.
+   */
+  private void settle(RunId run) {
+    Revision before = current(run).revision();
+    polled(() -> current(run).revision(), latest -> !latest.equals(before),
+        SETTLE);
   }
 
   private WorkflowExecutionStatus statusOf(RunId run) {
@@ -203,13 +205,7 @@ class FlociRecoveryTest {
    * projeção um pouco antes de o workflow concluir.
    */
   private WorkflowExecutionStatus finalStatusOf(RunId run) {
-    Instant limit = Instant.now().plus(WAIT);
-    WorkflowExecutionStatus status = statusOf(run);
-    while (status == RUNNING && Instant.now().isBefore(limit)) {
-      FlociRuns.pause();
-      status = statusOf(run);
-    }
-    return status;
+    return polled(() -> statusOf(run), status -> status != RUNNING, WAIT);
   }
 
   private WorkerFactory restartWorker() {
@@ -264,7 +260,7 @@ class FlociRecoveryTest {
 
     deliver(start, message);
     deliver(start, message);
-    settle();
+    settle(run);
 
     assertEquals(first.revision(), current(run).revision());
     assertEquals(1, count(run, "task.dispatched.v1"));
@@ -281,7 +277,7 @@ class FlociRecoveryTest {
     ProcessRun next = waitFor(runs, run, waitingOn("task-2"));
     awaitFacts(run, "task.dispatched.v1", 2);
     deliver(decisions, decided);
-    settle();
+    settle(run);
 
     assertEquals(next.revision(), current(run).revision());
     assertEquals(1, count(run, "run.step-decided.v1"));
@@ -302,7 +298,7 @@ class FlociRecoveryTest {
     awaitFacts(run, "run.closed.v1", 1);
 
     deliver(decisions, last);
-    settle();
+    settle(run);
 
     assertEquals(closed.revision(), current(run).revision());
     assertEquals(0, count(run, "run.decision-rejected.v1"));
@@ -324,7 +320,7 @@ class FlociRecoveryTest {
     awaitFacts(run, "task.dispatched.v1", 2);
     deliver(milestones, applied);
     deliver(milestones, milestoneApplied(run.value(), MILESTONE));
-    settle();
+    settle(run);
 
     assertEquals(next.revision(), current(run).revision());
     assertEquals(1, count(run, "card.milestone-requested.v1"));
@@ -345,7 +341,7 @@ class FlociRecoveryTest {
     InboxMessage decided = completion(run.value(), first);
     CompletableFuture<Void> waiting = decisions.deliver(decided)
         .subscribeAsCompletionStage();
-    settle();
+    polled(waiting::isDone, Boolean::booleanValue, SETTLE);
     restartWorker();
     deliveredOrRedelivered(waiting, decided);
     Activation second = waitFor(runs, run, waitingOn("task-2"))
@@ -410,7 +406,7 @@ class FlociRecoveryTest {
     assertEquals(Optional.of("Início preso na fila"), closing.reason());
     assertEquals(1, count(run, "run.closed.v1"));
     assertEquals("run.closed.v1", timelineOf(timeline, run).get(0));
-    assertThrows(WorkflowNotFoundException.class,
-        () -> client.newUntypedWorkflowStub(run.value()).describe());
+    WorkflowStub workflow = client.newUntypedWorkflowStub(run.value());
+    assertThrows(WorkflowNotFoundException.class, workflow::describe);
   }
 }

@@ -1,5 +1,7 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+
 import io.temporal.testing.WorkflowReplayer;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -21,10 +23,13 @@ class RecordedHistoriesReplayTest {
       "gateways", "exception-subprocess");
 
   @Test
-  void replaysEveryRecordedHistoryWithoutNonDeterminism() throws Exception {
+  void replaysEveryRecordedHistoryWithoutNonDeterminism() {
     for (String history : HISTORIES) {
-      WorkflowReplayer.replayWorkflowExecutionFromResource(
-          "histories/" + history + ".json", InterpreterWorkflow.class);
+      String resource = "histories/" + history + ".json";
+      assertDoesNotThrow(() -> WorkflowReplayer
+          .replayWorkflowExecutionFromResource(resource,
+              InterpreterWorkflow.class),
+          history);
     }
   }
 }

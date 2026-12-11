@@ -15,11 +15,13 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.Runs;
 import dev.playground.run.worker.adapters.in.queue.InboxMessage;
+import io.smallrye.mutiny.Uni;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * O que as provas contra o Floci e o Temporal local dividem: o workspace e o
@@ -29,6 +31,7 @@ import java.util.function.Predicate;
 public final class FlociRuns {
 
   public static final Duration WAIT = Duration.ofSeconds(30);
+  private static final Duration POLL = Duration.ofMillis(500);
   public static final String PERSON = "prove-ana";
   public static final String MILESTONE = "Em conferência";
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -96,14 +99,21 @@ public final class FlociRuns {
   /** Espera a projeção chegar à condição, até {@link #WAIT}. */
   public static ProcessRun waitFor(Runs runs, RunId run,
       Predicate<ProcessRun> condition) {
-    Instant limit = Instant.now().plus(WAIT);
-    ProcessRun found = runs.find(workspace(), run).await().atMost(WAIT);
-    while ((found == null || !condition.test(found))
-        && Instant.now().isBefore(limit)) {
-      pause();
-      found = runs.find(workspace(), run).await().atMost(WAIT);
-    }
-    return found;
+    return polled(
+        () -> Optional
+            .ofNullable(runs.find(workspace(), run).await().atMost(WAIT)),
+        found -> found.filter(condition).isPresent(), WAIT).orElse(null);
+  }
+
+  /**
+   * Lê de novo, a cada {@link #POLL}, até a leitura passar em {@code done} ou
+   * o prazo acabar, e devolve a última leitura, que o teste confere.
+   */
+  public static <T> T polled(Supplier<T> read, Predicate<T> done,
+      Duration within) {
+    return Uni.createFrom().item(read).repeat().withDelay(POLL)
+        .whilst(value -> !done.test(value)).select().first(within).collect()
+        .last().await().indefinitely();
   }
 
   /** Os tipos da linha do tempo, do mais recente ao mais antigo. */
@@ -111,14 +121,5 @@ public final class FlociRuns {
     return timeline.list(workspace(), new RunTimeline.Listing(run, null, 50))
         .await().atMost(WAIT).entries().stream().map(TimelineEntry::type)
         .toList();
-  }
-
-  public static void pause() {
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException(interrupted);
-    }
   }
 }

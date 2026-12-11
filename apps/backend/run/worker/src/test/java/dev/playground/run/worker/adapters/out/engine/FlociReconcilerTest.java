@@ -69,16 +69,10 @@ class FlociReconcilerTest {
   ScheduleClient schedules;
 
   private boolean visible(String runId, Instant since, Instant until) {
-    Instant limit = Instant.now().plus(WAIT);
-    boolean found = false;
-    while (!found && Instant.now().isBefore(limit)) {
-      found = closedRuns.between(since, until)
-          .anyMatch(closed -> closed.runId().equals(runId));
-      if (!found) {
-        FlociRuns.pause();
-      }
-    }
-    return found;
+    return FlociRuns.polled(
+        () -> closedRuns.between(since, until)
+            .anyMatch(closed -> closed.runId().equals(runId)),
+        Boolean::booleanValue, WAIT);
   }
 
   @Test
