@@ -10,15 +10,21 @@
 
 'area:process':
   - changed-files:
-      - any-glob-to-any-file: 'apps/backend/process/**'
+      - any-glob-to-any-file:
+          - 'apps/backend/process/**'
+          - 'packages/process-*/**'
 
 'area:run':
   - changed-files:
-      - any-glob-to-any-file: 'apps/backend/run/**'
+      - any-glob-to-any-file:
+          - 'apps/backend/run/**'
+          - 'packages/run-*/**'
 
 'area:task':
   - changed-files:
-      - any-glob-to-any-file: 'apps/backend/task/**'
+      - any-glob-to-any-file:
+          - 'apps/backend/task/**'
+          - 'packages/task-*/**'
 
 'area:access':
   - changed-files:
@@ -41,6 +47,9 @@
       - all-globs-to-any-file:
           - 'packages/**'
           - '!packages/board-*/**'
+          - '!packages/process-*/**'
+          - '!packages/run-*/**'
+          - '!packages/task-*/**'
 
 'area:infra':
   - changed-files:
