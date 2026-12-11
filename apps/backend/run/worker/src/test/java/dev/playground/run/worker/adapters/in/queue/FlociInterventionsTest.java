@@ -36,7 +36,6 @@ import io.temporal.api.enums.v1.WorkflowExecutionStatus;
 import io.temporal.client.WorkflowClient;
 import jakarta.inject.Inject;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -95,16 +94,11 @@ class FlociInterventionsTest {
   }
 
   private WorkflowExecutionStatus statusOf(RunId run) {
-    Instant limit = Instant.now().plus(WAIT);
-    WorkflowExecutionStatus status = client
-        .newUntypedWorkflowStub(run.value()).describe().getStatus();
-    while (status == WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING
-        && Instant.now().isBefore(limit)) {
-      FlociRuns.pause();
-      status = client.newUntypedWorkflowStub(run.value()).describe()
-          .getStatus();
-    }
-    return status;
+    return FlociRuns.polled(
+        () -> client.newUntypedWorkflowStub(run.value()).describe()
+            .getStatus(),
+        status -> status != WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
+        WAIT);
   }
 
   @Test

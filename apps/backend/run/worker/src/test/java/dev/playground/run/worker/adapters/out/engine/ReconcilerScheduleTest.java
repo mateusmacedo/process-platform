@@ -94,10 +94,11 @@ class ReconcilerScheduleTest {
 
   @Test
   void registersInTheBackgroundUntilTheTemporalAnswers() {
+    ScheduleHandle created = mock(ScheduleHandle.class);
     when(schedules.createSchedule(anyString(), any(Schedule.class),
         any(ScheduleOptions.class)))
         .thenThrow(new IllegalStateException("fora do ar"))
-        .thenReturn(mock(ScheduleHandle.class));
+        .thenReturn(created);
     ReconcilerSchedule schedule = schedule(true);
 
     schedule.register(new StartupEvent());

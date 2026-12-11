@@ -37,7 +37,7 @@ public class TemporalConnection {
   private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(5);
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   WorkflowServiceStubs serviceStubs(TemporalSettings settings) {
     WorkflowServiceStubsOptions options = WorkflowServiceStubsOptions
         .newBuilder().setTarget(settings.address())
@@ -56,7 +56,7 @@ public class TemporalConnection {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   WorkflowClient workflowClient(WorkflowServiceStubs stubs,
       TemporalSettings settings) {
     WorkflowClientOptions options = WorkflowClientOptions.newBuilder()
@@ -64,6 +64,11 @@ public class TemporalConnection {
     return WorkflowClient.newInstance(stubs, options);
   }
 
+  /**
+   * WHY: {@code Singleton}, porque a {@code WorkerFactory} do SDK é
+   * {@code final} e tem construtor privado: um escopo normal pediria reescrever
+   * o bytecode da classe do Temporal para o proxy.
+   */
   @Produces
   @Singleton
   WorkerFactory workerFactory(WorkflowClient client) {
@@ -71,7 +76,7 @@ public class TemporalConnection {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ScheduleClient scheduleClient(WorkflowServiceStubs stubs,
       TemporalSettings settings) {
     ScheduleClientOptions options = ScheduleClientOptions.newBuilder()

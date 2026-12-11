@@ -9,6 +9,7 @@ import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 import jakarta.ws.rs.WebApplicationException;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -44,10 +45,13 @@ class ProcessApiTest {
     process.goDown();
     ProcessApi unreachable = new ProcessApi((workspace, id, number) -> Uni
         .createFrom().failure(new IllegalStateException("sem rede")));
+    UniAwait<VersionDocument> fromTheDownProcess = api
+        .document("ws-1", "p-buy", 1).await();
+    UniAwait<VersionDocument> fromNowhere = unreachable
+        .document("ws-1", "p-buy", 1).await();
 
     assertThrows(WebApplicationException.class,
-        () -> api.document("ws-1", "p-buy", 1).await().atMost(WAIT));
-    assertThrows(IllegalStateException.class,
-        () -> unreachable.document("ws-1", "p-buy", 1).await().atMost(WAIT));
+        () -> fromTheDownProcess.atMost(WAIT));
+    assertThrows(IllegalStateException.class, () -> fromNowhere.atMost(WAIT));
   }
 }

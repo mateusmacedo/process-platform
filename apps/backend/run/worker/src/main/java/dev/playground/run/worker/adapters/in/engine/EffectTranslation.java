@@ -72,34 +72,31 @@ final class EffectTranslation {
 
   private static InterpreterEffect effectOf(EffectView view) {
     return switch (view) {
-      case EffectView.StepOpened opened -> new InterpreterEffect.StepOpened(
-          new ActivationId(opened.activation()), opened.step(),
-          opened.stepName(), formOf(opened.form()));
-      case EffectView.DecisionTaken taken ->
+      case EffectView.StepOpened(var activation, var step, var stepName, var form) ->
+        new InterpreterEffect.StepOpened(new ActivationId(activation), step,
+            stepName, formOf(form));
+      case EffectView.DecisionTaken(var activation, var step, var stepName, var exits) ->
         new InterpreterEffect.DecisionTaken(
-            Optional.ofNullable(taken.activation()).map(ActivationId::new),
-            taken.step(), taken.stepName(), taken.exits());
-      case EffectView.MilestoneReached reached ->
-        new InterpreterEffect.MilestoneReached(
-            new ActivationId(reached.activation()), reached.step(),
-            reached.stepName(), reached.milestone());
-      case EffectView.MilestoneSettled settled ->
-        new InterpreterEffect.MilestoneSettled(
-            new ActivationId(settled.activation()),
-            new MilestoneResult(settled.milestone(),
+            Optional.ofNullable(activation).map(ActivationId::new), step,
+            stepName, exits);
+      case EffectView.MilestoneReached(var activation, var step, var stepName, var milestone) ->
+        new InterpreterEffect.MilestoneReached(new ActivationId(activation),
+            step, stepName, milestone);
+      case EffectView.MilestoneSettled(var activation, var milestone, var result, var columnId, var reason) ->
+        new InterpreterEffect.MilestoneSettled(new ActivationId(activation),
+            new MilestoneResult(milestone,
                 byValue(MilestoneResult.Result.values(),
-                    MilestoneResult.Result::value, settled.result()),
-                settled.columnId(), Optional.ofNullable(settled.reason())));
-      case EffectView.StepWithdrawn withdrawn ->
-        new InterpreterEffect.StepWithdrawn(
-            new ActivationId(withdrawn.activation()), withdrawn.step(),
-            withdrawn.stepName(),
+                    MilestoneResult.Result::value, result),
+                columnId, Optional.ofNullable(reason)));
+      case EffectView.StepWithdrawn(var activation, var step, var stepName, var reason) ->
+        new InterpreterEffect.StepWithdrawn(new ActivationId(activation),
+            step, stepName,
             byValue(InterpreterEffect.StepWithdrawn.Reason.values(),
-                InterpreterEffect.StepWithdrawn.Reason::value,
-                withdrawn.reason()));
-      case EffectView.Finished finished -> new InterpreterEffect.Finished(
-          new Outcome(byValue(Outcome.Kind.values(), Outcome.Kind::value,
-              finished.outcomeKind()), finished.outcomeLabel()));
+                InterpreterEffect.StepWithdrawn.Reason::value, reason));
+      case EffectView.Finished(var outcomeKind, var outcomeLabel) ->
+        new InterpreterEffect.Finished(new Outcome(byValue(
+            Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),
+            outcomeLabel));
     };
   }
 

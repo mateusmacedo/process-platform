@@ -28,6 +28,7 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.MilestoneReached;
 import dev.playground.run.worker.adapters.in.engine.EffectView.MilestoneSettled;
 import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import io.temporal.client.WorkflowFailedException;
+import io.temporal.client.WorkflowStub;
 import io.temporal.client.WorkflowUpdateException;
 import io.temporal.failure.ApplicationFailure;
 import java.util.List;
@@ -341,8 +342,9 @@ class InterpreterWorkflowTest {
       EngineResult cancelled = rig.activities().nextResult();
       assertEquals(EngineResult.CANCELLED, cancelled.closingCause());
       assertEquals("r-1/cancelled", cancelled.key());
+      WorkflowStub run = rig.stub("r-1");
       assertThrows(WorkflowFailedException.class,
-          () -> rig.stub("r-1").getResult(RunView.class));
+          () -> run.getResult(RunView.class));
     }
   }
 

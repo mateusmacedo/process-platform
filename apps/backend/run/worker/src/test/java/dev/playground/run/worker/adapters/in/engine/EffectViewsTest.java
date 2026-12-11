@@ -78,9 +78,11 @@ class EffectViewsTest {
 
   @Test
   void refusesAValueThatTheRunDoesNotKnow() {
+    List<EffectView> views = List.of(new EffectView.StepOpened("token-2",
+        "t", "T", new EffectView.FormView("unknown-kind", "complete",
+            List.of(), List.of(), List.of(), Map.of())));
+
     assertThrows(IllegalArgumentException.class,
-        () -> EffectTranslation.effectsOf(List.of(new EffectView.StepOpened(
-            "token-2", "t", "T", new EffectView.FormView("unknown-kind",
-                "complete", List.of(), List.of(), List.of(), Map.of())))));
+        () -> EffectTranslation.effectsOf(views));
   }
 }

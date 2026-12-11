@@ -33,7 +33,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "/playground/local/${region}/$1" --query Parameter.Value --output text
+  local contract_path="$1"
+  aws_local ssm get-parameter --name "/playground/local/${region}/${contract_path}" --query Parameter.Value --output text
 }
 
 fail() {

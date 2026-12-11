@@ -17,17 +17,17 @@ import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
 import dev.playground.run.worker.FlociProfile;
+import dev.playground.run.worker.FlociRuns;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowNotFoundException;
+import io.temporal.client.WorkflowStub;
 import jakarta.inject.Inject;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Predicate;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -72,36 +72,10 @@ class FlociRunStartTest {
             new IdempotencyKey(eventId), "prove-hash", "prove-" + runId));
   }
 
-  private ProcessRun waitFor(RunId run, Predicate<ProcessRun> condition) {
-    Instant limit = Instant.now().plus(WAIT);
-    ProcessRun found = runs.find(workspace(), run).await().atMost(WAIT);
-    while ((found == null || !condition.test(found))
-        && Instant.now().isBefore(limit)) {
-      pause();
-      found = runs.find(workspace(), run).await().atMost(WAIT);
-    }
-    return found;
-  }
-
   private long workflowsWithId(String runId) {
-    Instant limit = Instant.now().plus(WAIT);
-    long count = 0;
-    while (count == 0 && Instant.now().isBefore(limit)) {
-      count = client.listExecutions("WorkflowId = '" + runId + "'").count();
-      if (count == 0) {
-        pause();
-      }
-    }
-    return count;
-  }
-
-  private static void pause() {
-    try {
-      Thread.sleep(500);
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException(interrupted);
-    }
+    return FlociRuns.polled(
+        () -> client.listExecutions("WorkflowId = '" + runId + "'").count(),
+        count -> count > 0, WAIT);
   }
 
   @Test
@@ -112,7 +86,7 @@ class FlociRunStartTest {
       route.deliver(message).await().atMost(WAIT);
       route.deliver(message).await().atMost(WAIT);
 
-      ProcessRun run = waitFor(new RunId(runId),
+      ProcessRun run = FlociRuns.waitFor(runs, new RunId(runId),
           found -> !found.activations().isEmpty());
 
       assertEquals(Lifecycle.ACTIVE, run.lifecycle());
@@ -131,13 +105,14 @@ class FlociRunStartTest {
 
     route.deliver(start(runId, 2)).await().atMost(WAIT);
 
-    ProcessRun run = waitFor(new RunId(runId), ProcessRun::isClosed);
+    ProcessRun run = FlociRuns.waitFor(runs, new RunId(runId),
+        ProcessRun::isClosed);
     Closing closing = run.closing().orElseThrow();
     assertEquals(Closing.Cause.FAILED, closing.cause());
     assertEquals(
         Optional.of("A versão publicada do processo está desativada."),
         closing.reason());
-    assertThrows(WorkflowNotFoundException.class,
-        () -> client.newUntypedWorkflowStub(runId).describe());
+    WorkflowStub workflow = client.newUntypedWorkflowStub(runId);
+    assertThrows(WorkflowNotFoundException.class, workflow::describe);
   }
 }

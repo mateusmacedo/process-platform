@@ -3,6 +3,7 @@ package dev.playground.run.worker.adapters.out.rest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.arc.Unremovable;
 import io.quarkus.credentials.CredentialsProvider;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -23,6 +24,7 @@ import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueRespon
  * nunca vai para o log nem para a mensagem de falha.
  */
 @ApplicationScoped
+@Unremovable
 @Named(MachineSecret.NAME)
 public class MachineSecret implements CredentialsProvider {
 
