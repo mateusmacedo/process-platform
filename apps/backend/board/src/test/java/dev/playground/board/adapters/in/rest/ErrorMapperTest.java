@@ -59,8 +59,36 @@ class ErrorMapperTest {
         Arguments.of((Function<String, BoardError>) BoardError::cardBlocked,
             409, "card_blocked"),
         Arguments.of(
-            (Function<String, BoardError>) BoardError::legacyFieldTooLarge,
-            413, "legacy_field_too_large"));
+            (Function<String, BoardError>) BoardError::cardHasActiveRun, 409,
+            "card_has_active_run"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::processUnavailable,
+            503, "process_unavailable"),
+        Arguments.of((Function<String, BoardError>) BoardError::columnInUse,
+            409, "column_in_use"),
+        Arguments.of((Function<String, BoardError>) BoardError::taskClosed,
+            409, "task_closed"),
+        Arguments.of((Function<String, BoardError>) BoardError::taskDelegated,
+            409, "task_delegated"),
+        Arguments.of((Function<String, BoardError>) BoardError::runPaused,
+            409, "run_paused"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::taskUnavailable, 503,
+            "task_unavailable"));
+  }
+
+  @Test
+  void answersTheGuardedColumnWithTheActionsTheProcessOffers() {
+    when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
+    BoardError refused = BoardError.cardGuardedColumn("Protegida",
+        List.of("decide_task", "cancel_run"));
+
+    Response response = mapper.domain(refused, headers);
+
+    assertEquals(409, response.getStatus());
+    assertEquals(new GuardedColumnResponse(new GuardedColumnResponse.Detail(
+        "card_guarded_column", "Protegida", "req-1",
+        List.of("decide_task", "cancel_run"))), response.getEntity());
   }
 
   @ParameterizedTest(name = "{2} vira {1}")
@@ -73,6 +101,22 @@ class ErrorMapperTest {
 
     assertEquals(status, response.getStatus());
     assertEquals(ErrorResponse.of(code, "Motivo", "req-1"),
+        response.getEntity());
+  }
+
+  @Test
+  void answersTheRefusedBindingWithItsFields() {
+    when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
+    BoardError refused = BoardError.bindingInvalid("Recusado",
+        List.of(new FieldRefusal("processVersion",
+            "A versão 5 do processo não está publicada.")));
+
+    Response response = mapper.domain(refused, headers);
+
+    assertEquals(422, response.getStatus());
+    assertEquals(ErrorResponse.of("binding_invalid", "Recusado", "req-1",
+        List.of(new ErrorResponse.Field("processVersion",
+            "A versão 5 do processo não está publicada."))),
         response.getEntity());
   }
 

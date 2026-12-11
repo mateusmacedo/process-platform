@@ -14,6 +14,7 @@ import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.RelationChange;
+import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
@@ -55,6 +56,7 @@ public class InMemoryCards implements Cards {
   };
   private int trees;
   private final Map<CardId, List<CardId>> staleChildren = new LinkedHashMap<>();
+  private final Map<String, CardId> delegations = new LinkedHashMap<>();
 
   public InMemoryCards(InMemoryBoards boards, InMemoryColumns columns,
       InMemoryCardTypes cardTypes, WriteRecorder recorder) {
@@ -67,6 +69,12 @@ public class InMemoryCards implements Cards {
   public void clear() {
     stored.clear();
     staleChildren.clear();
+    delegations.clear();
+  }
+
+  /** Aponta o índice da tarefa para o filho, como a delegação grava. */
+  public void delegate(WorkspaceId workspace, TaskId task, CardId child) {
+    delegations.put(delegationKey(workspace, task), child);
   }
 
   public void put(WorkspaceId workspace, Card card) {
@@ -101,6 +109,24 @@ public class InMemoryCards implements Cards {
   }
 
   @Override
+  public Uni<CardId> delegatedTo(WorkspaceId workspace, TaskId task) {
+    return Uni.createFrom()
+        .item(() -> delegations.get(delegationKey(workspace, task)));
+  }
+
+  private boolean claimFree(WorkspaceId workspace, DelegationClaim claim) {
+    CardId indexed = delegations.get(delegationKey(workspace, claim.task()));
+    if (indexed == null) {
+      return claim.released().isEmpty();
+    }
+    return claim.released().map(indexed::equals).orElse(false);
+  }
+
+  private static String delegationKey(WorkspaceId workspace, TaskId task) {
+    return workspace.value() + "/" + task.value();
+  }
+
+  @Override
   public Uni<Card> create(NewCard creation, CommandContext context) {
     return Uni.createFrom().item(() -> {
       creations++;
@@ -115,16 +141,20 @@ public class InMemoryCards implements Cards {
       boolean parentChanged = creation.parent()
           .map(parent -> !sameRevision(workspace, parent.state()))
           .orElse(false);
-      if (numberTaken || columnChanged || parentChanged) {
+      boolean claimTaken = creation.claim()
+          .map(claim -> !claimFree(workspace, claim)).orElse(false);
+      if (numberTaken || columnChanged || parentChanged || claimTaken) {
         throw BoardError.preconditionFailed("O quadro mudou desde a leitura");
       }
+      creation.claim().ifPresent(claim -> delegate(workspace, claim.task(),
+          creation.card().state().id()));
       creation.parent()
           .ifPresent(parent -> put(workspace, revised(parent.state())));
       boards.put(new Board(current.id(), current.workspace(), current.name(),
           current.codePrefix(), current.rules(), current.doneColumn(),
           current.labels(),
           creation.board().nextNumber(), current.cardCount() + 1,
-          current.revision(), current.legacy()));
+          current.revision()));
       columns.put(workspace, revised(creation.column()));
       Card saved = revised(creation.card().state());
       put(workspace, saved);
@@ -372,8 +402,7 @@ public class InMemoryCards implements Cards {
       boards.put(new Board(current.id(), current.workspace(), current.name(),
           current.codePrefix(), current.rules(), current.doneColumn(),
           current.labels(), copy.board().nextNumber(),
-          current.cardCount() + copy.copies().size(), current.revision(),
-          current.legacy()));
+          current.cardCount() + copy.copies().size(), current.revision()));
       saveColumns(workspace, copy.columns());
       copy.parent().ifPresent(parent -> put(workspace, revised(parent)));
       copy.typeUses()
@@ -507,8 +536,8 @@ public class InMemoryCards implements Cards {
         card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.blockers(), card.relations(),
         card.children(),
-        card.attachments(), card.archival(), card.revision().next(),
-        card.legacy());
+        card.attachments(), card.archival(), card.revision().next(), card.run(),
+        card.delegation());
   }
 
   private static Column revised(Column column) {

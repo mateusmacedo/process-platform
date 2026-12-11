@@ -7,6 +7,10 @@ components:
         \ do próximo comando."
       schema:
         type: string
+    Location:
+      description: "O caminho da execução reservada na API do run (/v1/workspaces/{workspaceId}/runs/{runId})."
+      schema:
+        type: string
   schemas:
     ActivityEntryResponse:
       type: object
@@ -100,6 +104,82 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AttachmentResponse"
+    BindingRequest:
+      type: object
+      required:
+      - triggerColumnId
+      - processId
+      - processVersion
+      properties:
+        triggerColumnId:
+          type: string
+          pattern: \S
+        cardTypeMatch:
+          type: string
+          pattern: any|default|catalog
+        cardTypeId:
+          type: string
+          pattern: \S+
+        processId:
+          type: string
+          pattern: \S
+          maxLength: 128
+        processVersion:
+          type: integer
+          format: int32
+          minimum: 1
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/MilestoneRequest"
+          maxItems: 100
+        guardedColumnIds:
+          type: array
+          items:
+            type: string
+            pattern: \S
+          maxItems: 100
+        manualColumnChangesDuringRun:
+          type: string
+          pattern: allowed|blocked
+    BindingResponse:
+      type: object
+      properties:
+        bindingKey:
+          type: string
+        version:
+          type: integer
+          format: int32
+        trigger:
+          $ref: "#/components/schemas/TriggerResponse"
+        processId:
+          type: string
+        processVersion:
+          type: integer
+          format: int32
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/MilestoneResponse"
+        guardedColumnIds:
+          type: array
+          items:
+            type: string
+        manualColumnChangesDuringRun:
+          type: string
+        activatedBy:
+          type: string
+        activatedAt:
+          type: string
+        active:
+          type: boolean
+    BindingsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BindingResponse"
     BoardChangesRequest:
       type: object
       properties:
@@ -134,10 +214,6 @@ components:
         cardCount:
           type: integer
           format: int64
-        legacyBindings:
-          anyOf:
-          - $ref: "#/components/schemas/JsonObject"
-          - type: "null"
         revision:
           type: integer
           format: int64
@@ -233,10 +309,6 @@ components:
         cardCount:
           type: integer
           format: int64
-        legacyBindings:
-          anyOf:
-          - $ref: "#/components/schemas/JsonObject"
-          - type: "null"
         revision:
           type: integer
           format: int64
@@ -420,17 +492,27 @@ components:
           anyOf:
           - $ref: "#/components/schemas/ArchivedResponse"
           - type: "null"
-        legacyProcess:
-          anyOf:
-          - $ref: "#/components/schemas/JsonObject"
-          - type: "null"
-        legacyStepOf:
-          anyOf:
-          - $ref: "#/components/schemas/JsonObject"
-          - type: "null"
+        runId:
+          type:
+          - string
+          - "null"
+        startPending:
+          type: boolean
+        delegatedTaskId:
+          type:
+          - string
+          - "null"
         revision:
           type: integer
           format: int64
+    CardRunRequest:
+      type: object
+      required:
+      - bindingKey
+      properties:
+        bindingKey:
+          type: string
+          pattern: \S
     CardTypeChangesRequest:
       type: object
       properties:
@@ -620,6 +702,14 @@ components:
           type:
           - string
           - "null"
+    DelegationRequest:
+      type: object
+      required:
+      - taskId
+      properties:
+        taskId:
+          type: string
+          pattern: \S
     Detail:
       type: object
       properties:
@@ -665,6 +755,40 @@ components:
           type: string
         color:
           type: string
+    MilestoneRequest:
+      type: object
+      required:
+      - milestone
+      - columnId
+      properties:
+        milestone:
+          type: string
+          pattern: \S
+        columnId:
+          type: string
+          pattern: \S
+    MilestoneResponse:
+      type: object
+      properties:
+        milestone:
+          type: string
+        columnId:
+          type: string
+    TriggerResponse:
+      type: object
+      properties:
+        event:
+          type: string
+        origin:
+          type: string
+        columnId:
+          type: string
+        cardTypeMatch:
+          type: string
+        cardTypeId:
+          type:
+          - string
+          - "null"
     WipLimitRequest:
       type: object
       required:
@@ -1070,6 +1194,249 @@ paths:
       summary: List
       tags:
       - Board Archive Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/bindings:
+    get:
+      tags:
+      - Boards Resource
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Quadro não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Os vínculos do quadro, cada um na versão em uso"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BindingsResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/bindings/{bindingKey}:
+    delete:
+      tags:
+      - Boards Resource
+      parameters:
+      - name: bindingKey
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Quadro não encontrado ou sem o vínculo da chave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O vínculo na versão inativa que a remoção gravou (ou que já\
+            \ estava gravada), com active falso, quem removeu e quando, e a versã\
+            o no ETag; o cartão em execução segue a versão fixada"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BindingResponse"
+        "400":
+          description: Chave do vínculo malformada ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outra mudança do vínculo ou chave de idempotência
+            reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O vínculo mudou desde a leitura do If-Match (o removido conta
+            como 0)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      security:
+      - SecurityScheme: []
+    put:
+      tags:
+      - Boards Resource
+      parameters:
+      - name: bindingKey
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BindingRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Quadro não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O vínculo na versão nova, ou na em uso quando nada mudou,\
+            \ com a versão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BindingResponse"
+        "400":
+          description: "Entrada inválida, chave do vínculo malformada ou Idempotency-Key\
+            \ ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Disputa com outra ativação ou chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O vínculo mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "O vínculo não pode ser ativado (binding_invalid): a versã\
+            o do processo não está publicada ou foi desativada, ou um marco ou uma\
+            \ coluna não servem, cada motivo em fields"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O serviço de processos não respondeu (process_unavailable);
+            nada foi gravado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Activate
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/card-types:
@@ -1537,7 +1904,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
-          description: "Cartão criado no fim da coluna, com a revisão no ETag"
+          description: "Cartão criado no fim da coluna, com a revisão no ETag; na\
+            \ coluna de gatilho de um vínculo, com a execução reservada em runId e\
+            \ startPending verdadeiro"
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -1554,7 +1923,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: "Coluna travada (column_locked), coluna cheia sob limite rí\
-            gido (column_wip_limit) ou quadro disputado por outros pedidos (conflict)"
+            gido (column_wip_limit), coluna protegida por um vínculo do tipo do cartã\
+            o (card_guarded_column, com as ações possíveis em error.allowedActions)\
+            \ ou quadro disputado por outros pedidos (conflict)"
           content:
             application/json:
               schema:
@@ -1613,8 +1984,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
-            \ de idempotência já foi usada em outro pedido"
+          description: "A regra da coluna ou do quadro recusa o comando (na remoçã\
+            o, a coluna citada pela versão em uso de um vínculo é column_in_use),\
+            \ ou a chave de idempotência já foi usada em outro pedido"
           content:
             application/json:
               schema:
@@ -1700,8 +2072,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
-            \ de idempotência já foi usada em outro pedido"
+          description: "A regra da coluna ou do quadro recusa o comando (na remoçã\
+            o, a coluna citada pela versão em uso de um vínculo é column_in_use),\
+            \ ou a chave de idempotência já foi usada em outro pedido"
           content:
             application/json:
               schema:
@@ -1785,8 +2158,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
-            \ de idempotência já foi usada em outro pedido"
+          description: "A regra da coluna ou do quadro recusa o comando (na remoçã\
+            o, a coluna citada pela versão em uso de um vínculo é column_in_use),\
+            \ ou a chave de idempotência já foi usada em outro pedido"
           content:
             application/json:
               schema:
@@ -2049,8 +2423,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "A regra da coluna ou do quadro recusa o comando, ou a chave\
-            \ de idempotência já foi usada em outro pedido"
+          description: "A regra da coluna ou do quadro recusa o comando (na remoçã\
+            o, a coluna citada pela versão em uso de um vínculo é column_in_use),\
+            \ ou a chave de idempotência já foi usada em outro pedido"
           content:
             application/json:
               schema:
@@ -2847,175 +3222,6 @@ paths:
       - Board Labels Resource
       security:
       - SecurityScheme: []
-  /v1/workspaces/{workspaceId}/boards/{boardId}/legacy-bindings:
-    put:
-      parameters:
-      - name: boardId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: Idempotency-Key
-        in: header
-        schema:
-          type: string
-          pattern: "[\\x21-\\x7E]{1,128}"
-        required: true
-      - name: If-Match
-        in: header
-        schema:
-          type: string
-          pattern: "\"?\\d{1,18}\"?"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/JsonObject"
-        required: true
-      responses:
-        "400":
-          description: Valor que não é objeto JSON ou Idempotency-Key ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Sem permissão
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Quadro não encontrado
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: Disputa com outro pedido ou chave de idempotência reaproveitada
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "412":
-          description: O quadro mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "500":
-          description: Erro interno
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "200":
-          description: "Quadro com o legacyBindings, com a revisão nova no ETag"
-          headers:
-            ETag:
-              $ref: "#/components/headers/ETag"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BoardResponse"
-        "413":
-          description: Valor acima de 256 KB (legacy_field_too_large)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: Not Authorized
-      summary: Store
-      tags:
-      - Board Legacy Resource
-      security:
-      - SecurityScheme: []
-    delete:
-      parameters:
-      - name: boardId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: Idempotency-Key
-        in: header
-        schema:
-          type: string
-          pattern: "[\\x21-\\x7E]{1,128}"
-        required: true
-      - name: If-Match
-        in: header
-        schema:
-          type: string
-          pattern: "\"?\\d{1,18}\"?"
-      responses:
-        "400":
-          description: Valor que não é objeto JSON ou Idempotency-Key ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Sem permissão
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Quadro não encontrado
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: Disputa com outro pedido ou chave de idempotência reaproveitada
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "412":
-          description: O quadro mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "500":
-          description: Erro interno
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "200":
-          description: "Quadro sem o legacyBindings, com a revisão nova no ETag"
-          headers:
-            ETag:
-              $ref: "#/components/headers/ETag"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BoardResponse"
-        "401":
-          description: Not Authorized
-      summary: Clear
-      tags:
-      - Board Legacy Resource
-      security:
-      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}:
     put:
       tags:
@@ -3447,9 +3653,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "Cartão já arquivado, descendentes demais para uma transaçã\
-            o, coluna travada (column_locked), disputa com outro pedido ou chave de\
-            \ idempotência reaproveitada"
+          description: "Cartão já arquivado, cartão da árvore com execução em curso\
+            \ (card_has_active_run: cancele antes), descendentes demais para uma transaç\
+            ão, coluna travada (column_locked), disputa com outro pedido ou chave\
+            \ de idempotência reaproveitada"
           content:
             application/json:
               schema:
@@ -4853,7 +5060,9 @@ paths:
         "409":
           description: "Cartão arquivado, descendentes demais para uma transação,\
             \ coluna travada (column_locked), coluna cheia sob limite rígido (column_wip_limit),\
-            \ disputa com outro pedido ou chave de idempotência reaproveitada"
+            \ cópia que cairia numa coluna protegida por um vínculo do tipo dela (card_guarded_column,\
+            \ com as ações possíveis em error.allowedActions), disputa com outro pedido\
+            \ ou chave de idempotência reaproveitada"
           content:
             application/json:
               schema:
@@ -4867,6 +5076,91 @@ paths:
         "401":
           description: Not Authorized
       summary: Copy
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/delegations:
+    post:
+      tags:
+      - Cards Resource
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DelegationRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Cartão não encontrado, ou tarefa que não é deste cartão"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "O cartão filho, no fim da coluna do dono, com a tarefa em\
+            \ delegatedTaskId e a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A tarefa já foi decidida ou fechada (task_closed), outro cartã\
+            o filho já a executa (task_delegated), a execução está pausada (run_paused),\
+            \ a coluna do dono está travada (column_locked) ou cheia (column_wip_limit),\
+            \ o cartão está arquivado, disputa com outro pedido ou chave de idempotê\
+            ncia reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O serviço de tarefas não respondeu (task_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Delegate
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/due:
@@ -5361,348 +5655,6 @@ paths:
       - Card Labels Resource
       security:
       - SecurityScheme: []
-  /v1/workspaces/{workspaceId}/cards/{cardId}/legacy-process:
-    put:
-      parameters:
-      - name: cardId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: Idempotency-Key
-        in: header
-        schema:
-          type: string
-          pattern: "[\\x21-\\x7E]{1,128}"
-        required: true
-      - name: If-Match
-        in: header
-        schema:
-          type: string
-          pattern: "\"?\\d{1,18}\"?"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/JsonObject"
-        required: true
-      responses:
-        "400":
-          description: Valor que não é objeto JSON ou Idempotency-Key ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Sem permissão
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Cartão não encontrado
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: "Cartão arquivado, disputa com outro pedido ou chave de idempotê\
-            ncia reaproveitada"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "412":
-          description: O cartão mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "500":
-          description: Erro interno
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "200":
-          description: "Cartão com o legacyProcess, com a revisão nova no ETag"
-          headers:
-            ETag:
-              $ref: "#/components/headers/ETag"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CardResponse"
-        "413":
-          description: Valor acima de 128 KB (legacy_field_too_large)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: Not Authorized
-      summary: Store Process
-      tags:
-      - Card Legacy Resource
-      security:
-      - SecurityScheme: []
-    delete:
-      parameters:
-      - name: cardId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: Idempotency-Key
-        in: header
-        schema:
-          type: string
-          pattern: "[\\x21-\\x7E]{1,128}"
-        required: true
-      - name: If-Match
-        in: header
-        schema:
-          type: string
-          pattern: "\"?\\d{1,18}\"?"
-      responses:
-        "400":
-          description: Valor que não é objeto JSON ou Idempotency-Key ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Sem permissão
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Cartão não encontrado
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: "Cartão arquivado, disputa com outro pedido ou chave de idempotê\
-            ncia reaproveitada"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "412":
-          description: O cartão mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "500":
-          description: Erro interno
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "200":
-          description: "Cartão sem o legacyProcess, com a revisão nova no ETag"
-          headers:
-            ETag:
-              $ref: "#/components/headers/ETag"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CardResponse"
-        "401":
-          description: Not Authorized
-      summary: Clear Process
-      tags:
-      - Card Legacy Resource
-      security:
-      - SecurityScheme: []
-  /v1/workspaces/{workspaceId}/cards/{cardId}/legacy-step-of:
-    put:
-      parameters:
-      - name: cardId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: Idempotency-Key
-        in: header
-        schema:
-          type: string
-          pattern: "[\\x21-\\x7E]{1,128}"
-        required: true
-      - name: If-Match
-        in: header
-        schema:
-          type: string
-          pattern: "\"?\\d{1,18}\"?"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/JsonObject"
-        required: true
-      responses:
-        "400":
-          description: Valor que não é objeto JSON ou Idempotency-Key ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Sem permissão
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Cartão não encontrado
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: "Cartão arquivado, disputa com outro pedido ou chave de idempotê\
-            ncia reaproveitada"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "412":
-          description: O cartão mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "500":
-          description: Erro interno
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "200":
-          description: "Cartão com o legacyStepOf, com a revisão nova no ETag"
-          headers:
-            ETag:
-              $ref: "#/components/headers/ETag"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CardResponse"
-        "413":
-          description: Valor acima de 4 KB (legacy_field_too_large)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: Not Authorized
-      summary: Store Step Of
-      tags:
-      - Card Legacy Resource
-      security:
-      - SecurityScheme: []
-    delete:
-      parameters:
-      - name: cardId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: \S
-      - name: Idempotency-Key
-        in: header
-        schema:
-          type: string
-          pattern: "[\\x21-\\x7E]{1,128}"
-        required: true
-      - name: If-Match
-        in: header
-        schema:
-          type: string
-          pattern: "\"?\\d{1,18}\"?"
-      responses:
-        "400":
-          description: Valor que não é objeto JSON ou Idempotency-Key ausente
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Sem permissão
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Cartão não encontrado
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: "Cartão arquivado, disputa com outro pedido ou chave de idempotê\
-            ncia reaproveitada"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "412":
-          description: O cartão mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "500":
-          description: Erro interno
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "200":
-          description: "Cartão sem o legacyStepOf, com a revisão nova no ETag"
-          headers:
-            ETag:
-              $ref: "#/components/headers/ETag"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CardResponse"
-        "401":
-          description: Not Authorized
-      summary: Clear Step Of
-      tags:
-      - Card Legacy Resource
-      security:
-      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/moves:
     post:
       parameters:
@@ -5755,7 +5707,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: "Cartão no lugar novo, com a revisão nova no ETag"
+          description: "Cartão no lugar novo, com a revisão nova no ETag; na coluna\
+            \ de gatilho de um vínculo, com a execução reservada em runId e startPending\
+            \ verdadeiro"
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -5772,14 +5726,24 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: "Coluna travada, limite rígido cheio, entrada na coluna de\
-            \ conclusão segura por uma regra do quadro (card_blocked), disputa com\
-            \ outro pedido ou chave de idempotência reaproveitada"
+            \ conclusão segura por uma regra do quadro ou pela etapa delegada que\
+            \ ainda pede dados (card_blocked), coluna protegida pelo vínculo ou mudanç\
+            a de coluna barrada durante a execução (card_guarded_column, com as aç\
+            ões possíveis em error.allowedActions), disputa com outro pedido ou chave\
+            \ de idempotência reaproveitada"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "412":
           description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O serviço de tarefas não respondeu ao levar o cartão filho
+            de uma etapa delegada para a conclusão (task_unavailable)
           content:
             application/json:
               schema:
@@ -6260,6 +6224,91 @@ paths:
         "401":
           description: Not Authorized
       summary: Restore
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/runs:
+    post:
+      tags:
+      - Cards Resource
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardRunRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "202":
+          description: "O cartão com a execução reservada em runId e startPending\
+            \ verdadeiro, e a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O cartão já tem uma execução em curso (card_has_active_run),\
+            \ está arquivado, disputa com outro pedido ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "O quadro não tem o vínculo, ou ele não vale para o tipo do\
+            \ cartão (binding_invalid)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Start
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/type:

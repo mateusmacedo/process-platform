@@ -16,7 +16,10 @@ plugins:
 # NOTE: `accessUrl` é o endereço do access, que o serviço consulta a cada pedido
 # (ADR 0033), lido do contrato que o access publica; por isso o access é
 # implantado antes. No Floci, pelo mesmo motivo de `oidcUrl`, ele é montado com
-# o id da API e o nome que o DNS do Floci resolve.
+# o id da API e o nome que o DNS do Floci resolve. `processUrl` é o do process,
+# que o serviço consulta ao ativar um vínculo, e `taskUrl`, o do task, que ele
+# consulta ao delegar uma etapa a um cartão filho, montados do mesmo jeito; por
+# isso o process e o task também são implantados antes.
 # NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
 # serviço publica no SSM; no Floci, a API responde num caminho do endpoint local.
 # NOTE: `s3PathStyle` liga o endereço do bucket por caminho, que o Floci usa; na
@@ -27,6 +30,8 @@ params:
     s3PathStyle: 'false'
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    processUrl: ${ssm:${self:custom.ssm}/process/api/base-url}
+    taskUrl: ${ssm:${self:custom.ssm}/task/api/base-url}
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
@@ -34,6 +39,8 @@ params:
     s3PathStyle: 'true'
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    processUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/process/api/id}/$default
+    taskUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/task/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -76,6 +83,8 @@ provider:
     BOARD_ATTACHMENTS_BUCKET: ${ssm:${self:custom.ssm}/board/attachments-bucket/name}
     BOARD_S3_PATH_STYLE: ${param:s3PathStyle}
     BOARD_ACCESS_URL: ${param:accessUrl}
+    BOARD_PROCESS_URL: ${param:processUrl}
+    BOARD_TASK_URL: ${param:taskUrl}
   # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava.
   # No bucket dos anexos, só gravar, ler e apagar os objetos, sem listar.
   iam:
@@ -141,10 +150,13 @@ functions:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/rules/{rule}
           method: delete
       - httpApi:
-          path: /v1/workspaces/{workspaceId}/boards/{boardId}/legacy-bindings
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/bindings
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/bindings/{bindingKey}
           method: put
       - httpApi:
-          path: /v1/workspaces/{workspaceId}/boards/{boardId}/legacy-bindings
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/bindings/{bindingKey}
           method: delete
       - httpApi:
           path: /v1/workspaces/{workspaceId}/boards/{boardId}/columns
@@ -318,17 +330,11 @@ functions:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/activity
           method: get
       - httpApi:
-          path: /v1/workspaces/{workspaceId}/cards/{cardId}/legacy-process
-          method: put
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/runs
+          method: post
       - httpApi:
-          path: /v1/workspaces/{workspaceId}/cards/{cardId}/legacy-process
-          method: delete
-      - httpApi:
-          path: /v1/workspaces/{workspaceId}/cards/{cardId}/legacy-step-of
-          method: put
-      - httpApi:
-          path: /v1/workspaces/{workspaceId}/cards/{cardId}/legacy-step-of
-          method: delete
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/delegations
+          method: post
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por

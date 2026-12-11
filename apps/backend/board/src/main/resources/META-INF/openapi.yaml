@@ -10,3 +10,9 @@ components:
         próximo comando.
       schema:
         type: string
+    Location:
+      description: >-
+        O caminho da execução reservada na API do run
+        (/v1/workspaces/{workspaceId}/runs/{runId}).
+      schema:
+        type: string

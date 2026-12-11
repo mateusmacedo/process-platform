@@ -1,0 +1,154 @@
+package dev.playground.board.core.application.service;
+
+import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.BindingActivation;
+import dev.playground.board.core.domain.model.BindingKey;
+import dev.playground.board.core.domain.model.BindingTerms;
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardBindingVersion;
+import dev.playground.board.core.domain.model.BoardBindings;
+import dev.playground.board.core.domain.model.BoardColumns;
+import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.CardType;
+import dev.playground.board.core.domain.model.CardTypeId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.CommandRequest;
+import dev.playground.board.core.domain.model.PublishedVersion;
+import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Bindings;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CardTypes;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import dev.playground.board.core.domain.port.out.ProcessVersions;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Ativa o vínculo da chave no quadro: grava a versão seguinte, ou a primeira,
+ * e o mesmo conteúdo da versão em uso não grava nada; o vínculo removido volta
+ * na versão seguinte à inativa e conta como {@code 0} no {@code If-Match},
+ * como o que não existe. NOTE: o {@code process} confirma a versão publicada
+ * uma vez por pedido, antes das tentativas, porque ela não entra na
+ * transação; a falha dele termina o pedido sem efeito.
+ */
+public final class ActivateBinding {
+
+  private static final String BUSY = "O vínculo recebeu outra ativação ao"
+      + " mesmo tempo. Tente ativá-lo de novo.";
+
+  public record Command(WorkspaceId workspace, BoardId board, BindingKey key,
+      BindingTerms terms, Optional<Revision> expected,
+      CommandRequest request) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(board, "board");
+      Objects.requireNonNull(key, "key");
+      Objects.requireNonNull(terms, "terms");
+      Objects.requireNonNull(expected, "expected");
+      Objects.requireNonNull(request, "request");
+    }
+  }
+
+  /** As portas que a ativação lê para conferir o vínculo. */
+  public record Reads(Boards boards, Columns columns, CardTypes cardTypes,
+      Bindings bindings, ProcessVersions processes) {
+
+    public Reads {
+      Objects.requireNonNull(boards, "boards");
+      Objects.requireNonNull(columns, "columns");
+      Objects.requireNonNull(cardTypes, "cardTypes");
+      Objects.requireNonNull(bindings, "bindings");
+      Objects.requireNonNull(processes, "processes");
+    }
+  }
+
+  private final Grants grants;
+  private final Reads reads;
+  private final Clock clock;
+
+  public ActivateBinding(Grants grants, Reads reads, Clock clock) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.reads = Objects.requireNonNull(reads, "reads");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  public Uni<BoardBindingVersion> execute(Command command) {
+    Objects.requireNonNull(command, "command");
+    WorkspaceId workspace = command.workspace();
+    return grants.in(workspace)
+        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .map(granted -> command.request().by(Actor.of(granted.person())))
+        .flatMap(context -> BoardLookup
+            .require(reads.boards(), workspace, command.board())
+            .flatMap(board -> reads.processes().find(workspace,
+                command.terms().process()))
+            .map(Optional::ofNullable)
+            .flatMap(published -> WriteAttempts.retrying(
+                () -> attempt(command, published, context), BUSY)));
+  }
+
+  private Uni<BoardBindingVersion> attempt(Command command,
+      Optional<PublishedVersion> published, CommandContext context) {
+    WorkspaceId workspace = command.workspace();
+    return BoardLookup.require(reads.boards(), workspace, command.board())
+        .flatMap(board -> Uni.combine().all()
+            .unis(reads.columns().of(workspace, board.id()),
+                reads.cardTypes().of(workspace, board.id()),
+                reads.bindings().current(workspace, board.id()),
+                removedHead(workspace, board, command.key()))
+            .with((columns, types, current, removed) -> new BindingActivation(
+                board, new BoardColumns(columns), idsOf(types),
+                new BoardBindings(current), published, removed)))
+        .map(activation -> planned(command, activation, context))
+        .flatMap(change -> save(workspace, change, context));
+  }
+
+  /** A versão inativa da cabeça da chave, quando o vínculo foi removido. */
+  private Uni<Optional<BoardBindingVersion>> removedHead(WorkspaceId workspace,
+      Board board, BindingKey key) {
+    return reads.bindings().head(workspace, board.id(), key)
+        .map(head -> Optional.ofNullable(head)
+            .filter(version -> !version.active()));
+  }
+
+  private Change<BoardBindingVersion> planned(Command command,
+      BindingActivation activation, CommandContext context) {
+    Revision current = activation.bindings().find(command.key())
+        .map(BoardBindingVersion::revision).orElse(Revision.unsaved());
+    if (command.expected().isPresent()) {
+      current.requireMatches(command.expected().get(), "O vínculo");
+    }
+    Board board = activation.board();
+    Authorship by = new Authorship(board.workspace(), context.actor(),
+        clock.instant());
+    return activation.activate(command.key(), command.terms(), by);
+  }
+
+  private Uni<BoardBindingVersion> save(WorkspaceId workspace,
+      Change<BoardBindingVersion> change, CommandContext context) {
+    if (change.isEmpty()) {
+      return Uni.createFrom().item(change.state());
+    }
+    return WriteAttempts
+        .stale(reads.bindings().activate(workspace, change, context));
+  }
+
+  private static Set<CardTypeId> idsOf(List<CardType> types) {
+    Set<CardTypeId> ids = new HashSet<>();
+    for (CardType type : types) {
+      ids.add(type.id());
+    }
+    return ids;
+  }
+}

@@ -1,5 +1,6 @@
 package dev.playground.board.core;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -8,9 +9,10 @@ import java.util.Objects;
  * NOTE: o código é estável e é o que o entrypoint traduz para a fronteira; a
  * mensagem é segura para exibir a quem chama, e {@code details} leva os dados
  * que a recusa precisa mostrar (vazio na maioria dos erros). {@code fields}
- * lista os campos recusados do esquema fora do recorte ({@code invalid_input})
- * e dos valores que não servem ao tipo do cartão
- * ({@code invalid_card_fields}); nos outros erros, fica vazio.
+ * lista os campos recusados do esquema fora do recorte ({@code invalid_input}),
+ * dos valores que não servem ao tipo do cartão ({@code invalid_card_fields})
+ * e do vínculo que não pode ser ativado ({@code binding_invalid}); nos outros
+ * erros, fica vazio.
  */
 public final class BoardError extends RuntimeException {
 
@@ -30,7 +32,15 @@ public final class BoardError extends RuntimeException {
     CARD_TYPE_IN_USE("card_type_in_use"),
     ATTACHMENT_TOO_LARGE("attachment_too_large"),
     CARD_BLOCKED("card_blocked"),
-    LEGACY_FIELD_TOO_LARGE("legacy_field_too_large");
+    BINDING_INVALID("binding_invalid"),
+    CARD_HAS_ACTIVE_RUN("card_has_active_run"),
+    PROCESS_UNAVAILABLE("process_unavailable"),
+    CARD_GUARDED_COLUMN("card_guarded_column"),
+    COLUMN_IN_USE("column_in_use"),
+    TASK_CLOSED("task_closed"),
+    TASK_DELEGATED("task_delegated"),
+    RUN_PAUSED("run_paused"),
+    TASK_UNAVAILABLE("task_unavailable");
 
     private final String value;
 
@@ -50,6 +60,8 @@ public final class BoardError extends RuntimeException {
       Objects.requireNonNull(message, "message");
     }
   }
+
+  private static final String ALLOWED_ACTIONS = "allowedActions";
 
   private final Code code;
 
@@ -144,8 +156,49 @@ public final class BoardError extends RuntimeException {
     return new BoardError(Code.CARD_BLOCKED, message);
   }
 
-  public static BoardError legacyFieldTooLarge(String message) {
-    return new BoardError(Code.LEGACY_FIELD_TOO_LARGE, message);
+  public static BoardError bindingInvalid(String message,
+      List<FieldRefusal> fields) {
+    return new BoardError(Code.BINDING_INVALID, message, Map.of(), fields);
+  }
+
+  public static BoardError cardHasActiveRun(String message) {
+    return new BoardError(Code.CARD_HAS_ACTIVE_RUN, message);
+  }
+
+  public static BoardError processUnavailable(String message) {
+    return new BoardError(Code.PROCESS_UNAVAILABLE, message);
+  }
+
+  /**
+   * Recusa o movimento ou a criação por uma pessoa numa coluna que o vínculo
+   * protege, com o que ela pode fazer no lugar ({@code allowedActions}).
+   */
+  public static BoardError cardGuardedColumn(String message,
+      List<String> allowedActions) {
+    Map<String, Object> details = Map.of(ALLOWED_ACTIONS,
+        List.copyOf(allowedActions));
+    return new BoardError(Code.CARD_GUARDED_COLUMN, message, details,
+        List.of());
+  }
+
+  public static BoardError columnInUse(String message) {
+    return new BoardError(Code.COLUMN_IN_USE, message);
+  }
+
+  public static BoardError taskClosed(String message) {
+    return new BoardError(Code.TASK_CLOSED, message);
+  }
+
+  public static BoardError taskDelegated(String message) {
+    return new BoardError(Code.TASK_DELEGATED, message);
+  }
+
+  public static BoardError runPaused(String message) {
+    return new BoardError(Code.RUN_PAUSED, message);
+  }
+
+  public static BoardError taskUnavailable(String message) {
+    return new BoardError(Code.TASK_UNAVAILABLE, message);
   }
 
   public Code code() {
@@ -158,5 +211,18 @@ public final class BoardError extends RuntimeException {
 
   public List<FieldRefusal> fields() {
     return fields;
+  }
+
+  /** As ações que a recusa de coluna protegida oferece; vazia nas outras. */
+  public List<String> allowedActions() {
+    Object actions = details.get(ALLOWED_ACTIONS);
+    if (actions instanceof List<?> listed) {
+      List<String> names = new ArrayList<>();
+      for (Object action : listed) {
+        names.add(action.toString());
+      }
+      return List.copyOf(names);
+    }
+    return List.of();
   }
 }

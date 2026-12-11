@@ -7,9 +7,11 @@ import java.util.Objects;
 
 /**
  * A entrada do cartão na coluna de conclusão, conferida pelas barreiras que o
- * quadro tem ligadas (ADR 0037): o pai espera os filhos, e o cartão espera os
- * bloqueios. A primeira barreira que segura o cartão recusa com
- * {@code card_blocked}, na ordem do painel: filhos, depois bloqueios.
+ * quadro tem ligadas (ADR 0037): o cartão espera o processo, o pai espera os
+ * filhos, e o cartão espera os bloqueios. A primeira barreira que segura o
+ * cartão recusa com {@code card_blocked}, na ordem do painel: processo,
+ * filhos, bloqueios. A etapa delegada que ainda pede dados segura o cartão
+ * filho antes delas ({@link #requireStepResolved}).
  *
  * <p>
  * NOTE: os filhos pendentes saem da contagem por coluna do próprio cartão, e
@@ -37,14 +39,51 @@ public record DoneEntry(Board board, Column done, Card card) {
         && !card.blockers().isEmpty();
   }
 
+  /**
+   * Recusa a entrada do cartão que executa uma etapa delegada ainda à espera
+   * de uma escolha ou de um campo obrigatório: a etapa se resolve pela
+   * tarefa, antes de o cartão ir para a conclusão. Vale com qualquer regra do
+   * quadro, como no painel. A etapa que não pede dados, com a execução
+   * pausada, recusa com {@code run_paused}: a conclusão pedida pelo cartão
+   * não teria efeito.
+   */
+  public void requireStepResolved(ProcessTask task) {
+    if (!task.isPending()) {
+      return;
+    }
+    if (task.needsInput()) {
+      throw BoardError.cardBlocked(Card.THE_CARD + card.title()
+          + " executa a etapa " + CardDelegating.titleOf(task)
+          + ", que ainda pede dados: resolva a etapa antes de levar o cartão"
+          + " para " + done.name() + ".");
+    }
+    if (task.state() == TaskState.BLOCKED) {
+      throw BoardError.runPaused("A execução da etapa "
+          + CardDelegating.titleOf(task) + " está pausada: retome-a antes de"
+          + " levar o cartão " + card.title() + " para " + done.name() + ".");
+    }
+  }
+
   /** Recusa a entrada pela primeira barreira ligada que segura o cartão. */
   public void require(List<Card> blockers) {
+    if (board.rules().isOn(BoardRule.DONE_WAITS_PROCESS)) {
+      requireProcessOver();
+    }
     if (board.rules().isOn(BoardRule.PARENT_WAITS_CHILDREN)) {
       requireChildrenDone();
     }
     if (board.rules().isOn(BoardRule.DONE_WAITS_BLOCKERS)) {
       requireBlockersDone(blockers);
     }
+  }
+
+  private void requireProcessOver() {
+    if (card.run().isEmpty()) {
+      return;
+    }
+    throw BoardError.cardBlocked("O cartão " + card.title()
+        + " tem um processo em andamento: conclua ou cancele o processo"
+        + " antes de levar o cartão para " + done.name() + ".");
   }
 
   private void requireChildrenDone() {

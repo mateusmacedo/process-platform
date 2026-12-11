@@ -11,6 +11,7 @@ import dev.playground.board.core.application.service.SetWipLimit;
 import dev.playground.board.core.application.service.ShowColumn;
 import dev.playground.board.core.application.service.UnlockColumn;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -90,7 +91,7 @@ public class ColumnUseCases {
   @Produces
   @ApplicationScoped
   RemoveColumn removeColumn(Grants grants, Boards boards, Columns columns,
-      Clock clock) {
-    return new RemoveColumn(grants, boards, columns, clock);
+      Bindings bindings, Clock clock) {
+    return new RemoveColumn(grants, boards, columns, bindings, clock);
   }
 }

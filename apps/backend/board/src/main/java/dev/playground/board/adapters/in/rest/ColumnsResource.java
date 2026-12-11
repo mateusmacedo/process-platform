@@ -48,8 +48,10 @@ import org.jboss.resteasy.reactive.RestResponse;
 @APIResponse(responseCode = "404", description = "Não encontrado",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @APIResponse(responseCode = "409",
-    description = "A regra da coluna ou do quadro recusa o comando, ou a chave"
-        + " de idempotência já foi usada em outro pedido",
+    description = "A regra da coluna ou do quadro recusa o comando (na"
+        + " remoção, a coluna citada pela versão em uso de um vínculo é"
+        + " column_in_use), ou a chave de idempotência já foi usada em outro"
+        + " pedido",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @APIResponse(responseCode = "412",
     description = "A coluna mudou desde a leitura do If-Match",

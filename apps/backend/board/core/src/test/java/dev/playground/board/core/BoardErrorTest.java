@@ -37,6 +37,30 @@ class BoardErrorTest {
     assertEquals("card_type_in_use",
         BoardError.cardTypeInUse("x").code().value());
     assertEquals("card_blocked", BoardError.cardBlocked("x").code().value());
+    assertEquals("card_has_active_run",
+        BoardError.cardHasActiveRun("x").code().value());
+    assertEquals("process_unavailable",
+        BoardError.processUnavailable("x").code().value());
+    assertEquals("column_in_use", BoardError.columnInUse("x").code().value());
+    assertEquals("task_closed", BoardError.taskClosed("x").code().value());
+    assertEquals("task_delegated",
+        BoardError.taskDelegated("x").code().value());
+    assertEquals("run_paused", BoardError.runPaused("x").code().value());
+    assertEquals("task_unavailable",
+        BoardError.taskUnavailable("x").code().value());
+    assertEquals("card_guarded_column",
+        BoardError.cardGuardedColumn("x", List.of()).code().value());
+  }
+
+  @Test
+  void listsTheRefusedFieldsOfTheBinding() {
+    List<FieldRefusal> refused = List.of(new FieldRefusal("processVersion",
+        "A versão 2 do processo não está publicada."));
+
+    BoardError error = BoardError.bindingInvalid("Recusado", refused);
+
+    assertEquals("binding_invalid", error.code().value());
+    assertEquals(refused, error.fields());
   }
 
   @Test

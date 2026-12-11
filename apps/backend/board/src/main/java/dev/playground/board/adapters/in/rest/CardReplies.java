@@ -27,16 +27,42 @@ public class CardReplies {
 
   Uni<RestResponse<CardResponse>> replay(String workspaceId,
       Receipt receipt) {
+    return viewOf(workspaceId, receipt)
+        .map(view -> reply(receipt.outcome(), view));
+  }
+
+  /**
+   * A repetição do pedido de {@code idempotencyKey}, que diz se foi ele quem
+   * reservou a execução do cartão.
+   */
+  Uni<RestResponse<CardResponse>> replay(String workspaceId, Receipt receipt,
+      String idempotencyKey) {
+    return viewOf(workspaceId, receipt)
+        .map(view -> reply(receipt.outcome(), view, idempotencyKey));
+  }
+
+  /** O cartão que o recibo guardou, desenhado com o quadro como está agora. */
+  Uni<CardView> viewOf(String workspaceId, Receipt receipt) {
     Card card = receipt.result(Card.class);
     return boards.find(new WorkspaceId(workspaceId), card.board())
-        .map(board -> reply(receipt.outcome(), CardView.of(card, board)));
+        .map(board -> CardView.of(card, board));
   }
 
   static RestResponse<CardResponse> reply(Outcome outcome, CardView view) {
+    return reply(outcome, CardResponse.of(view), view);
+  }
+
+  static RestResponse<CardResponse> reply(Outcome outcome, CardView view,
+      String idempotencyKey) {
+    return reply(outcome, CardResponse.of(view, idempotencyKey), view);
+  }
+
+  private static RestResponse<CardResponse> reply(Outcome outcome,
+      CardResponse body, CardView view) {
     RestResponse.Status status = outcome == Outcome.CREATED
         ? RestResponse.Status.CREATED
         : RestResponse.Status.OK;
-    return RestResponse.ResponseBuilder.create(status, CardResponse.of(view))
+    return RestResponse.ResponseBuilder.create(status, body)
         .tag(Revisions.toEtag(view.card().revision())).build();
   }
 }

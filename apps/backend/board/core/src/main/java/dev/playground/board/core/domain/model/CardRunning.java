@@ -1,0 +1,79 @@
+package dev.playground.board.core.domain.model;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.CardFact.RunReleased;
+import dev.playground.board.core.domain.model.CardFact.RunStartRequested;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * A execução principal do cartão: uma por vez, reservada pelo {@code board}
+ * junto com o pedido de início ao {@code run} ({@code run.start-requested.v1})
+ * e liberada quando ela acaba.
+ */
+public final class CardRunning {
+
+  private CardRunning() {
+  }
+
+  /**
+   * O pedido de início: a execução, o vínculo na versão em uso e como ela
+   * começa.
+   */
+  public record Start(RunId run, BoardBindingVersion binding,
+      RunTrigger trigger) {
+
+    public Start {
+      Objects.requireNonNull(run, "run");
+      Objects.requireNonNull(binding, "binding");
+      Objects.requireNonNull(trigger, "trigger");
+    }
+  }
+
+  /**
+   * Reserva a execução e grava o pedido de início. O cartão com outra
+   * execução ativa recusa com {@code card_has_active_run}; a reserva que
+   * nasceu do mesmo pedido (o mesmo autor e a mesma chave) não muda nada,
+   * para a repetição que chega junto da primeira responder com ela.
+   */
+  public static Change<Card> reserve(Card card, Start start,
+      CommandContext context, Authorship by) {
+    card.requireLive();
+    if (card.run().isPresent()) {
+      if (card.run().get().madeBy(context)) {
+        return Change.none(card);
+      }
+      throw BoardError.cardHasActiveRun(Card.THE_CARD + card.title()
+          + " já tem uma execução em curso: espere ela acabar ou cancele-a"
+          + " antes de iniciar outra.");
+    }
+    BoardBindingVersion binding = start.binding();
+    RunReservation reservation = new RunReservation(start.run(),
+        binding.key(), binding.version(), binding.process(), start.trigger(),
+        context.actor().value(), context.idempotencyKey(), by.at());
+    RunStartRequested requested = new RunStartRequested(
+        by.occurrence(card.id().value()), start.run().value(),
+        card.id().value(), card.board().value(), binding.key().value(),
+        binding.version(), binding.process().processId(),
+        binding.process().number(), binding.terms().milestoneKeys(),
+        start.trigger().value());
+    return Change.of(card.withRun(Optional.of(reservation)), requested);
+  }
+
+  /**
+   * Libera a reserva quando a execução que acabou ainda é a do cartão. A
+   * mensagem de uma execução antiga, a repetida e a do cartão já livre não
+   * mudam nada: a reserva de uma execução nova nunca é liberada pela velha.
+   */
+  public static Change<Card> release(Card card, RunId run, RunCause cause,
+      Authorship by) {
+    boolean heldByRun = card.run()
+        .map(reservation -> reservation.run().equals(run)).orElse(false);
+    if (!heldByRun) {
+      return Change.none(card);
+    }
+    return Change.of(card.withRun(Optional.empty()),
+        new RunReleased(by.occurrence(card.id().value()), run.value(),
+            cause.value()));
+  }
+}

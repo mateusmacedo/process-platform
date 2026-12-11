@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * O movimento de um cartão: o cartão no lugar novo com os fatos, as colunas que
@@ -45,6 +46,15 @@ public record CardMove(Change<Card> card, List<Column> columns,
 
   public static CardMove of(Card card, Column source, Slot slot,
       Authorship by) {
+    return of(card, source, slot, by, WipAdmission.WITHIN_LIMIT);
+  }
+
+  /**
+   * O movimento para o lugar do {@code slot}, com o limite da coluna de
+   * destino conferido como o {@code admission} pede.
+   */
+  public static CardMove of(Card card, Column source, Slot slot,
+      Authorship by, WipAdmission admission) {
     source.requireUnlocked();
     Column target = slot.column();
     Change<Card> moved = card.moveTo(target.id(), slot.position(), by);
@@ -54,10 +64,12 @@ public record CardMove(Change<Card> card, List<Column> columns,
           : List.of(target);
       return new CardMove(moved, changed, slot.shifted());
     }
-    Column.Admission admission = target.admit();
-    Column admitted = admission.column();
+    Column.Admission entry = admission == WipAdmission.BEYOND_LIMIT
+        ? target.admitBeyondLimit()
+        : target.admit();
+    Column admitted = entry.column();
     Change<Card> counted = moved;
-    if (admission.overLimit()) {
+    if (entry.overLimit()) {
       WipLimitExceeded exceeded = new WipLimitExceeded(
           by.occurrence(card.id().value()), target.id().value(),
           admitted.occupancy(), admitted.wip().orElseThrow().max());
@@ -114,6 +126,14 @@ public record CardMove(Change<Card> card, List<Column> columns,
       }
     }
     return new CardMove(card, columns, shifted, parent, kept);
+  }
+
+  /**
+   * O movimento com mais uma mudança do cartão já no lugar novo, gravada na
+   * mesma transação, como a reserva da execução na coluna de gatilho.
+   */
+  public CardMove andThen(Function<Card, Change<Card>> next) {
+    return new CardMove(card.andThen(next), columns, shifted, parent, guards);
   }
 
   public boolean isEmpty() {

@@ -283,26 +283,4 @@ class FactsTest {
 
     assertEquals(List.of("card.assigned.v1", "card.unassigned.v1"), types);
   }
-
-  @Test
-  void namesTheFactsOfTheLegacyFieldsWithTheField() {
-    List<LegacyFact> facts = List.of(
-        new LegacyFact.CardLegacyStored(AT, "legacyProcess"),
-        new LegacyFact.CardLegacyCleared(AT, "legacyStepOf"),
-        new LegacyFact.BoardLegacyStored(AT, "legacyBindings"),
-        new LegacyFact.BoardLegacyCleared(AT, "legacyBindings"));
-
-    List<String> types = new ArrayList<>();
-    List<String> fields = new ArrayList<>();
-    for (LegacyFact fact : facts) {
-      types.add(fact.type());
-      fields.add(fact.field());
-      assertEquals(AT, fact.occurrence());
-    }
-
-    assertEquals(List.of("card.legacy-stored.v1", "card.legacy-cleared.v1",
-        "board.legacy-stored.v1", "board.legacy-cleared.v1"), types);
-    assertEquals(List.of("legacyProcess", "legacyStepOf", "legacyBindings",
-        "legacyBindings"), fields);
-  }
 }

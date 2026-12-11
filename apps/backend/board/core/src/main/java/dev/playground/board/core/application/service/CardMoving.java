@@ -11,7 +11,9 @@ import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DoneEntry;
+import dev.playground.board.core.domain.model.ProcessTask;
 import dev.playground.board.core.domain.model.Slot;
+import dev.playground.board.core.domain.model.WipAdmission;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -20,6 +22,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiFunction;
 
 /**
  * Uma tentativa de mover o cartão já lido, com o quadro dele: lê as colunas
@@ -36,11 +39,14 @@ import java.util.Optional;
 final class CardMoving {
 
   /**
-   * O cartão lido, o quadro dele e o lugar pedido: logo antes de
-   * {@code before} na coluna {@code target} ou, sem ele, no fim dela.
+   * O cartão lido, o quadro dele e o lugar pedido (antes de {@code before} ou
+   * no fim de {@code target}); o limite vale como o {@code admission} pede, e
+   * {@code delegatedTask} é a tarefa da etapa do filho que uma pessoa leva
+   * para a conclusão.
    */
   record Request(WorkspaceId workspace, Board board, Card card,
-      ColumnId target, Optional<CardId> before) {
+      ColumnId target, Optional<CardId> before, WipAdmission admission,
+      Optional<ProcessTask> delegatedTask) {
 
     Request {
       Objects.requireNonNull(workspace, "workspace");
@@ -48,6 +54,19 @@ final class CardMoving {
       Objects.requireNonNull(card, "card");
       Objects.requireNonNull(target, "target");
       Objects.requireNonNull(before, "before");
+      Objects.requireNonNull(admission, "admission");
+      Objects.requireNonNull(delegatedTask, "delegatedTask");
+    }
+
+    Request(WorkspaceId workspace, Board board, Card card, ColumnId target,
+        Optional<CardId> before, WipAdmission admission) {
+      this(workspace, board, card, target, before, admission,
+          Optional.empty());
+    }
+
+    Request(WorkspaceId workspace, Board board, Card card, ColumnId target,
+        Optional<CardId> before) {
+      this(workspace, board, card, target, before, WipAdmission.WITHIN_LIMIT);
     }
   }
 
@@ -64,6 +83,10 @@ final class CardMoving {
 
     Card card() {
       return request.card();
+    }
+
+    WipAdmission admission() {
+      return request.admission();
     }
 
     Column source() {
@@ -87,6 +110,15 @@ final class CardMoving {
   }
 
   Uni<CardView> move(Request request, CommandContext context) {
+    return move(request, context, (move, by) -> move);
+  }
+
+  /**
+   * O movimento com o que o comando acrescenta ao cartão já no lugar novo,
+   * gravado na mesma transação, como a reserva da execução.
+   */
+  Uni<CardView> move(Request request, CommandContext context,
+      BiFunction<CardMove, Authorship, CardMove> addition) {
     Authorship by = new Authorship(request.workspace(), context.actor(),
         clock.instant());
     return columns.of(request.workspace(), request.board().id())
@@ -94,13 +126,15 @@ final class CardMoving {
         .flatMap(reading -> admitted(reading)
             .flatMap(guards -> planned(reading, by)
                 .flatMap(move -> counted(reading, move))
-                .map(move -> move.guardedBy(guards)))
+                .map(move -> move.guardedBy(guards))
+                .map(move -> addition.apply(move, by)))
             .flatMap(move -> save(reading, move, context))
             .map(card -> CardView.of(card, reading.board())));
   }
 
   /**
-   * Confere as barreiras da coluna de conclusão e emite os bloqueadores
+   * Confere as barreiras da coluna de conclusão, a da etapa delegada antes
+   * das que o quadro liga, como o painel, e emite os bloqueadores
    * lidos, que a gravação confere de novo, para o cartão não entrar com um
    * bloqueador que saiu da coluna de conclusão entre a leitura e a escrita.
    */
@@ -111,6 +145,7 @@ final class CardMoving {
     }
     DoneEntry entry = new DoneEntry(reading.board(), reading.target(),
         reading.card());
+    reading.request().delegatedTask().ifPresent(entry::requireStepResolved);
     Uni<List<Card>> blockers = entry.readsBlockers()
         ? CardGraph.existing(cards, reading.workspace(),
             reading.card().blockers())
@@ -146,12 +181,14 @@ final class CardMoving {
     Card card = reading.card();
     if (!card.isIn(target.id())) {
       return Uni.createFrom().item(
-          CardMove.of(card, reading.source(), Slot.atEnd(target), by));
+          CardMove.of(card, reading.source(), Slot.atEnd(target), by,
+              reading.admission()));
     }
     return cards.following(reading.workspace(), card, 1)
         .map(after -> after.isEmpty()
             ? CardMove.unmoved(card)
-            : CardMove.of(card, reading.source(), Slot.atEnd(target), by));
+            : CardMove.of(card, reading.source(), Slot.atEnd(target), by,
+                reading.admission()));
   }
 
   private Uni<CardMove> beforeCard(Reading reading, Column target, Card next,
@@ -168,7 +205,8 @@ final class CardMoving {
           Optional<Slot> slot = Slot.before(target, next, previous);
           if (slot.isPresent()) {
             return Uni.createFrom()
-                .item(CardMove.of(card, reading.source(), slot.get(), by));
+                .item(CardMove.of(card, reading.source(), slot.get(), by,
+                    reading.admission()));
           }
           return spread(reading, target, next, by);
         });
@@ -184,7 +222,7 @@ final class CardMoving {
         .map(around -> CardMove.of(reading.card(), reading.source(),
             Slot.spreading(target, reading.card(), next, around.getItem1(),
                 around.getItem2()),
-            by));
+            by, reading.admission()));
   }
 
   private Uni<Card> save(Reading reading, CardMove move,

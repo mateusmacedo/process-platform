@@ -1,6 +1,5 @@
 package dev.playground.board.adapters.in.rest;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.Card;
@@ -8,8 +7,8 @@ import dev.playground.board.core.domain.model.CardDue;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ChecklistItem;
+import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.LabelId;
-import dev.playground.board.core.domain.model.LegacyField;
 import dev.playground.board.core.domain.model.PersonId;
 import java.util.List;
 import java.util.Map;
@@ -32,9 +31,12 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * {@code .../relations}; e {@code children} conta os filhos diretos e os que estão
  * na coluna de conclusão do quadro. Nas colunas, {@code archived} é
  * {@code null}; arquivado, traz quando e com qual cartão ele saiu.
- * {@code legacyProcess} e {@code legacyStepOf} são os campos de transição do
- * motor de processos do painel, como foram gravados, ou {@code null}.
- * {@code revision} é a mesma do {@code ETag} que o cartão devolve ao ser
+ * {@code runId} é a execução principal reservada no cartão, ou {@code null};
+ * {@code startPending} é verdadeiro só na resposta do pedido que a reservou e
+ * gravou o pedido de início, que o {@code run} ainda vai atender.
+ * {@code delegatedTaskId} é a tarefa do processo de outro cartão que este
+ * cartão filho executa, por delegação, ou {@code null}; arquivado, o cartão
+ * perde o elo. {@code revision} é a mesma do {@code ETag} que o cartão devolve ao ser
  * lido, criado ou alterado.
  */
 public record CardResponse(String id, String boardId, String columnId,
@@ -48,9 +50,8 @@ public record CardResponse(String id, String boardId, String columnId,
     List<String> blockedBy,
     List<String> relatedCardIds, ChildrenResponse children,
     @Schema(nullable = true) ArchivedResponse archived,
-    @Schema(nullable = true) JsonNode legacyProcess,
-    @Schema(nullable = true) JsonNode legacyStepOf,
-    long revision) {
+    @Schema(nullable = true) String runId, boolean startPending,
+    @Schema(nullable = true) String delegatedTaskId, long revision) {
 
   /**
    * Os filhos diretos do cartão: todos e os que estão na coluna de conclusão
@@ -81,6 +82,21 @@ public record CardResponse(String id, String boardId, String columnId,
   }
 
   static CardResponse of(CardView view) {
+    return of(view, false);
+  }
+
+  /**
+   * O cartão na resposta do pedido de {@code idempotencyKey}, que diz se foi
+   * ele quem reservou a execução.
+   */
+  static CardResponse of(CardView view, String idempotencyKey) {
+    boolean reservedHere = view.card().run().map(
+        run -> run.requestKey().equals(new IdempotencyKey(idempotencyKey)))
+        .orElse(false);
+    return of(view, reservedHere);
+  }
+
+  private static CardResponse of(CardView view, boolean startPending) {
     Card card = view.card();
     return new CardResponse(card.id().value(), card.board().value(),
         card.column().value(), card.number(), view.code(), card.title(),
@@ -97,8 +113,9 @@ public record CardResponse(String id, String boardId, String columnId,
         card.relations().stream().map(CardId::value).toList(),
         new ChildrenResponse(card.children().total(), view.doneChildren()),
         card.archival().map(ArchivedResponse::of).orElse(null),
-        RawJson.readOrNull(card.legacy().value(LegacyField.PROCESS)),
-        RawJson.readOrNull(card.legacy().value(LegacyField.STEP_OF)),
+        card.run().map(run -> run.run().value()).orElse(null), startPending,
+        card.delegation().map(delegation -> delegation.task().value())
+            .orElse(null),
         card.revision().value());
   }
 }
