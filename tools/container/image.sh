@@ -20,7 +20,7 @@ usage() {
   cat >&2 <<'EOF'
 uso:
   image.sh build <projeto> <dockerfile> [opções do docker build]
-  image.sh run <projeto>
+  image.sh run <projeto> [--network <rede>] [--env-from <script>]
   image.sh push-floci <projeto>
 EOF
   exit 2
@@ -51,10 +51,41 @@ cmd_build() {
   echo "imagem: ${LOCAL_REF}"
 }
 
+# WHY: o nome fixo (playground-<projeto>) impede dois containers do mesmo
+# projeto e deixa o `docker stop` mandar o SIGTERM; o prazo de parada é o mesmo
+# do ECS (stopTimeout de 30 s), para a drenagem caber nos dois. As variáveis do
+# --env-from vêm de um script que imprime NOME=valor por linha; elas passam por
+# um descritor, sem arquivo em disco, e o script falho para o run.
 cmd_run() {
-  local project="$1"
+  local project="$1" network="" env_script="" env_lines=""
+  shift
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+    --network)
+      [[ $# -ge 2 ]] || usage
+      network="$2"
+      shift 2
+      ;;
+    --env-from)
+      [[ $# -ge 2 ]] || usage
+      env_script="$2"
+      shift 2
+      ;;
+    *) usage ;;
+    esac
+  done
   resolve_image "${project}"
-  docker run --rm --publish "127.0.0.1:${HOST_PORT:-8080}:8080" "${LOCAL_REF}"
+
+  local run_args=(--rm --name "${IMAGE_NAMESPACE}-${project}" --stop-timeout 30
+    --publish "127.0.0.1:${HOST_PORT:-8080}:8080")
+  [[ -n "${network}" ]] && run_args+=(--network "${network}")
+  if [[ -n "${env_script}" ]]; then
+    [[ -f "${env_script}" ]] || die "script de variáveis não encontrado: ${env_script}"
+    env_lines="$(bash "${env_script}")" || die "o script de variáveis falhou: ${env_script}"
+    docker run "${run_args[@]}" --env-file <(printf '%s\n' "${env_lines}") "${LOCAL_REF}"
+    return
+  fi
+  docker run "${run_args[@]}" "${LOCAL_REF}"
 }
 
 # WHY: o script só fala com o Floci. Credenciais reais do ambiente nunca seguem
@@ -153,7 +184,7 @@ main() {
     cmd_build "$@"
     ;;
   run)
-    [[ $# -eq 1 ]] || usage
+    [[ $# -ge 1 ]] || usage
     cmd_run "$@"
     ;;
   push-floci)

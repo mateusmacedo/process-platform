@@ -8,12 +8,14 @@ set -euo pipefail
 readonly SHORT_SHA_LENGTH=7
 readonly CONTENT_HASH_LENGTH=12
 
-# WHY: só o que entra nas imagens conta para "sujo" e para o hash. Árvore
+# WHY: só o que entra nas imagens conta para "sujo" e para o hash (as imagens
+# Java copiam apps/backend e packages, as libs do Gradle). Árvore
 # inteira faria qualquer edição em docs/ ou infra/ trocar a tag entre o build e
 # o apply, e o apply pediria ao ECR uma tag que ninguém publicou. Os Markdown
 # dos serviços não entram em imagem nenhuma.
 readonly BUILD_INPUTS=(
   apps/backend
+  packages
   build.gradle
   settings.gradle
   gradle.properties
