@@ -17,6 +17,7 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.RelationChange;
 import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
@@ -60,7 +61,8 @@ public class DynamoCards implements Cards {
     this.records = records;
     this.reads = new CardReads(
         client.table(tableName.value(), CardActions.CARD_SCHEMA),
-        client.table(tableName.value(), CardActions.CHILD_SCHEMA));
+        client.table(tableName.value(), CardActions.CHILD_SCHEMA),
+        client.table(tableName.value(), CardActions.DELEGATION_SCHEMA));
     this.links = new CardLinkWrites(actions, records);
     this.trees = new CardTreeWrites(actions, records);
   }
@@ -70,11 +72,17 @@ public class DynamoCards implements Cards {
     return reads.find(workspace, id);
   }
 
+  @Override
+  public Uni<CardId> delegatedTo(WorkspaceId workspace, TaskId task) {
+    return reads.delegatedTo(workspace, task);
+  }
+
   /**
    * Grava o cartão, que ainda não pode existir; o quadro, numerado
    * ({@link CardActions#numbering}); e a coluna inteira, sobre a revisão lida.
    * O cartão que nasce filho leva junto o pai, com a contagem dos filhos, e o
-   * item {@code CHILD#} dele na partição do pai.
+   * item {@code CHILD#} dele na partição do pai; o filho de uma delegação leva
+   * também o índice da tarefa ({@link DelegationItem}), com a condição dele.
    */
   @Override
   public Uni<Card> create(NewCard creation, CommandContext context) {
@@ -95,6 +103,8 @@ public class DynamoCards implements Cards {
       facts.addAll(parent.facts());
       versions.put(counted.id().value(), counted.revision().next());
     });
+    creation.claim().ifPresent(claim -> writes
+        .add(actions.delegationClaim(workspace, claim, card.id())));
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, facts, cardStored,

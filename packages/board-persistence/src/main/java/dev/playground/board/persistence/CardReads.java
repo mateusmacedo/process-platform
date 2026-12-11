@@ -3,6 +3,7 @@ package dev.playground.board.persistence;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardSearch;
+import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards.ArchiveListing;
 import dev.playground.board.core.domain.port.out.Cards.Listing;
@@ -34,11 +35,14 @@ final class CardReads {
 
   private final DynamoDbAsyncTable<CardItem> cards;
   private final DynamoDbAsyncTable<ChildItem> childIndex;
+  private final DynamoDbAsyncTable<DelegationItem> delegations;
 
   CardReads(DynamoDbAsyncTable<CardItem> cards,
-      DynamoDbAsyncTable<ChildItem> childIndex) {
+      DynamoDbAsyncTable<ChildItem> childIndex,
+      DynamoDbAsyncTable<DelegationItem> delegations) {
     this.cards = cards;
     this.childIndex = childIndex;
+    this.delegations = delegations;
   }
 
   Uni<Card> find(WorkspaceId workspace, CardId id) {
@@ -48,6 +52,15 @@ final class CardReads {
         .consistentRead(true).build();
     return Uni.createFrom().completionStage(() -> cards.getItem(request))
         .onItem().ifNotNull().transform(CardItem::toCard);
+  }
+
+  Uni<CardId> delegatedTo(WorkspaceId workspace, TaskId task) {
+    GetItemEnhancedRequest request = GetItemEnhancedRequest.builder()
+        .key(BoardTable.key(BoardTable.delegation(workspace, task),
+            BoardTable.DELEGATION_SORT_KEY))
+        .consistentRead(true).build();
+    return Uni.createFrom().completionStage(() -> delegations.getItem(request))
+        .onItem().ifNotNull().transform(DelegationItem::toCard);
   }
 
   Uni<List<CardId>> children(WorkspaceId workspace, CardId parent) {

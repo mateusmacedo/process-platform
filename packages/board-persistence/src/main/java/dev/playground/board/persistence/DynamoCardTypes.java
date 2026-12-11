@@ -9,6 +9,7 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.CardTypes;
+import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
@@ -165,7 +166,7 @@ public class DynamoCardTypes implements CardTypes {
   }
 
   private static Throwable refusal(TransactionCanceledException canceled) {
-    if (BoardTable.refusedAt(canceled, TYPE_ACTION)) {
+    if (TransactionActions.refusedAt(canceled, TYPE_ACTION)) {
       return BoardError.preconditionFailed(CHANGED);
     }
     return canceled;

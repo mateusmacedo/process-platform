@@ -9,6 +9,7 @@ import dev.playground.board.core.domain.model.CommentId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Comments;
+import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
@@ -132,7 +133,7 @@ public class DynamoComments implements Comments {
   }
 
   private static Throwable refusal(TransactionCanceledException canceled) {
-    if (BoardTable.refusedAt(canceled, COMMENT_ACTION)) {
+    if (TransactionActions.refusedAt(canceled, COMMENT_ACTION)) {
       return BoardError.notFound(GONE);
     }
     return canceled;

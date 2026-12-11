@@ -6,13 +6,15 @@
 
 // WHY: o núcleo, o cliente do DynamoDB e as anotações de CDI aparecem na API
 // pública dos adaptadores (construtores e tipos das portas), por isso entram
-// como api; o cliente HTTP do SDK fica com cada aplicação.
+// como api; o cliente HTTP do SDK fica com cada aplicação. A lib outbox dá a
+// forma do item da outbox, os atributos do recibo e as ações da transação.
 dependencies {
   api enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api enforcedPlatform(
       "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   api project(':board-core')
+  api project(':outbox')
   api 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb-enhanced'
   api 'io.quarkus:quarkus-arc'
   implementation 'com.fasterxml.jackson.core:jackson-databind'

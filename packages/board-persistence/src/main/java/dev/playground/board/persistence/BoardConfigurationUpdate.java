@@ -1,13 +1,11 @@
 package dev.playground.board.persistence;
 
 import dev.playground.board.core.domain.model.Board;
-import dev.playground.board.core.domain.model.LegacyField;
 import dev.playground.board.core.domain.model.Revision;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 
@@ -15,8 +13,7 @@ import software.amazon.awssdk.services.dynamodb.model.Update;
  * A atualização que grava a configuração do quadro sobre a revisão lida: nome,
  * prefixo, regras, a ordenação no índice, a revisão nova, a coluna de
  * conclusão e o catálogo de etiquetas, estes dois apagados com {@code REMOVE}
- * quando o quadro fica sem eles, e o campo de transição {@code legacyBindings},
- * só quando muda.
+ * quando o quadro fica sem eles.
  *
  * <p>
  * WHY: a expressão é montada aqui, e não pelo cliente enhanced, porque ele só
@@ -27,7 +24,6 @@ final class BoardConfigurationUpdate {
 
   private static final String DONE_COLUMN = "doneColumnId";
   private static final String LABELS = "labels";
-  private static final String LEGACY_BINDINGS = "legacyBindings";
 
   private final Map<String, String> names = new HashMap<>();
   private final Map<String, AttributeValue> values = new HashMap<>();
@@ -59,7 +55,6 @@ final class BoardConfigurationUpdate {
       update.set(LABELS,
           AttributeValue.fromS(LabelsJson.write(changed.labels())));
     }
-    update.legacy(read, changed);
     update.values.put(":expected",
         AttributeValue.fromN(Long.toString(read.revision().value())));
     return Update.builder().tableName(table)
@@ -71,23 +66,6 @@ final class BoardConfigurationUpdate {
         .conditionExpression("#revision = :expected")
         .expressionAttributeNames(update.names)
         .expressionAttributeValues(update.values).build();
-  }
-
-  /**
-   * WHY: o campo de transição pode ter centenas de KB, e só a gravação que o
-   * muda o reenvia; as outras o deixam como está no item.
-   */
-  private void legacy(Board read, Board changed) {
-    Optional<String> before = read.legacy().value(LegacyField.BINDINGS);
-    Optional<String> after = changed.legacy().value(LegacyField.BINDINGS);
-    if (before.equals(after)) {
-      return;
-    }
-    if (after.isPresent()) {
-      set(LEGACY_BINDINGS, AttributeValue.fromS(after.get()));
-    } else {
-      remove(LEGACY_BINDINGS);
-    }
   }
 
   private String expression() {

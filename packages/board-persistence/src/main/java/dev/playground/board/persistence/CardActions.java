@@ -9,7 +9,10 @@ import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Cards;
+import dev.playground.outbox.TransactionActions;
 import java.util.Map;
+import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -29,6 +32,8 @@ final class CardActions {
       .fromBean(ColumnItem.class);
   static final TableSchema<ChildItem> CHILD_SCHEMA = TableSchema
       .fromBean(ChildItem.class);
+  static final TableSchema<DelegationItem> DELEGATION_SCHEMA = TableSchema
+      .fromBean(DelegationItem.class);
 
   private final String table;
 
@@ -72,6 +77,25 @@ final class CardActions {
         BoardTable.keyOf(BoardTable.card(workspace, card.id()),
             BoardTable.CARD_SORT_KEY),
         BoardTable.revisionIs(card.revision().value()));
+  }
+
+  /**
+   * O índice da tarefa delegada apontando para o filho novo, com a condição
+   * de não existir ou de ainda apontar para o filho que já a soltou.
+   */
+  TransactWriteItem delegationClaim(WorkspaceId workspace,
+      Cards.DelegationClaim claim, CardId child) {
+    Map<String, AttributeValue> item = DELEGATION_SCHEMA.itemToMap(
+        DelegationItem.of(workspace, claim.task(), child), true);
+    Expression condition = claim.released()
+        .map(released -> Expression.builder()
+            .expression("#cardId = :released")
+            .putExpressionName("#cardId", "cardId")
+            .putExpressionValue(":released",
+                AttributeValue.fromS(released.value()))
+            .build())
+        .orElse(BoardTable.ABSENT);
+    return BoardTable.put(table, item, condition);
   }
 
   TransactWriteItem childLink(WorkspaceId workspace, CardId parent,
@@ -135,7 +159,7 @@ final class CardActions {
   static Throwable refusedAmong(TransactionCanceledException canceled,
       int written, String message) {
     for (int action = 0; action < written; action++) {
-      if (BoardTable.refusedAt(canceled, action)) {
+      if (TransactionActions.refusedAt(canceled, action)) {
         return BoardError.preconditionFailed(message);
       }
     }
@@ -148,6 +172,6 @@ final class CardActions {
         card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.blockers(), card.relations(),
         card.children(), card.attachments(), card.archival(), stored,
-        card.legacy());
+        card.run(), card.delegation());
   }
 }

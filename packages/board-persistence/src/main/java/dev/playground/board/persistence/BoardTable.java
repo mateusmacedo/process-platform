@@ -2,6 +2,7 @@ package dev.playground.board.persistence;
 
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.AttachmentId;
+import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardTypeId;
@@ -9,24 +10,24 @@ import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommentId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Position;
+import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
-import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 /**
  * NOTE: uma tabela só, com toda chave começando pelo workspace (ADR 0033). O
  * quadro fica em {@code WS#<ws>#BOARD#<id>} / {@code BOARD}, na partição que
- * também guarda as colunas ({@code COLUMN#<id>}) e os tipos de cartão
- * ({@code TYPE#<id>}). O nome reservado fica em
+ * também guarda as colunas ({@code COLUMN#<id>}), os tipos de cartão
+ * ({@code TYPE#<id>}) e os vínculos ({@code BINDING#<chave>}, a versão em uso,
+ * e {@code BINDINGVERSION#<chave>#<versão>}, cada versão). O nome reservado fica em
  * {@code WS#<ws>#BOARDNAME#<nome comparável>} / {@code NAME}, gravado na mesma
  * transação que o quadro, para dois quadros nunca terem o mesmo nome. O índice
  * {@code gsi2} lista os quadros do workspace, sob {@code WS#<ws>#BOARDS} e
@@ -35,8 +36,10 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * os cartões de uma coluna, sob {@code WS#<ws>#BOARD#<id>#COLUMN#<id>} e
  * ordenados por {@code <posição>#<id>}. O recibo da chave de idempotência
  * fica em {@code WS#<ws>#IDEMPOTENCY#<autor>#<chave>} / {@code RECEIPT}, cada
- * evento da outbox em {@code WS#<ws>#OUTBOX#<eventId>} / {@code EVENT}, fora da
- * partição do agregado, que a exclusão do quadro apaga inteira, e o histórico
+ * evento da outbox em {@code WS#<ws>#OUTBOX#<eventId>} / {@code EVENT} (o item
+ * da lib {@code outbox}, com o índice esparso {@code gsi3} da mensagem que
+ * espera publicação), fora da partição do agregado, que a exclusão do quadro
+ * apaga inteira, e o histórico
  * e os comentários do cartão na partição dele, em
  * {@code ACTIVITY#<instante>#<eventId>} e
  * {@code COMMENT#<criadoEm>#<commentId>}.
@@ -52,15 +55,15 @@ final class BoardTable {
   static final String TYPE_PREFIX = "TYPE#";
   static final String CARD_SORT_KEY = "CARD";
   static final String RECEIPT_SORT_KEY = "RECEIPT";
-  static final String EVENT = "EVENT";
   static final String ACTIVITY_PREFIX = "ACTIVITY#";
   static final String COMMENT_PREFIX = "COMMENT#";
   static final String ATTACHMENT_PREFIX = "ATTACHMENT#";
   static final String CHILD_PREFIX = "CHILD#";
+  static final String BINDING_PREFIX = "BINDING#";
+  static final String BINDING_VERSION_PREFIX = "BINDINGVERSION#";
+  static final String DELEGATION_SORT_KEY = "DELEGATION";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
-  private static final String CONDITION_FAILED = "ConditionalCheckFailed";
-  private static final String TRANSACTION_CONFLICT = "TransactionConflict";
 
   /**
    * WHY: as chaves do histórico e dos comentários ordenam como texto; com
@@ -88,6 +91,20 @@ final class BoardTable {
 
   static String cardType(CardTypeId id) {
     return TYPE_PREFIX + id.value();
+  }
+
+  static String binding(BindingKey key) {
+    return BINDING_PREFIX + key.value();
+  }
+
+  /** NOTE: a versão em largura fixa ordena as versões como texto. */
+  static String bindingVersion(BindingKey key, int version) {
+    return BINDING_VERSION_PREFIX + key.value() + "#"
+        + String.format(Locale.ROOT, "%010d", version);
+  }
+
+  static String delegation(WorkspaceId workspace, TaskId task) {
+    return "WS#" + workspace.value() + "#TASK#" + task.value();
   }
 
   static String card(WorkspaceId workspace, CardId id) {
@@ -148,10 +165,6 @@ final class BoardTable {
       IdempotencyKey key) {
     return "WS#" + workspace.value() + "#IDEMPOTENCY#" + actor.value() + "#"
         + key.value();
-  }
-
-  static String outbox(WorkspaceId workspace, String eventId) {
-    return "WS#" + workspace.value() + "#OUTBOX#" + eventId;
   }
 
   static Map<String, AttributeValue> keyOf(String partition, String sort) {
@@ -247,26 +260,5 @@ final class BoardTable {
             .expressionAttributeNames(condition.expressionNames())
             .expressionAttributeValues(condition.expressionValues()))
         .build();
-  }
-
-  /** Se a condição da ação {@code index} da transação foi a que falhou. */
-  static boolean refusedAt(TransactionCanceledException canceled, int index) {
-    List<CancellationReason> reasons = canceled.cancellationReasons();
-    return index < reasons.size()
-        && CONDITION_FAILED.equals(reasons.get(index).code());
-  }
-
-  /**
-   * Se outra transação em curso disputou algum item desta: o DynamoDB da AWS
-   * cancela com {@code TransactionConflict} quando a outra ainda não
-   * terminou, sem ter conferido a condição.
-   */
-  static boolean disputed(TransactionCanceledException canceled) {
-    for (CancellationReason reason : canceled.cancellationReasons()) {
-      if (TRANSACTION_CONFLICT.equals(reason.code())) {
-        return true;
-      }
-    }
-    return false;
   }
 }

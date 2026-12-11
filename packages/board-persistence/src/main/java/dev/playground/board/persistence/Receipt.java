@@ -4,8 +4,8 @@ import java.util.Objects;
 
 /**
  * NOTE: {@code result} é o quadro, a coluna, o tipo de cartão, o cartão, o
- * comentário ou o anexo como o comando o gravou, e {@code null} quando o
- * comando apagou o recurso.
+ * comentário, o anexo ou a versão do vínculo como o comando o gravou, e
+ * {@code null} quando o comando apagou o recurso.
  */
 public record Receipt(String requestHash, Outcome outcome, Object result) {
 

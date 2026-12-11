@@ -10,6 +10,7 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Attachments;
+import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
@@ -145,7 +146,7 @@ public class DynamoAttachments implements Attachments {
   }
 
   private static Throwable cardRefusal(TransactionCanceledException canceled) {
-    if (BoardTable.refusedAt(canceled, CARD_ACTION)) {
+    if (TransactionActions.refusedAt(canceled, CARD_ACTION)) {
       return BoardError.preconditionFailed(CARD_CHANGED);
     }
     return canceled;
@@ -153,7 +154,7 @@ public class DynamoAttachments implements Attachments {
 
   private static Throwable removalRefusal(
       TransactionCanceledException canceled) {
-    if (BoardTable.refusedAt(canceled, ATTACHMENT_ACTION)) {
+    if (TransactionActions.refusedAt(canceled, ATTACHMENT_ACTION)) {
       return BoardError.notFound(GONE);
     }
     return cardRefusal(canceled);

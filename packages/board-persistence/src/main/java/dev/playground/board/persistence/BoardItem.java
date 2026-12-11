@@ -7,13 +7,10 @@ import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.ColumnId;
-import dev.playground.board.core.domain.model.LegacyField;
-import dev.playground.board.core.domain.model.LegacyFields;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
@@ -27,8 +24,7 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * ou remove cartões. Por isso a configuração do quadro grava o item sem eles,
  * e a atualização que ignora atributos nulos os deixa como estão. O catálogo
  * de etiquetas vai em texto JSON ({@link LabelsJson}) e fica fora do item
- * quando está vazio, como o campo de transição {@code legacyBindings}, no
- * texto JSON em que chegou.
+ * quando está vazio.
  */
 @DynamoDbBean
 public class BoardItem {
@@ -47,7 +43,6 @@ public class BoardItem {
   private Long nextNumber;
   private Long cardCount;
   private Long revision;
-  private String legacyBindings;
 
   static BoardItem of(Board board, Revision stored) {
     BoardItem item = configuration(board, stored);
@@ -72,8 +67,6 @@ public class BoardItem {
         ? null
         : LabelsJson.write(board.labels());
     item.revision = stored.value();
-    item.legacyBindings = board.legacy().value(LegacyField.BINDINGS)
-        .orElse(null);
     return item;
   }
 
@@ -90,15 +83,7 @@ public class BoardItem {
         new CodePrefix(codePrefix), new BoardRules(enabled),
         Optional.ofNullable(doneColumnId).map(ColumnId::new),
         labels == null ? BoardLabels.none() : LabelsJson.read(labels),
-        nextNumber,
-        cardCount, new Revision(revision), legacyOf(legacyBindings));
-  }
-
-  private static LegacyFields legacyOf(String bindings) {
-    if (bindings == null) {
-      return LegacyFields.none();
-    }
-    return new LegacyFields(Map.of(LegacyField.BINDINGS, bindings));
+        nextNumber, cardCount, new Revision(revision));
   }
 
   @DynamoDbPartitionKey
@@ -215,13 +200,5 @@ public class BoardItem {
 
   public void setRevision(Long revision) {
     this.revision = revision;
-  }
-
-  public String getLegacyBindings() {
-    return legacyBindings;
-  }
-
-  public void setLegacyBindings(String legacyBindings) {
-    this.legacyBindings = legacyBindings;
   }
 }
