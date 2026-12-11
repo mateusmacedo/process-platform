@@ -39,13 +39,16 @@ class HandlersTest {
     clients.busAccepts();
     clients.tableAcceptsUpdates();
     ArrayNode records = JSON.createArrayNode();
-    records.add(record("1", "INSERT", Samples.pending(Samples.start())));
-    records.add(record("2", "MODIFY", Samples.pending(Samples.start())));
-    records.add(record("3", "INSERT", Map.of("pk",
+    records
+        .add(streamRecordOf("1", "INSERT", Samples.pending(Samples.start())));
+    records
+        .add(streamRecordOf("2", "MODIFY", Samples.pending(Samples.start())));
+    records.add(streamRecordOf("3", "INSERT", Map.of("pk",
         AttributeValue.fromS("WS#w-1#CARD#c-1"), "sk",
         AttributeValue.fromS("CARD"))));
-    records.add(record("4", "INSERT", OutboxItem.of("w-1", Samples.cancel(),
-        Samples.NOW, Samples.NOW, Messages.withSchemas())));
+    records.add(
+        streamRecordOf("4", "INSERT", OutboxItem.of("w-1", Samples.cancel(),
+            Samples.NOW, Samples.NOW, Messages.withSchemas())));
 
     JsonNode response = handle(records);
 
@@ -58,7 +61,8 @@ class HandlersTest {
     clients.tableAcceptsUpdates();
     ArrayNode records = JSON.createArrayNode();
     records.add(
-        record("1", "INSERT", Samples.pending(Samples.start("{\"x\":1}"))));
+        streamRecordOf("1", "INSERT",
+            Samples.pending(Samples.start("{\"x\":1}"))));
 
     JsonNode response = handle(records);
 
@@ -70,8 +74,10 @@ class HandlersTest {
   void stopsAtTheFirstRecordThatFails() throws IOException {
     clients.busFails();
     ArrayNode records = JSON.createArrayNode();
-    records.add(record("7", "INSERT", Samples.pending(Samples.start())));
-    records.add(record("8", "INSERT", Samples.pending(Samples.cancel())));
+    records
+        .add(streamRecordOf("7", "INSERT", Samples.pending(Samples.start())));
+    records
+        .add(streamRecordOf("8", "INSERT", Samples.pending(Samples.cancel())));
 
     JsonNode response = handle(records);
 
@@ -143,7 +149,7 @@ class HandlersTest {
     return JSON.readTree(output.toByteArray());
   }
 
-  private static ObjectNode record(String sequence, String eventName,
+  private static ObjectNode streamRecordOf(String sequence, String eventName,
       Map<String, AttributeValue> item) {
     ObjectNode streamRecord = JSON.createObjectNode();
     streamRecord.put("eventName", eventName);

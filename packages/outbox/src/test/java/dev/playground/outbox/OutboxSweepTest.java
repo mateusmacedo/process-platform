@@ -9,6 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -96,8 +97,9 @@ class OutboxSweepTest {
     clients.busFails();
     pages(page(List.of(Samples.pending(Samples.start()),
         Samples.pending(Samples.start()))));
+    Uni<OutboxSweep.Report> sweeping = sweep.run();
 
-    assertThrows(IllegalStateException.class, () -> await(sweep.run()));
+    assertThrows(IllegalStateException.class, () -> await(sweeping));
     verify(clients.events, times(1)).putEvents(any(PutEventsRequest.class));
   }
 
