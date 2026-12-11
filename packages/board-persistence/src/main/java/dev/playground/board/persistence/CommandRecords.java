@@ -11,6 +11,10 @@ import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.Occurrence;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.outbox.Messages;
+import dev.playground.outbox.OutboxEvent;
+import dev.playground.outbox.OutboxItem;
+import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -18,7 +22,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,6 +52,7 @@ public class CommandRecords {
   static final Duration RECEIPT_LIFETIME = Duration.ofHours(24);
   static final Duration OUTBOX_LIFETIME = Duration.ofDays(7);
   static final String ORIGIN = "board";
+  private static final Messages MESSAGES = Messages.withSchemas();
   private static final String KEY_REUSED = "A chave de idempotência já foi"
       + " usada em outro pedido.";
   private static final String DISPUTED = "Outro pedido mudava os mesmos dados"
@@ -156,7 +160,7 @@ public class CommandRecords {
   private Uni<Receipt> settle(TransactionCanceledException canceled,
       int receiptAction, Written written,
       Function<TransactionCanceledException, Throwable> refusal) {
-    if (!BoardTable.refusedAt(canceled, receiptAction)) {
+    if (!TransactionActions.refusedAt(canceled, receiptAction)) {
       return Uni.createFrom().failure(disputedOr(canceled, refusal));
     }
     CommandContext context = written.context();
@@ -167,7 +171,7 @@ public class CommandRecords {
 
   private static Throwable disputedOr(TransactionCanceledException canceled,
       Function<TransactionCanceledException, Throwable> refusal) {
-    if (BoardTable.disputed(canceled)) {
+    if (TransactionActions.disputed(canceled)) {
       return BoardError.preconditionFailed(DISPUTED);
     }
     return refusal.apply(canceled);
@@ -186,31 +190,22 @@ public class CommandRecords {
 
   /**
    * NOTE: o envelope do ADR 0032, com o autor do fato (a pessoa ou
-   * {@code system}). A causa do comando de uma pessoa é a chave
-   * de idempotência; o comando de uma política usa como chave o
-   * {@code eventId} do fato que a acionou, que vira a causa do mesmo jeito.
+   * {@code system}), na forma de item da lib {@code outbox}. A causa do
+   * comando de uma pessoa é a chave de idempotência; o comando de uma política
+   * usa como chave o {@code eventId} do fato que a acionou, que vira a causa
+   * do mesmo jeito.
    */
   private static Map<String, AttributeValue> outbox(Written written,
       DomainFact fact, String eventId, Instant now) {
     Occurrence occurrence = fact.occurrence();
     CommandContext context = written.context();
-    Map<String, AttributeValue> item = new HashMap<>(BoardTable.keyOf(
-        BoardTable.outbox(written.workspace(), eventId), BoardTable.EVENT));
-    item.put("eventId", text(eventId));
-    item.put("type", text(fact.type()));
-    item.put("workspaceId", text(occurrence.workspaceId()));
-    item.put("aggregateId", text(occurrence.aggregateId()));
-    item.put("aggregateVersion",
-        AttributeValue.fromN(Long.toString(written.versionOf(fact).value())));
-    item.put("actor", text(occurrence.actor()));
-    item.put("correlationId", text(context.correlationId()));
-    item.put("causationId", text(context.idempotencyKey().value()));
-    item.put("origin", text(ORIGIN));
-    item.put("occurredAt", text(occurrence.occurredAt()));
-    item.put("body", text(body(fact)));
-    item.put(ReceiptItem.EXPIRES_AT,
-        ReceiptItem.epochSeconds(now.plus(OUTBOX_LIFETIME)));
-    return item;
+    OutboxEvent event = new OutboxEvent(eventId, fact.type(),
+        occurrence.workspaceId(), occurrence.aggregateId(),
+        written.versionOf(fact).value(), occurrence.actor(),
+        context.correlationId(), context.idempotencyKey().value(), ORIGIN,
+        occurrence.occurredAt(), body(fact));
+    return OutboxItem.of(written.workspace().value(), event, now,
+        now.plus(OUTBOX_LIFETIME), MESSAGES);
   }
 
   private static Map<String, AttributeValue> activity(Written written,
@@ -232,7 +227,4 @@ public class CommandRecords {
     return fields.toString();
   }
 
-  private static AttributeValue text(String value) {
-    return AttributeValue.fromS(value);
-  }
 }

@@ -2,24 +2,21 @@ package dev.playground.board.persistence;
 
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.outbox.IdempotencyRecord;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
- * O item do recibo da chave de idempotência: o hash do pedido, o desfecho, a
+ * O item do recibo da chave de idempotência, com os atributos da lib
+ * {@code outbox} ({@link IdempotencyRecord}): o hash do pedido, o desfecho, a
  * imagem do item que o comando gravou (ausente quando ele apagou o recurso) e
  * a expiração, que o TTL do DynamoDB lê.
  */
 final class ReceiptItem {
 
-  static final String EXPIRES_AT = "expiresAt";
-  private static final String REQUEST_HASH = "requestHash";
-  private static final String OUTCOME = "outcome";
-  private static final String RESULT = "result";
   private static final TableSchema<BoardItem> BOARD_SCHEMA = TableSchema
       .fromBean(BoardItem.class);
   private static final TableSchema<ColumnItem> COLUMN_SCHEMA = TableSchema
@@ -39,43 +36,29 @@ final class ReceiptItem {
   static Map<String, AttributeValue> of(WorkspaceId workspace,
       CommandContext context, Outcome outcome,
       Map<String, AttributeValue> image, Instant expiresAt) {
-    Map<String, AttributeValue> item = new HashMap<>(BoardTable.keyOf(
-        BoardTable.receipt(workspace, context.actor(),
-            context.idempotencyKey()),
-        BoardTable.RECEIPT_SORT_KEY));
-    item.put(REQUEST_HASH, AttributeValue.fromS(context.requestHash()));
-    item.put(OUTCOME, AttributeValue.fromS(outcome.name()));
-    if (image != null) {
-      item.put(RESULT, AttributeValue.fromM(image));
-    }
-    item.put(EXPIRES_AT, epochSeconds(expiresAt));
-    return item;
+    return IdempotencyRecord.item(
+        BoardTable.keyOf(BoardTable.receipt(workspace, context.actor(),
+            context.idempotencyKey()), BoardTable.RECEIPT_SORT_KEY),
+        context.requestHash(), outcome.name(), image, expiresAt);
   }
 
-  /**
-   * WHY: o TTL do DynamoDB apaga o item expirado com atraso; até lá, o recibo
-   * vencido não vale e pode ser regravado.
-   */
+  /** O recibo ainda não existe ou já venceu, e pode ser gravado. */
   static Expression absentOrExpired(Instant now) {
     return Expression.builder()
-        .expression("attribute_not_exists(pk) OR #expiresAt <= :now")
-        .putExpressionName("#expiresAt", EXPIRES_AT)
-        .putExpressionValue(":now", epochSeconds(now)).build();
+        .expression(IdempotencyRecord.ABSENT_OR_EXPIRED)
+        .expressionNames(IdempotencyRecord.conditionNames())
+        .expressionValues(IdempotencyRecord.conditionValues(now)).build();
   }
 
   static boolean expired(Map<String, AttributeValue> item, Instant now) {
-    return Long.parseLong(item.get(EXPIRES_AT).n()) <= now.getEpochSecond();
+    return IdempotencyRecord.expired(item, now);
   }
 
   static Receipt toReceipt(Map<String, AttributeValue> item) {
-    AttributeValue result = item.get(RESULT);
-    Object stored = result == null ? null : resultOf(result.m());
-    return new Receipt(item.get(REQUEST_HASH).s(),
-        Outcome.valueOf(item.get(OUTCOME).s()), stored);
-  }
-
-  static AttributeValue epochSeconds(Instant instant) {
-    return AttributeValue.fromN(Long.toString(instant.getEpochSecond()));
+    Map<String, AttributeValue> result = IdempotencyRecord.result(item);
+    Object stored = result == null ? null : resultOf(result);
+    return new Receipt(IdempotencyRecord.requestHash(item),
+        Outcome.valueOf(IdempotencyRecord.outcome(item)), stored);
   }
 
   private static Object resultOf(Map<String, AttributeValue> image) {
@@ -94,6 +77,9 @@ final class ReceiptItem {
     }
     if (sort.startsWith(BoardTable.ATTACHMENT_PREFIX)) {
       return ATTACHMENT_SCHEMA.mapToItem(image).toAttachment();
+    }
+    if (sort.startsWith(BoardTable.BINDING_PREFIX)) {
+      return DynamoBindings.BINDING_SCHEMA.mapToItem(image).toBinding();
     }
     return COLUMN_SCHEMA.mapToItem(image).toColumn();
   }

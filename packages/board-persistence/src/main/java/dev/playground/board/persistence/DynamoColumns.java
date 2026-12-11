@@ -8,6 +8,7 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
@@ -113,7 +114,7 @@ public class DynamoColumns implements Columns {
   }
 
   private static Throwable refusal(TransactionCanceledException canceled) {
-    if (BoardTable.refusedAt(canceled, COLUMN_ACTION)) {
+    if (TransactionActions.refusedAt(canceled, COLUMN_ACTION)) {
       return BoardError.preconditionFailed(CHANGED);
     }
     return canceled;

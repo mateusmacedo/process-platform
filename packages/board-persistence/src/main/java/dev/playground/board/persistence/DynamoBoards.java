@@ -8,6 +8,7 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
@@ -152,10 +153,10 @@ public class DynamoBoards implements Boards {
   // ocupado (outro pedido pode ter renomeado o quadro enquanto este lia).
   private static Throwable refusal(TransactionCanceledException canceled,
       int nameAction) {
-    if (BoardTable.refusedAt(canceled, BOARD_ACTION)) {
+    if (TransactionActions.refusedAt(canceled, BOARD_ACTION)) {
       return BoardError.preconditionFailed(CHANGED);
     }
-    if (BoardTable.refusedAt(canceled, nameAction)) {
+    if (TransactionActions.refusedAt(canceled, nameAction)) {
       return BoardError.conflict(NAME_TAKEN);
     }
     return canceled;
@@ -222,6 +223,6 @@ public class DynamoBoards implements Boards {
   private static Board revised(Board board, Revision stored) {
     return new Board(board.id(), board.workspace(), board.name(),
         board.codePrefix(), board.rules(), board.doneColumn(), board.labels(),
-        board.nextNumber(), board.cardCount(), stored, board.legacy());
+        board.nextNumber(), board.cardCount(), stored);
   }
 }

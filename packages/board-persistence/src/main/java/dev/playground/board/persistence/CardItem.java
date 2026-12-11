@@ -11,15 +11,15 @@ import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LabelId;
-import dev.playground.board.core.domain.model.LegacyField;
-import dev.playground.board.core.domain.model.LegacyFields;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.RunId;
+import dev.playground.board.core.domain.model.StepDelegation;
+import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,9 +43,12 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * coluna; os três ficam fora quando vazios. O
  * cartão arquivado guarda {@code archivedAt} e {@code archivedWith} (o cartão
  * arquivado que o levou) e sai do índice da coluna: a raiz entra no arquivo
- * do quadro, no mesmo índice, e os descendentes ficam fora dele. Os campos de
- * transição {@code legacyProcess} e {@code legacyStepOf} vão no texto JSON em
- * que chegaram e ficam fora do item quando ausentes.
+ * do quadro, no mesmo índice, e os descendentes ficam fora dele. A execução
+ * reservada vai
+ * em {@code runId} e, no texto JSON, em {@code runReservation} ({@link RunJson});
+ * os dois ficam fora do item quando o cartão não tem execução. A etapa
+ * delegada que o cartão filho executa vai em {@code delegatedTaskId},
+ * {@code delegatedOwnerId} e {@code delegatedRunId}, fora do item sem ela.
  */
 @DynamoDbBean
 public class CardItem {
@@ -76,8 +79,11 @@ public class CardItem {
   private String archivedAt;
   private String archivedWith;
   private Long revision;
-  private String legacyProcess;
-  private String legacyStepOf;
+  private String runId;
+  private String runReservation;
+  private String delegatedTaskId;
+  private String delegatedOwnerId;
+  private String delegatedRunId;
 
   static CardItem of(WorkspaceId workspace, Card card, Revision stored) {
     CardItem item = new CardItem();
@@ -124,9 +130,16 @@ public class CardItem {
     item.archivedWith = card.archival()
         .map(archival -> archival.root().value()).orElse(null);
     item.revision = stored.value();
-    item.legacyProcess = card.legacy().value(LegacyField.PROCESS).orElse(null);
-    item.legacyStepOf = card.legacy().value(LegacyField.STEP_OF).orElse(null);
+    item.runId = card.run().map(run -> run.run().value()).orElse(null);
+    item.runReservation = card.run().map(RunJson::write).orElse(null);
+    card.delegation().ifPresent(item::delegate);
     return item;
+  }
+
+  private void delegate(StepDelegation delegation) {
+    delegatedTaskId = delegation.task().value();
+    delegatedOwnerId = delegation.owner().value();
+    delegatedRunId = delegation.run().value();
   }
 
   private void placeInIndex(WorkspaceId workspace, Card card) {
@@ -156,18 +169,15 @@ public class CardItem {
         cardIdsOf(relatedTo), childCountsOf(children),
         attachments == null ? 0 : attachments,
         archivalOf(archivedAt, archivedWith), new Revision(revision),
-        legacyOf(legacyProcess, legacyStepOf));
+        RunJson.read(runId, runReservation), delegationOf());
   }
 
-  private static LegacyFields legacyOf(String process, String stepOf) {
-    Map<LegacyField, String> values = new EnumMap<>(LegacyField.class);
-    if (process != null) {
-      values.put(LegacyField.PROCESS, process);
+  private Optional<StepDelegation> delegationOf() {
+    if (delegatedTaskId == null) {
+      return Optional.empty();
     }
-    if (stepOf != null) {
-      values.put(LegacyField.STEP_OF, stepOf);
-    }
-    return new LegacyFields(values);
+    return Optional.of(new StepDelegation(new TaskId(delegatedTaskId),
+        new CardId(delegatedOwnerId), new RunId(delegatedRunId)));
   }
 
   private static Optional<Archival> archivalOf(String at, String with) {
@@ -430,19 +440,43 @@ public class CardItem {
     this.revision = revision;
   }
 
-  public String getLegacyProcess() {
-    return legacyProcess;
+  public String getRunId() {
+    return runId;
   }
 
-  public void setLegacyProcess(String legacyProcess) {
-    this.legacyProcess = legacyProcess;
+  public void setRunId(String runId) {
+    this.runId = runId;
   }
 
-  public String getLegacyStepOf() {
-    return legacyStepOf;
+  public String getRunReservation() {
+    return runReservation;
   }
 
-  public void setLegacyStepOf(String legacyStepOf) {
-    this.legacyStepOf = legacyStepOf;
+  public String getDelegatedTaskId() {
+    return delegatedTaskId;
+  }
+
+  public void setDelegatedTaskId(String delegatedTaskId) {
+    this.delegatedTaskId = delegatedTaskId;
+  }
+
+  public String getDelegatedOwnerId() {
+    return delegatedOwnerId;
+  }
+
+  public void setDelegatedOwnerId(String delegatedOwnerId) {
+    this.delegatedOwnerId = delegatedOwnerId;
+  }
+
+  public String getDelegatedRunId() {
+    return delegatedRunId;
+  }
+
+  public void setDelegatedRunId(String delegatedRunId) {
+    this.delegatedRunId = delegatedRunId;
+  }
+
+  public void setRunReservation(String runReservation) {
+    this.runReservation = runReservation;
   }
 }

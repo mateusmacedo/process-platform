@@ -25,7 +25,6 @@ import dev.playground.board.core.domain.model.CardFact;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.IdempotencyKey;
-import dev.playground.board.core.domain.model.LegacyFact;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
@@ -152,6 +151,33 @@ class CommandRecordsTest {
   }
 
   @Test
+  void leavesAnInternalFactOutOfThePendingIndex() {
+    dynamo.acceptsWrites();
+
+    await(records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE, renamed()), canceled -> canceled));
+
+    assertFalse(item(2).containsKey("gsi3pk"));
+    assertFalse(item(2).containsKey("gsi3sk"));
+  }
+
+  @Test
+  void keepsAMessageWithSchemaInThePendingIndex() {
+    dynamo.acceptsWrites();
+
+    await(records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE,
+            new CardFact.CardMoved(BY.occurrence("k-1"), "c-1", "c-2", "a0")),
+        canceled -> canceled));
+
+    Map<String, AttributeValue> event = item(2);
+    assertEquals("card.moved.v1", event.get("type").s());
+    assertEquals("WS#w-1#OUTBOX", event.get("gsi3pk").s());
+    assertEquals("2026-12-05T12:00:00.000000000Z#event-1",
+        event.get("gsi3sk").s());
+  }
+
+  @Test
   void writesTheHistoryOfACardFactInTheCardPartition() {
     dynamo.acceptsWrites();
 
@@ -171,20 +197,6 @@ class CommandRecordsTest {
     assertEquals(MockedDynamo.NOW.toString(), history.get("occurredAt").s());
     assertEquals("{\"title\":\"Comprar papel\"}", history.get("body").s());
     assertFalse(history.containsKey("expiresAt"));
-  }
-
-  @Test
-  void writesTheFactOfALegacyFieldOnlyToTheOutbox() {
-    dynamo.acceptsWrites();
-
-    await(records.commit(List.of(aggregate()),
-        written(Outcome.CHANGED, IMAGE, new LegacyFact.CardLegacyStored(
-            BY.occurrence("k-1"), "legacyProcess")),
-        canceled -> canceled));
-
-    assertEquals(3, dynamo.transaction().transactItems().size());
-    assertEquals("card.legacy-stored.v1", item(2).get("type").s());
-    assertEquals("{\"field\":\"legacyProcess\"}", item(2).get("body").s());
   }
 
   @Test
