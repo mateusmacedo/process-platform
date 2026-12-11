@@ -1,5 +1,7 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.Lane;
+import dev.playground.process.graph.domain.model.Names;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;

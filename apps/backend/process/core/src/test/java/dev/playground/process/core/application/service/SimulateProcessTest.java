@@ -9,23 +9,23 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.process.core.ProcessError;
-import dev.playground.process.core.domain.model.CalledProcess;
-import dev.playground.process.core.domain.model.Edge;
-import dev.playground.process.core.domain.model.Graph;
 import dev.playground.process.core.domain.model.IdempotencyKey;
-import dev.playground.process.core.domain.model.Node;
-import dev.playground.process.core.domain.model.NodeField;
-import dev.playground.process.core.domain.model.NodeKind;
-import dev.playground.process.core.domain.model.Ports;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.ProcessSummary;
-import dev.playground.process.core.domain.model.RunEffect;
-import dev.playground.process.core.domain.model.RunEvent;
-import dev.playground.process.core.domain.model.RunStep;
 import dev.playground.process.core.domain.model.Simulation;
 import dev.playground.process.core.domain.model.SimulationResult;
-import dev.playground.process.core.domain.model.StepField;
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.Edge;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Ports;
+import dev.playground.process.graph.domain.model.RunEffect;
+import dev.playground.process.graph.domain.model.RunEvent;
+import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.StepField;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -157,6 +157,29 @@ class SimulateProcessTest {
 
     assertTrue(result.finished());
     assertEquals(1, result.applied());
+  }
+
+  @Test
+  void readsTheVersionsThatTheCalledVersionsCallLevelByLevel() {
+    ProcessSummary payment = scenario.create("Pagamento");
+    publish(payment, "k-1");
+    ProcessSummary middle = scenario.create("Meio", callingAPublishedVersion(
+        new CalledProcess(payment.id().value(), "Pagamento", 1)));
+    publish(middle, "k-2");
+    ProcessSummary created = scenario.create("Admissão");
+    CalledProcess call = new CalledProcess(middle.id().value(), "Meio", 1);
+
+    SimulationResult result = run(created, callingAPublishedVersion(call),
+        Map.of(), complete("sp/sp/t"));
+
+    assertTrue(result.finished());
+    assertEquals(1, result.applied());
+  }
+
+  private void publish(ProcessSummary process, String key) {
+    await(scenario.publishVersion().execute(new PublishVersion.Command(WS,
+        process.id(), process.draftRevision().id(), new IdempotencyKey(key),
+        "hash-" + key)));
   }
 
   @Test

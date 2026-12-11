@@ -1,5 +1,6 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.NodeField;
 import java.util.Objects;
 
 /**

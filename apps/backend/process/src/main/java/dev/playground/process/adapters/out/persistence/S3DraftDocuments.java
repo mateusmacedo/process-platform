@@ -2,7 +2,7 @@ package dev.playground.process.adapters.out.persistence;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.process.adapters.in.rest.GraphDocument;
+import dev.playground.process.adapters.in.rest.ProcessDocuments;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
@@ -76,7 +76,7 @@ public class S3DraftDocuments implements DraftDocuments {
   private static ProcessDocument read(String json) {
     try {
       return new ProcessDocument(
-          GraphDocument.read(JSON.readTree(json)).graph(), json);
+          ProcessDocuments.graphOf(JSON.readTree(json)), json);
     } catch (JsonProcessingException unreadable) {
       throw new IllegalStateException("documento gravado ilegível",
           unreadable);

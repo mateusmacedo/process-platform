@@ -9,17 +9,17 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.process.core.ProcessError;
-import dev.playground.process.core.domain.model.CalledProcess;
-import dev.playground.process.core.domain.model.Graph;
 import dev.playground.process.core.domain.model.IdempotencyKey;
-import dev.playground.process.core.domain.model.Node;
-import dev.playground.process.core.domain.model.NodeField;
-import dev.playground.process.core.domain.model.NodeKind;
-import dev.playground.process.core.domain.model.NodeType;
 import dev.playground.process.core.domain.model.ProcessSummary;
 import dev.playground.process.core.domain.model.RevisionChange;
 import dev.playground.process.core.domain.model.StoredVersion;
 import dev.playground.process.core.domain.model.VersionSummary;
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.NodeType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -49,9 +49,9 @@ class AnalysisTest {
             Node.of("e", NodeKind.END, "Fim").with(NodeField.OUTCOME,
                 "completed")),
         List.of(
-            new dev.playground.process.core.domain.model.Edge("s-sp", "s",
+            new dev.playground.process.graph.domain.model.Edge("s-sp", "s",
                 "out", "sp", "in", null),
-            new dev.playground.process.core.domain.model.Edge("sp-e", "sp",
+            new dev.playground.process.graph.domain.model.Edge("sp-e", "sp",
                 "out", "e", "in", null)));
   }
 

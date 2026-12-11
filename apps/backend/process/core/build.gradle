@@ -4,6 +4,11 @@ plugins {
   id 'java-test-fixtures'
 }
 
+// WHY: o grafo e o interpretador moram na lib process-graph (ADR 0039); os
+// tipos dela aparecem na API pública do núcleo (a definição, o rascunho, a
+// simulação), por isso entra como api. Os montadores de grafo dos testes vêm
+// dos test fixtures dela.
+//
 // WHY: núcleo do serviço sem Quarkus no classpath; o compilador barra qualquer
 // dependência do domínio no runtime (ADR 0008). O Mutiny é uma biblioteca
 // independente do Quarkus e é o tipo reativo das portas (ADR 0022).
@@ -11,4 +16,7 @@ dependencies {
   api enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api 'io.smallrye.reactive:mutiny'
+  api project(':process-graph')
+
+  testImplementation testFixtures(project(':process-graph'))
 }

@@ -1,5 +1,18 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.Branch;
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.DataMapping;
+import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.Edge;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Lane;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeData;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.Numbers;
+import dev.playground.process.graph.domain.model.Schedule;
+import dev.playground.process.graph.domain.model.StepField;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

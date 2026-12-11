@@ -1,0 +1,20 @@
+package dev.playground.process.core.domain.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.process.graph.domain.model.OfferedStep;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class DataContextTest {
+
+  @Test
+  void findsAStepByItsKeyInTheContext() {
+    OfferedStep step = new OfferedStep("n", "pedido", "Pedido", List.of());
+    DataContext context = new DataContext(List.of(step), null, null);
+
+    assertEquals(step, context.step("pedido").get());
+    assertTrue(context.step("outro").isEmpty());
+  }
+}

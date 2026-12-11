@@ -2,7 +2,7 @@ package dev.playground.process.adapters.in.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.playground.process.core.ProcessError;
-import dev.playground.process.core.domain.model.RunEvent;
+import dev.playground.process.graph.domain.model.RunEvent;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;

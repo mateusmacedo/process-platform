@@ -5,10 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.playground.process.adapters.in.rest.TokenClients;
+import dev.playground.process.core.domain.model.PersonId;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.WorkspaceGrants;
 import dev.playground.process.core.domain.model.WorkspaceId;
@@ -26,12 +29,28 @@ class AccessGrantsTest {
 
   private final AccessClient access = mock(AccessClient.class);
   private final JsonWebToken token = mock(JsonWebToken.class);
+  private final TokenClients clients = mock(TokenClients.class);
   private AccessGrants grants;
 
   @BeforeEach
   void connect() {
     when(token.getRawToken()).thenReturn("token-1");
-    grants = new AccessGrants(access, token);
+    grants = new AccessGrants(access, token, clients);
+  }
+
+  @Test
+  void givesTheMachineClientOnlyTheReadingItsScopeAllowsWithoutTheAccess() {
+    when(clients.isMachine(token)).thenReturn(true);
+    when(token.getName()).thenReturn("run-client");
+    when(clients.readsVersions(token)).thenReturn(true, false);
+
+    WorkspaceGrants reading = in(LEGAL);
+    WorkspaceGrants narrow = in(LEGAL);
+
+    assertEquals(new WorkspaceGrants(LEGAL, new PersonId("run-client"),
+        Set.of(ProcessPermission.READ)), reading);
+    assertEquals(Set.of(), narrow.permissions());
+    verify(access, never()).me(anyString());
   }
 
   private WorkspaceGrants in(WorkspaceId workspace) {

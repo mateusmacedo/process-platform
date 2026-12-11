@@ -2,9 +2,9 @@ package dev.playground.process.adapters.in.rest;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import dev.playground.process.core.domain.model.NodeKind;
-import dev.playground.process.core.domain.model.RunEffect;
-import dev.playground.process.core.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.RunEffect;
+import dev.playground.process.graph.domain.model.RunStep;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;

@@ -1,7 +1,6 @@
 package dev.playground.process.core.application.service;
 
 import dev.playground.process.core.ProcessError;
-import dev.playground.process.core.domain.model.Graph;
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
@@ -12,6 +11,7 @@ import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.DraftDocuments;
 import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.core.domain.port.out.Versions;
+import dev.playground.process.graph.domain.model.Graph;
 import io.smallrye.mutiny.Uni;
 import java.util.Objects;
 

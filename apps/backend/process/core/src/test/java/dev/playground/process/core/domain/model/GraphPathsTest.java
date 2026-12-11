@@ -1,12 +1,14 @@
 package dev.playground.process.core.domain.model;
 
-import static dev.playground.process.core.domain.model.TestGraphs.graph;
-import static dev.playground.process.core.domain.model.TestGraphs.link;
-import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static dev.playground.process.graph.domain.model.TestGraphs.graph;
+import static dev.playground.process.graph.domain.model.TestGraphs.link;
+import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.NodeKind;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

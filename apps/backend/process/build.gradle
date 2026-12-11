@@ -27,8 +27,10 @@ dependencies {
   implementation enforcedPlatform(
       "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   implementation project(':process-core')
+  implementation project(':process-graph')
+  implementation project(':process-cel')
+  implementation project(':process-document')
   implementation project(':rest-errors')
-  implementation 'dev.cel:cel:0.13.1'
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-s3'
@@ -49,16 +51,6 @@ dependencies {
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
   testImplementation 'io.rest-assured:rest-assured'
-}
-
-// WHY: os casos de conformidade do dialeto CEL moram em packages/contracts,
-// a fonte única que o Vitest do painel também lê; a cópia para o classpath de
-// teste faz o Gradle tratar o JSON como entrada do teste, sem caminho absoluto
-// em propriedade de sistema.
-tasks.named('processTestResources') {
-  from(rootProject.file('packages/contracts/conformance')) {
-    into 'conformance'
-  }
 }
 
 // WHY: o teste marcado com a tag floci grava na tabela e no bucket do Floci e

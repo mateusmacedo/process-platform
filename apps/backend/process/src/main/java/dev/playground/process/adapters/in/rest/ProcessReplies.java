@@ -2,8 +2,8 @@ package dev.playground.process.adapters.in.rest;
 
 import dev.playground.process.core.domain.model.ProcessSummary;
 import dev.playground.process.core.domain.model.WorkspaceId;
-import org.jboss.resteasy.reactive.RestResponse;
 import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
+import org.jboss.resteasy.reactive.RestResponse;
 
 /** As respostas de escrita com os cabeçalhos da API: {@code ETag} e {@code Location}. */
 final class ProcessReplies {

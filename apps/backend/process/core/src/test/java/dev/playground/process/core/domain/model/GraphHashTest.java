@@ -1,12 +1,24 @@
 package dev.playground.process.core.domain.model;
 
-import static dev.playground.process.core.domain.model.TestGraphs.around;
-import static dev.playground.process.core.domain.model.TestGraphs.graph;
-import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static dev.playground.process.graph.domain.model.TestGraphs.around;
+import static dev.playground.process.graph.domain.model.TestGraphs.graph;
+import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import dev.playground.process.graph.domain.model.Branch;
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.DataMapping;
+import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.Edge;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Lane;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Schedule;
+import dev.playground.process.graph.domain.model.StepField;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

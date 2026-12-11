@@ -1,6 +1,6 @@
 package dev.playground.process.core.application.service;
 
-import dev.playground.process.core.domain.port.out.ExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.List;
 
 /** Um motor de expressões que aceita qualquer texto e não calcula nada. */

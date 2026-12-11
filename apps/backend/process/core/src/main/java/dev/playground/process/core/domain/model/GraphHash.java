@@ -1,5 +1,6 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.Graph;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

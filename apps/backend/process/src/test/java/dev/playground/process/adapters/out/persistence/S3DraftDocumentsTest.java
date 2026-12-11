@@ -11,9 +11,9 @@ import static org.mockito.Mockito.when;
 
 import dev.playground.process.adapters.in.rest.Documents;
 import dev.playground.process.core.domain.model.DraftRevisionId;
-import dev.playground.process.core.domain.model.Graph;
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
+import dev.playground.process.graph.domain.model.Graph;
 import io.smallrye.mutiny.Uni;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;

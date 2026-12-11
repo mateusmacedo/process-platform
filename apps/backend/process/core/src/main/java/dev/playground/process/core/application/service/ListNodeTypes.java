@@ -1,10 +1,10 @@
 package dev.playground.process.core.application.service;
 
-import dev.playground.process.core.domain.model.NodeType;
-import dev.playground.process.core.domain.model.NodeTypes;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Grants;
+import dev.playground.process.graph.domain.model.NodeType;
+import dev.playground.process.graph.domain.model.NodeTypes;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Objects;

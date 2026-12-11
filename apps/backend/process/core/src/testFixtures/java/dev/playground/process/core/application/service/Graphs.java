@@ -1,11 +1,11 @@
 package dev.playground.process.core.application.service;
 
-import dev.playground.process.core.domain.model.Edge;
-import dev.playground.process.core.domain.model.Graph;
-import dev.playground.process.core.domain.model.Node;
-import dev.playground.process.core.domain.model.NodeField;
-import dev.playground.process.core.domain.model.NodeKind;
-import dev.playground.process.core.domain.model.Ports;
+import dev.playground.process.graph.domain.model.Edge;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Ports;
 import java.util.List;
 
 /** Grafos pequenos para os testes dos casos de uso. */

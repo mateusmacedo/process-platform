@@ -27,8 +27,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
+import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * NOTE: publicar grava a versão imutável do rascunho (ADR 0039). Exige a
@@ -122,6 +122,7 @@ public class VersionsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @GET
+  @OpenToMachine
   public Uni<VersionsResponse> list(@RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String processId) {
     return listVersions
@@ -141,6 +142,7 @@ public class VersionsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @GET
   @Path("/{number}")
+  @OpenToMachine
   public Uni<VersionResponse> read(@RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String processId,
       @RestPath @Min(1) int number) {

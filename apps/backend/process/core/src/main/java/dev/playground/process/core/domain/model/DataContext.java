@@ -1,5 +1,6 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.OfferedStep;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;

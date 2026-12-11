@@ -1,22 +1,39 @@
 package dev.playground.process.core.domain.model;
 
-import static dev.playground.process.core.domain.model.RunDriver.choose;
-import static dev.playground.process.core.domain.model.RunDriver.complete;
-import static dev.playground.process.core.domain.model.RunGraphs.automatic;
-import static dev.playground.process.core.domain.model.RunGraphs.branch;
-import static dev.playground.process.core.domain.model.RunGraphs.gateway;
-import static dev.playground.process.core.domain.model.RunGraphs.task;
-import static dev.playground.process.core.domain.model.RunGraphs.withFields;
-import static dev.playground.process.core.domain.model.TestGraphs.around;
-import static dev.playground.process.core.domain.model.TestGraphs.end;
-import static dev.playground.process.core.domain.model.TestGraphs.graph;
-import static dev.playground.process.core.domain.model.TestGraphs.link;
-import static dev.playground.process.core.domain.model.TestGraphs.node;
+import static dev.playground.process.graph.domain.model.RunDriver.choose;
+import static dev.playground.process.graph.domain.model.RunDriver.complete;
+import static dev.playground.process.graph.domain.model.RunGraphs.automatic;
+import static dev.playground.process.graph.domain.model.RunGraphs.branch;
+import static dev.playground.process.graph.domain.model.RunGraphs.gateway;
+import static dev.playground.process.graph.domain.model.RunGraphs.task;
+import static dev.playground.process.graph.domain.model.RunGraphs.withFields;
+import static dev.playground.process.graph.domain.model.TestGraphs.around;
+import static dev.playground.process.graph.domain.model.TestGraphs.end;
+import static dev.playground.process.graph.domain.model.TestGraphs.graph;
+import static dev.playground.process.graph.domain.model.TestGraphs.link;
+import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.process.graph.domain.model.DataMapping;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Lane;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Ports;
+import dev.playground.process.graph.domain.model.PublishedGraphs;
+import dev.playground.process.graph.domain.model.RunDriver;
+import dev.playground.process.graph.domain.model.RunEffect;
+import dev.playground.process.graph.domain.model.RunEvent;
+import dev.playground.process.graph.domain.model.RunGraphs;
+import dev.playground.process.graph.domain.model.RunOpenStep;
+import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.RunStepStates;
+import dev.playground.process.graph.domain.model.RunToken;
+import dev.playground.process.graph.domain.model.ScriptedExpressions;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -258,18 +275,6 @@ class SimulationTest {
 
     assertEquals(Map.of("n", "1500", "d", "2026-12-08", "c", "B", "b", true,
         "t", "olá"), result.open().get(0).initialValues());
-  }
-
-  @Test
-  void aTokenOutsideTheProcessIsNotDescribed() {
-    RunLevel plan = RunGraphs.plan(around(task("t")));
-    RunState state = new RunState(RunState.Status.RUNNING,
-        List.of(new RunToken("token-1", "t/x", RunToken.State.PENDING),
-            new RunToken("token-2", "x", RunToken.State.PENDING)),
-        3, List.of(), Map.of(), null, null);
-
-    assertEquals(List.of(),
-        RunOpenSteps.of(plan, state, new ScriptedExpressions()));
   }
 
   private static SimulationResult run(Graph drawing,

@@ -1,12 +1,12 @@
 package dev.playground.process.adapters.in.rest;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.process.core.domain.model.FieldSpec;
-import dev.playground.process.core.domain.model.InputLimit;
-import dev.playground.process.core.domain.model.NodeType;
-import dev.playground.process.core.domain.model.Ports;
-import dev.playground.process.core.domain.model.PortSpec;
-import dev.playground.process.core.domain.model.Requirement;
+import dev.playground.process.graph.domain.model.FieldSpec;
+import dev.playground.process.graph.domain.model.InputLimit;
+import dev.playground.process.graph.domain.model.NodeType;
+import dev.playground.process.graph.domain.model.PortSpec;
+import dev.playground.process.graph.domain.model.Ports;
+import dev.playground.process.graph.domain.model.Requirement;
 import java.util.ArrayList;
 import java.util.List;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;

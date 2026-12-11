@@ -152,12 +152,14 @@ class PublicationTest {
         1)));
     List<VersionSummary> versions = await(
         list.execute(new ListVersions.Command(WS, created.id())));
-    StoredVersion stored = await(
+    ReadVersion.Result found = await(
         read.execute(new ReadVersion.Command(WS, created.id(), 1)));
+    StoredVersion stored = found.version();
 
     assertFalse(versions.get(0).isActive());
     assertFalse(stored.version().isActive());
     assertNotNull(stored.document());
+    assertEquals("Admissão", found.processName());
   }
 
   @Test
