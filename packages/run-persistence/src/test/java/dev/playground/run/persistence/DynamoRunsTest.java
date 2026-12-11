@@ -310,17 +310,19 @@ class DynamoRunsTest {
         NONE);
     dynamo.refusesWrites(refused);
     dynamo.readsNothing();
+    Uni<ProcessRun> saving = save();
 
     assertSame(refused,
-        assertThrows(TransactionCanceledException.class, () -> await(save())));
+        assertThrows(TransactionCanceledException.class, () -> await(saving)));
   }
 
   @Test
   void letsAnUnexpectedFailureReachTheCaller() {
     IllegalStateException down = new IllegalStateException("down");
     dynamo.refusesWrites(down);
+    Uni<ProcessRun> saving = save();
 
     assertSame(down,
-        assertThrows(IllegalStateException.class, () -> await(save())));
+        assertThrows(IllegalStateException.class, () -> await(saving)));
   }
 }

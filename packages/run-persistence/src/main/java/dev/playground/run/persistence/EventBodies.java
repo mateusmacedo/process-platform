@@ -75,7 +75,7 @@ final class EventBodies {
     return JsonText.write(body);
   }
 
-  /** O corpo com a execução, o campo que todo evento do serviço leva. */
+  /** O corpo com a execução, o campo que cada evento do serviço leva. */
   private static ObjectNode run(RunFact fact) {
     return JsonText.object().put(RUN, fact.occurrence().aggregateId());
   }

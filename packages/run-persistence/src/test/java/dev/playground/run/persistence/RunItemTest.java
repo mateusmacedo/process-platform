@@ -11,7 +11,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class RunItemTest {
@@ -73,11 +77,19 @@ class RunItemTest {
     assertEquals("system", item.get("startedBy").s());
   }
 
-  @Test
-  void refusesAStoredValueItDoesNotKnow() {
+  static Stream<Arguments> valuesItCannotRead() {
+    return Stream.of(Arguments.of("lifecycle", "sleeping"),
+        Arguments.of("steps",
+            "{\"states\":{\"start\":\"skipped\"},\"takenExits\":[]}"),
+        Arguments.of("activations", "not json"));
+  }
+
+  @ParameterizedTest(name = "{0} = {1}")
+  @MethodSource("valuesItCannotRead")
+  void refusesAStoredValueItCannotRead(String attribute, String value) {
     Map<String, AttributeValue> item = new HashMap<>(
         RunItem.of(WORKSPACE, RunSamples.activeRun(), STORED));
-    item.put("lifecycle", AttributeValue.fromS("sleeping"));
+    item.put(attribute, AttributeValue.fromS(value));
 
     assertThrows(IllegalStateException.class, () -> RunItem.toRun(item));
   }
@@ -113,24 +125,5 @@ class RunItemTest {
 
     assertFalse(item.containsKey("steps"));
     assertEquals(Optional.empty(), RunItem.toRun(item).steps());
-  }
-
-  @Test
-  void refusesAStepStateItDoesNotKnow() {
-    Map<String, AttributeValue> item = new HashMap<>(
-        RunItem.of(WORKSPACE, RunSamples.activeRun(), STORED));
-    item.put("steps", AttributeValue.fromS(
-        "{\"states\":{\"start\":\"skipped\"},\"takenExits\":[]}"));
-
-    assertThrows(IllegalStateException.class, () -> RunItem.toRun(item));
-  }
-
-  @Test
-  void refusesStepsStoredOutsideJson() {
-    Map<String, AttributeValue> item = new HashMap<>(
-        RunItem.of(WORKSPACE, RunSamples.activeRun(), STORED));
-    item.put("activations", AttributeValue.fromS("not json"));
-
-    assertThrows(IllegalStateException.class, () -> RunItem.toRun(item));
   }
 }
