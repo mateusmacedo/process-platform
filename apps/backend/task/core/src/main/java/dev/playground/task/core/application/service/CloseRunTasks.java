@@ -35,6 +35,6 @@ public final class CloseRunTasks {
   public Uni<List<HumanTask>> execute(Command command) {
     Objects.requireNonNull(command, "command");
     return update.apply(command.workspace(), command.run(),
-        command.context(), (task, by) -> task.close(by));
+        command.context(), HumanTask::close);
   }
 }

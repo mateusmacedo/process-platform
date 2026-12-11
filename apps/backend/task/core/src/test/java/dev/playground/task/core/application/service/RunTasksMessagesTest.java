@@ -30,6 +30,7 @@ import dev.playground.task.core.domain.model.RunId;
 import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -172,9 +173,10 @@ class RunTasksMessagesTest {
     tasks.interfere(() -> {
       throw new IllegalStateException("tabela fora do ar");
     });
+    Uni<List<HumanTask>> closing = closeRunTasks
+        .execute(new CloseRunTasks.Command(WORKSPACE, RUN, event("e")));
 
-    assertThrows(IllegalStateException.class, () -> await(closeRunTasks
-        .execute(new CloseRunTasks.Command(WORKSPACE, RUN, event("e")))));
+    assertThrows(IllegalStateException.class, () -> await(closing));
     assertEquals(1, tasks.writes());
   }
 }

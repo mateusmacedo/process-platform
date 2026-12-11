@@ -69,9 +69,12 @@ class HumanTaskTest {
 
   @Test
   void theDispatchedTaskIsTheTaskOfTheActivation() {
+    TaskId anotherActivationTask = new TaskId("r-1.token-9");
+    TaskForm form = approvalForm();
+
     assertThrows(IllegalArgumentException.class,
-        () -> new TaskDispatch(WORKSPACE, new TaskId("r-1.token-9"), RUN,
-            TOKEN_1, CARD, BOARD, PROCESS, "n-1", "Etapa", approvalForm()));
+        () -> new TaskDispatch(WORKSPACE, anotherActivationTask, RUN, TOKEN_1,
+            CARD, BOARD, PROCESS, "n-1", "Etapa", form));
   }
 
   @Test
@@ -118,14 +121,15 @@ class HumanTaskTest {
 
   @Test
   void aDecidedTaskKeepsItsDecision() {
-    HumanTask task = openTask(approvalForm());
+    TaskForm form = approvalForm();
+    RunPause unknownPause = RunPause.unknown();
+    Optional<Decided> noDecision = Optional.empty();
+    Revision unsaved = Revision.unsaved();
 
     assertThrows(IllegalArgumentException.class,
-        () -> new HumanTask(task.id(), task.workspace(), task.run(),
-            task.activation(), task.card(), task.board(), task.process(),
-            task.step(), task.stepName(), task.form(), TaskState.DECIDED,
-            task.runPause(), Optional.empty(), task.openedAt(),
-            task.revision()));
+        () -> new HumanTask(TASK, WORKSPACE, RUN, TOKEN_1, CARD, BOARD,
+            PROCESS, "n-approve", "Aprovar compra", form, TaskState.DECIDED,
+            unknownPause, noDecision, NOW, unsaved));
   }
 
   @Test

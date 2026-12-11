@@ -77,6 +77,7 @@ class TaskFormTest {
   @Test
   void onlyAChoiceHasExitsAndOnlyAListFieldHasOptions() {
     List<Option> exits = List.of(new Option("x-1", "Sim"));
+    List<String> options = List.of("a");
 
     assertThrows(IllegalArgumentException.class,
         () -> new TaskForm(StepKind.DECISION, Resolution.CHOOSE, List.of(),
@@ -85,10 +86,9 @@ class TaskFormTest {
         () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, exits,
             List.of(), List.of(), Map.of()));
     assertThrows(IllegalArgumentException.class,
-        () -> new FormField("f-1", "Campo", FieldType.DATE, false,
-            List.of("a")));
-    assertEquals(List.of("a"), new FormField("f-1", "Campo", FieldType.CHOICE,
-        false, List.of("a")).options());
+        () -> new FormField("f-1", "Campo", FieldType.DATE, false, options));
+    assertEquals(options, new FormField("f-1", "Campo", FieldType.CHOICE,
+        false, options).options());
   }
 
   @Test
@@ -97,6 +97,8 @@ class TaskFormTest {
         new FormField("f-total", "Total", FieldType.NUMBER, false, List.of()),
         new FormField("f-ok", "Confere", FieldType.CHECKBOX, false,
             List.of()));
+    Map<String, Object> otherField = Map.of("f-other", "1");
+    Map<String, Object> numberNotText = Map.of("f-total", 1000);
 
     TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
         List.of(), List.of(), fields, Map.of("f-total", "1000", "f-ok", true));
@@ -105,9 +107,9 @@ class TaskFormTest {
         form.initialValues());
     assertThrows(IllegalArgumentException.class,
         () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
-            List.of(), fields, Map.of("f-other", "1")));
+            List.of(), fields, otherField));
     assertThrows(IllegalArgumentException.class,
         () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
-            List.of(), fields, Map.of("f-total", 1000)));
+            List.of(), fields, numberNotText));
   }
 }
