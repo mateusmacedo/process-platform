@@ -1,0 +1,45 @@
+// NOTE: lib Java compartilhada (ADR 0034) com a forma do item da outbox, o
+// publicador e a varredura (ADR 0032 e ADR 0040), usada pelas três libs de
+// persistência e pelas três aplicações de gatilhos não HTTP. O build.gradle da
+// raiz já aplica o java-library, o Spotless, o JaCoCo e o lock; aqui entram só
+// as dependências da lib, com a versão vinda dos BOMs do Quarkus quando eles a
+// cobrem.
+
+// WHY: o cliente do DynamoDB e o Mutiny aparecem na API pública (itens,
+// ações da transação e Uni), por isso entram como api. O SDK do EventBridge e
+// a API de handler da Lambda só servem ao publicador, à varredura e aos
+// handlers, que só as aplicações de gatilhos não HTTP indexam: ficam como
+// compileOnly, e cada uma dessas aplicações os traz pelas próprias extensões,
+// para a API do board, que recebe a lib pela board-persistence, não levar o
+// SDK do EventBridge no artefato.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
+  api 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
+  api 'io.smallrye.reactive:mutiny'
+  implementation 'io.quarkus:quarkus-arc'
+  implementation 'com.fasterxml.jackson.core:jackson-databind'
+  implementation 'com.networknt:json-schema-validator:2.0.8'
+  compileOnly 'software.amazon.awssdk:eventbridge'
+  compileOnly 'com.amazonaws:aws-lambda-java-core'
+
+  testImplementation 'software.amazon.awssdk:eventbridge'
+  testImplementation 'com.amazonaws:aws-lambda-java-core'
+  testImplementation 'org.mockito:mockito-core'
+}
+
+// WHY: os esquemas das mensagens moram em packages/contracts, a fonte única
+// que o validate do Ajv também lê (ADR 0031); a cópia para o classpath da lib
+// faz o Gradle tratar os JSON como entrada do build e leva os esquemas a quem
+// usa a lib, sem caminho absoluto em configuração.
+tasks.named('processResources') {
+  from(rootProject.file('packages/contracts/schemas')) {
+    into 'contracts/schemas'
+  }
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}
