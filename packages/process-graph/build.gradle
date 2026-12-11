@@ -1,0 +1,18 @@
+// NOTE: lib Java compartilhada (ADR 0034) com o grafo do processo, os tipos de
+// nó e o catálogo, o compilador da execução e o interpretador puro (ADR 0039).
+// O build.gradle da raiz já aplica o java-library, o Spotless, o JaCoCo e o
+// lock; aqui entram só os test fixtures e as dependências deles.
+plugins {
+  id 'java-test-fixtures'
+}
+
+// WHY: Java puro, sem dependência de produção: o classpath barra qualquer
+// import de framework, e o `run` usa o mesmo interpretador no workflow do
+// Temporal. Os test fixtures (montadores de grafo e condutor de execução) são
+// reaproveitados pelos testes do process-core e do run, e usam as asserções do
+// JUnit.
+dependencies {
+  testFixturesImplementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  testFixturesImplementation 'org.junit.jupiter:junit-jupiter-api'
+}

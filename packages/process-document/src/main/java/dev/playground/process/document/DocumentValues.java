@@ -1,0 +1,137 @@
+package dev.playground.process.document;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.playground.process.graph.domain.model.Branch;
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.DataMapping;
+import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.Schedule;
+import dev.playground.process.graph.domain.model.StepField;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Lê o valor de um campo de configuração do nó, no formato do documento do
+ * painel, para a classe que o {@link NodeField} pede.
+ */
+final class DocumentValues {
+
+  private static final String LAST_DAY_OF_MONTH = "last";
+  private static final String LABEL = "label";
+
+  private DocumentValues() {
+  }
+
+  static Object read(NodeField field, JsonNode json, DocumentPath path) {
+    return switch (field.type()) {
+      case BOOLEAN -> path.bool(json);
+      case DURATION -> duration(json, path);
+      case SCHEDULE -> schedule(json, path);
+      case BRANCHES -> branches(json, path);
+      case STEP_FIELDS -> stepFields(json, path);
+      case DATA_MAPPINGS -> mappings(json, path);
+      case GRAPH -> DocumentReader.level(path.object(json), path);
+      case CALLED_PROCESS -> called(json, path);
+      default -> path.text(json);
+    };
+  }
+
+  private static Duration duration(JsonNode json, DocumentPath path) {
+    JsonNode duration = path.object(json);
+    return new Duration(path.member("amount").number(duration.get("amount")),
+        path.member("unit").text(duration.get("unit")));
+  }
+
+  private static Schedule schedule(JsonNode json, DocumentPath path) {
+    JsonNode schedule = path.object(json);
+    JsonNode monthDay = schedule.get("monthDay");
+    boolean lastDay = monthDay != null && monthDay.isTextual()
+        && LAST_DAY_OF_MONTH.equals(monthDay.textValue());
+    Double day = lastDay
+        ? null
+        : path.member("monthDay").optionalNumber(monthDay);
+    return new Schedule(
+        path.member("recurrence").optionalText(schedule.get("recurrence")),
+        path.member("time").optionalText(schedule.get("time")),
+        path.member("date").optionalText(schedule.get("date")),
+        path.member("weekday").optionalNumber(schedule.get("weekday")), day,
+        lastDay);
+  }
+
+  private static List<Branch> branches(JsonNode json, DocumentPath path) {
+    JsonNode items = path.array(json);
+    List<Branch> branches = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      DocumentPath at = path.item(index);
+      JsonNode branch = at.object(items.get(index));
+      branches.add(new Branch(at.member("id").text(branch.get("id")),
+          at.member(LABEL).text(branch.get(LABEL)),
+          at.member("condition").optionalText(branch.get("condition")),
+          at.member("description").optionalText(branch.get("description"))));
+    }
+    return branches;
+  }
+
+  private static List<StepField> stepFields(JsonNode json, DocumentPath path) {
+    JsonNode items = path.array(json);
+    List<StepField> fields = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      fields.add(stepField(items.get(index), path.item(index)));
+    }
+    return fields;
+  }
+
+  private static StepField stepField(JsonNode json, DocumentPath path) {
+    JsonNode field = path.object(json);
+    JsonNode required = field.get("required");
+    boolean isRequired = !DocumentPath.isAbsent(required)
+        && path.member("required").bool(required);
+    return new StepField(path.member("id").text(field.get("id")),
+        path.member(LABEL).text(field.get(LABEL)),
+        path.member("type").text(field.get("type")), isRequired,
+        options(field.get("options"), path.member("options")).orElse(null),
+        path.member("key").optionalText(field.get("key")),
+        path.member("initial").optionalText(field.get("initial")));
+  }
+
+  /**
+   * NOTE: a ausência fica explícita no tipo até a montagem do
+   * {@link StepField}, que representa o campo sem lista com {@code options}
+   * nulo.
+   */
+  private static Optional<List<String>> options(JsonNode json,
+      DocumentPath path) {
+    if (DocumentPath.isAbsent(json)) {
+      return Optional.empty();
+    }
+    JsonNode items = path.array(json);
+    List<String> options = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      options.add(path.item(index).text(items.get(index)));
+    }
+    return Optional.of(options);
+  }
+
+  private static List<DataMapping> mappings(JsonNode json, DocumentPath path) {
+    JsonNode items = path.array(json);
+    List<DataMapping> mappings = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      DocumentPath at = path.item(index);
+      JsonNode mapping = at.object(items.get(index));
+      mappings.add(new DataMapping(at.member("id").text(mapping.get("id")),
+          at.member("key").text(mapping.get("key")),
+          at.member("expression").text(mapping.get("expression"))));
+    }
+    return mappings;
+  }
+
+  private static CalledProcess called(JsonNode json, DocumentPath path) {
+    JsonNode called = path.object(json);
+    return new CalledProcess(
+        path.member("definitionId").text(called.get("definitionId")),
+        path.member("name").text(called.get("name")),
+        path.member("version").integer(called.get("version")));
+  }
+}

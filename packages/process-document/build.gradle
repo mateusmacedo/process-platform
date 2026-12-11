@@ -1,0 +1,14 @@
+// NOTE: lib Java compartilhada (ADR 0034). O build.gradle da raiz já aplica o
+// java-library, o Spotless, o JaCoCo e o lock; aqui entram só as dependências
+// da lib, com a versão vinda do BOM do Quarkus quando ele a cobrir.
+
+// NOTE: a lib lê e escreve o documento do editor (ProcessDocument, versão 2)
+// no Graph da process-graph; o Jackson entra como api porque a assinatura
+// pública recebe e devolve JsonNode. O BOM do Quarkus fixa a versão do
+// Jackson igual à dos serviços que a usam.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api project(':process-graph')
+  api 'com.fasterxml.jackson.core:jackson-databind'
+}
