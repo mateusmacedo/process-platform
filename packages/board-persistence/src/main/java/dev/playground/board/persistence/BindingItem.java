@@ -35,7 +35,7 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
 public class BindingItem {
 
   private static final ObjectMapper JSON = new ObjectMapper();
-  private static final TypeReference<List<Milestone>> MILESTONES = new TypeReference<>() {
+  private static final TypeReference<List<Milestone>> MILESTONE_ENTRIES = new TypeReference<>() {
   };
 
   record Milestone(String milestone, String columnId) {
@@ -134,7 +134,7 @@ public class BindingItem {
   private static List<MilestoneColumn> readMilestones(String json) {
     List<Milestone> entries;
     try {
-      entries = JSON.readValue(json, MILESTONES);
+      entries = JSON.readValue(json, MILESTONE_ENTRIES);
     } catch (JsonProcessingException unexpected) {
       throw new IllegalStateException("marcos gravados fora do JSON",
           unexpected);
