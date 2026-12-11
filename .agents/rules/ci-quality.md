@@ -39,7 +39,7 @@ Os arquivos executáveis (`package.json`, `nx.json`, `lefthook.yml`, `commitlint
 | `release.yml`        | tudo, com coverage e e2e em todos os browsers                                                                                 |
 | `sonar.yml`          | SonarQube Cloud com cobertura e gate obrigatório (no PR, só os afetados; na main, tudo e as metas gerais) (ADR 0015)           |
 
-- **OBRIGATÓRIO**: achado do Sonar é corrigido na causa. Nunca marque falso positivo ou "aceito", nunca desligue, suprima (`NOSONAR`) nem exclua regra ou arquivo para esconder um achado ([ADR 0015](../../docs/adr/0015-metas-de-qualidade-e-gate-obrigatorio.md)).
+- **OBRIGATÓRIO**: achado do Sonar é corrigido na causa. Nunca marque falso positivo ou "aceito", nunca desligue, suprima (`NOSONAR`) nem exclua regra ou arquivo para esconder um achado ([ADR 0015](../../docs/adr/0015-metas-de-qualidade-e-gate-obrigatorio.md)). A única exceção, decidida pelo mantenedor e registrada no ADR, é a `docker:S8431`, desativada no perfil de qualidade próprio para Docker porque contradiz o `tag@digest` da rule `security`.
 
 - Use `nx affected` no dia a dia. `nx run-many` é para o release e para validar uma mudança que toca a configuração do workspace.
 - Terraform: os `infra-local-*` têm `fmt`, `validate`, `lint` (tflint com o `.tflint.hcl` da raiz) e `test` (o `terraform test` dos módulos que cada env usa), com cache, e entram no `nx affected` como os outros projetos; pedem `terraform` e `tflint` na máquina. `init`, `plan`, `apply`, `destroy` e `smoke` não usam cache ([`infra/terraform`](../../infra/terraform/README.md), [ADR 0011](../../docs/adr/0011-estrutura-profissional-do-terraform.md)).
