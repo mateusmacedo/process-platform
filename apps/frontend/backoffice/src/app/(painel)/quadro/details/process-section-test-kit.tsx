@@ -1,4 +1,10 @@
-import { type RenderResult, render } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  type RenderResult,
+  render,
+  screen,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 import { SessionProvider } from '@/core/session/session-context';
@@ -113,4 +119,17 @@ export function renderProcessScreen(
     </SessionProvider>,
   );
   return { ...view, runs, tasks };
+}
+
+/**
+ * Pede "Decidir a etapa" e espera a janela de decisão ficar pronta para o clique.
+ *
+ * WHY: a tarefa chega depois do `viewTask` assíncrono, e o `CModal` do CoreUI renderiza a janela no lugar antes de
+ * levá-la ao `document.body`, recriando os botões; o `act` assíncrono espera as duas renderizações, e o botão buscado
+ * depois dele não sai do documento antes do clique.
+ */
+export async function openDecision(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Decidir a etapa' }));
+  });
 }

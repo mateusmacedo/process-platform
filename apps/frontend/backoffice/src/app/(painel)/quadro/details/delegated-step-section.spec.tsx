@@ -5,7 +5,7 @@ import { fakeTask, fakeTaskApi } from '@/shared/api/task-api-fake';
 
 import type { BoardCard } from '../model/board';
 import { DelegatedStepSection } from './delegated-step-section';
-import { renderProcessScreen } from './process-section-test-kit';
+import { openDecision, renderProcessScreen } from './process-section-test-kit';
 
 const CHILD: BoardCard = {
   id: 'child-1',
@@ -49,10 +49,8 @@ describe('DelegatedStepSection', () => {
     );
     expect(onOpenCard).toHaveBeenCalledWith('card-1');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Decidir a etapa' }));
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Concluir etapa' }),
-    );
+    await openDecision();
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir etapa' }));
 
     await waitFor(() =>
       expect(onAnnounce).toHaveBeenCalledWith(

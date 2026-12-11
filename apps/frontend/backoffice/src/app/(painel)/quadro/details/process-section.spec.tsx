@@ -14,6 +14,7 @@ import { ProcessSection } from './process-section';
 import {
   ALL_PROCESS_PERMISSIONS,
   fakeProcessCommands,
+  openDecision,
   type ProcessCommandsFake,
   renderProcessScreen,
   testBinding,
@@ -149,10 +150,8 @@ describe('ProcessSection', () => {
     expect(
       screen.getAllByText(/Etapa "Revisar contrato" à espera de uma pessoa/),
     ).not.toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Decidir a etapa' }));
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Concluir etapa' }),
-    );
+    await openDecision();
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir etapa' }));
 
     await waitFor(() =>
       expect(onAnnounce).toHaveBeenCalledWith(
