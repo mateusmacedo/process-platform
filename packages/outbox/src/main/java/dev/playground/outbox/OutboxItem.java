@@ -27,9 +27,20 @@ public final class OutboxItem {
   public static final String EXPIRES_AT = "expiresAt";
   static final String PARTITION_MARK = "#OUTBOX#";
   private static final String SEPARATOR = "#";
-  private static final List<String> TEXTS = List.of("eventId", "type",
-      "workspaceId", "aggregateId", "actor", "correlationId", "causationId",
-      "origin", "occurredAt", "body");
+  private static final String EVENT_ID = "eventId";
+  private static final String TYPE = "type";
+  private static final String WORKSPACE_ID = "workspaceId";
+  private static final String AGGREGATE_ID = "aggregateId";
+  private static final String AGGREGATE_VERSION = "aggregateVersion";
+  private static final String ACTOR = "actor";
+  private static final String CORRELATION_ID = "correlationId";
+  private static final String CAUSATION_ID = "causationId";
+  private static final String ORIGIN = "origin";
+  private static final String OCCURRED_AT = "occurredAt";
+  private static final String BODY = "body";
+  private static final List<String> TEXTS = List.of(EVENT_ID, TYPE,
+      WORKSPACE_ID, AGGREGATE_ID, ACTOR, CORRELATION_ID, CAUSATION_ID, ORIGIN,
+      OCCURRED_AT, BODY);
 
   private OutboxItem() {
   }
@@ -56,17 +67,17 @@ public final class OutboxItem {
       item.put(PENDING_SORT, text(ItemAttributes.sortable(recordedAt)
           + SEPARATOR + event.eventId()));
     }
-    item.put("eventId", text(event.eventId()));
-    item.put("type", text(event.type()));
-    item.put("workspaceId", text(event.workspaceId()));
-    item.put("aggregateId", text(event.aggregateId()));
-    item.put("aggregateVersion", number(event.aggregateVersion()));
-    item.put("actor", text(event.actor()));
-    item.put("correlationId", text(event.correlationId()));
-    item.put("causationId", text(event.causationId()));
-    item.put("origin", text(event.origin()));
-    item.put("occurredAt", text(event.occurredAt()));
-    item.put("body", text(event.body()));
+    item.put(EVENT_ID, text(event.eventId()));
+    item.put(TYPE, text(event.type()));
+    item.put(WORKSPACE_ID, text(event.workspaceId()));
+    item.put(AGGREGATE_ID, text(event.aggregateId()));
+    item.put(AGGREGATE_VERSION, number(event.aggregateVersion()));
+    item.put(ACTOR, text(event.actor()));
+    item.put(CORRELATION_ID, text(event.correlationId()));
+    item.put(CAUSATION_ID, text(event.causationId()));
+    item.put(ORIGIN, text(event.origin()));
+    item.put(OCCURRED_AT, text(event.occurredAt()));
+    item.put(BODY, text(event.body()));
     item.put(EXPIRES_AT, ItemAttributes.epochSeconds(expiresAt));
     return item;
   }
@@ -100,15 +111,15 @@ public final class OutboxItem {
     if (version.isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(new OutboxEvent(texts.get("eventId"),
-        texts.get("type"), texts.get("workspaceId"), texts.get("aggregateId"),
-        version.get(), texts.get("actor"), texts.get("correlationId"),
-        texts.get("causationId"), texts.get("origin"),
-        texts.get("occurredAt"), texts.get("body")));
+    return Optional.of(new OutboxEvent(texts.get(EVENT_ID),
+        texts.get(TYPE), texts.get(WORKSPACE_ID), texts.get(AGGREGATE_ID),
+        version.get(), texts.get(ACTOR), texts.get(CORRELATION_ID),
+        texts.get(CAUSATION_ID), texts.get(ORIGIN),
+        texts.get(OCCURRED_AT), texts.get(BODY)));
   }
 
   private static Optional<Long> versionOf(Map<String, AttributeValue> item) {
-    Optional<String> stored = numberOf(item, "aggregateVersion");
+    Optional<String> stored = numberOf(item, AGGREGATE_VERSION);
     if (stored.isEmpty()) {
       return Optional.empty();
     }

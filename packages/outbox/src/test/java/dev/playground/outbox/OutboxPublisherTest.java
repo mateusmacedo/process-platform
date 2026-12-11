@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.smallrye.mutiny.Uni;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -142,9 +143,11 @@ class OutboxPublisherTest {
   @Test
   void failsWhenTheBusRefusesTheEntry() {
     clients.busRefusesTheEntry();
+    Uni<Publication> publication = publisher
+        .publish(Samples.pending(Samples.start()));
 
     IllegalStateException failure = assertThrows(IllegalStateException.class,
-        () -> await(publisher.publish(Samples.pending(Samples.start()))));
+        () -> await(publication));
 
     assertTrue(failure.getMessage().contains("InternalFailure"));
   }
@@ -152,9 +155,10 @@ class OutboxPublisherTest {
   @Test
   void failsWhenTheBusIsDown() {
     clients.busFails();
+    Uni<Publication> publication = publisher
+        .publish(Samples.pending(Samples.start()));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(publisher.publish(Samples.pending(Samples.start()))));
+    assertThrows(IllegalStateException.class, () -> await(publication));
   }
 
   @Test
