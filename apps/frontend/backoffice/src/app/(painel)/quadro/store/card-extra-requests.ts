@@ -11,7 +11,7 @@ import {
   type Outcome,
 } from './intent-acceptance';
 
-/** As intenções sobre os comentários, os anexos e os campos de transição do card. */
+/** As intenções sobre os comentários, os anexos e o processo do card (início à mão e delegação). */
 export type CardExtraRequest = CardExtraIntent;
 
 type AttachmentIntent = Extract<CardExtraIntent, { kind: 'add-attachment' }>;
@@ -122,8 +122,8 @@ function sendAttachment(params: IntentRequest<AttachmentIntent>): Outcome {
 }
 
 /**
- * Envia a intenção sobre os comentários, os anexos ou os campos de transição do card. O arquivo grande demais é
- * recusado antes do envio, com o mesmo texto do `413` do serviço.
+ * Envia a intenção sobre os comentários, os anexos ou o processo do card. O arquivo grande demais é recusado antes do
+ * envio, com o mesmo texto do `413` do serviço.
  */
 export function sendCardExtraIntent(
   params: IntentRequest<CardExtraIntent>,
@@ -155,23 +155,17 @@ export function sendCardExtraIntent(
         }),
         followUp: () => ({ cards: [intent.cardId] }),
       });
-    case 'card-process':
+    case 'start-run':
       return acceptCard({
         scope,
-        sent: cards.storeCardLegacy({
-          ...onCard,
-          field: 'process',
-          value: intent.process,
-        }),
+        sent: cards.startCardRun({ ...onCard, bindingKey: intent.bindingKey }),
       });
-    case 'card-step-of':
+    case 'delegate-task':
       return acceptCard({
         scope,
-        sent: cards.storeCardLegacy({
-          ...onCard,
-          field: 'stepOf',
-          value: intent.stepOf,
-        }),
+        sent: cards.delegateTask({ ...onCard, taskId: intent.taskId }),
+        placement: { kind: 'end' },
+        created: true,
       });
   }
 }

@@ -63,8 +63,20 @@ describe('entradas e saídas do subprocesso', () => {
     });
   });
 
-  it('mostra o problema da expressão da entrada e a lista de saídas vazia', () => {
-    renderBlock({ graph: flowWith(analysis), nodeId: 'analise' });
+  it('mostra o problema da expressão da entrada que a validação do serviço devolveu e a lista de saídas vazia', () => {
+    renderBlock({
+      graph: flowWith(analysis),
+      nodeId: 'analise',
+      issues: [
+        {
+          key: 'data-input-expression:analise:i1',
+          nodeId: 'analise',
+          severity: 'error',
+          message:
+            'Análise: a entrada minimo: o bloco Pedido não tem o dado "total".',
+        },
+      ],
+    });
     const outputs = screen.getByRole('group', { name: 'Dados de saída' });
 
     expect(

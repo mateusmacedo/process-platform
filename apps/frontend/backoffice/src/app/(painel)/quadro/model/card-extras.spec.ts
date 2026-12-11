@@ -1,5 +1,3 @@
-import { withActivity } from './activity';
-import { activityText } from './activity-text';
 import {
   addAttachment,
   formatBytes,
@@ -267,77 +265,5 @@ describe('configuração num passo só', () => {
     expect(
       configureBoard({ board, keyPrefix: 'QD', doneLaneId: null, people }),
     ).toBe(board);
-  });
-});
-
-describe('histórico de responsável e anexos', () => {
-  it('registra a troca de responsável e o anexo que entrou ou saiu', () => {
-    const at = '2026-01-01T10:00:00.000Z';
-    const assigned = setAssignee({
-      board,
-      cardId: 'a',
-      assigneeId: 'person-2',
-    });
-    const logged = withActivity({
-      before: board,
-      after: assigned,
-      at,
-      merge: false,
-    });
-    const entries = cardOf(logged, 'a')?.activity ?? [];
-    expect(entries.map(activityText)).toEqual(['Responsável: Bruno.']);
-
-    const unassigned = setAssignee({
-      board: logged,
-      cardId: 'a',
-      assigneeId: undefined,
-    });
-    expect(
-      (
-        cardOf(
-          withActivity({ before: logged, after: unassigned, at, merge: false }),
-          'a',
-        )?.activity ?? []
-      ).map(activityText),
-    ).toContain('Responsável retirado.');
-
-    const attached: Board = {
-      ...board,
-      lanes: addAttachment({
-        lanes: board.lanes,
-        cardId: 'a',
-        attachment: { name: 'Doc', url: 'https://exemplo.com', at },
-      }),
-    };
-    const withAttachment = withActivity({
-      before: board,
-      after: attached,
-      at,
-      merge: false,
-    });
-    expect(
-      (cardOf(withAttachment, 'a')?.activity ?? []).map(activityText),
-    ).toEqual(['Anexo Doc adicionado.']);
-    const detached: Board = {
-      ...withAttachment,
-      lanes: removeAttachment({
-        lanes: withAttachment.lanes,
-        cardId: 'a',
-        attachmentId: 'attachment-1',
-      }),
-    };
-    expect(
-      (
-        cardOf(
-          withActivity({
-            before: withAttachment,
-            after: detached,
-            at,
-            merge: false,
-          }),
-          'a',
-        )?.activity ?? []
-      ).map(activityText),
-    ).toContain('Anexo Doc removido.');
   });
 });

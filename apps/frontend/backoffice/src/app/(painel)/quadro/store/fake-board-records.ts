@@ -57,8 +57,9 @@ export interface FakeCard {
   readonly blockedBy: readonly string[];
   readonly relatedCardIds: readonly string[];
   readonly archived: ArchivedData | null;
-  readonly legacyProcess: UnknownRecord | null;
-  readonly legacyStepOf: UnknownRecord | null;
+  readonly runId: string | null;
+  readonly startPending: boolean;
+  readonly delegatedTaskId: string | null;
   readonly comments: readonly FakeComment[];
   readonly attachments: readonly FakeAttachment[];
   readonly revision: number;
@@ -91,7 +92,6 @@ export interface FakeBoard {
   readonly doneColumnId: string | null;
   readonly labels: readonly LabelData[];
   readonly cardTypes: readonly FakeCardType[];
-  readonly legacyBindings: UnknownRecord | null;
   readonly revision: number;
   readonly columns: readonly FakeColumn[];
 }
@@ -109,6 +109,8 @@ export interface RefusalParams {
   readonly status: number;
   readonly code: string;
   readonly fields?: readonly ProblemField[];
+  /** O que a pessoa pode fazer no lugar, como no `409 card_guarded_column`. */
+  readonly allowedActions?: readonly string[];
 }
 
 export const NOT_FOUND: RefusalParams = { status: 404, code: 'not_found' };
@@ -119,7 +121,8 @@ export const STALE_REVISION: RefusalParams = {
 };
 
 /** A recusa do serviço, com o `code` no problema e, quando houver, os campos recusados. */
-export function refusal({ status, code, fields }: RefusalParams): ApiFailure {
+export function refusal(params: RefusalParams): ApiFailure {
+  const { status, code, fields, allowedActions } = params;
   return failed({
     kind: kindOfStatus(status),
     status,
@@ -128,6 +131,7 @@ export function refusal({ status, code, fields }: RefusalParams): ApiFailure {
       title: code,
       status,
       ...(fields ? { fields } : {}),
+      ...(allowedActions ? { allowedActions } : {}),
     },
   });
 }

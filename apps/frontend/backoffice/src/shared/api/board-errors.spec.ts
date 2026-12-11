@@ -30,7 +30,8 @@ describe('boardErrorMessage', () => {
     ['precondition_failed', 412],
     ['board_unavailable', 502],
     ['payload_too_large', 413],
-    ['legacy_field_too_large', 413],
+    ['card_has_active_run', 409],
+    ['task_unavailable', 503],
   ] as const)(
     'mostra o texto do painel para %s, e não o do serviço',
     (code, status) => {

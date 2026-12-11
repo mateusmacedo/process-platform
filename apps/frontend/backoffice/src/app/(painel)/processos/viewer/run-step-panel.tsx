@@ -3,8 +3,7 @@ import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
 import { useId } from 'react';
 
-import type { StepRef } from '@/shared/process/plan';
-import type { RunEvent } from '@/shared/process/run';
+import type { RunEvent, StepRef } from '@/shared/process/step-marks';
 
 import { RunMarkBadge } from './run-mark-badge';
 import type {

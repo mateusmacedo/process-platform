@@ -1,5 +1,5 @@
-import type { StepState } from '@/shared/process/engine-states';
 import type { FieldValues, StepField } from '@/shared/process/fields';
+import type { StepState } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { ProcessDocumentPayload } from './process-contract';
 

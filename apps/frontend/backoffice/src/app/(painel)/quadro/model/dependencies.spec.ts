@@ -1,4 +1,5 @@
 import type { Board, BoardCard } from './board';
+import { cardOf, testBoard } from './board-test-data';
 import {
   addBlocker,
   BLOCKER_MISSING,
@@ -6,6 +7,7 @@ import {
   blockedCardsOf,
   blockerCandidates,
   blockersOf,
+  CARD_MISSING,
   cycleRefusal,
   dependsOn,
   pendingBlockers,
@@ -14,14 +16,12 @@ import {
   SELF_BLOCK,
   withKnownBlockers,
 } from './dependencies';
-import { CARD_MISSING } from './process-run';
-import { cardOf, processBoard } from './process-test-data';
 
 const ids = (cards: readonly BoardCard[]) => cards.map((card) => card.id);
 
 // c depende de b, que depende de a; d está solto e e já está na coluna de conclusão.
 function chainBoard(): Board {
-  return processBoard({
+  return testBoard({
     todo: [
       { id: 'a', title: 'A' },
       { id: 'b', title: 'B', blockedBy: ['a'] },
@@ -53,7 +53,7 @@ describe('dependsOn', () => {
   });
 
   it('termina num ciclo gravado à mão', () => {
-    const board = processBoard({
+    const board = testBoard({
       todo: [
         { id: 'x', title: 'X', blockedBy: ['y'] },
         { id: 'y', title: 'Y', blockedBy: ['x'] },
@@ -167,7 +167,7 @@ describe('pendingBlockers', () => {
 
 describe('blockedCardIds', () => {
   it('marca só os cards com bloqueador fora da coluna de conclusão', () => {
-    const board = processBoard({
+    const board = testBoard({
       todo: [
         { id: 'a', title: 'A' },
         { id: 'b', title: 'B', blockedBy: ['a'] },

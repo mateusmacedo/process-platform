@@ -1,0 +1,318 @@
+import type { FieldValues } from '@/shared/process/fields';
+import {
+  isFilledText,
+  isPositiveInteger,
+  isRecord,
+  knownOption,
+  type UnknownRecord,
+} from '@/shared/process/stored-values';
+import { listOf } from './access-contract';
+import type { Page } from './board-contract';
+import { toPage } from './board-contract-readers';
+import { toFieldValues } from './field-values-contract';
+
+/** Onde a tarefa está: aberta, bloqueada pela pausa da execução, decidida, superada pelo processo ou fechada. */
+export type TaskState =
+  | 'open'
+  | 'blocked'
+  | 'decided'
+  | 'superseded'
+  | 'closed';
+
+export const TASK_STATES: readonly TaskState[] = [
+  'open',
+  'blocked',
+  'decided',
+  'superseded',
+  'closed',
+];
+
+/** Como a etapa se resolve: concluindo ou escolhendo o caminho. */
+export type TaskResolution = 'complete' | 'choose';
+
+const RESOLUTIONS: readonly TaskResolution[] = ['complete', 'choose'];
+
+/** O que a pessoa faz com a tarefa: conclui, escolhe o caminho ou aciona uma exceção da etapa. */
+export type DecisionAction = 'complete' | 'choose' | 'raise';
+
+const DECISION_ACTIONS: readonly DecisionAction[] = [
+  'complete',
+  'choose',
+  'raise',
+];
+
+export type TaskFieldType =
+  | 'text'
+  | 'long-text'
+  | 'number'
+  | 'date'
+  | 'choice'
+  | 'checkbox';
+
+const TASK_FIELD_TYPES: readonly TaskFieldType[] = [
+  'text',
+  'long-text',
+  'number',
+  'date',
+  'choice',
+  'checkbox',
+];
+
+/** Um caminho que a etapa oferece. */
+export interface TaskOption {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** Uma exceção que a etapa aceita: a que interrompe fecha a etapa; a outra abre um caminho a mais e a etapa continua. */
+export interface TaskException extends TaskOption {
+  readonly interrupting: boolean;
+}
+
+/** Campo que a pessoa preenche ao decidir. */
+export interface TaskField {
+  readonly id: string;
+  readonly label: string;
+  readonly type: TaskFieldType;
+  readonly required: boolean;
+  /** Opções da lista; só o tipo `choice` tem. */
+  readonly options?: readonly string[];
+}
+
+/** Valor de um campo na decisão: texto, número, caixa marcada ou nada. */
+export type TaskValue = string | number | boolean | null;
+
+export interface TaskDecisionData {
+  readonly action: DecisionAction;
+  readonly exits: readonly string[];
+  readonly values: Readonly<Record<string, TaskValue>>;
+  readonly note: string | null;
+  readonly exception: string | null;
+  readonly decidedBy: string;
+  readonly decidedAt: string;
+}
+
+/**
+ * A tarefa humana como o serviço `task` a devolve, sem dado técnico do motor. O `taskId` tem a forma
+ * `<runId>.<activationId>`.
+ */
+export interface TaskData {
+  readonly taskId: string;
+  readonly runId: string;
+  readonly cardId: string;
+  readonly boardId: string;
+  readonly processId: string;
+  readonly processVersion: number;
+  readonly step: string;
+  readonly stepName: string;
+  readonly state: TaskState;
+  /** O tipo do bloco da etapa (`task`, `approval`, `decision`...), como o contrato o nomeia. */
+  readonly nodeKind: string;
+  readonly resolution: TaskResolution;
+  readonly choices: readonly TaskOption[];
+  readonly exceptions: readonly TaskException[];
+  readonly fields: readonly TaskField[];
+  /** Os valores com que os campos começam, calculados pelo processo, pelo id do campo; vazio sem nenhum calculado. */
+  readonly initialValues: FieldValues;
+  /** A decisão tomada; `null` enquanto ninguém decidiu. */
+  readonly decision: TaskDecisionData | null;
+  /** Desde quando a tarefa espera (ISO 8601). */
+  readonly openedAt: string;
+  /** Por que o processo recusou a última decisão, quando recusou; a tarefa volta a esperar. */
+  readonly rejection: string | null;
+}
+
+/**
+ * O recibo da decisão: gravada, a caminho do processo. A tarefa fica `decided`, ou continua `open` depois de uma
+ * exceção que não interrompe a etapa.
+ */
+export interface DecisionReceipt {
+  readonly taskId: string;
+  readonly state: 'decided' | 'open';
+  readonly decision: TaskDecisionData;
+}
+
+function toOption(value: unknown): TaskOption | null {
+  if (!isRecord(value) || !isFilledText(value.id)) {
+    return null;
+  }
+  return {
+    id: value.id,
+    name: isFilledText(value.name) ? value.name : value.id,
+  };
+}
+
+function toException(value: unknown): TaskException | null {
+  const option = toOption(value);
+  if (option === null || !isRecord(value)) {
+    return null;
+  }
+  return { ...option, interrupting: value.interrupting !== false };
+}
+
+function toOptionText(value: unknown): string | null {
+  return isFilledText(value) ? value : null;
+}
+
+function toField(value: unknown): TaskField | null {
+  if (!isRecord(value) || !isFilledText(value.id)) {
+    return null;
+  }
+  const type = knownOption({ value: value.type, options: TASK_FIELD_TYPES });
+  if (type === undefined) {
+    return null;
+  }
+  const options = listOf(value.options ?? [], toOptionText);
+  return {
+    id: value.id,
+    label: isFilledText(value.label) ? value.label : value.id,
+    type,
+    required: value.required === true,
+    ...(type === 'choice' ? { options: options ?? [] } : {}),
+  };
+}
+
+function toValue(value: unknown): TaskValue | undefined {
+  const known =
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean';
+  return known ? value : undefined;
+}
+
+function toValues(value: unknown): Record<string, TaskValue> {
+  const values: Record<string, TaskValue> = {};
+  if (!isRecord(value)) {
+    return values;
+  }
+  for (const [id, entry] of Object.entries(value)) {
+    const read = toValue(entry);
+    if (read !== undefined) {
+      values[id] = read;
+    }
+  }
+  return values;
+}
+
+function textOrNull(value: unknown): string | null {
+  return isFilledText(value) ? value : null;
+}
+
+function toDecision(value: unknown): TaskDecisionData | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const action = knownOption({
+    value: value.action,
+    options: DECISION_ACTIONS,
+  });
+  if (action === undefined) {
+    return null;
+  }
+  return {
+    action,
+    exits: listOf(value.exits ?? [], toOptionText) ?? [],
+    values: toValues(value.values),
+    note: textOrNull(value.note),
+    exception: textOrNull(value.exception),
+    decidedBy: isFilledText(value.decidedBy) ? value.decidedBy : '',
+    decidedAt: isFilledText(value.decidedAt) ? value.decidedAt : '',
+  };
+}
+
+interface TaskIdentity {
+  readonly taskId: string;
+  readonly runId: string;
+  readonly cardId: string;
+  readonly boardId: string;
+  readonly processId: string;
+  readonly processVersion: number;
+  readonly step: string;
+}
+
+function identityOf(value: UnknownRecord): TaskIdentity | null {
+  const { taskId, runId, cardId, boardId, processId, processVersion, step } =
+    value;
+  if (
+    !isFilledText(taskId) ||
+    !isFilledText(runId) ||
+    !isFilledText(cardId) ||
+    !isFilledText(boardId) ||
+    !isFilledText(processId) ||
+    !isPositiveInteger(processVersion) ||
+    !isFilledText(step)
+  ) {
+    return null;
+  }
+  return { taskId, runId, cardId, boardId, processId, processVersion, step };
+}
+
+interface TaskLists {
+  readonly choices: readonly TaskOption[];
+  readonly exceptions: readonly TaskException[];
+  readonly fields: readonly TaskField[];
+}
+
+function listsOf(value: UnknownRecord): TaskLists | null {
+  const choices = listOf(value.choices ?? [], toOption);
+  const exceptions = listOf(value.exceptions ?? [], toException);
+  const fields = listOf(value.fields ?? [], toField);
+  if (choices === null || exceptions === null || fields === null) {
+    return null;
+  }
+  return { choices, exceptions, fields };
+}
+
+/** Lê uma tarefa do contrato do `task`; `null` quando ela sai do formato. */
+export function toTask(value: unknown): TaskData | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const identity = identityOf(value);
+  const lists = listsOf(value);
+  const state = knownOption({ value: value.state, options: TASK_STATES });
+  const resolution = knownOption({
+    value: value.resolution,
+    options: RESOLUTIONS,
+  });
+  if (
+    identity === null ||
+    lists === null ||
+    state === undefined ||
+    resolution === undefined ||
+    !isFilledText(value.nodeKind)
+  ) {
+    return null;
+  }
+  return {
+    ...identity,
+    stepName: isFilledText(value.stepName) ? value.stepName : identity.step,
+    state,
+    nodeKind: value.nodeKind,
+    resolution,
+    ...lists,
+    initialValues: toFieldValues(value.initialValues),
+    decision: toDecision(value.decision),
+    openedAt: isFilledText(value.openedAt) ? value.openedAt : '',
+    rejection: isFilledText(value.rejection) ? value.rejection : null,
+  };
+}
+
+/** Lê uma página de tarefas; `null` quando alguma sai do formato. */
+export function toTaskPage(value: unknown): Page<TaskData> | null {
+  return toPage({ value, read: toTask });
+}
+
+/** Lê o recibo da decisão; `null` quando ele sai do formato. */
+export function toDecisionReceipt(value: unknown): DecisionReceipt | null {
+  if (!isRecord(value) || !isFilledText(value.taskId)) {
+    return null;
+  }
+  const decision = toDecision(value.decision);
+  if (decision === null) {
+    return null;
+  }
+  const state = value.state === 'open' ? 'open' : 'decided';
+  return { taskId: value.taskId, state, decision };
+}

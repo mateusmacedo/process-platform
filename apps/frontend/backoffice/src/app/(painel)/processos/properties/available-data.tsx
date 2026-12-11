@@ -1,9 +1,8 @@
 import { CButton } from '@coreui/react';
 import { useState } from 'react';
 
-import { INPUT_ROOT, STEPS_ROOT } from '@/shared/process/expression';
-
 import type { OfferedStep } from '../model/data-catalog';
+import { INPUT_ROOT, STEPS_ROOT } from '../model/expression-roots';
 import type { DataPick } from './condition-builder';
 
 export interface AvailableDataProps {

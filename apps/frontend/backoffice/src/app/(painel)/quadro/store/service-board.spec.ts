@@ -13,7 +13,6 @@ const DETAILS: BoardDetails = {
   doneColumnId: null,
   labels: [{ id: 'l-1', name: 'Urgente', color: 'danger' }],
   cardCount: 2,
-  legacyBindings: null,
   revision: 3,
   columns: [
     {
@@ -74,8 +73,9 @@ function card({ id, columnId = 'a' }: CardParams): CardData {
     relatedCardIds: [],
     children: { total: 0, done: 0 },
     archived: null,
-    legacyProcess: null,
-    legacyStepOf: null,
+    runId: null,
+    startPending: false,
+    delegatedTaskId: null,
     revision: 1,
   };
 }

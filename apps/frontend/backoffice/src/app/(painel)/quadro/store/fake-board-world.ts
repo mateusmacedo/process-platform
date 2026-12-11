@@ -19,6 +19,7 @@ export interface SimulatedFailure {
   readonly kind: ApiErrorKind;
   readonly status?: number;
   readonly code?: string;
+  readonly allowedActions?: readonly string[];
 }
 
 export interface FakePerson {
@@ -78,7 +79,11 @@ function simulatedFailure<T>(failure: SimulatedFailure): ApiResult<T> {
   if (failure.code === undefined) {
     return failed({ kind: failure.kind, status: failure.status });
   }
-  return refusal({ status: failure.status ?? 500, code: failure.code });
+  return refusal({
+    status: failure.status ?? 500,
+    code: failure.code,
+    allowedActions: failure.allowedActions,
+  });
 }
 
 function createFakeCalls(): FakeCalls {

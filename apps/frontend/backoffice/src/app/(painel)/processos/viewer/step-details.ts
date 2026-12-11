@@ -1,12 +1,10 @@
-import { allPlaces } from '@/shared/process/engine-places';
-import type { StepState } from '@/shared/process/engine-states';
 import {
-  type ProcessPlan,
+  type DataEntry,
+  type RunEvent,
   type StepRef,
+  type StepState,
   stepRefPath,
-} from '@/shared/process/plan';
-import type { ProcessRun, RunEvent } from '@/shared/process/run';
-import { type DataEntry, runDataViews } from '@/shared/process/run-data-view';
+} from '@/shared/process/step-marks';
 
 import { blockName, kindOf, specOf } from '../model/blocks';
 import { exceptionsOf, exceptionTriggerText } from '../model/exceptions';
@@ -27,44 +25,6 @@ export interface StepDetails {
   readonly entries: readonly DataEntry[];
   /** Registros da trilha desta etapa, do mais antigo para o mais recente. */
   readonly events: readonly RunEvent[];
-}
-
-export interface StepDetailsParams {
-  readonly plan: ProcessPlan;
-  readonly run: ProcessRun;
-  readonly states: ReadonlyMap<StepRef, StepState>;
-}
-
-/** Os detalhes de cada etapa do roteiro, inclusive as de dentro dos subprocessos, na ordem do roteiro. */
-export function stepDetailsOf(
-  params: StepDetailsParams,
-): ReadonlyMap<StepRef, StepDetails> {
-  const { plan, run, states } = params;
-  const entriesByStep = new Map<StepRef, readonly DataEntry[]>();
-  for (const view of runDataViews({ plan, data: run.data ?? {} })) {
-    entriesByStep.set(view.stepRef, view.entries);
-  }
-  const eventsByStep = new Map<StepRef, RunEvent[]>();
-  for (const event of run.log) {
-    if (event.stepRef === undefined) {
-      continue;
-    }
-    const events = eventsByStep.get(event.stepRef) ?? [];
-    events.push(event);
-    eventsByStep.set(event.stepRef, events);
-  }
-  const details = new Map<StepRef, StepDetails>();
-  for (const place of allPlaces(plan)) {
-    const { stepRef } = place;
-    details.set(stepRef, {
-      stepRef,
-      name: place.step.label.trim() || UNNAMED_STEP,
-      state: states.get(stepRef),
-      entries: entriesByStep.get(stepRef) ?? [],
-      events: eventsByStep.get(stepRef) ?? [],
-    });
-  }
-  return details;
 }
 
 /** As etapas que a execução já tocou: as que têm estado, dado ou registro. São as do índice do painel. */

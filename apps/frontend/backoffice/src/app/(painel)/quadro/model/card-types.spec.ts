@@ -1,5 +1,3 @@
-import { withActivity } from './activity';
-import { activityText } from './activity-text';
 import type { Board } from './board';
 import { createBoard } from './board-state';
 import {
@@ -15,7 +13,6 @@ import {
   updateCardType,
 } from './card-types';
 import { cardMatchesQuery, cardMatchesTypes, DEFAULT_TYPE_KEY } from './search';
-import { toConfig, toLanes } from './stored-items';
 
 const order = { id: 'order', name: 'Pedido', color: 'primary' } as const;
 const asset = { id: 'asset', name: 'Patrimônio', color: 'success' } as const;
@@ -44,8 +41,6 @@ function boardWith(typeId?: string): Board {
   });
   return { ...board, config: { ...board.config, cardTypes: [order, asset] } };
 }
-
-const cardOf = (state: Board, index: number) => state.lanes[0]?.cards[index];
 
 describe('tipos de card', () => {
   it('trata o card sem tipo, ou com tipo que saiu do catálogo, como do tipo padrão', () => {
@@ -140,38 +135,6 @@ describe('tipos de card', () => {
     expect(back[0]?.cards[0]?.typeId).toBeUndefined();
   });
 
-  it('registra a troca de tipo no histórico do card', () => {
-    const before = boardWith();
-    const after = {
-      ...before,
-      lanes: setCardType({ lanes: before.lanes, cardId: 'x', typeId: 'asset' }),
-    };
-    const recorded = withActivity({
-      before,
-      after,
-      at: '2026-11-28T10:00:00Z',
-      merge: false,
-    });
-    const back = withActivity({
-      before: recorded,
-      after: {
-        ...recorded,
-        lanes: setCardType({
-          lanes: recorded.lanes,
-          cardId: 'x',
-          typeId: undefined,
-        }),
-      },
-      at: '2026-11-28T10:01:00Z',
-      merge: false,
-    });
-
-    expect((cardOf(back, 0)?.activity ?? []).map(activityText)).toEqual([
-      'Tipo alterado para Patrimônio.',
-      'Tipo alterado para Cartão.',
-    ]);
-  });
-
   it('acha o card pelo nome do tipo na busca e pelo tipo no filtro', () => {
     const types = [order, asset];
     const typed = { id: 'x', title: 'Notebooks', typeId: 'order' };
@@ -209,37 +172,5 @@ describe('tipos de card', () => {
     expect(cardMatchesTypes({ card: typed, typeKeys: defaults, types })).toBe(
       false,
     );
-  });
-
-  it('lê o tipo gravado no card e o catálogo, descartando o que vier fora do formato', () => {
-    const config = toConfig({
-      keyPrefix: 'CMP',
-      cardTypes: [
-        order,
-        { ...order, name: 'Repetido' },
-        { id: 'blank', name: '  ', color: 'info' },
-        { id: 'bad', name: 'Cor errada', color: 'roxo' },
-        asset,
-      ],
-    });
-    const lanes = toLanes([
-      {
-        id: 'a',
-        title: 'A',
-        cards: [
-          { id: 'x', title: 'X', typeId: 'order' },
-          { id: 'y', title: 'Y', typeId: 7 },
-        ],
-      },
-    ]);
-
-    expect(config.cardTypes).toEqual([order, asset]);
-    expect(
-      toConfig({ keyPrefix: 'CMP', cardTypes: [] }).cardTypes,
-    ).toBeUndefined();
-    expect(lanes?.[0]?.cards.map((card) => card.typeId)).toEqual([
-      'order',
-      undefined,
-    ]);
   });
 });

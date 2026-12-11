@@ -1,5 +1,4 @@
 import type { Board } from '../model/board';
-import { boardProcess, runningCard, runOf } from '../model/process-test-data';
 import type { BoardIntent } from './board-intents';
 import { previewIntent } from './intent-preview';
 import { PREVIEW_BOARD } from './intent-preview-test-data';
@@ -166,7 +165,6 @@ describe('previewIntent: colunas e quadro', () => {
 });
 
 describe('previewIntent: o que espera a resposta do serviço', () => {
-  const process = boardProcess();
   const WAITING: readonly BoardIntent[] = [
     { kind: 'add-card', columnId: 'todo', title: 'Novo' },
     { kind: 'add-checklist-item', cardId: 'k-1', text: 'Novo' },
@@ -182,18 +180,13 @@ describe('previewIntent: o que espera a resposta do serviço', () => {
     { kind: 'remove-comment', cardId: 'k-1', commentId: 'm-1' },
     { kind: 'add-attachment', cardId: 'k-1', name: 'a', url: 'https://a.com' },
     { kind: 'remove-attachment', cardId: 'k-1', attachmentId: 'a-1' },
-    {
-      kind: 'card-process',
-      cardId: 'k-1',
-      process: runOf(runningCard({ id: 'k-1' })),
-    },
-    { kind: 'card-step-of', cardId: 'k-1', stepOf: null },
+    { kind: 'start-run', cardId: 'k-1', bindingKey: 'compras' },
+    { kind: 'delegate-task', cardId: 'k-1', taskId: 'run-1.a-1' },
     { kind: 'add-label', name: 'Nova', color: 'info' },
     { kind: 'remove-label', labelId: 'l-1' },
     { kind: 'add-card-type', name: 'Novo', color: 'info' },
     { kind: 'card-type-fields', typeId: 't-task', fields: [] },
     { kind: 'remove-card-type', typeId: 't-task' },
-    { kind: 'legacy-bindings', startBindings: [], processes: [process] },
     { kind: 'add-column', name: 'Nova' },
     { kind: 'remove-column', columnId: 'done' },
   ];

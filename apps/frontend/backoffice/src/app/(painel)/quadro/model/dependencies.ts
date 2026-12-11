@@ -8,7 +8,17 @@ import {
 } from './board';
 import { doneLaneOf } from './done-lane';
 import { mapCards } from './map-cards';
-import { CARD_MISSING, type ProcessChange, refusedChange } from './process-run';
+
+/** O quadro com a dependência aplicada, ou a recusa, em uma frase, para quem pediu. */
+export type DependencyChange =
+  | { readonly ok: true; readonly board: Board }
+  | { readonly ok: false; readonly message: string };
+
+export const CARD_MISSING = 'O card não está mais no quadro.';
+
+function refusedChange(message: string): DependencyChange {
+  return { ok: false, message };
+}
 
 export const SELF_BLOCK = 'Um card não pode bloquear a si mesmo.';
 export const BLOCKER_MISSING = 'O card bloqueador não está mais no quadro.';
@@ -96,7 +106,7 @@ export interface BlockerChangeParams {
  * Faz `blockerId` bloquear o card. Recusa o próprio card, o card que não está nas colunas e a dependência que fecharia
  * um ciclo; o bloqueador que já estava na lista devolve o próprio quadro.
  */
-export function addBlocker(params: BlockerChangeParams): ProcessChange {
+export function addBlocker(params: BlockerChangeParams): DependencyChange {
   const { board, cardId, blockerId } = params;
   const { lanes } = board;
   const card = findCard({ lanes, cardId })?.card;

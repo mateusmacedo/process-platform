@@ -1,158 +1,180 @@
-import { type RefObject, useId, useRef, useState } from 'react';
+'use client';
 
+import Link from 'next/link';
+import { useId } from 'react';
+
+import { RunControls } from '@/shared/process/run-controls';
+import { runDiagramHref } from '@/shared/process/run-links';
+import { ErrorState, LoadingState } from '@/shared/ui/states';
+
+import type { BoardCommands } from '../board-commands';
 import type { Announce } from '../board-notices';
-import type { Board, BoardCard, CardLocation } from '../model/board';
-import { processData } from '../model/process-data';
-import { PLAN_MISSING } from '../model/process-run';
-import { processSummary } from '../model/process-summary';
 import {
-  type CardProcessActions,
-  type ProcessCommands,
-  useCardProcess,
-} from '../use-card-process';
-import { useProcessBoard } from '../use-process-board';
-import { ProcessCancelDialog } from './process-cancel-dialog';
-import { ProcessEnded } from './process-ended';
-import { ProcessRunning } from './process-running';
+  type CardProcessScope,
+  useCardProcessScope,
+} from '../card-process-scope';
+import type { BoardCard } from '../model/board';
+import { runSituation } from './card-run-situation';
+import { ProcessDataSection } from './process-data-section';
+import { ProcessSituation } from './process-situation';
 import { ProcessStart } from './process-start';
-
-interface ProcessStateProps {
-  readonly card: BoardCard;
-  readonly board: Board;
-  readonly actions: CardProcessActions;
-  readonly onOpenCard: (cardId: string) => void;
-  readonly onRequestCancel: () => void;
-  readonly cancelRef: RefObject<HTMLButtonElement | null>;
-}
-
-/**
- * O conteúdo da seção conforme a situação: sem processo, em andamento ou encerrado.
- *
- * NOTE: em andamento e sem resumo, o quadro perdeu o roteiro da execução, e ela não tem como andar.
- */
-function ProcessState({
-  card,
-  board,
-  actions,
-  onOpenCard,
-  onRequestCancel,
-  cancelRef,
-}: Readonly<ProcessStateProps>) {
-  const { now } = useProcessBoard();
-  const run = card.process;
-  if (!run) {
-    return (
-      <div className="d-grid gap-2">
-        <p className="small text-body-secondary mb-0">
-          Este card não segue nenhum processo.
-        </p>
-        <ProcessStart actions={actions} openLabel="Escolher processo" />
-      </div>
-    );
-  }
-  const summary = processSummary({ board, card, now });
-  const data = processData({ board, card });
-  if (run.status === 'running' && summary) {
-    return (
-      <ProcessRunning
-        card={card}
-        run={run}
-        summary={summary}
-        data={data}
-        lanes={board.lanes}
-        doneLaneId={board.config.doneLaneId}
-        actions={actions}
-        onOpenCard={onOpenCard}
-        onRequestCancel={onRequestCancel}
-        cancelRef={cancelRef}
-      />
-    );
-  }
-  return (
-    <ProcessEnded
-      card={card}
-      run={run}
-      actions={actions}
-      stuck={run.status === 'running' ? PLAN_MISSING : undefined}
-      data={data}
-    />
-  );
-}
+import { ProcessSteps } from './process-steps';
+import { ProcessTimeline } from './process-timeline';
+import { useCardReread } from './use-card-reread';
+import { type CardRunReading, useCardRun } from './use-card-run';
 
 export interface ProcessSectionProps {
-  readonly location: CardLocation;
-  readonly board: Board;
-  readonly commands: ProcessCommands;
-  /** Quem age no processo: o mesmo nome que assina os comentários. */
-  readonly author: string;
+  readonly card: BoardCard;
+  readonly commands: Pick<
+    BoardCommands,
+    'startRun' | 'delegateTask' | 'rereadCard'
+  >;
   readonly onOpenCard: (cardId: string) => void;
-  /** Diz ao leitor de tela o que uma ação mudou no processo. */
   readonly onAnnounce?: Announce;
 }
 
-/**
- * Seção "Processo" do painel do card: sem processo, a escolha de um para seguir; com o processo em andamento, as
- * etapas ativas e o que fazer em cada uma; com o processo encerrado, o desfecho e a trilha.
- *
- * NOTE: quem desistiu volta ao botão; depois do cancelamento o botão já saiu da tela, e o foco vai para o título da
- * seção.
- */
-export function ProcessSection({
-  location,
-  board,
+interface LoadedProcessProps extends ProcessSectionProps {
+  readonly scope: CardProcessScope;
+  readonly reading: CardRunReading;
+}
+
+/** A situação do processo, as etapas, os pedidos e a linha do tempo, com a execução já lida. */
+function LoadedProcess({
+  card,
   commands,
-  author,
   onOpenCard,
   onAnnounce,
-}: Readonly<ProcessSectionProps>) {
-  const headingId = useId();
-  const { card } = location;
-  const process = useCardProcess({
-    card,
-    commands,
-    by: author,
-    announce: onAnnounce,
+  scope,
+  reading,
+}: Readonly<LoadedProcessProps>) {
+  const { run } = reading;
+  const { workspaceId, boardId, permissions } = scope;
+  useCardReread({ card, run, reread: commands.rereadCard });
+  const situation = runSituation({
+    reserved: card.run,
+    run,
+    latest: reading.timeline[0],
+    canDecide: permissions.decide,
   });
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const [cancelling, setCancelling] = useState(false);
-  const run = card.process;
+  const inProgress = run !== null && run.lifecycle !== 'closed';
+  const canStart =
+    card.run === undefined &&
+    !inProgress &&
+    permissions.start &&
+    boardId !== undefined;
 
-  function cancel(processName: string) {
-    setCancelling(false);
-    void process.actions.advance({
-      action: { kind: 'cancel' },
-      announcement: `Processo ${processName} cancelado.`,
-    });
+  function changed(text: string) {
+    onAnnounce?.(text);
+    reading.reload();
   }
 
   return (
-    <section
-      ref={process.sectionRef}
-      aria-labelledby={headingId}
-      className="kanban-process"
-    >
-      <h3 id={headingId} ref={process.headingRef} tabIndex={-1} className="h6">
-        Processo
-      </h3>
-      <ProcessState
-        card={card}
-        board={board}
-        actions={process.actions}
-        onOpenCard={onOpenCard}
-        onRequestCancel={() => setCancelling(true)}
-        cancelRef={cancelRef}
-      />
-      {run ? (
-        <ProcessCancelDialog
-          visible={cancelling}
-          processName={run.name}
-          onConfirm={() => cancel(run.name)}
-          onDismiss={() => setCancelling(false)}
-          onClosed={() =>
-            (cancelRef.current ?? process.headingRef.current)?.focus()
+    <div className="d-grid gap-2">
+      <ProcessSituation situation={situation} run={run} />
+      {run && inProgress ? (
+        <ProcessSteps
+          run={run}
+          cardId={card.id}
+          workspaceId={workspaceId}
+          permissions={permissions}
+          commands={commands}
+          onChanged={changed}
+          onDelegated={(childId) => {
+            onAnnounce?.('Cartão filho criado para executar a etapa.');
+            onOpenCard(childId);
+          }}
+        />
+      ) : null}
+      {run && inProgress && permissions.manage ? (
+        <RunControls run={run} workspaceId={workspaceId} onChanged={changed} />
+      ) : null}
+      {canStart && boardId !== undefined ? (
+        <ProcessStart
+          card={card}
+          workspaceId={workspaceId}
+          boardId={boardId}
+          commands={commands}
+          onStarted={(label) =>
+            onAnnounce?.(`Início do processo ${label} pedido.`)
           }
         />
       ) : null}
+      {card.run?.startPending && run === null ? (
+        <div>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
+            onClick={reading.reload}
+          >
+            Ler de novo
+          </button>
+        </div>
+      ) : null}
+      {run ? (
+        <>
+          <ProcessDataSection run={run} workspaceId={workspaceId} />
+          <ProcessTimeline
+            entries={reading.timeline}
+            hasMore={reading.hasMoreTimeline}
+            onLoadMore={reading.loadMoreTimeline}
+          />
+          <Link href={runDiagramHref(run.runId)} className="small">
+            Ver diagrama da execução
+          </Link>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+interface ProcessReadingProps extends ProcessSectionProps {
+  readonly scope: CardProcessScope;
+}
+
+function ProcessReading(props: Readonly<ProcessReadingProps>) {
+  const { card, scope } = props;
+  const reading = useCardRun({
+    workspaceId: scope.workspaceId,
+    cardId: card.id,
+    reserved: card.run,
+  });
+  if (reading.phase.kind === 'loading') {
+    return <LoadingState rows={2} label="Lendo o processo do cartão…" />;
+  }
+  if (reading.phase.kind === 'failed') {
+    return (
+      <ErrorState
+        message="Não foi possível ler o processo do cartão."
+        detail={reading.phase.message}
+        onRetry={reading.retry}
+      />
+    );
+  }
+  return <LoadedProcess {...props} reading={reading} />;
+}
+
+/**
+ * Seção "Processo" do painel do card, lida do serviço `run`: a situação (com a causa, a última mudança e a próxima
+ * ação), as etapas em curso com decidir e delegar, os pedidos de pausar, retomar e cancelar, o início à mão, os dados
+ * do processo e a linha do tempo. Quando a execução lida começou ou terminou sem o card saber, pede ao quadro a
+ * releitura dele. Cada ação aparece só para quem tem a permissão dela; a autorização de verdade é do servidor.
+ */
+export function ProcessSection(props: Readonly<ProcessSectionProps>) {
+  const headingId = useId();
+  const scope = useCardProcessScope();
+  return (
+    <section aria-labelledby={headingId} className="kanban-process">
+      <h3 id={headingId} className="h6">
+        Processo
+      </h3>
+      {scope === null || !scope.permissions.read ? (
+        <p className="small text-body-secondary mb-0">
+          Ver o processo do cartão pede a permissão de ver execuções neste
+          espaço.
+        </p>
+      ) : (
+        <ProcessReading {...props} scope={scope} />
+      )}
     </section>
   );
 }

@@ -1,8 +1,6 @@
 import { succeeded } from '@/shared/api/api-result';
 import type { CardExtrasApi } from '@/shared/api/card-extras-api';
 import type { CommentData } from '@/shared/api/card-extras-contract';
-import type { CardLegacyApi } from '@/shared/api/legacy-api';
-import { isRecord } from '@/shared/process/stored-values';
 import {
   CURRENT_PERSON_ID,
   type FakeComment,
@@ -12,7 +10,6 @@ import {
 } from './fake-board-records';
 import type { FakeWorld } from './fake-board-world';
 import { createFakeAttachments } from './fake-card-attachments';
-import { changedCard } from './fake-card-core';
 
 type CommentsApi = Pick<
   CardExtrasApi,
@@ -118,10 +115,8 @@ function createFakeComments(world: FakeWorld): CommentsApi {
   };
 }
 
-/** Os comentários, os anexos, o histórico semeado e os campos de transição do card. */
-export function createFakeCardExtras(
-  world: FakeWorld,
-): CardExtrasApi & CardLegacyApi {
+/** Os comentários, os anexos e o histórico semeado do card. */
+export function createFakeCardExtras(world: FakeWorld): CardExtrasApi {
   return {
     ...createFakeComments(world),
     ...createFakeAttachments(world),
@@ -140,21 +135,6 @@ export function createFakeCardExtras(
                 }),
               ),
           }),
-      }),
-    storeCardLegacy: (choice) =>
-      world.handle({
-        call: { method: 'storeCardLegacy', ...choice },
-        run: () => {
-          const value = isRecord(choice.value) ? choice.value : null;
-          return changedCard({
-            world,
-            cardId: choice.cardId,
-            change: (card) =>
-              choice.field === 'process'
-                ? { ...card, legacyProcess: value }
-                : { ...card, legacyStepOf: value },
-          });
-        },
       }),
   };
 }

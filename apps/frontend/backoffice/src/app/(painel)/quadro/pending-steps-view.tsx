@@ -1,118 +1,203 @@
-import { CFormSelect } from '@coreui/react';
-import { useId, useState } from 'react';
+import { CButton, CSpinner } from '@coreui/react';
+import { useState } from 'react';
 
-import { EmptyState } from '@/shared/ui/states';
+import { useOptionalSession } from '@/core/session/session-context';
+import { sessionAllows } from '@/core/session/session-permissions';
+import type { DecisionReceipt, TaskData } from '@/shared/api/task-contract';
+import { TaskDecisionDialog } from '@/shared/process/task-decision-dialog';
+import { type OpenTasks, useOpenTasks } from '@/shared/process/use-open-tasks';
+import { decidedText } from '@/shared/process/use-task-to-decide';
+import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
-import type { Board, BoardPerson } from './model/board';
-import { type PendingStep, pendingSteps } from './model/pending-steps';
-import { ALL_ROLES, roleOptions, stepMatchesRole } from './pending-steps-roles';
-import { PendingStepsTable } from './pending-steps-table';
+import { type Board, type BoardPerson, findCard } from './model/board';
+import { type PendingStep, PendingStepsTable } from './pending-steps-table';
 import type { BoardFilter } from './use-board-filter';
+
+const READ_PERMISSION = 'tasks:read';
+const DECIDE_PERMISSION = 'tasks:complete';
 
 function plural(count: number): string {
   return count === 1 ? 'etapa pendente' : 'etapas pendentes';
 }
 
 interface SummaryParams {
-  readonly shown: readonly PendingStep[];
+  readonly shown: number;
   readonly total: number;
 }
 
-/** Quantas etapas a tabela mostra, de quantas o quadro tem, e quantas delas passaram do prazo. */
-function summaryText(params: SummaryParams): string {
-  const { shown, total } = params;
-  const count =
-    shown.length === total
-      ? `${total} ${plural(total)}`
-      : `${shown.length} de ${total} ${plural(total)}`;
-  const overdue = shown.filter((step) => step.overdue).length;
-  if (overdue === 0) {
-    return count;
+/** Quantas etapas a tabela mostra, de quantas o quadro tem até aqui. */
+function summaryText({ shown, total }: SummaryParams): string {
+  if (shown === total) {
+    return `${total} ${plural(total)}`;
   }
-  return `${count}, ${overdue} ${overdue === 1 ? 'atrasada' : 'atrasadas'}`;
+  return `${shown} de ${total} ${plural(total)}`;
+}
+
+interface StepsOfParams {
+  readonly tasks: readonly TaskData[];
+  readonly board: Board;
+  readonly people: readonly BoardPerson[];
+}
+
+/** Cada tarefa com o cartão e a coluna que o quadro já leu, e o nome do responsável pelo cartão. */
+function stepsOf({ tasks, board, people }: StepsOfParams): PendingStep[] {
+  const steps: PendingStep[] = [];
+  for (const task of tasks) {
+    const location = findCard({ lanes: board.lanes, cardId: task.cardId });
+    const assigneeId = location?.card.assigneeId;
+    steps.push({
+      task,
+      card: location?.card,
+      lane: location?.lane,
+      assignee: people.find((person) => person.id === assigneeId)?.name,
+    });
+  }
+  return steps;
 }
 
 export interface PendingStepsViewProps {
   readonly board: Board;
-  /** Os membros do espaço, que dão o nome do responsável de cada etapa. */
+  /** O quadro no serviço, cujas tarefas a visão lê; sem ele, não há o que ler. */
+  readonly boardId?: string;
+  /** Os membros do espaço, que dão o nome do responsável de cada cartão. */
   readonly people: readonly BoardPerson[];
-  /** A busca e os filtros da barra do quadro, que valem pelo card dono da etapa. */
+  /** A busca e os filtros da barra do quadro, que valem pelo cartão dono da etapa. */
   readonly filter: Pick<BoardFilter, 'filtering' | 'matches'>;
-  /** A página já montou no navegador; antes disso não há relógio, e nenhuma etapa conta como atrasada. */
-  readonly isClient: boolean;
   readonly onOpen: (cardId: string) => void;
 }
 
-/**
- * Visão "Etapas": as etapas dos processos dos cards que esperam uma ação, da que vence primeiro para a última, com o
- * filtro por papel. A busca e os filtros da barra do quadro valem aqui pelo card dono da etapa.
- *
- * NOTE: o papel escolhido some do filtro quando a última etapa dele é resolvida.
- */
-export function PendingStepsView({
-  board,
-  people,
-  filter,
-  isClient,
-  onOpen,
-}: Readonly<PendingStepsViewProps>) {
-  const roleId = useId();
-  const [role, setRole] = useState(ALL_ROLES);
-  const now = isClient ? new Date().toISOString() : undefined;
-  const all = pendingSteps({ board, people, now });
+interface BoardStepsProps extends Omit<PendingStepsViewProps, 'boardId'> {
+  readonly workspaceId: string;
+  readonly boardId: string;
+  readonly canDecide: boolean;
+}
 
-  if (all.length === 0) {
+interface StepsBodyProps extends BoardStepsProps {
+  readonly reading: OpenTasks;
+  readonly onDecide?: (task: TaskData) => void;
+}
+
+function StepsBody(props: Readonly<StepsBodyProps>) {
+  const { reading, board, people, filter, onOpen, onDecide } = props;
+  if (reading.phase.kind === 'loading') {
+    return <LoadingState label="Carregando as etapas…" rows={3} />;
+  }
+  if (reading.phase.kind === 'failed') {
+    return (
+      <ErrorState
+        message="Não foi possível carregar as etapas do quadro."
+        detail={reading.phase.message}
+        onRetry={reading.retry}
+      />
+    );
+  }
+  if (reading.tasks.length === 0) {
     return (
       <EmptyState message="Nenhuma etapa pendente no quadro.">
         <p className="small mb-0">
-          As etapas dos processos em andamento nos cards aparecem aqui.
+          As etapas dos processos em andamento nos cartões aparecem aqui.
         </p>
       </EmptyState>
     );
   }
-
-  const roles = roleOptions(all);
-  const chosen = roles.some((option) => option.value === role)
-    ? role
-    : ALL_ROLES;
+  const all = stepsOf({ tasks: reading.tasks, board, people });
   const shown = all.filter(
     (step) =>
-      stepMatchesRole({ step, value: chosen }) &&
-      (!filter.filtering || filter.matches(step.card)),
+      !filter.filtering ||
+      (step.card !== undefined && filter.matches(step.card)),
   );
-
   return (
     <div>
-      <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-        <label htmlFor={roleId} className="small mb-0">
-          Papel
-        </label>
-        <CFormSelect
-          id={roleId}
-          size="sm"
-          className="w-auto"
-          value={chosen}
-          onChange={(event) => setRole(event.target.value)}
-        >
-          {roles.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </CFormSelect>
-        <span className="small text-body-secondary" aria-live="polite">
-          {summaryText({ shown, total: all.length })}
-        </span>
-      </div>
+      <p className="small text-body-secondary mb-2" aria-live="polite">
+        {summaryText({ shown: shown.length, total: all.length })}
+      </p>
       {shown.length > 0 ? (
         <PendingStepsTable
           steps={shown}
           keyPrefix={board.config.keyPrefix}
           onOpen={onOpen}
+          onDecide={onDecide}
         />
       ) : (
         <EmptyState message="Nenhuma etapa pendente com os filtros escolhidos." />
       )}
+      {reading.hasMore ? (
+        <CButton
+          type="button"
+          color="secondary"
+          variant="outline"
+          size="sm"
+          className="mt-2"
+          disabled={reading.loadingMore}
+          onClick={reading.loadMore}
+        >
+          {reading.loadingMore ? (
+            <CSpinner aria-hidden="true" className="me-2" size="sm" />
+          ) : null}
+          Carregar mais etapas
+        </CButton>
+      ) : null}
     </div>
+  );
+}
+
+function BoardSteps(props: Readonly<BoardStepsProps>) {
+  const { workspaceId, boardId, canDecide } = props;
+  const reading = useOpenTasks({ workspaceId, boardId });
+  const [deciding, setDeciding] = useState<TaskData | null>(null);
+  const [notice, setNotice] = useState('');
+
+  function finishDecision(receipt: DecisionReceipt) {
+    if (deciding !== null) {
+      setNotice(`${deciding.stepName}: ${decidedText(receipt)}`);
+    }
+    setDeciding(null);
+    reading.reload();
+  }
+
+  return (
+    <>
+      <output className="d-block small text-success mb-2">{notice}</output>
+      <StepsBody
+        {...props}
+        reading={reading}
+        onDecide={canDecide ? setDeciding : undefined}
+      />
+      <TaskDecisionDialog
+        task={deciding}
+        workspaceId={workspaceId}
+        onClose={() => setDeciding(null)}
+        onDecided={finishDecision}
+      />
+    </>
+  );
+}
+
+/**
+ * Visão "Etapas": as tarefas abertas do quadro, lidas do serviço `task`, da que espera há mais tempo para a mais nova,
+ * com o cartão e a coluna de cada uma e, para quem tem `tasks:complete`, a decisão. A busca e os filtros da barra do
+ * quadro valem aqui pelo cartão dono da etapa.
+ */
+export function PendingStepsView(props: Readonly<PendingStepsViewProps>) {
+  const session = useOptionalSession();
+  const workspaceId = session?.activeWorkspace?.id;
+  const { boardId } = props;
+  if (!workspaceId || !boardId) {
+    return (
+      <EmptyState message="As etapas aparecem no quadro de um espaço de trabalho." />
+    );
+  }
+  if (!sessionAllows({ session, permission: READ_PERMISSION })) {
+    return (
+      <EmptyState message="Ver as etapas pede a permissão de ver tarefas neste espaço." />
+    );
+  }
+  return (
+    <BoardSteps
+      {...props}
+      workspaceId={workspaceId}
+      boardId={boardId}
+      canDecide={sessionAllows({ session, permission: DECIDE_PERMISSION })}
+    />
   );
 }

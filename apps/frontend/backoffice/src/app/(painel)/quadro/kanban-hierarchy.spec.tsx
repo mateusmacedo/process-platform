@@ -9,7 +9,7 @@ import {
   tableCardTitles,
 } from './board-screen-test-kit';
 import type { Board } from './model/board';
-import { processBoard } from './model/process-test-data';
+import { testBoard } from './model/board-test-data';
 import { boardStorageKey } from './model/workspace';
 import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import { boardViewKey } from './use-board-view';
@@ -18,7 +18,7 @@ const VIEW_KEY = boardViewKey(boardStorageKey(SCREEN_BOARD_ID));
 
 /** Projeto > Fase > (Tarefa, Ajuste) e Projeto > Entrega, que já está concluída; Avulso não tem pai nem filho. */
 function board(): Board {
-  return processBoard({
+  return testBoard({
     todo: [
       { id: 'projeto', title: 'Projeto' },
       { id: 'fase', title: 'Fase', parentId: 'projeto' },

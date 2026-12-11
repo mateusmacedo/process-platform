@@ -3,7 +3,6 @@ import type { StepField } from '@/shared/process/fields';
 import type { Graph, GraphNode } from '../model/blocks';
 import type { ProcessIssue } from '../model/issues';
 import { block, link } from '../model/test-graph';
-import { dataIssues } from '../model/validation-data';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
 import { BlockProperties } from './block-properties';
 import {
@@ -52,17 +51,16 @@ export interface RenderParams {
   readonly graph: Graph;
   readonly nodeId: string;
   readonly owner?: GraphNode;
+  /** Os problemas que a validação do serviço `process` devolveria para o desenho. */
+  readonly issues?: readonly ProcessIssue[];
 }
 
 export function renderBlock(params: RenderParams): PanelCommandsMock {
-  const { graph, nodeId, owner } = params;
+  const { graph, nodeId, owner, issues = [] } = params;
   const processGraph = toProcessGraph(graph);
   const node = processGraph.nodes.find(
     (candidate) => candidate.id === nodeId,
   ) as ProcessNode;
-  const issues: readonly ProcessIssue[] = dataIssues({ graph }).filter(
-    (issue) => issue.nodeId === nodeId,
-  );
   const commands = panelCommandsMock();
   render(
     <BlockProperties

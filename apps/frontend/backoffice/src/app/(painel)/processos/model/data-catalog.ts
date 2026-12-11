@@ -2,11 +2,11 @@ import {
   EXIT_DATA_KEY,
   isDataKey,
   NOTE_DATA_KEY,
-  STEP_DATA_KEYS,
   suggestDataKey,
   uniqueDataKey,
 } from '@/shared/process/data-keys';
-import type { FieldType, StepField } from '@/shared/process/fields';
+import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
+import type { FieldType } from '@/shared/process/fields';
 
 import {
   type BlockKind,
@@ -16,7 +16,6 @@ import {
   kindOf,
 } from './blocks';
 import { FIELDS_BY_KIND } from './conversion';
-import { stepFieldName } from './step-fields';
 import { nextBlocks, previousBlocks, walk } from './validation-graph';
 
 /** Tipo de um dado oferecido: o do campo ou, no que o motor e as expressões produzem, texto ou o que a expressão der. */
@@ -69,28 +68,6 @@ export function stepKeys(graph: Graph): ReadonlyMap<string, string> {
     const key = uniqueDataKey({ base, taken });
     taken.add(key);
     keys.set(node.id, key);
-  }
-  return keys;
-}
-
-/**
- * Chave de cada campo do bloco, pelo id do campo, com a mesma regra dos blocos. As chaves que o motor preenche em
- * toda etapa ficam reservadas.
- */
-export function fieldKeys(
-  fields: readonly StepField[],
-): ReadonlyMap<string, string> {
-  const keys = new Map<string, string>();
-  const taken = new Set<string>(STEP_DATA_KEYS);
-  let position = 0;
-  for (const field of fields) {
-    position += 1;
-    const written = field.key?.trim();
-    const name = stepFieldName({ field, position });
-    const base = isDataKey(written) ? written : suggestDataKey(name);
-    const key = uniqueDataKey({ base, taken });
-    taken.add(key);
-    keys.set(field.id, key);
   }
   return keys;
 }

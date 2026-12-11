@@ -6,11 +6,11 @@ import { BoardOverlays } from './board-overlays';
 import { BoardReadingsProvider } from './board-readings-context';
 import { BoardToolbarArea } from './board-toolbar-area';
 import { BoardViews } from './board-views';
+import { CardProcessScopeProvider } from './card-process-scope';
 import type { BoardSettings } from './dialogs/board-settings-dialog';
 import type { BoardState } from './use-board';
 import type { BoardFeedback } from './use-board-feedback';
 import { useBoardScreen } from './use-board-screen';
-import { ProcessBoardProvider } from './use-process-board';
 
 export interface KanbanBoardLayoutProps {
   /** O quadro, os comandos e a gravação, de quem guarda o quadro. */
@@ -21,8 +21,6 @@ export interface KanbanBoardLayoutProps {
   readonly storageKey?: string;
   /** Com ela, o quadro ganha a janela "Configurar quadro", com nome e prefixo do código. */
   readonly settings?: BoardSettings;
-  /** Nome de quem age nos processos dos cards. */
-  readonly author: string;
   /** Id do quadro, quando ele é um de vários: o card do endereço só vale se o endereço pedir este quadro. */
   readonly boardId?: string;
 }
@@ -38,7 +36,6 @@ export function KanbanBoardLayout({
   feedback,
   storageKey,
   settings,
-  author,
   boardId,
 }: Readonly<KanbanBoardLayoutProps>) {
   const screen = useBoardScreen({ state, feedback, storageKey, boardId });
@@ -66,12 +63,12 @@ export function KanbanBoardLayout({
         onDismiss={feedback.dismissNotice}
       />
       <BoardToolbarArea screen={screen} hasSettings={settings !== undefined} />
-      <ProcessBoardProvider board={screen.board} flush={storage.flush}>
+      <CardProcessScopeProvider boardId={boardId}>
         <BoardReadingsProvider scope={state.readings ?? null}>
-          <BoardViews screen={screen} />
-          <BoardOverlays screen={screen} settings={settings} author={author} />
+          <BoardViews screen={screen} boardId={boardId} />
+          <BoardOverlays screen={screen} settings={settings} />
         </BoardReadingsProvider>
-      </ProcessBoardProvider>
+      </CardProcessScopeProvider>
       <div
         className="visually-hidden"
         role="status"

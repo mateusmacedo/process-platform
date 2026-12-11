@@ -1,7 +1,7 @@
 import { relationChanges } from './activity-links';
 import { activityText } from './activity-text';
+import { cardOf, testBoard } from './board-test-data';
 import type { CardRelation } from './card-extras';
-import { cardOf, processBoard } from './process-test-data';
 import {
   addRelation,
   hasRelation,
@@ -21,7 +21,7 @@ const notebooks: CardRelation = {
 };
 
 function board() {
-  return processBoard({
+  return testBoard({
     todo: [{ id: 'a', title: 'Admissão da Marina', number: 3 }],
     doing: [{ id: 'b', title: 'Outro card', number: 4 }],
   });

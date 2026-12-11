@@ -42,8 +42,18 @@ describe('navItems', () => {
       badge: { text: 'Beta', color: 'info' },
       items: [
         { kind: 'link', name: 'Editor', href: '/processos' },
-        { kind: 'link', name: 'Execuções', href: '/processos/execucao' },
-        { kind: 'link', name: 'Tarefas', href: '/processos/tarefas' },
+        {
+          kind: 'link',
+          name: 'Execuções',
+          href: '/processos/execucao',
+          permission: 'executions:read',
+        },
+        {
+          kind: 'link',
+          name: 'Tarefas',
+          href: '/processos/tarefas',
+          permission: 'tasks:read',
+        },
       ],
     });
   });
@@ -59,8 +69,11 @@ describe('navItems', () => {
     expect(editor(buildNav(navItems, new Set(), true))).toBe(true);
   });
 
-  it('deixa as execuções e as tarefas no menu de quem não lê processos', () => {
-    const nav = buildNav(navItems, new Set(['boards:read']));
+  it('deixa as execuções e as tarefas no menu de quem não lê processos, mas vê execuções e tarefas', () => {
+    const nav = buildNav(
+      navItems,
+      new Set(['boards:read', 'executions:read', 'tasks:read']),
+    );
     const group = nav.find(
       (item) => item.kind === 'group' && item.name === 'Processos',
     );
@@ -68,6 +81,28 @@ describe('navItems', () => {
     expect(group).toMatchObject({
       items: [{ name: 'Execuções' }, { name: 'Tarefas' }],
     });
+  });
+
+  it('mostra as execuções só a quem tem executions:read ou administra a plataforma', () => {
+    const runs = (nav: NavItem[]) =>
+      nav
+        .flatMap((item) => (item.kind === 'group' ? item.items : []))
+        .some((link) => link.href === '/processos/execucao');
+
+    expect(runs(buildNav(navItems, new Set(['executions:read'])))).toBe(true);
+    expect(runs(buildNav(navItems, new Set(['tasks:read'])))).toBe(false);
+    expect(runs(buildNav(navItems, new Set(), true))).toBe(true);
+  });
+
+  it('mostra as tarefas só a quem tem tasks:read ou administra a plataforma', () => {
+    const tasks = (nav: NavItem[]) =>
+      nav
+        .flatMap((item) => (item.kind === 'group' ? item.items : []))
+        .some((link) => link.href === '/processos/tarefas');
+
+    expect(tasks(buildNav(navItems, new Set(['tasks:read'])))).toBe(true);
+    expect(tasks(buildNav(navItems, new Set(['boards:read'])))).toBe(false);
+    expect(tasks(buildNav(navItems, new Set(), true))).toBe(true);
   });
 
   it('põe a gestão de espaços de trabalho no grupo "Administração"', () => {

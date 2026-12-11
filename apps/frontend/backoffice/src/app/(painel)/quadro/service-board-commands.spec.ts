@@ -1,11 +1,5 @@
 import type { Board } from './model/board';
 import {
-  boardProcess,
-  delegatedPair,
-  processBoard,
-  runningCard,
-} from './model/process-test-data';
-import {
   REFUSED,
   SERVICE_TEST_BOARD,
   setupServiceCommands,
@@ -147,43 +141,24 @@ describe('serviceBoardCommands', () => {
     ]);
   });
 
-  it('recusa levar pela coluna do painel o card com processo em andamento para a conclusão', () => {
-    const running = processBoard({
-      todo: [runningCard({ id: 'c1' })],
-      rules: { doneWaitsProcess: true },
-      processes: [boardProcess()],
-    });
-    const { sent, refuse, commands } = setupServiceCommands({ shown: running });
+  it('pede ao board o início à mão do processo do vínculo e a delegação da etapa', async () => {
+    const { sent, commands } = setupServiceCommands();
 
-    commands.moveCardToLane({ cardId: 'c1', laneId: 'done' });
+    await commands.startRun({ cardId: 'a', bindingKey: 'compras' });
+    await commands.delegateTask({ cardId: 'a', taskId: 'run-1.a-1' });
 
-    expect(sent).toEqual([]);
-    expect(refuse).toHaveBeenCalledWith(
-      expect.stringContaining('conclua ou cancele o processo'),
-    );
+    expect(sent).toEqual([
+      { kind: 'start-run', cardId: 'a', bindingKey: 'compras' },
+      { kind: 'delegate-task', cardId: 'a', taskId: 'run-1.a-1' },
+    ]);
   });
 
-  it('leva pela coluna do painel o card filho para a conclusão e resolve a etapa do card dono, como no arraste', async () => {
-    const { owner, child } = delegatedPair({
-      ownerId: 'o',
-      childId: 'c',
-      stepRef: 'a',
-    });
-    const shown = processBoard({
-      todo: [owner, child],
-      processes: [boardProcess()],
-    });
-    const { sent, commands } = setupServiceCommands({ shown, current: shown });
+  it('relê o card pelo serviço, sem mandar intenção', () => {
+    const { sent, rereadCard, commands } = setupServiceCommands();
 
-    commands.moveCardToLane({ cardId: 'c', laneId: 'done' });
+    commands.rereadCard('a');
 
-    await vi.waitFor(() =>
-      expect(sent[1]).toMatchObject({ kind: 'card-process', cardId: 'o' }),
-    );
-    expect(sent[0]).toEqual({
-      kind: 'move-card',
-      cardId: 'c',
-      columnId: 'done',
-    });
+    expect(rereadCard).toHaveBeenCalledWith('a');
+    expect(sent).toEqual([]);
   });
 });

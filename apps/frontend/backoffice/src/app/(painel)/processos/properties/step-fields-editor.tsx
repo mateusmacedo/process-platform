@@ -4,17 +4,13 @@ import { CButton, CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
 import { useId } from 'react';
 
 import { isDataKey } from '@/shared/process/data-keys';
+import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
 import { CheckField } from '@/shared/ui/check-field';
 
 import { kindOf } from '../model/blocks';
 import { fieldLabel } from '../model/conversion';
-import { fieldKeys } from '../model/data-catalog';
 import type { ProcessIssue } from '../model/issues';
-import {
-  FIELD_TYPE_OPTIONS,
-  type StepFieldPatch,
-  stepFieldName,
-} from '../model/step-fields';
+import { FIELD_TYPE_OPTIONS, type StepFieldPatch } from '../model/step-fields';
 import {
   type FieldNameProblem,
   type StepFieldProblems,

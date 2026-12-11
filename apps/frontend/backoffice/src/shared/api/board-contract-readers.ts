@@ -120,7 +120,6 @@ export function toBoardSummary(value: unknown): BoardSummary | null {
     doneColumnId: textOrNull(value.doneColumnId),
     labels: listOf(value.labels ?? [], toLabel) ?? [],
     cardCount: countOr({ value: value.cardCount, fallback: 0 }),
-    legacyBindings: recordOrNull(value.legacyBindings),
     revision: countOr({ value: value.revision, fallback: 0 }),
   };
 }
@@ -217,8 +216,9 @@ export function toCard(value: unknown): CardData | null {
     relatedCardIds: texts(value.relatedCardIds),
     children: childrenOf(value.children),
     archived: archivedOf(value.archived),
-    legacyProcess: recordOrNull(value.legacyProcess),
-    legacyStepOf: recordOrNull(value.legacyStepOf),
+    runId: textOrNull(value.runId),
+    startPending: value.startPending === true,
+    delegatedTaskId: textOrNull(value.delegatedTaskId),
     revision: countOr({ value: value.revision, fallback: 0 }),
   };
 }

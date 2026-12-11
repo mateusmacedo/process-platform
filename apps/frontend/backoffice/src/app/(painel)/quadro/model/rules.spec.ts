@@ -1,5 +1,5 @@
 import { configureBoard } from './board-settings';
-import { processBoard } from './process-test-data';
+import { testBoard } from './board-test-data';
 import { BOARD_RULES, cleanRules, setRules } from './rules';
 
 describe('cleanRules', () => {
@@ -18,7 +18,7 @@ describe('cleanRules', () => {
 });
 
 describe('setRules', () => {
-  const config = processBoard({ rules: { doneWaitsProcess: true } }).config;
+  const config = testBoard({ rules: { doneWaitsProcess: true } }).config;
 
   it('troca o conjunto inteiro das regras', () => {
     expect(setRules({ config, rules: { childInherits: true } }).rules).toEqual({
@@ -39,7 +39,7 @@ describe('setRules', () => {
 
 describe('configureBoard com regras', () => {
   it('grava as regras na configuração do quadro', () => {
-    const board = processBoard();
+    const board = testBoard();
     const next = configureBoard({
       board,
       rules: { processEndMovesCard: true },
@@ -48,7 +48,7 @@ describe('configureBoard com regras', () => {
   });
 
   it('mantém o quadro quando as regras não mudam ou não vêm', () => {
-    const board = processBoard({ rules: { processEndMovesCard: true } });
+    const board = testBoard({ rules: { processEndMovesCard: true } });
     expect(
       configureBoard({ board, rules: { processEndMovesCard: true } }),
     ).toBe(board);

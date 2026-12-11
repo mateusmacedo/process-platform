@@ -7,8 +7,8 @@ import {
 } from '@testing-library/react';
 
 import { BoardReadingsProvider } from '../board-readings-context';
+import { cardOf, testBoard } from '../model/board-test-data';
 import type { CardRelation } from '../model/card-extras';
-import { cardOf, processBoard } from '../model/process-test-data';
 import { FIRST_READINGS } from '../reading-versions';
 import type { RelationsScope } from '../relations-scope';
 import type { BoardReadings } from '../store/board-store';
@@ -57,7 +57,7 @@ function readingsWith({
 }
 
 async function setup(params: SetupParams = {}): Promise<Setup> {
-  const board = processBoard({
+  const board = testBoard({
     todo: [{ id: 'a', title: 'Admissão da Marina', number: 3 }],
   });
   const related: RelatedBoards = {
@@ -186,7 +186,7 @@ describe('RelationsSection', () => {
   });
 
   it('fora do quadro do serviço, não tem relações para ler', () => {
-    const board = processBoard({
+    const board = testBoard({
       todo: [{ id: 'a', title: 'Admissão da Marina', number: 3 }],
     });
     const related: RelatedBoards = {

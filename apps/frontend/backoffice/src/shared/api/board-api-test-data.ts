@@ -10,7 +10,6 @@ export const BOARD = {
   doneColumnId: 'c-3',
   labels: [{ id: 'l-1', name: 'Urgente', color: 'danger' }],
   cardCount: 4,
-  legacyBindings: null,
   revision: 7,
 };
 

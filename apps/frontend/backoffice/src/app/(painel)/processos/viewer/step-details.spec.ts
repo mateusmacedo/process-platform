@@ -1,66 +1,38 @@
-import { stepStates } from '@/shared/process/engine-states';
-import { begin, tokenAt } from '@/shared/process/engine-test-kit';
-import { linearPlan } from '@/shared/process/engine-test-plans';
-import type { ProcessRun } from '@/shared/process/run';
-
 import { block, decisionBranches, link } from '../model/test-graph';
 import { edgeDisplays, toProcessGraph } from '../process-graph';
 import type { RunMark } from './run-marks';
 import {
   blockInfoOf,
   locateStep,
-  stepDetailsOf,
+  type StepDetails,
   touchedSteps,
 } from './step-details';
 
-/** Execução parada na etapa `a` do roteiro em linha (start > a > b > end), com um dado e um registro nela. */
-const started = begin(linearPlan);
-const run: ProcessRun = {
-  ...started,
-  data: { a: { values: { volumes: 3 }, note: 'Conferido' } },
-  log: [
-    ...started.log,
-    {
-      at: '2026-11-26T12:00:00.000Z',
-      kind: 'rule',
-      stepRef: 'a',
-      label: 'A',
-      detail: 'Prazo perto do fim.',
-    },
-  ],
-};
-
-function detailsOf(source: ProcessRun) {
-  const { states } = stepStates({ plan: linearPlan, run: source });
-  return stepDetailsOf({ plan: linearPlan, run: source, states });
+function detail(overrides: Partial<StepDetails>): StepDetails {
+  return { stepRef: 'x', name: 'X', entries: [], events: [], ...overrides };
 }
 
-describe('stepDetailsOf', () => {
-  it('junta, por etapa, o estado, os dados e os registros da trilha', () => {
-    const details = detailsOf(run);
-    const current = details.get(tokenAt({ run, stepRef: 'a' }).stepRef);
-
-    expect(current?.state).toBe('active');
-    expect(current?.entries.map((entry) => entry.label)).toEqual([
-      'volumes',
-      'Observação',
-    ]);
-    expect(current?.events.map((event) => event.kind)).toEqual(['rule']);
-  });
-
-  it('traz também a etapa que a execução ainda não alcançou, sem estado nem dados', () => {
-    const untouched = detailsOf(run).get('b');
-
-    expect(untouched).toMatchObject({ stepRef: 'b', entries: [], events: [] });
-    expect(untouched?.state).toBeUndefined();
-  });
-});
-
 describe('touchedSteps', () => {
-  it('lista só as etapas com estado, dado ou registro, na ordem do roteiro', () => {
-    const touched = touchedSteps(detailsOf(run));
+  it('lista só as etapas com estado, dado ou registro, na ordem dos detalhes', () => {
+    const details = new Map<string, StepDetails>([
+      ['start', detail({ stepRef: 'start', state: 'done' })],
+      [
+        'a',
+        detail({ stepRef: 'a', entries: [{ label: 'volumes', value: '3' }] }),
+      ],
+      [
+        'r',
+        detail({
+          stepRef: 'r',
+          events: [{ at: '', kind: 'rule', label: 'R', stepRef: 'r' }],
+        }),
+      ],
+      ['b', detail({ stepRef: 'b' })],
+    ]);
 
-    expect(touched.map((step) => step.stepRef)).toEqual(['start', 'a']);
+    const touched = touchedSteps(details);
+
+    expect(touched.map((step) => step.stepRef)).toEqual(['start', 'a', 'r']);
   });
 });
 

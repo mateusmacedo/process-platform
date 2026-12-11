@@ -6,7 +6,6 @@ import {
   FIELD_TYPE_OPTIONS,
   readStepFields,
   removeStepField,
-  stepFieldName,
   updateStepField,
 } from './step-fields';
 import { block, link, sequentialIds } from './test-graph';
@@ -55,15 +54,6 @@ describe('FIELD_TYPE_OPTIONS', () => {
     expect(FIELD_TYPE_OPTIONS.every((option) => option.label !== '')).toBe(
       true,
     );
-  });
-});
-
-describe('stepFieldName', () => {
-  it('usa o nome dado ou, sem nome, a posição do campo', () => {
-    expect(stepFieldName({ field: amount, position: 1 })).toBe('Valor');
-    expect(
-      stepFieldName({ field: { ...amount, label: '  ' }, position: 3 }),
-    ).toBe('Campo 3');
   });
 });
 

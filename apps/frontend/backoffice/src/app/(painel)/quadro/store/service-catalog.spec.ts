@@ -1,14 +1,10 @@
 import type { BoardDetails, CardTypeData } from '@/shared/api/board-contract';
 
 import type { Board } from '../model/board';
-import { boardProcess } from '../model/process-test-data';
 import { schemaOfFields } from './card-type-fields';
 import {
   cardTypeFromService,
   cardTypesOf,
-  type LegacyBindings,
-  legacyBindingsOf,
-  legacyBindingsValue,
   withCardType,
   withLabel,
   withoutCardType,
@@ -43,7 +39,6 @@ const DETAILS: BoardDetails = {
   doneColumnId: null,
   labels: [],
   cardCount: 0,
-  legacyBindings: null,
   revision: 1,
   columns: [],
   cardTypes: [],
@@ -211,59 +206,4 @@ describe('withoutLabel', () => {
     ]);
     expect(board.lanes[0].cards[1]).toBe(BOARD.lanes[0].cards[1]);
   });
-});
-
-describe('legacyBindingsOf', () => {
-  it('lê sem nada o campo de transição que o quadro não tem', () => {
-    expect(legacyBindingsOf(null)).toEqual({});
-  });
-
-  it('lê os inícios automáticos e os roteiros do campo de transição', () => {
-    const process = boardProcess();
-    const stored = JSON.parse(
-      JSON.stringify({
-        startBindings: [
-          { id: 'sb-1', laneId: 'todo', process },
-          { id: 'sb-2' },
-        ],
-        processes: [process],
-      }),
-    );
-
-    const bindings = legacyBindingsOf(stored);
-
-    expect(bindings.startBindings).toEqual([
-      expect.objectContaining({ id: 'sb-1', laneId: 'todo', process }),
-    ]);
-    expect(bindings.processes).toEqual([process]);
-  });
-});
-
-const PARTIAL_BINDINGS: ReadonlyArray<readonly [string, LegacyBindings]> = [
-  ['só os roteiros', { processes: [boardProcess()] }],
-  [
-    'só os inícios automáticos',
-    {
-      startBindings: [{ id: 'sb-1', laneId: 'todo', process: boardProcess() }],
-    },
-  ],
-];
-
-describe('legacyBindingsValue', () => {
-  it('é nulo quando não há nada, para o serviço tirar o campo', () => {
-    expect(legacyBindingsValue({})).toBeNull();
-    expect(
-      legacyBindingsValue({ startBindings: [], processes: [] }),
-    ).toBeNull();
-  });
-
-  it.each(PARTIAL_BINDINGS)(
-    'grava os dois, com a lista que falta vazia, quando há %s',
-    (_caso, bindings) => {
-      expect(legacyBindingsValue(bindings)).toEqual({
-        startBindings: bindings.startBindings ?? [],
-        processes: bindings.processes ?? [],
-      });
-    },
-  );
 });

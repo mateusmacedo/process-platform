@@ -1,13 +1,15 @@
+import { ProcessBindingsField } from '../bindings/process-bindings-field';
 import type { BoardCommands } from '../board-commands';
 import type { Announce } from '../board-notices';
 import type { Board } from '../model/board';
 import { cardTypesOf } from '../model/card-types';
-import { activeBindings } from '../model/start-bindings';
 import { BoardFormDialog, type BoardFormValues } from './board-form-dialog';
 import { OnClosed } from './on-closed';
 
-/** Nome do quadro, que mora na lista de quadros, para a janela de configuração. */
+/** O quadro no serviço e o nome dele, que mora na lista de quadros, para a janela de configuração. */
 export interface BoardSettings {
+  /** O id do quadro no serviço `board`, onde moram os vínculos com os processos. */
+  readonly boardId: string;
   readonly name: string;
   /** Devolve o nome que vale, ou `null` quando ele está vazio ou repetido. */
   readonly validateName: (name: string) => string | null;
@@ -25,7 +27,10 @@ export interface BoardSettingsDialogProps {
   readonly onClosed: () => void;
 }
 
-/** Janela "Configurar quadro": nome, prefixo do código, coluna de conclusão, regras e inícios automáticos de processo. */
+/**
+ * Janela "Configurar quadro": nome, prefixo do código, coluna de conclusão e regras, gravados no "Salvar", e os
+ * processos vinculados ao quadro, que cada um ativa na hora.
+ */
 export function BoardSettingsDialog({
   visible,
   settings,
@@ -41,7 +46,6 @@ export function BoardSettingsDialog({
       keyPrefix: values.keyPrefix,
       doneLaneId: values.doneLaneId ?? null,
       rules: values.rules,
-      startBindings: values.startBindings,
     });
     onClose();
     announce('Configuração do quadro salva.');
@@ -57,15 +61,18 @@ export function BoardSettingsDialog({
         keyPrefix: board.config.keyPrefix,
         doneLaneId: board.config.doneLaneId,
         rules: board.config.rules,
-        startBindings: activeBindings(board),
       }}
       lanes={board.lanes}
-      cardTypes={cardTypesOf(board)}
       validateName={settings.validateName}
       prefixHelp="Os links copiados com o prefixo antigo deixam de abrir o card."
       onSave={save}
       onCancel={onClose}
     >
+      <ProcessBindingsField
+        boardId={settings.boardId}
+        names={{ lanes: board.lanes, cardTypes: cardTypesOf(board) }}
+        doneLaneId={board.config.doneLaneId}
+      />
       <OnClosed
         onClosed={() => {
           if (!visible) {

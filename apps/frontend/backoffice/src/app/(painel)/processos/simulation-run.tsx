@@ -1,18 +1,14 @@
 import { ReactFlowProvider } from '@xyflow/react';
 import { useMemo } from 'react';
-import type { ProcessDocumentPayload } from '@/shared/api/process-contract';
 import type {
   SimulationAnswer,
   SimulationResult,
 } from '@/shared/api/process-simulation-contract';
-import { payloadOfText } from './document-payload';
 import { SimulationStep } from './simulation-step';
 import { simulationStepDetails } from './simulation-step-details';
 import { SimulationTrail } from './simulation-trail';
-import { planOfDocument } from './version-plan';
+import { documentSteps } from './viewer/document-steps';
 import { ProcessRunViewer } from './viewer/process-run-viewer';
-
-const NO_DOCUMENT: ProcessDocumentPayload = {};
 
 function statusText(result: SimulationResult): string {
   if (result.status === 'completed') {
@@ -43,13 +39,10 @@ export function SimulationRun({
   busy,
   onAct,
 }: Readonly<SimulationRunProps>) {
-  const plan = useMemo(
-    () => planOfDocument(payloadOfText(documentText) ?? NO_DOCUMENT),
-    [documentText],
-  );
+  const steps = useMemo(() => documentSteps(documentText), [documentText]);
   const details = useMemo(
-    () => (plan === null ? undefined : simulationStepDetails({ plan, result })),
-    [plan, result],
+    () => simulationStepDetails({ steps, result }),
+    [steps, result],
   );
   const open = result.open.filter((step) => step.state !== 'scope');
   const problems = result.issues.filter((issue) => issue.answer === null);

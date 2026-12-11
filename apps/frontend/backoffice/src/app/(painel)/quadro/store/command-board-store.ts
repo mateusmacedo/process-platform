@@ -62,6 +62,7 @@ export function createCommandBoardStore(
       });
     },
     loadMore: reads.loadMore,
+    rereadCard: reads.readKnownCard,
     retry() {
       if (!queue.stalled() || queue.retrying()) {
         return;

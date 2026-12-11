@@ -1,5 +1,4 @@
 import { isDataKey } from './data-keys';
-import type { DataValue, StepValues } from './run-data';
 import {
   isFilledText,
   isRecord,
@@ -7,6 +6,12 @@ import {
   knownOption,
   optionalText,
 } from './stored-values';
+
+/** Valor que um campo guarda: texto (a data vai como `AAAA-MM-DD`), número ou caixa marcada. */
+export type DataValue = string | number | boolean;
+
+/** Valores pela chave. O que não tem valor fica ausente, nunca `null`. */
+export type StepValues = Readonly<Record<string, DataValue>>;
 
 export type FieldType =
   | 'text'

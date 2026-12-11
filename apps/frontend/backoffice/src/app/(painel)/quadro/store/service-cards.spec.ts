@@ -1,11 +1,8 @@
-import { runningCard, runOf } from '../model/process-test-data';
 import { cardFromService, withCard, withCardPlaced } from './service-cards';
 import { boardOf, cardData, idsOf, lane } from './service-cards-test-data';
 
 describe('cardFromService', () => {
-  it('traz o que o serviço sabe do card, com a execução e a etapa lidas dos campos de transição', () => {
-    const run = JSON.parse(JSON.stringify(runOf(runningCard({ id: 'k-1' }))));
-
+  it('traz o que o serviço sabe do card, com a execução reservada e a etapa delegada', () => {
     const card = cardFromService(
       cardData({
         description: 'A4',
@@ -22,8 +19,9 @@ describe('cardFromService', () => {
         children: { total: 2, done: 1 },
         relatedCardIds: ['k-9'],
         attachmentCount: 3,
-        legacyProcess: run,
-        legacyStepOf: { cardId: 'k-5', tokenId: 'token-1' },
+        runId: 'run-1',
+        startPending: true,
+        delegatedTaskId: 'run-0.a-1',
       }),
     );
 
@@ -44,8 +42,8 @@ describe('cardFromService', () => {
       children: { total: 2, done: 1 },
       relatedCardIds: ['k-9'],
       attachmentCount: 3,
-      process: run,
-      stepOf: { cardId: 'k-5', tokenId: 'token-1' },
+      run: { runId: 'run-1', startPending: true },
+      delegatedTaskId: 'run-0.a-1',
     });
   });
 
@@ -53,8 +51,6 @@ describe('cardFromService', () => {
     const card = cardFromService(
       cardData({
         fields: { lista: [1], objeto: {}, valor: 3 },
-        legacyProcess: { definitionId: '' },
-        legacyStepOf: { cardId: 'k-5' },
       }),
     );
 
@@ -65,8 +61,8 @@ describe('cardFromService', () => {
       typeId: undefined,
       parentId: undefined,
       fields: { valor: 3 },
-      process: undefined,
-      stepOf: undefined,
+      run: undefined,
+      delegatedTaskId: undefined,
     });
   });
 });

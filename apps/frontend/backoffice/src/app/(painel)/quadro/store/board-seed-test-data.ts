@@ -3,7 +3,6 @@ import type {
   BoardRuleName,
   WipData,
 } from '@/shared/api/board-contract';
-import { isRecord, type UnknownRecord } from '@/shared/process/stored-values';
 
 import { isStoredFile } from '../model/attachments';
 import type {
@@ -26,7 +25,6 @@ import type {
   CommentSeed,
 } from './fake-board-seeds';
 import type { FakePerson } from './fake-board-world';
-import { legacyBindingsValue } from './service-catalog';
 
 /** O quadro que a tela abre nos testes: o único do serviço simulado. */
 export const SCREEN_BOARD_ID = 'b-1';
@@ -40,82 +38,6 @@ const RULE_NAMES: readonly BoardRuleName[] = [
   'doneWaitsBlockers',
   'childInherits',
 ];
-
-/** Um valor no formato em que a rede o leva: o do JSON. */
-type WireValue =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly WireValue[]
-  | { readonly [key: string]: WireValue };
-
-/** Só o objeto literal tem formato de rede; data, mapa e instância de classe não têm. */
-function isPlainRecord(value: unknown): value is UnknownRecord {
-  if (!isRecord(value)) {
-    return false;
-  }
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-/** Na rede, o item `undefined` de uma lista chega como `null`. */
-function wireList(items: readonly unknown[]): WireValue[] {
-  const wire: WireValue[] = [];
-  for (const item of items) {
-    wire.push(item === undefined ? null : wireValue(item));
-  }
-  return wire;
-}
-
-/** Na rede, a chave com `undefined` não chega: o campo opcional vazio some do objeto. */
-function wireObject(record: UnknownRecord): Record<string, WireValue> {
-  const wire: Record<string, WireValue> = {};
-  for (const [key, item] of Object.entries(record)) {
-    if (item !== undefined) {
-      wire[key] = wireValue(item);
-    }
-  }
-  return wire;
-}
-
-/** Na rede, o número que não é finito chega como `null`; texto, booleano e `null` chegam iguais. */
-function wireScalar(value: unknown): WireValue {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : null;
-  }
-  if (typeof value === 'string' || typeof value === 'boolean') {
-    return value;
-  }
-  if (value === null) {
-    return null;
-  }
-  throw new TypeError(
-    `O registro tem um valor que a rede não leva: ${typeof value}.`,
-  );
-}
-
-/** O valor do registro da tela como ele chega pela rede. */
-function wireValue(value: unknown): WireValue {
-  if (Array.isArray(value)) {
-    return wireList(value);
-  }
-  if (isPlainRecord(value)) {
-    return wireObject(value);
-  }
-  return wireScalar(value);
-}
-
-/** O registro como ele chega pela rede; sem valor quando não é um objeto. */
-function wireRecord(
-  value: object | null | undefined,
-): UnknownRecord | undefined {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  const wire = wireValue(value);
-  return isRecord(wire) ? wire : undefined;
-}
 
 function commentSeed(comment: CardComment): CommentSeed {
   return {
@@ -154,8 +76,9 @@ function cardSeed({ card, archived }: CardSeedParams): CardSeed {
     blockedBy: card.blockedBy,
     relatedCardIds: card.relatedCardIds,
     archived,
-    legacyProcess: wireRecord(card.process),
-    legacyStepOf: wireRecord(card.stepOf),
+    runId: card.run?.runId,
+    startPending: card.run?.startPending,
+    delegatedTaskId: card.delegatedTaskId,
     comments: card.comments?.map(commentSeed),
     attachments: card.attachments?.map(attachmentSeed),
   };
@@ -229,14 +152,10 @@ function cardTypeSeed(type: BoardCardType): CardTypeSeed {
 }
 
 /**
- * A semente do serviço simulado com o quadro da tela: o inverso do que o painel lê do serviço, com os processos, a
- * etapa delegada e os inícios automáticos nos campos de transição.
+ * A semente do serviço simulado com o quadro da tela: o inverso do que o painel lê do serviço, com a execução
+ * reservada e a etapa delegada de cada card.
  */
 export function boardSeedOf(board: Board): BoardSeed {
-  const bindings = legacyBindingsValue({
-    startBindings: board.config.startBindings,
-    processes: board.processes,
-  });
   return {
     id: SCREEN_BOARD_ID,
     name: SCREEN_BOARD_NAME,
@@ -245,7 +164,6 @@ export function boardSeedOf(board: Board): BoardSeed {
     doneColumnId: board.config.doneLaneId,
     labels: board.labels,
     cardTypes: board.config.cardTypes?.map(cardTypeSeed),
-    legacyBindings: wireRecord(bindings),
     columns: board.lanes.map((lane) =>
       columnSeed({ lane, archive: board.archive }),
     ),

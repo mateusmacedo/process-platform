@@ -51,7 +51,6 @@ const CATALOG_KINDS: ReadonlySet<string> = new Set<CatalogIntentKind>([
   'add-label',
   'edit-label',
   'remove-label',
-  'legacy-bindings',
 ]);
 
 const EXTRA_KINDS: ReadonlySet<string> = new Set<CardExtraRequest['kind']>([
@@ -59,8 +58,8 @@ const EXTRA_KINDS: ReadonlySet<string> = new Set<CardExtraRequest['kind']>([
   'remove-comment',
   'add-attachment',
   'remove-attachment',
-  'card-process',
-  'card-step-of',
+  'start-run',
+  'delegate-task',
 ]);
 
 function isCoreCardIntent(intent: BoardIntent): intent is CoreCardIntent {

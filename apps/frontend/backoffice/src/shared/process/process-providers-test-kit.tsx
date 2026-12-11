@@ -2,11 +2,14 @@ import type { ReactNode } from 'react';
 
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import type { ProcessApi } from '@/shared/api/process-api';
+import type { RunApi } from '@/shared/api/run-api';
+import type { TaskApi } from '@/shared/api/task-api';
 
 export const TEST_WORKSPACE_ID = 'w-1';
 
@@ -18,12 +21,18 @@ export const PROCESS_PERMISSION_NAMES: readonly string[] = [
   'processes:publish',
 ];
 
-/** A API do painel de um teste que só usa os processos; o quadro e os cartões ficam sem rota. */
+/**
+ * A API do painel de um teste que só usa os processos; o quadro, os cartões, os vínculos, as tarefas e as execuções
+ * ficam sem rota.
+ */
 export function panelApiOf(processes: ProcessApi): PanelApi {
   return {
     board: {} as BoardApi,
     cards: {} as CardApi,
     processes,
+    bindings: {} as BindingApi,
+    tasks: {} as TaskApi,
+    runs: {} as RunApi,
   };
 }
 

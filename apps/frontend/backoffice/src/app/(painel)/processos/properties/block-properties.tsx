@@ -11,9 +11,9 @@ import {
   specOf,
 } from '../model/blocks';
 import { hasDataKey, offeredSteps, upstreamIds } from '../model/data-catalog';
+import { declaredInputs } from '../model/declared-inputs';
 import type { Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
-import { declaredInputs } from '../model/validation-data';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import { AvailableData } from './available-data';
 import { BlockActions } from './block-actions';

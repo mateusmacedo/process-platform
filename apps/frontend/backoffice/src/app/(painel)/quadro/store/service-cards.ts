@@ -1,7 +1,12 @@
 import type { CardData } from '@/shared/api/board-contract';
 
-import type { Board, BoardCard, BoardLane, LanePage } from '../model/board';
-import { processCardData } from '../model/stored-process';
+import type {
+  Board,
+  BoardCard,
+  BoardLane,
+  CardRunRef,
+  LanePage,
+} from '../model/board';
 import { fieldValuesOf } from './card-type-fields';
 import { mapLanes } from './service-board';
 
@@ -12,15 +17,18 @@ export type CardPlacement =
   | { readonly kind: 'before'; readonly cardId: string }
   | { readonly kind: 'after'; readonly cardId: string };
 
+function runOf(card: CardData): CardRunRef | undefined {
+  if (card.runId === null) {
+    return undefined;
+  }
+  return { runId: card.runId, startPending: card.startPending };
+}
+
 /**
- * O card do serviço no formato da tela, com a execução do processo e a etapa lidas dos campos de transição; os
+ * O card do serviço no formato da tela, com a execução reservada e a tarefa delegada como o `board` as guarda; os
  * comentários, os anexos, as relações e o histórico são lidos à parte, quando a tela pede.
  */
 export function cardFromService(card: CardData): BoardCard {
-  const { process, stepOf } = processCardData({
-    process: card.legacyProcess,
-    stepOf: card.legacyStepOf,
-  });
   return {
     id: card.id,
     title: card.title,
@@ -38,8 +46,8 @@ export function cardFromService(card: CardData): BoardCard {
     children: card.children,
     relatedCardIds: card.relatedCardIds,
     attachmentCount: card.attachmentCount,
-    process,
-    stepOf,
+    run: runOf(card),
+    delegatedTaskId: card.delegatedTaskId ?? undefined,
   };
 }
 

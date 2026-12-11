@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { StepState } from '@/shared/process/engine-states';
-import { type ExitKey, exitKey, type StepRef } from '@/shared/process/plan';
+import {
+  type ExitKey,
+  exitKey,
+  type StepRef,
+  type StepState,
+} from '@/shared/process/step-marks';
 
 import type { GraphNode } from '../model/blocks';
 import {

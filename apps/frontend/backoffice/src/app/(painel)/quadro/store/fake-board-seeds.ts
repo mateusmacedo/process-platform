@@ -54,8 +54,9 @@ export interface CardSeed {
   readonly relatedCardIds?: readonly string[];
   /** Com ele, o card está no arquivo, e continua na coluna para voltar. */
   readonly archived?: ArchivedData;
-  readonly legacyProcess?: UnknownRecord;
-  readonly legacyStepOf?: UnknownRecord;
+  readonly runId?: string;
+  readonly startPending?: boolean;
+  readonly delegatedTaskId?: string;
   readonly comments?: readonly CommentSeed[];
   readonly attachments?: readonly AttachmentSeed[];
 }
@@ -86,8 +87,6 @@ export interface BoardSeed {
   readonly columns?: readonly ColumnSeed[];
   readonly labels?: readonly LabelData[];
   readonly cardTypes?: readonly CardTypeSeed[];
-  /** O campo de transição com os inícios automáticos e os roteiros de processo. */
-  readonly legacyBindings?: UnknownRecord;
 }
 
 /** Um registro do histórico, na ordem em que o teste o semeia: o mais recente primeiro. */
@@ -137,8 +136,9 @@ function cardExtrasFrom(seed: CardSeed): Partial<FakeCard> {
     blockedBy: [...(seed.blockedBy ?? [])],
     relatedCardIds: [...(seed.relatedCardIds ?? [])],
     archived: seed.archived ?? null,
-    legacyProcess: seed.legacyProcess ?? null,
-    legacyStepOf: seed.legacyStepOf ?? null,
+    runId: seed.runId ?? null,
+    startPending: seed.startPending ?? false,
+    delegatedTaskId: seed.delegatedTaskId ?? null,
     ...(seed.number === undefined ? {} : { number: seed.number }),
   };
 }
@@ -208,7 +208,6 @@ export function boardFrom({ world, seed }: SeedParams<BoardSeed>): FakeBoard {
     doneColumnId: seed.doneColumnId ?? null,
     labels: [...(seed.labels ?? [])],
     cardTypes: (seed.cardTypes ?? []).map(cardTypeFrom),
-    legacyBindings: seed.legacyBindings ?? null,
     revision: 1,
     columns: (seed.columns ?? []).map((column) =>
       columnFrom({ world, seed: column }),

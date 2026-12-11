@@ -44,6 +44,7 @@ export interface ServiceCommandsSetup {
   readonly sent: readonly BoardIntent[];
   readonly refuse: ReturnType<typeof vi.fn>;
   readonly setArchiveLaneHidden: ReturnType<typeof vi.fn>;
+  readonly rereadCard: ReturnType<typeof vi.fn>;
   readonly commands: BoardCommands;
 }
 
@@ -68,13 +69,15 @@ export function setupServiceCommands(
       status: SAVED,
     }),
   };
+  const rereadCard = vi.fn(async () => undefined);
   const commands = serviceBoardCommands({
     store,
     board: params.shown ?? SERVICE_TEST_BOARD,
     refuse,
     setArchiveLaneHidden,
+    rereadCard,
   });
-  return { sent, refuse, setArchiveLaneHidden, commands };
+  return { sent, refuse, setArchiveLaneHidden, rereadCard, commands };
 }
 
 export const REFUSED: IntentOutcome = {

@@ -133,7 +133,7 @@ describe('tipos de card do serviço simulado', () => {
   });
 });
 
-describe('etiquetas e campo de transição do quadro do serviço simulado', () => {
+describe('etiquetas do quadro do serviço simulado', () => {
   it('sobe a revisão do quadro a cada mudança do catálogo', async () => {
     const { service, key } = setupFake();
 
@@ -182,29 +182,5 @@ describe('etiquetas e campo de transição do quadro do serviço simulado', () =
 
     expect(failureOf(stale)).toMatchObject({ status: 412 });
     expect(failureOf(unknown)).toMatchObject({ status: 404 });
-  });
-
-  it('guarda e tira o campo de transição do quadro', async () => {
-    const { service, key } = setupFake();
-
-    const stored = await service.board.storeLegacyBindings({
-      ...ON_BOARD,
-      ...key(),
-      value: { startBindings: [] },
-    });
-    const removed = await service.board.storeLegacyBindings({
-      ...ON_BOARD,
-      ...key(),
-      value: null,
-    });
-
-    expect(stored).toMatchObject({
-      ok: true,
-      value: { legacyBindings: { startBindings: [] } },
-    });
-    expect(removed).toMatchObject({
-      ok: true,
-      value: { legacyBindings: null },
-    });
   });
 });

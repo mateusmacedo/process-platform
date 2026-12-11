@@ -23,8 +23,9 @@ const CARD = {
   relatedCardIds: [],
   children: { total: 2, done: 1 },
   archived: null,
-  legacyProcess: { runId: 'r-1' },
-  legacyStepOf: null,
+  runId: 'r-1',
+  startPending: true,
+  delegatedTaskId: null,
   revision: 3,
 };
 
@@ -79,7 +80,9 @@ describe('createCardApi', () => {
       labelIds: [],
       checklist: [],
       children: { total: 0, done: 0 },
-      legacyProcess: null,
+      runId: null,
+      startPending: false,
+      delegatedTaskId: null,
       revision: 0,
     });
     expect(lastSent(fetchMock)).toMatchObject({
@@ -184,19 +187,19 @@ describe('createCardApi', () => {
 });
 
 describe('createCardApi: capacidades do cartão', () => {
-  it('entrega junto do cartão os comandos de conteúdo, de posição, os extras e os campos de transição', async () => {
+  it('entrega junto do cartão os comandos de conteúdo, de posição, os extras e os do processo', async () => {
     const { api, fetchMock } = apiAnswering(apiResponse({ body: CARD }));
     const on = { workspaceId: 'w-1', cardId: 'k-1', ...KEY };
 
     await api.chooseDue({ ...on, date: null });
     await api.archiveCard(on);
-    await api.storeCardLegacy({ ...on, field: 'process', value: null });
+    await api.startCardRun({ ...on, bindingKey: 'compras' });
 
     const sent = fetchMock.mock.calls.map((call) => sentRequest(call));
     expect(sent.map((request) => [request.method, request.url])).toEqual([
       ['DELETE', '/panel-api/v1/workspaces/w-1/cards/k-1/due'],
       ['POST', '/panel-api/v1/workspaces/w-1/cards/k-1/archive'],
-      ['DELETE', '/panel-api/v1/workspaces/w-1/cards/k-1/legacy-process'],
+      ['POST', '/panel-api/v1/workspaces/w-1/cards/k-1/runs'],
     ]);
   });
 

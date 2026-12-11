@@ -18,10 +18,18 @@ export type BoardErrorCode =
   | 'card_type_in_use'
   | 'attachment_too_large'
   | 'card_blocked'
-  | 'legacy_field_too_large'
+  | 'card_guarded_column'
+  | 'card_has_active_run'
+  | 'task_closed'
+  | 'task_delegated'
+  | 'task_unavailable'
+  | 'run_paused'
   | 'unauthenticated'
   | 'payload_too_large'
-  | 'board_unavailable';
+  | 'board_unavailable'
+  | 'binding_invalid'
+  | 'process_unavailable'
+  | 'column_in_use';
 
 const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
@@ -53,13 +61,27 @@ export const BOARD_ERROR_MESSAGES: Readonly<Record<BoardErrorCode, string>> = {
   attachment_too_large:
     'O arquivo passa de 500 KB, o tamanho máximo de um anexo.',
   card_blocked:
-    'O cartão não pode ir para a coluna de conclusão enquanto tiver bloqueios ou filhos pendentes.',
-  legacy_field_too_large:
-    'A execução do processo ficou grande demais para gravar. Conclua ou retire o processo e tente de novo.',
+    'O cartão não pode ir para a coluna de conclusão enquanto tiver bloqueios, filhos pendentes ou a etapa delegada ainda pedir dados.',
+  card_guarded_column:
+    'A coluna é protegida pelo processo vinculado: o cartão só entra nela levado pelo processo.',
+  card_has_active_run:
+    'O cartão já tem um processo em curso. Cancele o processo antes de começar outro ou de arquivar o cartão.',
+  task_closed:
+    'A etapa já foi decidida ou fechada. Atualize o cartão para ver o processo como está.',
+  task_delegated: 'A etapa já foi delegada a outro cartão filho.',
+  task_unavailable:
+    'O serviço de tarefas não respondeu a tempo, e nada mudou. Tente de novo em instantes.',
+  run_paused: 'O processo está pausado: a etapa só anda depois da retomada.',
   unauthenticated: SESSION_EXPIRED,
   payload_too_large: 'O envio passa do tamanho que o painel aceita.',
   board_unavailable:
     'O serviço do quadro não respondeu a tempo. Tente de novo em instantes.',
+  binding_invalid:
+    'O vínculo não pode ser ativado: confira os campos marcados.',
+  process_unavailable:
+    'O serviço de processos não respondeu a tempo, e nada foi gravado. Tente de novo em instantes.',
+  column_in_use:
+    'A coluna é usada por um vínculo de processo do quadro. Mude o vínculo antes de remover a coluna.',
 };
 
 function isBoardErrorCode(code: string): code is BoardErrorCode {
@@ -69,6 +91,24 @@ function isBoardErrorCode(code: string): code is BoardErrorCode {
 /** O `code` do erro, quando o serviço ou o BFF mandou um. */
 export function boardErrorCode(error: ApiError): string | undefined {
   return error.problem?.type;
+}
+
+/** O que cada ação de `allowedActions` pede da pessoa, no lugar do movimento recusado. */
+const ALLOWED_ACTION_TEXT: Readonly<Record<string, string>> = {
+  decide_task: 'decidir a etapa no painel do cartão',
+  cancel_run: 'cancelar o processo no painel do cartão',
+  start_run: 'iniciar o processo no painel do cartão',
+};
+
+function describeActions(actions: readonly string[]): string {
+  const texts: string[] = [];
+  for (const action of actions) {
+    const text = ALLOWED_ACTION_TEXT[action];
+    if (text !== undefined) {
+      texts.push(text);
+    }
+  }
+  return texts.length === 0 ? '' : ` O que dá para fazer: ${texts.join('; ')}.`;
 }
 
 function describeFields(fields: readonly ProblemField[]): string {
@@ -92,7 +132,8 @@ export function boardErrorMessage(error: ApiError): string {
   if (code === undefined || !isBoardErrorCode(code)) {
     return error.message;
   }
-  const message = BOARD_ERROR_MESSAGES[code];
+  const actions = describeActions(error.problem?.allowedActions ?? []);
+  const message = `${BOARD_ERROR_MESSAGES[code]}${actions}`;
   const fields = error.problem?.fields ?? [];
   if (fields.length === 0) {
     return message;

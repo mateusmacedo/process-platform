@@ -1,6 +1,5 @@
-import { STEPS_ROOT } from '@/shared/process/expression';
-
 import type { OfferedType } from './data-catalog';
+import { STEPS_ROOT } from './expression-roots';
 import type { Option } from './fields';
 
 export type ConditionOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';

@@ -173,8 +173,8 @@ export interface DuplicateCardParams {
 
 /**
  * Duplica o card logo abaixo do original, com o título marcado como cópia, os mesmos dados e o mesmo pai, mas sem os
- * filhos nem o histórico, que começa registrando de onde a cópia veio. A execução do processo, a etapa que o card
- * executa e os bloqueadores ficam só no original: são andamento, não dado do card.
+ * filhos nem o histórico, que começa registrando de onde a cópia veio. A execução reservada, a etapa delegada e os
+ * bloqueadores ficam só no original: são andamento, não dado do card.
  *
  * WHY: a relação mora nos dois cards; a cópia que a levasse ficaria com uma ponta que o outro quadro não tem.
  */
@@ -190,8 +190,8 @@ export function duplicateCard(params: DuplicateCardParams): Board {
     id: newId,
     title: `${card.title} (cópia)`,
     number: board.nextNumber,
-    process: undefined,
-    stepOf: undefined,
+    run: undefined,
+    delegatedTaskId: undefined,
     blockedBy: undefined,
     relations: undefined,
     activity: [

@@ -1,6 +1,3 @@
-import type { ProcessPlan } from '@/shared/process/plan';
-import type { ProcessRun } from '@/shared/process/run';
-
 import type { CardActivity } from './card-activity';
 import type { CardAttachment, CardComment, CardRelation } from './card-extras';
 import type { CardFieldDefinition, CardFieldValue } from './card-field-types';
@@ -18,11 +15,11 @@ export interface BoardPerson {
   readonly name: string;
 }
 
-/** Etapa do processo de outro card que este card executa. */
-export interface CardStepLink {
-  readonly cardId: string;
-  /** Ficha parada na etapa; a ligação só vale enquanto a ficha existe. */
-  readonly tokenId: string;
+/** A execução do processo reservada para o card no serviço `board`, enquanto ela não se encerra. */
+export interface CardRunRef {
+  readonly runId: string;
+  /** O início foi pedido e ainda não chegou ao serviço `run`. */
+  readonly startPending: boolean;
 }
 
 /** Filhos diretos do card e quantos deles estão na coluna de conclusão, como o serviço conta. */
@@ -53,10 +50,11 @@ export interface BoardCard {
   /** Do mais antigo para o mais recente. */
   readonly comments?: readonly CardComment[];
   readonly attachments?: readonly CardAttachment[];
-  /** Execução do processo deste card; o roteiro dela fica em `Board.processes`. */
-  readonly process?: ProcessRun;
+  /** A execução em curso do processo deste card; a execução em si é lida do serviço `run`. */
+  readonly run?: CardRunRef;
   readonly blockedBy?: readonly string[];
-  readonly stepOf?: CardStepLink;
+  /** A tarefa de outro card que este card filho executa, no formato `<runId>.<activationId>`. */
+  readonly delegatedTaskId?: string;
   readonly relations?: readonly CardRelation[];
   /** Valores dos campos do tipo do card, pelo nome do campo; o campo sem valor fica de fora. */
   readonly fields?: Readonly<Record<string, CardFieldValue>>;
@@ -140,39 +138,6 @@ export interface ArchiveEntry {
   readonly cards: readonly ArchivedCard[];
 }
 
-/** Roteiro congelado de uma versão de processo, guardado uma vez por quadro para os cards que a executam. */
-export interface BoardProcess {
-  readonly definitionId: string;
-  readonly version: number;
-  readonly name: string;
-  readonly plan: ProcessPlan;
-}
-
-/** Coluna para onde um marco do processo leva o card. */
-export interface BoardMilestoneLane {
-  /** Nome do marco, como está na etapa do roteiro. */
-  readonly milestone: string;
-  readonly laneId: string;
-}
-
-/**
- * Início automático: o card do tipo que uma pessoa põe na coluna, e que não tem processo em andamento, começa a
- * seguir a versão guardada aqui.
- */
-export interface BoardStartBinding {
-  readonly id: string;
-  /** Coluna cuja entrada inicia o processo; nunca a de conclusão. */
-  readonly laneId: string;
-  /** Tipo de card: o id do catálogo, ou vazio para o tipo padrão. Ausente, vale para qualquer tipo. */
-  readonly typeKey?: string;
-  /** Versão publicada que o card passa a seguir, com o roteiro dela congelado. */
-  readonly process: BoardProcess;
-  /** Marcos dessa versão que movem o card; o marco que não está aqui não move. */
-  readonly milestones?: readonly BoardMilestoneLane[];
-  /** Colunas protegidas: o card do tipo do vínculo só entra nelas levado pelo processo ou por regra do quadro. */
-  readonly guardedLaneIds?: readonly string[];
-}
-
 /** Regras opcionais do quadro; ausente vale desligada. Todas, menos `childInherits`, dependem da coluna de conclusão. */
 export interface BoardRules {
   /** O pai não entra na coluna de conclusão com filha fora dela. */
@@ -200,8 +165,6 @@ export interface BoardConfig {
   /** Coluna que conta como concluída no progresso dos filhos de um card. */
   readonly doneLaneId?: string;
   readonly rules?: BoardRules;
-  /** Inícios automáticos de processo, um por coluna e tipo de card. */
-  readonly startBindings?: readonly BoardStartBinding[];
 }
 
 /** O quadro inteiro: colunas, arquivados, etiquetas, configuração e o próximo número de card, que nunca volta atrás. */
@@ -212,8 +175,6 @@ export interface Board {
   readonly labels: readonly BoardLabel[];
   readonly nextNumber: number;
   readonly config: BoardConfig;
-  /** Roteiros das execuções dos cards, um por versão de processo; o que nenhum card usa sai do quadro. */
-  readonly processes?: readonly BoardProcess[];
 }
 
 export interface CardLocation {

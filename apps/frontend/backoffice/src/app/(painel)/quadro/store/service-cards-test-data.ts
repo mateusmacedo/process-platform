@@ -25,8 +25,9 @@ export function cardData(overrides: Partial<CardData> = {}): CardData {
     relatedCardIds: [],
     children: { total: 0, done: 0 },
     archived: null,
-    legacyProcess: null,
-    legacyStepOf: null,
+    runId: null,
+    startPending: false,
+    delegatedTaskId: null,
     revision: 1,
     ...overrides,
   };

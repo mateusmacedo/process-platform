@@ -1,14 +1,8 @@
-import type {
-  Board,
-  BoardPerson,
-  BoardRules,
-  BoardStartBinding,
-} from './board';
+import type { Board, BoardPerson, BoardRules } from './board';
 import { setDoneLane, setKeyPrefix } from './config';
 import { setLimitLanes, usesLimit } from './lanes';
 import { setPeople } from './people';
 import { setRules } from './rules';
-import { setStartBindings } from './start-bindings';
 
 function samePeople(
   a: readonly BoardPerson[],
@@ -33,8 +27,6 @@ export interface ConfigureBoardParams {
   readonly rules?: BoardRules;
   /** Colunas que usam limite de cards; as outras perdem o limite e o bloqueio. */
   readonly limitLaneIds?: readonly string[];
-  /** O conjunto inteiro dos inícios automáticos de processo. */
-  readonly startBindings?: readonly BoardStartBinding[];
 }
 
 interface WithLimitLanesParams {
@@ -84,11 +76,7 @@ export function configureBoard(params: ConfigureBoardParams): Board {
   }
   const configured = config === board.config ? board : { ...board, config };
   const limited = withLimitLanes({ board: configured, params });
-  const next =
-    params.startBindings === undefined
-      ? limited
-      : setStartBindings({ board: limited, bindings: params.startBindings });
   return params.people && !samePeople(params.people, board.config.people ?? [])
-    ? setPeople({ board: next, people: params.people })
-    : next;
+    ? setPeople({ board: limited, people: params.people })
+    : limited;
 }

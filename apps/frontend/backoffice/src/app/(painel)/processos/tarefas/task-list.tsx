@@ -1,54 +1,63 @@
-import {
-  type BoardTask,
-  filterTasks,
-  knownTaskFilter,
-  taskAssignees,
-  taskRoles,
-} from '@/shared/process/board-tasks';
+import { CButton, CSpinner } from '@coreui/react';
 
-import { TaskFilters } from './task-filters';
+import type { TaskData } from '@/shared/api/task-contract';
+import type { OpenTasks } from '@/shared/process/use-open-tasks';
+import type { CardSubjects } from '../use-card-subjects';
 import { TaskTable } from './task-table';
-import { useTaskFilter } from './use-task-filter';
 
-interface CountTextParams {
-  readonly shown: number;
-  readonly total: number;
-}
-
-function countText({ shown, total }: CountTextParams): string {
-  const noun = total === 1 ? 'tarefa' : 'tarefas';
-  return shown === total ? `${total} ${noun}` : `${shown} de ${total} ${noun}`;
+function countText(reading: OpenTasks): string {
+  const total = reading.tasks.length;
+  const single = total === 1;
+  const noun = single ? 'tarefa aberta' : 'tarefas abertas';
+  if (!reading.hasMore) {
+    return `${total} ${noun}`;
+  }
+  return `${total} ${noun} ${single ? 'lida' : 'lidas'} até aqui`;
 }
 
 export interface TaskListProps {
-  /** Todas as tarefas lidas, já na ordem em que aparecem. */
-  readonly tasks: readonly BoardTask[];
+  readonly reading: OpenTasks;
+  readonly subjects: CardSubjects;
+  readonly onDecide?: (task: TaskData) => void;
 }
 
-/** As tarefas com os filtros: quantas passam, a tabela delas e o aviso de quando nenhuma passa. */
-export function TaskList({ tasks }: Readonly<TaskListProps>) {
-  const { filter: stored, change } = useTaskFilter();
-  const roles = taskRoles(tasks);
-  const assignees = taskAssignees(tasks);
-  const filter = knownTaskFilter({ filter: stored, roles, assignees });
-  const shown = filterTasks({ tasks, filter });
-
+/** As tarefas lidas, quantas são e o pedido da página seguinte, com a falha dela sem tirar o que já está na tela. */
+export function TaskList({
+  reading,
+  subjects,
+  onDecide,
+}: Readonly<TaskListProps>) {
   return (
     <>
-      <TaskFilters
-        filter={filter}
-        roles={roles}
-        assignees={assignees}
-        onChange={change}
-      />
       <p className="small text-body-secondary mb-2" aria-live="polite">
-        {countText({ shown: shown.length, total: tasks.length })}
+        {countText(reading)}
       </p>
-      {shown.length === 0 ? (
-        <p className="mb-0">Nenhuma tarefa passa nos filtros escolhidos.</p>
-      ) : (
-        <TaskTable tasks={shown} />
-      )}
+      <TaskTable
+        tasks={reading.tasks}
+        subjects={subjects}
+        onDecide={onDecide}
+      />
+      {reading.moreFailure ? (
+        <p role="alert" className="small text-danger mt-2 mb-0">
+          Não foi possível ler mais tarefas. {reading.moreFailure}
+        </p>
+      ) : null}
+      {reading.hasMore ? (
+        <CButton
+          type="button"
+          color="secondary"
+          variant="outline"
+          size="sm"
+          className="mt-2"
+          disabled={reading.loadingMore}
+          onClick={reading.loadMore}
+        >
+          {reading.loadingMore ? (
+            <CSpinner aria-hidden="true" className="me-2" size="sm" />
+          ) : null}
+          Carregar mais tarefas
+        </CButton>
+      ) : null}
     </>
   );
 }

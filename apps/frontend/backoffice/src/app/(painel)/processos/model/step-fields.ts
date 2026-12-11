@@ -1,3 +1,4 @@
+import { FIELD_PREFIX } from '@/shared/process/field-keys';
 import {
   FIELD_TYPES,
   type FieldType,
@@ -24,21 +25,6 @@ export const FIELD_TYPE_OPTIONS: readonly Option<FieldType>[] = [
   { value: 'choice', label: 'Lista de opções' },
   { value: 'checkbox', label: 'Caixa de marcação' },
 ];
-
-/** Palavra do nome provisório de um campo: "Campo 1", "Campo 2" e assim por diante. */
-const FIELD_PREFIX = 'Campo';
-
-export interface StepFieldNameParams {
-  readonly field: StepField;
-  /** Posição do campo no bloco, a partir de 1. */
-  readonly position: number;
-}
-
-/** Nome do campo na tela e nas mensagens: o que o usuário deu ou, sem nome, a posição dele na lista. */
-export function stepFieldName(params: StepFieldNameParams): string {
-  const { field, position } = params;
-  return field.label.trim() || `${FIELD_PREFIX} ${position}`;
-}
 
 /** Chave e valor inicial como estão no rascunho, mesmo ainda errados: é a validação que os aponta. */
 function optionalData(

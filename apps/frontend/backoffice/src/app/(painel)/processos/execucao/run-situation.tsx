@@ -1,66 +1,88 @@
-import Link from 'next/link';
+'use client';
+
 import { useMemo } from 'react';
 
-import type { ProcessVersion } from '@/shared/process/catalog';
-import { stepStates } from '@/shared/process/engine-states';
-import type { RunStatus } from '@/shared/process/run';
-import type { RunView } from '@/shared/process/run-view-store';
+import { useOptionalSession } from '@/core/session/session-context';
+import { sessionAllows } from '@/core/session/session-permissions';
+import { RunControls } from '@/shared/process/run-controls';
+import { timelineText } from '@/shared/process/timeline-text';
 
+import { documentSteps } from '../viewer/document-steps';
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
-import { stepDetailsOf } from '../viewer/step-details';
+import { runMarks } from './run-step-states';
+import { runStatusText } from './run-texts';
+import type { RunView } from './use-run-view';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
   timeStyle: 'short',
 });
 
-const STATUS_TEXT: Readonly<Record<RunStatus, string>> = {
-  running: 'Em andamento',
-  completed: 'Concluída',
-  cancelled: 'Cancelada',
-};
+function momentText(at: string): string {
+  const date = new Date(at);
+  return Number.isNaN(date.getTime()) ? '' : moment.format(date);
+}
 
 export interface RunSituationProps {
   readonly view: RunView;
-  /** Versão do processo em que a execução começou, com o desenho e o roteiro dela. */
-  readonly version: ProcessVersion;
+  readonly workspaceId: string;
+  /** O serviço aceitou um pedido de pausar, retomar ou cancelar; a tela lê de novo. */
+  readonly onChanged: (text: string) => void;
 }
 
 /**
- * A situação de uma execução sobre o desenho da versão: de que processo e card ela é, de quando, e o diagrama, com os
- * dados de cada etapa no painel do bloco selecionado.
+ * A situação de uma execução sobre o desenho da versão dela: o processo, a situação, a última mudança, os pedidos de
+ * pausar, retomar e cancelar (para quem tem `executions:manage`) e o diagrama, com o registro de cada etapa tocada no
+ * painel do bloco selecionado.
  */
-export function RunSituation({ view, version }: Readonly<RunSituationProps>) {
-  const { states, takenExits } = useMemo(
-    () => stepStates({ plan: version.plan, run: view.run }),
-    [version.plan, view.run],
+export function RunSituation({
+  view,
+  workspaceId,
+  onChanged,
+}: Readonly<RunSituationProps>) {
+  const { run, documentText, timeline } = view;
+  const session = useOptionalSession();
+  const canManage = sessionAllows({ session, permission: 'executions:manage' });
+  const steps = useMemo(() => documentSteps(documentText), [documentText]);
+  const marks = useMemo(
+    () => runMarks({ run, timeline, steps }),
+    [run, timeline, steps],
   );
-  const details = useMemo(
-    () => stepDetailsOf({ plan: version.plan, run: view.run, states }),
-    [version.plan, view.run, states],
-  );
-
+  const latest = timeline[0];
   return (
     <div className="process-run">
       <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-        <h2 className="h5 mb-0">{view.processName}</h2>
-        <span className="badge text-bg-secondary">Versão {view.version}</span>
-        <span className="badge border text-body">
-          {STATUS_TEXT[view.run.status]}
+        <h2 className="h5 mb-0">{run.processName ?? 'Processo'}</h2>
+        <span className="badge text-bg-secondary">
+          Versão {run.processVersion}
         </span>
+        <span className="badge border text-body">{runStatusText(run)}</span>
       </div>
       <p className="small text-body-secondary mb-2">
-        Card <strong>{view.cardLabel}</strong>. Situação em{' '}
-        <time dateTime={view.savedAt}>
-          {moment.format(new Date(view.savedAt))}
-        </time>
-        . <Link href={view.backHref}>Voltar ao card</Link>
+        Iniciada em {momentText(run.startedAt)}
+        {run.trigger === 'manual'
+          ? ', à mão no cartão'
+          : ', pela coluna do vínculo'}
+        .
+        {latest
+          ? ` Última mudança: ${timelineText(latest)} (${momentText(latest.occurredAt)}).`
+          : ''}
+        {run.closing?.reason ? ` ${run.closing.reason}` : ''}
       </p>
+      {canManage && run.lifecycle !== 'closed' ? (
+        <div className="mb-2">
+          <RunControls
+            run={run}
+            workspaceId={workspaceId}
+            onChanged={onChanged}
+          />
+        </div>
+      ) : null}
       <ProcessRunViewer
-        documentText={version.documentText}
-        states={states}
-        takenExits={takenExits}
-        details={details}
+        documentText={documentText}
+        states={marks.states}
+        takenExits={marks.takenExits}
+        details={marks.details}
       />
     </div>
   );
