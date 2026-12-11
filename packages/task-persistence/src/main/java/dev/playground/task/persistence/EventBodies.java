@@ -1,0 +1,88 @@
+package dev.playground.task.persistence;
+
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.playground.task.core.domain.model.TaskFact;
+import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
+import dev.playground.task.core.domain.model.TaskFact.TaskClosed;
+import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
+import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
+import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
+import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
+import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
+
+/**
+ * NOTE: o corpo do evento da outbox, no formato do esquema do tipo em
+ * {@code packages/contracts} (ADR 0031 e ADR 0032), com o {@code taskId} e
+ * sem os opcionais vazios. Os fatos que ficam na tarefa, sem esquema, levam
+ * os próprios campos e o {@code taskId}.
+ */
+final class EventBodies {
+
+  private static final String TASK = "taskId";
+  private static final String RUN = "runId";
+  private static final String ACTIVATION = "activationId";
+  private static final String STEP = "step";
+  private static final String RUN_VERSION = "runVersion";
+
+  private EventBodies() {
+  }
+
+  static String of(TaskFact fact) {
+    ObjectNode body = switch (fact) {
+      case TaskOpened opened -> opened(opened);
+      case TaskDecided decided -> decided(decided);
+      case TaskBlocked blocked -> task(blocked).put(RUN_VERSION,
+          blocked.runVersion());
+      case TaskReleased released -> task(released).put(RUN_VERSION,
+          released.runVersion());
+      case TaskReopened reopened -> reopened(reopened);
+      case TaskSuperseded superseded -> task(superseded).put("reason",
+          superseded.reason());
+      case TaskClosed closed -> task(closed);
+    };
+    return JsonText.write(body);
+  }
+
+  /** O corpo com a tarefa, o campo que todo evento do serviço leva. */
+  private static ObjectNode task(TaskFact fact) {
+    return JsonText.object().put(TASK, fact.occurrence().aggregateId());
+  }
+
+  private static ObjectNode opened(TaskOpened opened) {
+    return task(opened).put(RUN, opened.runId())
+        .put(ACTIVATION, opened.activationId())
+        .put("cardId", opened.cardId()).put("boardId", opened.boardId())
+        .put("processId", opened.processId())
+        .put("processVersion", opened.processVersion())
+        .put(STEP, opened.step()).put("stepName", opened.stepName());
+  }
+
+  private static ObjectNode reopened(TaskReopened reopened) {
+    ObjectNode body = task(reopened).put("state", reopened.state())
+        .put("reason", reopened.reason());
+    reopened.message().ifPresent(message -> body.put("message", message));
+    return body;
+  }
+
+  private static ObjectNode decided(TaskDecided decided) {
+    ObjectNode body = task(decided).put(RUN, decided.runId())
+        .put(ACTIVATION, decided.activationId()).put(STEP, decided.step())
+        .put("action", decided.action());
+    if (!decided.exits().isEmpty()) {
+      ArrayNode exits = body.putArray("exits");
+      for (String exit : decided.exits()) {
+        exits.add(exit);
+      }
+    }
+    if (!decided.values().isEmpty()) {
+      body.set("values", JsonText.tree(decided.values()));
+    }
+    decided.note().ifPresent(note -> body.put("note", note));
+    decided.exception()
+        .ifPresent(exception -> body.put("exception", exception));
+    decided.interrupting()
+        .ifPresent(interrupting -> body.put("interrupting", interrupting));
+    return body;
+  }
+}

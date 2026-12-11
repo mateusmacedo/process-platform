@@ -1,0 +1,148 @@
+package dev.playground.task.persistence;
+
+import static dev.playground.task.persistence.TaskSamples.STORED;
+import static dev.playground.task.persistence.TaskSamples.WORKSPACE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.TaskForm;
+import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
+import dev.playground.task.core.domain.model.TaskForm.Resolution;
+import dev.playground.task.core.domain.model.TaskForm.StepKind;
+import dev.playground.task.core.domain.model.TaskState;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+
+class TaskItemTest {
+
+  private static HumanTask readBack(HumanTask task) {
+    return TaskItem.toTask(TaskItem.of(WORKSPACE, task, STORED));
+  }
+
+  @Test
+  void keepsTheTaskInItsOwnPartitionWithTheIndexKeys() {
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE,
+        TaskSamples.openTask(), STORED);
+
+    String listed = "open#2026-12-10T09:30:00.500000000Z#r-1.token-1";
+    assertEquals("WS#w-1#TASK#r-1.token-1", item.get("pk").s());
+    assertEquals("TASK", item.get("sk").s());
+    assertEquals("WS#w-1#TASKS", item.get("gsi1pk").s());
+    assertEquals(listed, item.get("gsi1sk").s());
+    assertEquals("WS#w-1#BOARD#b-1#TASKS", item.get("gsi2pk").s());
+    assertEquals(listed, item.get("gsi2sk").s());
+    assertEquals("5", item.get("revision").n());
+  }
+
+  @Test
+  void putsTheTaskInThePartitionOfItsRun() {
+    Map<String, AttributeValue> item = TaskItem.inRun(WORKSPACE,
+        TaskSamples.openTask());
+
+    assertEquals("WS#w-1#RUN#r-1", item.get("pk").s());
+    assertEquals("TASK#r-1.token-1", item.get("sk").s());
+    assertEquals("r-1.token-1", item.get("taskId").s());
+  }
+
+  @Test
+  void readsBackAnOpenTaskWithItsForm() {
+    HumanTask task = TaskSamples.openTask();
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+  }
+
+  @Test
+  void readsBackADecidedTaskWithTheValuesAsTheyWere() {
+    HumanTask task = TaskSamples.decidedTask();
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+  }
+
+  @Test
+  void keepsTheDecimalValueWithoutPassingThroughDouble() {
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE,
+        TaskSamples.decidedTask(), STORED);
+
+    assertTrue(item.get("decided").s().contains("\"f-amount\":18500.50"));
+  }
+
+  @Test
+  void leavesTheDecisionOutOfAnOpenTask() {
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE,
+        TaskSamples.openTask(), STORED);
+
+    assertFalse(item.containsKey("decided"));
+    assertFalse(item.get("runPaused").bool());
+    assertEquals("0", item.get("runVersion").n());
+  }
+
+  @Test
+  void refusesAStoredStateItDoesNotKnow() {
+    Map<String, AttributeValue> item = new HashMap<>(
+        TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED));
+    item.put("state", AttributeValue.fromS("lost"));
+
+    assertThrows(IllegalStateException.class, () -> TaskItem.toTask(item));
+  }
+
+  @Test
+  void readsBackTheRefusalOfTheProcessAndTheMarkOfEachException() {
+    HumanTask open = TaskSamples.openTask();
+    TaskForm form = new TaskForm(StepKind.WAIT_EVENT, Resolution.COMPLETE,
+        List.of(), List.of(new ExceptionOption("e-ask", "Pedir dados", false)),
+        List.of(), Map.of());
+    HumanTask task = new HumanTask(open.id(), open.workspace(), open.run(),
+        open.activation(), open.card(), open.board(), open.process(),
+        open.step(), open.stepName(), form, TaskState.OPEN, open.runPause(),
+        Optional.empty(), open.openedAt(), open.revision(),
+        Optional.of("Preencha o campo Valor."));
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+  }
+
+  @Test
+  void leavesTheRefusalOutOfATaskWithoutIt() {
+    assertFalse(TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED)
+        .containsKey("rejection"));
+  }
+
+  @Test
+  void readsAnExceptionStoredBeforeTheMarkAsInterrupting() {
+    Map<String, AttributeValue> item = new HashMap<>(
+        TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED));
+    item.put("form", AttributeValue.fromS("{\"kind\":\"task\","
+        + "\"resolution\":\"complete\",\"choices\":[],"
+        + "\"exceptions\":[{\"id\":\"e-late\",\"name\":\"Atrasou\"}],"
+        + "\"fields\":[]}"));
+
+    assertTrue(TaskItem.toTask(item).form().exceptions().get(0)
+        .interrupting());
+  }
+
+  @Test
+  void readsAFormStoredBeforeTheInitialValuesWithoutThem() {
+    Map<String, AttributeValue> item = new HashMap<>(
+        TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED));
+    item.put("form", AttributeValue.fromS("{\"kind\":\"task\","
+        + "\"resolution\":\"complete\",\"choices\":[],"
+        + "\"exceptions\":[],\"fields\":[]}"));
+
+    assertEquals(Map.of(), TaskItem.toTask(item).form().initialValues());
+  }
+
+  @Test
+  void refusesAFormStoredOutsideJson() {
+    Map<String, AttributeValue> item = new HashMap<>(
+        TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED));
+    item.put("form", AttributeValue.fromS("not json"));
+
+    assertThrows(IllegalStateException.class, () -> TaskItem.toTask(item));
+  }
+}

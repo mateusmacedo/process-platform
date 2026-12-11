@@ -1,0 +1,30 @@
+package dev.playground.task.persistence;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.PersonId;
+import dev.playground.task.core.domain.model.TaskState;
+import org.junit.jupiter.api.Test;
+
+class TaskTableTest {
+
+  @Test
+  void readsTheSystemAsTheAuthorOfAPolicy() {
+    assertEquals(Actor.system(), TaskTable.actor("system"));
+  }
+
+  @Test
+  void readsAPersonAsTheAuthorOfADecision() {
+    assertEquals(Actor.of(new PersonId("p-ana")), TaskTable.actor("p-ana"));
+  }
+
+  @Test
+  void refusesAStoredValueOutsideTheEnum() {
+    TaskState[] states = TaskState.values();
+
+    assertThrows(IllegalStateException.class,
+        () -> TaskTable.stored(states, TaskState::value, "lost"));
+  }
+}
