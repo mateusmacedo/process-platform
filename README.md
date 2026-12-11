@@ -90,7 +90,13 @@ O painel só funciona com a API: o quadro e as definições de processo vivem no
 │   └── terraform/           Terraform do ambiente local: módulos e envs `platform` e `services`
 ├── packages/                libs compartilhadas
 │   ├── board-persistence/   adaptadores da tabela do board, da API e do consumidor do stream
-│   ├── contracts/           esquemas JSON Schema das mensagens entre serviços (eventos do board)
+│   ├── contracts/           esquemas JSON Schema das mensagens entre serviços (board, run e task)
+│   ├── outbox/              forma do item da outbox, publicador e varredura (board, run e task)
+│   ├── process-cel/         adaptador da CEL das expressões de processo (`dev.cel`)
+│   ├── process-document/    leitura e escrita do documento das versões de processo (process e run)
+│   ├── process-graph/       grafo, tipos de nó e interpretador puro dos processos
+│   ├── run-persistence/     adaptadores da tabela do run, da API, do consumidor e do worker
+│   ├── task-persistence/    adaptadores da tabela do task, da API e do consumidor
 │   └── rest-errors/         corpo de erro HTTP comum dos serviços Java
 ├── tools/
 │   └── serverless/          plugin Nx de Serverless Framework

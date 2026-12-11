@@ -1,11 +1,13 @@
 # Guia: API do backoffice
 
-O painel [`apps/frontend/backoffice`](../../apps/frontend/backoffice/README.md) fala com os serviços pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). O quadro vive no serviço `board` e as definições de processo, no serviço `process`; o contrato de cada um é o OpenAPI do próprio serviço. O painel não guarda quadro nem processo no navegador ([ADR 0028](../adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)).
+O painel [`apps/frontend/backoffice`](../../apps/frontend/backoffice/README.md) fala com os serviços pelo `backoffice-bff`, e não direto ([ADR 0023](../adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). O quadro vive no serviço `board`, as definições de processo no `process`, as execuções no `run` e as tarefas humanas no `task`; o contrato de cada um é o OpenAPI do próprio serviço. O painel não executa processo nem avalia expressão. O painel não guarda quadro nem processo no navegador ([ADR 0028](../adr/0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)).
 
 | O quê                                  | Onde                                                                                                                                     |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Contrato das definições de processo    | [`apps/backend/process/openapi/openapi.yaml`](../../apps/backend/process/openapi/openapi.yaml), do serviço `process`                     |
 | Contrato do quadro                     | [`apps/backend/board/openapi/openapi.yaml`](../../apps/backend/board/openapi/openapi.yaml), gerado do serviço `board`                    |
+| Contrato das execuções                 | [`apps/backend/run/openapi/openapi.yaml`](../../apps/backend/run/openapi/openapi.yaml), gerado do serviço `run`                          |
+| Contrato das tarefas                   | [`apps/backend/task/openapi/openapi.yaml`](../../apps/backend/task/openapi/openapi.yaml), gerado do serviço `task`                       |
 | Cliente HTTP do painel                 | `apps/frontend/backoffice/src/shared/api`                                                                                                |
 | Repasse `/panel-api/v1/*` ao `board`   | [`apps/backend/backoffice-bff`](../../apps/backend/backoffice-bff/README.md#tradução-para-o-board), com o `Bearer` de quem está logado   |
 | Repasse `/panel-api/v1/*` ao `process` | [`apps/backend/backoffice-bff`](../../apps/backend/backoffice-bff/README.md#tradução-para-o-process), com o `Bearer` de quem está logado |
@@ -33,6 +35,8 @@ BFF_URL=http://127.0.0.1:4020
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Quadros                      | Serviço `board`, no workspace ativo, por comandos                                                                                     |
 | Definições de processo       | Serviço `process`, no workspace ativo: lista, rascunho com revisão, validação, simulação, comparação e versões publicadas             |
+| Execuções                    | Serviço `run`: a execução, a linha do tempo e os pedidos de cancelar, pausar e retomar; o início à mão e a delegação são do `board`   |
+| Tarefas                      | Serviço `task`: as tarefas abertas, a tarefa e a decisão (concluir, escolher o caminho ou acionar uma exceção)                        |
 | Gravação do quadro           | Cada ação vira um comando, enviado na ordem em que foi feita; o efeito previsto vale na tela na hora                                  |
 | Gravação do processo         | Em "Salvar rascunho", em "Publicar versão" e a cada ação do catálogo, como criar, renomear e arquivar                                 |
 | Mudança feita em outro lugar | A tela relê ao voltar para a aba; no quadro, o comando sobre revisão antiga recebe 412 e a tela relê o card; no editor, vira conflito |
@@ -52,11 +56,12 @@ O que cada tela mostra com a API (carregando, erro de leitura com nova tentativa
 
 A API não avisa o que foi gravado em outro lugar. A tela relê do servidor quando a pessoa volta para a aba, depois de ter saído dela:
 
-| Tela                                      | O que é relido                       | Quando não relê                                                                        |
-| ----------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------- |
-| Quadro                                    | A lista de quadros e o quadro aberto | Enquanto há mudança por gravar; a lista, também enquanto um quadro está sendo excluído |
-| Editor                                    | O catálogo de processos              | Enquanto o desenho tem alteração não salva                                             |
-| Lista de execuções e diagrama da execução | Os quadros, e o processo no diagrama | Enquanto uma leitura ainda está em andamento                                           |
+| Tela                                      | O que é relido                                           | Quando não relê                                                                        |
+| ----------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Quadro                                    | A lista de quadros e o quadro aberto                     | Enquanto há mudança por gravar; a lista, também enquanto um quadro está sendo excluído |
+| Editor                                    | O catálogo de processos                                  | Enquanto o desenho tem alteração não salva                                             |
+| Lista de execuções e diagrama da execução | As execuções do `run`, e o desenho da versão no diagrama | Enquanto uma leitura ainda está em andamento                                           |
+| Processo do card e tarefas                | A execução, a linha do tempo e as tarefas abertas        | Enquanto uma leitura ainda está em andamento; também depois de cada pedido             |
 
 O que mudou em outro lugar e não foi relido aparece na gravação seguinte: no quadro, como o card relido depois do 412; no editor, como conflito.
 
@@ -89,7 +94,7 @@ pnpm nx e2e backoffice-e2e
 - Os testes rodam **um por vez** (`workers: 1`), e cada teste começa com o estado novo dos dois serviços simulados.
 - Um servidor do painel já aberto na porta 3000 é reaproveitado.
 
-Todo teste começa com o quadro `board-1`, "Quadro principal", no workspace ativo `ws-e2e` (`src/support/board-service/baseline.ts`) e com o processo `process-1`, "Processo de exemplo", publicado na versão 1 e sem alteração por publicar (`src/support/process-service/samples`). O spec semeia e lê pelas fixtures. Os registros não mudam no lugar: o card gravado direto (`board.saveCard`) ou o rascunho gravado por `processes.writeElsewhere` com a tela aberta é a mudança de outra pessoa, e a próxima edição do painel sobre ele recebe o `412`. A sessão padrão tem as permissões do quadro e as de processo (`processes:read`, `processes:create`, `processes:update` e `processes:publish`) no workspace ativo.
+Todo teste começa com o quadro `board-1`, "Quadro principal", no workspace ativo `ws-e2e` (`src/support/board-service/baseline.ts`) e com o processo `process-1`, "Processo de exemplo", publicado na versão 1 e sem alteração por publicar (`src/support/process-service/samples`). As execuções e as tarefas vêm dos falsos do `run` e do `task` (`src/support/run-service` e `src/support/task-service`), conferidos contra o OpenAPI de cada um; o `run` simulado segue um roteiro que o teste define, e o `board` simulado reage a ele (marco, fim da execução e etapa delegada). A sessão padrão tem as permissões do quadro, de processo, de execução e de tarefa. O spec semeia e lê pelas fixtures. Os registros não mudam no lugar: o card gravado direto (`board.saveCard`) ou o rascunho gravado por `processes.writeElsewhere` com a tela aberta é a mudança de outra pessoa, e a próxima edição do painel sobre ele recebe o `412`. A sessão padrão tem as permissões do quadro e as de processo (`processes:read`, `processes:create`, `processes:update` e `processes:publish`) no workspace ativo.
 
 | Apoio          | O que faz                                                                                                                                                                                                                                                                         |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
