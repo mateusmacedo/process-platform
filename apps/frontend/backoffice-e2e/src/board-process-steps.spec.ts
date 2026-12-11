@@ -1,14 +1,16 @@
 import { expect } from '@playwright/test';
 
-import { openBoard } from './support/board-screen';
+import { announcement, openBoard } from './support/board-screen';
+import { seedBinding } from './support/board-setup';
 import {
-  activeStep,
-  startProcess,
-  trailSummary,
+  openCardProcess,
+  openStepDecision,
+  runStep,
+  situationTitle,
 } from './support/card-process-screen';
-import { PURCHASE_PROCESS, purchaseProcess } from './support/process-documents';
+import { REFUSED_PURCHASE_RUN } from './support/execution/run-scripts';
+import { purchaseProcess } from './support/process-documents';
 import {
-  approvePurchase,
   completePurchaseRequest,
   fillPurchaseRequest,
   PURCHASE_REQUEST,
@@ -16,140 +18,128 @@ import {
 import { test } from './support/session-test';
 
 const CARD = 'Item 4';
+const CARD_ID = 'item-4';
+const PURCHASE_ID = 'process-purchase';
+const DECIDED = 'Decisão gravada. O processo segue em instantes.';
 
 test.describe('quadro kanban: etapas do processo no card', () => {
-  test.beforeEach(async ({ processes, page }) => {
+  test.beforeEach(({ board, processes }) => {
     processes.seed(purchaseProcess());
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: PURCHASE_ID },
+    });
+  });
+
+  test('a janela de decisão pede os campos obrigatórios e conclui a etapa com eles', async ({
+    page,
+    runs,
+  }) => {
+    runs.startOnCard({ cardId: CARD_ID, bindingKey: PURCHASE_ID });
     await openBoard(page);
-  });
-
-  test('recusa a etapa sem os campos obrigatórios e a conclui com eles preenchidos', async ({
-    page,
-  }) => {
-    const section = await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: PURCHASE_PROCESS,
-    });
-    const request = activeStep(section, 'Preencher o pedido');
-    await expect(request).toContainText('Tarefa humana · Papel: Solicitante');
+    const section = await openCardProcess({ page, cardTitle: CARD });
     await expect(
-      section.getByRole('progressbar', { name: 'Andamento do processo' }),
+      situationTitle(section, 'Aguardando sua decisão'),
     ).toBeVisible();
-
-    await request.getByRole('button', { name: 'Concluir etapa' }).click();
-    await expect(request.getByRole('alert')).toHaveText(
-      'Preencha os campos obrigatórios: Item, Valor, Origem.',
+    await expect(section).toContainText(
+      'A etapa "Preencher o pedido" espera uma pessoa decidir.',
     );
 
-    await fillPurchaseRequest(request);
-    await request.getByRole('button', { name: 'Concluir etapa' }).click();
-
-    await expect(request).toHaveCount(0);
-    await expect(activeStep(section, 'Aprovar a compra')).toContainText(
-      'Aprovação · Papel: Diretoria',
-    );
-    await expect(section).toContainText(/1 de \d+ etapas feitas/);
-  });
-
-  test('recusa a rejeição sem motivo e aprova com o parecer', async ({
-    page,
-  }) => {
-    const section = await startProcess({
+    const dialog = await openStepDecision({
       page,
-      cardTitle: CARD,
-      processName: PURCHASE_PROCESS,
+      section,
+      stepName: 'Preencher o pedido',
     });
-    await completePurchaseRequest(section);
-    const approval = activeStep(section, 'Aprovar a compra');
-    await expect(approval).toContainText('Obrigatória para rejeitar.');
-
-    await approval.getByRole('button', { name: 'Rejeitar' }).click();
-    await expect(approval.getByRole('alert')).toHaveText(
-      'Informe o motivo da rejeição.',
+    await expect(dialog).toContainText(
+      'Tarefa humana, na versão 1 do processo.',
     );
-
-    await approvePurchase(section);
-    await expect(activeStep(section, 'Valor alto?')).toContainText(
-      'Decisão exclusiva',
+    await dialog.getByRole('button', { name: 'Concluir etapa' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Preencha: Item, Valor, Origem.',
     );
-  });
+    await fillPurchaseRequest(dialog);
+    await dialog.getByRole('button', { name: 'Concluir etapa' }).click();
 
-  test('segue pela decisão, espera os caminhos em paralelo, passa pelo subprocesso e termina com o desfecho', async ({
-    page,
-  }) => {
-    const section = await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: PURCHASE_PROCESS,
-    });
-    await completePurchaseRequest(section);
-    await approvePurchase(section);
-
-    await activeStep(section, 'Valor alto?')
-      .getByRole('button', { name: 'Seguir por Sim' })
-      .click();
-    const quotes = activeStep(section, 'Pedir cotações');
-    const budget = activeStep(section, 'Reservar o orçamento');
-    await expect(quotes).toBeVisible();
-    await expect(budget).toBeVisible();
-
-    await quotes.getByRole('button', { name: 'Concluir etapa' }).click();
-    await expect(activeStep(section, 'Juntar')).toContainText(
-      'Aguardando os outros caminhos.',
-    );
-    await expect(activeStep(section, 'Juntar').getByRole('button')).toHaveCount(
+    await expect(dialog).toBeHidden();
+    await expect(announcement(page)).toHaveText(DECIDED);
+    await expect(runStep({ section, name: 'Aprovar a compra' })).toBeVisible();
+    await expect(runStep({ section, name: 'Preencher o pedido' })).toHaveCount(
       0,
     );
-
-    await budget.getByRole('button', { name: 'Concluir etapa' }).click();
-    await expect(activeStep(section, 'Pagamento')).toContainText(
-      'Subprocesso em andamento: as etapas dele aparecem nesta lista.',
+    const decided = runs.world.tasks.find(
+      (task) => task.stepName === 'Preencher o pedido',
     );
-    const check = activeStep(section, 'Conferir os dados');
-    await expect(check).toContainText('Em Pagamento');
-
-    await check.getByRole('button', { name: 'Concluir etapa' }).click();
-    await expect(section.getByText('Concluído', { exact: true })).toBeVisible();
-    await expect(section).toContainText('Desfecho: Concluído');
-    await expect(section).toContainText('Encerrado em');
-    await expect(
-      section.getByRole('list', { name: 'Etapas em andamento' }),
-    ).toHaveCount(0);
+    expect(decided?.decision?.values).toMatchObject({
+      item: PURCHASE_REQUEST.item,
+      amount: Number(PURCHASE_REQUEST.amount),
+      origin: PURCHASE_REQUEST.origin,
+      urgent: true,
+    });
   });
 
-  test('registra na trilha cada passo, com o autor e os valores dos campos', async ({
+  test('a aprovação rejeitada encerra o processo com o desfecho "Recusado"', async ({
     page,
+    runs,
   }) => {
-    const section = await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: PURCHASE_PROCESS,
-    });
-    await completePurchaseRequest(section);
+    runs.script(REFUSED_PURCHASE_RUN);
+    runs.startOnCard({ cardId: CARD_ID, bindingKey: PURCHASE_ID });
+    await openBoard(page);
+    const section = await openCardProcess({ page, cardTitle: CARD });
+    await completePurchaseRequest({ page, section });
 
-    const summary = trailSummary(section);
-    await expect(summary).toHaveText('Trilha da execução (2 registros)');
-    await summary.click();
-    const trail = section
-      .getByRole('group')
-      .filter({ hasText: /^Trilha da execução/ });
-    await expect(trail).toContainText(`Processo ${PURCHASE_PROCESS} iniciado.`);
-    await expect(trail).toContainText('Etapa Preencher o pedido concluída.');
-    await expect(trail).toContainText('por Usuário');
-    for (const [label, value] of [
-      ['Item', PURCHASE_REQUEST.item],
-      ['Valor', PURCHASE_REQUEST.amount],
-      ['Data desejada', PURCHASE_REQUEST.wantedText],
-      ['Origem', PURCHASE_REQUEST.origin],
-      ['Urgente', 'Sim'],
-    ]) {
-      await expect(
-        trail.getByRole('term').filter({ hasText: label }),
-      ).toHaveCount(1);
-      await expect(
-        trail.getByRole('definition').filter({ hasText: value }),
-      ).toHaveCount(1);
-    }
+    const dialog = await openStepDecision({
+      page,
+      section,
+      stepName: 'Aprovar a compra',
+    });
+    const path = dialog.getByLabel('Caminho');
+    await expect(path.getByRole('option')).toHaveText([
+      'Selecione',
+      'Aprovado',
+      'Rejeitado',
+    ]);
+    await dialog.getByRole('button', { name: 'Seguir pelo caminho' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('Preencha: Parecer.');
+    await dialog.getByLabel('Parecer').fill('Fora do orçamento.');
+    await dialog.getByRole('button', { name: 'Seguir pelo caminho' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Escolha o caminho por onde o processo segue.',
+    );
+    await path.selectOption({ label: 'Rejeitado' });
+    await dialog.getByRole('button', { name: 'Seguir pelo caminho' }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(situationTitle(section, 'Movimento salvo')).toBeVisible();
+    await expect(section).toContainText('O processo terminou: Recusado.');
+    const approval = runs.world.tasks.find(
+      (task) => task.stepName === 'Aprovar a compra',
+    );
+    expect(approval?.decision?.exits).toEqual(['rejected']);
+  });
+
+  test('a linha do tempo conta o início, a etapa resolvida e a etapa aberta, do fato mais recente ao mais antigo', async ({
+    page,
+    runs,
+  }) => {
+    runs.startOnCard({ cardId: CARD_ID, bindingKey: PURCHASE_ID });
+    await openBoard(page);
+    const section = await openCardProcess({ page, cardTitle: CARD });
+    await completePurchaseRequest({ page, section });
+    await expect(runStep({ section, name: 'Aprovar a compra' })).toBeVisible();
+
+    await section.getByText('Linha do tempo', { exact: true }).click();
+
+    const entries = section.getByRole('listitem').filter({
+      hasNotText: /Decidir a etapa/,
+    });
+    await expect(entries).toHaveText([
+      /Etapa "Aprovar a compra" à espera de uma pessoa$/,
+      /Etapa "Preencher o pedido" resolvida$/,
+      /Etapa "Preencher o pedido" à espera de uma pessoa$/,
+      /Processo iniciado à mão no cartão$/,
+    ]);
+    await expect(section).toContainText(
+      'Última mudança: Etapa "Aprovar a compra" à espera de uma pessoa',
+    );
   });
 });

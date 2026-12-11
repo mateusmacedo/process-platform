@@ -1,7 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 
-import { openBoard, openCard } from './support/board-screen';
-import { activeStep, processSection } from './support/card-process-screen';
+import { bindingsField, openBoardSettings } from './support/binding-screen';
+import { openBoard } from './support/board-screen';
+import {
+  openCardProcess,
+  runStep,
+  startLinkedProcess,
+} from './support/card-process-screen';
 import {
   EXAMPLE_PROCESS,
   MAIN_PROCESS_ID,
@@ -203,7 +208,7 @@ test.describe('editor de processos: publicação e versões', () => {
     expect(processes.versionNumbers(MAIN_PROCESS_ID)).toEqual([1]);
   });
 
-  test('oferece a versão publicada mais nova ao card do quadro', async ({
+  test('o vínculo novo oferece a versão publicada mais nova, e o card segue o desenho dela', async ({
     page,
     processes,
   }) => {
@@ -215,14 +220,25 @@ test.describe('editor de processos: publicação e versões', () => {
       .toEqual([1, 2]);
 
     await openBoard(page);
-    const section = processSection(await openCard(page, 'Item 1'));
-    await section.getByRole('button', { name: 'Escolher processo' }).click();
-    const picker = section.getByLabel('Processo', { exact: true });
-    await expect(picker.getByRole('option')).toHaveText([
-      `${EXAMPLE_PROCESS} (versão 2)`,
+    const settings = await openBoardSettings(page);
+    const bindings = bindingsField(settings);
+    await bindings.getByRole('button', { name: 'Vincular processo' }).click();
+    const version = bindings.getByLabel('Versão publicada');
+    await expect(version.getByRole('option')).toHaveText([
+      'Versão 2',
+      'Versão 1',
     ]);
+    await expect(version).toHaveValue('2');
+    await bindings.getByRole('button', { name: 'Ativar vínculo' }).click();
+    await expect(bindings).toContainText(`${EXAMPLE_PROCESS}, versão 2`);
+    await settings.getByRole('button', { name: 'Salvar' }).click();
+    await expect(settings).toBeHidden();
 
-    await section.getByRole('button', { name: 'Iniciar processo' }).click();
-    await expect(activeStep(section, RENAMED_STEP)).toBeVisible();
+    const section = await openCardProcess({ page, cardTitle: 'Item 1' });
+    await startLinkedProcess({
+      section,
+      binding: `${EXAMPLE_PROCESS}, versão 2`,
+    });
+    await expect(runStep({ section, name: RENAMED_STEP })).toBeVisible();
   });
 });

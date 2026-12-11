@@ -1,4 +1,4 @@
-/** Valor JSON livre, como os campos de transição e os valores dos campos do tipo. */
+/** Valor JSON livre, como os valores dos campos do tipo. */
 export type JsonObject = Readonly<Record<string, unknown>>;
 
 export interface WipRecord {
@@ -29,6 +29,39 @@ export interface LabelRecord {
   readonly color: string;
 }
 
+/** O tipo de card que o vínculo aceita: qualquer um, o card sem tipo ou um tipo do catálogo. */
+export type CardTypeMatch = 'any' | 'default' | 'catalog';
+
+export interface BindingTriggerRecord {
+  /** A coluna de início: o card que uma pessoa põe nela começa o processo. */
+  readonly columnId: string;
+  readonly cardTypeMatch: CardTypeMatch;
+  readonly cardTypeId: string | null;
+}
+
+/** Para onde o card vai quando o processo chega ao marco. */
+export interface MilestoneRecord {
+  readonly milestone: string;
+  readonly columnId: string;
+}
+
+export type ManualColumnChanges = 'allowed' | 'blocked';
+
+/** Uma versão de um vínculo do quadro; a remoção grava a versão seguinte, inativa. */
+export interface BindingRecord {
+  readonly bindingKey: string;
+  readonly version: number;
+  readonly trigger: BindingTriggerRecord;
+  readonly processId: string;
+  readonly processVersion: number;
+  readonly milestones: readonly MilestoneRecord[];
+  readonly guardedColumnIds: readonly string[];
+  readonly manualColumnChangesDuringRun: ManualColumnChanges;
+  readonly activatedBy: string;
+  readonly activatedAt: string;
+  readonly active: boolean;
+}
+
 export interface BoardRecord {
   readonly id: string;
   readonly workspaceId: string;
@@ -37,7 +70,8 @@ export interface BoardRecord {
   readonly rules: readonly string[];
   readonly doneColumnId: string | null;
   readonly labels: readonly LabelRecord[];
-  readonly legacyBindings: JsonObject | null;
+  /** Todas as versões de cada vínculo, na ordem em que foram gravadas: a última de cada chave é a cabeça. */
+  readonly bindings: readonly BindingRecord[];
   readonly revision: number;
   readonly columns: readonly ColumnRecord[];
   readonly cardTypes: readonly CardTypeRecord[];
@@ -53,6 +87,13 @@ export interface ChecklistItemRecord {
 export interface ArchivedRecord {
   readonly at: string;
   readonly rootId: string;
+}
+
+/** A execução reservada para o card: a do vínculo fixado na reserva, que guarda as colunas durante o processo. */
+export interface CardRunRecord {
+  readonly runId: string;
+  readonly bindingKey: string;
+  readonly bindingVersion: number;
 }
 
 export interface CardRecord {
@@ -73,8 +114,9 @@ export interface CardRecord {
   readonly blockedBy: readonly string[];
   readonly relatedCardIds: readonly string[];
   readonly archived: ArchivedRecord | null;
-  readonly legacyProcess: JsonObject | null;
-  readonly legacyStepOf: JsonObject | null;
+  readonly run: CardRunRecord | null;
+  /** A tarefa da etapa que este card filho executa para o card dono. */
+  readonly delegatedTaskId: string | null;
   readonly revision: number;
   /** A ordem do card na coluna; menor vem antes. */
   readonly position: number;

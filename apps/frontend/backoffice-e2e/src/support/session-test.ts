@@ -8,10 +8,16 @@ import {
 import { installBoardService } from './board-service/fake-board-service';
 import { installWorkspaceDetails } from './board-service/workspace-details';
 import { BoardWorld } from './board-service/world';
+import { ProcessRuns } from './execution/process-runs';
+import { EXAMPLE_RUN, PURCHASE_RUN } from './execution/run-scripts';
+import { ExecutionWorld } from './execution/world';
 import { createScenarioSwitch, type ScenarioSwitch } from './mock-scenario';
+import type { ServiceFake } from './openapi-service';
 import { initialProcess } from './process-documents';
 import { installProcessService } from './process-service/fake-process-service';
 import { ProcessWorld } from './process-service/world';
+import { installRunService } from './run-service/fake-run-service';
+import { installTaskService } from './task-service/fake-task-service';
 
 export interface BffSessionUser {
   readonly displayName: string;
@@ -48,9 +54,22 @@ export const PROCESS_PERMISSIONS: readonly string[] = [
   'processes:publish',
 ];
 
+/** As permissões das tarefas no catálogo do `access`: ver e decidir. */
+export const TASK_PERMISSIONS: readonly string[] = [
+  'tasks:read',
+  'tasks:complete',
+];
+
+/** As permissões das execuções no catálogo do `access`: ver, iniciar à mão e pausar, retomar ou cancelar. */
+export const EXECUTION_PERMISSIONS: readonly string[] = [
+  'executions:read',
+  'executions:start',
+  'executions:manage',
+];
+
 /**
- * A pessoa logada por padrão no e2e: administra a plataforma, então vê o menu inteiro, e tem as permissões do quadro e
- * dos processos no workspace ativo.
+ * A pessoa logada por padrão no e2e: administra a plataforma, então vê o menu inteiro, e tem as permissões do quadro,
+ * dos processos, das tarefas e das execuções no workspace ativo.
  */
 export const SIGNED_IN_ADMIN: BffSessionBody = {
   user: { displayName: E2E_PERSON.name, personId: E2E_PERSON.personId },
@@ -58,7 +77,12 @@ export const SIGNED_IN_ADMIN: BffSessionBody = {
   workspaces: [
     {
       ...E2E_WORKSPACE,
-      permissions: [...BOARD_PERMISSIONS, ...PROCESS_PERMISSIONS],
+      permissions: [
+        ...BOARD_PERMISSIONS,
+        ...PROCESS_PERMISSIONS,
+        ...TASK_PERMISSIONS,
+        ...EXECUTION_PERMISSIONS,
+      ],
     },
   ],
 };
@@ -83,13 +107,32 @@ export interface SessionFixtures {
    * teste, e o teste falha se a tela pedir ou o fake responder algo fora do OpenAPI do `process`.
    */
   readonly processes: ProcessWorld;
-  /** Liga `slow`, `error` ou `unavailable` só nas chamadas da página do teste à API do painel (`board` e `process`). */
+  /** Liga `slow`, `error` ou `unavailable` só nas chamadas da página do teste à API do painel (todos os serviços). */
   readonly mockScenario: ScenarioSwitch;
   /**
    * O `board` simulado no navegador, já com o quadro principal da base: semeie e leia por ele. Liga sozinho em todo
    * teste, e o teste falha se a tela pedir ou o fake responder algo fora do OpenAPI do `board`.
    */
   readonly board: BoardWorld;
+  /**
+   * O `run` e o `task` simulados no navegador, ligados ao `board` e ao `process` do mesmo teste, já com o roteiro do
+   * processo da base e do "Pedido de compra": roteirize e leia por ele. Liga sozinho em todo teste, e o teste falha se
+   * a tela pedir ou o fake responder algo fora do OpenAPI do `run` ou do `task`.
+   */
+  readonly runs: ProcessRuns;
+}
+
+interface ContractCheck {
+  readonly service: string;
+  readonly fake: ServiceFake;
+}
+
+function requireContract({ service, fake }: ContractCheck): void {
+  if (fake.violations.length > 0) {
+    throw new Error(
+      `Fora do contrato do ${service}:\n${fake.violations.join('\n')}`,
+    );
+  }
 }
 
 interface SessionAnswer {
@@ -138,8 +181,8 @@ async function stopRoutes(page: Page): Promise<void> {
 
 /**
  * WHY: o painel não abre sem login, e o CI não tem Floci; o BFF é simulado no navegador, com a pessoa de
- * `SIGNED_IN_ADMIN` já logada (e o cookie de sessão gravado) antes de a página carregar, e o `board` e o `process`
- * simulados em memória.
+ * `SIGNED_IN_ADMIN` já logada (e o cookie de sessão gravado) antes de a página carregar, e o `board`, o `process`, o
+ * `run` e o `task` simulados em memória.
  */
 export const test = base.extend<SessionFixtures>({
   signIn: [
@@ -162,11 +205,7 @@ export const test = base.extend<SessionFixtures>({
       const service = await installProcessService({ page, world });
       await use(world);
       await stopRoutes(page);
-      if (service.violations.length > 0) {
-        throw new Error(
-          `Fora do contrato do process:\n${service.violations.join('\n')}`,
-        );
-      }
+      requireContract({ service: 'process', fake: service });
     },
     { auto: true },
   ],
@@ -184,11 +223,26 @@ export const test = base.extend<SessionFixtures>({
       });
       const service = await installBoardService({ page, world });
       await use(world);
-      if (service.violations.length > 0) {
-        throw new Error(
-          `Fora do contrato do board:\n${service.violations.join('\n')}`,
-        );
-      }
+      requireContract({ service: 'board', fake: service });
+    },
+    { auto: true },
+  ],
+  runs: [
+    async ({ page, board, processes }, use) => {
+      const world = new ExecutionWorld({
+        workspaceId: E2E_WORKSPACE.id,
+        board,
+        processes,
+      });
+      const runs = new ProcessRuns(world);
+      runs.script(EXAMPLE_RUN);
+      runs.script(PURCHASE_RUN);
+      board.connectExecution(runs);
+      const runService = await installRunService({ page, world });
+      const taskService = await installTaskService({ page, world });
+      await use(runs);
+      requireContract({ service: 'run', fake: runService });
+      requireContract({ service: 'task', fake: taskService });
     },
     { auto: true },
   ],

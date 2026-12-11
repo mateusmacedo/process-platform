@@ -1,43 +1,54 @@
 import { expect, type Locator } from '@playwright/test';
 
-import { activeStep } from './card-process-screen';
+import {
+  type OpenDecisionParams,
+  openStepDecision,
+} from './card-process-screen';
 
-/** O que o teste preenche na etapa "Preencher o pedido" e como a trilha mostra cada valor. */
+/** O que o teste preenche na etapa "Preencher o pedido". */
 export const PURCHASE_REQUEST = {
   item: 'Notebook',
   amount: '2500',
   wanted: '2026-12-01',
-  wantedText: '01/12/2026',
   origin: 'Site',
 } as const;
 
-/** Preenche os campos da etapa "Preencher o pedido", os obrigatórios e os opcionais, sem concluir. */
-export async function fillPurchaseRequest(step: Locator) {
-  await step.getByLabel('Item', { exact: true }).fill(PURCHASE_REQUEST.item);
-  await step.getByLabel('Valor', { exact: true }).fill(PURCHASE_REQUEST.amount);
-  await step
+/** Preenche, na janela de decisão, os campos da etapa "Preencher o pedido", os obrigatórios e os opcionais. */
+export async function fillPurchaseRequest(dialog: Locator) {
+  await dialog.getByLabel('Item', { exact: true }).fill(PURCHASE_REQUEST.item);
+  await dialog
+    .getByLabel('Valor', { exact: true })
+    .fill(PURCHASE_REQUEST.amount);
+  await dialog
     .getByLabel('Data desejada', { exact: true })
     .fill(PURCHASE_REQUEST.wanted);
-  await step
+  await dialog
     .getByLabel('Origem', { exact: true })
     .selectOption(PURCHASE_REQUEST.origin);
-  await step.getByLabel('Urgente', { exact: true }).check();
+  await dialog.getByLabel('Urgente', { exact: true }).check();
 }
 
-/** Preenche e conclui "Preencher o pedido", e espera a aprovação. */
-export async function completePurchaseRequest(section: Locator) {
-  const request = activeStep(section, 'Preencher o pedido');
-  await fillPurchaseRequest(request);
-  await request.getByRole('button', { name: 'Concluir etapa' }).click();
-  await expect(activeStep(section, 'Aprovar a compra')).toBeVisible();
+export type PurchaseStepParams = Omit<OpenDecisionParams, 'stepName'>;
+
+/** Decide "Preencher o pedido" com os campos preenchidos e espera a janela fechar. */
+export async function completePurchaseRequest(params: PurchaseStepParams) {
+  const dialog = await openStepDecision({
+    ...params,
+    stepName: 'Preencher o pedido',
+  });
+  await fillPurchaseRequest(dialog);
+  await dialog.getByRole('button', { name: 'Concluir etapa' }).click();
+  await expect(dialog).toBeHidden();
 }
 
-/** Dá o parecer e aprova a compra, e espera a decisão "Valor alto?". */
-export async function approvePurchase(section: Locator) {
-  const approval = activeStep(section, 'Aprovar a compra');
-  await approval
-    .getByLabel('Parecer', { exact: true })
-    .fill('Cabe no orçamento.');
-  await approval.getByRole('button', { name: 'Aprovar' }).click();
-  await expect(activeStep(section, 'Valor alto?')).toBeVisible();
+/** Dá o parecer e aprova a compra, e espera a janela fechar. */
+export async function approvePurchase(params: PurchaseStepParams) {
+  const dialog = await openStepDecision({
+    ...params,
+    stepName: 'Aprovar a compra',
+  });
+  await dialog.getByLabel('Caminho').selectOption({ label: 'Aprovado' });
+  await dialog.getByLabel('Parecer').fill('Cabe no orçamento.');
+  await dialog.getByRole('button', { name: 'Seguir pelo caminho' }).click();
+  await expect(dialog).toBeHidden();
 }

@@ -1,120 +1,81 @@
 import { expect, type Page } from '@playwright/test';
+
 import { dragToArea } from './flow-drag';
 import { openBoard } from './support/board-screen';
-import { activeStep, startProcess } from './support/card-process-screen';
+import { seedBinding } from './support/board-setup';
+import { openCardProcess } from './support/card-process-screen';
 import { PURCHASE_PROCESS, purchaseProcess } from './support/process-documents';
-import {
-  completePurchaseRequest,
-  fillPurchaseRequest,
-  PURCHASE_REQUEST,
-} from './support/purchase-flow';
+import { completePurchaseRequest } from './support/purchase-flow';
 import { expectCurrentStep, runDiagram } from './support/run-diagram-screen';
 import { test } from './support/session-test';
 
 const CARD = 'Item 4';
+const CARD_ID = 'item-4';
+const PURCHASE_ID = 'process-purchase';
+const RUNS_ADDRESS = '/processos/execucao';
 
 /** WHY: no desenho deste processo dois blocos se sobrepõem, e o clique cairia no vizinho; "Organizar" os separa. */
 async function organizeDiagram(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Organizar' }).click();
 }
 
-test.describe('processos: diagrama aberto pelo card', () => {
-  test.beforeEach(async ({ processes }) => {
+function runHeading(page: Page) {
+  return page.getByRole('heading', {
+    level: 1,
+    name: 'Execução do processo',
+  });
+}
+
+test.describe('processos: diagrama da execução', () => {
+  test.beforeEach(({ board, processes }) => {
     processes.seed(purchaseProcess());
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: PURCHASE_ID },
+    });
   });
 
-  test('"Ver diagrama" espera a gravação, mostra a etapa atual e volta ao card', async ({
+  test('"Ver diagrama da execução" abre o diagrama do card com a etapa atual e a concluída marcadas', async ({
     page,
-    mockScenario,
+    runs,
   }) => {
-    await openBoard(page);
-    const section = await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: PURCHASE_PROCESS,
+    const runId = runs.startOnCard({
+      cardId: CARD_ID,
+      bindingKey: PURCHASE_ID,
     });
-    const request = activeStep(section, 'Preencher o pedido');
-    await fillPurchaseRequest(request);
-    await mockScenario.start('slow');
-    await request.getByRole('button', { name: 'Concluir etapa' }).click();
+    await openBoard(page);
+    const section = await openCardProcess({ page, cardTitle: CARD });
+    await completePurchaseRequest({ page, section });
 
-    const link = section.getByRole('link', { name: 'Ver diagrama' });
-    await link.click();
-    await expect(
-      section.getByRole('status').filter({
-        hasText: 'Gravando o quadro antes de abrir…',
-      }),
-    ).toBeVisible();
-    await expect(link).toHaveAttribute('aria-disabled', 'true');
+    await section
+      .getByRole('link', { name: 'Ver diagrama da execução' })
+      .click();
 
-    await expect(page).toHaveURL(
-      /\/processos\/execucao\?ref=board-1(:|%3A)item-4$/,
-    );
-    await mockScenario.stop();
+    await expect(page).toHaveURL(new RegExp(`${RUNS_ADDRESS}\\?run=${runId}$`));
+    await expect(runHeading(page)).toBeVisible();
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Execução do processo' }),
+      page.getByRole('heading', { level: 2, name: PURCHASE_PROCESS }),
     ).toBeVisible();
     await expectCurrentStep({ page, step: 'Aprovar a compra' });
-
-    await page.getByRole('link', { name: 'Voltar ao card' }).click();
-    const details = page.getByRole('dialog', { name: 'Detalhes do card' });
-    await expect(details.getByLabel('Título')).toHaveValue(CARD);
     await expect(
-      activeStep(
-        details.getByRole('region', { name: 'Processo' }),
-        'Aprovar a compra',
-      ),
+      runDiagram(page).getByLabel(/Preencher o pedido.*, concluída$/),
     ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Todas as execuções' }),
+    ).toHaveAttribute('href', RUNS_ADDRESS);
   });
 
-  test('com a gravação falhando, "Ver diagrama" fica no quadro e explica o motivo', async ({
+  test('no diagrama, organizar separa os blocos, o selecionado mostra os registros da etapa e arrastar só arruma a tela', async ({
     page,
-    mockScenario,
+    runs,
   }) => {
+    runs.startOnCard({ cardId: CARD_ID, bindingKey: PURCHASE_ID });
     await openBoard(page);
-    const section = await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: PURCHASE_PROCESS,
-    });
-    await mockScenario.start('unavailable');
-    const request = activeStep(section, 'Preencher o pedido');
-    await fillPurchaseRequest(request);
-    await request.getByRole('button', { name: 'Concluir etapa' }).click();
-    await expect(
-      page.getByRole('alert').filter({
-        hasText: 'As últimas mudanças ainda não foram gravadas no servidor',
-      }),
-    ).toBeVisible();
-
-    await section.getByRole('link', { name: 'Ver diagrama' }).click();
-
-    await expect(
-      section.getByRole('alert').filter({
-        hasText:
-          'O diagrama não abriu porque o quadro ainda não foi gravado no servidor. O aviso acima do quadro diz o motivo.',
-      }),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/quadro/);
-  });
-});
-
-test.describe('processos: organização do diagrama da execução', () => {
-  test.beforeEach(async ({ processes }) => {
-    processes.seed(purchaseProcess());
-  });
-
-  test('no diagrama, organizar separa os blocos, o selecionado mostra os dados da etapa e arrastar só arruma a tela', async ({
-    page,
-  }) => {
-    await openBoard(page);
-    const section = await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: PURCHASE_PROCESS,
-    });
-    await completePurchaseRequest(section);
-    await section.getByRole('link', { name: 'Ver diagrama' }).click();
+    const section = await openCardProcess({ page, cardTitle: CARD });
+    await completePurchaseRequest({ page, section });
+    await section
+      .getByRole('link', { name: 'Ver diagrama da execução' })
+      .click();
     await expectCurrentStep({ page, step: 'Aprovar a compra' });
     const restore = page.getByRole('button', { name: 'Voltar ao desenho' });
     await expect(restore).toBeDisabled();
@@ -122,17 +83,15 @@ test.describe('processos: organização do diagrama da execução', () => {
     await organizeDiagram(page);
     await expect(restore).toBeEnabled();
     const request = runDiagram(page).getByLabel(
-      /Preencher o pedido, concluída$/,
+      /Preencher o pedido.*, concluída$/,
     );
     await request.click();
 
     const panel = page.getByRole('complementary', {
       name: 'Preencher o pedido',
     });
-    await expect(
-      panel.getByText(PURCHASE_REQUEST.item, { exact: true }),
-    ).toBeVisible();
-    await expect(panel.getByText(PURCHASE_REQUEST.wantedText)).toBeVisible();
+    const records = panel.getByRole('region', { name: 'Registros' });
+    await expect(records).toContainText('Concluída');
     await expect(
       panel
         .getByRole('region', { name: 'Segue para' })
@@ -152,5 +111,44 @@ test.describe('processos: organização do diagrama da execução', () => {
 
     await restore.click();
     await expect(restore).toBeDisabled();
+  });
+
+  test('a execução que o serviço não conhece mostra o aviso e leva à lista', async ({
+    page,
+  }) => {
+    await page.goto(`${RUNS_ADDRESS}?run=run-que-nao-existe`);
+
+    await expect(runHeading(page)).toBeVisible();
+    await expect(
+      page.getByText(
+        'Esta execução não está no espaço, ou o início dela ainda não chegou.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Ver todas as execuções' }),
+    ).toHaveAttribute('href', RUNS_ADDRESS);
+  });
+
+  test('com a leitura falhando, o diagrama avisa e mostra a execução em "Tentar de novo"', async ({
+    page,
+    runs,
+    mockScenario,
+  }) => {
+    const runId = runs.startOnCard({
+      cardId: CARD_ID,
+      bindingKey: PURCHASE_ID,
+    });
+    await mockScenario.start('error');
+    await page.goto(`${RUNS_ADDRESS}?run=${runId}`);
+    const failure = page
+      .getByRole('alert')
+      .filter({ hasText: 'Não foi possível carregar a execução.' });
+    await expect(failure).toBeVisible();
+
+    await mockScenario.stop();
+    await failure.getByRole('button', { name: 'Tentar de novo' }).click();
+
+    await expect(failure).toHaveCount(0);
+    await expectCurrentStep({ page, step: 'Preencher o pedido' });
   });
 });

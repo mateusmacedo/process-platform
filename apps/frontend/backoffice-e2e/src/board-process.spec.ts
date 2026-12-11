@@ -1,176 +1,244 @@
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 
+import {
+  bindingItem,
+  bindingsField,
+  linkProcess,
+  openBoardSettings,
+} from './support/binding-screen';
 import {
   announcement,
   card,
   cardTitles,
-  closeCard,
   lane,
   openBoard,
-  openCard,
 } from './support/board-screen';
+import { seedBinding } from './support/board-setup';
 import {
-  activeStep,
-  chooseProcess,
-  processSection,
-  startProcess,
+  completeStep,
+  openCardProcess,
+  runStep,
+  situationTitle,
+  startLinkedProcess,
 } from './support/card-process-screen';
 import {
   EXAMPLE_PROCESS,
+  initialProcess,
   MAIN_PROCESS_ID,
   PURCHASE_PROCESS,
   purchaseProcess,
   unpublishedInitialProcess,
+  withMilestone,
 } from './support/process-documents';
-import {
-  openEditor,
-  properties,
-  selectNode,
-} from './support/process-editor-screen';
-import { publish } from './support/process-workspace-screen';
 import { test } from './support/session-test';
 
 const CARD = 'Item 4';
+const CARD_ID = 'item-4';
+const DOING_LANE = 'Em andamento';
+const DONE_LANE = 'Concluído';
+const PURCHASE_ID = 'process-purchase';
+const EXAMPLE_BINDING = `${EXAMPLE_PROCESS}, versão 1`;
+const PURCHASE_BINDING = `${PURCHASE_PROCESS}, versão 1`;
+const IN_PROGRESS = 'Processo em curso';
 
-/** WHY: o painel de propriedades do editor só cabe ao lado do canvas numa tela larga. */
-async function widenForProperties(page: Page) {
-  await page.setViewportSize({ width: 1600, height: 1000 });
-}
-
-const NO_PROCESS = 'Este card não segue nenhum processo.';
-
-test.describe('quadro kanban: processo no card', () => {
-  test('escolhe o processo no catálogo e o inicia pelo painel do card', async ({
+test.describe('quadro kanban: processo vinculado ao quadro', () => {
+  test('vincula o processo em "Configurar quadro", e o card levado à coluna de início começa o processo', async ({
     page,
+    runs,
+  }) => {
+    await openBoard(page);
+    const settings = await openBoardSettings(page);
+    const bindings = bindingsField(settings);
+    await expect(bindings).toContainText(
+      'Nenhum processo vinculado ao quadro.',
+    );
+
+    await linkProcess({
+      bindings,
+      triggerLane: DOING_LANE,
+      processName: EXAMPLE_PROCESS,
+    });
+
+    await expect(bindings).toContainText(
+      'Vínculo ativado na versão 1. Os cartões que já seguem o processo continuam na versão em que começaram.',
+    );
+    const linked = bindingItem(bindings, EXAMPLE_BINDING);
+    await expect(linked).toContainText('Vínculo na versão 1');
+    await expect(linked).toContainText(
+      `Começa quando uma pessoa põe um cartão de qualquer tipo em ${DOING_LANE}.`,
+    );
+    await settings.getByRole('button', { name: 'Salvar' }).click();
+    await expect(settings).toBeHidden();
+
+    await card(page, 'Item 1').dragTo(lane(page, DOING_LANE));
+
+    await expect(card(page, 'Item 1')).toContainText(
+      'Início do processo pendente',
+    );
+    await expect
+      .poll(() => runs.openStepNames('item-1'))
+      .toEqual(['Primeira etapa']);
+    const section = await openCardProcess({ page, cardTitle: 'Item 1' });
+    await expect(
+      situationTitle(section, 'Aguardando sua decisão'),
+    ).toBeVisible();
+    await expect(section).toContainText(
+      `${EXAMPLE_PROCESS}, versão 1, iniciado pela coluna do vínculo.`,
+    );
+    await expect(runStep({ section, name: 'Primeira etapa' })).toBeVisible();
+    await expect(card(page, 'Item 1')).toContainText(IN_PROGRESS);
+    await expect(card(page, 'Item 1')).not.toContainText(
+      'Início do processo pendente',
+    );
+    expect(runs.lifecycleOf(CARD_ID)).toBeUndefined();
+  });
+
+  test('inicia à mão, pelo painel do card, um processo vinculado ao quadro', async ({
+    page,
+    board,
     processes,
   }) => {
     processes.seed(purchaseProcess());
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: PURCHASE_ID },
+    });
     await openBoard(page);
-    const details = await openCard(page, CARD);
-    const section = processSection(details);
-    await expect(section).toContainText(NO_PROCESS);
-
-    const open = section.getByRole('button', { name: 'Escolher processo' });
-    await open.click();
-    await expect(open).toHaveAttribute('aria-expanded', 'true');
-    const picker = section.getByLabel('Processo', { exact: true });
-    await expect(picker.getByRole('option')).toHaveText([
-      `${EXAMPLE_PROCESS} (versão 1)`,
-      `${PURCHASE_PROCESS} (versão 1)`,
-    ]);
-    await picker.selectOption({ label: `${PURCHASE_PROCESS} (versão 1)` });
-    await section.getByRole('button', { name: 'Iniciar processo' }).click();
-
-    await expect(announcement(page)).toHaveText(
-      `Processo ${PURCHASE_PROCESS} iniciado no card ${CARD}.`,
+    const section = await openCardProcess({ page, cardTitle: CARD });
+    await expect(situationTitle(section, 'Movimento salvo')).toBeVisible();
+    await expect(section).toContainText(
+      'Nenhum processo está em curso neste cartão.',
     );
     await expect(
-      section.getByRole('heading', { name: 'Processo' }),
-    ).toBeFocused();
-    await expect(section).toContainText('versão 1');
+      section.getByLabel('Iniciar um processo vinculado').getByRole('option'),
+    ).toHaveText([PURCHASE_BINDING]);
+
+    await startLinkedProcess({ section, binding: PURCHASE_BINDING });
+
+    await expect(announcement(page)).toHaveText(
+      `Início do processo ${PURCHASE_BINDING} pedido.`,
+    );
     await expect(
-      section.getByText('Em andamento', { exact: true }),
+      situationTitle(section, 'Aguardando sua decisão'),
     ).toBeVisible();
-    await expect(activeStep(section, 'Preencher o pedido')).toBeVisible();
+    await expect(section).toContainText(
+      `${PURCHASE_PROCESS}, versão 1, iniciado à mão no cartão.`,
+    );
+    const request = runStep({ section, name: 'Preencher o pedido' });
+    await expect(
+      request.getByRole('button', { name: 'Decidir a etapa' }),
+    ).toBeVisible();
+    await expect(
+      request.getByRole('button', { name: 'Delegar a um cartão filho' }),
+    ).toBeVisible();
+    await expect(
+      section.getByRole('link', { name: 'Ver diagrama da execução' }),
+    ).toBeVisible();
   });
 
-  test('o card arrastado para a coluna com início automático começa o processo', async ({
+  test('a coluna protegida recusa o arraste, e o marco leva o card para ela no fim da etapa', async ({
     page,
-  }) => {
-    await openBoard(page);
-    await page.getByRole('button', { name: 'Configurar quadro' }).click();
-    const settings = page.getByRole('dialog', { name: 'Configurar quadro' });
-    const binding = settings.getByRole('group', {
-      name: 'Início automático de processo',
-    });
-    await binding
-      .getByRole('button', { name: 'Adicionar início automático' })
-      .click();
-    await binding
-      .getByLabel('Coluna de entrada')
-      .selectOption({ label: 'Em andamento' });
-    await binding
-      .getByRole('button', { name: 'Adicionar', exact: true })
-      .click();
-    await expect(
-      binding.getByText(
-        `Qualquer card que entra em Em andamento inicia ${EXAMPLE_PROCESS}`,
-        { exact: false },
-      ),
-    ).toBeVisible();
-    await settings.getByRole('button', { name: 'Salvar' }).click();
-
-    await card(page, 'Item 1').dragTo(lane(page, 'Em andamento'));
-    await expect(card(page, 'Item 1')).toContainText(EXAMPLE_PROCESS);
-    await expect(card(page, CARD)).not.toContainText(EXAMPLE_PROCESS);
-  });
-
-  test('o marco do processo leva o card, e a coluna protegida recusa o arraste', async ({
-    page,
+    board,
     processes,
+    runs,
   }) => {
-    await widenForProperties(page);
-    await openEditor(page);
-    await selectNode(page, 'Primeira etapa');
-    await properties(page).getByLabel('Marco do quadro').fill('Entregue');
-    await publish(page, 2);
-    await expect
-      .poll(() => processes.versionNumbers(MAIN_PROCESS_ID).length)
-      .toBe(2);
-
-    await openBoard(page);
-    await page.getByRole('button', { name: 'Configurar quadro' }).click();
-    const settings = page.getByRole('dialog', { name: 'Configurar quadro' });
-    const binding = settings.getByRole('group', {
-      name: 'Início automático de processo',
+    processes.seed(
+      withMilestone({
+        seed: initialProcess(),
+        nodeId: 'task-1',
+        milestone: 'Entregue',
+      }),
+    );
+    runs.script({
+      processId: MAIN_PROCESS_ID,
+      stops: [['task-1'], [{ step: 'task-1', milestone: 'Entregue' }]],
     });
-    await binding
-      .getByRole('button', { name: 'Adicionar início automático' })
-      .click();
-    await binding
-      .getByLabel('Coluna de entrada')
-      .selectOption({ label: 'Em andamento' });
-    await binding
-      .getByRole('button', { name: 'Adicionar', exact: true })
-      .click();
-    await binding
-      .getByLabel('Marco Entregue: coluna de destino')
-      .selectOption({ label: 'Concluído' });
-    await binding.getByRole('checkbox', { name: 'Proteger Concluído' }).check();
+    await openBoard(page);
+    const settings = await openBoardSettings(page);
+    await linkProcess({
+      bindings: bindingsField(settings),
+      triggerLane: DOING_LANE,
+      processName: EXAMPLE_PROCESS,
+      milestone: { name: 'Entregue', lane: DONE_LANE },
+      guardedLanes: [DONE_LANE],
+    });
     await settings.getByRole('button', { name: 'Salvar' }).click();
 
-    await card(page, 'Item 1').dragTo(lane(page, 'Concluído'));
+    await card(page, 'Item 1').dragTo(lane(page, DONE_LANE));
     await expect(
-      page
-        .getByRole('alert')
-        .filter({ hasText: 'A coluna Concluído é protegida' }),
+      page.getByRole('alert').filter({
+        hasText:
+          'A coluna é protegida pelo processo vinculado: o cartão só entra nela levado pelo processo. O que dá para fazer: iniciar o processo no painel do cartão.',
+      }),
     ).toBeVisible();
     await expect(cardTitles(page, 'A fazer')).toContainText(['Item 1']);
 
-    await card(page, 'Item 1').dragTo(lane(page, 'Em andamento'));
-    await expect(cardTitles(page, 'Concluído')).toHaveText(['Item 1']);
-    await expect(card(page, 'Item 1')).toContainText(EXAMPLE_PROCESS);
+    await card(page, 'Item 1').dragTo(lane(page, DOING_LANE));
+    await expect
+      .poll(() => runs.openStepNames('item-1'))
+      .toEqual(['Primeira etapa']);
+    const section = await openCardProcess({ page, cardTitle: 'Item 1' });
+    await completeStep({ page, section, stepName: 'Primeira etapa' });
+
+    await expect
+      .poll(() => board.cardTitles({ columnName: DONE_LANE }))
+      .toEqual(['Item 1']);
+    await expect(section).toContainText('O processo terminou: Concluído.');
+    await expect(cardTitles(page, DONE_LANE)).toHaveText(['Item 1']);
+    await expect(card(page, 'Item 1')).not.toContainText(IN_PROGRESS);
+  });
+
+  test('sem vínculo que valha para o card, a seção orienta a vincular um processo', async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const section = await openCardProcess({ page, cardTitle: CARD });
+
+    await expect(section).toContainText(
+      'Nenhum processo vinculado ao quadro vale para este cartão. Vincule um processo em "Configurar quadro".',
+    );
+    await expect(
+      section.getByRole('button', { name: 'Iniciar processo' }),
+    ).toHaveCount(0);
+  });
+
+  test('sem processo publicado, a configuração do quadro leva ao editor de processos', async ({
+    page,
+    processes,
+  }) => {
+    processes.seed(unpublishedInitialProcess());
+    await openBoard(page);
+    const bindings = bindingsField(await openBoardSettings(page));
+
+    await expect(bindings).toContainText(
+      'Nenhum processo tem versão publicada. Publique o processo antes de vincular.',
+    );
+    await expect(
+      bindings.getByRole('link', { name: 'Abrir o editor de processos' }),
+    ).toHaveAttribute('href', '/processos');
+    await expect(
+      bindings.getByRole('button', { name: 'Vincular processo' }),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe('quadro kanban: execução do processo no card', () => {
+  test.beforeEach(({ board }) => {
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: MAIN_PROCESS_ID },
+    });
   });
 
   test('mostra o selo do processo no card e na lista', async ({
     page,
-    processes,
+    runs,
   }) => {
-    processes.seed(purchaseProcess());
+    runs.startOnCard({ cardId: CARD_ID, bindingKey: MAIN_PROCESS_ID });
     await openBoard(page);
-    await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: PURCHASE_PROCESS,
-    });
-    await closeCard(page);
 
-    await expect(card(page, CARD)).toContainText(
-      new RegExp(`Processo ${PURCHASE_PROCESS}: 0 de \\d+ etapas feitas`),
-    );
-    await expect(card(page, CARD)).toContainText(
-      new RegExp(`${PURCHASE_PROCESS} 0/\\d+`),
-    );
+    await expect(card(page, CARD)).toContainText(IN_PROGRESS);
+    await expect(card(page, 'Item 3')).not.toContainText(IN_PROGRESS);
 
     await page.getByRole('button', { name: 'Lista' }).click();
     const table = page.getByRole('table', {
@@ -181,21 +249,19 @@ test.describe('quadro kanban: processo no card', () => {
     ).toBeVisible();
     await expect(
       table.getByRole('row').filter({ hasText: CARD }),
-    ).toContainText(PURCHASE_PROCESS);
+    ).toContainText(IN_PROGRESS);
     await expect(
       table.getByRole('row').filter({ hasText: 'Item 3' }),
     ).toContainText('—');
   });
 
-  test('cancela o processo depois da confirmação, e desistir mantém o processo', async ({
+  test('cancela o processo depois da confirmação, com o motivo, e desistir mantém o processo', async ({
     page,
+    runs,
   }) => {
+    runs.startOnCard({ cardId: CARD_ID, bindingKey: MAIN_PROCESS_ID });
     await openBoard(page);
-    const section = await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: EXAMPLE_PROCESS,
-    });
+    const section = await openCardProcess({ page, cardTitle: CARD });
     const cancel = section.getByRole('button', { name: 'Cancelar processo' });
 
     await cancel.click();
@@ -204,76 +270,46 @@ test.describe('quadro kanban: processo no card', () => {
     });
     await confirm.getByRole('button', { name: 'Manter o processo' }).click();
     await expect(confirm).toBeHidden();
-    await expect(cancel).toBeFocused();
-    await expect(activeStep(section, 'Primeira etapa')).toBeVisible();
+    await expect(runStep({ section, name: 'Primeira etapa' })).toBeVisible();
+    expect(runs.lifecycleOf(CARD_ID)).toBe('active');
 
     await cancel.click();
+    await confirm.getByLabel('Motivo (opcional)').fill('Pedido duplicado');
     await confirm.getByRole('button', { name: 'Cancelar processo' }).click();
-    await expect(section.getByText('Cancelado', { exact: true })).toBeVisible();
+
+    await expect(announcement(page)).toHaveText(
+      'Cancelamento pedido. O processo encerra em instantes.',
+    );
+    await expect(situationTitle(section, 'Movimento salvo')).toBeVisible();
     await expect(section).toContainText(
-      'Processo cancelado. Etapas pendentes: Primeira etapa.',
+      'O processo foi cancelado: Pedido duplicado',
     );
-    await expect(card(page, CARD)).toContainText(
-      `Processo ${EXAMPLE_PROCESS}: cancelado`,
-    );
+    await expect(runStep({ section, name: 'Primeira etapa' })).toHaveCount(0);
+    expect(runs.lifecycleOf(CARD_ID)).toBe('closed');
   });
 
-  test('inicia outro processo depois do fim e remove o processo encerrado', async ({
+  test('depois do fim do processo, inicia outro processo vinculado no card', async ({
     page,
+    board,
     processes,
   }) => {
     processes.seed(purchaseProcess());
-    await openBoard(page);
-    const section = await startProcess({
-      page,
-      cardTitle: CARD,
-      processName: EXAMPLE_PROCESS,
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: PURCHASE_ID },
     });
-    await activeStep(section, 'Primeira etapa')
-      .getByRole('button', { name: 'Concluir etapa' })
-      .click();
-    await expect(section.getByText('Concluído', { exact: true })).toBeVisible();
-
-    await chooseProcess({
-      section,
-      processName: PURCHASE_PROCESS,
-      openLabel: 'Iniciar outro processo',
-    });
-    await expect(section).toContainText(PURCHASE_PROCESS);
-    await expect(activeStep(section, 'Preencher o pedido')).toBeVisible();
-
-    await section.getByRole('button', { name: 'Cancelar processo' }).click();
-    await page
-      .getByRole('dialog', { name: `Cancelar o processo ${PURCHASE_PROCESS}` })
-      .getByRole('button', { name: 'Cancelar processo' })
-      .click();
-    await section.getByRole('button', { name: 'Remover processo' }).click();
-
-    await expect(section).toContainText(NO_PROCESS);
-    await expect(announcement(page)).toHaveText(
-      `Processo ${PURCHASE_PROCESS} removido do card.`,
-    );
-    await expect(card(page, CARD)).not.toContainText(PURCHASE_PROCESS);
-  });
-
-  test('sem processo publicado, leva ao editor de processos', async ({
-    page,
-    processes,
-  }) => {
-    processes.seed(unpublishedInitialProcess());
     await openBoard(page);
-    const section = processSection(await openCard(page, CARD));
+    const section = await openCardProcess({ page, cardTitle: CARD });
+    await startLinkedProcess({ section, binding: EXAMPLE_BINDING });
+    await completeStep({ page, section, stepName: 'Primeira etapa' });
+    await expect(section).toContainText('O processo terminou: Concluído.');
 
-    await section.getByRole('button', { name: 'Escolher processo' }).click();
+    await expect(situationTitle(section, 'Movimento salvo')).toBeVisible();
+    await startLinkedProcess({ section, binding: PURCHASE_BINDING });
 
-    await expect(section).toContainText(
-      'Nenhum processo publicado ainda. Desenhe e publique um processo para os cards poderem segui-lo.',
-    );
     await expect(
-      section.getByRole('link', { name: 'Abrir o editor de processos' }),
-    ).toHaveAttribute('href', '/processos');
-    await expect(
-      section.getByRole('button', { name: 'Iniciar processo' }),
-    ).toHaveCount(0);
+      runStep({ section, name: 'Preencher o pedido' }),
+    ).toBeVisible();
+    await expect(section).toContainText(`${PURCHASE_PROCESS}, versão 1`);
   });
 });

@@ -1,13 +1,20 @@
 import { expect, type Page } from '@playwright/test';
 
-import { card, closeCard, openBoard } from './support/board-screen';
-import { startProcess } from './support/card-process-screen';
-import {
-  EXAMPLE_PROCESS,
-  PURCHASE_PROCESS,
-  purchaseProcess,
-} from './support/process-documents';
+import { card, openBoard } from './support/board-screen';
+import { seedBinding } from './support/board-setup';
+import { MAIN_PROCESS_ID, purchaseProcess } from './support/process-documents';
 import { test } from './support/session-test';
+
+const PURCHASE_ID = 'process-purchase';
+const STEP_COLUMNS = [
+  'Cartão',
+  'Coluna',
+  'Etapa',
+  'Tipo',
+  'Responsável',
+  'Desde',
+  'Ações',
+];
 
 function cardsTable(page: Page) {
   return page.getByRole('table', { name: 'Cards do quadro, um por linha' });
@@ -69,64 +76,67 @@ test.describe('quadro kanban: filtro de hierarquia e lista em árvore', () => {
 });
 
 test.describe('quadro kanban: visão das etapas pendentes', () => {
-  test('lista as etapas, filtra por papel e abre o card da linha pelo teclado', async ({
+  test('lista as etapas abertas do quadro, decide uma e abre o card da linha pelo teclado', async ({
     page,
+    board,
     processes,
+    runs,
   }) => {
     processes.seed(purchaseProcess());
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: PURCHASE_ID },
+    });
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: MAIN_PROCESS_ID },
+    });
+    runs.startOnCard({ cardId: 'item-4', bindingKey: PURCHASE_ID });
+    runs.startOnCard({ cardId: 'item-2', bindingKey: MAIN_PROCESS_ID });
     await openBoard(page);
-    await startProcess({
-      page,
-      cardTitle: 'Item 4',
-      processName: PURCHASE_PROCESS,
-    });
-    await closeCard(page);
-    await startProcess({
-      page,
-      cardTitle: 'Item 2',
-      processName: EXAMPLE_PROCESS,
-    });
-    await closeCard(page);
 
     await page.getByRole('button', { name: 'Etapas' }).click();
     const table = stepsTable(page);
     await expect(table.getByRole('rowheader')).toHaveText([
-      /Preencher o pedido/,
-      /Primeira etapa/,
+      'Preencher o pedido',
+      'Primeira etapa',
     ]);
     await expect(page.getByText('2 etapas pendentes')).toBeVisible();
-    for (const name of [
-      'Card',
-      'Coluna',
-      'Etapa',
-      'Tipo',
-      'Papel',
-      'Responsável',
-      'Desde',
-      'Prazo',
-    ]) {
-      await expect(table.getByRole('columnheader', { name })).toBeVisible();
-    }
+    await expect(table.getByRole('columnheader')).toHaveText(STEP_COLUMNS);
+    const example = table
+      .getByRole('row')
+      .filter({ hasText: 'Primeira etapa' });
+    await expect(example).toContainText('A fazer');
+    await expect(example).toContainText('Etapa');
 
-    const role = page.getByLabel('Papel', { exact: true });
-    await role.selectOption('role:Solicitante');
+    await example
+      .getByRole('button', { name: 'Decidir: Primeira etapa' })
+      .click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Decidir: Primeira etapa',
+    });
+    await dialog.getByRole('button', { name: 'Concluir etapa' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByText(
+        'Primeira etapa: Decisão gravada. O processo segue em instantes.',
+      ),
+    ).toBeVisible();
     await expect(table.getByRole('rowheader')).toHaveText([
-      /Preencher o pedido/,
+      'Preencher o pedido',
     ]);
-    await expect(page.getByText('1 de 2 etapas pendentes')).toBeVisible();
-    await role.selectOption('none');
-    await expect(table.getByRole('rowheader')).toHaveText([/Primeira etapa/]);
+    await expect(page.getByText('1 etapa pendente')).toBeVisible();
 
-    const open = table.getByRole('button', { name: 'Item 2', exact: true });
+    const open = table.getByRole('button', { name: 'Item 4', exact: true });
     await open.focus();
     await page.keyboard.press('Enter');
     const details = page.getByRole('dialog', { name: 'Detalhes do card' });
-    await expect(details.getByLabel('Título')).toHaveValue('Item 2');
+    await expect(details.getByLabel('Título')).toHaveValue('Item 4');
     await details.getByRole('button', { name: 'Fechar os detalhes' }).click();
     await expect(open).toBeFocused();
   });
 
-  test('sem processo em andamento, mostra o estado vazio', async ({ page }) => {
+  test('sem etapa aberta, mostra o estado vazio', async ({ page }) => {
     await openBoard(page);
 
     await page.getByRole('button', { name: 'Etapas' }).click();
@@ -136,7 +146,7 @@ test.describe('quadro kanban: visão das etapas pendentes', () => {
     ).toBeVisible();
     await expect(
       page.getByText(
-        'As etapas dos processos em andamento nos cards aparecem aqui.',
+        'As etapas dos processos em andamento nos cartões aparecem aqui.',
       ),
     ).toBeVisible();
     await expect(stepsTable(page)).toHaveCount(0);

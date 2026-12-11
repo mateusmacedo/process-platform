@@ -1,11 +1,16 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { openBoard } from './support/board-screen';
+import type { BoardWorld } from './support/board-service/world';
+import { seedBinding } from './support/board-setup';
 import {
-  activeStep,
-  startProcess,
-  trailSummary,
+  openCardProcess,
+  openStepDecision,
+  runStep,
+  startLinkedProcess,
 } from './support/card-process-screen';
+import type { ProcessRuns } from './support/execution/process-runs';
+import type { ScriptStep } from './support/execution/run-scripts';
 import {
   connect,
   type DraftNode,
@@ -140,28 +145,59 @@ async function openOrderEditor(page: Page) {
 
 interface OrderParams {
   readonly page: Page;
+  readonly board: BoardWorld;
+  readonly runs: ProcessRuns;
   /** Valor do pedido, como a pessoa digita. */
   readonly amount: string;
+  /**
+   * A etapa em que o `run` para depois do pedido: o caminho que a condição escolhe no serviço e, quando o teste diz, os
+   * valores iniciais que o interpretador calcularia e o que a decisão automática deixou.
+   */
+  readonly next: string | ScriptStep;
 }
 
-/** Inicia o processo no card "Item 1" e conclui o pedido com o valor dado; devolve a seção "Processo". */
-async function placeOrder({ page, amount }: OrderParams): Promise<Locator> {
-  await openBoard(page);
-  const section = await startProcess({
-    page,
-    cardTitle: 'Item 1',
-    processName: PROCESS_NAME,
+/**
+ * Vincula a versão publicada ao quadro, inicia o processo no card "Item 1" e decide o pedido com o valor dado;
+ * devolve a seção "Processo".
+ *
+ * WHY: só o `run` avalia a condição (CEL); o `run` simulado não a avalia e segue pelo caminho que o teste diz.
+ */
+async function placeOrder(params: OrderParams): Promise<Locator> {
+  const { page, board, runs, amount, next } = params;
+  seedBinding({
+    board,
+    binding: { triggerColumnId: 'done', processId: PROCESS_ID },
   });
-  const order = activeStep(section, 'Pedido');
+  runs.script({ processId: PROCESS_ID, stops: [['order'], [next]] });
+  await openBoard(page);
+  const section = await openCardProcess({ page, cardTitle: 'Item 1' });
+  await startLinkedProcess({ section, binding: `${PROCESS_NAME}, versão 1` });
+  const order = await openStepDecision({ page, section, stepName: 'Pedido' });
   await order.getByLabel('Valor', { exact: true }).fill(amount);
   await order.getByRole('button', { name: 'Concluir etapa' }).click();
+  await expect(order).toBeHidden();
   return section;
 }
 
+interface DecidedValuesParams {
+  readonly runs: ProcessRuns;
+  readonly stepName: string;
+}
+
+/** Os valores que a decisão da etapa levou ao `task`. */
+function decidedValues({ runs, stepName }: DecidedValuesParams): unknown {
+  const task = runs.world.tasks.find(
+    (candidate) => candidate.stepName === stepName,
+  );
+  return task?.decision?.values;
+}
+
 test.describe('Dados entre etapas', () => {
-  test('a decisão segue sozinha pela condição montada no construtor', async ({
+  test('a condição montada no construtor é publicada, e o valor do pedido vai ao serviço que decide o caminho', async ({
     page,
+    board,
     processes,
+    runs,
   }) => {
     seedOrderProcess({ processes });
     await openOrderEditor(page);
@@ -184,38 +220,63 @@ test.describe('Dados entre etapas', () => {
     ).toHaveValue(RULE);
     await publish(page, 1);
 
-    const section = await placeOrder({ page, amount: '1500' });
+    const section = await placeOrder({
+      page,
+      board,
+      runs,
+      amount: '1500',
+      next: 'board',
+    });
 
-    await expect(activeStep(section, 'Aprovar na diretoria')).toBeVisible();
-    await expect(activeStep(section, 'Valor alto?')).toHaveCount(0);
-    await trailSummary(section).click();
     await expect(
-      section.getByText(
-        'Etapa Valor alto?, caminho escolhido: Alto (pela regra).',
-      ),
+      runStep({ section, name: 'Aprovar na diretoria' }),
     ).toBeVisible();
+    await expect(runStep({ section, name: 'Valor alto?' })).toHaveCount(0);
+    expect(decidedValues({ runs, stepName: 'Pedido' })).toEqual({
+      'f-valor': 1500,
+    });
+    const published = processes.find(PROCESS_ID)?.versions[0]?.document;
+    expect(JSON.stringify(published)).toContain(RULE);
   });
 
   test('pelo caminho padrão, a etapa seguinte abre com o valor calculado e o card lista os dados', async ({
     page,
+    board,
     processes,
+    runs,
   }) => {
     seedOrderProcess({ processes, condition: RULE });
     await openOrderEditor(page);
     await publish(page, 1);
 
-    const section = await placeOrder({ page, amount: '500' });
-
-    const buy = activeStep(section, 'Comprar');
-    await expect(buy.getByLabel('Total', { exact: true })).toHaveValue('1000');
+    const section = await placeOrder({
+      page,
+      board,
+      runs,
+      amount: '500',
+      next: {
+        step: 'buy',
+        initialValues: { 'f-total': '1000' },
+        passedThrough: { range: { exit: 'Baixo' } },
+      },
+    });
 
     await section
       .getByRole('button', { name: 'Dados do processo (2 etapas)' })
       .click();
     const data = section.getByRole('list', { name: 'Dados do processo' });
+    await expect(data.getByText('Valor', { exact: true })).toBeVisible();
+    await expect(data.getByText('500', { exact: true })).toBeVisible();
     await expect(data.getByText('Caminho seguido')).toBeVisible();
     await expect(data.getByText('Baixo', { exact: true })).toBeVisible();
-    await expect(data.getByText('500', { exact: true })).toBeVisible();
+    const buy = await openStepDecision({ page, section, stepName: 'Comprar' });
+    await expect(buy.getByLabel('Total', { exact: true })).toHaveValue('1000');
+    await buy.getByRole('button', { name: 'Concluir etapa' }).click();
+    await expect(buy).toBeHidden();
+    expect(decidedValues({ runs, stepName: 'Comprar' })).toEqual({
+      'f-total': 1000,
+    });
+    await expect(section).toContainText('O processo terminou: Concluído.');
   });
 
   test('o editor aponta a condição que lê um dado que não existe e lista os dados disponíveis', async ({

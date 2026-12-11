@@ -2,62 +2,95 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { cardSection, openCard } from './board-screen';
 
-/** A seção "Processo" do painel do card. */
+/** A seção "Processo" do painel do card, lida do `run`. */
 export function processSection(details: Locator): Locator {
   return cardSection(details, 'Processo');
 }
 
-/** Uma etapa em que o processo do card está parado, pelo nome dela. */
-export function activeStep(section: Locator, name: string): Locator {
-  return section
-    .getByRole('list', { name: 'Etapas em andamento' })
-    .getByRole('listitem', { name, exact: true });
-}
-
-/** O resumo da trilha da execução, que abre e fecha a lista dos registros. */
-export function trailSummary(section: Locator): Locator {
-  return section.getByText(/^Trilha da execução \(\d+ registros?\)$/);
-}
-
-export interface ChooseProcessParams {
+export interface RunStepParams {
   readonly section: Locator;
-  readonly processName: string;
-  /** O botão que abre a escolha: "Escolher processo" sem processo, "Iniciar outro processo" depois do fim. */
-  readonly openLabel?: string;
-  readonly version?: number;
+  /** O nome da etapa em curso, como o `run` o devolve. */
+  readonly name: string;
 }
 
-/** Escolhe o processo no catálogo e o inicia, e espera a primeira etapa aparecer. */
-export async function chooseProcess({
+/** Uma etapa em curso da execução do card, pelo nome dela. */
+export function runStep({ section, name }: RunStepParams): Locator {
+  return section.getByRole('listitem').filter({
+    has: section.page().getByText(name, { exact: true }),
+  });
+}
+
+/** O título da situação do processo do card, como "Aguardando sua decisão" ou "Processo pausado". */
+export function situationTitle(section: Locator, title: string): Locator {
+  return section.getByText(title, { exact: true });
+}
+
+export interface DecisionDialogParams {
+  readonly page: Page;
+  readonly stepName: string;
+}
+
+/** A janela de decisão da etapa, aberta por "Decidir a etapa" ou "Decidir". */
+export function decisionDialog({
+  page,
+  stepName,
+}: DecisionDialogParams): Locator {
+  return page.getByRole('dialog', { name: `Decidir: ${stepName}` });
+}
+
+export interface OpenDecisionParams {
+  readonly page: Page;
+  readonly section: Locator;
+  readonly stepName: string;
+}
+
+/** Abre a janela de decisão da etapa em curso pelo botão dela na seção do card. */
+export async function openStepDecision({
+  page,
   section,
-  processName,
-  openLabel = 'Escolher processo',
-  version = 1,
-}: ChooseProcessParams) {
-  await section.getByRole('button', { name: openLabel }).click();
-  await section
-    .getByLabel('Processo', { exact: true })
-    .selectOption({ label: `${processName} (versão ${version})` });
-  await section.getByRole('button', { name: 'Iniciar processo' }).click();
-  await expect(
-    section.getByRole('list', { name: 'Etapas em andamento' }),
-  ).toBeVisible();
+  stepName,
+}: OpenDecisionParams): Promise<Locator> {
+  await runStep({ section, name: stepName })
+    .getByRole('button', { name: 'Decidir a etapa' })
+    .click();
+  const dialog = decisionDialog({ page, stepName });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
-export interface StartProcessParams {
+/** Abre a decisão da etapa que não pede dados e a conclui, esperando a janela fechar. */
+export async function completeStep(params: OpenDecisionParams): Promise<void> {
+  const dialog = await openStepDecision(params);
+  await dialog.getByRole('button', { name: 'Concluir etapa' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+export interface StartLinkedParams {
+  readonly section: Locator;
+  /** O vínculo como a lista o mostra: "<processo>, versão <n>". */
+  readonly binding: string;
+}
+
+/** Inicia à mão, na seção do card, o processo de um vínculo do quadro. */
+export async function startLinkedProcess({
+  section,
+  binding,
+}: StartLinkedParams): Promise<void> {
+  await section
+    .getByLabel('Iniciar um processo vinculado')
+    .selectOption({ label: binding });
+  await section.getByRole('button', { name: 'Iniciar processo' }).click();
+}
+
+export interface OpenProcessParams {
   readonly page: Page;
   readonly cardTitle: string;
-  readonly processName: string;
 }
 
-/** Abre o card, inicia o processo nele e devolve a seção "Processo" do painel. */
-export async function startProcess({
+/** Abre o card e devolve a seção "Processo" do painel dele. */
+export async function openCardProcess({
   page,
   cardTitle,
-  processName,
-}: StartProcessParams): Promise<Locator> {
-  const details = await openCard(page, cardTitle);
-  const section = processSection(details);
-  await chooseProcess({ section, processName });
-  return section;
+}: OpenProcessParams): Promise<Locator> {
+  return processSection(await openCard(page, cardTitle));
 }

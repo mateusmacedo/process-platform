@@ -6,11 +6,13 @@ import type { Page } from '@playwright/test';
 import { loadOpenApiContract, type OpenApiContract } from '../openapi-contract';
 import { installServiceFake, type ServiceFake } from '../openapi-service';
 import { isBoardCall } from '../panel-api-routes';
+import { BINDING_HANDLERS } from './binding-handlers';
 import { BOARD_HANDLERS } from './board-handlers';
 import { CARD_CONTENT_HANDLERS } from './card-content-handlers';
 import { CARD_DETAIL_HANDLERS } from './card-detail-handlers';
 import { CARD_HANDLERS } from './card-handlers';
 import { CARD_LINK_HANDLERS } from './card-link-handlers';
+import { CARD_PROCESS_HANDLERS } from './card-process-handlers';
 import { CARD_TREE_HANDLERS } from './card-tree-handlers';
 import { COLUMN_HANDLERS } from './column-handlers';
 import type { HandlerTable } from './handler';
@@ -37,6 +39,8 @@ const HANDLERS: HandlerTable = {
   ...CARD_TREE_HANDLERS,
   ...CARD_LINK_HANDLERS,
   ...CARD_CONTENT_HANDLERS,
+  ...BINDING_HANDLERS,
+  ...CARD_PROCESS_HANDLERS,
 };
 
 let sharedContract: OpenApiContract | null = null;

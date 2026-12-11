@@ -1,6 +1,7 @@
 import type { RefusalReason } from '../service-refusal';
 import { newId, refuseConflict } from './handler';
 import type { BoardRecord, CardRecord, ColumnRecord } from './records';
+import { requireColumnEntry, requireProcessAtDone } from './run-guards';
 import type { BoardWorld } from './world';
 
 const POSITION_GAP = 1;
@@ -96,17 +97,22 @@ interface Move {
   readonly card: CardRecord;
 }
 
-/** As recusas do movimento para outra coluna: a de origem travada, a entrada no destino e a coluna de conclusão. */
+/**
+ * As recusas do movimento para outra coluna: a guarda das colunas do processo, a de origem travada, a entrada no
+ * destino e as barreiras da coluna de conclusão.
+ */
 export function admitMove({ world, board, column, card }: Move): void {
   if (column.id === card.columnId) {
     return;
   }
+  requireColumnEntry({ world, board, card, column });
   const origin = world.column({ board, columnId: card.columnId });
   if (origin.locked) {
     refuseConflict(COLUMN_LOCKED);
   }
   admit({ world, board, column, card });
   if (column.id === board.doneColumnId) {
+    requireProcessAtDone({ world, board, card, column });
     holdAtDone({ world, board, card });
   }
 }
@@ -183,8 +189,8 @@ export function placeNewCard({
     blockedBy: [],
     relatedCardIds: [],
     archived: null,
-    legacyProcess: null,
-    legacyStepOf: null,
+    run: null,
+    delegatedTaskId: null,
     revision: 1,
     position: positionIn({ world, board, columnId }),
   });

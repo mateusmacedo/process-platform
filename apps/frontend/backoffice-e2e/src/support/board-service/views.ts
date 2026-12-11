@@ -1,5 +1,6 @@
 import type {
   AttachmentRecord,
+  BindingRecord,
   BoardRecord,
   CardRecord,
   CardTypeRecord,
@@ -27,6 +28,8 @@ export interface CardTypeViewParams {
 export interface CardViewParams {
   readonly world: BoardWorld;
   readonly card: CardRecord;
+  /** Verdadeiro só na resposta do pedido que reservou a execução, como o `board` responde. */
+  readonly startPending?: boolean;
 }
 
 function liveCards({ world, board }: BoardViewParams): CardRecord[] {
@@ -44,7 +47,6 @@ export function boardView({ world, board }: BoardViewParams): JsonObject {
     doneColumnId: board.doneColumnId,
     labels: board.labels.map((label) => ({ ...label })),
     cardCount: liveCards({ world, board }).length,
-    legacyBindings: board.legacyBindings,
     revision: board.revision,
   };
 }
@@ -111,7 +113,11 @@ function childrenSummary({ world, card }: CardViewParams): JsonObject {
   return { total: children.length, done: done.length };
 }
 
-export function cardView({ world, card }: CardViewParams): JsonObject {
+export function cardView({
+  world,
+  card,
+  startPending = false,
+}: CardViewParams): JsonObject {
   const board = world.boardOf(card);
   const attachments = world.attachments.filter(
     (attachment) => attachment.cardId === card.id,
@@ -137,8 +143,9 @@ export function cardView({ world, card }: CardViewParams): JsonObject {
     relatedCardIds: [...card.relatedCardIds],
     children: childrenSummary({ world, card }),
     archived: card.archived === null ? null : { ...card.archived },
-    legacyProcess: card.legacyProcess,
-    legacyStepOf: card.legacyStepOf,
+    runId: card.run?.runId ?? null,
+    startPending: startPending && card.run !== null,
+    delegatedTaskId: card.delegatedTaskId,
     revision: card.revision,
   };
 }
@@ -167,5 +174,28 @@ export function relationView({ world, card }: CardViewParams): JsonObject {
     boardId: board.id,
     boardName: board.name,
     archived: card.archived !== null,
+  };
+}
+
+/** O vínculo como o `board` o devolve: o gatilho, o processo, os marcos, as colunas protegidas e se está em uso. */
+export function bindingView(binding: BindingRecord): JsonObject {
+  return {
+    bindingKey: binding.bindingKey,
+    version: binding.version,
+    trigger: {
+      event: 'card.enteredColumn',
+      origin: 'human',
+      columnId: binding.trigger.columnId,
+      cardTypeMatch: binding.trigger.cardTypeMatch,
+      cardTypeId: binding.trigger.cardTypeId,
+    },
+    processId: binding.processId,
+    processVersion: binding.processVersion,
+    milestones: binding.milestones.map((milestone) => ({ ...milestone })),
+    guardedColumnIds: [...binding.guardedColumnIds],
+    manualColumnChangesDuringRun: binding.manualColumnChangesDuringRun,
+    activatedBy: binding.activatedBy,
+    activatedAt: binding.activatedAt,
+    active: binding.active,
   };
 }
