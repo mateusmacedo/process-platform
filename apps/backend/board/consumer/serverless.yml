@@ -35,12 +35,17 @@ custom:
 
 # WHY: em provider.architecture, o native-image não faz cross-compile; o
 # executável tem a arquitetura da máquina do build.
-# NOTE: a tabela e o stream são do Terraform (ADR 0004): o serviço só lê o nome
-# e os ARNs no contrato SSM, e o deploy falha se eles ainda não existirem. A
-# role lê o stream, manda para a fila de falhas e, na tabela, só lê (o cartão,
-# o quadro e as colunas pela chave, os vizinhos pelo gsi1 e o recibo) e grava o
-# movimento: a transação pede PutItem para cada item que grava e
-# ConditionCheckItem para os bloqueadores que só confere.
+# NOTE: a tabela, o stream e o barramento de domínio são do Terraform (ADR
+# 0004): o serviço só lê o nome e os ARNs no contrato SSM, e o deploy falha se
+# eles ainda não existirem. A role lê o stream, manda para a fila de falhas e,
+# na tabela, só lê (o cartão, o quadro e as colunas pela chave, os vizinhos
+# pelo gsi1 e o recibo) e grava o movimento: a transação pede PutItem para cada
+# item que grava e ConditionCheckItem para os bloqueadores que só confere. O
+# publicador e a varredura da outbox (ADR 0040) publicam só no barramento de
+# domínio, marcam o envio com UpdateItem na tabela e leem o índice esparso
+# gsi3 com Scan, porque a chave dele é por workspace. A fila de entrada
+# board-inbox, com a DLQ, também é do Terraform (L2): a função commands só lê o
+# ARN dela no SSM, e a role recebe, apaga e devolve as mensagens dela.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -53,6 +58,7 @@ provider:
   environment:
     LOG_LEVEL: ${ssm:${self:custom.ssm}/board-consumer/config/log-level, 'info'}
     BOARD_TABLE_NAME: ${ssm:${self:custom.ssm}/board/table/name}
+    DOMAIN_BUS_ARN: ${ssm:${self:custom.ssm}/events/domain-bus/arn}
   iam:
     role:
       statements:
@@ -67,6 +73,21 @@ provider:
             - ${ssm:${self:custom.ssm}/board/table/arn}/index/*
         - Effect: Allow
           Action:
+            - dynamodb:UpdateItem
+          Resource:
+            - ${ssm:${self:custom.ssm}/board/table/arn}
+        - Effect: Allow
+          Action:
+            - dynamodb:Scan
+          Resource:
+            - ${ssm:${self:custom.ssm}/board/table/arn}/index/gsi3
+        - Effect: Allow
+          Action:
+            - events:PutEvents
+          Resource:
+            - ${ssm:${self:custom.ssm}/events/domain-bus/arn}
+        - Effect: Allow
+          Action:
             - dynamodb:DescribeStream
             - dynamodb:GetRecords
             - dynamodb:GetShardIterator
@@ -78,6 +99,14 @@ provider:
             - sqs:SendMessage
           Resource:
             - Fn::GetAtt: [FailedBatches, Arn]
+        - Effect: Allow
+          Action:
+            - sqs:ReceiveMessage
+            - sqs:DeleteMessage
+            - sqs:ChangeMessageVisibility
+            - sqs:GetQueueAttributes
+          Resource:
+            - ${ssm:${self:custom.ssm}/board/inbox-queue/arn}
 
 package:
   individually: true
@@ -89,6 +118,15 @@ package:
 # (ReportBatchItemFailures), as tentativas têm fim e a divisão do lote isola o
 # registro que derruba a função; o que esgota as tentativas vai para a fila de
 # falhas, com o shard e a faixa de sequência para reprocessar.
+# NOTE: o publisher da outbox tem gatilho próprio no mesmo stream (relatório da
+# 03, E11), para a falha de uma política não segurar a publicação, com o lote,
+# as tentativas e a fila de falhas do stream; o sweep republica a outbox
+# pendente além do prazo (ADR 0040), e a regra agendada é dele e pode morrer
+# com ele.
+# WHY: a função commands consome a board-inbox (ADR 0040) em lotes de 5, com
+# prazo de 10 s por mensagem, para o pior lote caber no timeout de 60 s; a
+# resposta lista só as mensagens que falharam (ReportBatchItemFailures), e o
+# SQS as entrega de novo até a DLQ da fila, que é do Terraform.
 functions:
   stream:
     handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
@@ -111,9 +149,51 @@ functions:
                 Fn::GetAtt: [FailedBatches, Arn]
               type: sqs
 
-# NOTE: a fila de falhas pertence só a esta função e pode morrer com ela (ADR
-# 0004): ela guarda a posição dos lotes que esgotaram as tentativas, e não os
-# dados, que ficam na tabela.
+  publisher:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: publisher
+    events:
+      - stream:
+          type: dynamodb
+          arn: ${ssm:${self:custom.ssm}/board/table/stream-arn}
+          startingPosition: LATEST
+          batchSize: 100
+          maximumRetryAttempts: 5
+          bisectBatchOnFunctionError: true
+          functionResponseType: ReportBatchItemFailures
+          destinations:
+            onFailure:
+              arn:
+                Fn::GetAtt: [FailedBatches, Arn]
+              type: sqs
+
+  sweep:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: sweep
+    events:
+      - schedule: rate(1 minute)
+  commands:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: commands
+    events:
+      - sqs:
+          arn: ${ssm:${self:custom.ssm}/board/inbox-queue/arn}
+          batchSize: 5
+          functionResponseType: ReportBatchItemFailures
+
+# NOTE: a fila de falhas pertence só a estas funções e pode morrer com elas
+# (ADR 0004): ela guarda a posição dos lotes do stream que esgotaram as
+# tentativas, das funções stream e publisher, e não os dados, que ficam na
+# tabela.
 resources:
   Resources:
     FailedBatches:

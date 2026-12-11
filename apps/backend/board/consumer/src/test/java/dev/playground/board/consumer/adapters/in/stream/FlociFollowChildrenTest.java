@@ -26,8 +26,10 @@ import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.WorkspaceGrants;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.persistence.CommandRecords;
+import dev.playground.board.persistence.DynamoBindings;
 import dev.playground.board.persistence.DynamoBoards;
 import dev.playground.board.persistence.DynamoCards;
 import dev.playground.board.persistence.DynamoColumns;
@@ -116,6 +118,8 @@ class FlociFollowChildrenTest {
   private final DynamoColumns columns = new DynamoColumns(enhanced, table,
       records);
   private final DynamoCards cards = new DynamoCards(enhanced, table, records);
+  private final DynamoBindings bindings = new DynamoBindings(enhanced, table,
+      records);
   private final WorkspaceId workspace = new WorkspaceId(
       "w-floci-" + UUID.randomUUID());
   private final Grants grants = requested -> Uni.createFrom()
@@ -153,6 +157,7 @@ class FlociFollowChildrenTest {
 
     assertEquals(0, handle(delivered).path("batchItemFailures").size());
     assertEquals(purchases.done(), columnOf(parent));
+    awaitTheParentMove(eventId, parent);
     assertEquals(1, causedBy(eventId));
     assertEquals(1, systemMoves(parent));
 
@@ -185,6 +190,7 @@ class FlociFollowChildrenTest {
     assertEquals(purchases.done(), columnWithin(parent, purchases.done()));
     List<Record> delivered = recordsUntilMoved(iterators, last);
     String eventId = movedEventOf(delivered, last);
+    awaitTheParentMove(eventId, parent);
     assertEquals(1, causedBy(eventId));
     assertEquals(0, handle(delivered).path("batchItemFailures").size());
     assertEquals(1, causedBy(eventId));
@@ -233,15 +239,18 @@ class FlociFollowChildrenTest {
 
   private CardId card(Purchases purchases, String title,
       Optional<CardId> parent) {
-    return awaited(new CreateCard(grants, boards, columns, cards,
-        () -> new CardId("card-" + UUID.randomUUID()), clock)
+    return awaited(new CreateCard(grants, boards, columns, cards, bindings,
+        () -> new CardId("card-" + UUID.randomUUID()),
+        () -> new RunId("run-" + UUID.randomUUID()), clock)
         .execute(new CreateCard.Command(workspace, purchases.board(),
             purchases.todo(), title, "", parent, request())))
         .card().id();
   }
 
   private void move(CardId card, ColumnId target) {
-    awaited(new MoveCard(grants, boards, columns, cards, clock)
+    awaited(new MoveCard(grants, boards, columns, cards, bindings,
+        (anyWorkspace, anyTask) -> Uni.createFrom().nullItem(),
+        () -> new RunId("run-" + UUID.randomUUID()), clock)
         .execute(new MoveCard.Command(workspace, card, target,
             Optional.empty(), Optional.empty(), request())));
   }
@@ -266,6 +275,26 @@ class FlociFollowChildrenTest {
       column = columnOf(card);
     }
     return column;
+  }
+
+  /**
+   * WHY: o movimento do pai é uma transação de outro processo (a Lambda
+   * implantada, que disputa o registro com o handler do teste), e o Floci a
+   * mostra item a item: o cartão aparece antes da outbox e da atividade, e o
+   * DynamoDB também não garante as duas leituras separadas de uma vez. Por
+   * isso o teste espera o efeito inteiro, como espera a coluna.
+   */
+  private void awaitTheParentMove(String eventId, CardId parent) {
+    long deadline = System.nanoTime() + STREAM_WAIT.toNanos();
+    while (!parentMoveLanded(eventId, parent)
+        && System.nanoTime() < deadline) {
+      Uni.createFrom().voidItem().onItem().delayIt().by(POLL).await()
+          .indefinitely();
+    }
+  }
+
+  private boolean parentMoveLanded(String eventId, CardId parent) {
+    return causedBy(eventId) >= 1 && systemMoves(parent) >= 1;
   }
 
   /** Os iteradores do fim de cada shard aberto, tomados antes da mudança. */

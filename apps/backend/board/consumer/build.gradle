@@ -6,7 +6,10 @@ plugins {
 // quarkus-amazon-lambda, porque a quarkus-amazon-lambda-http recusa outra
 // classe de handler no mesmo artefato (ADR 0008). Ele roda só na Lambda e usa
 // o núcleo do serviço do qual faz parte, e nunca a aplicação HTTP dele; os
-// adaptadores da tabela vêm da lib board-persistence, os mesmos da API.
+// adaptadores da tabela vêm da lib board-persistence, os mesmos da API, e o
+// publicador e a varredura da outbox, da lib outbox, com o cliente do
+// EventBridge da extensão (ADR 0040). O cliente do SQS só entra nos testes,
+// para o flociTest do publicador ler a fila de entrada do run.
 dependencies {
   implementation enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
@@ -14,6 +17,8 @@ dependencies {
       "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   implementation project(':board-core')
   implementation project(':board-persistence')
+  implementation project(':outbox')
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-eventbridge'
   implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-amazon-lambda'
   implementation 'io.quarkus:quarkus-arc'
@@ -22,6 +27,7 @@ dependencies {
 
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'org.mockito:mockito-core'
+  testImplementation 'software.amazon.awssdk:sqs'
 }
 
 // WHY: o teste marcado com a tag floci grava na tabela do Floci e fica fora do

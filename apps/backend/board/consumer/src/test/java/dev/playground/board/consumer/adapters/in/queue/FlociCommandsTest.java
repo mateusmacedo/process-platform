@@ -1,0 +1,324 @@
+package dev.playground.board.consumer.adapters.in.queue;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.playground.board.core.application.service.ActivateBinding;
+import dev.playground.board.core.application.service.AddColumn;
+import dev.playground.board.core.application.service.ApplyMilestone;
+import dev.playground.board.core.application.service.CloseCardRun;
+import dev.playground.board.core.application.service.CreateBoard;
+import dev.playground.board.core.application.service.CreateCard;
+import dev.playground.board.core.application.service.FinishDelegatedCard;
+import dev.playground.board.core.application.service.MoveCard;
+import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
+import dev.playground.board.core.domain.model.BindingKey;
+import dev.playground.board.core.domain.model.BindingTerms;
+import dev.playground.board.core.domain.model.BindingTrigger;
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardTypeMatch;
+import dev.playground.board.core.domain.model.CodePrefix;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommandRequest;
+import dev.playground.board.core.domain.model.IdempotencyKey;
+import dev.playground.board.core.domain.model.ManualColumnChanges;
+import dev.playground.board.core.domain.model.MilestoneColumn;
+import dev.playground.board.core.domain.model.PersonId;
+import dev.playground.board.core.domain.model.ProcessVersionRef;
+import dev.playground.board.core.domain.model.PublishedVersion;
+import dev.playground.board.core.domain.model.RunId;
+import dev.playground.board.core.domain.model.WorkspaceGrants;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Grants;
+import dev.playground.board.core.domain.port.out.ProcessVersions;
+import dev.playground.board.persistence.CommandRecords;
+import dev.playground.board.persistence.DynamoBindings;
+import dev.playground.board.persistence.DynamoBoards;
+import dev.playground.board.persistence.DynamoCardTypes;
+import dev.playground.board.persistence.DynamoCards;
+import dev.playground.board.persistence.DynamoColumns;
+import dev.playground.board.persistence.DynamoReceipts;
+import dev.playground.board.persistence.TableName;
+import io.smallrye.mutiny.Uni;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
+import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+
+/**
+ * A função {@code commands} contra a tabela {@code playground-local-board} do
+ * Floci, sem implantar nada: o vínculo, o cartão e o movimento que reserva a
+ * execução gravam pelos comandos do núcleo, e o lote da {@code board-inbox}
+ * chega ao handler montado como na aplicação, com o evento do barramento no
+ * corpo de cada mensagem. Cada teste usa um workspace novo, apagado no fim.
+ *
+ * <p>
+ * WHY: o lote é montado aqui, no formato que a fila entrega, em vez de lido
+ * da {@code board-inbox}: com a função {@code commands} implantada no Floci, a
+ * mensagem publicada seria consumida por ela antes do teste, e a entrega pelo
+ * barramento já foi provada no 03.3. Um JUnit sem {@code @QuarkusTest}, como
+ * os testes do stream, porque o consumidor só tem o runtime da Lambda.
+ */
+@Tag("floci")
+class FlociCommandsTest {
+
+  private static final String TABLE = "playground-local-board";
+  private static final String APPLIED = "card.milestone-applied.v1";
+  private static final URI FLOCI = URI.create("http://localhost:4566");
+  private static final Duration PATIENCE = Duration.ofSeconds(60);
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final PersonId ANA = new PersonId("p-floci-ana");
+  private static final StaticCredentialsProvider FAKE = StaticCredentialsProvider
+      .create(AwsBasicCredentials.create("test", "test"));
+
+  private final ClientOverrideConfiguration patience = ClientOverrideConfiguration
+      .builder().apiCallAttemptTimeout(Duration.ofSeconds(30))
+      .apiCallTimeout(PATIENCE).build();
+  private final DynamoDbAsyncClient dynamo = DynamoDbAsyncClient.builder()
+      .endpointOverride(FLOCI).region(Region.US_EAST_1)
+      .credentialsProvider(FAKE).overrideConfiguration(patience).build();
+  private final Clock clock = Clock.systemUTC();
+  private final TableName table = new TableName(TABLE);
+  private final CommandRecords records = new CommandRecords(dynamo, table,
+      new DynamoReceipts(dynamo, table, clock), clock);
+  private final DynamoDbEnhancedAsyncClient enhanced = DynamoDbEnhancedAsyncClient
+      .builder().dynamoDbClient(dynamo).build();
+  private final DynamoBoards boards = new DynamoBoards(enhanced, table,
+      records);
+  private final DynamoColumns columns = new DynamoColumns(enhanced, table,
+      records);
+  private final DynamoCards cards = new DynamoCards(enhanced, table, records);
+  private final DynamoCardTypes cardTypes = new DynamoCardTypes(enhanced,
+      table, records);
+  private final DynamoBindings bindings = new DynamoBindings(enhanced, table,
+      records);
+  private final WorkspaceId workspace = new WorkspaceId(
+      "w-floci-" + UUID.randomUUID());
+  private final Grants grants = requested -> Uni.createFrom()
+      .item(new WorkspaceGrants(requested, ANA, Set.of(BoardPermission.CREATE,
+          BoardPermission.UPDATE, BoardPermission.READ)));
+  private final ProcessVersions published = (requested, ref) -> Uni
+      .createFrom()
+      .item(new PublishedVersion(ref, true, Set.of("Em análise")));
+  private final CommandsHandler handler = new CommandsHandler(JSON,
+      new InboxCommands(
+          new ApplyMilestone(boards, columns, cards, bindings, clock),
+          new CloseCardRun(boards, columns, cards, clock),
+          new ReleaseDelegatedSteps(cards, clock),
+          new FinishDelegatedCard(boards, columns, cards, clock)));
+
+  /** O quadro com "A fazer", "Em revisão" (o gatilho) e "Em análise". */
+  private record Contracts(BoardId board, ColumnId todo, ColumnId review,
+      ColumnId analysis) {
+  }
+
+  @AfterEach
+  void removeTheWorkspace() {
+    for (Map<String, AttributeValue> item : scan("begins_with(pk, :ws)",
+        Map.of(":ws", AttributeValue.fromS("WS#" + workspace.value() + "#")),
+        Map.of())) {
+      awaited(dynamo.deleteItem(request -> request.tableName(TABLE)
+          .key(Map.of("pk", item.get("pk"), "sk", item.get("sk")))));
+    }
+  }
+
+  @Test
+  void movesTheCardToTheMilestoneColumnOnceEvenWithTheMessageRepeated()
+      throws IOException {
+    Contracts contracts = contracts();
+    CardId card = runningCard(contracts);
+    String eventId = UUID.randomUUID().toString();
+    ObjectNode request = message("card.milestone-requested.v1", eventId,
+        JSON.createObjectNode().put("runId", runOf(card)).put("cardId",
+            card.value()).put("boardId", contracts.board().value())
+            .put("milestone", "Em análise"));
+
+    assertEquals(0, failures(handle(request)));
+    assertEquals(0, failures(handle(request)));
+
+    assertEquals(contracts.analysis(), stored(card).column());
+    List<Map<String, AttributeValue>> answers = answersTo(card);
+    assertEquals(1, answers.size());
+    assertEquals(eventId, answers.get(0).get("causationId").s());
+    JsonNode body = JSON.readTree(answers.get(0).get("body").s());
+    assertEquals("applied", body.path("result").asText());
+    assertEquals(contracts.analysis().value(),
+        body.path("columnId").asText());
+  }
+
+  @Test
+  void releasesTheReservationWhenTheRunCloses() throws IOException {
+    Contracts contracts = contracts();
+    CardId card = runningCard(contracts);
+    ObjectNode closed = message("run.closed.v1", UUID.randomUUID().toString(),
+        JSON.createObjectNode().put("runId", runOf(card)).put("cardId",
+            card.value()).put("boardId", contracts.board().value())
+            .put("cause", "cancelled"));
+
+    assertEquals(0, failures(handle(closed)));
+
+    assertEquals(Optional.empty(), stored(card).run());
+  }
+
+  private Contracts contracts() {
+    Board board = awaited(new CreateBoard(grants, boards,
+        () -> new BoardId("b-" + UUID.randomUUID()), clock)
+        .execute(new CreateBoard.Command(workspace, "Contratos",
+            CodePrefix.standard(), request())));
+    AddColumn addColumn = new AddColumn(grants, boards, columns,
+        () -> new ColumnId("c-" + UUID.randomUUID()), clock);
+    ColumnId todo = column(addColumn, board, "A fazer");
+    ColumnId review = column(addColumn, board, "Em revisão");
+    ColumnId analysis = column(addColumn, board, "Em análise");
+    BindingTerms terms = new BindingTerms(
+        new BindingTrigger(review, CardTypeMatch.any()),
+        new ProcessVersionRef("proc-floci", 1),
+        List.of(new MilestoneColumn("Em análise", analysis)), List.of(),
+        ManualColumnChanges.ALLOWED);
+    awaited(new ActivateBinding(grants, new ActivateBinding.Reads(boards,
+        columns, cardTypes, bindings, published), clock)
+        .execute(new ActivateBinding.Command(workspace, board.id(),
+            new BindingKey("contract-review"), terms, Optional.empty(),
+            request())));
+    return new Contracts(board.id(), todo, review, analysis);
+  }
+
+  private ColumnId column(AddColumn addColumn, Board board, String name) {
+    return awaited(addColumn.execute(
+        new AddColumn.Command(workspace, board.id(), name, request()))).id();
+  }
+
+  /** O cartão criado em "A fazer" e levado ao gatilho, com a execução. */
+  private CardId runningCard(Contracts contracts) {
+    CardId card = awaited(new CreateCard(grants, boards, columns, cards,
+        bindings, () -> new CardId("card-" + UUID.randomUUID()),
+        () -> new RunId("run-" + UUID.randomUUID()), clock)
+        .execute(new CreateCard.Command(workspace, contracts.board(),
+            contracts.todo(), "Contrato de locação", "", request())))
+        .card().id();
+    awaited(new MoveCard(grants, boards, columns, cards, bindings,
+        (anyWorkspace, anyTask) -> Uni.createFrom().nullItem(),
+        () -> new RunId("run-" + UUID.randomUUID()), clock)
+        .execute(new MoveCard.Command(workspace, card, contracts.review(),
+            Optional.empty(), Optional.empty(), request())));
+    return card;
+  }
+
+  private Card stored(CardId card) {
+    return awaited(cards.find(workspace, card));
+  }
+
+  private String runOf(CardId card) {
+    return stored(card).run().orElseThrow().run().value();
+  }
+
+  private static CommandRequest request() {
+    String key = UUID.randomUUID().toString();
+    return new CommandRequest(new IdempotencyKey(key), "hash-" + key,
+        "floci-" + key);
+  }
+
+  /** O evento do barramento, como a regra o entrega na fila de entrada. */
+  private ObjectNode message(String type, String eventId, ObjectNode body) {
+    ObjectNode event = JSON.createObjectNode();
+    event.put("version", "0");
+    event.put("id", UUID.randomUUID().toString());
+    event.put("detail-type", type);
+    event.put("source", "dev.playground.run");
+    ObjectNode detail = event.putObject("detail");
+    detail.put("eventId", eventId);
+    detail.put("type", type);
+    detail.put("workspaceId", workspace.value());
+    detail.put("aggregateId", body.path("runId").asText());
+    detail.put("aggregateVersion", 3);
+    detail.put("actor", "system");
+    detail.put("correlationId", "floci-correlation");
+    detail.put("causationId", UUID.randomUUID().toString());
+    detail.put("origin", "run");
+    detail.put("occurredAt", clock.instant().toString());
+    detail.set("body", body);
+    return event;
+  }
+
+  private JsonNode handle(ObjectNode event) throws IOException {
+    ObjectNode batch = JSON.createObjectNode();
+    batch.putArray("Records").addObject()
+        .put("messageId", UUID.randomUUID().toString())
+        .put("body", event.toString());
+    ByteArrayOutputStream output = new ByteArrayOutputStream();
+    handler.handleRequest(new ByteArrayInputStream(
+        JSON.writeValueAsBytes(batch)), output, null);
+    return JSON.readTree(output.toString(StandardCharsets.UTF_8));
+  }
+
+  private static int failures(JsonNode response) {
+    return response.path("batchItemFailures").size();
+  }
+
+  /** As respostas ao pedido de marco do cartão, na outbox. */
+  private List<Map<String, AttributeValue>> answersTo(CardId card) {
+    return scan(
+        "begins_with(pk, :outbox) AND #type = :applied AND aggregateId = :card",
+        Map.of(":outbox",
+            AttributeValue.fromS("WS#" + workspace.value() + "#OUTBOX#"),
+            ":applied", AttributeValue.fromS(APPLIED), ":card",
+            AttributeValue.fromS(card.value())),
+        Map.of("#type", "type"));
+  }
+
+  private List<Map<String, AttributeValue>> scan(String filter,
+      Map<String, AttributeValue> values, Map<String, String> names) {
+    List<Map<String, AttributeValue>> items = new ArrayList<>();
+    Map<String, AttributeValue> start = null;
+    do {
+      ScanRequest.Builder request = ScanRequest.builder().tableName(TABLE)
+          .filterExpression(filter).expressionAttributeValues(values)
+          .consistentRead(true);
+      if (!names.isEmpty()) {
+        request.expressionAttributeNames(names);
+      }
+      if (start != null) {
+        request.exclusiveStartKey(start);
+      }
+      var page = awaited(dynamo.scan(request.build()));
+      items.addAll(page.items());
+      start = page.hasLastEvaluatedKey() ? page.lastEvaluatedKey() : null;
+    } while (start != null);
+    return items;
+  }
+
+  private static <T> T awaited(Uni<T> pending) {
+    return pending.await().atMost(PATIENCE);
+  }
+
+  private static <T> T awaited(CompletableFuture<T> pending) {
+    return Uni.createFrom().completionStage(pending).await().atMost(PATIENCE);
+  }
+}
