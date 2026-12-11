@@ -1,0 +1,26 @@
+// NOTE: os adaptadores da tabela do run no DynamoDB (as portas de dados do
+// run-core), para as aplicações do serviço que gravam a tabela. O
+// build.gradle da raiz já aplica o java-library, o Spotless, o JaCoCo e o
+// lock; aqui entram só as dependências da lib, com a versão vinda dos BOMs
+// do Quarkus.
+
+// WHY: o núcleo, o cliente do DynamoDB e as anotações de CDI aparecem na API
+// pública dos adaptadores (construtores e tipos das portas), por isso entram
+// como api; o cliente HTTP do SDK fica com cada aplicação.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
+  api project(':run-core')
+  api project(':outbox')
+  api 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
+  api 'io.quarkus:quarkus-arc'
+  implementation 'com.fasterxml.jackson.core:jackson-databind'
+
+  testImplementation 'org.mockito:mockito-core'
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}
