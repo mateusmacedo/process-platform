@@ -44,7 +44,7 @@ final class EventBodies {
     return JsonText.write(body);
   }
 
-  /** O corpo com a tarefa, o campo que todo evento do serviço leva. */
+  /** O corpo com a tarefa, o campo que cada evento do serviço leva. */
   private static ObjectNode task(TaskFact fact) {
     return JsonText.object().put(TASK, fact.occurrence().aggregateId());
   }

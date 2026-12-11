@@ -307,17 +307,19 @@ class DynamoTasksTest {
         NONE);
     dynamo.refusesWrites(refused);
     dynamo.readsNothing();
+    Uni<HumanTask> saving = save();
 
     assertSame(refused,
-        assertThrows(TransactionCanceledException.class, () -> await(save())));
+        assertThrows(TransactionCanceledException.class, () -> await(saving)));
   }
 
   @Test
   void checksTheReceiptAfterTheItemsOfTheCreation() {
     dynamo.refusesWrites(canceled(NONE, NONE, CONDITION_FAILED, NONE));
     dynamo.readsNothing();
+    Uni<HumanTask> creating = create();
 
-    assertThrows(TransactionCanceledException.class, () -> await(create()));
+    assertThrows(TransactionCanceledException.class, () -> await(creating));
     assertEquals("WS#w-1#IDEMPOTENCY#system#evt-dispatch",
         dynamo.get().key().get("pk").s());
   }
