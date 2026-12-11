@@ -1,0 +1,62 @@
+package dev.playground.run.worker.adapters.out.engine;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import io.temporal.client.WorkflowClient;
+import io.temporal.serviceclient.WorkflowServiceStubs;
+import io.temporal.worker.WorkerFactory;
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+
+class TemporalConnectionTest {
+
+  private record Settings(String address, String namespace, String taskQueue,
+      Duration drainTimeout) implements TemporalSettings {
+  }
+
+  private static final Settings SETTINGS = new Settings("localhost:1",
+      "playground-local", "run-worker", Duration.ofSeconds(5));
+
+  private final TemporalConnection connection = new TemporalConnection();
+
+  @Test
+  void pointsTheConnectionAtTheConfiguredServerWithoutConnecting() {
+    WorkflowServiceStubs stubs = connection.serviceStubs(SETTINGS);
+
+    assertEquals("localhost:1", stubs.getOptions().getTarget());
+    connection.close(stubs);
+    assertTrue(stubs.isShutdown());
+  }
+
+  @Test
+  void bindsTheClientToTheNamespaceAndTheFactoryToTheClient() {
+    WorkflowServiceStubs stubs = connection.serviceStubs(SETTINGS);
+
+    WorkflowClient client = connection.workflowClient(stubs, SETTINGS);
+    WorkerFactory factory = connection.workerFactory(client);
+
+    assertEquals("playground-local", client.getOptions().getNamespace());
+    assertSame(client, factory.getWorkflowClient());
+    connection.close(stubs);
+  }
+
+  @Test
+  void forcesTheCloseOfAConnectionThatHangs() {
+    WorkflowServiceStubs stubs = mock(WorkflowServiceStubs.class);
+    when(stubs.awaitTermination(anyLong(), eq(TimeUnit.MILLISECONDS)))
+        .thenReturn(false);
+
+    connection.close(stubs);
+
+    verify(stubs).shutdown();
+    verify(stubs).shutdownNow();
+  }
+}

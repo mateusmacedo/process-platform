@@ -1,0 +1,55 @@
+package dev.playground.run.worker.adapters.in.queue;
+
+import dev.playground.run.core.application.service.DeliverDecision;
+import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.Decision;
+import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.TaskId;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
+import jakarta.enterprise.context.ApplicationScoped;
+
+/**
+ * A decisão de uma tarefa ({@code task.decided.v1}, ADR 0040): vai ao
+ * workflow como o update {@code decide}, com o {@code eventId} como id, pelo
+ * {@code DeliverDecision} do {@code run-core}; a recusa do motor sai como
+ * {@code run.decision-rejected.v1}.
+ */
+@ApplicationScoped
+public class TaskDecidedRoute implements InboxRoute {
+
+  private final DeliverDecision deliverDecision;
+
+  public TaskDecidedRoute(DeliverDecision deliverDecision) {
+    this.deliverDecision = deliverDecision;
+  }
+
+  @Override
+  public String type() {
+    return "task.decided.v1";
+  }
+
+  @Override
+  public Uni<Void> deliver(InboxMessage message) {
+    MessageBody body = new MessageBody(message.body());
+    Decision decision = new Decision(new TaskId(body.text("taskId")),
+        new ActivationId(body.text("activationId")), body.text("step"),
+        actionOf(body.text("action")), body.texts("exits"),
+        body.values("values"), body.optionalText("note"),
+        body.optionalText("exception"), message.context().actor());
+    return deliverDecision
+        .execute(new DeliverDecision.Command(
+            new WorkspaceId(message.workspaceId()),
+            new RunId(body.text("runId")), decision, message.context()))
+        .replaceWithVoid();
+  }
+
+  private static Decision.Action actionOf(String value) {
+    for (Decision.Action action : Decision.Action.values()) {
+      if (action.value().equals(value)) {
+        return action;
+      }
+    }
+    throw new MalformedMessage("Ação desconhecida: " + value);
+  }
+}

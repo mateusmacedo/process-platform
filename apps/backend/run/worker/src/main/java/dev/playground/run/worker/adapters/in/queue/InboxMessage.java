@@ -1,0 +1,104 @@
+package dev.playground.run.worker.adapters.in.queue;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.playground.run.core.RunError;
+import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.CommandContext;
+import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.PersonId;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Objects;
+
+/**
+ * Uma mensagem da fila de entrada já lida: o envelope do ADR 0032, que chega
+ * em {@code detail} do evento do EventBridge, com o corpo do tipo e o
+ * contexto do comando que o caso de uso grava.
+ *
+ * <p>
+ * NOTE: a chave do contexto é o {@code eventId}, que a lib
+ * {@code run-persistence} grava na mesma transação do efeito: é ela que
+ * descarta a repetição (ADR 0040). O resumo do pedido é o do {@code detail},
+ * igual em toda reentrega do mesmo evento.
+ */
+public record InboxMessage(String eventId, String type, String workspaceId,
+    JsonNode body, CommandContext context) {
+
+  private static final String SYSTEM_ACTOR = "system";
+
+  public InboxMessage {
+    Objects.requireNonNull(eventId, "eventId");
+    Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(workspaceId, "workspaceId");
+    Objects.requireNonNull(body, "body");
+    Objects.requireNonNull(context, "context");
+  }
+
+  /** Lê o corpo da mensagem do SQS; falha com {@link MalformedMessage}. */
+  public static InboxMessage parse(ObjectMapper mapper, String raw) {
+    JsonNode event = tree(mapper, raw);
+    JsonNode detail = object(event, "detail");
+    String type = text(detail, "type");
+    String detailType = text(event, "detail-type");
+    if (!type.equals(detailType)) {
+      throw new MalformedMessage("O tipo do envelope (" + type
+          + ") não é o do evento (" + detailType + ")");
+    }
+    String eventId = text(detail, "eventId");
+    try {
+      CommandContext context = new CommandContext(
+          actorOf(text(detail, "actor")), new IdempotencyKey(eventId),
+          digest(mapper, detail), text(detail, "correlationId"));
+      return new InboxMessage(eventId, type, text(detail, "workspaceId"),
+          object(detail, "body"), context);
+    } catch (RunError invalid) {
+      throw new MalformedMessage(invalid.getMessage());
+    }
+  }
+
+  private static JsonNode tree(ObjectMapper mapper, String raw) {
+    try {
+      return mapper.readTree(raw);
+    } catch (JsonProcessingException invalid) {
+      throw new MalformedMessage("O corpo não é JSON");
+    }
+  }
+
+  private static JsonNode object(JsonNode parent, String field) {
+    JsonNode node = parent.path(field);
+    if (!node.isObject()) {
+      throw new MalformedMessage("Falta o objeto " + field);
+    }
+    return node;
+  }
+
+  private static String text(JsonNode parent, String field) {
+    JsonNode node = parent.path(field);
+    if (!node.isTextual() || node.asText().isBlank()) {
+      throw new MalformedMessage("Falta o texto " + field);
+    }
+    return node.asText();
+  }
+
+  private static Actor actorOf(String actor) {
+    if (SYSTEM_ACTOR.equals(actor)) {
+      return Actor.system();
+    }
+    return Actor.of(new PersonId(actor));
+  }
+
+  private static String digest(ObjectMapper mapper, JsonNode detail) {
+    try {
+      byte[] canonical = mapper.writeValueAsString(detail)
+          .getBytes(StandardCharsets.UTF_8);
+      byte[] hash = MessageDigest.getInstance("SHA-256").digest(canonical);
+      return HexFormat.of().formatHex(hash);
+    } catch (JsonProcessingException | NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+}

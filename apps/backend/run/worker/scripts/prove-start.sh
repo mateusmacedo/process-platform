@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Prova do worker (README do worker): publica, num workspace descartável, a
+# versão 1 de um processo (duas etapas, a segunda com um marco) e a 2
+# desativada, roda o flociTest do run-worker e, na saída, apaga o que criou
+# direto nas tabelas e no bucket, porque os serviços não excluem dado. Rode
+# pela trava e pelo heavy-run: o flociTest compila e sobe o Quarkus.
+set -euo pipefail
+repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+readonly repo_root
+readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
+readonly region="${AWS_REGION:-us-east-1}"
+run_id="$(date +%s).$$"
+readonly run_id
+readonly email="run-prove.${run_id}@example.com"
+readonly password='Prova-Senha-12345'
+work_dir="$(mktemp -d)"
+readonly work_dir
+readonly body="${work_dir}/body"
+readonly first_document='{"version":2,"lanes":[],"graph":{"nodes":[
+{"id":"start","type":"start","position":{"x":40,"y":0},"data":{"label":"Início","trigger":"manual"}},
+{"id":"task-1","type":"task","position":{"x":0,"y":120},"data":{"label":"Triagem"}},
+{"id":"task-2","type":"task","position":{"x":0,"y":200},"data":{"label":"Conferência","milestone":"Em conferência"}},
+{"id":"end","type":"end","position":{"x":40,"y":280},"data":{"label":"Fim","outcome":"completed"}}],"edges":[
+{"id":"start-task-1","source":"start","target":"task-1","sourceHandle":"out","targetHandle":"in"},
+{"id":"task-1-task-2","source":"task-1","target":"task-2","sourceHandle":"out","targetHandle":"in"},
+{"id":"task-2-end","source":"task-2","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
+readonly second_document="${first_document/Triagem/Análise}"
+
+export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION="${region}" AWS_PAGER=""
+
+aws_local() {
+  aws --endpoint-url "${endpoint}" --output json "$@"
+}
+
+ssm_value() {
+  aws_local ssm get-parameter --name "/playground/local/${region}/$1" --query Parameter.Value --output text
+}
+
+fail() {
+  printf 'FALHA  %s\n' "$1"
+  exit 1
+}
+
+access_url="$(ssm_value access/api/base-url)"
+process_url="$(ssm_value process/api/base-url)"
+pool_id="$(ssm_value platform/cognito-user-pool/id)"
+process_table="$(ssm_value process/table/name)"
+bucket="$(ssm_value process/drafts-bucket/name)"
+access_table="$(ssm_value access/table/name)"
+run_table="$(ssm_value run/table/name)"
+readonly access_url process_url pool_id process_table bucket access_table run_table
+access_token=""
+person_id=""
+workspace_id=""
+
+delete_items() {
+  local table="$1"
+  jq -c '.Items[] | {pk, sk}' | while read -r key; do
+    aws_local dynamodb delete-item --table-name "${table}" --key "${key}" >/dev/null
+  done
+}
+
+delete_workspace_items() {
+  local table="$1"
+  aws_local dynamodb scan --table-name "${table}" --consistent-read --projection-expression 'pk, sk' \
+    --filter-expression 'begins_with(pk, :prefix)' \
+    --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${table}"
+}
+
+# WHY: cada gravação de revisão deixa um objeto no bucket, que pode ser versionado;
+# só apagar cada versão e cada marcador de exclusão o esvazia.
+delete_object_versions() {
+  aws_local s3api list-object-versions --bucket "${bucket}" --prefix "${workspace_id}/" |
+    jq -c '((.Versions // []) + (.DeleteMarkers // []))[] | {Key, VersionId}' |
+    while read -r version; do
+      aws_local s3api delete-object --bucket "${bucket}" --key "$(jq -r .Key <<<"${version}")" \
+        --version-id "$(jq -r .VersionId <<<"${version}")" >/dev/null
+    done
+}
+
+cleanup() {
+  aws_local cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true
+  if [[ -n "${workspace_id}" && "${workspace_id}" != null ]]; then
+    delete_workspace_items "${process_table}" || true
+    delete_workspace_items "${run_table}" || true
+    delete_object_versions || true
+    aws_local dynamodb query --table-name "${access_table}" --key-condition-expression 'pk = :pk' \
+      --expression-attribute-values "{\":pk\":{\"S\":\"WORKSPACE#${workspace_id}\"}}" |
+      delete_items "${access_table}" || true
+  fi
+  if [[ -n "${person_id}" && "${person_id}" != null ]]; then
+    aws_local dynamodb scan --table-name "${access_table}" --filter-expression 'personId = :id AND sk = :link' \
+      --expression-attribute-values "{\":id\":{\"S\":\"${person_id}\"},\":link\":{\"S\":\"LINK\"}}" |
+      delete_items "${access_table}" || true
+    aws_local dynamodb delete-item --table-name "${access_table}" \
+      --key "{\"pk\":{\"S\":\"PERSON#${person_id}\"},\"sk\":{\"S\":\"PROFILE\"}}" >/dev/null || true
+  fi
+  trash "${work_dir}" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+# Faz o pedido, grava o corpo e imprime o status; a prova para se ele não for o esperado.
+call() {
+  local expected="$1" method="$2" url="$3"
+  shift 3
+  local status
+  status="$(curl -sS -o "${body}" -w '%{http_code}' --max-time 60 -X "${method}" -H 'Expect:' \
+    -H "Authorization: Bearer ${access_token}" "$@" "${url}")"
+  [[ "${status}" == "${expected}" ]] || fail "${method} ${url}: esperado ${expected}, veio ${status}"
+}
+
+send_json() {
+  local expected="$1" method="$2" url="$3" json="$4"
+  shift 4
+  call "${expected}" "${method}" "${url}" -H 'Content-Type: application/json' --data "${json}" "$@"
+}
+
+aws_local cognito-idp admin-create-user --user-pool-id "${pool_id}" --username "${email}" --message-action SUPPRESS \
+  --user-attributes Name=email,Value="${email}" Name=email_verified,Value=true Name=name,Value="Prova run" >/dev/null
+aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --username "${email}" \
+  --password "${password}" --permanent
+aws_local cognito-idp admin-add-user-to-group --user-pool-id "${pool_id}" --username "${email}" \
+  --group-name platform-admins
+access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${email}" "${password}" |
+  jq -r .access_token)"
+
+call 200 GET "${access_url}/me"
+person_id="$(jq -r .id "${body}")"
+send_json 201 POST "${access_url}/workspaces" "{\"name\":\"Prova run ${run_id}\"}"
+workspace_id="$(jq -r .id "${body}")"
+call 200 GET "${access_url}/workspaces/${workspace_id}"
+admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}")"
+send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}"
+
+readonly processes_url="${process_url}/v1/workspaces/${workspace_id}/processes"
+send_json 201 POST "${processes_url}" \
+  "$(jq -cn --argjson document "${first_document}" '{name: "Prova do run", document: $document}')"
+process_id="$(jq -r .id "${body}")"
+revision="$(jq -r .draftRevision.id "${body}")"
+call 201 POST "${processes_url}/${process_id}/versions" -H "Idempotency-Key: prove-${run_id}-1" \
+  -H "If-Match: \"${revision}\""
+send_json 200 PUT "${processes_url}/${process_id}/draft" \
+  "$(jq -cn --argjson document "${second_document}" '{document: $document}')" -H "If-Match: \"${revision}\""
+revision="$(jq -r .revision.id "${body}")"
+call 201 POST "${processes_url}/${process_id}/versions" -H "Idempotency-Key: prove-${run_id}-2" \
+  -H "If-Match: \"${revision}\""
+call 204 POST "${processes_url}/${process_id}/versions/2/deactivation"
+printf 'ok     workspace %s com a versão 1 ativa e a 2 desativada do processo %s\n' "${workspace_id}" "${process_id}"
+
+cd "${repo_root}"
+PROVE_WORKSPACE_ID="${workspace_id}" PROVE_PROCESS_ID="${process_id}" \
+  RUN_TABLE_NAME="${run_table}" PROCESS_BASE_URL="${process_url}" \
+  OAUTH_BASE_URL="$(ssm_value platform/cognito-user-pool/oauth-base-url)" \
+  RUN_MACHINE_CLIENT_ID="$(ssm_value run/cognito-client/id)" \
+  RUN_MACHINE_SECRET_ARN="$(ssm_value run/cognito-client/secret-arn)" \
+  GRADLE_OPTS=-Dorg.gradle.daemon=false ./gradlew --no-daemon :run-worker:flociTest

@@ -1,0 +1,12 @@
+package dev.playground.run.worker.adapters.in.engine;
+
+/**
+ * A decisão aceita pelo update que o interpretador recusou na hora de
+ * aplicar, porque outra decisão, que chegou antes, já tinha resolvido a etapa
+ * ou mudou o que ela aceita ({@code run.decision-rejected.v1}); a causa é o
+ * {@code eventId} dela. {@code message} é a frase do interpretador, só na
+ * decisão que não serve à etapa ({@code invalid_decision}).
+ */
+public record Rejection(String workspaceId, String runId, String taskId,
+    String reason, String message, String cause, String correlationId) {
+}

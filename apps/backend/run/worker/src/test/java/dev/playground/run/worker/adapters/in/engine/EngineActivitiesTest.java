@@ -1,0 +1,332 @@
+package dev.playground.run.worker.adapters.in.engine;
+
+import static dev.playground.process.graph.domain.model.RunGraphs.task;
+import static dev.playground.process.graph.domain.model.TestGraphs.around;
+import static dev.playground.process.graph.domain.model.TestGraphs.graph;
+import static dev.playground.process.graph.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.playground.process.document.GraphDocument;
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.run.core.application.service.ApplyEngineResult;
+import dev.playground.run.core.application.service.InMemoryRuns;
+import dev.playground.run.core.application.service.ProjectRunEffects;
+import dev.playground.run.core.application.service.RejectDecision;
+import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.Authorship;
+import dev.playground.run.core.domain.model.BindingRef;
+import dev.playground.run.core.domain.model.BoardId;
+import dev.playground.run.core.domain.model.CardId;
+import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.ProcessRef;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.PublishedVersion;
+import dev.playground.run.core.domain.model.RunFact;
+import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.StartRequest;
+import dev.playground.run.core.domain.model.StepStates;
+import dev.playground.run.core.domain.model.TaskForm;
+import dev.playground.run.core.domain.model.Trigger;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
+import dev.playground.run.worker.adapters.in.engine.EffectView.ExceptionView;
+import dev.playground.run.worker.adapters.in.engine.EffectView.FormView;
+import dev.playground.run.worker.adapters.in.engine.EffectView.OptionView;
+import dev.playground.run.worker.adapters.out.rest.FakeProcess;
+import dev.playground.run.worker.adapters.out.rest.ProcessApi;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class EngineActivitiesTest {
+
+  private static final WorkspaceId WORKSPACE = new WorkspaceId("w-1");
+  private static final RunId RUN = new RunId("r-1");
+  private static final ProcessRef PROCESS = new ProcessRef("p-buy", 2);
+  private static final Clock CLOCK = Clock.fixed(
+      Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC);
+
+  private final FakeProcess process = new FakeProcess();
+  private final InMemoryRuns runs = new InMemoryRuns();
+  private final EngineActivities activities = new EngineActivities(
+      new ProcessApi(process), new ProjectRunEffects(runs, CLOCK),
+      new ApplyEngineResult(runs, CLOCK), new RejectDecision(runs, CLOCK));
+
+  private void publish(String processId, int number, Graph graph) {
+    process.publish("w-1", processId, FakeProcess.version(number, true,
+        GraphDocument.newDocument(graph)));
+  }
+
+  private ProcessRun started() {
+    return startedWith(List.of());
+  }
+
+  private ProcessRun startedWith(List<String> milestones) {
+    ProcessRun run = ProcessRun.start(
+        new StartRequest(WORKSPACE, RUN, new CardId("c-1"),
+            new BoardId("b-1"), new BindingRef("k-buy", 3), PROCESS,
+            milestones, Trigger.COLUMN),
+        Optional.of(new PublishedVersion(PROCESS, "Compras", true)),
+        new Authorship(WORKSPACE, Actor.system(),
+            new IdempotencyKey("evt-start"), CLOCK.instant()))
+        .state();
+    runs.put(WORKSPACE, run);
+    return run;
+  }
+
+  private static FormView form() {
+    return new FormView("approval", "choose",
+        List.of(new OptionView("approved", "Aprovado")),
+        List.of(new ExceptionView("x", "Desistir", true)),
+        List.of(new FieldView("f", "", "choice", true, List.of("A", "B"))),
+        Map.of("f", "A"));
+  }
+
+  @Test
+  void loadsTheVersionAndTheVersionsItsSubprocessesCallAtEveryLevel() {
+    Graph inner = around(node("deep", NodeKind.SUBPROCESS)
+        .with(NodeField.CALLED, new CalledProcess("p-deep", "Fundo", 1)));
+    publish("p-buy", 2, graph(
+        List.of(node("s", NodeKind.START),
+            node("sp", NodeKind.SUBPROCESS).with(NodeField.CALLED,
+                new CalledProcess("p-sub", "Sub", 1)),
+            node("gone", NodeKind.SUBPROCESS).with(NodeField.CALLED,
+                new CalledProcess("p-gone", "Sumiu", 1))),
+        List.of()));
+    publish("p-sub", 1, inner);
+
+    VersionDocuments documents = activities
+        .loadVersions(new VersionRequest("w-1", "p-buy", 2));
+
+    assertEquals(List.of("w-1/p-buy/2", "w-1/p-sub/1", "w-1/p-gone/1",
+        "w-1/p-deep/1"), process.reads());
+    assertEquals(1, documents.called().size());
+    assertEquals("p-sub", documents.called().get(0).processId());
+    assertEquals(GraphDocument.newDocument(inner).toString(),
+        documents.called().get(0).document());
+  }
+
+  @Test
+  void answersAMissingVersionAndSkipsAnUnreadableOne() {
+    process.publish("w-1", "p-bad", FakeProcess.version(1, true,
+        new ObjectMapper().createObjectNode().put("version", 1)));
+
+    assertNull(activities.loadVersions(new VersionRequest("w-1", "p-x", 1))
+        .main());
+    assertTrue(activities.loadVersions(new VersionRequest("w-1", "p-bad", 1))
+        .called().isEmpty());
+  }
+
+  @Test
+  void projectsTheStepsWithTheCauseAsTheKeyAndTheSystemAsTheAuthor() {
+    started();
+    Projection projection = new Projection("w-1", "r-1",
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form()),
+            new EffectView.MilestoneReached("milestone-1", "ok", "Aprovar",
+                "Em análise"),
+            new EffectView.MilestoneSettled("milestone-1", "Em análise",
+                "refused", "col-1", "column_removed"),
+            new EffectView.DecisionTaken(null, "d", "Decidir", List.of("y"))),
+        "evt-1", "corr-1", null);
+
+    activities.project(projection);
+    activities.project(projection);
+
+    ProcessRun run = runs.get(WORKSPACE, RUN);
+    assertEquals(1, run.activations().size());
+    assertEquals("evt-1", runs.contexts().get(0).key().value());
+    assertEquals(Actor.system(), runs.contexts().get(0).actor());
+    assertEquals(runs.contexts().get(0).requestHash(),
+        runs.contexts().get(1).requestHash());
+    RunFact.TaskDispatched dispatched = assertInstanceOf(
+        RunFact.TaskDispatched.class, runs.facts().get(0));
+    assertEquals(new TaskForm(TaskForm.StepKind.APPROVAL,
+        TaskForm.Resolution.CHOOSE,
+        List.of(new TaskForm.Option("approved", "Aprovado")),
+        List.of(new TaskForm.ExceptionOption("x", "Desistir", true)),
+        List.of(new TaskForm.FormField("f", "", TaskForm.FieldType.CHOICE,
+            true, List.of("A", "B"))),
+        Map.of("f", "A")),
+        dispatched.form());
+  }
+
+  @Test
+  void aFormWithoutTheInitialValuesStartsEmpty() {
+    FormView old = new FormView("task", "complete", List.of(), List.of(),
+        List.of(), null);
+
+    assertEquals(Map.of(), old.initialValues());
+  }
+
+  @Test
+  void keepsTheStateOfEachStepThatCameWithTheEffects() {
+    started();
+    Map<String, String> states = new LinkedHashMap<>();
+    states.put("start", "done");
+    states.put("ok", "active");
+    states.put("sub/join", "waiting");
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        "evt-1", "corr-1",
+        new StepStatesView(states, List.of("start:out"),
+            Map.of("start", new StepStatesView.StepDataView(
+                Map.of("valor", 500.0), "Baixo", null, Map.of())))));
+
+    Map<String, StepStates.State> kept = new LinkedHashMap<>();
+    kept.put("start", StepStates.State.DONE);
+    kept.put("ok", StepStates.State.ACTIVE);
+    kept.put("sub/join", StepStates.State.WAITING);
+    Map<String, StepStates.StepData> data = Map.of("start",
+        new StepStates.StepData(Map.of("valor", 500.0), Optional.of("Baixo"),
+            Optional.empty(), Map.of()));
+    assertEquals(
+        Optional.of(new StepStates(kept, List.of("start:out"), data)),
+        runs.get(WORKSPACE, RUN).steps());
+  }
+
+  @Test
+  void theStateOfEachStepFromAWorkflowBeforeTheDataHasNoData() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        "evt-1", "corr-1",
+        new StepStatesView(Map.of("ok", "active"), List.of(), null)));
+
+    assertEquals(Map.of(),
+        runs.get(WORKSPACE, RUN).steps().orElseThrow().data());
+  }
+
+  @Test
+  void aProjectionWithoutTheStateOfEachStepLeavesItAbsent() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        "evt-1", "corr-1", null));
+
+    assertEquals(Optional.empty(), runs.get(WORKSPACE, RUN).steps());
+  }
+
+  @Test
+  void refusesAStepStateItDoesNotKnow() {
+    started();
+    Projection unknown = new Projection("w-1", "r-1",
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        "evt-1", "corr-1",
+        new StepStatesView(Map.of("ok", "skipped"), List.of(), Map.of()));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> activities.project(unknown));
+  }
+
+  @Test
+  void keepsTheRefusalOfTheBoardToTheMilestone() {
+    startedWith(List.of("Em análise"));
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.MilestoneReached("milestone-1", "ok",
+            "Aprovar", "Em análise"),
+            new EffectView.MilestoneSettled("milestone-1", "Em análise",
+                "refused", "col-1", "column_removed")),
+        "evt-1", "corr-1", null));
+
+    RunFact.MilestoneSettled settled = assertInstanceOf(
+        RunFact.MilestoneSettled.class, runs.facts().get(1));
+    assertEquals("refused", settled.result());
+    assertEquals("col-1", settled.columnId());
+    assertEquals(Optional.of("column_removed"), settled.reason());
+  }
+
+  @Test
+  void withdrawsTheTaskOfAStepThatLeftWithoutTheDecision() {
+    started();
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        "evt-1", "corr-1", null));
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.StepWithdrawn("token-2", "ok", "Aprovar",
+            "interrupted")),
+        "evt-2", "corr-1", null));
+
+    RunFact.TaskWithdrawn withdrawn = assertInstanceOf(
+        RunFact.TaskWithdrawn.class, runs.facts().get(1));
+    assertEquals("r-1.token-2", withdrawn.taskId());
+    assertEquals("interrupted", withdrawn.reason());
+    assertTrue(runs.get(WORKSPACE, RUN).activations().isEmpty());
+  }
+
+  @Test
+  void closesTheRunWithTheOutcomeOrTheFailureThatTheEngineReports() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.Finished("rejected", "Recusado")), "evt-2",
+        "corr-1", null));
+
+    ProcessRun run = runs.get(WORKSPACE, RUN);
+    assertEquals(Lifecycle.CLOSED, run.lifecycle());
+    assertEquals("Recusado",
+        run.closing().orElseThrow().outcome().orElseThrow().label());
+  }
+
+  @Test
+  void appliesThePauseTheResumptionAndTheFailureOfTheEngine() {
+    started();
+
+    activities.applyResult(new EngineResult("w-1", "r-1",
+        EngineResult.PAUSED, null, null, "r-1/paused-1", "corr-1"));
+    Lifecycle paused = runs.get(WORKSPACE, RUN).lifecycle();
+    activities.applyResult(new EngineResult("w-1", "r-1",
+        EngineResult.RUNNING, null, null, "r-1/running-2", "corr-1"));
+    Lifecycle running = runs.get(WORKSPACE, RUN).lifecycle();
+    activities.applyResult(new EngineResult("w-1", "r-1",
+        EngineResult.CLOSED, EngineResult.FAILED, "Sem grafo.", "r-1/failed",
+        "corr-1"));
+
+    assertEquals(Lifecycle.PAUSED, paused);
+    assertEquals(Lifecycle.ACTIVE, running);
+    assertEquals(Optional.of("Sem grafo."),
+        runs.get(WORKSPACE, RUN).closing().orElseThrow().reason());
+    assertThrows(IllegalArgumentException.class,
+        () -> activities.applyResult(new EngineResult("w-1", "r-1", "lost",
+            null, null, "k", "corr-1")));
+  }
+
+  @Test
+  void recordsTheRejectionOfADecisionTheStepNoLongerWaitedFor() {
+    started();
+
+    activities.rejectDecision(new Rejection("w-1", "r-1", "r-1.token-2",
+        "step_already_resolved", null, "evt-9", "corr-1"));
+    activities.rejectDecision(new Rejection("w-1", "r-1", "r-1.token-3",
+        "invalid_decision", "Preencha o campo Valor.", "evt-10", "corr-1"));
+
+    RunFact.DecisionRejected rejected = assertInstanceOf(
+        RunFact.DecisionRejected.class, runs.facts().get(0));
+    assertEquals("step_already_resolved", rejected.reason());
+    assertEquals(Optional.empty(), rejected.message());
+    RunFact.DecisionRejected invalid = assertInstanceOf(
+        RunFact.DecisionRejected.class, runs.facts().get(1));
+    assertEquals(Optional.of("Preencha o campo Valor."), invalid.message());
+    assertThrows(IllegalArgumentException.class,
+        () -> activities.rejectDecision(new Rejection("w-1", "r-1",
+            "r-1.token-2", "lost", null, "evt-9", "corr-1")));
+  }
+}

@@ -1,0 +1,80 @@
+package dev.playground.run.worker.adapters.in.engine;
+
+import dev.playground.process.document.GraphDocument;
+import dev.playground.process.graph.domain.model.Graph;
+import io.temporal.api.enums.v1.IndexedValueType;
+import io.temporal.client.WorkflowClient;
+import io.temporal.client.WorkflowOptions;
+import io.temporal.client.WorkflowStub;
+import io.temporal.testing.TestWorkflowEnvironment;
+import io.temporal.worker.Worker;
+import java.util.List;
+
+/**
+ * O workflow interpretador no servidor em memória do Temporal, com as
+ * atividades falsas, para os testes do workflow e do adaptador do motor.
+ */
+public final class WorkflowRig implements AutoCloseable {
+
+  public static final String QUEUE = "run-worker";
+  public static final String WORKSPACE = "w-1";
+  public static final String CAUSE = "evt-start";
+  public static final String CORRELATION = "corr-1";
+
+  private final TestWorkflowEnvironment environment;
+  private final FakeActivities activities;
+
+  public WorkflowRig(VersionDocuments documents) {
+    environment = TestWorkflowEnvironment.newInstance();
+    environment.registerSearchAttribute("workspaceId",
+        IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD);
+    activities = new FakeActivities(documents);
+    Worker worker = environment.newWorker(QUEUE);
+    worker.registerWorkflowImplementationTypes(InterpreterWorkflow.class);
+    worker.registerActivitiesImplementations(activities);
+    environment.start();
+  }
+
+  public static WorkflowRig of(Graph graph) {
+    return new WorkflowRig(new VersionDocuments(document(graph), List.of()));
+  }
+
+  public static String document(Graph graph) {
+    return GraphDocument.newDocument(graph).toString();
+  }
+
+  public static RunInput input(String runId, List<String> milestones) {
+    return new RunInput(WORKSPACE, runId, "p-buy", 2, milestones, CAUSE,
+        CORRELATION);
+  }
+
+  /** Começa o workflow e devolve o stub tipado, para update, sinal e consulta. */
+  public RunWorkflow start(String runId, List<String> milestones) {
+    RunWorkflow workflow = client().newWorkflowStub(RunWorkflow.class,
+        WorkflowOptions.newBuilder().setWorkflowId(runId).setTaskQueue(QUEUE)
+            .build());
+    WorkflowClient.start(workflow::run, input(runId, milestones));
+    return workflow;
+  }
+
+  public WorkflowStub stub(String runId) {
+    return client().newUntypedWorkflowStub(runId);
+  }
+
+  public WorkflowClient client() {
+    return environment.getWorkflowClient();
+  }
+
+  public TestWorkflowEnvironment environment() {
+    return environment;
+  }
+
+  public FakeActivities activities() {
+    return activities;
+  }
+
+  @Override
+  public void close() {
+    environment.close();
+  }
+}
