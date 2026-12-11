@@ -112,3 +112,65 @@ run "short_password_rejected" {
 
   expect_failures = [var.password_minimum_length]
 }
+
+run "without_machine_clients_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_cognito_user_pool_client.machine) == 0 && length(aws_cognito_resource_server.this) == 0
+    error_message = "Sem client de máquina declarado, o pool não ganha client nem servidor de recursos."
+  }
+}
+
+run "machine_client_uses_client_credentials_only" {
+  command = apply
+
+  variables {
+    resource_servers = {
+      playground-services = {
+        name   = "Serviços da plataforma"
+        scopes = { "processes.read" = "Ler versões publicadas de processos" }
+      }
+    }
+    machine_clients = {
+      run = { scopes = ["playground-services/processes.read"] }
+    }
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.machine["run"].allowed_oauth_flows == toset(["client_credentials"])
+    error_message = "O client de máquina usa só credenciais de cliente."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.machine["run"].generate_secret
+    error_message = "O client de máquina é confidencial."
+  }
+
+  assert {
+    condition     = length(aws_cognito_user_pool_client.machine["run"].callback_urls) == 0
+    error_message = "O client de máquina não tem URL de retorno."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.machine["run"].allowed_oauth_scopes == toset(["playground-services/processes.read"])
+    error_message = "O client de máquina pede só os escopos declarados."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.this["backoffice"].allowed_oauth_flows == toset(["code"])
+    error_message = "O client de pessoa continua só com o fluxo de código."
+  }
+}
+
+run "machine_client_without_scope_rejected" {
+  command = plan
+
+  variables {
+    machine_clients = {
+      run = { scopes = [] }
+    }
+  }
+
+  expect_failures = [var.machine_clients]
+}

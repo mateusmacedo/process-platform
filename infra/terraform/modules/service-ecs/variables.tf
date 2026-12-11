@@ -51,9 +51,26 @@ variable "container_port" {
 }
 
 variable "health_check_path" {
-  description = "Path de health do contrato de execução."
+  description = "Path de health do contrato de execução, usado pelo target group do ALB."
   type        = string
   default     = "/health"
+}
+
+variable "load_balancer_enabled" {
+  description = "Cria o target group e liga o serviço ao ALB. Falso para o serviço que não recebe tráfego (worker de fila): sem target group, sem regra e sem health check do ALB."
+  type        = bool
+  default     = true
+}
+
+variable "health_check_command" {
+  description = "Health check do container (comando do ECS, como [\"CMD\", \"curl\", \"-fsS\", \"http://127.0.0.1:8080/health/live\"]); a imagem precisa ter o executável. Nulo deixa a saúde só com o ALB."
+  type        = list(string)
+  default     = null
+
+  validation {
+    condition     = var.health_check_command == null || try(contains(["CMD", "CMD-SHELL"], var.health_check_command[0]), false)
+    error_message = "O comando começa por CMD ou CMD-SHELL, como pede o ECS."
+  }
 }
 
 variable "environment" {

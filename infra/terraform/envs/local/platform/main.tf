@@ -104,6 +104,8 @@ module "contract" {
       "backoffice/panel/base-url"                 = var.backoffice_url
       "backoffice/cognito-client/id"              = module.identity.client_ids["backoffice"]
       "backoffice/cognito-client/secret-arn"      = aws_secretsmanager_secret.backoffice_cognito_client.arn
+      "run/cognito-client/id"                     = module.identity.machine_client_ids["run"]
+      "run/cognito-client/secret-arn"             = aws_secretsmanager_secret.run_cognito_client.arn
     },
     merge([
       for svc in var.container_services : {

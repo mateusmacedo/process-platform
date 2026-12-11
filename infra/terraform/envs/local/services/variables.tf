@@ -33,18 +33,38 @@ variable "services" {
     destino (ec2, ecs ou eks) e o valor é o peso no ALB: duas chaves ao mesmo
     tempo fazem o blue/green, peso 0 deixa o destino implantado fora da regra e
     tirar a chave o destrói. priority é o início da faixa reservada do serviço
-    no ALB (registro em services.auto.tfvars).
+    no ALB (registro em services.auto.tfvars). load_balancer = false é o
+    serviço sem tráfego (worker de fila): só no estágio ecs, sem priority, sem
+    regra no ALB e com a saúde em health_check_command. environment_parameters
+    leva ao container o valor de uma chave do contrato SSM (variável => chave),
+    com parameter_host trocando, nesses valores, o endereço do Floci visto do
+    host (from) pelo visto da rede dos containers (to); task_permissions dá à
+    role da task as ações sobre os ARNs de chaves do contrato;
+    image_tag_variable é a variável do container que recebe a tag da imagem
+    (o build id do Worker Versioning do run-worker).
   EOT
   type = map(object({
-    stages            = map(number)
-    priority          = number
-    port              = optional(number, 8080)
-    health_check_path = optional(string, "/health")
-    image_tag         = optional(string)
-    node_port         = optional(number)
-    cpu               = optional(number, 256)
-    memory            = optional(number, 512)
-    environment       = optional(map(string), {})
+    stages                 = map(number)
+    priority               = optional(number)
+    load_balancer          = optional(bool, true)
+    port                   = optional(number, 8080)
+    health_check_path      = optional(string, "/health")
+    health_check_command   = optional(list(string))
+    image_tag              = optional(string)
+    image_tag_variable     = optional(string)
+    node_port              = optional(number)
+    cpu                    = optional(number, 256)
+    memory                 = optional(number, 512)
+    environment            = optional(map(string), {})
+    environment_parameters = optional(map(string), {})
+    parameter_host = optional(object({
+      from = string
+      to   = string
+    }))
+    task_permissions = optional(list(object({
+      actions             = list(string)
+      resource_parameters = list(string)
+    })), [])
   }))
 
   validation {
@@ -60,8 +80,20 @@ variable "services" {
   }
 
   validation {
-    condition     = length(distinct([for svc in values(var.services) : svc.priority])) == length(var.services)
+    condition     = alltrue([for svc in values(var.services) : !svc.load_balancer || svc.priority != null])
+    error_message = "O serviço atrás do ALB precisa de priority."
+  }
+
+  validation {
+    condition = length(distinct([for svc in values(var.services) : svc.priority if svc.load_balancer])) == length(
+      [for svc in values(var.services) : svc if svc.load_balancer]
+    )
     error_message = "Cada serviço tem a própria faixa de prioridade no ALB."
+  }
+
+  validation {
+    condition     = alltrue([for svc in values(var.services) : svc.load_balancer || (length(svc.stages) == 1 && contains(keys(svc.stages), "ecs"))])
+    error_message = "O serviço sem ALB (load_balancer = false) só roda no estágio ecs."
   }
 
   validation {

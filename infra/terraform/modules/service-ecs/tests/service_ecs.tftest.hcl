@@ -38,7 +38,7 @@ run "fargate_with_logs" {
   }
 
   assert {
-    condition     = aws_lb_target_group.this.target_type == "ip"
+    condition     = aws_lb_target_group.this[0].target_type == "ip"
     error_message = "O ECS registra IPs no target group."
   }
 
@@ -46,4 +46,63 @@ run "fargate_with_logs" {
     condition     = strcontains(aws_ecs_task_definition.this.container_definitions, "\"PORT\"")
     error_message = "O container recebe PORT."
   }
+}
+
+run "behind_the_alb_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_lb_target_group.this) == 1 && length(aws_ecs_service.this.load_balancer) == 1
+    error_message = "Por padrão, o serviço fica atrás do ALB, com target group."
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.health_check_grace_period_seconds == 30
+    error_message = "Atrás do ALB, a task ganha 30 s antes do primeiro health check."
+  }
+
+  assert {
+    condition     = !strcontains(aws_ecs_task_definition.this.container_definitions, "healthCheck")
+    error_message = "Sem comando, o container não tem health check próprio."
+  }
+}
+
+run "worker_without_the_alb" {
+  command = plan
+
+  variables {
+    name                  = "run-worker"
+    load_balancer_enabled = false
+    health_check_command  = ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health/live"]
+  }
+
+  assert {
+    condition     = length(aws_lb_target_group.this) == 0 && length(aws_ecs_service.this.load_balancer) == 0
+    error_message = "Sem ALB, não há target group nem ligação do serviço a ele."
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.health_check_grace_period_seconds == null
+    error_message = "O prazo do health check do ALB só vale com ALB."
+  }
+
+  assert {
+    condition     = strcontains(aws_ecs_task_definition.this.container_definitions, "\"healthCheck\"") && strcontains(aws_ecs_task_definition.this.container_definitions, "/health/live")
+    error_message = "Sem ALB, a saúde fica com o health check do container."
+  }
+
+  assert {
+    condition     = output.target_group_arn == null
+    error_message = "Sem ALB, o módulo não devolve target group."
+  }
+}
+
+run "refuses_a_health_check_that_is_not_an_ecs_command" {
+  command = plan
+
+  variables {
+    health_check_command = ["curl", "http://127.0.0.1:8080/health"]
+  }
+
+  expect_failures = [var.health_check_command]
 }

@@ -27,9 +27,9 @@ module "access_table" {
 
 # NOTE: dados do serviço board (ADR 0030): quadros, colunas, cartões, idempotência
 # e outbox numa tabela só, desenhada no README do serviço (seção "Dados"). O
-# `gsi1` lista os cartões de uma coluna por posição, e o `gsi2`, os quadros do
-# workspace. O stream alimenta o publicador da outbox, e o TTL limpa a
-# idempotência e a outbox (ADR 0032).
+# `gsi1` lista os cartões de uma coluna por posição, o `gsi2`, os quadros do
+# workspace, e o `gsi3`, a outbox pendente (ADR 0040). O stream alimenta o
+# publicador da outbox, e o TTL limpa a idempotência e a outbox (ADR 0032).
 module "board_table" {
   source = "../../../modules/dynamodb-table"
 
@@ -40,6 +40,7 @@ module "board_table" {
   global_secondary_indexes = [
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
+    { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
   ]
 }
 
@@ -68,6 +69,44 @@ module "process_table" {
   ]
 }
 
+# NOTE: dados do serviço run (ADR 0030 e ADR 0040): a projeção da execução, a
+# idempotência e a outbox numa tabela só. O `gsi1` lista as execuções do
+# workspace por estado, o `gsi2`, as execuções do cartão, e o `gsi3`, a outbox
+# pendente. O stream alimenta o publicador da outbox, e o TTL limpa a
+# idempotência e a outbox (ADR 0032).
+module "run_table" {
+  source = "../../../modules/dynamodb-table"
+
+  name                = "${local.name}-run"
+  deletion_protection = false
+  stream_view_type    = "NEW_AND_OLD_IMAGES"
+  ttl_attribute       = "expiresAt"
+  global_secondary_indexes = [
+    { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
+    { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
+    { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
+  ]
+}
+
+# NOTE: dados do serviço task (ADR 0030 e ADR 0040): as tarefas humanas, a
+# idempotência e a outbox numa tabela só. O `gsi1` lista as tarefas do workspace
+# por estado, o `gsi2`, as tarefas do quadro por estado, e o `gsi3`, a outbox
+# pendente. O stream alimenta o publicador da outbox, e o TTL limpa a
+# idempotência e a outbox (ADR 0032).
+module "task_table" {
+  source = "../../../modules/dynamodb-table"
+
+  name                = "${local.name}-task"
+  deletion_protection = false
+  stream_view_type    = "NEW_AND_OLD_IMAGES"
+  ttl_attribute       = "expiresAt"
+  global_secondary_indexes = [
+    { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
+    { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
+    { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
+  ]
+}
+
 # NOTE: o grafo de cada revisão do rascunho do process, um objeto imutável por
 # revisão (ADR 0039). O painel nunca fala com o bucket. O Floci é descartável, e
 # o destroy local leva os objetos junto.
@@ -76,6 +115,97 @@ module "process_drafts" {
 
   name          = "${local.name}-process-drafts"
   force_destroy = true
+}
+
+# WHY: o catálogo de mensagens do ADR 0040 num lugar só: cada tipo e as filas de
+# entrada que o recebem. A regra do barramento e a policy de cada fila saem
+# daqui, então uma mensagem nova entra numa linha. O tempo de visibilidade é 6
+# vezes o timeout de 60 s do `board-consumer`, a convenção de fila de
+# `apps/backend/AGENTS.md`.
+# NOTE: as três filas são módulos separados, e não um `for_each`: a regra do
+# barramento aponta para a fila, e a policy da fila aponta para a regra, e só a
+# referência a cada módulo pela saída evita o ciclo no grafo do Terraform.
+# NOTE: a visibilidade das filas consumidas por Lambda é 6 vezes o timeout da
+# função (60 s); a da run-inbox, lida pelo worker em container com prazo de
+# 30 s por mensagem, é o dobro desse prazo, para reentregar logo depois de uma
+# queda do worker.
+locals {
+  inbox_visibility_timeout_seconds     = 360
+  run_inbox_visibility_timeout_seconds = 60
+  inbox_services                       = ["run", "task", "board"]
+
+  message_destinations = {
+    "run.start-requested.v1"       = ["run"]
+    "run.cancel-requested.v1"      = ["run"]
+    "run.pause-requested.v1"       = ["run"]
+    "run.resume-requested.v1"      = ["run"]
+    "card.milestone-applied.v1"    = ["run"]
+    "task.decided.v1"              = ["run", "board"]
+    "task.completion-requested.v1" = ["task"]
+    "task.dispatched.v1"           = ["task"]
+    "run.decision-rejected.v1"     = ["task"]
+    "task.withdrawn.v1"            = ["task"]
+    "run.paused.v1"                = ["task"]
+    "run.resumed.v1"               = ["task"]
+    "run.closed.v1"                = ["task", "board"]
+    "card.milestone-requested.v1"  = ["board"]
+  }
+
+  inbox_queue_arns = {
+    run   = module.run_inbox.arn
+    task  = module.task_inbox.arn
+    board = module.board_inbox.arn
+  }
+
+  inbox_rule_arns = {
+    for service in local.inbox_services : service => [
+      for detail_type, services in local.message_destinations :
+      module.domain_bus.rule_arns[detail_type] if contains(services, service)
+    ]
+  }
+}
+
+# NOTE: fila de entrada da aplicação do run, com a DLQ (ADR 0040). A policy
+# libera o envio só das regras do barramento que apontam para ela.
+module "run_inbox" {
+  source = "../../../modules/sqs-queue"
+
+  name                       = "${local.name}-run-inbox"
+  visibility_timeout_seconds = local.run_inbox_visibility_timeout_seconds
+  allowed_event_rule_arns    = local.inbox_rule_arns["run"]
+}
+
+# NOTE: fila de entrada da aplicação do task, com a DLQ (ADR 0040). A policy
+# libera o envio só das regras do barramento que apontam para ela.
+module "task_inbox" {
+  source = "../../../modules/sqs-queue"
+
+  name                       = "${local.name}-task-inbox"
+  visibility_timeout_seconds = local.inbox_visibility_timeout_seconds
+  allowed_event_rule_arns    = local.inbox_rule_arns["task"]
+}
+
+# NOTE: fila de entrada da aplicação do board, com a DLQ (ADR 0040). A policy
+# libera o envio só das regras do barramento que apontam para ela.
+module "board_inbox" {
+  source = "../../../modules/sqs-queue"
+
+  name                       = "${local.name}-board-inbox"
+  visibility_timeout_seconds = local.inbox_visibility_timeout_seconds
+  allowed_event_rule_arns    = local.inbox_rule_arns["board"]
+}
+
+# NOTE: o barramento de domínio (ADR 0040), com uma regra por tipo de mensagem,
+# entregando nas filas de entrada de `local.message_destinations`.
+module "domain_bus" {
+  source = "../../../modules/event-bus"
+
+  name = "${local.name}-domain"
+  rules = {
+    for detail_type, services in local.message_destinations : detail_type => {
+      targets = { for service in services : "${service}-inbox" => local.inbox_queue_arns[service] }
+    }
+  }
 }
 
 # NOTE: o contrato da camada de dados (L2); os serviços leem só daqui (ADR 0004).
@@ -96,6 +226,26 @@ module "contract" {
     "board/attachments-bucket/arn"  = module.board_attachments.arn
     "process/table/name"            = module.process_table.name
     "process/table/arn"             = module.process_table.arn
+    "run/table/name"                = module.run_table.name
+    "run/table/arn"                 = module.run_table.arn
+    "run/table/stream-arn"          = module.run_table.stream_arn
+    "task/table/name"               = module.task_table.name
+    "task/table/arn"                = module.task_table.arn
+    "task/table/stream-arn"         = module.task_table.stream_arn
+    "events/domain-bus/name"        = module.domain_bus.name
+    "events/domain-bus/arn"         = module.domain_bus.arn
+    "run/inbox-queue/url"           = module.run_inbox.url
+    "run/inbox-queue/arn"           = module.run_inbox.arn
+    "run/inbox-dlq/url"             = module.run_inbox.dlq_url
+    "run/inbox-dlq/arn"             = module.run_inbox.dlq_arn
+    "task/inbox-queue/url"          = module.task_inbox.url
+    "task/inbox-queue/arn"          = module.task_inbox.arn
+    "task/inbox-dlq/url"            = module.task_inbox.dlq_url
+    "task/inbox-dlq/arn"            = module.task_inbox.dlq_arn
+    "board/inbox-queue/url"         = module.board_inbox.url
+    "board/inbox-queue/arn"         = module.board_inbox.arn
+    "board/inbox-dlq/url"           = module.board_inbox.dlq_url
+    "board/inbox-dlq/arn"           = module.board_inbox.dlq_arn
     "process/drafts-bucket/name"    = module.process_drafts.name
     "process/drafts-bucket/arn"     = module.process_drafts.arn
   }
