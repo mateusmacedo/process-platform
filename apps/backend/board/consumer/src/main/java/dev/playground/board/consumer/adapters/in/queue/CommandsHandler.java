@@ -1,0 +1,106 @@
+package dev.playground.board.consumer.adapters.in.queue;
+
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.playground.board.core.application.service.Handling;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import org.jboss.logging.Logger;
+
+/**
+ * A função {@code commands}: o lote da {@code board-inbox} (ADR 0040), com o
+ * evento do barramento no corpo de cada mensagem. Cada mensagem é aplicada
+ * sozinha, uma por vez, e a resposta lista em {@code batchItemFailures} só as
+ * que falharam, que o SQS entrega de novo e, depois das tentativas, leva para
+ * a DLQ; a repetição de uma mensagem já aplicada cai no recibo do
+ * {@code eventId} e não muda nada.
+ */
+@Named("commands")
+public class CommandsHandler implements RequestStreamHandler {
+
+  static final Duration MESSAGE_TIMEOUT = Duration.ofSeconds(10);
+  private static final Logger LOG = Logger.getLogger(CommandsHandler.class);
+
+  private final ObjectMapper json;
+  private final Inbox inbox;
+
+  @Inject
+  public CommandsHandler(ObjectMapper json, Inbox inbox) {
+    this.json = Objects.requireNonNull(json, "json");
+    this.inbox = Objects.requireNonNull(inbox, "inbox");
+  }
+
+  @Override
+  public void handleRequest(InputStream input, OutputStream output,
+      Context context) throws IOException {
+    JsonNode batch = json.readTree(input);
+    List<String> failed = new ArrayList<>();
+    int messages = 0;
+    for (JsonNode record : batch.path("Records")) {
+      messages++;
+      String messageId = record.path("messageId").asText("");
+      if (!handled(messageId, record.path("body").asText(""))) {
+        failed.add(messageId);
+      }
+    }
+    LOG.infof("Inbox batch handled messages=%d failed=%d", messages,
+        failed.size());
+    json.writeValue(output, response(failed));
+  }
+
+  private boolean handled(String messageId, String body) {
+    Optional<InboxMessage> message = messageOf(messageId, body);
+    if (message.isEmpty()) {
+      LOG.warnf("Inbox message without the bus event; it goes back to the"
+          + " queue and then to the DLQ messageId=%s", messageId);
+      return false;
+    }
+    return applied(message.get());
+  }
+
+  private Optional<InboxMessage> messageOf(String messageId, String body) {
+    try {
+      return InboxMessage.of(messageId, json.readTree(body));
+    } catch (JsonProcessingException malformed) {
+      return Optional.empty();
+    }
+  }
+
+  private boolean applied(InboxMessage message) {
+    try {
+      Handling handling = inbox.apply(message).await()
+          .atMost(MESSAGE_TIMEOUT);
+      LOG.infof("Inbox message handled messageId=%s eventId=%s type=%s"
+          + " result=%s detail=%s", message.messageId(), message.eventId(),
+          message.type(), handling.kind(), handling.detail());
+      return true;
+    } catch (RuntimeException failure) {
+      LOG.warnf(failure, "Inbox message failed; SQS delivers it again"
+          + " messageId=%s eventId=%s type=%s", message.messageId(),
+          message.eventId(), message.type());
+      return false;
+    }
+  }
+
+  private ObjectNode response(List<String> failed) {
+    ObjectNode response = json.createObjectNode();
+    ArrayNode failures = response.putArray("batchItemFailures");
+    for (String messageId : failed) {
+      failures.addObject().put("itemIdentifier", messageId);
+    }
+    return response;
+  }
+}
