@@ -1,0 +1,51 @@
+package dev.playground.run.core.application.service;
+
+import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.Authorship;
+import dev.playground.run.core.domain.model.Change;
+import dev.playground.run.core.domain.model.CommandContext;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.RunPermission;
+import dev.playground.run.core.domain.port.out.Grants;
+import dev.playground.run.core.domain.port.out.Runs;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.function.BiFunction;
+
+/**
+ * O caminho comum dos pedidos de intervenção da API: confere a permissão
+ * {@code executions:manage} no workspace, lê a execução, aplica o pedido com a
+ * pessoa como autora e grava, com o fato que leva o pedido ao worker.
+ */
+final class RunInterventions {
+
+  private final Grants grants;
+  private final Runs runs;
+  private final Clock clock;
+
+  RunInterventions(Grants grants, Runs runs, Clock clock) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.runs = Objects.requireNonNull(runs, "runs");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  Uni<ProcessRun> apply(InterventionRequest request,
+      BiFunction<ProcessRun, Authorship, Change<ProcessRun>> intervention) {
+    RunTarget target = request.target();
+    return grants.in(target.workspace()).flatMap(granted -> {
+      granted.require(RunPermission.MANAGE);
+      Actor actor = Actor.of(granted.person());
+      CommandContext context = request.request().by(actor);
+      return RunWrites.retrying(() -> RunLookup
+          .require(runs, target.workspace(), target.run())
+          .flatMap(run -> RunWrites.save(runs, target.workspace(),
+              intervention.apply(run, authorship(target, context)), context)));
+    });
+  }
+
+  private Authorship authorship(RunTarget target, CommandContext context) {
+    return new Authorship(target.workspace(), context.actor(), context.key(),
+        clock.instant());
+  }
+}

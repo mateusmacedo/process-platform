@@ -1,0 +1,245 @@
+package dev.playground.run.core.domain.model;
+
+import static dev.playground.run.core.RunSamples.ANA;
+import static dev.playground.run.core.RunSamples.NOW;
+import static dev.playground.run.core.RunSamples.RUN;
+import static dev.playground.run.core.RunSamples.TOKEN_1;
+import static dev.playground.run.core.RunSamples.WORKSPACE;
+import static dev.playground.run.core.RunSamples.assertRefused;
+import static dev.playground.run.core.RunSamples.occurrence;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import dev.playground.run.core.RunError.Code;
+import dev.playground.run.core.domain.model.Decision.Action;
+import dev.playground.run.core.domain.model.TaskForm.FieldType;
+import dev.playground.run.core.domain.model.TaskForm.FormField;
+import dev.playground.run.core.domain.model.TaskForm.Option;
+import dev.playground.run.core.domain.model.TaskForm.Resolution;
+import dev.playground.run.core.domain.model.TaskForm.StepKind;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class RunValuesTest {
+
+  private static final Occurrence AT = occurrence("system", "evt");
+
+  @Test
+  void identifiersAndReferencesRefuseEmptyValues() {
+    assertThrows(IllegalArgumentException.class, () -> new RunId(" "));
+    assertThrows(NullPointerException.class, () -> new CardId(null));
+    assertThrows(IllegalArgumentException.class,
+        () -> new ProcessRef("p-1", 0));
+    assertThrows(IllegalArgumentException.class,
+        () -> new BindingRef("k-1", -1));
+    assertThrows(IllegalArgumentException.class,
+        () -> new PublishedVersion(new ProcessRef("p-1", 1), "", true));
+  }
+
+  @Test
+  void theTaskOfAnActivationJoinsTheRunAndTheActivationWithADot() {
+    assertEquals(new TaskId("r-1.token-1"), TaskId.of(RUN, TOKEN_1));
+  }
+
+  @Test
+  void theIdempotencyKeyTakesOnlyVisibleAscii() {
+    assertEquals("k-1", new IdempotencyKey("k-1").value());
+    assertRefused(Code.INVALID_INPUT, () -> new IdempotencyKey(null));
+    assertRefused(Code.INVALID_INPUT, () -> new IdempotencyKey(""));
+    assertRefused(Code.INVALID_INPUT,
+        () -> new IdempotencyKey("k".repeat(IdempotencyKey.MAX_LENGTH + 1)));
+    assertRefused(Code.INVALID_INPUT, () -> new IdempotencyKey("k 1"));
+    assertRefused(Code.INVALID_INPUT, () -> new IdempotencyKey("k\u007f"));
+  }
+
+  @Test
+  void theActorIsThePersonOrTheSystem() {
+    assertEquals("p-ana", Actor.of(ANA).value());
+    assertEquals("system", Actor.system().value());
+  }
+
+  @Test
+  void theRequestGetsItsAuthorFromTheGrants() {
+    CommandRequest request = new CommandRequest(new IdempotencyKey("k-1"),
+        "hash", "corr");
+
+    assertEquals(new CommandContext(Actor.of(ANA), new IdempotencyKey("k-1"),
+        "hash", "corr"), request.by(Actor.of(ANA)));
+    assertThrows(IllegalArgumentException.class,
+        () -> new CommandRequest(new IdempotencyKey("k-1"), " ", "corr"));
+  }
+
+  @Test
+  void theRevisionStartsAtZeroAndOnlyGoesForward() {
+    assertEquals(new Revision(1), Revision.unsaved().next());
+    assertThrows(IllegalArgumentException.class, () -> new Revision(-1));
+  }
+
+  @Test
+  void onlyACompletedRunHasAnOutcome() {
+    Outcome done = new Outcome(Outcome.Kind.COMPLETED, "Feito");
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new Closing(Closing.Cause.COMPLETED, Optional.empty(),
+            Optional.empty(), NOW));
+    assertThrows(IllegalArgumentException.class,
+        () -> new Closing(Closing.Cause.CANCELLED, Optional.of(done),
+            Optional.empty(), NOW));
+    assertEquals(Optional.empty(), new Closing(Closing.Cause.FAILED,
+        Optional.empty(), Optional.of("  "), NOW).reason());
+  }
+
+  @Test
+  void onlyAMilestoneWaitHasAMilestone() {
+    assertThrows(IllegalArgumentException.class,
+        () -> new Activation(TOKEN_1, "n-1", "Etapa",
+            Activation.Waiting.PERSON, Optional.of("approved")));
+    assertThrows(IllegalArgumentException.class,
+        () -> new Activation(TOKEN_1, "n-1", "Etapa",
+            Activation.Waiting.MILESTONE, Optional.empty()));
+  }
+
+  @Test
+  void onlyAChoiceHasExitsAndOnlyAListFieldHasOptions() {
+    List<Option> exits = List.of(new Option("x-1", "Sim"));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskForm(StepKind.DECISION, Resolution.CHOOSE, List.of(),
+            List.of(), List.of(), Map.of()));
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, exits,
+            List.of(), List.of(), Map.of()));
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "", FieldType.TEXT, false,
+            List.of("a")));
+    assertEquals(List.of("a", "b"), new FormField("f-1", "", FieldType.CHOICE,
+        true, List.of("a", "b")).options());
+  }
+
+  @Test
+  void theInitialValuesAreTextOrAMarkOfTheFormFields() {
+    List<FormField> fields = List.of(
+        new FormField("f-total", "Total", FieldType.NUMBER, false, List.of()),
+        new FormField("f-ok", "Confere", FieldType.CHECKBOX, false,
+            List.of()));
+
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(), fields, Map.of("f-total", "1000", "f-ok", true));
+
+    assertEquals(Map.of("f-total", "1000", "f-ok", true),
+        form.initialValues());
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+            List.of(), fields, Map.of("f-other", "1")));
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+            List.of(), fields, Map.of("f-total", 1000)));
+  }
+
+  @Test
+  void theDecisionCarriesWhatTheActionNeeds() {
+    TaskId task = TaskId.of(RUN, TOKEN_1);
+    Actor ana = Actor.of(ANA);
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new Decision(task, TOKEN_1, "n-1", Action.CHOOSE, List.of(),
+            Map.of(), Optional.empty(), Optional.empty(), ana));
+    assertThrows(IllegalArgumentException.class,
+        () -> new Decision(task, TOKEN_1, "n-1", Action.RAISE, List.of(),
+            Map.of(), Optional.empty(), Optional.empty(), ana));
+    assertThrows(IllegalArgumentException.class,
+        () -> new Decision(task, TOKEN_1, "n-1", Action.COMPLETE, List.of(),
+            Map.of(), Optional.empty(), Optional.of("e-1"), ana));
+    Decision raise = new Decision(task, TOKEN_1, "n-1", Action.RAISE,
+        List.of(), Map.of(), Optional.of(" "), Optional.of("e-1"), ana);
+    assertEquals(Optional.empty(), raise.note());
+  }
+
+  @Test
+  void onlyARefusedMilestoneHasAReason() {
+    assertThrows(IllegalArgumentException.class,
+        () -> new MilestoneResult("approved",
+            MilestoneResult.Result.REFUSED, "col-1", Optional.empty()));
+    assertThrows(IllegalArgumentException.class,
+        () -> new MilestoneResult("approved",
+            MilestoneResult.Result.APPLIED, "col-1",
+            Optional.of("column_locked")));
+  }
+
+  @Test
+  void theGrantsRefuseWhatThePersonCannotDo() {
+    WorkspaceGrants none = new WorkspaceGrants(WORKSPACE, ANA, Set.of());
+    WorkspaceGrants manager = new WorkspaceGrants(WORKSPACE, ANA,
+        Set.of(RunPermission.MANAGE));
+
+    manager.require(RunPermission.MANAGE);
+    assertRefused(Code.FORBIDDEN, () -> none.require(RunPermission.MANAGE));
+    assertEquals(Optional.of(RunPermission.MANAGE),
+        RunPermission.of("executions:manage"));
+    assertEquals(Optional.of(RunPermission.READ),
+        RunPermission.of("executions:read"));
+    assertEquals(Optional.empty(), RunPermission.of("boards:read"));
+  }
+
+  @Test
+  void theStartRequestKeepsEachMilestoneOnceAndRefusesAnEmptyOne() {
+    assertThrows(IllegalArgumentException.class,
+        () -> new StartRequest(WORKSPACE, RUN, new CardId("c-1"),
+            new BoardId("b-1"), new BindingRef("k", 1),
+            new ProcessRef("p", 1), List.of(""), Trigger.MANUAL));
+  }
+
+  @Test
+  void theEngineClosingTreatsABlankReasonAsNone() {
+    assertEquals(Optional.empty(), new EngineState.Closed(
+        Closing.Cause.FAILED, Optional.empty(), Optional.of("")).reason());
+  }
+
+  @Test
+  void eachEnumNamesItsValueAsTheContractsDo() {
+    assertEquals("cancelling", Lifecycle.CANCELLING.value());
+    assertEquals("manual", Trigger.MANUAL.value());
+    assertEquals("expired", Outcome.Kind.EXPIRED.value());
+    assertEquals("cancelled", Closing.Cause.CANCELLED.value());
+    assertEquals("inclusive-split", StepKind.INCLUSIVE_SPLIT.value());
+    assertEquals("choose", Resolution.CHOOSE.value());
+    assertEquals("long-text", FieldType.LONG_TEXT.value());
+    assertEquals("raise", Action.RAISE.value());
+    assertEquals("step_already_resolved",
+        DecisionVerdict.Rejected.Reason.STEP_ALREADY_RESOLVED.value());
+    assertEquals("refused", MilestoneResult.Result.REFUSED.value());
+  }
+
+  @Test
+  void eachFactNamesTheTypeOfItsEnvelope() {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(), Map.of());
+    List<RunFact> facts = List.of(
+        new RunFact.RunStarted(AT, "c", "b", "p", 1, "k", 1, "column"),
+        new RunFact.TaskDispatched(AT, "t", "a", "c", "b", "p", 1, "s", "S",
+            form),
+        new RunFact.StepDecided(AT, Optional.empty(), "s", "S", List.of()),
+        new RunFact.MilestoneRequested(AT, "a", "c", "b", "m"),
+        new RunFact.MilestoneSettled(AT, "a", "m", "applied", "col",
+            Optional.empty()),
+        new RunFact.CancellationRequested(AT, Optional.empty()),
+        new RunFact.PauseRequested(AT, Optional.empty()),
+        new RunFact.ResumeRequested(AT, Optional.empty()),
+        new RunFact.RunPaused(AT), new RunFact.RunResumed(AT),
+        new RunFact.RunClosed(AT, "c", "b", "failed", Optional.empty(),
+            Optional.empty()),
+        new RunFact.DecisionRejected(AT, "t", "run_closed", Optional.empty()),
+        new RunFact.TaskWithdrawn(AT, "t", "a", "path_ended"));
+
+    assertEquals(List.of("run.started.v1", "task.dispatched.v1",
+        "run.step-decided.v1", "card.milestone-requested.v1",
+        "run.milestone-settled.v1", "run.cancel-requested.v1",
+        "run.pause-requested.v1", "run.resume-requested.v1", "run.paused.v1",
+        "run.resumed.v1", "run.closed.v1", "run.decision-rejected.v1",
+        "task.withdrawn.v1"),
+        facts.stream().map(RunFact::type).toList());
+  }
+}

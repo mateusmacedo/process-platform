@@ -1,0 +1,44 @@
+package dev.playground.run.core.application.service;
+
+import dev.playground.run.core.domain.model.PersonId;
+import dev.playground.run.core.domain.model.RunPermission;
+import dev.playground.run.core.domain.model.WorkspaceGrants;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.run.core.domain.port.out.Grants;
+import io.smallrye.mutiny.Uni;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** As permissões de uma pessoa por workspace, como o {@code access} diria. */
+public class FakeGrants implements Grants {
+
+  public static final PersonId ANA = new PersonId("p-ana");
+
+  private final PersonId person;
+  private final Map<WorkspaceId, Set<RunPermission>> granted = new HashMap<>();
+
+  public FakeGrants() {
+    this(ANA);
+  }
+
+  public FakeGrants(PersonId person) {
+    this.person = person;
+  }
+
+  public FakeGrants allow(WorkspaceId workspace,
+      RunPermission... permissions) {
+    Set<RunPermission> set = EnumSet.noneOf(RunPermission.class);
+    set.addAll(List.of(permissions));
+    granted.put(workspace, set);
+    return this;
+  }
+
+  @Override
+  public Uni<WorkspaceGrants> in(WorkspaceId workspace) {
+    return Uni.createFrom().item(new WorkspaceGrants(workspace, person,
+        granted.getOrDefault(workspace, Set.of())));
+  }
+}

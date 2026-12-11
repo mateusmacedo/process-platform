@@ -1,0 +1,88 @@
+package dev.playground.run.core.application.service;
+
+import dev.playground.run.core.domain.model.CommandContext;
+import dev.playground.run.core.domain.model.Decision;
+import dev.playground.run.core.domain.model.DecisionVerdict;
+import dev.playground.run.core.domain.model.EngineState;
+import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.MilestoneResult;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.port.out.ExecutionEngine;
+import io.smallrye.mutiny.Uni;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Anota cada chamada, na ordem, como {@code "<operação> <execução>"}, com o
+ * que a identifica; aceita as decisões e descreve a execução em andamento até
+ * o teste mandar outra resposta.
+ */
+public class FakeExecutionEngine implements ExecutionEngine {
+
+  private final List<String> calls = new ArrayList<>();
+  private DecisionVerdict verdict = new DecisionVerdict.Accepted();
+  private EngineState state = new EngineState.Running();
+  private boolean knowsTheRun = true;
+
+  public List<String> calls() {
+    return List.copyOf(calls);
+  }
+
+  public void answer(DecisionVerdict next) {
+    verdict = Objects.requireNonNull(next, "next");
+  }
+
+  public void describeAs(EngineState next) {
+    state = Objects.requireNonNull(next, "next");
+  }
+
+  /** O motor passa a não conhecer a execução, como se o início não chegasse. */
+  public void forgetTheRun() {
+    knowsTheRun = false;
+  }
+
+  @Override
+  public Uni<Void> start(ProcessRun run, CommandContext cause) {
+    return called("start " + run.id().value() + " " + cause.key().value());
+  }
+
+  @Override
+  public Uni<Boolean> cancel(ProcessRun run) {
+    return called("cancel " + run.id().value()).replaceWith(knowsTheRun);
+  }
+
+  @Override
+  public Uni<Void> pause(ProcessRun run) {
+    return called("pause " + run.id().value());
+  }
+
+  @Override
+  public Uni<Void> resume(ProcessRun run) {
+    return called("resume " + run.id().value());
+  }
+
+  @Override
+  public Uni<DecisionVerdict> deliver(ProcessRun run, Decision decision,
+      IdempotencyKey delivery) {
+    return called("deliver " + run.id().value() + " "
+        + decision.task().value() + " " + delivery.value())
+        .replaceWith(verdict);
+  }
+
+  @Override
+  public Uni<Void> confirmMilestone(ProcessRun run, MilestoneResult result,
+      IdempotencyKey delivery) {
+    return called("milestone " + run.id().value() + " " + result.milestone()
+        + " " + result.result().value() + " " + delivery.value());
+  }
+
+  @Override
+  public Uni<EngineState> describe(ProcessRun run) {
+    return called("describe " + run.id().value()).replaceWith(state);
+  }
+
+  private Uni<Void> called(String call) {
+    return Uni.createFrom().voidItem().invoke(() -> calls.add(call));
+  }
+}

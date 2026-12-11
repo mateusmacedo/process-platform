@@ -1,0 +1,28 @@
+package dev.playground.run.core.application.service;
+
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.port.out.Grants;
+import dev.playground.run.core.domain.port.out.Runs;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/**
+ * Pede o cancelamento da execução: ela fica em cancelamento, e o pedido vai ao
+ * worker ({@code run.cancel-requested.v1}). A execução encerrada recusa com
+ * {@code run_closed}.
+ */
+public final class RequestCancellation {
+
+  private final RunInterventions interventions;
+
+  public RequestCancellation(Grants grants, Runs runs, Clock clock) {
+    this.interventions = new RunInterventions(grants, runs, clock);
+  }
+
+  public Uni<ProcessRun> execute(InterventionRequest request) {
+    Objects.requireNonNull(request, "request");
+    return interventions.apply(request,
+        (run, by) -> run.requestCancellation(request.reason(), by));
+  }
+}

@@ -1,0 +1,167 @@
+service: run-consumer
+
+frameworkVersion: '4'
+
+# WHY: o núcleo do Serverless v4 fala com CloudFormation e S3 pelo AWS SDK v2,
+# que ignora AWS_ENDPOINT_URL; o plugin redireciona essas chamadas ao Floci.
+plugins:
+  - serverless-localstack
+
+# WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
+# stages da AWS é o executável nativo, com cold start curto.
+params:
+  default:
+    lambdaRuntime: provided.al2023
+  local:
+    lambdaRuntime: java21
+
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
+custom:
+  localstack:
+    stages:
+      - local
+    host: http://localhost
+    edgePort: 4566
+    autostart: false
+  logRetentionInDays:
+    prod: 30
+  nxServerless:
+    language: java
+    type: dynamodb-stream
+    gradleProject: run-consumer
+  ssm: /playground/${sls:stage}/${aws:region}
+
+# WHY: em provider.architecture, o native-image não faz cross-compile; o
+# executável tem a arquitetura da máquina do build.
+# NOTE: a tabela, o stream e o barramento de domínio são do Terraform (ADR
+# 0004): o serviço só lê o nome e os ARNs no contrato SSM, e o deploy falha se
+# eles ainda não existirem. A role lê o stream e manda para a fila de falhas;
+# o publicador e a varredura da outbox (ADR 0040) publicam só no barramento de
+# domínio, marcam o envio com UpdateItem na tabela e leem o índice esparso
+# gsi3 com Scan, porque a chave dele é por workspace. O resto do acesso à
+# tabela entra com o que o consumidor grava.
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: ${param:lambdaRuntime}
+  architecture: ${env:SLS_ARCH, 'x86_64'}
+  memorySize: 256
+  timeout: 60
+  logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
+  environment:
+    LOG_LEVEL: ${ssm:${self:custom.ssm}/run-consumer/config/log-level, 'info'}
+    RUN_TABLE_NAME: ${ssm:${self:custom.ssm}/run/table/name}
+    DOMAIN_BUS_ARN: ${ssm:${self:custom.ssm}/events/domain-bus/arn}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:UpdateItem
+          Resource:
+            - ${ssm:${self:custom.ssm}/run/table/arn}
+        - Effect: Allow
+          Action:
+            - dynamodb:Scan
+          Resource:
+            - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi3
+        - Effect: Allow
+          Action:
+            - events:PutEvents
+          Resource:
+            - ${ssm:${self:custom.ssm}/events/domain-bus/arn}
+        - Effect: Allow
+          Action:
+            - dynamodb:DescribeStream
+            - dynamodb:GetRecords
+            - dynamodb:GetShardIterator
+            - dynamodb:ListStreams
+          Resource:
+            - ${ssm:${self:custom.ssm}/run/table/stream-arn}
+        - Effect: Allow
+          Action:
+            - sqs:SendMessage
+          Resource:
+            - Fn::GetAtt: [FailedBatches, Arn]
+
+package:
+  individually: true
+
+# NOTE: o runtime provided.al2023 ignora o handler e executa o bootstrap; o
+# handler da aplicação sai de QUARKUS_LAMBDA_HANDLER.
+# WHY: em events, LATEST para o primeiro deploy não reprocessar as últimas 24 h
+# do stream; o lote para no primeiro registro que falha
+# (ReportBatchItemFailures), as tentativas têm fim e a divisão do lote isola o
+# registro que derruba a função; o que esgota as tentativas vai para a fila de
+# falhas, com o shard e a faixa de sequência para reprocessar.
+# NOTE: o publisher da outbox tem gatilho próprio no mesmo stream, como no
+# board-consumer, com o lote, as tentativas e a fila de falhas do stream; o
+# sweep republica a outbox pendente além do prazo (ADR 0040), e a regra
+# agendada é dele e pode morrer com ele.
+functions:
+  stream:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: stream
+    events:
+      - stream:
+          type: dynamodb
+          arn: ${ssm:${self:custom.ssm}/run/table/stream-arn}
+          startingPosition: LATEST
+          batchSize: 100
+          maximumRetryAttempts: 5
+          bisectBatchOnFunctionError: true
+          functionResponseType: ReportBatchItemFailures
+          destinations:
+            onFailure:
+              arn:
+                Fn::GetAtt: [FailedBatches, Arn]
+              type: sqs
+
+  publisher:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: publisher
+    events:
+      - stream:
+          type: dynamodb
+          arn: ${ssm:${self:custom.ssm}/run/table/stream-arn}
+          startingPosition: LATEST
+          batchSize: 100
+          maximumRetryAttempts: 5
+          bisectBatchOnFunctionError: true
+          functionResponseType: ReportBatchItemFailures
+          destinations:
+            onFailure:
+              arn:
+                Fn::GetAtt: [FailedBatches, Arn]
+              type: sqs
+
+  sweep:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: sweep
+    events:
+      - schedule: rate(1 minute)
+
+# NOTE: a fila de falhas pertence só a estas funções e pode morrer com elas
+# (ADR 0004): ela guarda a posição dos lotes do stream que esgotaram as
+# tentativas, das funções stream e publisher, e não os dados, que ficam na
+# tabela.
+resources:
+  Resources:
+    FailedBatches:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:service}-${sls:stage}-failed-batches
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true

@@ -1,0 +1,128 @@
+package dev.playground.run.core.application.service;
+
+import static dev.playground.run.core.RunSamples.BRUNO;
+import static dev.playground.run.core.RunSamples.CLOCK;
+import static dev.playground.run.core.RunSamples.RUN;
+import static dev.playground.run.core.RunSamples.START_EVENT;
+import static dev.playground.run.core.RunSamples.VERSION;
+import static dev.playground.run.core.RunSamples.WORKSPACE;
+import static dev.playground.run.core.RunSamples.activeRun;
+import static dev.playground.run.core.RunSamples.await;
+import static dev.playground.run.core.RunSamples.byAna;
+import static dev.playground.run.core.RunSamples.context;
+import static dev.playground.run.core.RunSamples.startRequest;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.Revision;
+import dev.playground.run.core.domain.model.RunFact;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class RecordRunStartTest {
+
+  private final InMemoryRuns runs = new InMemoryRuns();
+  private final InMemoryProcessVersions versions = new InMemoryProcessVersions();
+  private final FakeExecutionEngine engine = new FakeExecutionEngine();
+  private final RecordRunStart recordRunStart = new RecordRunStart(runs,
+      versions, engine, CLOCK);
+  private final RecordRunStart.Command start = new RecordRunStart.Command(
+      startRequest(), context(Actor.of(BRUNO), START_EVENT));
+
+  @Test
+  void recordsTheRunAndStartsTheWorkflow() {
+    versions.publish(WORKSPACE, VERSION);
+
+    ProcessRun run = await(recordRunStart.execute(start));
+
+    assertEquals(Lifecycle.ACTIVE, run.lifecycle());
+    assertEquals(new Revision(1), run.revision());
+    assertEquals(List.of("run.started.v1"),
+        runs.facts().stream().map(RunFact::type).toList());
+    assertEquals(List.of("start r-1 " + START_EVENT), engine.calls());
+  }
+
+  @Test
+  void withoutThePublishedVersionTheRunClosesAndTheEngineIsNotCalled() {
+    ProcessRun run = await(recordRunStart.execute(start));
+
+    assertTrue(run.isClosed());
+    assertEquals(List.of("run.started.v1", "run.closed.v1"),
+        runs.facts().stream().map(RunFact::type).toList());
+    assertTrue(engine.calls().isEmpty());
+  }
+
+  @Test
+  void theRedeliveryWritesNothingAndStartsTheWorkflowAgain() {
+    versions.publish(WORKSPACE, VERSION);
+    await(recordRunStart.execute(start));
+
+    await(recordRunStart.execute(start));
+
+    assertEquals(1, runs.writes());
+    assertEquals(
+        List.of("start r-1 " + START_EVENT, "start r-1 " + START_EVENT),
+        engine.calls());
+  }
+
+  @Test
+  void theRedeliveryOfAClosedRunDoesNotGoToTheEngine() {
+    await(recordRunStart.execute(start));
+
+    await(recordRunStart.execute(start));
+
+    assertTrue(engine.calls().isEmpty());
+  }
+
+  @Test
+  void aRunAwaitingCancellationIsCancelledInTheEngineInsteadOfStarted() {
+    runs.put(WORKSPACE, cancellingRun());
+
+    ProcessRun run = await(recordRunStart.execute(start));
+
+    assertEquals(Lifecycle.CANCELLING, run.lifecycle());
+    assertEquals(0, runs.writes());
+    assertEquals(List.of("cancel r-1"), engine.calls());
+  }
+
+  @Test
+  void aRunAwaitingCancellationThatNeverReachedTheEngineClosesCancelled() {
+    runs.put(WORKSPACE, cancellingRun());
+    engine.forgetTheRun();
+
+    await(recordRunStart.execute(start));
+    await(recordRunStart.execute(start));
+
+    ProcessRun run = runs.get(WORKSPACE, RUN);
+    assertTrue(run.isClosed());
+    assertEquals(List.of("run.closed.v1"),
+        runs.facts().stream().map(RunFact::type).toList());
+    assertEquals(List.of("cancel r-1"), engine.calls());
+  }
+
+  private static ProcessRun cancellingRun() {
+    return activeRun()
+        .requestCancellation(Optional.empty(), byAna("k-cancel")).state();
+  }
+
+  @Test
+  void twoDeliveriesAtOnceRecordOnceAndBothStartTheWorkflow() {
+    versions.publish(WORKSPACE, VERSION);
+    runs.interfere(() -> {
+      runs.interfere(() -> {
+      });
+      runs.put(WORKSPACE, activeRun());
+    });
+
+    ProcessRun run = await(recordRunStart.execute(start));
+
+    assertEquals(RUN, run.id());
+    assertEquals(Revision.unsaved(), run.revision());
+    assertTrue(runs.facts().isEmpty());
+    assertEquals(List.of("start r-1 " + START_EVENT), engine.calls());
+  }
+}
