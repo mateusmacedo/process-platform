@@ -69,7 +69,7 @@ export function setupServiceCommands(
       status: SAVED,
     }),
   };
-  const rereadCard = vi.fn(async () => undefined);
+  const rereadCard = vi.fn(() => Promise.resolve());
   const commands = serviceBoardCommands({
     store,
     board: params.shown ?? SERVICE_TEST_BOARD,

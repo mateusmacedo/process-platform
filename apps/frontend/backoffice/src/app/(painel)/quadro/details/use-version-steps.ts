@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 
 import { usePanelApi } from '@/shared/api/panel-api-context';
-import type { StepRef } from '@/shared/process/step-marks';
 
 import { type VersionStep, versionSteps } from './version-steps';
 
@@ -10,7 +9,7 @@ export type VersionStepsReading =
   | { readonly kind: 'loading' }
   | {
       readonly kind: 'ready';
-      readonly steps: ReadonlyMap<StepRef, VersionStep>;
+      readonly steps: ReadonlyMap<string, VersionStep>;
     };
 
 export interface UseVersionStepsParams {

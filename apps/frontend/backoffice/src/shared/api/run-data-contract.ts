@@ -1,5 +1,4 @@
 import type { DataValue, StepValues } from '@/shared/process/fields';
-import type { StepRef } from '@/shared/process/step-marks';
 import { isFilledText, isRecord } from '@/shared/process/stored-values';
 
 /**
@@ -15,7 +14,7 @@ export interface RunStepData {
 }
 
 /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */
-export type RunProcessData = ReadonlyMap<StepRef, RunStepData>;
+export type RunProcessData = ReadonlyMap<string, RunStepData>;
 
 function isDataValue(value: unknown): value is DataValue {
   return (
@@ -63,7 +62,7 @@ export function toRunProcessData(value: unknown): RunProcessData | null {
   if (!isRecord(value)) {
     return null;
   }
-  const data = new Map<StepRef, RunStepData>();
+  const data = new Map<string, RunStepData>();
   for (const [stepRef, stored] of Object.entries(value)) {
     const stepData = toStepData(stored);
     if (stepRef.trim() !== '' && stepData !== null) {

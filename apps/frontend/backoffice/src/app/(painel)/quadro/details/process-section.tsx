@@ -167,7 +167,7 @@ export function ProcessSection(props: Readonly<ProcessSectionProps>) {
       <h3 id={headingId} className="h6">
         Processo
       </h3>
-      {scope === null || !scope.permissions.read ? (
+      {!scope?.permissions.read ? (
         <p className="small text-body-secondary mb-0">
           Ver o processo do cartão pede a permissão de ver execuções neste
           espaço.

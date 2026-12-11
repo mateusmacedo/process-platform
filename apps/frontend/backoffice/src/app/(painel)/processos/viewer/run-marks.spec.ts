@@ -1,9 +1,4 @@
-import {
-  type ExitKey,
-  exitKey,
-  type StepRef,
-  type StepState,
-} from '@/shared/process/step-marks';
+import { exitKey, type StepState } from '@/shared/process/step-marks';
 
 import type { Graph, GraphEdge, GraphNode } from '../model/blocks';
 import { block, decisionBranches, link } from '../model/test-graph';
@@ -17,9 +12,9 @@ import {
 interface LevelParams {
   readonly nodes: readonly GraphNode[];
   readonly edges?: readonly GraphEdge[];
-  readonly scope?: StepRef;
-  readonly states?: Readonly<Record<StepRef, StepState>>;
-  readonly taken?: readonly ExitKey[];
+  readonly scope?: string;
+  readonly states?: Readonly<Record<string, StepState>>;
+  readonly taken?: readonly string[];
 }
 
 /** Nível de teste: os blocos e conexões dados e o que a execução diz deles. */

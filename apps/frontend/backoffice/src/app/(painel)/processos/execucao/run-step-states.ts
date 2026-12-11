@@ -1,9 +1,7 @@
 import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
 import {
-  type ExitKey,
   exitKey,
   type RunEvent,
-  type StepRef,
   type StepState,
   type StepStates,
 } from '@/shared/process/step-marks';
@@ -36,7 +34,7 @@ function decidedEvent(entry: TimelineEntry): RunEvent {
 
 /** As marcas e os detalhes do diagrama de uma execução, lidos do `run`. */
 export interface RunMarks extends StepStates {
-  readonly details: ReadonlyMap<StepRef, StepDetails>;
+  readonly details: ReadonlyMap<string, StepDetails>;
 }
 
 export interface RunMarksParams {
@@ -48,10 +46,10 @@ export interface RunMarksParams {
 }
 
 interface MarksDraft {
-  readonly states: Map<StepRef, StepState>;
-  readonly takenExits: Set<ExitKey>;
-  readonly names: Map<StepRef, string>;
-  readonly events: Map<StepRef, RunEvent[]>;
+  readonly states: Map<string, StepState>;
+  readonly takenExits: Set<string>;
+  readonly names: Map<string, string>;
+  readonly events: Map<string, RunEvent[]>;
 }
 
 function addDecided(draft: MarksDraft, entry: TimelineEntry) {
@@ -88,7 +86,7 @@ interface NameStepsParams {
 
 /** A etapa marcada sem nome do `run` (o início, uma junção, uma decisão automática) leva o nome do desenho. */
 function nameMarkedSteps({ draft, steps }: NameStepsParams) {
-  const labels = new Map<StepRef, string>();
+  const labels = new Map<string, string>();
   for (const step of steps) {
     labels.set(step.stepRef, step.label.trim() || UNNAMED_STEP);
   }
@@ -99,8 +97,8 @@ function nameMarkedSteps({ draft, steps }: NameStepsParams) {
   }
 }
 
-function detailsOf(draft: MarksDraft): ReadonlyMap<StepRef, StepDetails> {
-  const details = new Map<StepRef, StepDetails>();
+function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
+  const details = new Map<string, StepDetails>();
   for (const [stepRef, name] of draft.names) {
     details.set(stepRef, {
       stepRef,

@@ -1,11 +1,11 @@
-import { type StepRef, stepRefOf } from '@/shared/process/step-marks';
+import { stepRefOf } from '@/shared/process/step-marks';
 
 import { type BlockKind, type InnerProcess, kindOf } from '../model/blocks';
 import { parseDocument } from '../model/draft';
 
 /** Uma etapa do desenho, pelo que o painel do diagrama precisa: o endereço, o nome escrito e o tipo do bloco. */
 export interface DocumentStep {
-  readonly stepRef: StepRef;
+  readonly stepRef: string;
   readonly label: string;
   readonly kind: BlockKind;
 }
@@ -15,7 +15,7 @@ const NOT_STEPS: ReadonlySet<BlockKind> = new Set(['annotation', 'exception']);
 
 interface CollectParams {
   readonly graph: InnerProcess;
-  readonly scope?: StepRef;
+  readonly scope?: string;
   readonly steps: DocumentStep[];
 }
 

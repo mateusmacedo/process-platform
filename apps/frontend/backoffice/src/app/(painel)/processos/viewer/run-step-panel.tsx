@@ -3,7 +3,7 @@ import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
 import { useId } from 'react';
 
-import type { RunEvent, StepRef } from '@/shared/process/step-marks';
+import type { RunEvent } from '@/shared/process/step-marks';
 
 import { RunMarkBadge } from './run-mark-badge';
 import type {
@@ -252,7 +252,7 @@ function Exceptions({ exceptions, onSelectBlock }: Readonly<ExceptionsProps>) {
 
 interface StepIndexProps {
   readonly touched: readonly StepDetails[];
-  readonly onOpenStep: (stepRef: StepRef) => void;
+  readonly onOpenStep: (stepRef: string) => void;
 }
 
 /** Sem bloco selecionado: as etapas por onde a execução já passou ou está, cada uma levando ao bloco dela. */
@@ -304,7 +304,7 @@ export interface RunStepPanelProps {
   /** Seleciona outro bloco do mesmo nível. */
   readonly onSelectBlock: (nodeId: string) => void;
   /** Leva à etapa, abrindo o subprocesso dela quando for o caso. */
-  readonly onOpenStep: (stepRef: StepRef) => void;
+  readonly onOpenStep: (stepRef: string) => void;
   readonly onClose: () => void;
 }
 

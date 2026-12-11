@@ -65,14 +65,16 @@ export interface BoardReadsParams {
 export function fakeBoardReads(params: BoardReadsParams = {}): BoardReadsFake {
   const { boards = [], cards = [] } = params;
   const board = {
-    listBoards: async () => succeeded({ items: boards, nextCursor: null }),
+    listBoards: () =>
+      Promise.resolve(succeeded({ items: boards, nextCursor: null })),
   } as unknown as BoardApi;
   const cardApi = {
-    viewCard: async ({ cardId }: OnCard) => {
+    viewCard: ({ cardId }: OnCard) => {
       const card = cards.find((item) => item.id === cardId);
-      return card
+      const reading = card
         ? succeeded(card)
         : failed({ kind: 'not-found', status: 404 });
+      return Promise.resolve(reading);
     },
   } as unknown as CardApi;
   return { board, cards: cardApi };

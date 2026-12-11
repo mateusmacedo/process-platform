@@ -64,9 +64,9 @@ export function ProcessStart({
 
   if (reading.kind === 'loading') {
     return (
-      <p role="status" className="small text-body-secondary mb-0">
+      <output className="d-block small text-body-secondary mb-0">
         Lendo os processos vinculados ao quadro…
-      </p>
+      </output>
     );
   }
   if (reading.kind === 'failed') {
