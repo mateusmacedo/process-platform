@@ -9,12 +9,6 @@ catalogs:
     '@biomejs/biome':
       specifier: 2.6.7
       version: 2.6.7
-    '@bufbuild/cel':
-      specifier: 0.6.2
-      version: 0.6.2
-    '@bufbuild/protobuf':
-      specifier: 2.17.0
-      version: 2.17.0
     '@commitlint/cli':
       specifier: 21.2.4
       version: 21.2.4
@@ -276,12 +270,6 @@ importers:
 
   apps/frontend/backoffice:
     dependencies:
-      '@bufbuild/cel':
-        specifier: 'catalog:'
-        version: 0.6.2(@bufbuild/protobuf@2.17.0)
-      '@bufbuild/protobuf':
-        specifier: 'catalog:'
-        version: 2.17.0
       '@coreui/coreui':
         specifier: 5.9.1
         version: 5.9.1(@popperjs/core@2.11.8)
@@ -994,22 +982,6 @@ packages:
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
-
-  '@bufbuild/cel-spec@0.6.2':
-    resolution: {integrity: sha512-Zgs67gtVTIzva36INEeTWbk/UgMRWKwNk4kISaV3BuEH+Qv+HDBmfgGXRwSH99XC1WKx4CGfrjXnPdH92nM4Ow==}
-    peerDependencies:
-      '@bufbuild/protobuf': ^2.6.2
-
-  '@bufbuild/cel@0.6.2':
-    resolution: {integrity: sha512-AcZd2OnTqtiViJw2U+UQdUxjKQn3MqK1i1QyJtG5+wUKRPS5LzdkXLV3bWbKysuuUlZGJECm6wl3uLp1Cy+eQA==}
-    peerDependencies:
-      '@bufbuild/protobuf': ^2.6.2
-
-  '@bufbuild/protobuf@2.17.0':
-    resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
-
-  '@bufbuild/re2@0.6.2':
-    resolution: {integrity: sha512-/J0aKLB8jZSRe8P5h988GGA15pX/QTBcYvmUzvSdqSJlandchxDxbvykJf1RUpR4bgAEM3eobH8rarINw74bCQ==}
 
   '@clack/core@1.4.3':
     resolution: {integrity: sha512-/kr3UWNtdJfxZtPgDqUOmG2pvwlmcLGheex5yiZKdwbzZJxhV+HMNR9QNmyY5cGwTNV6LrR7Jtp+KjhUAP1qBQ==}
@@ -5849,20 +5821,6 @@ snapshots:
     optional: true
 
   '@borewit/text-codec@0.2.3': {}
-
-  '@bufbuild/cel-spec@0.6.2(@bufbuild/protobuf@2.17.0)':
-    dependencies:
-      '@bufbuild/protobuf': 2.17.0
-
-  '@bufbuild/cel@0.6.2(@bufbuild/protobuf@2.17.0)':
-    dependencies:
-      '@bufbuild/cel-spec': 0.6.2(@bufbuild/protobuf@2.17.0)
-      '@bufbuild/protobuf': 2.17.0
-      '@bufbuild/re2': 0.6.2
-
-  '@bufbuild/protobuf@2.17.0': {}
-
-  '@bufbuild/re2@0.6.2': {}
 
   '@clack/core@1.4.3':
     dependencies:
