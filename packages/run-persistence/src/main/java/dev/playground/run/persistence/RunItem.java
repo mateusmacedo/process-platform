@@ -1,0 +1,139 @@
+package dev.playground.run.persistence;
+
+import static dev.playground.run.persistence.RunTable.number;
+import static dev.playground.run.persistence.RunTable.text;
+
+import dev.playground.run.core.domain.model.BindingRef;
+import dev.playground.run.core.domain.model.BoardId;
+import dev.playground.run.core.domain.model.CardId;
+import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.ProcessRef;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.Revision;
+import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.Trigger;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+
+/**
+ * NOTE: o item da execução, com as chaves do {@code gsi1} e do {@code gsi2};
+ * as etapas em curso, o estado de cada etapa, o pedido pendente e o
+ * encerramento vão em texto JSON ({@link RunParts}), os três últimos fora do
+ * item quando ausentes.
+ */
+final class RunItem {
+
+  private static final String WORKSPACE = "workspaceId";
+  private static final String RUN = "runId";
+  private static final String CARD = "cardId";
+  private static final String BOARD = "boardId";
+  private static final String PROCESS = "processId";
+  private static final String PROCESS_VERSION = "processVersion";
+  private static final String PROCESS_NAME = "processName";
+  private static final String BINDING = "bindingKey";
+  private static final String BINDING_VERSION = "bindingVersion";
+  private static final String MILESTONES = "milestones";
+  private static final String TRIGGER = "trigger";
+  private static final String STARTED_BY = "startedBy";
+  private static final String STARTED_AT = "startedAt";
+  private static final String LIFECYCLE = "lifecycle";
+  private static final String ACTIVATIONS = "activations";
+  private static final String STEPS = "steps";
+  private static final String PENDING = "pending";
+  private static final String CLOSING = "closing";
+  private static final String REVISION = "revision";
+
+  private RunItem() {
+  }
+
+  /** A execução como fica gravada, com a revisão que a gravação cria. */
+  static Map<String, AttributeValue> of(WorkspaceId workspace, ProcessRun run,
+      Revision stored) {
+    String runId = run.id().value();
+    String startedAt = RunTable.sortable(run.startedAt());
+    Map<String, AttributeValue> item = new HashMap<>(RunTable.keyOf(
+        RunTable.run(workspace, run.id()), RunTable.RUN_SORT_KEY));
+    item.put("gsi1pk", text(RunTable.runs(workspace)));
+    item.put("gsi1sk", text(run.lifecycle().value() + RunTable.SEPARATOR
+        + startedAt + RunTable.SEPARATOR + runId));
+    item.put("gsi2pk", text(RunTable.runsOfCard(workspace, run.card())));
+    item.put("gsi2sk", text(startedAt + RunTable.SEPARATOR + runId));
+    item.put(WORKSPACE, text(workspace.value()));
+    item.put(RUN, text(runId));
+    item.put(CARD, text(run.card().value()));
+    item.put(BOARD, text(run.board().value()));
+    item.put(PROCESS, text(run.process().processId()));
+    item.put(PROCESS_VERSION, number(run.process().version()));
+    run.processName().ifPresent(name -> item.put(PROCESS_NAME, text(name)));
+    item.put(BINDING, text(run.binding().key()));
+    item.put(BINDING_VERSION, number(run.binding().version()));
+    item.put(MILESTONES, milestones(run.milestones()));
+    item.put(TRIGGER, text(run.trigger().value()));
+    item.put(STARTED_BY, text(run.startedBy().value()));
+    item.put(STARTED_AT, text(run.startedAt().toString()));
+    item.put(LIFECYCLE, text(run.lifecycle().value()));
+    item.put(ACTIVATIONS, text(RunParts.activations(run.activations())));
+    run.steps().ifPresent(
+        steps -> item.put(STEPS, text(RunParts.steps(steps))));
+    run.pending().ifPresent(
+        pending -> item.put(PENDING, text(RunParts.intervention(pending))));
+    run.closing().ifPresent(
+        closing -> item.put(CLOSING, text(RunParts.closing(closing))));
+    item.put(REVISION, number(stored.value()));
+    return item;
+  }
+
+  static ProcessRun toRun(Map<String, AttributeValue> item) {
+    ProcessRef process = new ProcessRef(item.get(PROCESS).s(),
+        integer(item, PROCESS_VERSION));
+    BindingRef binding = new BindingRef(item.get(BINDING).s(),
+        integer(item, BINDING_VERSION));
+    Trigger trigger = RunTable.stored(Trigger.values(), Trigger::value,
+        item.get(TRIGGER).s());
+    Lifecycle lifecycle = RunTable.stored(Lifecycle.values(),
+        Lifecycle::value, item.get(LIFECYCLE).s());
+    return new ProcessRun(new RunId(item.get(RUN).s()),
+        new WorkspaceId(item.get(WORKSPACE).s()),
+        new CardId(item.get(CARD).s()), new BoardId(item.get(BOARD).s()),
+        process, optionalText(item, PROCESS_NAME), binding,
+        milestonesOf(item.get(MILESTONES)), trigger,
+        RunTable.actor(item.get(STARTED_BY).s()),
+        Instant.parse(item.get(STARTED_AT).s()), lifecycle,
+        RunParts.activations(item.get(ACTIVATIONS).s()),
+        optionalText(item, STEPS).map(RunParts::steps),
+        optionalText(item, PENDING).map(RunParts::intervention),
+        optionalText(item, CLOSING).map(RunParts::closing),
+        new Revision(Long.parseLong(item.get(REVISION).n())));
+  }
+
+  private static AttributeValue milestones(List<String> milestones) {
+    List<AttributeValue> values = new ArrayList<>();
+    for (String milestone : milestones) {
+      values.add(text(milestone));
+    }
+    return AttributeValue.fromL(values);
+  }
+
+  private static List<String> milestonesOf(AttributeValue stored) {
+    List<String> milestones = new ArrayList<>();
+    for (AttributeValue value : stored.l()) {
+      milestones.add(value.s());
+    }
+    return milestones;
+  }
+
+  private static int integer(Map<String, AttributeValue> item, String name) {
+    return Integer.parseInt(item.get(name).n());
+  }
+
+  private static Optional<String> optionalText(
+      Map<String, AttributeValue> item, String name) {
+    return Optional.ofNullable(item.get(name)).map(AttributeValue::s);
+  }
+}

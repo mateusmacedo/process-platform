@@ -1,0 +1,63 @@
+package dev.playground.run.persistence;
+
+import dev.playground.run.core.domain.model.CommandContext;
+import dev.playground.run.core.domain.model.Occurrence;
+import dev.playground.run.core.domain.model.Revision;
+import dev.playground.run.core.domain.model.RunFact;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.outbox.Messages;
+import dev.playground.outbox.OutboxEvent;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+
+/**
+ * NOTE: um evento da outbox no envelope do ADR 0032, com o autor e a causa do
+ * próprio fato, na forma de item da lib {@code outbox}: a mensagem que
+ * espera publicação leva as chaves do {@code gsi3}, que o publicador tira ao
+ * marcar o envio.
+ */
+final class OutboxItem {
+
+  static final String ORIGIN = "run";
+  /**
+   * NOTE: os comandos internos da API do {@code run} para o worker passam
+   * pelo barramento sem esquema no {@code contracts} (ADR 0040, relatório da
+   * 03, E2); os outros fatos sem esquema ficam só na outbox.
+   */
+  private static final Messages MESSAGES = Messages.withSchemasAndCommands(
+      Set.of("run.cancel-requested.v1", "run.pause-requested.v1",
+          "run.resume-requested.v1"));
+
+  private OutboxItem() {
+  }
+
+  /**
+   * WHY: o id é determinístico (ADR 0040): a revisão só é gravada uma vez,
+   * então serviço, agregado, revisão e posição do fato não se repetem, e a
+   * atividade que tenta de novo o mesmo passo gera o mesmo evento.
+   */
+  static String eventId(WorkspaceId workspace, String aggregateId,
+      Revision version, int position) {
+    String name = String.join(RunTable.SEPARATOR, ORIGIN, workspace.value(),
+        aggregateId, Long.toString(version.value()),
+        Integer.toString(position));
+    return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8))
+        .toString();
+  }
+
+  static Map<String, AttributeValue> of(WorkspaceId workspace, RunFact fact,
+      String eventId, Revision version, CommandContext context, Instant now,
+      Instant expiresAt) {
+    Occurrence occurrence = fact.occurrence();
+    OutboxEvent event = new OutboxEvent(eventId, fact.type(),
+        occurrence.workspaceId(), occurrence.aggregateId(), version.value(),
+        occurrence.actor(), context.correlationId(), occurrence.cause(),
+        ORIGIN, occurrence.occurredAt(), EventBodies.of(fact));
+    return dev.playground.outbox.OutboxItem.of(workspace.value(), event, now,
+        expiresAt, MESSAGES);
+  }
+}

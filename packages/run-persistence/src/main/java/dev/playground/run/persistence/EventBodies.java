@@ -1,0 +1,178 @@
+package dev.playground.run.persistence;
+
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.playground.run.core.domain.model.Outcome;
+import dev.playground.run.core.domain.model.RunFact;
+import dev.playground.run.core.domain.model.RunFact.CancellationRequested;
+import dev.playground.run.core.domain.model.RunFact.DecisionRejected;
+import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
+import dev.playground.run.core.domain.model.RunFact.MilestoneSettled;
+import dev.playground.run.core.domain.model.RunFact.PauseRequested;
+import dev.playground.run.core.domain.model.RunFact.ResumeRequested;
+import dev.playground.run.core.domain.model.RunFact.RunClosed;
+import dev.playground.run.core.domain.model.RunFact.RunPaused;
+import dev.playground.run.core.domain.model.RunFact.RunResumed;
+import dev.playground.run.core.domain.model.RunFact.RunStarted;
+import dev.playground.run.core.domain.model.RunFact.StepDecided;
+import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
+import dev.playground.run.core.domain.model.RunFact.TaskWithdrawn;
+import dev.playground.run.core.domain.model.TaskForm;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * NOTE: o corpo do evento da outbox, no formato do esquema do tipo em
+ * {@code packages/contracts} (ADR 0031 e ADR 0032), com o {@code runId} e sem
+ * os opcionais vazios. Os fatos que ficam na execução, sem esquema, levam os
+ * próprios campos e o {@code runId}.
+ */
+final class EventBodies {
+
+  private static final String RUN = "runId";
+  private static final String CARD = "cardId";
+  private static final String BOARD = "boardId";
+  private static final String TASK = "taskId";
+  private static final String ACTIVATION = "activationId";
+  private static final String PROCESS = "processId";
+  private static final String PROCESS_VERSION = "processVersion";
+  private static final String STEP = "step";
+  private static final String STEP_NAME = "stepName";
+  private static final String MILESTONE = "milestone";
+  private static final String REASON = "reason";
+
+  private EventBodies() {
+  }
+
+  static String of(RunFact fact) {
+    ObjectNode body = switch (fact) {
+      case RunStarted started -> started(started);
+      case TaskDispatched dispatched -> dispatched(dispatched);
+      case StepDecided decided -> decided(decided);
+      case MilestoneRequested requested -> run(requested)
+          .put(CARD, requested.cardId()).put(BOARD, requested.boardId())
+          .put(MILESTONE, requested.milestone());
+      case MilestoneSettled settled -> reason(run(settled)
+          .put(ACTIVATION, settled.activationId())
+          .put(MILESTONE, settled.milestone()).put("result", settled.result())
+          .put("columnId", settled.columnId()), settled.reason());
+      case CancellationRequested requested -> reason(run(requested),
+          requested.reason());
+      case PauseRequested requested -> reason(run(requested),
+          requested.reason());
+      case ResumeRequested requested -> reason(run(requested),
+          requested.reason());
+      case RunPaused paused -> run(paused);
+      case RunResumed resumed -> run(resumed);
+      case RunClosed closed -> closed(closed);
+      case DecisionRejected rejected -> rejected(rejected);
+      case TaskWithdrawn withdrawn -> run(withdrawn)
+          .put(TASK, withdrawn.taskId())
+          .put(ACTIVATION, withdrawn.activationId())
+          .put(REASON, withdrawn.reason());
+    };
+    return JsonText.write(body);
+  }
+
+  /** O corpo com a execução, o campo que todo evento do serviço leva. */
+  private static ObjectNode run(RunFact fact) {
+    return JsonText.object().put(RUN, fact.occurrence().aggregateId());
+  }
+
+  private static ObjectNode started(RunStarted started) {
+    return run(started).put(CARD, started.cardId())
+        .put(BOARD, started.boardId()).put(PROCESS, started.processId())
+        .put(PROCESS_VERSION, started.processVersion())
+        .put("bindingKey", started.bindingKey())
+        .put("bindingVersion", started.bindingVersion())
+        .put("trigger", started.trigger());
+  }
+
+  private static ObjectNode dispatched(TaskDispatched dispatched) {
+    TaskForm form = dispatched.form();
+    ObjectNode body = run(dispatched).put(TASK, dispatched.taskId())
+        .put(ACTIVATION, dispatched.activationId())
+        .put(CARD, dispatched.cardId()).put(BOARD, dispatched.boardId())
+        .put(PROCESS, dispatched.processId())
+        .put(PROCESS_VERSION, dispatched.processVersion())
+        .put(STEP, dispatched.step()).put(STEP_NAME, dispatched.stepName())
+        .put("nodeKind", form.kind().value())
+        .put("resolution", form.resolution().value());
+    options(body.putArray("choices"), form.choices());
+    exceptions(body.putArray("exceptions"), form.exceptions());
+    ArrayNode fields = body.putArray("fields");
+    for (TaskForm.FormField field : form.fields()) {
+      ObjectNode entry = fields.addObject().put("id", field.id())
+          .put("label", field.label()).put("type", field.type().value())
+          .put("required", field.required());
+      if (field.type() == TaskForm.FieldType.CHOICE) {
+        texts(entry.putArray("options"), field.options());
+      }
+    }
+    initials(body.putObject("initialValues"), form.initialValues());
+    return body;
+  }
+
+  /** O valor inicial é texto ou marca ({@code TaskForm}). */
+  private static void initials(ObjectNode target,
+      Map<String, Object> initialValues) {
+    for (Map.Entry<String, Object> entry : initialValues.entrySet()) {
+      if (entry.getValue() instanceof Boolean mark) {
+        target.put(entry.getKey(), mark);
+      } else {
+        target.put(entry.getKey(), (String) entry.getValue());
+      }
+    }
+  }
+
+  private static void options(ArrayNode target, List<TaskForm.Option> options) {
+    for (TaskForm.Option option : options) {
+      target.addObject().put("id", option.id()).put("name", option.name());
+    }
+  }
+
+  private static void exceptions(ArrayNode target,
+      List<TaskForm.ExceptionOption> exceptions) {
+    for (TaskForm.ExceptionOption exception : exceptions) {
+      target.addObject().put("id", exception.id())
+          .put("name", exception.name())
+          .put("interrupting", exception.interrupting());
+    }
+  }
+
+  private static ObjectNode decided(StepDecided decided) {
+    ObjectNode body = run(decided);
+    decided.activationId().ifPresent(id -> body.put(ACTIVATION, id));
+    body.put(STEP, decided.step()).put(STEP_NAME, decided.stepName());
+    texts(body.putArray("exits"), decided.exits());
+    return body;
+  }
+
+  private static ObjectNode rejected(DecisionRejected rejected) {
+    ObjectNode body = run(rejected).put(TASK, rejected.taskId())
+        .put(REASON, rejected.reason());
+    rejected.message().ifPresent(text -> body.put("message", text));
+    return body;
+  }
+
+  private static ObjectNode closed(RunClosed closed) {
+    ObjectNode body = run(closed).put(CARD, closed.cardId())
+        .put(BOARD, closed.boardId()).put("cause", closed.cause());
+    Optional<Outcome> outcome = closed.outcome();
+    outcome.ifPresent(found -> body.putObject("outcome")
+        .put("kind", found.kind().value()).put("label", found.label()));
+    return reason(body, closed.reason());
+  }
+
+  private static ObjectNode reason(ObjectNode body, Optional<String> reason) {
+    reason.ifPresent(text -> body.put(REASON, text));
+    return body;
+  }
+
+  private static void texts(ArrayNode target, List<String> values) {
+    for (String value : values) {
+      target.add(value);
+    }
+  }
+}
