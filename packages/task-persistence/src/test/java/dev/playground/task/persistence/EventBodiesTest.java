@@ -1,0 +1,137 @@
+package dev.playground.task.persistence;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.playground.task.core.domain.model.Occurrence;
+import dev.playground.task.core.domain.model.TaskFact;
+import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
+import dev.playground.task.core.domain.model.TaskFact.TaskClosed;
+import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
+import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
+import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
+import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
+import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class EventBodiesTest {
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final Occurrence BY_ANA = TaskSamples.occurrence("p-ana",
+      "k-1");
+
+  private static void assertBody(String expected, TaskFact fact)
+      throws JsonProcessingException {
+    JsonNode wanted = JSON.readTree(expected.replace('\'', '"'));
+    assertEquals(wanted, JSON.readTree(EventBodies.of(fact)));
+  }
+
+  @Test
+  void writesTheOpenedTaskWithItsStep() throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','runId':'r-1',"
+        + "'activationId':'token-1','cardId':'c-1','boardId':'b-1',"
+        + "'processId':'p-buy','processVersion':2,'step':'approve',"
+        + "'stepName':'Aprovar'}",
+        new TaskOpened(BY_ANA, "r-1", "token-1", "c-1", "b-1", "p-buy", 2,
+            "approve", "Aprovar"));
+  }
+
+  @Test
+  void writesTheChoiceWithTheValuesAndTheNote()
+      throws JsonProcessingException {
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("f-amount", new BigDecimal("18500.50"));
+    values.put("f-confirmed", true);
+    values.put("f-due", null);
+
+    assertBody("{'taskId':'r-1.token-1','runId':'r-1',"
+        + "'activationId':'token-1','step':'approve','action':'choose',"
+        + "'exits':['x-ok'],'values':{'f-amount':18500.50,"
+        + "'f-confirmed':true,'f-due':null},'note':'Conferido.'}",
+        new TaskDecided(BY_ANA, "r-1", "token-1", "approve", "choose",
+            List.of("x-ok"), values, Optional.of("Conferido."),
+            Optional.empty()));
+  }
+
+  @Test
+  void writesTheDecimalWithoutTheExponent() {
+    Map<String, Object> values = Map.of("f-amount",
+        new BigDecimal("1E+3"));
+
+    String body = EventBodies.of(new TaskDecided(BY_ANA, "r-1", "token-1",
+        "approve", "complete", List.of(), values, Optional.empty(),
+        Optional.empty()));
+
+    assertTrue(body.contains("\"f-amount\":1000"));
+  }
+
+  @Test
+  void leavesOutTheEmptyPartsOfARaisedException()
+      throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','runId':'r-1',"
+        + "'activationId':'token-1','step':'approve','action':'raise',"
+        + "'exception':'e-late'}",
+        new TaskDecided(BY_ANA, "r-1", "token-1", "approve", "raise",
+            List.of(), Map.of(), Optional.empty(), Optional.of("e-late")));
+  }
+
+  @Test
+  void writesTheRunVersionThatBlockedTheTask()
+      throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','runVersion':7}",
+        new TaskBlocked(BY_ANA, 7));
+  }
+
+  @Test
+  void writesTheRunVersionThatReleasedTheTask()
+      throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','runVersion':8}",
+        new TaskReleased(BY_ANA, 8));
+  }
+
+  @Test
+  void writesTheStateTheTaskWentBackTo() throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','state':'blocked',"
+        + "'reason':'run_paused'}",
+        new TaskReopened(BY_ANA, "blocked", "run_paused", Optional.empty()));
+  }
+
+  @Test
+  void writesTheTextOfTheRefusalTheTaskShows()
+      throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','state':'open',"
+        + "'reason':'invalid_decision','message':'Preencha o campo Valor.'}",
+        new TaskReopened(BY_ANA, "open", "invalid_decision",
+            Optional.of("Preencha o campo Valor.")));
+  }
+
+  @Test
+  void writesWhetherTheRaisedExceptionEndsTheStep()
+      throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','runId':'r-1',"
+        + "'activationId':'token-1','step':'approve','action':'raise',"
+        + "'exception':'e-ask','interrupting':false}",
+        new TaskDecided(BY_ANA, "r-1", "token-1", "approve", "raise",
+            List.of(), Map.of(), Optional.empty(), Optional.of("e-ask"),
+            Optional.of(false)));
+  }
+
+  @Test
+  void writesWhyTheTaskWasSuperseded() throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','reason':'run_closed'}",
+        new TaskSuperseded(BY_ANA, "run_closed"));
+  }
+
+  @Test
+  void writesOnlyTheTaskWhenItCloses() throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1'}", new TaskClosed(BY_ANA));
+  }
+}

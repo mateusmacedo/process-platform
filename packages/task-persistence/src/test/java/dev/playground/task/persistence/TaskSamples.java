@@ -1,0 +1,123 @@
+package dev.playground.task.persistence;
+
+import dev.playground.task.core.domain.model.ActivationId;
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.BoardId;
+import dev.playground.task.core.domain.model.CardId;
+import dev.playground.task.core.domain.model.CommandContext;
+import dev.playground.task.core.domain.model.Decided;
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.IdempotencyKey;
+import dev.playground.task.core.domain.model.Occurrence;
+import dev.playground.task.core.domain.model.PersonId;
+import dev.playground.task.core.domain.model.ProcessRef;
+import dev.playground.task.core.domain.model.Revision;
+import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.RunPause;
+import dev.playground.task.core.domain.model.TaskDecision;
+import dev.playground.task.core.domain.model.TaskForm;
+import dev.playground.task.core.domain.model.TaskForm.FieldType;
+import dev.playground.task.core.domain.model.TaskForm.FormField;
+import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
+import dev.playground.task.core.domain.model.TaskForm.Option;
+import dev.playground.task.core.domain.model.TaskForm.Resolution;
+import dev.playground.task.core.domain.model.TaskForm.StepKind;
+import dev.playground.task.core.domain.model.TaskId;
+import dev.playground.task.core.domain.model.TaskState;
+import dev.playground.task.core.domain.model.WorkspaceId;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Tarefas de uma aprovação de compra, em cada forma que o item guarda. */
+final class TaskSamples {
+
+  static final WorkspaceId WORKSPACE = new WorkspaceId("w-1");
+  static final RunId RUN = new RunId("r-1");
+  static final TaskId TASK = new TaskId("r-1.token-1");
+  static final TaskId OTHER_TASK = new TaskId("r-1.token-2");
+  static final Actor ANA = Actor.of(new PersonId("p-ana"));
+  static final Instant OPENED = Instant.parse("2026-12-10T09:30:00.5Z");
+  static final Revision READ = new Revision(4);
+  static final Revision STORED = new Revision(5);
+
+  private TaskSamples() {
+  }
+
+  /**
+   * A aprovação: escolhe entre aprovar e recusar, com campos, exceção e os
+   * valores com que dois campos começam.
+   */
+  static TaskForm approvalForm() {
+    return new TaskForm(StepKind.APPROVAL, Resolution.CHOOSE,
+        List.of(new Option("x-ok", "Aprovar"), new Option("x-no", "Recusar")),
+        List.of(new ExceptionOption("e-late", "Atrasou", true)),
+        List.of(
+            new FormField("f-note", "Parecer", FieldType.LONG_TEXT, true,
+                List.of()),
+            new FormField("f-kind", "", FieldType.CHOICE, false,
+                List.of("Serviço", "Produto")),
+            new FormField("f-amount", "Valor", FieldType.NUMBER, false,
+                List.of())),
+        Map.of("f-kind", "Produto", "f-amount", "1000"));
+  }
+
+  static HumanTask openTask() {
+    return task(TASK, TaskState.OPEN, RunPause.unknown(), Optional.empty());
+  }
+
+  /**
+   * Decidida por Ana, numa execução que estava pausada, com valores de cada
+   * tipo e um recusado (nulo).
+   */
+  static HumanTask decidedTask() {
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("f-note", "De acordo.");
+    values.put("f-amount", new BigDecimal("18500.50"));
+    values.put("f-count", 3);
+    values.put("f-confirmed", true);
+    values.put("f-due", null);
+    TaskDecision decision = new TaskDecision(TaskDecision.Action.CHOOSE,
+        List.of("x-ok"), values, Optional.of("Conferido."), Optional.empty());
+    Decided decided = new Decided(decision, ANA,
+        Instant.parse("2026-12-10T11:00:00Z"));
+    return task(TASK, TaskState.DECIDED, new RunPause(true, 7),
+        Optional.of(decided));
+  }
+
+  static HumanTask otherTask() {
+    return task(OTHER_TASK, TaskState.BLOCKED, new RunPause(true, 7),
+        Optional.empty());
+  }
+
+  /** A mesma tarefa, com outra revisão. */
+  static HumanTask revised(HumanTask task, Revision revision) {
+    return new HumanTask(task.id(), task.workspace(), task.run(),
+        task.activation(), task.card(), task.board(), task.process(),
+        task.step(), task.stepName(), task.form(), task.state(),
+        task.runPause(), task.decided(), task.openedAt(), revision,
+        task.rejection());
+  }
+
+  static CommandContext context(Actor actor, String key) {
+    return new CommandContext(actor, new IdempotencyKey(key), "hash-" + key,
+        "corr-1");
+  }
+
+  static Occurrence occurrence(String actor, String cause) {
+    return new Occurrence(WORKSPACE.value(), TASK.value(), actor, cause,
+        "2026-12-10T12:00:00Z");
+  }
+
+  private static HumanTask task(TaskId id, TaskState state, RunPause pause,
+      Optional<Decided> decided) {
+    String activation = id.value().substring(id.value().indexOf('.') + 1);
+    return new HumanTask(id, WORKSPACE, RUN, new ActivationId(activation),
+        new CardId("c-1"), new BoardId("b-1"), new ProcessRef("p-buy", 2),
+        "approve", "Aprovar", approvalForm(), state, pause, decided, OPENED,
+        READ);
+  }
+}
