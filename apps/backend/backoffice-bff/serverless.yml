@@ -10,21 +10,25 @@ plugins:
 # WHY: dentro da Lambda do Floci, `localhost` é o próprio container; o BFF
 # alcança o provedor pelo nome que o DNS do Floci resolve, e o navegador
 # continua indo por `localhost:4566`. Fora do stage local não há troca.
-# NOTE: os endereços do access, do board e do process vêm do contrato que cada
-# um publica no SSM, então os três são implantados antes do BFF; no stage
-# local, o endereço é montado com o id da API e o nome que o DNS do Floci
-# resolve.
+# NOTE: os endereços do access, do board, do process, do run e do task vêm do
+# contrato que cada um publica no SSM, então os cinco são implantados antes do
+# BFF; no stage local, o endereço é montado com o id da API e o nome que o DNS
+# do Floci resolve.
 params:
   default:
     oidcBackchannelBaseUrl: ''
     accessBaseUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
     boardBaseUrl: ${ssm:${self:custom.ssm}/board/api/base-url}
     processBaseUrl: ${ssm:${self:custom.ssm}/process/api/base-url}
+    runBaseUrl: ${ssm:${self:custom.ssm}/run/api/base-url}
+    taskBaseUrl: ${ssm:${self:custom.ssm}/task/api/base-url}
   local:
     oidcBackchannelBaseUrl: http://localhost.floci.io:4566
     accessBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
     boardBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/board/api/id}/$default
     processBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/process/api/id}/$default
+    runBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/run/api/id}/$default
+    taskBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/task/api/id}/$default
 
 # WHY: sem `logRetentionInDays` o grupo de logs da função nunca expira e o
 # custo de armazenamento só cresce; prod guarda mais para investigação.
@@ -68,6 +72,8 @@ provider:
     ACCESS_BASE_URL: ${param:accessBaseUrl}
     BOARD_BASE_URL: ${param:boardBaseUrl}
     PROCESS_BASE_URL: ${param:processBaseUrl}
+    RUN_BASE_URL: ${param:runBaseUrl}
+    TASK_BASE_URL: ${param:taskBaseUrl}
   iam:
     role:
       statements:
@@ -78,7 +84,8 @@ provider:
 package:
   individually: true
 
-# NOTE: as rotas do board e do process entram no API Gateway por um caminho só;
+# NOTE: as rotas do board, do process, do run e do task entram no API Gateway
+# por um caminho só;
 # a lista do que passa fica no BFF, que responde 404 ao resto. /access/* segue
 # só no modo HTTP local.
 functions:

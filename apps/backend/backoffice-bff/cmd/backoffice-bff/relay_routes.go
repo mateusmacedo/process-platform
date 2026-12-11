@@ -17,8 +17,8 @@ type relayer interface {
 }
 
 // NOTE: o prefixo por onde o painel chega aos serviços de domínio de um
-// workspace (board e process); cada serviço é dono dos seus recursos, e a lista
-// de rotas de cada um decide o que passa.
+// workspace (board, process, run e task); cada serviço é dono dos seus
+// recursos, e a lista de rotas de cada um decide o que passa.
 const panelAPIPrefix = "/panel-api"
 
 // unavailableReply é o que o painel recebe, e o evento que vai para o log,

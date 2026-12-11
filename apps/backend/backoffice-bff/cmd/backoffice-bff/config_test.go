@@ -18,6 +18,8 @@ func localEnvironment() map[string]string {
 		envAccessBase:  "http://localhost:4566/_aws/execute-api/api-1/$default",
 		envBoardBase:   "http://localhost:4566/_aws/execute-api/api-2/$default",
 		envProcessBase: "http://localhost:4566/_aws/execute-api/api-3/$default",
+		envRunBase:     "http://localhost:4566/_aws/execute-api/api-4/$default",
+		envTaskBase:    "http://localhost:4566/_aws/execute-api/api-5/$default",
 	}
 }
 
@@ -57,6 +59,12 @@ func TestLoadConfigMontaAConfiguracaoLocal(t *testing.T) {
 	if settings.processBaseURL != "http://localhost:4566/_aws/execute-api/api-3/$default" {
 		t.Fatalf("endereço do process inesperado: %q", settings.processBaseURL)
 	}
+	if settings.runBaseURL != "http://localhost:4566/_aws/execute-api/api-4/$default" {
+		t.Fatalf("endereço do run inesperado: %q", settings.runBaseURL)
+	}
+	if settings.taskBaseURL != "http://localhost:4566/_aws/execute-api/api-5/$default" {
+		t.Fatalf("endereço do task inesperado: %q", settings.taskBaseURL)
+	}
 }
 
 func TestLoadConfigLigaCookiesSegurosEmHTTPS(t *testing.T) {
@@ -81,7 +89,7 @@ func TestLoadConfigListaTodosOsProblemasDeUmaVez(t *testing.T) {
 	if err == nil {
 		t.Fatal("esperava erro")
 	}
-	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envProcessBase, envLogoutURL} {
+	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envProcessBase, envRunBase, envTaskBase, envLogoutURL} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("o erro deveria citar %s: %v", name, err)
 		}
@@ -102,6 +110,8 @@ func TestLoadConfigRecusaEnderecoInseguro(t *testing.T) {
 		"access sem host":                   {envAccessBase, "access", "não é um endereço válido"},
 		"board sem host":                    {envBoardBase, "board", "não é um endereço válido"},
 		"process sem host":                  {envProcessBase, "process", "não é um endereço válido"},
+		"run sem host":                      {envRunBase, "run", "não é um endereço válido"},
+		"task sem host":                     {envTaskBase, "task", "não é um endereço válido"},
 	}
 	for label, test := range cases {
 		t.Run(label, func(t *testing.T) {

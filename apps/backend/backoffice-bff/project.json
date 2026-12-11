@@ -11,7 +11,9 @@
         "{projectRoot}/go.sum",
         { "runtime": "go version" },
         "{workspaceRoot}/apps/backend/board/openapi/openapi.yaml",
-        "{workspaceRoot}/apps/backend/process/openapi/openapi.yaml"
+        "{workspaceRoot}/apps/backend/process/openapi/openapi.yaml",
+        "{workspaceRoot}/apps/backend/run/openapi/openapi.yaml",
+        "{workspaceRoot}/apps/backend/task/openapi/openapi.yaml"
       ]
     },
     "serve": {
