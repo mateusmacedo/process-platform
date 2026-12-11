@@ -86,6 +86,12 @@ readonly EVENT_BUS="${PROBE_PREFIX}bus"
 readonly SCHEDULE_NAME="${PROBE_PREFIX}every-minute"
 readonly SCHEDULE_MIN_FIRINGS=2
 readonly SCHEDULE_WAIT_SECONDS=200
+readonly SCHEDULE_RULE_NAME="${PROBE_PREFIX}rule-every-minute"
+readonly ECS_CLUSTER="${PROBE_PREFIX}cluster"
+readonly ECS_TASK_FAMILY="${PROBE_PREFIX}floci-reach"
+# Tag e digest do índice multi-arch, a mesma imagem do floci-bootstrap do compose.
+readonly ECS_TASK_IMAGE="docker.io/amazon/aws-cli:2.40.3@sha256:33a16c53ea442e918b58df67301ad76a8fb57082c39f7e78753b898c3f3e87c2"
+readonly ECS_TASK_WAIT_SECONDS=120
 readonly NATIVE_EVENT_WAIT_SECONDS=20
 readonly AUTHORIZER_FUNCTION="${PROBE_PREFIX}authorizer"
 readonly WEBSOCKET_STAGE="probe"
@@ -188,6 +194,16 @@ list_probe_event_buses() {
     --query 'EventBuses[].Name' --output text | tr '\t' '\n' | grep -v '^None$' || true
 }
 
+list_probe_clusters() {
+  awsl ecs list-clusters --query 'clusterArns' --output text | tr '\t' '\n' |
+    grep "cluster/${PROBE_PREFIX}" || true
+}
+
+list_probe_task_definitions() {
+  awsl ecs list-task-definitions --family-prefix "$PROBE_PREFIX" --status ACTIVE \
+    --query 'taskDefinitionArns' --output text | tr '\t' '\n' | grep -v '^None$' || true
+}
+
 # Lista as regras "barramento<TAB>regra" com o prefixo, no padrão e nos barramentos da sonda.
 list_probe_rules() {
   local bus
@@ -220,7 +236,14 @@ list_probe_secrets() {
 
 # Apaga todo recurso com o prefixo da sonda. Rodar de novo não muda nada.
 delete_probe_resources() {
-  local arn url table function_name log_group schedule bus rule api secret
+  local arn url table function_name log_group schedule bus rule api secret cluster task_definition
+  while read -r task_definition; do
+    [[ -n "$task_definition" ]] && awsl ecs deregister-task-definition \
+      --task-definition "$task_definition" >/dev/null 2>&1 || true
+  done < <(list_probe_task_definitions)
+  while read -r cluster; do
+    [[ -n "$cluster" ]] && awsl ecs delete-cluster --cluster "$cluster" >/dev/null 2>&1 || true
+  done < <(list_probe_clusters)
   while read -r api; do
     [[ -n "$api" ]] && awsl apigatewayv2 delete-api --api-id "$api" >/dev/null 2>&1 || true
   done < <(list_probe_apis)
@@ -255,7 +278,7 @@ delete_probe_resources() {
 }
 
 count_probe_resources() {
-  local machines queues tables functions log_groups schedules rules buses apis secrets
+  local machines queues tables functions log_groups schedules rules buses apis secrets clusters task_definitions
   machines=$(list_probe_state_machines | grep -c . || true)
   queues=$(list_probe_queues | grep -c . || true)
   tables=$(list_probe_tables | grep -c . || true)
@@ -266,7 +289,9 @@ count_probe_resources() {
   buses=$(list_probe_event_buses | grep -c . || true)
   apis=$(list_probe_apis | grep -c . || true)
   secrets=$(list_probe_secrets | grep -c . || true)
-  echo "$((machines + queues + tables + functions + log_groups + schedules + rules + buses + apis + secrets))"
+  clusters=$(list_probe_clusters | grep -c . || true)
+  task_definitions=$(list_probe_task_definitions | grep -c . || true)
+  echo "$((machines + queues + tables + functions + log_groups + schedules + rules + buses + apis + secrets + clusters + task_definitions))"
 }
 
 probe_create_state_machine() {
@@ -981,30 +1006,49 @@ check_native_execution_event() {
 }
 
 count_schedule_firings() {
-  recorded_events | jq -r 'select(.probe? == "schedule") | .probe' 2>/dev/null | grep -c . || true
+  local source="$1"
+  recorded_events | jq -r --arg source "$source" 'select(.probe? == $source) | .probe' 2>/dev/null |
+    grep -c . || true
+}
+
+# A regra com ScheduleExpression no barramento padrão é o que o evento "schedule" do Serverless gera.
+create_schedule_rule() {
+  local function_arn="$1" targets
+  targets=$(jq -nc --arg arn "$function_arn" '[{Id: "recorder", Arn: $arn, Input: ({probe: "rule-schedule"} | tojson)}]')
+  awsl events put-rule --name "$SCHEDULE_RULE_NAME" --schedule-expression 'rate(1 minute)' >/dev/null
+  awsl events put-targets --rule "$SCHEDULE_RULE_NAME" --targets "$targets" >/dev/null
+}
+
+record_firings() {
+  local check="$1" firings="$2" elapsed="$3"
+  if ((firings >= SCHEDULE_MIN_FIRINGS)); then
+    record "$check" "executa" "${firings} disparos em ${elapsed} s"
+  else
+    record "$check" "falha" "${firings} disparo(s) em ${SCHEDULE_WAIT_SECONDS} s"
+  fi
 }
 
 check_schedule_fires_lambda() {
-  local function_arn deadline firings=0 started
+  local function_arn deadline firings=0 rule_firings=0 started
   if ! function_arn=$(awsl lambda get-function --function-name "$RECORDER_FUNCTION" \
     --query Configuration.FunctionArn --output text 2>&1); then
     record "scheduler: rate(1 minute) na Lambda" "falha" "a Lambda ${RECORDER_FUNCTION} do DynamoDB não existe"
+    record "eventbridge: regra rate(1 minute) na Lambda" "falha" "a Lambda ${RECORDER_FUNCTION} do DynamoDB não existe"
     return
   fi
+  create_schedule_rule "$function_arn"
   awsl scheduler create-schedule --name "$SCHEDULE_NAME" --schedule-expression 'rate(1 minute)' \
     --flexible-time-window Mode=OFF \
     --target "{\"Arn\":\"${function_arn}\",\"RoleArn\":\"${PROBE_ROLE_ARN}\",\"Input\":\"{\\\"probe\\\":\\\"schedule\\\"}\"}" >/dev/null
   started=$SECONDS
   deadline=$((SECONDS + SCHEDULE_WAIT_SECONDS))
-  while ((SECONDS < deadline && firings < SCHEDULE_MIN_FIRINGS)); do
+  while ((SECONDS < deadline)) && ((firings < SCHEDULE_MIN_FIRINGS || rule_firings < SCHEDULE_MIN_FIRINGS)); do
     sleep 10
-    firings=$(count_schedule_firings)
+    firings=$(count_schedule_firings schedule)
+    rule_firings=$(count_schedule_firings rule-schedule)
   done
-  if ((firings >= SCHEDULE_MIN_FIRINGS)); then
-    record "scheduler: rate(1 minute) na Lambda" "executa" "${firings} disparos em $((SECONDS - started)) s"
-  else
-    record "scheduler: rate(1 minute) na Lambda" "falha" "${firings} disparo(s) em ${SCHEDULE_WAIT_SECONDS} s"
-  fi
+  record_firings "scheduler: rate(1 minute) na Lambda" "$firings" "$((SECONDS - started))"
+  record_firings "eventbridge: regra rate(1 minute) na Lambda" "$rule_firings" "$((SECONDS - started))"
 }
 
 probe_eventbridge_and_scheduler() {
@@ -1136,6 +1180,59 @@ probe_secrets() {
   fi
 }
 
+first_subnet() {
+  awsl ec2 describe-subnets --query 'Subnets[0].SubnetId' --output text
+}
+
+register_floci_reach_task() {
+  local container
+  container=$(jq -nc --arg image "$ECS_TASK_IMAGE" '[{
+    name: "probe", image: $image, essential: true,
+    command: ["--endpoint-url", "http://floci:4566", "sts", "get-caller-identity"],
+    environment: [
+      {name: "AWS_ACCESS_KEY_ID", value: "test"},
+      {name: "AWS_SECRET_ACCESS_KEY", value: "test"},
+      {name: "AWS_REGION", value: "us-east-1"}
+    ]
+  }]')
+  awsl ecs register-task-definition --family "$ECS_TASK_FAMILY" --requires-compatibilities FARGATE \
+    --network-mode awsvpc --cpu 256 --memory 512 --container-definitions "$container" >/dev/null
+}
+
+# Devolve "status<TAB>código de saída" da task; RUNNING se o limite de espera acabar antes.
+wait_task_stopped() {
+  local task_arn="$1" deadline state
+  deadline=$((SECONDS + ECS_TASK_WAIT_SECONDS))
+  while ((SECONDS < deadline)); do
+    state=$(awsl ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$task_arn" \
+      --query 'tasks[0].[lastStatus, containers[0].exitCode]' --output text)
+    [[ "$state" == STOPPED* ]] && break
+    sleep 5
+  done
+  echo "$state"
+}
+
+# A task sem rota no ALB, na rede do Floci, alcança o próprio Floci: é o caminho do worker em container.
+probe_ecs_task() {
+  local subnet task_arn state
+  awsl ecs create-cluster --cluster-name "$ECS_CLUSTER" >/dev/null
+  register_floci_reach_task
+  subnet=$(first_subnet)
+  if ! task_arn=$(awsl ecs run-task --cluster "$ECS_CLUSTER" --task-definition "$ECS_TASK_FAMILY" \
+    --launch-type FARGATE \
+    --network-configuration "awsvpcConfiguration={subnets=[${subnet}],assignPublicIp=DISABLED}" \
+    --query 'tasks[0].taskArn' --output text 2>&1); then
+    record "ecs: task sem ALB alcança o Floci" "falha" "RunTask recusado: ${task_arn}"
+    return
+  fi
+  state=$(wait_task_stopped "$task_arn")
+  if [[ "$state" == $'STOPPED\t0' ]]; then
+    record "ecs: task sem ALB alcança o Floci" "executa" "container saiu com 0 depois do sts na rede do Floci"
+  else
+    record "ecs: task sem ALB alcança o Floci" "falha" "estado final: ${state//$'\t'/ }"
+  fi
+}
+
 print_summary() {
   echo "=== sonda concluída: ${#RESULTS[@]} verificação(ões), ${FAILURES} falha(s) ==="
 }
@@ -1160,6 +1257,7 @@ main() {
   probe_eventbridge_and_scheduler
   probe_websocket
   probe_secrets
+  probe_ecs_task
   probe_cleanup_leaves_nothing
   print_summary
   [[ "$FAILURES" -eq 0 ]]

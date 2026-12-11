@@ -11,8 +11,8 @@ Pré-requisitos: Docker com Compose v2 e, para os comandos de verificação, o A
 Os comandos rodam pelo Nx, sem cache:
 
 ```bash
-pnpm nx run infra-local:up        # sobe o Floci, espera ficar saudável e roda o bootstrap
-pnpm nx run infra-local:status    # containers e /_floci/health
+pnpm nx run infra-local:up        # sobe o Floci e o Temporal, espera os dois ficarem saudáveis e roda o bootstrap
+pnpm nx run infra-local:status    # containers, /_floci/health e a saúde do Temporal
 pnpm nx run infra-local:logs      # segue os logs
 pnpm nx run infra-local:down      # para e remove os containers, inclusive os que o Floci criou (mantém os dados)
 pnpm nx run infra-local:reset     # apaga o volume de dados e sobe de novo
@@ -74,6 +74,8 @@ Com os padrões, o bootstrap grava estes parâmetros (prefixo `/playground/local
 | `/shared/sample-events-queue/url` | `http://localhost:4566/000000000000/playground-local-sample-events`     |
 | `/shared/sample-events-queue/arn` | `arn:aws:sqs:us-east-1:000000000000:playground-local-sample-events`     |
 | `/shared/sample-events-dlq/arn`   | `arn:aws:sqs:us-east-1:000000000000:playground-local-sample-events-dlq` |
+| `/temporal/frontend/address`      | `temporal:7233` (endereço na rede `playground-floci`)                   |
+| `/temporal/namespace/name`        | `playground-local` (de `TEMPORAL_NAMESPACE`)                            |
 
 Por tipo de recurso, os atributos que o seed publica são:
 
@@ -85,6 +87,10 @@ Por tipo de recurso, os atributos que o seed publica são:
 | Tabela | `<nome>-table`  | `name`, `arn` |
 
 Para listar tudo: `aws ssm get-parameters-by-path --path /playground/local --recursive`.
+
+## Temporal
+
+O motor de execução de processos ([ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) roda em container ao lado do Floci, no serviço `temporal` do compose: o Temporal não emula a AWS, e o Floci continua sendo o único emulador. É o `temporal server start-dev`, com o banco em SQLite no volume `temporal-data` (sobrevive ao `down` e some no `reset`), o namespace `TEMPORAL_NAMESPACE` e o atributo de busca `workspaceId` (`Keyword`) criados na partida. No host, o gRPC fica em `localhost:7233` e a interface web em `http://localhost:8233` (portas em `TEMPORAL_GRPC_PORT` e `TEMPORAL_UI_PORT`, só no loopback); na rede `playground-floci`, em `temporal:7233`, o endereço que o bootstrap publica no SSM.
 
 ## Rede e `FLOCI_HOSTNAME`
 
