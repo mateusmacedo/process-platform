@@ -1,0 +1,266 @@
+package dev.playground.process.graph.domain.model;
+
+import static dev.playground.process.graph.domain.model.NodeField.AUTOMATIC;
+import static dev.playground.process.graph.domain.model.NodeField.BRANCHES;
+import static dev.playground.process.graph.domain.model.NodeField.CALLED;
+import static dev.playground.process.graph.domain.model.NodeField.CHANNEL;
+import static dev.playground.process.graph.domain.model.NodeField.CONTENT;
+import static dev.playground.process.graph.domain.model.NodeField.DATA_INPUTS;
+import static dev.playground.process.graph.domain.model.NodeField.DATA_OUTPUTS;
+import static dev.playground.process.graph.domain.model.NodeField.DEADLINE;
+import static dev.playground.process.graph.domain.model.NodeField.DEFAULT_BRANCH_ID;
+import static dev.playground.process.graph.domain.model.NodeField.DESCRIPTION;
+import static dev.playground.process.graph.domain.model.NodeField.DUE_IN;
+import static dev.playground.process.graph.domain.model.NodeField.DURATION;
+import static dev.playground.process.graph.domain.model.NodeField.EVENT_NAME;
+import static dev.playground.process.graph.domain.model.NodeField.EXCEPTION_TRIGGER;
+import static dev.playground.process.graph.domain.model.NodeField.EXPECTED_RESULT;
+import static dev.playground.process.graph.domain.model.NodeField.FIELDS;
+import static dev.playground.process.graph.domain.model.NodeField.GOAL;
+import static dev.playground.process.graph.domain.model.NodeField.INPUTS;
+import static dev.playground.process.graph.domain.model.NodeField.INSTRUCTIONS;
+import static dev.playground.process.graph.domain.model.NodeField.INTERRUPTING;
+import static dev.playground.process.graph.domain.model.NodeField.KEY;
+import static dev.playground.process.graph.domain.model.NodeField.MILESTONE;
+import static dev.playground.process.graph.domain.model.NodeField.OPERATION;
+import static dev.playground.process.graph.domain.model.NodeField.OUTCOME;
+import static dev.playground.process.graph.domain.model.NodeField.OUTCOME_LABEL;
+import static dev.playground.process.graph.domain.model.NodeField.OUTPUTS;
+import static dev.playground.process.graph.domain.model.NodeField.PAIR_ID;
+import static dev.playground.process.graph.domain.model.NodeField.PROCESS;
+import static dev.playground.process.graph.domain.model.NodeField.RECIPIENT;
+import static dev.playground.process.graph.domain.model.NodeField.ROLE;
+import static dev.playground.process.graph.domain.model.NodeField.SCHEDULE;
+import static dev.playground.process.graph.domain.model.NodeField.SYSTEM;
+import static dev.playground.process.graph.domain.model.NodeField.TIMEOUT;
+import static dev.playground.process.graph.domain.model.NodeField.TIMER_MODE;
+import static dev.playground.process.graph.domain.model.NodeField.TRIGGER;
+import static dev.playground.process.graph.domain.model.NodeField.TRIGGER_MESSAGE;
+import static dev.playground.process.graph.domain.model.NodeField.UNTIL;
+import static dev.playground.process.graph.domain.model.Requirement.CONDITIONAL;
+import static dev.playground.process.graph.domain.model.Requirement.EXPECTED;
+import static dev.playground.process.graph.domain.model.Requirement.OPTIONAL;
+import static dev.playground.process.graph.domain.model.Requirement.REQUIRED;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * O catálogo dos 18 tipos de nó, que o {@code GET /node-types} serve: portas,
+ * limite de entrada, modo de saída e campos de configuração de cada tipo, fiel
+ * ao editor do painel ({@code blocks.ts}, {@code ports.ts} e
+ * {@code conversion.ts}).
+ *
+ * <p>
+ * NOTE: rótulo e ícone de cada tipo ficam no painel; o catálogo diz o que o
+ * tipo é. {@link #VERSION} muda quando o catálogo muda.
+ */
+public final class NodeTypes {
+
+  public static final int VERSION = 1;
+
+  private static final PortSpec SINGLE_OUTPUT = new PortSpec(
+      Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
+  private static final PortSpec EXCEPTION_OUTPUT = new PortSpec(
+      Ports.SINGLE_OUTPUT, PortMeaning.EXCEPTION, null, null);
+  private static final List<PortSpec> EVENT_OUTPUTS = List.of(
+      new PortSpec(Ports.RECEIVED, PortMeaning.RECEIVED, "Evento recebido",
+          null),
+      new PortSpec(Ports.EXPIRED, PortMeaning.EXPIRED, "Prazo expirado",
+          DEADLINE));
+  private static final List<PortSpec> VERDICT_OUTPUTS = List.of(
+      new PortSpec(Ports.APPROVED, PortMeaning.APPROVED, "Aprovado", null),
+      new PortSpec(Ports.REJECTED, PortMeaning.REJECTED, "Rejeitado", null));
+
+  private static final List<NodeType> LIBRARY = List.of(start(), waitEvent(),
+      timer(), exception(), end(), task(), humanTask(), approval(),
+      automatedTask(), sendMessage(), subprocess(), decision(), merge(),
+      inclusiveSplit(), inclusiveJoin(), parallelSplit(), parallelJoin(),
+      annotation());
+
+  private static final Map<NodeKind, NodeType> BY_KIND = byKind();
+
+  private NodeTypes() {
+  }
+
+  /** Os tipos na ordem da biblioteca do editor. */
+  public static List<NodeType> all() {
+    return LIBRARY;
+  }
+
+  public static NodeType of(NodeKind kind) {
+    return BY_KIND.get(kind);
+  }
+
+  private static Map<NodeKind, NodeType> byKind() {
+    Map<NodeKind, NodeType> types = new EnumMap<>(NodeKind.class);
+    for (NodeType type : LIBRARY) {
+      types.put(type.kind(), type);
+    }
+    return types;
+  }
+
+  private static NodeType start() {
+    return new NodeType(NodeKind.START, NodeCategory.EVENTS, InputLimit.NONE,
+        OutputMode.SINGLE, List.of(SINGLE_OUTPUT),
+        fields(TRIGGER, OPTIONAL, SCHEDULE, CONDITIONAL, TRIGGER_MESSAGE,
+            CONDITIONAL),
+        false, Optional.empty());
+  }
+
+  private static NodeType task() {
+    return activity(NodeKind.TASK, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, MILESTONE, OPTIONAL,
+            FIELDS, OPTIONAL),
+        false);
+  }
+
+  private static NodeType humanTask() {
+    return activity(NodeKind.HUMAN_TASK, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ROLE, EXPECTED,
+            INSTRUCTIONS, OPTIONAL, EXPECTED_RESULT, OPTIONAL, DUE_IN,
+            OPTIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL),
+        true);
+  }
+
+  private static NodeType approval() {
+    return activity(NodeKind.APPROVAL, OutputMode.VERDICTS,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ROLE, EXPECTED,
+            INSTRUCTIONS, OPTIONAL, DUE_IN, OPTIONAL, MILESTONE, OPTIONAL,
+            FIELDS, OPTIONAL),
+        true);
+  }
+
+  private static NodeType automatedTask() {
+    return activity(NodeKind.AUTOMATED_TASK, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, SYSTEM, EXPECTED,
+            OPERATION, OPTIONAL, INPUTS, OPTIONAL, OUTPUTS, OPTIONAL,
+            MILESTONE, OPTIONAL, FIELDS, OPTIONAL),
+        true);
+  }
+
+  private static NodeType sendMessage() {
+    return activity(NodeKind.SEND_MESSAGE, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, RECIPIENT, EXPECTED,
+            CHANNEL, EXPECTED, CONTENT, OPTIONAL, MILESTONE, OPTIONAL,
+            FIELDS, OPTIONAL),
+        false);
+  }
+
+  private static NodeType waitEvent() {
+    return new NodeType(NodeKind.WAIT_EVENT, NodeCategory.EVENTS,
+        InputLimit.ONE, OutputMode.EVENTS, EVENT_OUTPUTS,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, EVENT_NAME, EXPECTED,
+            DEADLINE, OPTIONAL, MILESTONE, OPTIONAL),
+        false, Optional.empty());
+  }
+
+  private static NodeType timer() {
+    return new NodeType(NodeKind.TIMER, NodeCategory.EVENTS, InputLimit.ONE,
+        OutputMode.SINGLE, List.of(SINGLE_OUTPUT),
+        fields(DESCRIPTION, OPTIONAL, TIMER_MODE, OPTIONAL, DURATION,
+            CONDITIONAL, UNTIL, CONDITIONAL, MILESTONE, OPTIONAL),
+        false, Optional.empty());
+  }
+
+  private static NodeType decision() {
+    return gateway(NodeKind.DECISION, InputLimit.ONE, OutputMode.BRANCHES,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, AUTOMATIC, OPTIONAL,
+            BRANCHES, REQUIRED, DEFAULT_BRANCH_ID, OPTIONAL),
+        Optional.empty());
+  }
+
+  private static NodeType merge() {
+    return gateway(NodeKind.MERGE, InputLimit.MANY, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL), Optional.empty());
+  }
+
+  private static NodeType inclusiveSplit() {
+    return gateway(NodeKind.INCLUSIVE_SPLIT, InputLimit.ONE,
+        OutputMode.BRANCHES,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, AUTOMATIC, OPTIONAL,
+            BRANCHES, REQUIRED, DEFAULT_BRANCH_ID, OPTIONAL),
+        Optional.empty());
+  }
+
+  private static NodeType inclusiveJoin() {
+    return gateway(NodeKind.INCLUSIVE_JOIN, InputLimit.MANY,
+        OutputMode.SINGLE, fields(DESCRIPTION, OPTIONAL, PAIR_ID, REQUIRED),
+        Optional.of(NodeKind.INCLUSIVE_SPLIT));
+  }
+
+  private static NodeType parallelSplit() {
+    return gateway(NodeKind.PARALLEL_SPLIT, InputLimit.ONE,
+        OutputMode.BRANCHES, fields(DESCRIPTION, OPTIONAL, BRANCHES, REQUIRED),
+        Optional.empty());
+  }
+
+  private static NodeType parallelJoin() {
+    return gateway(NodeKind.PARALLEL_JOIN, InputLimit.MANY, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, PAIR_ID, REQUIRED),
+        Optional.of(NodeKind.PARALLEL_SPLIT));
+  }
+
+  private static NodeType exception() {
+    return new NodeType(NodeKind.EXCEPTION, NodeCategory.EVENTS,
+        InputLimit.NONE, OutputMode.SINGLE, List.of(EXCEPTION_OUTPUT),
+        fields(EXCEPTION_TRIGGER, OPTIONAL, TIMEOUT, CONDITIONAL,
+            INTERRUPTING, OPTIONAL),
+        false, Optional.empty());
+  }
+
+  private static NodeType subprocess() {
+    return activity(NodeKind.SUBPROCESS, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, GOAL, OPTIONAL, INPUTS,
+            OPTIONAL, OUTPUTS, OPTIONAL, DATA_INPUTS, OPTIONAL, DATA_OUTPUTS,
+            OPTIONAL, PROCESS, OPTIONAL, CALLED, OPTIONAL, MILESTONE,
+            OPTIONAL),
+        true);
+  }
+
+  private static NodeType end() {
+    return new NodeType(NodeKind.END, NodeCategory.EVENTS, InputLimit.MANY,
+        OutputMode.NONE, List.of(),
+        fields(OUTCOME, EXPECTED, OUTCOME_LABEL, CONDITIONAL, MILESTONE,
+            OPTIONAL),
+        false, Optional.empty());
+  }
+
+  private static NodeType annotation() {
+    return new NodeType(NodeKind.ANNOTATION, NodeCategory.NOTES,
+        InputLimit.NONE, OutputMode.NONE, List.of(), List.of(), false,
+        Optional.empty());
+  }
+
+  private static NodeType activity(NodeKind kind, OutputMode output,
+      List<FieldSpec> fields, boolean acceptsExceptions) {
+    List<PortSpec> ports = output == OutputMode.VERDICTS
+        ? VERDICT_OUTPUTS
+        : List.of(SINGLE_OUTPUT);
+    return new NodeType(kind, NodeCategory.ACTIVITIES, InputLimit.ONE, output,
+        ports, fields, acceptsExceptions, Optional.empty());
+  }
+
+  private static NodeType gateway(NodeKind kind, InputLimit input,
+      OutputMode output, List<FieldSpec> fields,
+      Optional<NodeKind> pairedSplit) {
+    List<PortSpec> ports = output == OutputMode.SINGLE
+        ? List.of(SINGLE_OUTPUT)
+        : List.of();
+    return new NodeType(kind, NodeCategory.GATEWAYS, input, output, ports,
+        fields, false, pairedSplit);
+  }
+
+  /** Pares de campo e exigência, na ordem do painel. */
+  private static List<FieldSpec> fields(Object... pairs) {
+    List<FieldSpec> specs = new ArrayList<>();
+    for (int index = 0; index < pairs.length; index += 2) {
+      specs.add(new FieldSpec((NodeField) pairs[index],
+          (Requirement) pairs[index + 1]));
+    }
+    return specs;
+  }
+}

@@ -1,0 +1,231 @@
+package dev.playground.process.document;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.playground.process.graph.domain.model.Branch;
+import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.DataMapping;
+import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.Edge;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Lane;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Schedule;
+import dev.playground.process.graph.domain.model.StepField;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class GraphDocumentTest {
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+
+  private static final String DOCUMENT = """
+      {"version":2,"extra":"fica",
+       "lanes":[{"id":"l1","name":"Compras","width":320}],
+       "graph":{"nodes":[
+        {"id":"s","type":"start","position":{"x":40,"y":0},
+         "data":{"label":"Início","trigger":"schedule",
+          "schedule":{"recurrence":"monthly","time":"09:00","monthDay":"last"}}},
+        {"id":"h","type":"human-task","position":{"x":10,"y":90},
+         "data":{"label":"Revisar","laneId":"l1","role":"Compras",
+          "dueIn":{"amount":2,"unit":"days"},"color":"azul",
+          "fields":[{"id":"f1","label":"Valor","type":"choice",
+           "required":true,"options":["a","b"],"key":"valor","hint":"x"}]}},
+        {"id":"x","type":"exception","parentId":"h","position":{"x":1,"y":2},
+         "data":{"label":"","exceptionTrigger":"timeout",
+          "timeout":{"amount":1.5,"unit":"hours"},"interrupting":false}},
+        {"id":"d","type":"decision","position":{"x":0,"y":200},
+         "data":{"label":"Valor alto?","automatic":true,
+          "defaultBranchId":"no",
+          "branches":[{"id":"yes","label":"Sim","condition":"true","c":1},
+           {"id":"no","label":"Não"}]}},
+        {"id":"p","type":"subprocess","position":{"x":0,"y":300},
+         "data":{"label":"Pagar","called":{"definitionId":"process-2",
+          "name":"Pagamento","version":3},
+          "dataInputs":[{"id":"m1","key":"valor","expression":"1.0"}],
+          "process":{"nodes":[{"id":"is","type":"start",
+           "position":{"x":5,"y":5},"data":{"label":""}}],"edges":[]}}},
+        {"id":"q","type":"mystery","position":{"x":0,"y":400},
+         "data":{"label":"Sem tipo"}}],
+       "edges":[{"id":"e1","source":"s","target":"h","sourceHandle":null,
+         "targetHandle":null,"animated":true},
+        {"id":"e2","source":"d","target":"p","sourceHandle":"yes",
+         "targetHandle":"in","data":{"label":"alto"}}]}}
+      """;
+
+  @Test
+  void readsTheModelFromThePanelDocument() throws Exception {
+    Graph graph = GraphDocument.read(JSON.readTree(DOCUMENT)).graph();
+
+    assertEquals(List.of(new Lane("l1", "Compras")), graph.lanes());
+    Node start = graph.node("s").orElseThrow();
+    assertEquals(new Schedule("monthly", "09:00", null, null, null, true),
+        start.data().schedule());
+    Node task = graph.node("h").orElseThrow();
+    assertEquals(NodeKind.HUMAN_TASK, task.kind());
+    assertEquals("l1", task.laneId());
+    assertEquals(new Duration(2, "days"),
+        task.data().duration(NodeField.DUE_IN));
+    assertEquals(List.of(new StepField("f1", "Valor", "choice", true,
+        List.of("a", "b"), "valor", null)), task.data().fields());
+    assertEquals("h", graph.node("x").orElseThrow().parentId());
+    assertEquals(false, graph.node("x").orElseThrow().data()
+        .flag(NodeField.INTERRUPTING));
+  }
+
+  @Test
+  void readsBranchesSubprocessesAndEdges() throws Exception {
+    Graph graph = GraphDocument.read(JSON.readTree(DOCUMENT)).graph();
+
+    Node decision = graph.node("d").orElseThrow();
+    assertEquals(List.of(new Branch("yes", "Sim", "true", null),
+        Branch.named("no", "Não")), decision.data().branches());
+    Node call = graph.node("p").orElseThrow();
+    assertEquals(new CalledProcess("process-2", "Pagamento", 3),
+        call.data().called());
+    assertEquals(List.of(new DataMapping("m1", "valor", "1.0")),
+        call.data().dataInputs());
+    assertEquals(NodeKind.START,
+        call.data().process().nodes().get(0).kind());
+    assertEquals(NodeKind.TASK, graph.node("q").orElseThrow().kind());
+    assertEquals(new Edge("e1", "s", null, "h", null, null),
+        graph.edges().get(0));
+    assertEquals("alto", graph.edges().get(1).label());
+  }
+
+  @Test
+  void writesTheSameGraphBackWithoutLosingTheDrawing() throws Exception {
+    JsonNode original = JSON.readTree(DOCUMENT);
+    GraphDocument document = GraphDocument.read(original);
+
+    ObjectNode written = document.toJson(document.graph());
+
+    assertEquals(original, written);
+  }
+
+  @Test
+  void writesTheChangesOverTheOriginalDrawing() throws Exception {
+    GraphDocument document = GraphDocument.read(JSON.readTree(DOCUMENT));
+    Graph graph = document.graph();
+    Node renamed = graph.node("h").orElseThrow().with(NodeField.ROLE,
+        "Financeiro");
+    Node added = Node.of("n", NodeKind.END, "Fim");
+    Graph changed = new Graph(List.of(renamed, added),
+        List.of(new Edge("e3", "h", null, "n", null, null)),
+        List.of(new Lane("l1", "Financeiro"), new Lane("l2", "Novo")));
+
+    JsonNode written = document.toJson(changed);
+
+    JsonNode nodes = written.at("/graph/nodes");
+    assertEquals(2, nodes.size());
+    assertEquals("Financeiro", nodes.get(0).at("/data/role").textValue());
+    assertEquals("azul", nodes.get(0).at("/data/color").textValue());
+    assertEquals(10, nodes.get(0).at("/position/x").intValue());
+    assertEquals("end", nodes.get(1).get("type").textValue());
+    assertEquals(0, nodes.get(1).at("/position/x").intValue());
+    assertEquals(320, written.at("/lanes/0/width").intValue());
+    assertEquals(256, written.at("/lanes/1/width").intValue());
+    assertTrue(written.at("/graph/edges/0/sourceHandle").isNull());
+    assertEquals("fica", written.get("extra").textValue());
+  }
+
+  @Test
+  void removesTheFieldsAndLabelsThatLeftTheModel() throws Exception {
+    GraphDocument document = GraphDocument.read(JSON.readTree(DOCUMENT));
+    Graph graph = document.graph();
+    Node task = graph.node("h").orElseThrow();
+    Node withoutRole = task
+        .withData(task.data().without(NodeField.ROLE)).inLane(null);
+    Edge unlabeled = new Edge("e2", "d", "yes", "p", "in", null);
+    Graph changed = new Graph(List.of(withoutRole, graph.node("d")
+        .orElseThrow(), graph.node("p").orElseThrow()), List.of(unlabeled),
+        graph.lanes());
+
+    JsonNode written = document.toJson(changed);
+
+    JsonNode data = written.at("/graph/nodes/0/data");
+    assertFalse(data.has("role"));
+    assertFalse(data.has("laneId"));
+    assertFalse(written.at("/graph/edges/0").has("data"));
+  }
+
+  @Test
+  void writesAGraphWithoutAnOriginalDrawing() {
+    Node timer = Node.of("t", NodeKind.TIMER, "Esperar")
+        .with(NodeField.DURATION, new Duration(1.5, "hours"))
+        .with(NodeField.SCHEDULE,
+            new Schedule("weekly", "08:00", null, 1.0, 3.0, false));
+
+    ObjectNode written = GraphDocument
+        .newDocument(new Graph(List.of(timer), List.of(), List.of()));
+
+    assertEquals(2, written.get("version").intValue());
+    JsonNode data = written.at("/graph/nodes/0/data");
+    assertEquals(1.5, data.at("/duration/amount").doubleValue());
+    assertEquals(1, data.at("/schedule/weekday").intValue());
+    assertEquals(3, data.at("/schedule/monthDay").intValue());
+  }
+
+  @Test
+  void refusesADocumentOfAnotherVersion() throws Exception {
+    JsonNode json = JSON.readTree("""
+        {"version":1,"lanes":[],"graph":{"nodes":[],"edges":[]}}""");
+
+    InvalidDocument error = assertThrows(InvalidDocument.class,
+        () -> GraphDocument.read(json));
+
+    assertEquals("O documento do processo não tem o formato esperado em "
+        + "version.", error.getMessage());
+  }
+
+  @Test
+  void refusesAKnownFieldOfTheWrongTypeNamingWhereItIs() throws Exception {
+    JsonNode json = JSON.readTree("""
+        {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h",
+         "type":"human-task","data":{"label":"R","dueIn":"48 horas"}}],
+         "edges":[]}}""");
+
+    InvalidDocument error = assertThrows(InvalidDocument.class,
+        () -> GraphDocument.read(json));
+
+    assertEquals("O documento do processo não tem o formato esperado em "
+        + "graph.nodes[0].data.dueIn.", error.getMessage());
+  }
+
+  @Test
+  void refusesANodeWithoutTitle() throws Exception {
+    JsonNode json = JSON.readTree("""
+        {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h","data":{}}],
+         "edges":[]}}""");
+
+    InvalidDocument error = assertThrows(InvalidDocument.class,
+        () -> GraphDocument.read(json));
+
+    assertEquals("O documento do processo não tem o formato esperado em "
+        + "graph.nodes[0].data.label.", error.getMessage());
+  }
+
+  @Test
+  void readsAbsentAndNullOptionalValuesAsMissing() throws Exception {
+    JsonNode json = JSON.readTree("""
+        {"version":2,"lanes":[],"graph":{"nodes":[{"id":"t","type":"task",
+         "data":{"label":"T","key":null,"fields":[{"id":"f","label":"F",
+         "type":"text"}]}}],"edges":[]}}""");
+
+    Node task = GraphDocument.read(json).graph().nodes().get(0);
+
+    assertFalse(task.data().has(NodeField.KEY));
+    StepField field = task.data().fields().get(0);
+    assertFalse(field.required());
+    assertNull(field.options());
+  }
+}

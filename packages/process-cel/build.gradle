@@ -1,0 +1,29 @@
+// NOTE: lib Java compartilhada (ADR 0034) com o adaptador do CEL atrás da porta
+// ExpressionEngine da process-graph (ADR 0019 e ADR 0039). O build.gradle da
+// raiz já aplica o java-library, o Spotless, o JaCoCo e o lock; aqui entram só
+// as dependências da lib, com a versão vinda do BOM do Quarkus quando ele a
+// cobrir.
+
+// WHY: a porta aparece na API pública do adaptador (ele a implementa), por
+// isso a process-graph entra como api; o dev.cel:cel não aparece em nenhuma
+// assinatura pública, então fica como implementation. A versão é a 0.13.1
+// porque a 0.14 e a 0.15 falham na carga contra o protobuf 4.35.0 da
+// plataforma do Quarkus 3.40.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api project(':process-graph')
+  implementation 'dev.cel:cel:0.13.1'
+
+  testImplementation 'com.fasterxml.jackson.core:jackson-databind'
+}
+
+// WHY: os casos de conformidade do dialeto CEL moram em packages/contracts, a
+// fonte única que o Vitest do painel também lê; a cópia para o classpath de
+// teste faz o Gradle tratar o JSON como entrada do teste, sem caminho absoluto
+// em propriedade de sistema.
+tasks.named('processTestResources') {
+  from(rootProject.file('packages/contracts/conformance')) {
+    into 'conformance'
+  }
+}
