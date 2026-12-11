@@ -49,10 +49,10 @@ public class CommandsHandler implements RequestStreamHandler {
     JsonNode batch = json.readTree(input);
     List<String> failed = new ArrayList<>();
     int messages = 0;
-    for (JsonNode record : batch.path("Records")) {
+    for (JsonNode queueRecord : batch.path("Records")) {
       messages++;
-      String messageId = record.path("messageId").asText("");
-      if (!handled(messageId, record.path("body").asText(""))) {
+      String messageId = queueRecord.path("messageId").asText("");
+      if (!handled(messageId, queueRecord.path("body").asText(""))) {
         failed.add(messageId);
       }
     }

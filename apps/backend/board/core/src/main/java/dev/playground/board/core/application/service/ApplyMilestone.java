@@ -45,7 +45,7 @@ import java.util.Set;
  */
 public final class ApplyMilestone {
 
-  static final String POLICY = "milestone";
+  static final String POLICY = "milestone-requested";
   private static final String BUSY = "O cartão ou as colunas receberam outras"
       + " mudanças ao mesmo tempo.";
   private static final Set<BoardError.Code> REFUSALS = Set.of(

@@ -14,6 +14,7 @@ import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.EnableBoardRule;
 import dev.playground.board.core.application.service.FollowDoneChildren;
 import dev.playground.board.core.application.service.MoveCard;
+import dev.playground.board.core.application.service.RunStarts;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -239,18 +240,18 @@ class FlociFollowChildrenTest {
 
   private CardId card(Purchases purchases, String title,
       Optional<CardId> parent) {
-    return awaited(new CreateCard(grants, boards, columns, cards, bindings,
-        () -> new CardId("card-" + UUID.randomUUID()),
-        () -> new RunId("run-" + UUID.randomUUID()), clock)
+    return awaited(new CreateCard(grants, boards, columns, cards,
+        new RunStarts(bindings, () -> new RunId("run-" + UUID.randomUUID())),
+        () -> new CardId("card-" + UUID.randomUUID()), clock)
         .execute(new CreateCard.Command(workspace, purchases.board(),
             purchases.todo(), title, "", parent, request())))
         .card().id();
   }
 
   private void move(CardId card, ColumnId target) {
-    awaited(new MoveCard(grants, boards, columns, cards, bindings,
-        (anyWorkspace, anyTask) -> Uni.createFrom().nullItem(),
-        () -> new RunId("run-" + UUID.randomUUID()), clock)
+    awaited(new MoveCard(grants, boards, columns, cards,
+        new RunStarts(bindings, () -> new RunId("run-" + UUID.randomUUID())),
+        (anyWorkspace, anyTask) -> Uni.createFrom().nullItem(), clock)
         .execute(new MoveCard.Command(workspace, card, target,
             Optional.empty(), Optional.empty(), request())));
   }

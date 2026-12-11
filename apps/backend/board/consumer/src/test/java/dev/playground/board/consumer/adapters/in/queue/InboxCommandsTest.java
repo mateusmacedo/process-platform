@@ -137,6 +137,9 @@ class InboxCommandsTest {
 
   @Test
   void failsABodyWithoutTheValuesTheSchemaRequires() {
+    InboxMessage closedWithoutRun = message("run.closed.v1",
+        JSON.createObjectNode().put("cause", "completed"));
+
     assertThrows(InboxCommands.MalformedMessage.class,
         () -> apply(message("card.milestone-requested.v1", JSON
             .createObjectNode().put("runId", "run-1").put("cardId", "c"))));
@@ -147,7 +150,6 @@ class InboxCommandsTest {
         () -> apply(message("task.decided.v1", JSON.createObjectNode()
             .put("taskId", "run-1.token-3").put("action", "skip"))));
     assertThrows(IllegalArgumentException.class,
-        () -> apply(message("run.closed.v1", JSON.createObjectNode()
-            .put("cause", "completed"))));
+        () -> apply(closedWithoutRun));
   }
 }

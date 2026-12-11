@@ -299,6 +299,6 @@ class CardDelegationsResourceTest {
     assertEquals(200, moved.statusCode());
     assertEquals("c-todo", moved.path("columnId"));
     assertTrue(receipts.facts().stream()
-        .anyMatch(fact -> fact instanceof TaskCompletionRequested));
+        .anyMatch(TaskCompletionRequested.class::isInstance));
   }
 }

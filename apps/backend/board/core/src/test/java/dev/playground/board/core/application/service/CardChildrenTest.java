@@ -58,8 +58,9 @@ class CardChildrenTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final Deque<CardId> ids = new ArrayDeque<>(List.of(CHILD));
   private final CreateCard createCard = new CreateCard(purchases.grants,
-      purchases.boards, purchases.columns, purchases.cards, purchases.bindings,
-      ids::removeFirst, PurchasesBoard::nextRun, CLOCK);
+      purchases.boards, purchases.columns, purchases.cards,
+      new RunStarts(purchases.bindings, PurchasesBoard::nextRun),
+      ids::removeFirst, CLOCK);
   private final ConvertChecklistItem convertChecklistItem = new ConvertChecklistItem(
       purchases.grants, purchases.boards, purchases.columns, purchases.cards,
       () -> CHILD, CLOCK);

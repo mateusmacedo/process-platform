@@ -87,13 +87,14 @@ public final class MoveCard {
   private final CardMoving moving;
 
   public MoveCard(Grants grants, Boards boards, Columns columns, Cards cards,
-      Bindings bindings, Tasks tasks, Supplier<RunId> runs, Clock clock) {
+      RunStarts starts, Tasks tasks, Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.cards = Objects.requireNonNull(cards, "cards");
-    this.bindings = Objects.requireNonNull(bindings, "bindings");
+    Objects.requireNonNull(starts, "starts");
+    this.bindings = starts.bindings();
     this.tasks = Objects.requireNonNull(tasks, "tasks");
-    this.runs = Objects.requireNonNull(runs, "runs");
+    this.runs = starts.runs();
     this.moving = new CardMoving(columns, cards, clock);
   }
 
