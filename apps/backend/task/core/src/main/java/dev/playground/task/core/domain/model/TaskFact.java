@@ -1,0 +1,110 @@
+package dev.playground.task.core.domain.model;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Fato da tarefa, no passado, com dados simples.
+ *
+ * <p>
+ * NOTE: {@code type()} segue {@code <agregado>.<fato>.v<n>}, o tipo do envelope
+ * da outbox (ADR 0032). Só o {@code task.decided.v1} tem esquema em
+ * {@code packages/contracts} e sai do serviço; os demais ficam na tarefa. O
+ * {@code aggregateId} de todos é o {@code taskId}.
+ */
+public sealed interface TaskFact {
+
+  Occurrence occurrence();
+
+  String type();
+
+  record TaskOpened(Occurrence occurrence, String runId, String activationId,
+      String cardId, String boardId, String processId, int processVersion,
+      String step, String stepName) implements TaskFact {
+
+    @Override
+    public String type() {
+      return "task.opened.v1";
+    }
+  }
+
+  /**
+   * NOTE: {@code interrupting} só existe na exceção acionada: falso quando ela
+   * deixa a etapa aberta.
+   */
+  record TaskDecided(Occurrence occurrence, String runId, String activationId,
+      String step, String action, List<String> exits,
+      Map<String, Object> values, Optional<String> note,
+      Optional<String> exception, Optional<Boolean> interrupting)
+      implements
+        TaskFact {
+
+    /** A decisão sem a marca da exceção: a conclusão e a escolha. */
+    public TaskDecided(Occurrence occurrence, String runId,
+        String activationId, String step, String action, List<String> exits,
+        Map<String, Object> values, Optional<String> note,
+        Optional<String> exception) {
+      this(occurrence, runId, activationId, step, action, exits, values, note,
+          exception, Optional.empty());
+    }
+
+    @Override
+    public String type() {
+      return "task.decided.v1";
+    }
+  }
+
+  record TaskBlocked(Occurrence occurrence, long runVersion)
+      implements
+        TaskFact {
+
+    @Override
+    public String type() {
+      return "task.blocked.v1";
+    }
+  }
+
+  record TaskReleased(Occurrence occurrence, long runVersion)
+      implements
+        TaskFact {
+
+    @Override
+    public String type() {
+      return "task.released.v1";
+    }
+  }
+
+  /**
+   * NOTE: {@code message} é o texto da recusa {@code invalid_decision}, que a
+   * tarefa mostra à pessoa.
+   */
+  record TaskReopened(Occurrence occurrence, String state, String reason,
+      Optional<String> message)
+      implements
+        TaskFact {
+
+    @Override
+    public String type() {
+      return "task.reopened.v1";
+    }
+  }
+
+  record TaskSuperseded(Occurrence occurrence, String reason)
+      implements
+        TaskFact {
+
+    @Override
+    public String type() {
+      return "task.superseded.v1";
+    }
+  }
+
+  record TaskClosed(Occurrence occurrence) implements TaskFact {
+
+    @Override
+    public String type() {
+      return "task.closed.v1";
+    }
+  }
+}

@@ -28,7 +28,14 @@ class ErrorMapperTest {
         Arguments.of((Function<String, TaskError>) TaskError::notFound,
             404, "not_found"),
         Arguments.of((Function<String, TaskError>) TaskError::conflict,
-            409, "conflict"));
+            409, "conflict"),
+        Arguments.of((Function<String, TaskError>) TaskError::taskClosed,
+            409, "task_closed"),
+        Arguments.of((Function<String, TaskError>) TaskError::runPaused,
+            409, "run_paused"),
+        Arguments.of(
+            (Function<String, TaskError>) TaskError::idempotencyKeyReused,
+            409, "idempotency_key_reused"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")

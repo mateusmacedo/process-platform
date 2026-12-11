@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Smoke test do task já implantado no Floci (`pnpm nx deploy task`): o health
-# sem token e a rota mínima do /v1 sem token, com token adulterado e com o
-# access token de verdade de uma pessoa descartável, apagada na saída.
+# Smoke test do task já implantado no Floci (`pnpm nx deploy task`): o
+# health sem token; a lista do workspace sem token, com token adulterado e de
+# quem não é membro; e a lista vazia de um workspace novo, com o access token
+# de uma pessoa descartável. Na saída, apaga a pessoa e o workspace.
 set -euo pipefail
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -9,7 +10,7 @@ readonly repo_root
 readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
 readonly region="${AWS_REGION:-us-east-1}"
 readonly service=task
-readonly list_path=/v1/workspaces/smoke-workspace/tasks
+readonly resource=tasks
 email="${service}-smoke.$(date +%s).$$@example.com"
 readonly email
 readonly password='Smoke-Senha-12345'
@@ -42,9 +43,9 @@ expect() {
 
 # Devolve o corpo da resposta e, na última linha, o status HTTP.
 request() {
-  local path="$1"
+  local url="$1"
   shift
-  curl -sS -w '\n%{http_code}' --max-time 60 "$@" "${api_url}${path}"
+  curl -sS -w '\n%{http_code}' --max-time 60 "$@" "${url}"
 }
 
 status_of() { tail -n 1 <<<"$1"; }
@@ -53,25 +54,71 @@ body_of() { sed '$d' <<<"$1"; }
 api_url="$(ssm_value "${service}/api/base-url" 2>/dev/null)" ||
   { fail "o ${service} não está implantado no Floci (pnpm nx deploy ${service})"; exit 1; }
 readonly api_url
+access_url="$(ssm_value access/api/base-url)"
 pool_id="$(ssm_value platform/cognito-user-pool/id)"
-readonly pool_id
+access_table="$(ssm_value access/table/name)"
+readonly access_url pool_id access_table
+person_id=""
+workspace_id=""
 
-trap 'aws_local cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true' EXIT
+delete_items() {
+  local table="$1"
+  jq -c '.Items[] | {pk, sk}' | while read -r key; do
+    aws_local dynamodb delete-item --table-name "${table}" --key "${key}" >/dev/null
+  done
+}
+
+cleanup() {
+  aws_local cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true
+  if [[ -n "${workspace_id}" && "${workspace_id}" != null ]]; then
+    aws_local dynamodb query --table-name "${access_table}" --key-condition-expression 'pk = :pk' \
+      --expression-attribute-values "{\":pk\":{\"S\":\"WORKSPACE#${workspace_id}\"}}" |
+      delete_items "${access_table}" || true
+  fi
+  if [[ -n "${person_id}" && "${person_id}" != null ]]; then
+    aws_local dynamodb scan --table-name "${access_table}" --filter-expression 'personId = :id AND sk = :link' \
+      --expression-attribute-values "{\":id\":{\"S\":\"${person_id}\"},\":link\":{\"S\":\"LINK\"}}" |
+      delete_items "${access_table}" || true
+    aws_local dynamodb delete-item --table-name "${access_table}" \
+      --key "{\"pk\":{\"S\":\"PERSON#${person_id}\"},\"sk\":{\"S\":\"PROFILE\"}}" >/dev/null || true
+  fi
+}
+trap cleanup EXIT
 
 aws_local cognito-idp admin-create-user --user-pool-id "${pool_id}" --username "${email}" --message-action SUPPRESS \
   --user-attributes Name=email,Value="${email}" Name=email_verified,Value=true Name=name,Value="Smoke ${service}" >/dev/null
 aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --username "${email}" \
   --password "${password}" --permanent
+aws_local cognito-idp admin-add-user-to-group --user-pool-id "${pool_id}" --username "${email}" \
+  --group-name platform-admins
 access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${email}" "${password}" | jq -r .access_token)"
 readonly access_token
+readonly bearer="Authorization: Bearer ${access_token}"
+readonly foreign_list="${api_url}/v1/workspaces/smoke-workspace/${resource}"
 
-expect "o health responde 200 sem token" "$(status_of "$(request /health)")" 200
-expect "sem token, a lista responde 401" "$(status_of "$(request "${list_path}")")" 401
+expect "o health responde 200 sem token" "$(status_of "$(request "${api_url}/health")")" 200
+expect "sem token, a lista responde 401" "$(status_of "$(request "${foreign_list}")")" 401
 expect "com token adulterado, a lista responde 401" \
-  "$(status_of "$(request "${list_path}" -H "Authorization: Bearer ${access_token}x")")" 401
+  "$(status_of "$(request "${foreign_list}" -H "${bearer}x")")" 401
 
-response="$(request "${list_path}" -H "Authorization: Bearer ${access_token}")"
-expect "com o access token, a lista responde 200" "$(status_of "${response}")" 200
-expect "a lista vem vazia" "$(body_of "${response}" | jq -c .items)" "[]"
+response="$(request "${foreign_list}" -H "${bearer}")"
+expect "sem ser membro do workspace, a lista responde 403" "$(status_of "${response}")" 403
+expect "a recusa diz forbidden" "$(body_of "${response}" | jq -r .error.code)" forbidden
+
+response="$(request "${access_url}/me" -H "${bearer}")"
+person_id="$(body_of "${response}" | jq -r .id)"
+response="$(request "${access_url}/workspaces" -X POST -H "${bearer}" -H 'Content-Type: application/json' \
+  --data "{\"name\":\"Smoke ${service}\"}")"
+expect "o access cria o workspace do teste" "$(status_of "${response}")" 201
+workspace_id="$(body_of "${response}" | jq -r .id)"
+admin_role="$(body_of "$(request "${access_url}/workspaces/${workspace_id}" -H "${bearer}")" |
+  jq -r '.roles[] | select(.name == "Administrador") | .id')"
+response="$(request "${access_url}/workspaces/${workspace_id}/members/${person_id}" -X PUT -H "${bearer}" \
+  -H 'Content-Type: application/json' --data "{\"roles\":[\"${admin_role}\"]}")"
+expect "o access põe a pessoa no workspace como Administrador" "$(status_of "${response}")" 200
+
+response="$(request "${api_url}/v1/workspaces/${workspace_id}/${resource}" -H "${bearer}")"
+expect "no workspace dela, a lista responde 200" "$(status_of "${response}")" 200
+expect "a lista do workspace novo vem vazia" "$(body_of "${response}" | jq -c .items)" "[]"
 
 exit "${failed}"

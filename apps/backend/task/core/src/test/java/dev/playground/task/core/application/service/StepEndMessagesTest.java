@@ -1,0 +1,87 @@
+package dev.playground.task.core.application.service;
+
+import static dev.playground.task.core.TaskSamples.CLOCK;
+import static dev.playground.task.core.TaskSamples.RUN;
+import static dev.playground.task.core.TaskSamples.TASK;
+import static dev.playground.task.core.TaskSamples.TOKEN_1;
+import static dev.playground.task.core.TaskSamples.WORKSPACE;
+import static dev.playground.task.core.TaskSamples.approvalForm;
+import static dev.playground.task.core.TaskSamples.assertFails;
+import static dev.playground.task.core.TaskSamples.await;
+import static dev.playground.task.core.TaskSamples.byAna;
+import static dev.playground.task.core.TaskSamples.choose;
+import static dev.playground.task.core.TaskSamples.context;
+import static dev.playground.task.core.TaskSamples.openTask;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import dev.playground.task.core.TaskError.Code;
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.CommandContext;
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.RejectionReason;
+import dev.playground.task.core.domain.model.TaskId;
+import dev.playground.task.core.domain.model.TaskState;
+import dev.playground.task.core.domain.model.WithdrawalReason;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class StepEndMessagesTest {
+
+  private final InMemoryTasks tasks = new InMemoryTasks();
+  private final WithdrawTask withdrawTask = new WithdrawTask(tasks, CLOCK);
+  private final ApplyDecisionRejection applyDecisionRejection = new ApplyDecisionRejection(
+      tasks, CLOCK);
+
+  @BeforeEach
+  void storeTheOpenTask() {
+    tasks.put(WORKSPACE, openTask(approvalForm()));
+  }
+
+  private static CommandContext event(String key) {
+    return context(Actor.system(), key);
+  }
+
+  private WithdrawTask.Command withdrawal(TaskId task) {
+    return new WithdrawTask.Command(WORKSPACE, task, RUN, TOKEN_1,
+        WithdrawalReason.INTERRUPTED, event("evt-withdrawn"));
+  }
+
+  @Test
+  void supersedesTheTaskWhoseStepClosedWithoutTheDecision() {
+    HumanTask task = await(withdrawTask.execute(withdrawal(TASK)));
+
+    assertEquals(TaskState.SUPERSEDED, task.state());
+    assertEquals(1, tasks.writes());
+  }
+
+  @Test
+  void writesNothingWhenTheSameWithdrawalArrivesAgain() {
+    await(withdrawTask.execute(withdrawal(TASK)));
+
+    await(withdrawTask.execute(withdrawal(TASK)));
+
+    assertEquals(1, tasks.writes());
+  }
+
+  @Test
+  void failsTheWithdrawalOfATaskThatHasNotArrivedYet() {
+    assertFails(Code.NOT_FOUND,
+        withdrawTask.execute(withdrawal(new TaskId("r-9.token-1"))));
+  }
+
+  @Test
+  void returnsTheTaskToThePersonWithTheTextOfTheRefusal() {
+    HumanTask open = tasks.get(WORKSPACE, TASK);
+    tasks.put(WORKSPACE,
+        open.decide(choose("x-ok"), byAna("k-decide")).state());
+
+    HumanTask task = await(applyDecisionRejection
+        .execute(new ApplyDecisionRejection.Command(WORKSPACE, TASK,
+            RejectionReason.INVALID_DECISION,
+            Optional.of("Preencha o campo Nota."), event("evt-rejected"))));
+
+    assertEquals(TaskState.OPEN, task.state());
+    assertEquals(Optional.of("Preencha o campo Nota."), task.rejection());
+  }
+}

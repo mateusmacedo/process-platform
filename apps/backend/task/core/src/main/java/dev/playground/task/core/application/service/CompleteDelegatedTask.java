@@ -1,0 +1,55 @@
+package dev.playground.task.core.application.service;
+
+import dev.playground.task.core.domain.model.Authorship;
+import dev.playground.task.core.domain.model.CommandContext;
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.TaskId;
+import dev.playground.task.core.domain.model.WorkspaceId;
+import dev.playground.task.core.domain.port.out.Tasks;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/**
+ * Conclui a tarefa a pedido do {@code board} ({@code task.completion-requested.v1}):
+ * a pessoa do contexto levou o cartão filho para a conclusão, e o
+ * {@code board} conferiu o {@code tasks:complete} dela. Grava a decisão com o
+ * {@code task.decided.v1}; a tarefa que já não está aberta fica como está.
+ */
+public final class CompleteDelegatedTask {
+
+  /** A tarefa, a execução do elo e o título do cartão filho, para a nota. */
+  public record Command(WorkspaceId workspace, TaskId task, RunId run,
+      String childTitle, CommandContext context) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(task, "task");
+      Objects.requireNonNull(run, "run");
+      Objects.requireNonNull(childTitle, "childTitle");
+      Objects.requireNonNull(context, "context");
+    }
+  }
+
+  private final Tasks tasks;
+  private final Clock clock;
+
+  public CompleteDelegatedTask(Tasks tasks, Clock clock) {
+    this.tasks = Objects.requireNonNull(tasks, "tasks");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  public Uni<HumanTask> execute(Command command) {
+    Objects.requireNonNull(command, "command");
+    CommandContext context = command.context();
+    return TaskWrites.retrying(() -> TaskLookup
+        .require(tasks, command.workspace(), command.task()).flatMap(task -> {
+          Authorship by = new Authorship(command.workspace(), context.actor(),
+              context.key(), clock.instant());
+          return TaskWrites.save(tasks, command.workspace(),
+              task.completeForChild(command.run(), command.childTitle(), by),
+              context);
+        }));
+  }
+}

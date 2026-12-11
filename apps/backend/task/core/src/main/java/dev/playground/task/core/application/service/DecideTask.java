@@ -1,0 +1,65 @@
+package dev.playground.task.core.application.service;
+
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.Authorship;
+import dev.playground.task.core.domain.model.CommandContext;
+import dev.playground.task.core.domain.model.CommandRequest;
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.TaskDecision;
+import dev.playground.task.core.domain.model.TaskPermission;
+import dev.playground.task.core.domain.port.out.Grants;
+import dev.playground.task.core.domain.port.out.Tasks;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/**
+ * Decide a tarefa pela API: confere a permissão {@code tasks:complete}, aplica
+ * a decisão com a pessoa como autora e grava, com o {@code task.decided.v1}
+ * que leva a decisão ao workflow. Recusa com {@code task_closed} a tarefa que
+ * não está aberta (inclusive a que outra pessoa decidiu ao mesmo tempo), com
+ * {@code run_paused} a bloqueada e com {@code invalid_input} a decisão que a
+ * etapa não aceita.
+ */
+public final class DecideTask {
+
+  public record Command(TaskTarget target, TaskDecision decision,
+      CommandRequest request) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(decision, "decision");
+      Objects.requireNonNull(request, "request");
+    }
+  }
+
+  private final Grants grants;
+  private final Tasks tasks;
+  private final Clock clock;
+
+  public DecideTask(Grants grants, Tasks tasks, Clock clock) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.tasks = Objects.requireNonNull(tasks, "tasks");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  public Uni<HumanTask> execute(Command command) {
+    Objects.requireNonNull(command, "command");
+    TaskTarget target = command.target();
+    return grants.in(target.workspace()).flatMap(granted -> {
+      granted.require(TaskPermission.COMPLETE);
+      CommandContext context = command.request()
+          .by(Actor.of(granted.person()));
+      return TaskWrites.retrying(() -> TaskLookup
+          .require(tasks, target.workspace(), target.task())
+          .flatMap(task -> tasks.save(target.workspace(),
+              task.decide(command.decision(), authorship(target, context)),
+              context)));
+    });
+  }
+
+  private Authorship authorship(TaskTarget target, CommandContext context) {
+    return new Authorship(target.workspace(), context.actor(), context.key(),
+        clock.instant());
+  }
+}

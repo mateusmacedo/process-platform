@@ -4,7 +4,11 @@ import java.util.Objects;
 
 /**
  * NOTE: o código é estável e é o que o entrypoint traduz para a fronteira; a
- * mensagem é segura para exibir a quem chama.
+ * mensagem é segura para exibir a quem chama. {@code conflict} é a gravação
+ * recusada porque a tarefa mudou desde a leitura; a decisão que a tarefa não
+ * aceita tem código próprio ({@code task_closed}, {@code run_paused}), e a
+ * chave de idempotência usada antes em outro pedido também
+ * ({@code idempotency_key_reused}).
  */
 public final class TaskError extends RuntimeException {
 
@@ -12,7 +16,10 @@ public final class TaskError extends RuntimeException {
     INVALID_INPUT("invalid_input"),
     FORBIDDEN("forbidden"),
     NOT_FOUND("not_found"),
-    CONFLICT("conflict");
+    CONFLICT("conflict"),
+    TASK_CLOSED("task_closed"),
+    RUN_PAUSED("run_paused"),
+    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused");
 
     private final String value;
 
@@ -46,6 +53,18 @@ public final class TaskError extends RuntimeException {
 
   public static TaskError conflict(String message) {
     return new TaskError(Code.CONFLICT, message);
+  }
+
+  public static TaskError taskClosed(String message) {
+    return new TaskError(Code.TASK_CLOSED, message);
+  }
+
+  public static TaskError runPaused(String message) {
+    return new TaskError(Code.RUN_PAUSED, message);
+  }
+
+  public static TaskError idempotencyKeyReused(String message) {
+    return new TaskError(Code.IDEMPOTENCY_KEY_REUSED, message);
   }
 
   public Code code() {

@@ -1,0 +1,204 @@
+package dev.playground.task.adapters.in.rest;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.Authorship;
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.IdempotencyKey;
+import dev.playground.task.core.domain.model.TaskDecision;
+import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
+import dev.playground.task.core.domain.model.TaskId;
+import dev.playground.task.core.domain.model.TaskState;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.oidc.Claim;
+import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+@QuarkusTest
+@TestSecurity(user = "sub-ana")
+@OidcSecurity(claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
+    @Claim(key = "sub", value = "sub-ana")})
+class TaskDecisionsResourceTest extends ResourceTestBase {
+
+  private static final String DECISIONS = TASKS + "/r-1.token-1/decisions";
+  private static final TaskId TASK = new TaskId("r-1.token-1");
+  private static final String CHOOSE = """
+      {"action":"choose","exits":["x-ok"],"values":{"f-note":"ok"},\
+      "note":"Pode comprar"}""";
+
+  private static Response decide(String key, String body) {
+    return given().header("Idempotency-Key", key)
+        .contentType(ContentType.JSON).body(body).when().post(DECISIONS);
+  }
+
+  private HumanTask withState(HumanTask task, TaskState state) {
+    HumanTask changed = new HumanTask(task.id(), task.workspace(), task.run(),
+        task.activation(), task.card(), task.board(), task.process(),
+        task.step(), task.stepName(), task.form(), state, task.runPause(),
+        task.decided(), task.openedAt(), task.revision());
+    tasks.put(WORKSPACE, changed);
+    return changed;
+  }
+
+  @Test
+  void decidesTheTaskAndAnswersTheReceiptOfTheDelivery() {
+    store("token-1", "b-1", approvalForm(), 0);
+
+    decide("k-1", CHOOSE).then().statusCode(202)
+        .header("Location", "/v1/workspaces/w-1/tasks/r-1.token-1")
+        .body("taskId", equalTo("r-1.token-1"))
+        .body("state", equalTo("decided"))
+        .body("delivery", equalTo("pending"))
+        .body("decision.action", equalTo("choose"))
+        .body("decision.exits", contains("x-ok"))
+        .body("decision.values.'f-note'", equalTo("ok"))
+        .body("decision.note", equalTo("Pode comprar"))
+        .body("decision.exception", nullValue())
+        .body("decision.decidedBy", equalTo("p-ana"));
+
+    TaskDecided decided = assertInstanceOf(TaskDecided.class,
+        tasks.facts().get(0));
+    assertEquals("k-1", decided.occurrence().cause());
+    assertEquals(TaskState.DECIDED, tasks.get(WORKSPACE, TASK).state());
+  }
+
+  @Test
+  void completesWithTheDecimalAsItCame() {
+    store("token-1", "b-1", simpleForm(), 0);
+
+    decide("k-1", "{\"action\":\"complete\",\"values\":{\"f-amount\":"
+        + "1500.25,\"f-free\":null,\"f-ok\":true}}").then().statusCode(202);
+
+    Map<String, Object> values = tasks.get(WORKSPACE, TASK).decided()
+        .orElseThrow().decision().values();
+    assertEquals(new BigDecimal("1500.25"), values.get("f-amount"));
+    assertEquals(true, values.get("f-ok"));
+    assertEquals(true, values.containsKey("f-free"));
+  }
+
+  @Test
+  void raisesAnExceptionOfTheStep() {
+    store("token-1", "b-1", approvalForm(), 0);
+
+    decide("k-1", "{\"action\":\"raise\",\"exception\":\"e-late\"}").then()
+        .statusCode(202).body("decision.action", equalTo("raise"))
+        .body("decision.exception", equalTo("e-late"));
+  }
+
+  @Test
+  void repeatsTheReceiptForTheSameKeyWithoutDecidingAgain() {
+    store("token-1", "b-1", approvalForm(), 0);
+    String first = decide("k-1", CHOOSE).then().statusCode(202).extract()
+        .asString();
+
+    String second = decide("k-1", CHOOSE).then().statusCode(202)
+        .header("Location", "/v1/workspaces/w-1/tasks/r-1.token-1").extract()
+        .asString();
+
+    assertEquals(first, second);
+    assertEquals(1, tasks.writes());
+  }
+
+  @Test
+  void refusesTheKeyUsedForAnotherDecision() {
+    store("token-1", "b-1", approvalForm(), 0);
+    decide("k-1", CHOOSE).then().statusCode(202);
+
+    decide("k-1", "{\"action\":\"raise\",\"exception\":\"e-late\"}").then()
+        .statusCode(409)
+        .body("error.code", equalTo("idempotency_key_reused"));
+  }
+
+  @Test
+  void refusesATaskSomeoneAlreadyDecidedWithTaskClosed() {
+    store("token-1", "b-1", approvalForm(), 0);
+    decide("k-1", CHOOSE).then().statusCode(202);
+
+    decide("k-2", CHOOSE).then().statusCode(409)
+        .body("error.code", equalTo("task_closed"));
+  }
+
+  @Test
+  void refusesTheTaskOfAPausedRunWithRunPaused() {
+    withState(store("token-1", "b-1", approvalForm(), 0), TaskState.BLOCKED);
+
+    decide("k-1", CHOOSE).then().statusCode(409)
+        .body("error.code", equalTo("run_paused"));
+  }
+
+  @Test
+  void refusesASupersededTaskWithTaskClosed() {
+    HumanTask task = store("token-1", "b-1", approvalForm(), 0);
+    Authorship by = new Authorship(WORKSPACE, Actor.system(),
+        new IdempotencyKey("evt-x"), OPENED);
+    withState(task.decide(new TaskDecision(TaskDecision.Action.RAISE,
+        List.of(), Map.of(), Optional.empty(), Optional.of("e-late")), by)
+        .state(), TaskState.SUPERSEDED);
+
+    decide("k-1", CHOOSE).then().statusCode(409)
+        .body("error.code", equalTo("task_closed"));
+  }
+
+  @Test
+  void refusesADecisionTheStepDoesNotAccept() {
+    store("token-1", "b-1", approvalForm(), 0);
+
+    decide("k-1", "{\"action\":\"choose\",\"exits\":[\"x-maybe\"],"
+        + "\"values\":{\"f-note\":\"ok\"}}").then().statusCode(400)
+        .body("error.code", equalTo("invalid_input"));
+  }
+
+  @Test
+  void refusesAValueThatIsNotTextNumberBooleanOrNull() {
+    store("token-1", "b-1", approvalForm(), 0);
+
+    decide("k-1", "{\"action\":\"choose\",\"exits\":[\"x-ok\"],"
+        + "\"values\":{\"f-note\":[\"a\"]}}").then().statusCode(400)
+        .body("error.code", equalTo("invalid_input"));
+  }
+
+  @Test
+  void refusesAnUnknownAction() {
+    store("token-1", "b-1", approvalForm(), 0);
+
+    decide("k-1", "{\"action\":\"approve\"}").then().statusCode(400)
+        .body("error.code", equalTo("invalid_input"));
+  }
+
+  @Test
+  void refusesADecisionWithoutTheIdempotencyKey() {
+    store("token-1", "b-1", approvalForm(), 0);
+
+    given().contentType(ContentType.JSON).body(CHOOSE).when().post(DECISIONS)
+        .then().statusCode(400).body("error.code", equalTo("invalid_input"));
+  }
+
+  @Test
+  void refusesWhoCannotCompleteTheTasks() {
+    store("token-1", "b-1", approvalForm(), 0);
+    grant(List.of("tasks:read"));
+
+    decide("k-1", CHOOSE).then().statusCode(403)
+        .body("error.code", equalTo("forbidden"));
+    assertEquals(0, tasks.writes());
+  }
+
+  @Test
+  void answersNotFoundForATaskThatDoesNotExist() {
+    decide("k-1", CHOOSE).then().statusCode(404)
+        .body("error.code", equalTo("not_found"));
+  }
+}

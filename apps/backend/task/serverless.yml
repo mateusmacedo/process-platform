@@ -9,21 +9,23 @@ plugins:
 
 # WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
 # stages da AWS é o executável nativo, com cold start curto.
-# NOTE: `oidcUrl` é o endereço pelo qual o serviço alcança o provedor de
-# identidade. Dentro da Lambda do Floci, `localhost` é o próprio container, então
-# o stage local usa o nome que o DNS do Floci resolve; o emissor que os tokens
-# trazem em `iss` continua sendo o do SSM.
+# NOTE: `oidcUrl` e `accessUrl` são os endereços pelos quais o serviço alcança
+# o provedor de identidade e o access. Dentro da Lambda do Floci, `localhost` é
+# o próprio container, então o stage local usa o nome que o DNS do Floci
+# resolve; o emissor que os tokens trazem em `iss` continua sendo o do SSM.
 # NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
 # serviço publica no SSM; no Floci, a API responde num caminho do endpoint local.
 params:
   default:
     lambdaRuntime: provided.al2023
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
     lambdaRuntime: java21
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -46,8 +48,10 @@ custom:
 
 # WHY: a arquitetura padrão é x86_64 porque o native-image não faz
 # cross-compile: o executável tem a arquitetura da máquina do build.
-# NOTE: os parâmetros dos contratos da plataforma (L1) não têm valor padrão: o
-# deploy falha se eles ainda não estiverem no SSM.
+# NOTE: os parâmetros dos contratos da plataforma (L1) e da tabela (L2) não têm
+# valor padrão: o deploy falha se eles ainda não estiverem no SSM. A tabela é do
+# Terraform (ADR 0004); a role lê a tarefa e os índices da lista e grava a
+# decisão numa TransactWriteItems só de Put com condição, que pede o PutItem.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -62,6 +66,20 @@ provider:
     TASK_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     TASK_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
     TASK_OIDC_URL: ${param:oidcUrl}
+    TASK_TABLE_NAME: ${ssm:${self:custom.ssm}/task/table/name}
+    TASK_ACCESS_URL: ${param:accessUrl}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:Query
+          Resource:
+            - ${ssm:${self:custom.ssm}/task/table/arn}
+            - ${ssm:${self:custom.ssm}/task/table/arn}/index/gsi1
+            - ${ssm:${self:custom.ssm}/task/table/arn}/index/gsi2
 
 package:
   individually: true
@@ -79,6 +97,12 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/tasks
           method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/tasks/{taskId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/tasks/{taskId}/decisions
+          method: post
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por
