@@ -141,8 +141,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case MilestoneReached reached -> reachMilestone(reached, by);
       case MilestoneSettled settled -> settleMilestone(settled, by);
       case StepWithdrawn withdrawn -> withdrawStep(withdrawn, by);
-      case Finished finished -> close(Closing.Cause.COMPLETED,
-          Optional.of(finished.outcome()), Optional.empty(), by);
+      case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
+          Optional.of(outcome), Optional.empty(), by);
     };
   }
 
@@ -171,8 +171,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return switch (state) {
       case Running running -> resumed(by);
       case Paused paused -> paused(by);
-      case Closed closed -> close(closed.cause(), closed.outcome(),
-          closed.reason(), by);
+      case Closed(Closing.Cause cause, Optional<Outcome> outcome, Optional<String> reason) ->
+        close(cause, outcome, reason, by);
     };
   }
 

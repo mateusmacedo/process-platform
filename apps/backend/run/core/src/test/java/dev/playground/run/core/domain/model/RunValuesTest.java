@@ -29,6 +29,8 @@ class RunValuesTest {
 
   @Test
   void identifiersAndReferencesRefuseEmptyValues() {
+    ProcessRef process = new ProcessRef("p-1", 1);
+
     assertThrows(IllegalArgumentException.class, () -> new RunId(" "));
     assertThrows(NullPointerException.class, () -> new CardId(null));
     assertThrows(IllegalArgumentException.class,
@@ -36,7 +38,7 @@ class RunValuesTest {
     assertThrows(IllegalArgumentException.class,
         () -> new BindingRef("k-1", -1));
     assertThrows(IllegalArgumentException.class,
-        () -> new PublishedVersion(new ProcessRef("p-1", 1), "", true));
+        () -> new PublishedVersion(process, "", true));
   }
 
   @Test
@@ -63,13 +65,13 @@ class RunValuesTest {
 
   @Test
   void theRequestGetsItsAuthorFromTheGrants() {
-    CommandRequest request = new CommandRequest(new IdempotencyKey("k-1"),
-        "hash", "corr");
+    IdempotencyKey key = new IdempotencyKey("k-1");
+    CommandRequest request = new CommandRequest(key, "hash", "corr");
 
-    assertEquals(new CommandContext(Actor.of(ANA), new IdempotencyKey("k-1"),
-        "hash", "corr"), request.by(Actor.of(ANA)));
+    assertEquals(new CommandContext(Actor.of(ANA), key, "hash", "corr"),
+        request.by(Actor.of(ANA)));
     assertThrows(IllegalArgumentException.class,
-        () -> new CommandRequest(new IdempotencyKey("k-1"), " ", "corr"));
+        () -> new CommandRequest(key, " ", "corr"));
   }
 
   @Test
@@ -80,23 +82,26 @@ class RunValuesTest {
 
   @Test
   void onlyACompletedRunHasAnOutcome() {
-    Outcome done = new Outcome(Outcome.Kind.COMPLETED, "Feito");
+    Optional<Outcome> done = Optional.of(
+        new Outcome(Outcome.Kind.COMPLETED, "Feito"));
 
     assertThrows(IllegalArgumentException.class,
         () -> new Closing(Closing.Cause.COMPLETED, Optional.empty(),
             Optional.empty(), NOW));
     assertThrows(IllegalArgumentException.class,
-        () -> new Closing(Closing.Cause.CANCELLED, Optional.of(done),
-            Optional.empty(), NOW));
+        () -> new Closing(Closing.Cause.CANCELLED, done, Optional.empty(),
+            NOW));
     assertEquals(Optional.empty(), new Closing(Closing.Cause.FAILED,
         Optional.empty(), Optional.of("  "), NOW).reason());
   }
 
   @Test
   void onlyAMilestoneWaitHasAMilestone() {
+    Optional<String> milestone = Optional.of("approved");
+
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(TOKEN_1, "n-1", "Etapa",
-            Activation.Waiting.PERSON, Optional.of("approved")));
+            Activation.Waiting.PERSON, milestone));
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(TOKEN_1, "n-1", "Etapa",
             Activation.Waiting.MILESTONE, Optional.empty()));
@@ -105,6 +110,7 @@ class RunValuesTest {
   @Test
   void onlyAChoiceHasExitsAndOnlyAListFieldHasOptions() {
     List<Option> exits = List.of(new Option("x-1", "Sim"));
+    List<String> options = List.of("a");
 
     assertThrows(IllegalArgumentException.class,
         () -> new TaskForm(StepKind.DECISION, Resolution.CHOOSE, List.of(),
@@ -113,8 +119,7 @@ class RunValuesTest {
         () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, exits,
             List.of(), List.of(), Map.of()));
     assertThrows(IllegalArgumentException.class,
-        () -> new FormField("f-1", "", FieldType.TEXT, false,
-            List.of("a")));
+        () -> new FormField("f-1", "", FieldType.TEXT, false, options));
     assertEquals(List.of("a", "b"), new FormField("f-1", "", FieldType.CHOICE,
         true, List.of("a", "b")).options());
   }
@@ -128,21 +133,24 @@ class RunValuesTest {
 
     TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
         List.of(), List.of(), fields, Map.of("f-total", "1000", "f-ok", true));
+    Map<String, Object> ofAnotherField = Map.of("f-other", "1");
+    Map<String, Object> notText = Map.of("f-total", 1000);
 
     assertEquals(Map.of("f-total", "1000", "f-ok", true),
         form.initialValues());
     assertThrows(IllegalArgumentException.class,
         () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
-            List.of(), fields, Map.of("f-other", "1")));
+            List.of(), fields, ofAnotherField));
     assertThrows(IllegalArgumentException.class,
         () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
-            List.of(), fields, Map.of("f-total", 1000)));
+            List.of(), fields, notText));
   }
 
   @Test
   void theDecisionCarriesWhatTheActionNeeds() {
     TaskId task = TaskId.of(RUN, TOKEN_1);
     Actor ana = Actor.of(ANA);
+    Optional<String> exception = Optional.of("e-1");
 
     assertThrows(IllegalArgumentException.class,
         () -> new Decision(task, TOKEN_1, "n-1", Action.CHOOSE, List.of(),
@@ -152,21 +160,22 @@ class RunValuesTest {
             Map.of(), Optional.empty(), Optional.empty(), ana));
     assertThrows(IllegalArgumentException.class,
         () -> new Decision(task, TOKEN_1, "n-1", Action.COMPLETE, List.of(),
-            Map.of(), Optional.empty(), Optional.of("e-1"), ana));
+            Map.of(), Optional.empty(), exception, ana));
     Decision raise = new Decision(task, TOKEN_1, "n-1", Action.RAISE,
-        List.of(), Map.of(), Optional.of(" "), Optional.of("e-1"), ana);
+        List.of(), Map.of(), Optional.of(" "), exception, ana);
     assertEquals(Optional.empty(), raise.note());
   }
 
   @Test
   void onlyARefusedMilestoneHasAReason() {
+    Optional<String> reason = Optional.of("column_locked");
+
     assertThrows(IllegalArgumentException.class,
         () -> new MilestoneResult("approved",
             MilestoneResult.Result.REFUSED, "col-1", Optional.empty()));
     assertThrows(IllegalArgumentException.class,
         () -> new MilestoneResult("approved",
-            MilestoneResult.Result.APPLIED, "col-1",
-            Optional.of("column_locked")));
+            MilestoneResult.Result.APPLIED, "col-1", reason));
   }
 
   @Test
@@ -186,10 +195,15 @@ class RunValuesTest {
 
   @Test
   void theStartRequestKeepsEachMilestoneOnceAndRefusesAnEmptyOne() {
+    CardId card = new CardId("c-1");
+    BoardId board = new BoardId("b-1");
+    BindingRef binding = new BindingRef("k", 1);
+    ProcessRef process = new ProcessRef("p", 1);
+    List<String> emptyMilestone = List.of("");
+
     assertThrows(IllegalArgumentException.class,
-        () -> new StartRequest(WORKSPACE, RUN, new CardId("c-1"),
-            new BoardId("b-1"), new BindingRef("k", 1),
-            new ProcessRef("p", 1), List.of(""), Trigger.MANUAL));
+        () -> new StartRequest(WORKSPACE, RUN, card, board, binding, process,
+            emptyMilestone, Trigger.MANUAL));
   }
 
   @Test

@@ -148,16 +148,18 @@ class RunReadsTest {
 
   @Test
   void aListingOfACardDoesNotTakeTheLifecycle() {
+    Optional<Lifecycle> active = Optional.of(Lifecycle.ACTIVE);
+    Optional<CardId> card = Optional.of(CARD);
+
     assertThrows(IllegalArgumentException.class,
-        () -> new Runs.Listing(Optional.of(Lifecycle.ACTIVE),
-            Optional.of(CARD), null, 20));
+        () -> new Runs.Listing(active, card, null, 20));
   }
 
   @Test
   void listsTheTimelineOfTheRunFromTheNewest() {
     runs.put(WORKSPACE, activeRun());
-    timeline.record(WORKSPACE, RUN, entry("e-1"));
-    timeline.record(WORKSPACE, RUN, entry("e-2"));
+    timeline.append(WORKSPACE, RUN, entry("e-1"));
+    timeline.append(WORKSPACE, RUN, entry("e-2"));
     grants.allow(WORKSPACE, RunPermission.READ);
 
     RunTimeline.Results page = await(listRunTimeline.execute(

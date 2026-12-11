@@ -19,7 +19,7 @@ public class InMemoryRunTimeline implements RunTimeline {
 
   private final Map<String, List<TimelineEntry>> entries = new LinkedHashMap<>();
 
-  public void record(WorkspaceId workspace, RunId run, TimelineEntry entry) {
+  public void append(WorkspaceId workspace, RunId run, TimelineEntry entry) {
     entries.computeIfAbsent(keyOf(workspace, run), key -> new ArrayList<>())
         .add(0, entry);
   }

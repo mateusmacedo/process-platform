@@ -54,15 +54,15 @@ public class StreamHandler implements RequestStreamHandler {
   }
 
   private Optional<String> firstFailure(List<ChangeRecord> records) {
-    for (ChangeRecord record : records) {
+    for (ChangeRecord change : records) {
       try {
-        changes.apply(record).await().atMost(RECORD_TIMEOUT);
+        changes.apply(change).await().atMost(RECORD_TIMEOUT);
       } catch (RuntimeException failure) {
         LOG.warnf(failure,
             "Stream record failed; the batch resumes from it"
                 + " sequenceNumber=%s eventName=%s",
-            record.sequenceNumber(), record.eventName());
-        return Optional.of(record.sequenceNumber());
+            change.sequenceNumber(), change.eventName());
+        return Optional.of(change.sequenceNumber());
       }
     }
     return Optional.empty();

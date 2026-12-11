@@ -84,7 +84,7 @@ public final class DeliverDecision {
   private Uni<DecisionVerdict> onClosedRun(Command command) {
     DecisionVerdict closed = new Rejected(Rejected.Reason.RUN_CLOSED);
     return handledBefore(command, null)
-        .call(handled -> handled
+        .call(handled -> Boolean.TRUE.equals(handled)
             ? Uni.createFrom().voidItem()
             : recorded(closed, command))
         .replaceWith(closed);

@@ -25,10 +25,10 @@ public record ChangeRecord(String sequenceNumber, String eventName,
   /** Os registros do evento da Lambda, na ordem em que chegaram. */
   static List<ChangeRecord> allOf(JsonNode event) {
     List<ChangeRecord> records = new ArrayList<>();
-    for (JsonNode record : event.path("Records")) {
-      JsonNode change = record.path("dynamodb");
+    for (JsonNode streamRecord : event.path("Records")) {
+      JsonNode change = streamRecord.path("dynamodb");
       records.add(new ChangeRecord(change.path("SequenceNumber").asText(),
-          record.path("eventName").asText(), change.path("NewImage")));
+          streamRecord.path("eventName").asText(), change.path("NewImage")));
     }
     return records;
   }

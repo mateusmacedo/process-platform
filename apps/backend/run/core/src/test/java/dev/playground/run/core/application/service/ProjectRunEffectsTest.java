@@ -24,6 +24,7 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.StepStates;
 import dev.playground.run.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -166,9 +167,9 @@ class ProjectRunEffectsTest {
     runs.interfere(() -> {
       throw new IllegalStateException("tabela fora do ar");
     });
+    Uni<ProcessRun> projection = projectRunEffects.execute(effects(APPROVAL));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(projectRunEffects.execute(effects(APPROVAL))));
+    assertThrows(IllegalStateException.class, () -> await(projection));
     assertEquals(1, runs.writes());
   }
 }
