@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:task.dispatched.v1",
+  "title": "task.dispatched.v1",
+  "description": "Comando do run para o task: abrir a tarefa de uma etapa que pede uma pessoa, ligada à execução, à ativação, ao cartão e ao quadro. A mesma ativação gera sempre o mesmo taskId, e a repetição não cria outra tarefa.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição; é determinístico (execução e passo), e a repetição da atividade gera o mesmo evento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "task.dispatched.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois de abrir a etapa, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "system: a abertura da etapa é do interpretador, e não de uma pessoa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o eventId da mensagem que fez a execução chegar à etapa (o início ou a decisão da etapa anterior).",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante em que a execução parou na etapa, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "A tarefa de uma etapa que pede uma pessoa: a execução, a ativação e a etapa, o cartão e o quadro, a versão do processo e o que a pessoa pode fazer ali.",
+      "type": "object",
+      "required": [
+        "taskId",
+        "runId",
+        "activationId",
+        "cardId",
+        "boardId",
+        "processId",
+        "processVersion",
+        "step",
+        "stepName",
+        "nodeKind",
+        "resolution",
+        "choices",
+        "exceptions",
+        "fields"
+      ],
+      "properties": {
+        "taskId": {
+          "description": "Identificador determinístico da tarefa, runId.activationId, para a mesma ativação gerar sempre o mesmo e o task criar uma tarefa só quando a mensagem chega repetida; o consumidor não o decompõe, porque os dois componentes vêm nos campos abaixo.",
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "description": "Execução a que a tarefa pertence.",
+          "type": "string",
+          "minLength": 1
+        },
+        "activationId": {
+          "description": "Ativação em que a execução parou na etapa: a ficha do interpretador (token-n), única na execução.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cardId": {
+          "description": "Cartão da execução.",
+          "type": "string",
+          "minLength": 1
+        },
+        "boardId": {
+          "description": "Quadro do cartão.",
+          "type": "string",
+          "minLength": 1
+        },
+        "processId": {
+          "description": "Processo da execução.",
+          "type": "string",
+          "minLength": 1
+        },
+        "processVersion": {
+          "description": "Número da versão publicada do processo que a execução segue.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "step": {
+          "description": "Chave da etapa no desenho: o endereço subprocesso/nó (só o id do nó, na raiz), que a decisão devolve.",
+          "type": "string",
+          "minLength": 1
+        },
+        "stepName": {
+          "description": "Nome da etapa como a tela o mostra.",
+          "type": "string",
+          "minLength": 1
+        },
+        "nodeKind": {
+          "description": "Tipo do nó da etapa que uma pessoa resolve nesta versão: além dos que esperam uma pessoa, a atividade automática, a mensagem, o temporizador e a espera por evento, que uma pessoa conclui ou escolhe até existir a execução real deles; só o inclusive-split aceita escolher mais de uma saída.",
+          "enum": [
+            "task",
+            "human-task",
+            "approval",
+            "decision",
+            "inclusive-split",
+            "subprocess",
+            "automated-task",
+            "send-message",
+            "timer",
+            "wait-event"
+          ]
+        },
+        "resolution": {
+          "description": "Como a etapa se resolve: a pessoa conclui e a execução segue pela única saída (complete) ou escolhe por onde seguir (choose).",
+          "enum": ["complete", "choose"]
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "description": "Uma saída que a escolha aceita.",
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": {
+                "description": "Id da saída no desenho.",
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "description": "Nome como a tela o mostra.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "description": "Saídas que a pessoa pode escolher, na ordem da tela. Obrigatoriamente vazia em complete e com ao menos uma em choose."
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "description": "Uma exceção que a pessoa pode acionar.",
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": {
+                "description": "Id do nó da exceção presa à etapa.",
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "description": "Nome como a tela o mostra.",
+                "type": "string",
+                "minLength": 1
+              },
+              "interrupting": {
+                "description": "Se acionar a exceção encerra a etapa (verdadeiro) ou abre o caminho da exceção com a etapa ainda aberta (falso). Sem o campo, a exceção é interruptiva, como no desenho.",
+                "type": "boolean"
+              }
+            }
+          },
+          "description": "Exceções presas à etapa que a pessoa pode acionar, na ordem da tela; vazia quando não há."
+        },
+        "fields": {
+          "description": "Campos que a pessoa preenche ao resolver a etapa, na ordem da tela; vazia quando não há.",
+          "type": "array",
+          "items": {
+            "description": "Um campo da etapa.",
+            "type": "object",
+            "required": ["id", "label", "type", "required"],
+            "properties": {
+              "id": {
+                "description": "Id do campo, que a decisão usa como chave dos valores.",
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "description": "Rótulo do campo; pode ser vazio, e a tela mostra \"Campo N\" pela posição.",
+                "type": "string"
+              },
+              "type": {
+                "description": "Tipo do campo.",
+                "enum": [
+                  "text",
+                  "long-text",
+                  "number",
+                  "date",
+                  "choice",
+                  "checkbox"
+                ]
+              },
+              "required": {
+                "description": "A etapa só se resolve com o campo preenchido.",
+                "type": "boolean"
+              },
+              "options": {
+                "description": "Opções da lista; só existe no tipo choice.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "initialValues": {
+          "description": "Valores com que os campos começam, calculados pelo interpretador pelas expressões de valor inicial do desenho, pelo id do campo: o texto que o campo mostra (o número vem como o texto dele) ou verdadeiro e falso na caixa de marcação. O campo sem valor calculado fica de fora, e a pessoa pode alterar qualquer valor. Opcional: sem ele, o formulário começa vazio.",
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "resolution": {
+                "const": "choose"
+              }
+            },
+            "required": ["resolution"]
+          },
+          "then": {
+            "properties": {
+              "choices": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "choices": {
+                "type": "array",
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "eventId": "58d9deb1-1c4d-4d6f-8ac1-8e9fa0b1c2d3",
+  "type": "run.paused.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+  "aggregateVersion": 6,
+  "actor": "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
+  "correlationId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "causationId": "pedido-paused",
+  "origin": "run",
+  "occurredAt": "2026-12-10T14:05:31.25Z",
+  "body": "{\"runId\":\"e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b\"}"
+}

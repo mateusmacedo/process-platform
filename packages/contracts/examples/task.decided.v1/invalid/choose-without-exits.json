@@ -1,0 +1,22 @@
+{
+  "eventId": "9c7d1ee5-5081-42a3-8ec5-607182930415",
+  "type": "task.decided.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+  "aggregateVersion": 2,
+  "actor": "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
+  "correlationId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "causationId": "decidir-tarefa-b02e",
+  "origin": "task",
+  "occurredAt": "2026-12-10T14:05:31.25Z",
+  "body": {
+    "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+    "runId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+    "activationId": "token-3",
+    "step": "collect-supplier-data",
+    "action": "choose",
+    "values": {
+      "f-opinion": "De acordo."
+    }
+  }
+}

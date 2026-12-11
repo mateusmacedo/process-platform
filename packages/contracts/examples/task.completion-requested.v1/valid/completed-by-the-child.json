@@ -1,0 +1,18 @@
+{
+  "eventId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+  "type": "task.completion-requested.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "7c6b5a49-3827-4615-8f4e-3d2c1b0a9f8e",
+  "aggregateVersion": 4,
+  "actor": "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
+  "correlationId": "c9d8e7f6-a5b4-4c3d-8e2f-1a0b9c8d7e6f",
+  "causationId": "mover-filho-3f9a",
+  "origin": "board",
+  "occurredAt": "2026-12-11T09:42:07.5Z",
+  "body": {
+    "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+    "runId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+    "cardId": "7c6b5a49-3827-4615-8f4e-3d2c1b0a9f8e",
+    "cardTitle": "Revisar cláusulas"
+  }
+}
