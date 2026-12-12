@@ -145,6 +145,20 @@ export interface StepFormRecord {
   readonly fields: readonly FieldRecord[];
 }
 
+/**
+ * Quem responde pela tarefa, como o `task` o devolve: uma pessoa (`person`, pelo id interno), um papel do workspace
+ * (`role`, pelo id do papel) ou qualquer membro com a permissão (`anyone`, sem `id`).
+ */
+export type AssigneeRecord =
+  | { readonly kind: 'person' | 'role'; readonly id: string }
+  | { readonly kind: 'anyone'; readonly id: null };
+
+/** Quem assumiu a tarefa e quando. */
+export interface ClaimRecord {
+  readonly personId: string;
+  readonly claimedAt: string;
+}
+
 /** A tarefa humana como o `task` a guarda. */
 export interface TaskRecord extends StepFormRecord {
   readonly taskId: string;
@@ -160,4 +174,8 @@ export interface TaskRecord extends StepFormRecord {
   readonly decision: DecisionRecord | null;
   readonly openedAt: string;
   readonly rejection: string | null;
+  readonly assignee: AssigneeRecord;
+  readonly claim: ClaimRecord | null;
+  /** O instante em que a tarefa vence; `null` sem prazo. */
+  readonly dueAt: string | null;
 }

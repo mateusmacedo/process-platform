@@ -281,6 +281,18 @@
             "label": "Compra recusada",
             "outcome": "rejected"
           }
+        },
+        {
+          "id": "overdue",
+          "type": "end",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Pedido vencido",
+            "outcome": "expired"
+          }
         }
       ],
       "edges": [
@@ -310,6 +322,20 @@
           "source": "approve",
           "target": "refused",
           "sourceHandle": "rejected",
+          "targetHandle": "in"
+        },
+        {
+          "id": "request-expired-overdue",
+          "source": "request",
+          "target": "overdue",
+          "sourceHandle": "expired",
+          "targetHandle": "in"
+        },
+        {
+          "id": "approve-expired-overdue",
+          "source": "approve",
+          "target": "overdue",
+          "sourceHandle": "expired",
           "targetHandle": "in"
         },
         {
@@ -660,6 +686,18 @@
                 "label": "Compra recusada",
                 "outcome": "rejected"
               }
+            },
+            {
+              "id": "overdue",
+              "type": "end",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "data": {
+                "label": "Pedido vencido",
+                "outcome": "expired"
+              }
             }
           ],
           "edges": [
@@ -689,6 +727,20 @@
               "source": "approve",
               "target": "refused",
               "sourceHandle": "rejected",
+              "targetHandle": "in"
+            },
+            {
+              "id": "request-expired-overdue",
+              "source": "request",
+              "target": "overdue",
+              "sourceHandle": "expired",
+              "targetHandle": "in"
+            },
+            {
+              "id": "approve-expired-overdue",
+              "source": "approve",
+              "target": "overdue",
+              "sourceHandle": "expired",
               "targetHandle": "in"
             },
             {

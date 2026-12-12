@@ -10,6 +10,7 @@ import { installWorkspaceDetails } from './board-service/workspace-details';
 import { BoardWorld } from './board-service/world';
 import { ProcessRuns } from './execution/process-runs';
 import { EXAMPLE_RUN, PURCHASE_RUN } from './execution/run-scripts';
+import type { TaskCaller } from './execution/task-rules';
 import { ExecutionWorld } from './execution/world';
 import { createScenarioSwitch, type ScenarioSwitch } from './mock-scenario';
 import type { ServiceFake } from './openapi-service';
@@ -54,10 +55,11 @@ export const PROCESS_PERMISSIONS: readonly string[] = [
   'processes:publish',
 ];
 
-/** As permissões das tarefas no catálogo do `access`: ver e decidir. */
+/** As permissões das tarefas no catálogo do `access`: ver, assumir e decidir, e distribuir (reatribuir e ver todas). */
 export const TASK_PERMISSIONS: readonly string[] = [
   'tasks:read',
   'tasks:complete',
+  'tasks:assign',
 ];
 
 /** As permissões das execuções no catálogo do `access`: ver, iniciar à mão e pausar, retomar ou cancelar. */
@@ -87,7 +89,41 @@ export const SIGNED_IN_ADMIN: BffSessionBody = {
   ],
 };
 
+export interface MemberSessionParams {
+  readonly person: { readonly personId: string; readonly name: string };
+  readonly permissions: readonly string[];
+}
+
+/** A sessão de uma pessoa que não administra a plataforma, com estas permissões no workspace ativo. */
+export function memberSession({
+  person,
+  permissions,
+}: MemberSessionParams): BffSessionBody {
+  return {
+    user: { displayName: person.name, personId: person.personId },
+    platformAdmin: false,
+    workspaces: [{ ...E2E_WORKSPACE, permissions: [...permissions] }],
+  };
+}
+
+/**
+ * A segunda pessoa do workspace (`OTHER_PERSON`), para o teste de duas pessoas: vê, assume e decide tarefas e lê o
+ * quadro e as execuções, mas não distribui as tarefas (`tasks:assign`) nem administra a plataforma. Sem papel até o
+ * teste dar um (`board.giveRoles`).
+ */
+export const SIGNED_IN_OTHER_PERSON: BffSessionBody = memberSession({
+  person: OTHER_PERSON,
+  permissions: [
+    ...BOARD_PERMISSIONS,
+    'tasks:read',
+    'tasks:complete',
+    'executions:read',
+  ],
+});
+
 const SESSION_ROUTE = '**/auth/session';
+/** WHY: sem sessão o BFF responde 401 antes do serviço; no fake, quem não está logado não tem permissão nenhuma. */
+const SIGNED_OUT_PERSON = 'person-signed-out';
 
 /**
  * WHY: o `proxy.ts` do painel manda para `/entrar`, já no servidor, quem chega sem cookie de sessão. O nome é o que o
@@ -99,7 +135,8 @@ const SESSION_COOKIE_VALUE = 'e2e';
 export interface SessionFixtures {
   /**
    * Troca a pessoa logada nas próximas leituras da sessão, ou `null` para ninguém logado (401 e sem o cookie de
-   * sessão).
+   * sessão). Os serviços simulados passam a responder como a essa pessoa: o `task` lê dela as permissões e, do
+   * `access` simulado, os papéis.
    */
   readonly signIn: (body: BffSessionBody | null) => Promise<void>;
   /**
@@ -120,6 +157,48 @@ export interface SessionFixtures {
    * a tela pedir ou o fake responder algo fora do OpenAPI do `run` ou do `task`.
    */
   readonly runs: ProcessRuns;
+}
+
+/** A sessão de teste em curso: quem o `/auth/session` simulado devolve agora. */
+class SignedInSession {
+  body: BffSessionBody | null;
+
+  constructor(body: BffSessionBody | null) {
+    this.body = body;
+  }
+}
+
+interface HiddenFixtures {
+  readonly session: SignedInSession;
+}
+
+interface CallerSource {
+  readonly session: SignedInSession;
+  readonly board: BoardWorld;
+}
+
+/** Quem pede ao `task` agora: a pessoa da sessão, as permissões dela no workspace ativo e os papéis dela lá. */
+function callerOf({ session, board }: CallerSource): TaskCaller {
+  const { body } = session;
+  if (body === null) {
+    return {
+      personId: SIGNED_OUT_PERSON,
+      permissions: new Set(),
+      roles: new Set(),
+    };
+  }
+  const personId = body.user.personId ?? board.actor;
+  const workspace = body.workspaces.find(
+    (candidate) => candidate.id === board.workspaceId,
+  );
+  const member = board.members.find(
+    (candidate) => candidate.personId === personId,
+  );
+  return {
+    personId,
+    permissions: new Set(workspace?.permissions ?? []),
+    roles: new Set(member?.roles ?? []),
+  };
 }
 
 interface ContractCheck {
@@ -184,14 +263,21 @@ async function stopRoutes(page: Page): Promise<void> {
  * `SIGNED_IN_ADMIN` já logada (e o cookie de sessão gravado) antes de a página carregar, e o `board`, o `process`, o
  * `run` e o `task` simulados em memória.
  */
-export const test = base.extend<SessionFixtures>({
-  signIn: [
+export const test = base.extend<SessionFixtures & HiddenFixtures>({
+  session: [
     async ({ page, baseURL }, use) => {
-      await answerSession({ page, baseURL, body: SIGNED_IN_ADMIN });
-      await use((body) => answerSession({ page, baseURL, body }));
+      const session = new SignedInSession(SIGNED_IN_ADMIN);
+      await answerSession({ page, baseURL, body: session.body });
+      await use(session);
     },
     { auto: true },
   ],
+  signIn: async ({ page, baseURL, session }, use) => {
+    await use(async (body) => {
+      session.body = body;
+      await answerSession({ page, baseURL, body });
+    });
+  },
   mockScenario: async ({ page }, use) => {
     await use(createScenarioSwitch(page));
   },
@@ -228,11 +314,12 @@ export const test = base.extend<SessionFixtures>({
     { auto: true },
   ],
   runs: [
-    async ({ page, board, processes }, use) => {
+    async ({ page, board, processes, session }, use) => {
       const world = new ExecutionWorld({
         workspaceId: E2E_WORKSPACE.id,
         board,
         processes,
+        caller: () => callerOf({ session, board }),
       });
       const runs = new ProcessRuns(world);
       runs.script(EXAMPLE_RUN);

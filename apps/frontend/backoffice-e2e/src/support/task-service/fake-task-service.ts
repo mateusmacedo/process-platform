@@ -39,7 +39,10 @@ export interface TaskServiceParams {
 /** O `task` simulado na página: os desvios do contrato achados no caminho. */
 export type TaskService = ServiceFake;
 
-/** Liga o `task` simulado às rotas do BFF que o painel usa (as tarefas e as decisões), respondendo pelo estado de `world`. */
+/**
+ * Liga o `task` simulado às rotas do BFF que o painel usa (as tarefas, a caixa da pessoa, assumir, devolver,
+ * reatribuir e decidir), respondendo pelo estado de `world` e por quem está logado.
+ */
 export function installTaskService({
   page,
   world,

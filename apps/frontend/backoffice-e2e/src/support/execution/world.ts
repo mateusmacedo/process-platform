@@ -10,11 +10,14 @@ import type {
   TimelineRecord,
 } from './records';
 import type { RunScript } from './run-scripts';
+import type { TaskCaller } from './task-rules';
 
 export interface ExecutionWorldParams {
   readonly workspaceId: string;
   readonly board: BoardWorld;
   readonly processes: ProcessWorld;
+  /** Quem pede ao `task` agora: a pessoa da sessão de teste, com as permissões e os papéis dela no workspace. */
+  readonly caller: () => TaskCaller;
 }
 
 export interface FactParams {
@@ -44,6 +47,7 @@ export class ExecutionWorld {
   readonly workspaceId: string;
   readonly board: BoardWorld;
   readonly processes: ProcessWorld;
+  private readonly callerNow: () => TaskCaller;
   private readonly scripts = new Map<string, RunScript>();
   private runList: readonly RunRecord[] = [];
   private taskList: readonly TaskRecord[] = [];
@@ -52,15 +56,21 @@ export class ExecutionWorld {
   private holding = false;
   private sequence = 0;
 
-  constructor({ workspaceId, board, processes }: ExecutionWorldParams) {
+  constructor({ workspaceId, board, processes, caller }: ExecutionWorldParams) {
     this.workspaceId = workspaceId;
     this.board = board;
     this.processes = processes;
+    this.callerNow = caller;
   }
 
   /** Quem age no e2e: a pessoa logada, a mesma do `board`. */
   get actor(): string {
     return this.board.actor;
+  }
+
+  /** Quem pede ao `task` neste instante, lido da sessão de teste e do `access` simulado a cada pedido. */
+  get caller(): TaskCaller {
+    return this.callerNow();
   }
 
   get runs(): readonly RunRecord[] {

@@ -3,7 +3,7 @@ const WORKSPACE_API = /^\/panel-api\/v1\/workspaces\/[^/]+\//;
 const PROCESS_AREA = /^(processes(\/|$)|node-types$)/;
 const RUN_AREA = /^runs(\/|$)/;
 const CARD_RUNS = /^cards\/[^/]+\/runs$/;
-const TASK_AREA = /^tasks(\/|$)/;
+const TASK_AREA = /^(tasks(\/|$)|me\/tasks$)/;
 const READ_METHOD = 'GET';
 
 /** Uma chamada do painel à API dele: o endereço e o método, que juntos dizem o serviço dono. */
@@ -42,7 +42,7 @@ export function isRunCall({ url, method }: PanelCall): boolean {
   );
 }
 
-/** As chamadas do painel ao serviço `task`: as tarefas do workspace e as decisões. */
+/** As chamadas do painel ao serviço `task`: as tarefas do workspace, a caixa da pessoa (`me/tasks`) e as ações nelas. */
 export function isTaskCall({ url }: PanelCall): boolean {
   const area = workspaceAreaOf(url);
   return area !== null && TASK_AREA.test(area);

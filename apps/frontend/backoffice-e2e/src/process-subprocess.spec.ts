@@ -67,7 +67,7 @@ test.describe('processos: subprocesso embutido na execução', () => {
     expect(runs.lifecycleOf(CARD_ID)).toBe('closed');
   });
 
-  test('o diagrama abre o subprocesso e marca a etapa atual dentro dele, e a tela "Tarefas" lista a etapa', async ({
+  test('o diagrama abre o subprocesso e marca a etapa atual dentro dele, e a tela "Minhas tarefas" lista a etapa', async ({
     page,
     runs,
   }) => {
@@ -94,7 +94,7 @@ test.describe('processos: subprocesso embutido na execução', () => {
 
     await page.goto('/processos/tarefas');
     const row = page
-      .getByRole('table', { name: 'Tarefas esperando decisão' })
+      .getByRole('table', { name: 'Minhas tarefas' })
       .getByRole('row')
       .filter({ hasText: INNER_STEP });
     await expect(row.getByRole('rowheader')).toHaveText(INNER_STEP);

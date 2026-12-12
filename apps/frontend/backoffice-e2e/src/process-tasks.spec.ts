@@ -21,19 +21,22 @@ const TASK_COLUMNS = [
   'Processo',
   'Cartão',
   'Quadro',
+  'Responsável',
+  'Com quem',
+  'Prazo',
   'Esperando desde',
   'Ações',
 ];
 
 function tasksTable(page: Page): Locator {
-  return page.getByRole('table', { name: 'Tarefas esperando decisão' });
+  return page.getByRole('table', { name: 'Minhas tarefas' });
 }
 
 function taskRow(page: Page, stepName: string): Locator {
   return tasksTable(page).getByRole('row').filter({ hasText: stepName });
 }
 
-test.describe('processos: tela "Tarefas"', () => {
+test.describe('processos: tela "Minhas tarefas"', () => {
   test.beforeEach(({ board, processes, runs }) => {
     processes.seed(purchaseProcess());
     board.seedBoard(
@@ -59,15 +62,15 @@ test.describe('processos: tela "Tarefas"', () => {
     runs.startOnCard({ cardId: 'card-1', bindingKey: MAIN_PROCESS_ID });
   });
 
-  test('lista as etapas que esperam decisão, filtra pelo quadro, decide e leva ao card', async ({
+  test('lista as tarefas da pessoa nos quadros do espaço, decide e leva ao card', async ({
     page,
     runs,
   }) => {
     await page.goto('/');
-    await openByMenu({ page, group: 'Processos', item: 'Tarefas' });
+    await openByMenu({ page, group: 'Processos', item: 'Minhas tarefas' });
 
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Tarefas' }),
+      page.getByRole('heading', { level: 1, name: 'Minhas tarefas' }),
     ).toBeVisible();
     await expect(tasksTable(page).getByRole('columnheader')).toHaveText(
       TASK_COLUMNS,
@@ -77,15 +80,15 @@ test.describe('processos: tela "Tarefas"', () => {
     await expect(request).toContainText(`${PURCHASE_PROCESS} Versão 1`);
     await expect(request).toContainText('QD-4 Item 4');
     await expect(request).toContainText('Quadro principal');
+    await expect(request).toContainText('Qualquer membro');
+    await expect(request).toContainText('Ninguém');
+    await expect(request).toContainText('Sem prazo');
     const other = taskRow(page, 'Primeira etapa');
     await expect(other).toContainText(`${EXAMPLE_PROCESS} Versão 1`);
     await expect(other).toContainText(`QD-1 ${OTHER_CARD}`);
     await expect(other).toContainText(OTHER_BOARD);
+    await expect(page.getByLabel('Quadro')).toHaveCount(0);
 
-    await page.getByLabel('Quadro').selectOption({ label: OTHER_BOARD });
-    await expect(tasksTable(page).getByRole('rowheader')).toHaveText([
-      'Primeira etapa',
-    ]);
     await other
       .getByRole('button', { name: 'Decidir: Primeira etapa' })
       .click();
@@ -98,12 +101,11 @@ test.describe('processos: tela "Tarefas"', () => {
         'Primeira etapa: Decisão gravada. O processo segue em instantes.',
       ),
     ).toBeVisible();
-    await expect(
-      page.getByText('Nenhuma tarefa esperando decisão.'),
-    ).toBeVisible();
+    await expect(tasksTable(page).getByRole('rowheader')).toHaveText([
+      'Preencher o pedido',
+    ]);
     expect(runs.lifecycleOf('card-1')).toBe('closed');
 
-    await page.getByRole('button', { name: 'Limpar filtro' }).click();
     await request
       .getByRole('link', { name: 'QD-4 Item 4', exact: true })
       .click();
@@ -122,7 +124,7 @@ test.describe('processos: tela "Tarefas"', () => {
     await page.goto('/processos/tarefas');
     const failure = page
       .getByRole('alert')
-      .filter({ hasText: 'Não foi possível carregar as tarefas.' });
+      .filter({ hasText: 'Não foi possível carregar as suas tarefas.' });
     await expect(failure).toBeVisible();
 
     await mockScenario.stop();
@@ -133,14 +135,14 @@ test.describe('processos: tela "Tarefas"', () => {
   });
 });
 
-test.describe('processos: tela "Tarefas" vazia', () => {
-  test('sem etapa esperando decisão, orienta a começar pelo quadro', async ({
+test.describe('processos: tela "Minhas tarefas" vazia', () => {
+  test('sem tarefa para a pessoa, orienta a começar pelo quadro', async ({
     page,
   }) => {
     await page.goto('/processos/tarefas');
 
     await expect(
-      page.getByText('Nenhuma tarefa esperando decisão.'),
+      page.getByText('Nenhuma tarefa para você neste espaço.'),
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Ir para o quadro' }),

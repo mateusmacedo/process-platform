@@ -1,10 +1,21 @@
 import type {
+  AssigneeRecord,
   DecisionRecord,
   JsonObject,
   TaskRecord,
 } from '../execution/records';
+import { assignTask, claimTask, releaseTask } from '../execution/task-claims';
 import { decideTask, decisionAskedOf } from '../execution/task-decisions';
+import {
+  ASSIGN_TASKS,
+  COMPLETE_TASKS,
+  isEligible,
+  isVisible,
+  READ_TASKS,
+  requirePermission,
+} from '../execution/task-rules';
 import type { ExecutionWorld } from '../execution/world';
+import { notFound, ServiceRefusal } from '../service-refusal';
 import type {
   ServiceAnswer,
   ServiceHandlers,
@@ -13,6 +24,7 @@ import type {
 
 const OK = 200;
 const ACCEPTED = 202;
+const BAD_REQUEST = 400;
 
 type TaskRequest = ServiceRequest<ExecutionWorld>;
 
@@ -52,6 +64,9 @@ export function taskView(task: TaskRecord): JsonObject {
     decision: task.decision === null ? null : decisionView(task.decision),
     openedAt: task.openedAt,
     rejection: task.rejection,
+    assignee: { ...task.assignee },
+    claim: task.claim === null ? null : { ...task.claim },
+    dueAt: task.dueAt,
   };
 }
 
@@ -60,28 +75,110 @@ function textParam(query: URLSearchParams, name: string): string | undefined {
   return value === null || value === '' ? undefined : value;
 }
 
-/** As tarefas do workspace, numa página só, com os filtros pela situação e pelo quadro feitos no serviço. */
+/**
+ * As tarefas do workspace que quem pede vê (todas para quem tem `tasks:assign`), numa página só, com os filtros pela
+ * situação e pelo quadro feitos no serviço.
+ */
 function listTasks({ world, query }: TaskRequest): ServiceAnswer {
-  const tasks = world.listTasks({
-    state: textParam(query, 'state'),
-    boardId: textParam(query, 'boardId'),
-  });
+  const { caller } = world;
+  requirePermission(caller, READ_TASKS);
+  const tasks = world
+    .listTasks({
+      state: textParam(query, 'state'),
+      boardId: textParam(query, 'boardId'),
+    })
+    .filter((task) => isVisible(task, caller));
   return {
     status: OK,
     body: { items: tasks.map(taskView), nextCursor: null },
   };
 }
 
+/** A caixa de quem pede: as tarefas dela, as de cada papel que ela tem agora e as sem responsável, numa página só. */
+function listMyTasks({ world, query }: TaskRequest): ServiceAnswer {
+  const { caller } = world;
+  requirePermission(caller, READ_TASKS);
+  const tasks = world
+    .listTasks({ state: textParam(query, 'state') })
+    .filter((task) => isEligible(task, caller));
+  return {
+    status: OK,
+    body: { items: tasks.map(taskView), nextCursor: null },
+  };
+}
+
+/** A tarefa; a que quem pede não vê responde `404`, como a que não existe. */
 function viewTask({ world, params }: TaskRequest): ServiceAnswer {
-  return { status: OK, body: taskView(world.task(params.taskId)) };
+  const { caller } = world;
+  requirePermission(caller, READ_TASKS);
+  const task = world.task(params.taskId);
+  if (!isVisible(task, caller)) {
+    throw notFound('Tarefa não encontrada.');
+  }
+  return { status: OK, body: taskView(task) };
+}
+
+/** A pessoa assume a tarefa: `200` com a tarefa como ficou. */
+function claim({ world, params }: TaskRequest): ServiceAnswer {
+  const { caller } = world;
+  requirePermission(caller, COMPLETE_TASKS);
+  const claimed = claimTask({ world, taskId: params.taskId, caller });
+  return { status: OK, body: taskView(claimed) };
+}
+
+/** Quem assumiu devolve a tarefa: `200` com a tarefa como ficou. */
+function release({ world, params }: TaskRequest): ServiceAnswer {
+  const { caller } = world;
+  requirePermission(caller, COMPLETE_TASKS);
+  const released = releaseTask({ world, taskId: params.taskId, caller });
+  return { status: OK, body: taskView(released) };
+}
+
+function refuseAssignee(message: string): never {
+  throw new ServiceRefusal({
+    status: BAD_REQUEST,
+    code: 'invalid_input',
+    message,
+  });
+}
+
+/** Lê o responsável do corpo; o contrato já conferiu o `kind`, e o `id` é conferido aqui, como no `task`. */
+function assigneeOf(body: unknown): AssigneeRecord {
+  const fields = (body ?? {}) as JsonObject;
+  const id =
+    typeof fields.id === 'string' && fields.id.trim() !== '' ? fields.id : null;
+  if (fields.kind === 'anyone') {
+    if (id !== null) {
+      refuseAssignee('A tarefa de qualquer membro não leva id.');
+    }
+    return { kind: 'anyone', id: null };
+  }
+  if (id === null) {
+    refuseAssignee('Informe o id da pessoa ou do papel.');
+  }
+  return { kind: fields.kind === 'person' ? 'person' : 'role', id };
+}
+
+/** Quem distribui as tarefas troca o responsável e solta a tarefa: `200` com a tarefa como ficou. */
+function assign({ world, params, body }: TaskRequest): ServiceAnswer {
+  requirePermission(world.caller, ASSIGN_TASKS);
+  const assigned = assignTask({
+    world,
+    taskId: params.taskId,
+    assignee: assigneeOf(body),
+  });
+  return { status: OK, body: taskView(assigned) };
 }
 
 /** A decisão: `202` com o recibo; a tarefa e a execução já mudaram quando o painel lê de novo. */
 function decide({ world, params, body }: TaskRequest): ServiceAnswer {
+  const { caller } = world;
+  requirePermission(caller, COMPLETE_TASKS);
   const receipt = decideTask({
     world,
     taskId: params.taskId,
     asked: decisionAskedOf(body),
+    by: caller,
   });
   return {
     status: ACCEPTED,
@@ -91,7 +188,11 @@ function decide({ world, params, body }: TaskRequest): ServiceAnswer {
 
 /** Os handlers do `task`, pelo método e pelo caminho do contrato depois de `/v1/workspaces/{workspaceId}`. */
 export const TASK_HANDLERS: ServiceHandlers<ExecutionWorld> = {
+  'get /me/tasks': listMyTasks,
   'get /tasks': listTasks,
   'get /tasks/{taskId}': viewTask,
+  'post /tasks/{taskId}/assignments': assign,
+  'post /tasks/{taskId}/claims': claim,
+  'delete /tasks/{taskId}/claims/current': release,
   'post /tasks/{taskId}/decisions': decide,
 };
