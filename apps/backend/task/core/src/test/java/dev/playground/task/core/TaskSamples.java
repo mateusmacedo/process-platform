@@ -7,6 +7,7 @@ import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.Authorship;
 import dev.playground.task.core.domain.model.BoardId;
+import dev.playground.task.core.domain.model.Caller;
 import dev.playground.task.core.domain.model.CardId;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
@@ -14,7 +15,10 @@ import dev.playground.task.core.domain.model.IdempotencyKey;
 import dev.playground.task.core.domain.model.Occurrence;
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.ProcessRef;
+import dev.playground.task.core.domain.model.RoleId;
 import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.TaskAssignee;
+import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskDecision.Action;
 import dev.playground.task.core.domain.model.TaskDispatch;
@@ -34,6 +38,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** A tarefa de aprovar uma compra e o que os testes do núcleo usam em comum. */
 public final class TaskSamples {
@@ -50,6 +55,8 @@ public final class TaskSamples {
   public static final ProcessRef PROCESS = new ProcessRef("p-buy", 2);
   public static final PersonId ANA = new PersonId("p-ana");
   public static final PersonId BRUNO = new PersonId("p-bruno");
+  public static final RoleId BUYERS = new RoleId("role-buyers");
+  public static final RoleId LAWYERS = new RoleId("role-lawyers");
 
   private TaskSamples() {
   }
@@ -99,7 +106,34 @@ public final class TaskSamples {
         task.activation(), task.card(), task.board(), task.process(),
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(),
-        task.revision().next());
+        task.revision().next(), task.rejection(), task.assignee(),
+        task.claim(), task.dueAt());
+  }
+
+  /** A aprovação aberta, de um responsável e com o prazo, quando há. */
+  public static HumanTask openTask(TaskAssignee assignee,
+      Optional<Instant> dueAt) {
+    TaskDispatch base = dispatch(TOKEN_1, approvalForm());
+    TaskDispatch dispatched = new TaskDispatch(base.workspace(), base.task(),
+        base.run(), base.activation(), base.card(), base.board(),
+        base.process(), base.step(), base.stepName(), base.form(), assignee,
+        dueAt);
+    return HumanTask.open(dispatched, bySystem("evt-dispatch")).state();
+  }
+
+  /** A tarefa assumida pela pessoa, no instante dos testes. */
+  public static HumanTask claimedBy(HumanTask task, PersonId person) {
+    return new HumanTask(task.id(), task.workspace(), task.run(),
+        task.activation(), task.card(), task.board(), task.process(),
+        task.step(), task.stepName(), task.form(), task.state(),
+        task.runPause(), task.decided(), task.openedAt(), task.revision(),
+        task.rejection(), task.assignee(),
+        Optional.of(new TaskClaim(person, NOW)), task.dueAt());
+  }
+
+  /** Quem pede sem distribuir as tarefas, com esses papéis. */
+  public static Caller caller(PersonId person, RoleId... roles) {
+    return new Caller(person, Set.of(roles), false);
   }
 
   public static TaskDecision choose(String... exits) {

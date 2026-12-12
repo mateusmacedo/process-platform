@@ -24,5 +24,14 @@ class TaskErrorTest {
     assertEquals("run_paused", TaskError.runPaused("x").code().value());
     assertEquals("idempotency_key_reused",
         TaskError.idempotencyKeyReused("x").code().value());
+    assertEquals("not_eligible", TaskError.notEligible("x").code().value());
+    assertEquals("not_assignee", TaskError.notAssignee("x").code().value());
+    assertEquals("task_already_claimed",
+        TaskError.taskAlreadyClaimed("x").code().value());
+    assertEquals("task_expired", TaskError.taskExpired("x").code().value());
+    assertEquals("task_superseded",
+        TaskError.taskSuperseded("x").code().value());
+    assertEquals("assignee_not_member",
+        TaskError.assigneeNotMember("x").code().value());
   }
 }

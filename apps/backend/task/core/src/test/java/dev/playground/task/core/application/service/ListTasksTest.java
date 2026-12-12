@@ -1,5 +1,7 @@
 package dev.playground.task.core.application.service;
 
+import static dev.playground.task.core.TaskSamples.ANA;
+import static dev.playground.task.core.TaskSamples.BUYERS;
 import static dev.playground.task.core.TaskSamples.CLOCK;
 import static dev.playground.task.core.TaskSamples.WORKSPACE;
 import static dev.playground.task.core.TaskSamples.approvalForm;
@@ -14,6 +16,7 @@ import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.model.TaskPermission;
 import dev.playground.task.core.domain.model.TaskState;
@@ -31,7 +34,8 @@ class ListTasksTest {
 
   private final FakeGrants grants = new FakeGrants();
   private final InMemoryTasks tasks = new InMemoryTasks();
-  private final ListTasks listTasks = new ListTasks(grants, tasks);
+  private final FakePeople people = new FakePeople();
+  private final ListTasks listTasks = new ListTasks(grants, people, tasks);
 
   @BeforeEach
   void allowReading() {
@@ -40,6 +44,11 @@ class ListTasksTest {
 
   private void store(String token, int minutesAfter, BoardId board,
       TaskState state) {
+    store(token, minutesAfter, board, state, TaskAssignee.anyone());
+  }
+
+  private void store(String token, int minutesAfter, BoardId board,
+      TaskState state, TaskAssignee assignee) {
     TaskDispatch base = dispatch(new ActivationId(token), approvalForm());
     TaskDispatch onBoard = new TaskDispatch(base.workspace(), base.task(),
         base.run(), base.activation(), base.card(), board, base.process(),
@@ -52,7 +61,8 @@ class ListTasksTest {
             opened.process(), opened.step(), opened.stepName(),
             opened.form(), state, opened.runPause(), opened.decided(),
             CLOCK.instant().plus(Duration.ofMinutes(minutesAfter)),
-            opened.revision()));
+            opened.revision(), Optional.empty(), assignee, Optional.empty(),
+            Optional.empty()));
   }
 
   private static List<String> ids(ListTasks.Page page) {
@@ -126,5 +136,48 @@ class ListTasksTest {
 
     assertFails(Code.FORBIDDEN, listTasks.execute(new ListTasks.Command(other,
         Optional.empty(), Optional.empty(), null)));
+  }
+
+  @Test
+  void listsOnlyTheTasksThePersonAnswersFor() {
+    store("token-1", 1, OTHER_BOARD, TaskState.OPEN,
+        TaskAssignee.role(BUYERS));
+    store("token-2", 2, OTHER_BOARD, TaskState.OPEN,
+        TaskAssignee.person(ANA));
+    store("token-3", 3, OTHER_BOARD, TaskState.OPEN);
+    people.join(WORKSPACE, ANA);
+
+    ListTasks.Page page = await(
+        listTasks.execute(open(Optional.empty(), null)));
+
+    assertEquals(List.of("r-1.token-2", "r-1.token-3"), ids(page));
+  }
+
+  @Test
+  void aRoleGainedShowsItsTasksAtTheNextRead() {
+    store("token-1", 1, OTHER_BOARD, TaskState.OPEN,
+        TaskAssignee.role(BUYERS));
+    people.join(WORKSPACE, ANA);
+    List<String> before = ids(
+        await(listTasks.execute(open(Optional.empty(), null))));
+
+    people.join(WORKSPACE, ANA, BUYERS);
+
+    assertEquals(List.of(), before);
+    assertEquals(List.of("r-1.token-1"),
+        ids(await(listTasks.execute(open(Optional.empty(), null)))));
+  }
+
+  @Test
+  void whoAssignsTheTasksListsThemAllWithoutAskingTheAccess() {
+    store("token-1", 1, OTHER_BOARD, TaskState.OPEN,
+        TaskAssignee.role(BUYERS));
+    grants.allow(WORKSPACE, TaskPermission.READ, TaskPermission.ASSIGN);
+
+    ListTasks.Page page = await(
+        listTasks.execute(open(Optional.empty(), null)));
+
+    assertEquals(List.of("r-1.token-1"), ids(page));
+    assertEquals(0, people.reads());
   }
 }

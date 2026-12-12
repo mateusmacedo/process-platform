@@ -5,6 +5,7 @@ import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
@@ -12,9 +13,13 @@ import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Segue o contrato da porta: a mudança nunca chega vazia, a criação recusa a
@@ -141,6 +146,84 @@ public class InMemoryTasks implements Tasks {
     });
   }
 
+  /**
+   * Junta as tarefas das chaves de responsável na ordem do índice; o cursor
+   * guarda, por chave, a ordem da última tarefa dela já entregue, e a chave
+   * fora do cursor começa do início.
+   */
+  @Override
+  public Uni<Results> assigned(WorkspaceId workspace,
+      AssigneeListing listing) {
+    return Uni.createFrom().item(() -> {
+      Map<String, String> positions = positionsOf(listing.cursor());
+      Set<String> keys = new HashSet<>();
+      for (TaskAssignee assignee : listing.assignees()) {
+        keys.add(assignee.key());
+      }
+      TreeMap<String, HumanTask> pending = new TreeMap<>();
+      for (HumanTask task : of(workspace).values()) {
+        String key = task.assignee().key();
+        String order = orderOf(task);
+        String after = positions.get(key);
+        boolean read = after != null && order.compareTo(after) <= 0;
+        boolean wanted = keys.contains(key) && listing.state()
+            .map(state -> state == task.state()).orElse(true);
+        if (wanted && !read) {
+          pending.put(order, task);
+        }
+      }
+      Map<String, String> next = new TreeMap<>();
+      for (String key : keys) {
+        if (positions.containsKey(key)) {
+          next.put(key, positions.get(key));
+        }
+      }
+      List<HumanTask> page = new ArrayList<>();
+      for (Map.Entry<String, HumanTask> entry : pending.entrySet()) {
+        if (page.size() == listing.limit()) {
+          break;
+        }
+        page.add(entry.getValue());
+        next.put(entry.getValue().assignee().key(), entry.getKey());
+      }
+      String cursor = null;
+      if (pending.size() > page.size()) {
+        cursor = cursorOf(next);
+      }
+      return new Results(page, cursor);
+    });
+  }
+
+  private static String orderOf(HumanTask task) {
+    long nanos = task.openedAt().getEpochSecond() * 1_000_000_000L
+        + task.openedAt().getNano();
+    return task.state().value() + "#" + String.format("%019d", nanos) + "#"
+        + task.id().value();
+  }
+
+  private static Map<String, String> positionsOf(String cursor) {
+    Map<String, String> positions = new HashMap<>();
+    if (cursor == null) {
+      return positions;
+    }
+    for (String line : cursor.split("\n")) {
+      String[] parts = line.split("\t", -1);
+      if (parts.length != 2) {
+        throw TaskError.invalidInput("O cursor da página é inválido.");
+      }
+      positions.put(parts[0], parts[1]);
+    }
+    return positions;
+  }
+
+  private static String cursorOf(Map<String, String> positions) {
+    List<String> lines = new ArrayList<>();
+    for (Map.Entry<String, String> position : positions.entrySet()) {
+      lines.add(position.getKey() + "\t" + position.getValue());
+    }
+    return String.join("\n", lines);
+  }
+
   private static boolean matches(HumanTask task, Listing listing) {
     return listing.state().map(state -> state == task.state()).orElse(true)
         && listing.board().map(board -> board.equals(task.board()))
@@ -181,7 +264,8 @@ public class InMemoryTasks implements Tasks {
         task.activation(), task.card(), task.board(), task.process(),
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(),
-        task.revision().next(), task.rejection());
+        task.revision().next(), task.rejection(), task.assignee(),
+        task.claim(), task.dueAt());
   }
 
   private Map<TaskId, HumanTask> of(WorkspaceId workspace) {

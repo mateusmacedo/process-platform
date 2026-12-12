@@ -1,13 +1,17 @@
 package dev.playground.task.core.domain.model;
 
 import dev.playground.task.core.TaskError;
+import dev.playground.task.core.domain.model.TaskFact.TaskAssigned;
 import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
+import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
 import dev.playground.task.core.domain.model.TaskFact.TaskClosed;
 import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
+import dev.playground.task.core.domain.model.TaskFact.TaskExpired;
 import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
 import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
 import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
 import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
+import dev.playground.task.core.domain.model.TaskFact.TaskUnclaimed;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -15,15 +19,19 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A tarefa humana mínima de uma etapa de execução (ADR 0030 e ADR 0040):
- * aberta à decisão, bloqueada pela pausa, decidida, superada ou fechada.
+ * A tarefa humana de uma etapa de execução (ADR 0030 e ADR 0040): aberta à
+ * decisão, bloqueada pela pausa, decidida, superada, fechada ou vencida, com o
+ * responsável, quem a assumiu e o prazo.
  *
  * <p>
- * NOTE: a decisão passa por duas barreiras aqui: a tarefa aberta e não
- * bloqueada. A decisão concorrente perde com {@code task_closed} (quem grava
- * depois relê a tarefa já decidida) e a tarefa bloqueada recusa com
- * {@code run_paused}. O workflow é a guarda final; a recusa dele devolve a
- * tarefa à decisão (pausa ou decisão que não cabe na etapa, com o texto em
+ * NOTE: a decisão da pessoa confere, nesta ordem, o que não muda mais e depois
+ * o que pode mudar: o estado final ou decidido ({@code task_expired},
+ * {@code task_superseded}, {@code task_closed}), o prazo vencido
+ * ({@code task_expired}), quem responde pela tarefa ({@code not_assignee}), a
+ * pausa ({@code run_paused}) e o formulário ({@code invalid_input}). A decisão
+ * concorrente perde com {@code task_closed} (quem grava depois relê a tarefa
+ * já decidida). O workflow é a guarda final; a recusa dele devolve a tarefa à
+ * decisão (pausa ou decisão que não cabe na etapa, com o texto em
  * {@code rejection}) ou a supera. As mensagens da execução que chegam
  * repetidas, fora de ordem ou depois do fim não mudam nada.
  */
@@ -31,14 +39,24 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     ActivationId activation, CardId card, BoardId board, ProcessRef process,
     String step, String stepName, TaskForm form, TaskState state,
     RunPause runPause, Optional<Decided> decided, Instant openedAt,
-    Revision revision, Optional<String> rejection) {
+    Revision revision, Optional<String> rejection, TaskAssignee assignee,
+    Optional<TaskClaim> claim, Optional<Instant> dueAt) {
 
   private static final String PAUSED = "A execução está pausada; a tarefa"
       + " não aceita decisão agora.";
   private static final String NOT_OPEN = "A tarefa já foi decidida ou"
       + " fechada.";
+  private static final String SUPERSEDED = "A etapa desta tarefa já foi"
+      + " resolvida sem ela.";
+  private static final String EXPIRED = "O prazo desta tarefa venceu.";
   private static final String REFUSED = "O processo recusou a decisão:"
       + " decida a etapa de novo.";
+  private static final String NOT_ELIGIBLE = "Você não responde por esta"
+      + " tarefa.";
+  private static final String CLAIMED_BY_OTHER = "Outra pessoa já assumiu"
+      + " esta tarefa.";
+  private static final String ONLY_THE_CLAIMANT = "Só quem assumiu a tarefa"
+      + " pode devolvê-la.";
 
   public HumanTask {
     Objects.requireNonNull(id, "id");
@@ -57,13 +75,27 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     Objects.requireNonNull(openedAt, "openedAt");
     Objects.requireNonNull(revision, "revision");
     Objects.requireNonNull(rejection, "rejection");
+    Objects.requireNonNull(assignee, "assignee");
+    Objects.requireNonNull(claim, "claim");
+    Objects.requireNonNull(dueAt, "dueAt");
     if (state == TaskState.DECIDED && decided.isEmpty()) {
       throw new IllegalArgumentException(
           "a tarefa decidida guarda a decisão: " + id.value());
     }
   }
 
-  /** A tarefa sem recusa do processo à vista da pessoa. */
+  /** A tarefa sem responsável, sem quem a assumiu e sem prazo. */
+  public HumanTask(TaskId id, WorkspaceId workspace, RunId run,
+      ActivationId activation, CardId card, BoardId board, ProcessRef process,
+      String step, String stepName, TaskForm form, TaskState state,
+      RunPause runPause, Optional<Decided> decided, Instant openedAt,
+      Revision revision, Optional<String> rejection) {
+    this(id, workspace, run, activation, card, board, process, step, stepName,
+        form, state, runPause, decided, openedAt, revision, rejection,
+        TaskAssignee.anyone(), Optional.empty(), Optional.empty());
+  }
+
+  /** A tarefa sem recusa do processo à vista da pessoa e sem responsável. */
   public HumanTask(TaskId id, WorkspaceId workspace, RunId run,
       ActivationId activation, CardId card, BoardId board, ProcessRef process,
       String step, String stepName, TaskForm form, TaskState state,
@@ -73,13 +105,18 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
         form, state, runPause, decided, openedAt, revision, Optional.empty());
   }
 
-  /** Abre a tarefa que a execução pediu, aberta à decisão. */
+  /**
+   * Abre a tarefa que a execução pediu, aberta à decisão, com o responsável e
+   * o prazo do pedido.
+   */
   public static Change<HumanTask> open(TaskDispatch dispatch, Authorship by) {
     HumanTask task = new HumanTask(dispatch.task(), dispatch.workspace(),
         dispatch.run(), dispatch.activation(), dispatch.card(),
         dispatch.board(), dispatch.process(), dispatch.step(),
         dispatch.stepName(), dispatch.form(), TaskState.OPEN,
-        RunPause.unknown(), Optional.empty(), by.at(), Revision.unsaved());
+        RunPause.unknown(), Optional.empty(), by.at(), Revision.unsaved(),
+        Optional.empty(), dispatch.assignee(), Optional.empty(),
+        dispatch.dueAt());
     TaskOpened opened = new TaskOpened(by.occurrence(task.id.value()),
         task.run.value(), task.activation.value(), task.card.value(),
         task.board.value(), task.process.processId(),
@@ -88,42 +125,119 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
   }
 
   /**
-   * Decide a etapa: a tarefa precisa estar aberta e a decisão precisa caber
-   * na etapa; o {@code task.decided.v1} leva a decisão ao workflow. A exceção
-   * não interruptiva acionada deixa a tarefa aberta, porque a etapa continua
-   * à espera da decisão.
+   * Diz se quem pede responde pela tarefa: ela não tem responsável, é dessa
+   * pessoa ou de um dos papéis dela no workspace.
+   */
+  public boolean isEligible(Caller caller) {
+    return assignee.admits(caller.person(), caller.roles());
+  }
+
+  /** Vê a tarefa quem responde por ela ou quem distribui as tarefas. */
+  public boolean isVisibleTo(Caller caller) {
+    return caller.assigns() || isEligible(caller);
+  }
+
+  /** Diz se o prazo da tarefa já venceu no instante dado. */
+  public boolean isDue(Instant now) {
+    return dueAt.filter(due -> !due.isAfter(now)).isPresent();
+  }
+
+  /**
+   * A pessoa assume a tarefa aberta ou bloqueada pela pausa, se responde por
+   * ela; assumir de novo a que já é dela não muda nada.
+   */
+  public Change<HumanTask> claim(Caller caller, Authorship by) {
+    requireActionable();
+    requireNotDue(by.at());
+    if (!isEligible(caller)) {
+      throw TaskError.notEligible(NOT_ELIGIBLE);
+    }
+    PersonId person = caller.person();
+    if (claim.isPresent()) {
+      if (claim.get().isOf(person)) {
+        return Change.none(this);
+      }
+      throw TaskError.taskAlreadyClaimed(CLAIMED_BY_OTHER);
+    }
+    TaskClaim made = new TaskClaim(person, by.at());
+    return Change.of(handledBy(assignee, Optional.of(made)),
+        new TaskClaimed(occurrence(by)));
+  }
+
+  /**
+   * Quem assumiu a tarefa a devolve, e ela volta a quem responde por ela; a
+   * tarefa que ninguém assumiu fica como está.
+   */
+  public Change<HumanTask> releaseClaim(PersonId person, Authorship by) {
+    if (claim.isEmpty()) {
+      return Change.none(this);
+    }
+    if (!claim.get().isOf(person)) {
+      throw TaskError.notAssignee(ONLY_THE_CLAIMANT);
+    }
+    requireActionable();
+    return Change.of(handledBy(assignee, Optional.empty()),
+        new TaskUnclaimed(occurrence(by)));
+  }
+
+  /**
+   * Troca o responsável e solta a tarefa de quem a tinha assumido; a tarefa
+   * em estado final recusa com o erro do estado, e a que já é desse
+   * responsável e está livre fica como está.
+   */
+  public Change<HumanTask> reassign(TaskAssignee next, Authorship by) {
+    Objects.requireNonNull(next, "next");
+    if (state.isFinal()) {
+      throw endedBy(state);
+    }
+    if (assignee.equals(next) && claim.isEmpty()) {
+      return Change.none(this);
+    }
+    return Change.of(handledBy(next, Optional.empty()),
+        new TaskAssigned(occurrence(by), next.key()));
+  }
+
+  /**
+   * Decide a etapa em nome da pessoa: além do que a decisão confere, a pessoa
+   * precisa responder pela tarefa, livre ou assumida por ela; decidir assume
+   * a tarefa.
+   */
+  public Change<HumanTask> decide(TaskDecision decision, Caller caller,
+      Authorship by) {
+    requireActionable();
+    requireNotDue(by.at());
+    if (!isEligible(caller)) {
+      throw TaskError.notAssignee(NOT_ELIGIBLE);
+    }
+    if (claim.filter(held -> !held.isOf(caller.person())).isPresent()) {
+      throw TaskError.notAssignee(CLAIMED_BY_OTHER);
+    }
+    return applied(decision, by);
+  }
+
+  /**
+   * Decide a etapa sem conferir quem responde pela tarefa: o caminho do
+   * cartão filho, em que o {@code board} conferiu a permissão. A tarefa
+   * precisa estar aberta e no prazo, e a decisão precisa caber na etapa; o
+   * {@code task.decided.v1} leva a decisão ao workflow. A exceção não
+   * interruptiva acionada deixa a tarefa aberta, porque a etapa continua à
+   * espera da decisão. A pessoa que decide fica como quem assumiu a tarefa.
    */
   public Change<HumanTask> decide(TaskDecision decision, Authorship by) {
-    if (state == TaskState.BLOCKED) {
-      throw TaskError.runPaused(PAUSED);
-    }
-    if (state != TaskState.OPEN) {
-      throw TaskError.taskClosed(NOT_OPEN);
-    }
-    form.check(decision);
-    Decided made = new Decided(decision, by.actor(), by.at());
-    boolean endsStep = form.endsStep(decision);
-    Optional<Boolean> interrupting = Optional.empty();
-    if (decision.action() == TaskDecision.Action.RAISE) {
-      interrupting = Optional.of(endsStep);
-    }
-    TaskDecided fact = new TaskDecided(occurrence(by), run.value(),
-        activation.value(), step, decision.action().value(), decision.exits(),
-        decision.values(), decision.note(), decision.exception(),
-        interrupting);
-    TaskState next = endsStep ? TaskState.DECIDED : TaskState.OPEN;
-    return Change.of(with(next, runPause, Optional.of(made), Optional.empty()),
-        fact);
+    requireActionable();
+    requireNotDue(by.at());
+    return applied(decision, by);
   }
 
   /**
    * Conclui a tarefa a pedido do {@code board}, porque o cartão filho que
    * executava a etapa da execução {@code from} chegou à coluna de conclusão;
-   * a tarefa que já não está aberta, ou de outra execução, fica como está.
+   * a tarefa que já não está aberta, de outra execução ou com o prazo vencido
+   * fica como está.
    */
   public Change<HumanTask> completeForChild(RunId from, String childTitle,
       Authorship by) {
-    if (state != TaskState.OPEN || !run.equals(from)) {
+    if (state != TaskState.OPEN || !run.equals(from) || isDue(by.at())) {
       return Change.none(this);
     }
     TaskDecision completion = new TaskDecision(TaskDecision.Action.COMPLETE,
@@ -172,7 +286,8 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
    * O workflow recusou a decisão: pela pausa, a tarefa volta à decisão
    * (bloqueada enquanto a execução seguir pausada); pela decisão que não cabe
    * na etapa, também, com o texto da recusa (ou um genérico) à vista da
-   * pessoa; pelo fim da execução ou pela etapa já resolvida, fica superada.
+   * pessoa; pelo fim da execução ou pela etapa já resolvida, fica superada. A
+   * tarefa que já não está decidida, como a vencida, fica como está.
    */
   public Change<HumanTask> rejectDecision(RejectionReason reason,
       Optional<String> message, Authorship by) {
@@ -198,15 +313,19 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
   }
 
   /**
-   * A etapa fechou sem a decisão da pessoa ({@code task.withdrawn.v1}): a
-   * tarefa que ainda não é final fica superada; a de outra execução ou
-   * ativação fica como está.
+   * A etapa fechou sem a decisão da pessoa ({@code task.withdrawn.v1}): pelo
+   * prazo, a tarefa que ainda não é final fica vencida; pelos outros motivos,
+   * superada. A de outra execução ou ativação fica como está.
    */
   public Change<HumanTask> withdraw(RunId from, ActivationId closed,
       WithdrawalReason reason, Authorship by) {
     boolean same = run.equals(from) && activation.equals(closed);
     if (state.isFinal() || !same) {
       return Change.none(this);
+    }
+    if (reason == WithdrawalReason.EXPIRED) {
+      return Change.of(with(TaskState.EXPIRED, runPause, decided, rejection),
+          new TaskExpired(occurrence(by)));
     }
     return Change.of(with(TaskState.SUPERSEDED, runPause, decided, rejection),
         new TaskSuperseded(occurrence(by), reason.value()));
@@ -221,6 +340,61 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
         new TaskClosed(occurrence(by)));
   }
 
+  /** O erro de quem tenta agir sobre a tarefa no estado final dado. */
+  private static TaskError endedBy(TaskState ended) {
+    return switch (ended) {
+      case EXPIRED -> TaskError.taskExpired(EXPIRED);
+      case SUPERSEDED -> TaskError.taskSuperseded(SUPERSEDED);
+      default -> TaskError.taskClosed(NOT_OPEN);
+    };
+  }
+
+  /** Só a tarefa aberta, ou bloqueada pela pausa, aceita a ação da pessoa. */
+  private void requireActionable() {
+    if (state.isFinal() || state == TaskState.DECIDED) {
+      throw endedBy(state);
+    }
+  }
+
+  private void requireNotDue(Instant now) {
+    if (isDue(now)) {
+      throw TaskError.taskExpired(EXPIRED);
+    }
+  }
+
+  private Change<HumanTask> applied(TaskDecision decision, Authorship by) {
+    if (state == TaskState.BLOCKED) {
+      throw TaskError.runPaused(PAUSED);
+    }
+    form.check(decision);
+    Decided made = new Decided(decision, by.actor(), by.at());
+    boolean endsStep = form.endsStep(decision);
+    Optional<Boolean> interrupting = Optional.empty();
+    if (decision.action() == TaskDecision.Action.RAISE) {
+      interrupting = Optional.of(endsStep);
+    }
+    TaskDecided fact = new TaskDecided(occurrence(by), run.value(),
+        activation.value(), step, decision.action().value(), decision.exits(),
+        decision.values(), decision.note(), decision.exception(),
+        interrupting);
+    TaskState next = endsStep ? TaskState.DECIDED : TaskState.OPEN;
+    return Change.of(with(next, runPause, Optional.of(made), Optional.empty())
+        .handledBy(assignee, claimOf(by)), fact);
+  }
+
+  /**
+   * WHY: decidir assume a tarefa; quem já a tinha assumido guarda o instante
+   * em que assumiu, e o sistema não assume nada.
+   */
+  private Optional<TaskClaim> claimOf(Authorship by) {
+    Optional<PersonId> person = by.actor().person();
+    if (person.isEmpty() || claim.filter(held -> held.isOf(person.get()))
+        .isPresent()) {
+      return claim;
+    }
+    return Optional.of(new TaskClaim(person.get(), by.at()));
+  }
+
   private Occurrence occurrence(Authorship by) {
     return by.occurrence(id.value());
   }
@@ -228,7 +402,14 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
   private HumanTask with(TaskState next, RunPause pause,
       Optional<Decided> decision, Optional<String> shown) {
     return new HumanTask(id, workspace, run, activation, card, board, process,
-        step, stepName, form, next, pause, decision, openedAt, revision,
-        shown);
+        step, stepName, form, next, pause, decision, openedAt, revision, shown,
+        assignee, claim, dueAt);
+  }
+
+  private HumanTask handledBy(TaskAssignee nextAssignee,
+      Optional<TaskClaim> nextClaim) {
+    return new HumanTask(id, workspace, run, activation, card, board, process,
+        step, stepName, form, state, runPause, decided, openedAt, revision,
+        rejection, nextAssignee, nextClaim, dueAt);
   }
 }

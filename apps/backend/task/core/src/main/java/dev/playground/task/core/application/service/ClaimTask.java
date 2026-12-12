@@ -1,0 +1,65 @@
+package dev.playground.task.core.application.service;
+
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.Authorship;
+import dev.playground.task.core.domain.model.CommandContext;
+import dev.playground.task.core.domain.model.CommandRequest;
+import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.TaskPermission;
+import dev.playground.task.core.domain.port.out.Grants;
+import dev.playground.task.core.domain.port.out.People;
+import dev.playground.task.core.domain.port.out.Tasks;
+import io.smallrye.mutiny.Uni;
+import java.time.Clock;
+import java.util.Objects;
+
+/**
+ * A pessoa assume a tarefa pela API, com a permissão {@code tasks:complete}, se
+ * responde por ela ({@code not_eligible} quando não). De duas pessoas
+ * assumindo ao mesmo tempo, a que grava depois relê a tarefa já assumida e
+ * recebe {@code task_already_claimed}; assumir de novo a que já é da pessoa
+ * não grava nada.
+ */
+public final class ClaimTask {
+
+  public record Command(TaskTarget target, CommandRequest request) {
+
+    public Command {
+      Objects.requireNonNull(target, "target");
+      Objects.requireNonNull(request, "request");
+    }
+  }
+
+  private final Grants grants;
+  private final Callers callers;
+  private final Tasks tasks;
+  private final Clock clock;
+
+  public ClaimTask(Grants grants, People people, Tasks tasks, Clock clock) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.callers = new Callers(people);
+    this.tasks = Objects.requireNonNull(tasks, "tasks");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  public Uni<HumanTask> execute(Command command) {
+    Objects.requireNonNull(command, "command");
+    TaskTarget target = command.target();
+    return grants.in(target.workspace()).flatMap(granted -> {
+      granted.require(TaskPermission.COMPLETE);
+      CommandContext context = command.request()
+          .by(Actor.of(granted.person()));
+      return TaskWrites.retrying(() -> TaskLookup
+          .require(tasks, target.workspace(), target.task())
+          .flatMap(task -> callers.actingOn(granted, task)
+              .flatMap(caller -> TaskWrites.save(tasks, target.workspace(),
+                  task.claim(caller, authorship(target, context)),
+                  context))));
+    });
+  }
+
+  private Authorship authorship(TaskTarget target, CommandContext context) {
+    return new Authorship(target.workspace(), context.actor(), context.key(),
+        clock.instant());
+  }
+}

@@ -5,7 +5,8 @@ import java.util.Optional;
 /** Permissões do catálogo do {@code access} que valem para tarefas. */
 public enum TaskPermission {
   READ("tasks:read"),
-  COMPLETE("tasks:complete");
+  COMPLETE("tasks:complete"),
+  ASSIGN("tasks:assign");
 
   private final String value;
 
