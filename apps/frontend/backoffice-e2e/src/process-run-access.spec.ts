@@ -45,7 +45,7 @@ test.describe('processos: permissões das tarefas e das execuções', () => {
     });
   });
 
-  test('sem tasks:read no workspace ativo, a rota "Tarefas" leva para a página sem acesso', async ({
+  test('sem tasks:read no workspace ativo, a rota "Minhas tarefas" leva para a página sem acesso', async ({
     page,
     signIn,
   }) => {
@@ -55,7 +55,7 @@ test.describe('processos: permissões das tarefas e das execuções', () => {
 
     await expectNoAccess(page);
     await expect(
-      sideMenu(page).getByRole('link', { name: 'Tarefas' }),
+      sideMenu(page).getByRole('link', { name: 'Minhas tarefas' }),
     ).toHaveCount(0);
   });
 
@@ -78,7 +78,7 @@ test.describe('processos: permissões das tarefas e das execuções', () => {
     await expect(runStep({ section, name: STEP })).toHaveCount(0);
   });
 
-  test('só com tasks:read, a tela "Tarefas" lista a etapa sem "Decidir"', async ({
+  test('só com tasks:read, a tela "Minhas tarefas" lista a etapa sem "Decidir"', async ({
     page,
     signIn,
     runs,
@@ -89,7 +89,7 @@ test.describe('processos: permissões das tarefas e das execuções', () => {
     await page.goto('/processos/tarefas');
 
     const table = page.getByRole('table', {
-      name: 'Tarefas esperando decisão',
+      name: 'Minhas tarefas',
     });
     await expect(table.getByRole('rowheader')).toHaveText([STEP]);
     await expect(

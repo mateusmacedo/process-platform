@@ -18,7 +18,8 @@ export type TaskState =
   | 'blocked'
   | 'decided'
   | 'superseded'
-  | 'closed';
+  | 'closed'
+  | 'expired';
 
 /** A tarefa como o `board` a lê do `task`, para delegar a etapa e levar o card filho à conclusão. */
 export interface ProcessTask {

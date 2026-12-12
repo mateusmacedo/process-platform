@@ -1,6 +1,6 @@
 import type { LabelRecord } from './records';
 import type { BoardSeed, ColumnSeed } from './seeds';
-import type { WorkspaceMember } from './world';
+import type { WorkspaceMember, WorkspaceRole } from './world';
 
 /** O quadro que o painel abre quando o endereço não pede outro: o primeiro da lista do workspace. */
 export const MAIN_BOARD_ID = 'board-1';
@@ -20,6 +20,16 @@ export const OTHER_PERSON: WorkspaceMember = {
   name: 'Ana Souza',
   email: 'ana@e2e.local',
   roles: [],
+};
+
+/**
+ * Um papel que o teste da atribuição dá a uma pessoa (`board.defineRole` e `board.giveRoles`): a base não tem papel, e
+ * nenhuma pessoa o tem até o teste dar.
+ */
+export const BUYERS_ROLE: WorkspaceRole = {
+  id: 'role-buyers',
+  name: 'Compras',
+  permissions: ['tasks:read', 'tasks:complete'],
 };
 
 export const BASELINE_LABELS: readonly LabelRecord[] = [

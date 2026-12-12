@@ -20,12 +20,25 @@ import {
 
 const DEFAULT_CODE_PREFIX = 'QD';
 
-/** A pessoa do workspace, como `GET /access/workspaces/{id}` a devolve. */
+/** A pessoa do workspace, como `GET /access/workspaces/{id}` a devolve: `roles` são os ids dos papéis dela. */
 export interface WorkspaceMember {
   readonly personId: string;
   readonly name: string;
   readonly email: string;
   readonly roles: readonly string[];
+}
+
+/** Um papel do workspace, como `GET /access/workspaces/{id}` o devolve. */
+export interface WorkspaceRole {
+  readonly id: string;
+  readonly name: string;
+  readonly permissions: readonly string[];
+}
+
+export interface RolesOfPerson {
+  readonly personId: string;
+  /** Os ids dos papéis; a pessoa fica só com estes. */
+  readonly roleIds: readonly string[];
 }
 
 export interface BoardWorldParams {
@@ -71,10 +84,10 @@ export interface CardTitlesParams {
  */
 export class BoardWorld {
   readonly workspaceId: string;
-  /** As pessoas do workspace ativo, que o painel lê do `access` para o responsável e os autores. */
-  readonly members: readonly WorkspaceMember[];
   /** Quem faz os comandos: a pessoa logada no e2e. */
   readonly actor: string;
+  private memberList: readonly WorkspaceMember[];
+  private roleList: readonly WorkspaceRole[] = [];
   private boardList: readonly BoardRecord[] = [];
   private cardList: readonly CardRecord[] = [];
   private commentList: readonly CommentRecord[] = [];
@@ -87,8 +100,59 @@ export class BoardWorld {
 
   constructor({ workspaceId, members }: BoardWorldParams) {
     this.workspaceId = workspaceId;
-    this.members = [...members];
+    this.memberList = [...members];
     this.actor = members[0]?.personId ?? 'person-unknown';
+  }
+
+  /**
+   * As pessoas do workspace ativo, que o painel lê do `access` para o responsável e os autores, e o `task` simulado
+   * para saber quem participa do workspace e com quais papéis.
+   */
+  get members(): readonly WorkspaceMember[] {
+    return this.memberList;
+  }
+
+  /** Os papéis do workspace ativo, como o `access` os devolve. */
+  get roles(): readonly WorkspaceRole[] {
+    return this.roleList;
+  }
+
+  /** Cria o papel do workspace, no fim da lista, ou troca no lugar o que tem o mesmo `id`. */
+  defineRole(role: WorkspaceRole): void {
+    const saved = { ...role, permissions: [...role.permissions] };
+    const known = this.roleList.some((current) => current.id === role.id);
+    this.roleList = known
+      ? this.roleList.map((current) =>
+          current.id === role.id ? saved : current,
+        )
+      : [...this.roleList, saved];
+  }
+
+  /** A pessoa entra no workspace, no fim da lista, ou é trocada no lugar pela de mesmo `personId`. */
+  addMember(member: WorkspaceMember): void {
+    const saved = { ...member, roles: [...member.roles] };
+    const known = this.memberList.some(
+      (current) => current.personId === member.personId,
+    );
+    this.memberList = known
+      ? this.memberList.map((current) =>
+          current.personId === member.personId ? saved : current,
+        )
+      : [...this.memberList, saved];
+  }
+
+  /**
+   * A pessoa do workspace passa a ter só esses papéis; vale na leitura seguinte, como o papel ganho ou perdido no
+   * `access`.
+   */
+  giveRoles({ personId, roleIds }: RolesOfPerson): void {
+    const member = this.memberList.find(
+      (current) => current.personId === personId,
+    );
+    if (member === undefined) {
+      throw new Error(`A pessoa ${personId} não participa do workspace.`);
+    }
+    this.addMember({ ...member, roles: [...roleIds] });
   }
 
   get boards(): readonly BoardRecord[] {

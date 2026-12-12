@@ -9,9 +9,16 @@ import type {
 } from './records';
 import { resolveStep } from './run-flow';
 import { keepDecidedData } from './step-data';
+import {
+  isEligible,
+  requireActionable,
+  requireNotDue,
+  type TaskCaller,
+} from './task-rules';
 import type { ExecutionWorld } from './world';
 
 const BAD_REQUEST = 400;
+const FORBIDDEN = 403;
 const CONFLICT = 409;
 const COMPLETED_EXIT = 'out';
 const ACTIONS: readonly DecisionAction[] = ['complete', 'choose', 'raise'];
@@ -97,21 +104,40 @@ function requireChoice({ task, asked }: DecisionCheck): void {
   }
 }
 
-/** As recusas do `task` à decisão: o estado da tarefa, a ação que não cabe na etapa e os campos obrigatórios. */
-function requireDecidable(check: DecisionCheck): void {
+function refuseNotAssignee(message: string): never {
+  throw new ServiceRefusal({
+    status: FORBIDDEN,
+    code: 'not_assignee',
+    message,
+  });
+}
+
+/** A decisão de uma pessoa: ela responde pela tarefa, livre ou assumida por ela. */
+function requireAssignee(task: TaskRecord, by: TaskCaller): void {
+  if (!isEligible(task, by)) {
+    refuseNotAssignee('Você não responde por esta tarefa.');
+  }
+  if (task.claim !== null && task.claim.personId !== by.personId) {
+    refuseNotAssignee('Outra pessoa já assumiu esta tarefa.');
+  }
+}
+
+/**
+ * As recusas do `task` à decisão, na ordem do serviço: primeiro o que não muda mais (o estado final ou decidido e o
+ * prazo vencido), depois quem responde pela tarefa, a pausa, a ação que não cabe na etapa e os campos obrigatórios.
+ */
+function requireDecidable(check: DecisionCheck, by?: TaskCaller): void {
   const { task, asked } = check;
+  requireActionable(task);
+  requireNotDue(task);
+  if (by !== undefined) {
+    requireAssignee(task, by);
+  }
   if (task.state === 'blocked') {
     throw new ServiceRefusal({
       status: CONFLICT,
       code: 'run_paused',
       message: `A execução da etapa ${task.stepName} está pausada: retome-a para decidir.`,
-    });
-  }
-  if (task.state !== 'open') {
-    throw new ServiceRefusal({
-      status: CONFLICT,
-      code: 'task_closed',
-      message: `A etapa ${task.stepName} já foi decidida ou fechada.`,
     });
   }
   if (asked.action === 'raise') {
@@ -148,6 +174,11 @@ export interface DecideParams {
   readonly world: ExecutionWorld;
   readonly taskId: string;
   readonly asked: DecisionAsked;
+  /**
+   * A pessoa que decide pela API, conferida como o `task` confere; sem ela, o caminho do card filho, em que o `board`
+   * já conferiu a permissão.
+   */
+  readonly by?: TaskCaller;
 }
 
 function keepsStepOpen({ task, asked }: DecisionCheck): boolean {
@@ -155,27 +186,51 @@ function keepsStepOpen({ task, asked }: DecisionCheck): boolean {
   return asked.action === 'raise' && raised?.interrupting === false;
 }
 
+interface ClaimOnDecision {
+  readonly task: TaskRecord;
+  readonly decidedBy: string;
+  readonly decidedAt: string;
+}
+
+/** Decidir assume a tarefa: quem já a tinha assumido guarda o instante em que assumiu. */
+function claimOf({
+  task,
+  decidedBy,
+  decidedAt,
+}: ClaimOnDecision): TaskRecord['claim'] {
+  if (task.claim?.personId === decidedBy) {
+    return task.claim;
+  }
+  return { personId: decidedBy, claimedAt: decidedAt };
+}
+
 /**
- * A decisão de uma tarefa, como o `task` a grava: a tarefa fica decidida, o card filho que executava a etapa perde o
- * elo (e vai à conclusão com a etapa resolvida), e a execução anda. A exceção que não interrompe deixa a etapa aberta.
+ * A decisão de uma tarefa, como o `task` a grava: a tarefa fica decidida e assumida por quem decidiu, o card filho que
+ * executava a etapa perde o elo (e vai à conclusão com a etapa resolvida), e a execução anda. A exceção que não
+ * interrompe deixa a etapa aberta, assumida por quem a acionou.
  */
 export function decideTask({
   world,
   taskId,
   asked,
+  by,
 }: DecideParams): DecisionReceipt {
   const task = world.task(taskId);
-  requireDecidable({ task, asked });
+  requireDecidable({ task, asked }, by);
+  const decidedBy = by?.personId ?? world.actor;
+  const decidedAt = new Date().toISOString();
   const decision: DecisionRecord = {
     action: asked.action,
     exits: [...asked.exits],
     values: { ...asked.values },
     note: asked.note,
     exception: asked.exception,
-    decidedBy: world.actor,
-    decidedAt: new Date().toISOString(),
+    decidedBy,
+    decidedAt,
   };
+  const claim = claimOf({ task, decidedBy, decidedAt });
   if (keepsStepOpen({ task, asked })) {
+    world.saveTask({ ...task, claim });
     return { taskId, state: 'open', decision, delivery: 'pending' };
   }
   const decided = world.saveTask({
@@ -183,6 +238,7 @@ export function decideTask({
     state: 'decided',
     decision,
     rejection: null,
+    claim,
   });
   finishDelegatedChild({
     world: world.board,

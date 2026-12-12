@@ -2,6 +2,7 @@ import type { RunReservation } from '../board-service/execution-port';
 import { applyMilestone, closeCardRun } from '../board-service/run-reactions';
 import type {
   ActivationRecord,
+  AssigneeRecord,
   ClosingCause,
   JsonObject,
   OutcomeKind,
@@ -14,6 +15,7 @@ import { stepFormOf } from './step-forms';
 import type { ExecutionWorld } from './world';
 
 const TASK_ID_SEPARATOR = '.';
+const ANYONE: AssigneeRecord = { kind: 'anyone', id: null };
 /** O rótulo de cada desfecho, como o `run` o devolve no fim que não declara um. */
 const OUTCOME_LABELS: Readonly<Record<OutcomeKind, string>> = {
   completed: 'Concluído',
@@ -71,6 +73,9 @@ function openTask({ world, run, scripted }: StepOpening): ActivationRecord {
     decision: null,
     openedAt: new Date().toISOString(),
     rejection: null,
+    assignee: scripted.assignee ?? ANYONE,
+    claim: null,
+    dueAt: scripted.dueAt ?? null,
   };
   world.addTask(task);
   world.record({

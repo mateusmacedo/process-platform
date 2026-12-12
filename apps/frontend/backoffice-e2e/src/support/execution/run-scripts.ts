@@ -1,4 +1,4 @@
-import type { DataValue, OutcomeKind } from './records';
+import type { AssigneeRecord, DataValue, OutcomeKind } from './records';
 
 /** O que uma etapa resolvida sem pessoa deixou para as seguintes, como o interpretador guardaria. */
 export interface ScriptStepData {
@@ -20,6 +20,13 @@ export interface ScriptStep {
   readonly initialValues?: Readonly<Record<string, string | boolean>>;
   /** As etapas que o `run` resolveu sozinho no caminho até esta (uma decisão automática), pelo endereço. */
   readonly passedThrough?: Readonly<Record<string, ScriptStepData>>;
+  /**
+   * Quem responde pela tarefa da etapa, já resolvido pelo `run` (o responsável do cartão chega como a pessoa dele);
+   * sem ele, qualquer membro com a permissão.
+   */
+  readonly assignee?: AssigneeRecord;
+  /** O instante em que a tarefa vence, como o `run` o calcula pelo prazo do bloco; sem ele, a tarefa não vence. */
+  readonly dueAt?: string;
 }
 
 /** Uma parada da execução: as etapas abertas ao mesmo tempo; o texto é o endereço de uma etapa que espera uma pessoa. */

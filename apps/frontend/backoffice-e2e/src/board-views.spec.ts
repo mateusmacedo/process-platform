@@ -98,9 +98,12 @@ test.describe('quadro kanban: visão das etapas pendentes', () => {
     await page.getByRole('button', { name: 'Etapas' }).click();
     const table = stepsTable(page);
     await expect(table.getByRole('rowheader')).toHaveText([
-      'Preencher o pedido',
-      'Primeira etapa',
+      /^Preencher o pedido/,
+      /^Primeira etapa/,
     ]);
+    await expect(table.getByRole('rowheader').first()).toContainText(
+      'Responde: Qualquer membro · Com: Ninguém · Prazo: Sem prazo',
+    );
     await expect(page.getByText('2 etapas pendentes')).toBeVisible();
     await expect(table.getByRole('columnheader')).toHaveText(STEP_COLUMNS);
     const example = table
@@ -123,7 +126,7 @@ test.describe('quadro kanban: visão das etapas pendentes', () => {
       ),
     ).toBeVisible();
     await expect(table.getByRole('rowheader')).toHaveText([
-      'Preencher o pedido',
+      /^Preencher o pedido/,
     ]);
     await expect(page.getByText('1 etapa pendente')).toBeVisible();
 
