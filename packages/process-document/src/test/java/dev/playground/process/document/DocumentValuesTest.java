@@ -5,11 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.playground.process.graph.domain.model.Assignee;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
  * Os valores dos nós que voltam iguais ao documento: o último dia do mês no
- * agendamento e os números do prazo, inteiros pequenos, grandes e decimais.
+ * agendamento, os números do prazo, inteiros pequenos, grandes e decimais, e
+ * o responsável, nas três formas e fora delas.
  */
 class DocumentValuesTest {
 
@@ -65,5 +72,51 @@ class DocumentValuesTest {
     JsonNode large = dataOf(written, 1).get("deadline").get("amount");
     assertEquals(3_000_000_000L, large.longValue());
     assertEquals(true, large.isLong());
+  }
+
+  @Test
+  void readsAndWritesBackTheAssigneeAsItCameEvenOutOfTheRule()
+      throws Exception {
+    JsonNode document = documentWith("""
+        {"id":"a","type":"human-task","data":{"label":"A",
+         "assignee":{"kind":"role","id":"r-1","hint":"fica"}}},
+        {"id":"b","type":"approval","data":{"label":"B",
+         "assignee":{"kind":"person","id":"p-1"}}},
+        {"id":"c","type":"human-task","data":{"label":"C",
+         "assignee":{"kind":"card-assignee"}}},
+        {"id":"d","type":"human-task","data":{"label":"D",
+         "assignee":{"kind":"group","id":"g-1"}}},
+        {"id":"e","type":"human-task","data":{"label":"E",
+         "assignee":{"kind":"card-assignee","id":"p-2"}}}""");
+
+    GraphDocument read = GraphDocument.read(document);
+
+    assertEquals(List.of(new Assignee("role", "r-1"),
+        new Assignee("person", "p-1"), new Assignee("card-assignee", null),
+        new Assignee("group", "g-1"), new Assignee("card-assignee", "p-2")),
+        read.graph().nodes().stream().map(node -> node.data().assignee())
+            .toList());
+    assertEquals(document, read.toJson(read.graph()));
+  }
+
+  @Test
+  void writesTheChangedAssigneeOverTheOriginalOne() throws Exception {
+    JsonNode document = documentWith("""
+        {"id":"a","type":"human-task","data":{"label":"A",
+         "assignee":{"kind":"role","id":"r-1","hint":"fica"}}}""");
+    GraphDocument read = GraphDocument.read(document);
+    Node changed = read.graph().nodes().get(0).with(NodeField.ASSIGNEE,
+        new Assignee("card-assignee", null));
+    Node fresh = Node.of("n", NodeKind.APPROVAL, "N").with(NodeField.ASSIGNEE,
+        new Assignee("person", "p-1"));
+
+    JsonNode written = read.toJson(new Graph(List.of(changed, fresh),
+        List.of(), List.of()));
+
+    assertEquals(JSON.readTree("""
+        {"kind":"card-assignee","hint":"fica"}"""),
+        dataOf(written, 0).get("assignee"));
+    assertEquals(JSON.readTree("""
+        {"kind":"person","id":"p-1"}"""), dataOf(written, 1).get("assignee"));
   }
 }

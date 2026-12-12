@@ -190,7 +190,21 @@ class GraphDocumentTest {
              "edges":[]}}""", "graph.nodes[0].data.dueIn"),
         Arguments.of("""
             {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h","data":{}}],
-             "edges":[]}}""", "graph.nodes[0].data.label"));
+             "edges":[]}}""", "graph.nodes[0].data.label"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h",
+             "type":"human-task","data":{"label":"R","assignee":"r-1"}}],
+             "edges":[]}}""", "graph.nodes[0].data.assignee"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h",
+             "type":"human-task","data":{"label":"R",
+             "assignee":{"id":"r-1"}}}],"edges":[]}}""",
+            "graph.nodes[0].data.assignee.kind"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h",
+             "type":"human-task","data":{"label":"R",
+             "assignee":{"kind":"role","id":7}}}],"edges":[]}}""",
+            "graph.nodes[0].data.assignee.id"));
   }
 
   @ParameterizedTest(name = "{1}")

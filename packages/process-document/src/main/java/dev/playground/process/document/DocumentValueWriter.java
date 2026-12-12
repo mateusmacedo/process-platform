@@ -3,6 +3,7 @@ package dev.playground.process.document;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.DataMapping;
@@ -33,6 +34,7 @@ final class DocumentValueWriter {
       case Duration duration -> duration(duration, source);
       case Schedule schedule -> schedule(schedule, source);
       case CalledProcess called -> called(called, source);
+      case Assignee assignee -> assignee(assignee, source);
       case Graph inner -> level(inner, source);
       case List<?> items -> list(items, source);
       default -> throw new IllegalArgumentException(
@@ -66,6 +68,13 @@ final class DocumentValueWriter {
     written.put("definitionId", called.definitionId());
     written.put("name", called.name());
     written.put("version", called.version());
+    return written;
+  }
+
+  private static ObjectNode assignee(Assignee assignee, JsonNode source) {
+    ObjectNode written = DocumentWriter.copyOf(source);
+    written.put("kind", assignee.kind());
+    DocumentWriter.putOrRemove(written, "id", assignee.id());
     return written;
   }
 
