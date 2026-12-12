@@ -37,7 +37,8 @@ class GraphModelTest {
         NodeField.PROCESS, inner, NodeField.CALLED, called,
         NodeField.DATA_INPUTS, List.of(new DataMapping("i", "a", "1.0")),
         NodeField.DATA_OUTPUTS, List.of(new DataMapping("o", "b", "2.0")),
-        NodeField.FIELDS, List.of(StepField.of("f", "F", "text"))));
+        NodeField.FIELDS, List.of(StepField.of("f", "F", "text")),
+        NodeField.ASSIGNEE, new Assignee("role", "r-1")));
 
     assertEquals(new Duration(1, "hours"), data.duration(NodeField.DUE_IN));
     assertEquals(schedule, data.schedule());
@@ -47,6 +48,8 @@ class GraphModelTest {
     assertEquals("b", data.dataOutputs().get(0).key());
     assertEquals("f", data.fields().get(0).id());
     assertEquals(List.of(), data.branches());
+    assertEquals(new Assignee("role", "r-1"), data.assignee());
+    assertNull(NodeData.empty().assignee());
   }
 
   @Test

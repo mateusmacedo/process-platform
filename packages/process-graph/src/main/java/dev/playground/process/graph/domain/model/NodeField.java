@@ -23,6 +23,7 @@ public enum NodeField {
   TRIGGER_MESSAGE("triggerMessage", FieldType.TEXT, "Mensagem que inicia",
       "mensagem de início"),
   ROLE("role", FieldType.TEXT, "Papel responsável", "papel"),
+  ASSIGNEE("assignee", FieldType.ASSIGNEE, "Responsável", "responsável"),
   INSTRUCTIONS("instructions", FieldType.LONG_TEXT, "Instruções",
       "instruções"),
   EXPECTED_RESULT("expectedResult", FieldType.TEXT, "Resultado esperado",

@@ -6,8 +6,9 @@ import java.util.Map;
 /**
  * Os acontecimentos que não vêm de uma pessoa, traduzidos nas ações que o
  * motor do navegador deixava para ela: o resultado da atividade conclui; o
- * prazo vencido conclui o temporizador, expira a espera ou aciona a exceção
- * por tempo; a mensagem segue pelo evento recebido.
+ * prazo vencido conclui o temporizador, expira a espera, a tarefa humana e a
+ * aprovação, ou aciona a exceção por tempo; a mensagem segue pelo evento
+ * recebido.
  */
 final class RunSignals {
 
@@ -27,7 +28,8 @@ final class RunSignals {
   }
 
   /**
-   * Sem a exceção escolhida, vale o prazo da própria etapa ou, sem ele, a
+   * Sem a exceção escolhida, vale o prazo da própria etapa (o do
+   * temporizador, o da espera por evento ou o de atendimento) ou, sem ele, a
    * exceção por tempo que vence primeiro.
    */
   static InterpreterResult deadline(RunTarget target, String boundaryId) {
@@ -39,9 +41,8 @@ final class RunSignals {
       return RunActions.complete(target, Map.of(), null,
           RunEffect.ResolvedBy.DEADLINE);
     }
-    if (step.kind() == NodeKind.WAIT_EVENT && step.deadline() != null) {
-      return RunActions.choose(target, List.of(Ports.EXPIRED), Map.of(), null,
-          RunEffect.ResolvedBy.DEADLINE);
+    if (step.expiresByDeadline()) {
+      return RunActions.expire(target);
     }
     RunStep.Boundary first = firstToExpire(step);
     if (first == null) {

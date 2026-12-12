@@ -17,7 +17,8 @@ import java.util.Set;
  * NOTE: {@code key} é a chave do nó nas expressões, {@code null} no tipo que
  * não produz dado; {@code role} é o papel do nó ou o nome da raia, e
  * {@code inner} é {@code null} quando o subprocesso não tem canvas com Início
- * e vale como tarefa simples.
+ * e vale como tarefa simples. Como os prazos, o responsável que a validação
+ * aponta como inválido fica de fora ({@link #assignee()}).
  */
 public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<Boundary> boundaries, List<StepField> fields,
@@ -46,6 +47,8 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       NodeKind.INCLUSIVE_SPLIT, NodeKind.WAIT_EVENT, NodeKind.APPROVAL);
   private static final Set<NodeKind> ACTIVITY_KINDS = Set
       .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE);
+  private static final Set<NodeKind> ATTENDED_KINDS = Set
+      .of(NodeKind.HUMAN_TASK, NodeKind.APPROVAL);
 
   public RunStep {
     Objects.requireNonNull(node, "node");
@@ -122,14 +125,15 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   /**
    * Saídas que a escolha aceita. A espera por evento só oferece o prazo
-   * expirado quando tem prazo válido; a etapa que não é de escolha não
-   * oferece nenhuma.
+   * expirado quando tem prazo válido; na aprovação, quem segue pelo prazo
+   * expirado é o prazo de atendimento vencido, e não a pessoa. A etapa que
+   * não é de escolha não oferece nenhuma.
    */
   public List<Exit> choices() {
     if (resolution() != Resolution.CHOOSE) {
       return List.of();
     }
-    if (kind() != NodeKind.WAIT_EVENT || deadline() != null) {
+    if (deadline() != null) {
       return exits;
     }
     List<Exit> offered = new ArrayList<>();
@@ -203,9 +207,31 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   /** Prazo de atendimento da tarefa humana e da aprovação. */
   public Duration dueIn() {
-    boolean attended = kind() == NodeKind.HUMAN_TASK
-        || kind() == NodeKind.APPROVAL;
-    return attended ? valid(NodeField.DUE_IN) : null;
+    return isAttended() ? valid(NodeField.DUE_IN) : null;
+  }
+
+  /**
+   * A etapa tem prazo válido que, vencido, a leva pela saída do prazo
+   * expirado: o da espera por evento ou o de atendimento.
+   */
+  public boolean expiresByDeadline() {
+    return deadline() != null || dueIn() != null;
+  }
+
+  /**
+   * O responsável da tarefa humana e da aprovação, ou {@code null} sem um
+   * válido: sem ele, a tarefa é de qualquer pessoa que possa decidi-la.
+   */
+  public StepAssignee assignee() {
+    Assignee written = node.data().assignee();
+    if (!isAttended() || written == null) {
+      return null;
+    }
+    return written.interpreted();
+  }
+
+  private boolean isAttended() {
+    return ATTENDED_KINDS.contains(kind());
   }
 
   /** Quanto o temporizador espera, quando não espera até uma data. */

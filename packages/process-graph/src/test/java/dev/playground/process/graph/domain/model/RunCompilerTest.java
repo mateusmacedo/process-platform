@@ -133,6 +133,44 @@ class RunCompilerTest {
   }
 
   @Test
+  void readsTheValidAssigneeOfTheAttendedSteps() {
+    Node byRole = node("a", NodeKind.HUMAN_TASK).with(NodeField.ASSIGNEE,
+        new Assignee("role", "r-1"));
+    Node byCard = node("b", NodeKind.APPROVAL).with(NodeField.ASSIGNEE,
+        new Assignee("card-assignee", null));
+    Node broken = node("c", NodeKind.HUMAN_TASK).with(NodeField.ASSIGNEE,
+        new Assignee("person", " "));
+    Node notAttended = task("d").with(NodeField.ASSIGNEE,
+        new Assignee("person", "p-1"));
+    Graph drawing = graph(List.of(node("s", NodeKind.START), byRole, byCard,
+        broken, notAttended, node("e", NodeKind.HUMAN_TASK)), List.of());
+
+    assertEquals(new StepAssignee(StepAssignee.Kind.ROLE, "r-1"),
+        step(drawing, "a").assignee());
+    assertSame(StepAssignee.CARD_ASSIGNEE, step(drawing, "b").assignee());
+    assertNull(step(drawing, "c").assignee());
+    assertNull(step(drawing, "d").assignee());
+    assertNull(step(drawing, "e").assignee());
+  }
+
+  @Test
+  void tellsWhichStepsExpireByTheirDeadline() {
+    Node attended = node("a", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
+        hours(2));
+    Node badDueIn = node("b", NodeKind.APPROVAL).with(NodeField.DUE_IN,
+        new Duration(0, "hours"));
+    Node waiting = node("w", NodeKind.WAIT_EVENT).with(NodeField.DEADLINE,
+        hours(1));
+    Graph drawing = graph(List.of(node("s", NodeKind.START), attended,
+        badDueIn, waiting, task("t")), List.of());
+
+    assertTrue(step(drawing, "a").expiresByDeadline());
+    assertFalse(step(drawing, "b").expiresByDeadline());
+    assertTrue(step(drawing, "w").expiresByDeadline());
+    assertFalse(step(drawing, "t").expiresByDeadline());
+  }
+
+  @Test
   void tellsWhatEachKindWaitsFor() {
     Graph drawing = graph(Arrays.asList(node("s", NodeKind.START),
         node("a", NodeKind.APPROVAL), node("m", NodeKind.MERGE),

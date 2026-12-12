@@ -152,6 +152,8 @@ class FieldValuesTest {
     assertEquals("exception", PortMeaning.EXCEPTION.value());
     assertEquals("expected", Requirement.EXPECTED.value());
     assertEquals("step-fields", FieldType.STEP_FIELDS.value());
+    assertEquals("assignee", FieldType.ASSIGNEE.value());
+    assertEquals(Assignee.class, FieldType.ASSIGNEE.valueType());
   }
 
   @Test
@@ -170,6 +172,10 @@ class FieldValuesTest {
         NodeField.CHANNEL.options());
     assertEquals("Prazo de atendimento", NodeField.DUE_IN.label());
     assertEquals(FieldType.DURATION, NodeField.DUE_IN.type());
+    assertEquals(NodeField.ASSIGNEE, NodeField.fromJsonName("assignee")
+        .get());
+    assertEquals("Responsável", NodeField.ASSIGNEE.label());
+    assertEquals("responsável", NodeField.ASSIGNEE.changeText());
   }
 
   @Test

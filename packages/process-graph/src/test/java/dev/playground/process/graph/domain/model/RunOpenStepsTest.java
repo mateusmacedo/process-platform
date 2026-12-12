@@ -42,19 +42,23 @@ class RunOpenStepsTest {
     assertEquals(RunStep.Resolution.COMPLETE, inside.resolution());
     assertEquals(RunStep.Waiting.PERSON, inside.waiting());
     assertEquals(List.of(), inside.choices());
+    assertNull(inside.assignee());
     RunOpenStep waiting = open.get(2);
     assertEquals(RunToken.State.WAITING, waiting.state());
     assertEquals(RunOpenStep.Times.NONE, waiting.times());
+    assertNull(waiting.assignee());
   }
 
   @Test
   void offersTheExitsOfAStepThatChooses() {
     Node approval = node("ok", NodeKind.APPROVAL).with(NodeField.DUE_IN,
-        RunGraphs.hours(8));
+        RunGraphs.hours(8)).with(NodeField.ASSIGNEE,
+            new Assignee("role", "r-1"));
     Graph drawing = graph(
-        List.of(node("s", NodeKind.START), approval, end("e")),
+        List.of(node("s", NodeKind.START), approval, task("late"), end("e")),
         List.of(link("s", "ok"), link("ok", Ports.APPROVED, "e"),
-            link("ok", Ports.REJECTED, "e")));
+            link("ok", Ports.REJECTED, "e"),
+            link("ok", Ports.EXPIRED, "late"), link("late", "e")));
     RunDriver run = RunDriver.started(drawing);
 
     RunOpenStep open = RunOpenSteps
@@ -64,6 +68,19 @@ class RunOpenStepsTest {
     assertEquals(List.of(new RunOpenStep.Choice("approved", "Aprovado"),
         new RunOpenStep.Choice("rejected", "Rejeitado")), open.choices());
     assertEquals(RunGraphs.hours(8), open.times().dueIn());
+    assertEquals(new StepAssignee(StepAssignee.Kind.ROLE, "r-1"),
+        open.assignee());
+  }
+
+  @Test
+  void theStepBuiltWithoutTheAssigneeHasNone() {
+    RunOpenStep open = new RunOpenStep("token-1", "t", NodeKind.TASK, "t",
+        List.of(), RunToken.State.PENDING, RunStep.Waiting.PERSON,
+        RunStep.Resolution.COMPLETE, List.of(), false, List.of(), List.of(),
+        Map.of(), "Financeiro", RunOpenStep.Times.NONE);
+
+    assertNull(open.assignee());
+    assertEquals("Financeiro", open.role());
   }
 
   @Test

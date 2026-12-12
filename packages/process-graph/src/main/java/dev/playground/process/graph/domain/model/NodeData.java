@@ -99,6 +99,11 @@ public record NodeData(Map<NodeField, Object> values) {
     return (CalledProcess) values.get(NodeField.CALLED);
   }
 
+  /** O responsável escrito, ou {@code null} sem ele. */
+  public Assignee assignee() {
+    return (Assignee) values.get(NodeField.ASSIGNEE);
+  }
+
   private <T> List<T> listOf(NodeField field, Class<T> type) {
     Object value = values.get(field);
     if (value == null) {

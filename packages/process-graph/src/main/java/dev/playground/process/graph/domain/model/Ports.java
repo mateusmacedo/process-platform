@@ -21,19 +21,20 @@ public final class Ports {
   private static final String DEFAULT_EXCEPTION_TRIGGER = ERROR_TRIGGER;
   private static final Map<String, String> EXCEPTION_LABEL = Map.of(
       ERROR_TRIGGER, "Erro técnico", TIMEOUT_TRIGGER, "Tempo esgotado");
+  private static final OutputPort RECEIVED_OUTPUT = new OutputPort(RECEIVED,
+      PortMeaning.RECEIVED, "Evento recebido");
 
   private Ports() {
   }
 
-  /** As saídas reais do nó, na ordem da tela. */
+  /**
+   * As saídas reais do nó, na ordem da tela: as do modo de saída e, por
+   * último, as do catálogo que só existem com um campo preenchido.
+   */
   public static List<OutputPort> outputsOf(Node node) {
-    return switch (node.type().output()) {
-      case SINGLE -> List.of(singleOutput(node));
-      case BRANCHES -> branchOutputs(node);
-      case EVENTS -> eventOutputs(node);
-      case VERDICTS -> verdictOutputs();
-      case NONE -> List.of();
-    };
+    List<OutputPort> ports = new ArrayList<>(modeOutputs(node));
+    ports.addAll(presentOutputs(node));
+    return ports;
   }
 
   public static List<String> outputIdsOf(Node node) {
@@ -42,6 +43,16 @@ public final class Ports {
       ids.add(port.id());
     }
     return ids;
+  }
+
+  private static List<OutputPort> modeOutputs(Node node) {
+    return switch (node.type().output()) {
+      case SINGLE -> List.of(singleOutput(node));
+      case BRANCHES -> branchOutputs(node);
+      case EVENTS -> List.of(RECEIVED_OUTPUT);
+      case VERDICTS -> verdictOutputs();
+      case NONE -> List.of();
+    };
   }
 
   private static OutputPort singleOutput(Node node) {
@@ -66,13 +77,17 @@ public final class Ports {
     return ports;
   }
 
-  private static List<OutputPort> eventOutputs(Node node) {
+  /**
+   * As portas do catálogo condicionadas a um campo, como a do prazo
+   * expirado, que só existe com o prazo preenchido.
+   */
+  private static List<OutputPort> presentOutputs(Node node) {
     List<OutputPort> ports = new ArrayList<>();
-    ports.add(new OutputPort(RECEIVED, PortMeaning.RECEIVED,
-        "Evento recebido"));
-    if (node.data().has(NodeField.DEADLINE)) {
-      ports.add(new OutputPort(EXPIRED, PortMeaning.EXPIRED,
-          "Prazo expirado"));
+    for (PortSpec spec : node.type().outputPorts()) {
+      NodeField field = spec.presentWith();
+      if (field != null && node.data().has(field)) {
+        ports.add(new OutputPort(spec.id(), spec.meaning(), spec.label()));
+      }
     }
     return ports;
   }

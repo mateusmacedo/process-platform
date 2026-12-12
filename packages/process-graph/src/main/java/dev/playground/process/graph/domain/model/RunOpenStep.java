@@ -16,13 +16,16 @@ import java.util.Objects;
  * mais externo ao mais próximo. A ficha em espera numa junção não tem ação;
  * a de escopo só aceita exceção. {@code initialValues} são os valores com
  * que os campos começam, pelo id do campo; os prazos podem faltar.
+ * {@code assignee} é o responsável da tarefa humana e da aprovação, e falta
+ * ({@code null}) nas demais etapas e quando o desenho não traz um válido.
  */
 public record RunOpenStep(String token, String step, NodeKind kind,
     String name, List<String> within, RunToken.State state,
     RunStep.Waiting waiting, RunStep.Resolution resolution,
     List<Choice> choices, boolean multiple,
     List<RunStep.Boundary> exceptions, List<StepField> fields,
-    Map<String, Object> initialValues, String role, Times times) {
+    Map<String, Object> initialValues, String role, StepAssignee assignee,
+    Times times) {
 
   /** Uma saída que a escolha aceita, com o nome da tela. */
   public record Choice(String id, String name) {
@@ -50,5 +53,15 @@ public record RunOpenStep(String token, String step, NodeKind kind,
     fields = List.copyOf(fields);
     initialValues = Collections
         .unmodifiableMap(new LinkedHashMap<>(initialValues));
+  }
+
+  /** A etapa sem responsável, na forma de antes do {@code assignee}. */
+  public RunOpenStep(String token, String step, NodeKind kind, String name,
+      List<String> within, RunToken.State state, RunStep.Waiting waiting,
+      RunStep.Resolution resolution, List<Choice> choices, boolean multiple,
+      List<RunStep.Boundary> exceptions, List<StepField> fields,
+      Map<String, Object> initialValues, String role, Times times) {
+    this(token, step, kind, name, within, state, waiting, resolution, choices,
+        multiple, exceptions, fields, initialValues, role, null, times);
   }
 }
