@@ -316,5 +316,18 @@
       ]
     }
   },
-  "issues": []
+  "issues": [
+    {
+      "key": "port-unlinked:expired:register",
+      "nodeId": "register",
+      "message": "Registrar o desligamento: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "port-unlinked:expired:settle",
+      "nodeId": "settle",
+      "message": "Calcular a rescisão: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    }
+  ]
 }

@@ -377,5 +377,18 @@
       ]
     }
   },
-  "issues": []
+  "issues": [
+    {
+      "key": "port-unlinked:expired:request",
+      "nodeId": "request",
+      "message": "Preencher o pedido de compra: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "port-unlinked:expired:approve",
+      "nodeId": "approve",
+      "message": "Aprovar a compra: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    }
+  ]
 }

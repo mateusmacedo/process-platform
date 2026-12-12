@@ -30,7 +30,9 @@ class NodeTypesResourceTest extends ResourceTestBase {
         .body("items.find { it.kind == 'start' }.ports.id",
             equalTo(List.of("out")))
         .body("items.find { it.kind == 'approval' }.ports.id",
-            equalTo(List.of("in", "approved", "rejected")));
+            equalTo(List.of("in", "approved", "rejected", "expired")))
+        .body("items.find { it.kind == 'human-task' }.ports.id",
+            equalTo(List.of("in", "out", "expired")));
   }
 
   @Test

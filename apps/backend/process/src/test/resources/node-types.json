@@ -244,6 +244,10 @@
         {
           "id": "out",
           "direction": "out"
+        },
+        {
+          "id": "expired",
+          "direction": "out"
         }
       ],
       "fields": [
@@ -264,6 +268,12 @@
           "type": "text",
           "required": false,
           "requirement": "expected"
+        },
+        {
+          "name": "assignee",
+          "type": "assignee",
+          "required": false,
+          "requirement": "optional"
         },
         {
           "name": "instructions",
@@ -313,6 +323,10 @@
         {
           "id": "rejected",
           "direction": "out"
+        },
+        {
+          "id": "expired",
+          "direction": "out"
         }
       ],
       "fields": [
@@ -333,6 +347,12 @@
           "type": "text",
           "required": false,
           "requirement": "expected"
+        },
+        {
+          "name": "assignee",
+          "type": "assignee",
+          "required": false,
+          "requirement": "optional"
         },
         {
           "name": "instructions",

@@ -187,5 +187,12 @@
       ]
     }
   },
-  "issues": []
+  "issues": [
+    {
+      "key": "port-unlinked:expired:validate",
+      "nodeId": "validate",
+      "message": "Validar o relatório: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    }
+  ]
 }

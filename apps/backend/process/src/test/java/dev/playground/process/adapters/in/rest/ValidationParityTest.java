@@ -31,7 +31,12 @@ import org.junit.jupiter.params.provider.MethodSource;
  * <p>
  * NOTE: as fixtures saem de um spec temporário do painel, rodado uma vez e
  * descartado; as regras só do Java (salto entre ramos e chamada a
- * subprocesso) não têm par no painel e ficam fora da comparação.
+ * subprocesso) não têm par no painel e ficam fora da comparação. A saída
+ * "Prazo expirado" da tarefa humana e da aprovação com prazo (versão 2 do
+ * catálogo) entrou à mão nas issues esperadas ({@code port-unlinked} e o
+ * {@code inner-issues} do subprocesso que a contém): o painel deixou de
+ * validar com o ADR 0028 e mostra as issues do {@code process}, então não
+ * há outro lado a gerar de novo.
  */
 class ValidationParityTest {
 
