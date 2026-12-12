@@ -331,6 +331,12 @@
       "severity": "error"
     },
     {
+      "key": "port-unlinked:expired:ht",
+      "nodeId": "ht",
+      "message": "ht: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
       "key": "invalid-dueIn:ht",
       "nodeId": "ht",
       "message": "ht: prazo de atendimento inválido.",

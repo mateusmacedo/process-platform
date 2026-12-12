@@ -762,5 +762,36 @@
       ]
     }
   },
-  "issues": []
+  "issues": [
+    {
+      "key": "port-unlinked:expired:request",
+      "nodeId": "request",
+      "message": "Preencher o pedido: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "port-unlinked:expired:register-asset",
+      "nodeId": "register-asset",
+      "message": "Registrar no patrimônio: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "port-unlinked:expired:approve",
+      "nodeId": "approve",
+      "message": "Aprovar a compra: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "port-unlinked:expired:receive",
+      "nodeId": "receive",
+      "message": "Confirmar o recebimento: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "inner-issues:payment",
+      "nodeId": "payment",
+      "message": "Pagamento: o canvas interno tem 1 problema.",
+      "severity": "error"
+    }
+  ]
 }

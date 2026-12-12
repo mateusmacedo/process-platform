@@ -457,5 +457,18 @@
       ]
     }
   },
-  "issues": []
+  "issues": [
+    {
+      "key": "port-unlinked:expired:register",
+      "nodeId": "register",
+      "message": "Registrar a admissão: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    },
+    {
+      "key": "port-unlinked:expired:exam",
+      "nodeId": "exam",
+      "message": "Agendar o exame admissional: a saída \"Prazo expirado\" não está conectada.",
+      "severity": "error"
+    }
+  ]
 }
