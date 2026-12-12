@@ -308,7 +308,7 @@ class SimulationEquivalenceTest {
     Map<String, EffectView.FormView> forms = new LinkedHashMap<>();
     for (RunOpenStep step : simulated.open()) {
       if (step.resolution() != null) {
-        forms.put(step.step(), EffectViews.opened(step).form());
+        forms.put(step.step(), EffectViews.opened(step, null, null).form());
       }
     }
     return forms;

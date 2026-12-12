@@ -7,11 +7,14 @@ import dev.playground.run.core.domain.model.InterpreterEffect;
 import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.StepStates;
+import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
+import dev.playground.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FormView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.OptionView;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,9 +75,10 @@ final class EffectTranslation {
 
   private static InterpreterEffect effectOf(EffectView view) {
     return switch (view) {
-      case EffectView.StepOpened(var activation, var step, var stepName, var form) ->
+      case EffectView.StepOpened(var activation, var step, var stepName, var form, var assignee, var dueAt) ->
         new InterpreterEffect.StepOpened(new ActivationId(activation), step,
-            stepName, formOf(form));
+            stepName, formOf(form), assigneeOf(assignee),
+            Optional.ofNullable(dueAt).map(Instant::parse));
       case EffectView.DecisionTaken(var activation, var step, var stepName, var exits) ->
         new InterpreterEffect.DecisionTaken(
             Optional.ofNullable(activation).map(ActivationId::new), step,
@@ -98,6 +102,14 @@ final class EffectTranslation {
             Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),
             outcomeLabel));
     };
+  }
+
+  private static Optional<TaskAssignee> assigneeOf(AssigneeView view) {
+    if (view == null) {
+      return Optional.empty();
+    }
+    return Optional.of(new TaskAssignee(byValue(TaskAssignee.Kind.values(),
+        TaskAssignee.Kind::value, view.kind()), view.id()));
   }
 
   private static TaskForm formOf(FormView form) {

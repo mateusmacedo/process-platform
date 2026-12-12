@@ -57,7 +57,7 @@ class ClosedRunsCheckTest {
     return ProcessRun.start(
         new StartRequest(WORKSPACE, new RunId(id), new CardId("c-1"),
             new BoardId("b-1"), new BindingRef("k-buy", 3), process,
-            List.of(), Trigger.COLUMN),
+            List.of(), Trigger.COLUMN, Optional.empty()),
         Optional.of(new PublishedVersion(process, "Compras", true)),
         new Authorship(WORKSPACE, Actor.system(),
             new IdempotencyKey("evt-" + id), CLOCK.instant()))

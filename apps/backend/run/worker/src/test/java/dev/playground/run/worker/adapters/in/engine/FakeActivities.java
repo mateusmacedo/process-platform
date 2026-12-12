@@ -23,6 +23,7 @@ public final class FakeActivities implements RunActivities {
   private final BlockingQueue<EngineResult> results = new LinkedBlockingQueue<>();
   private final BlockingQueue<Rejection> rejections = new LinkedBlockingQueue<>();
   private volatile CountDownLatch loadGate = new CountDownLatch(0);
+  private volatile CountDownLatch resultGate = new CountDownLatch(0);
 
   FakeActivities(VersionDocuments documents) {
     this.documents = documents;
@@ -31,7 +32,7 @@ public final class FakeActivities implements RunActivities {
   @Override
   public VersionDocuments loadVersions(VersionRequest request) {
     loads.add(request);
-    awaitGate();
+    awaitGate(loadGate);
     return documents;
   }
 
@@ -44,9 +45,22 @@ public final class FakeActivities implements RunActivities {
     loadGate.countDown();
   }
 
-  private void awaitGate() {
+  /**
+   * Segura o estado do motor ({@link #applyResult}) até
+   * {@link #releaseResults()}, para o teste mandar algo enquanto o workflow
+   * espera a atividade.
+   */
+  public void holdResults() {
+    resultGate = new CountDownLatch(1);
+  }
+
+  public void releaseResults() {
+    resultGate.countDown();
+  }
+
+  private static void awaitGate(CountDownLatch gate) {
     try {
-      loadGate.await(WAIT_SECONDS, TimeUnit.SECONDS);
+      gate.await(WAIT_SECONDS, TimeUnit.SECONDS);
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException(interrupted);
@@ -60,6 +74,7 @@ public final class FakeActivities implements RunActivities {
 
   @Override
   public void applyResult(EngineResult result) {
+    awaitGate(resultGate);
     results.add(result);
   }
 

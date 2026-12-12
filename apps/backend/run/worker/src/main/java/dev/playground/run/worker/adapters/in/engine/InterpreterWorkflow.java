@@ -4,6 +4,7 @@ import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.InterpreterResult;
 import dev.playground.process.graph.domain.model.RunEffect;
+import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunOpenSteps;
@@ -18,6 +19,7 @@ import io.temporal.failure.TemporalFailure;
 import io.temporal.workflow.CancellationScope;
 import io.temporal.workflow.Workflow;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -47,8 +49,19 @@ import org.slf4j.Logger;
  * projeta o que vem depois.
  *
  * <p>
- * INVARIANT: nada aqui lê relógio, gera número aleatório ou faz I/O fora das
- * atividades; o replay de um histórico gravado tem de dar o mesmo resultado.
+ * NOTE: com a fila vazia, o laço espera também o vencimento mais próximo das
+ * etapas despachadas com prazo; no vencimento, a etapa segue o caminho de
+ * vencimento ({@code DeadlineReached}) e a tarefa sai como vencida. O que
+ * já está na fila vem antes do vencimento: a decisão que chegou e foi aceita
+ * resolve a etapa, e o prazo dela deixa de valer. Na pausa, o prazo segue
+ * correndo, mas nada vence: a etapa que venceu durante a pausa vence na
+ * retomada.
+ *
+ * <p>
+ * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
+ * I/O fora das atividades; o replay de um histórico gravado tem de dar o
+ * mesmo resultado. O vencimento de uma etapa usa o relógio do workflow
+ * ({@code Workflow.currentTimeMillis}), que o replay repete.
  */
 public class InterpreterWorkflow implements RunWorkflow {
 
@@ -57,6 +70,13 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final String MILESTONE_PREFIX = "milestone-";
   static final String INTERRUPTED = "interrupted";
   static final String PATH_ENDED = "path_ended";
+  static final String EXPIRED = "expired";
+  private static final String EXPIRY_PREFIX = "/expired-";
+
+  // WHY: o temporizador do prazo muda os comandos do workflow; o histórico
+  // gravado antes dele (sem o marcador) segue sem temporizador no replay.
+  static final String DEADLINE_TIMERS = "deadline-timers";
+  private static final int WITH_DEADLINE_TIMERS = 1;
 
   // WHY: a atividade tenta de novo sem limite (o motor é a verdade, e a
   // projeção só falta enquanto o DynamoDB ou o process estiverem fora), com a
@@ -76,7 +96,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Deque<Pending> queue = new ArrayDeque<>();
   private final List<MilestoneAnswer> answers = new ArrayList<>();
   private final Set<String> answered = new HashSet<>();
-  private final Map<String, RunOpenStep> dispatched = new LinkedHashMap<>();
+  private final Map<String, Dispatched> dispatched = new LinkedHashMap<>();
 
   private RunInput input;
   private RunLevel plan;
@@ -99,6 +119,13 @@ public class InterpreterWorkflow implements RunWorkflow {
   private record Resumed() implements Pending {
   }
 
+  /**
+   * Uma etapa despachada para uma pessoa, com o instante em que ela vence,
+   * calculado uma vez, no despacho; falta ({@code null}) na etapa sem prazo.
+   */
+  private record Dispatched(RunOpenStep step, Instant dueAt) {
+  }
+
   @Override
   public RunView run(RunInput input) {
     this.input = input;
@@ -107,8 +134,12 @@ public class InterpreterWorkflow implements RunWorkflow {
         return view();
       }
       while (state.status() == RunState.Status.RUNNING) {
-        Workflow.await(() -> !queue.isEmpty());
-        handle(queue.removeFirst());
+        Dispatched expired = awaitWork();
+        if (expired == null) {
+          handle(queue.removeFirst());
+        } else {
+          expire(expired);
+        }
       }
       Workflow.await(Workflow::isEveryHandlerFinished);
       return view();
@@ -223,6 +254,65 @@ public class InterpreterWorkflow implements RunWorkflow {
     return false;
   }
 
+  /**
+   * Espera o que fazer: o que chegou na fila ou, com a fila vazia, o
+   * vencimento mais próximo. Devolve a etapa vencida, ou {@code null} quando
+   * há o que tirar da fila.
+   */
+  private Dispatched awaitWork() {
+    Dispatched nearest = paused ? null : nearestDue();
+    if (nearest == null || !deadlineTimersOn()) {
+      Workflow.await(() -> !queue.isEmpty());
+      return null;
+    }
+    Duration left = Duration.between(now(), nearest.dueAt());
+    if (left.isPositive()) {
+      Workflow.await(left, () -> !queue.isEmpty());
+    }
+    return queue.isEmpty() ? nearest : null;
+  }
+
+  /** A etapa despachada que vence primeiro; no empate, a mais antiga. */
+  private Dispatched nearestDue() {
+    Dispatched nearest = null;
+    for (Dispatched sent : dispatched.values()) {
+      boolean sooner = sent.dueAt() != null && (nearest == null
+          || sent.dueAt().isBefore(nearest.dueAt()));
+      if (sooner) {
+        nearest = sent;
+      }
+    }
+    return nearest;
+  }
+
+  private static boolean deadlineTimersOn() {
+    return Workflow.getVersion(DEADLINE_TIMERS, Workflow.DEFAULT_VERSION,
+        WITH_DEADLINE_TIMERS) >= WITH_DEADLINE_TIMERS;
+  }
+
+  private static Instant now() {
+    return Instant.ofEpochMilli(Workflow.currentTimeMillis());
+  }
+
+  /**
+   * Vence a etapa: ela segue o caminho de vencimento, como se o prazo fosse
+   * uma decisão. Se o interpretador recusar, a etapa fica sem prazo, para o
+   * laço não tentar de novo sem fim.
+   */
+  private void expire(Dispatched due) {
+    RunOpenStep step = due.step();
+    InterpreterResult result = interpreter.apply(plan, state,
+        new RunEvent.DeadlineReached(step.step(), step.token(), null));
+    if (result instanceof InterpreterResult.Accepted accepted) {
+      advance(accepted, input.runId() + EXPIRY_PREFIX + step.token(), null);
+      return;
+    }
+    log.warn("Prazo recusado pelo interpretador; a etapa fica sem prazo"
+        + " run={} etapa={} ficha={}", input.runId(), step.step(),
+        step.token());
+    dispatched.put(step.token(), new Dispatched(step, null));
+  }
+
   private void handle(Pending pending) {
     switch (pending) {
       case Decided(var decision) -> apply(decision);
@@ -311,8 +401,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   private EffectView dispatch(RunOpenStep step) {
-    dispatched.put(step.token(), step);
-    return EffectViews.opened(step);
+    Instant dueAt = EffectViews.dueAt(now(), step.times().dueIn());
+    dispatched.put(step.token(), new Dispatched(step, dueAt));
+    return EffectViews.opened(step, input.cardAssignee(), dueAt);
   }
 
   /**
@@ -320,7 +411,9 @@ public class InterpreterWorkflow implements RunWorkflow {
    * volta. A da decisão leva as saídas tomadas (ou a exceção acionada); as
    * outras saíram sem a decisão da pessoa, e o {@code task} é avisado
    * ({@code task.withdrawn.v1}), a não ser no passo que encerra a execução,
-   * em que o {@code run.closed.v1} já fecha as tarefas.
+   * em que o {@code run.closed.v1} já fecha as tarefas. A etapa vencida sai
+   * sempre como vencida ({@code expired}), também nesse passo, para o
+   * {@code task} fechar a tarefa como vencida.
    */
   private List<EffectView> closedSteps(InterpreterResult.Accepted accepted,
       DecisionInput decision) {
@@ -329,18 +422,20 @@ public class InterpreterWorkflow implements RunWorkflow {
       alive.add(token.id());
     }
     boolean ending = accepted.state().status() != RunState.Status.RUNNING;
-    String withdrawal = withdrawalOf(accepted.effects());
     List<EffectView> closed = new ArrayList<>();
     List<String> gone = new ArrayList<>();
-    for (RunOpenStep step : dispatched.values()) {
+    for (Dispatched sent : dispatched.values()) {
+      RunOpenStep step = sent.step();
       if (alive.contains(step.token())) {
         continue;
       }
       gone.add(step.token());
       String name = EffectViews.nameOr(step.name(), step.step());
+      String withdrawal = withdrawalOf(step, accepted.effects());
       boolean decided = decision != null
           && step.token().equals(decision.activationId());
-      if (decided || ending) {
+      boolean expired = EXPIRED.equals(withdrawal);
+      if (!expired && (decided || ending)) {
         closed.add(new EffectView.DecisionTaken(step.token(), step.step(),
             name, decided ? takenBy(decision) : List.of()));
       } else {
@@ -355,9 +450,26 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
+   * Por que a etapa saiu sem decisão: o prazo dela venceu, e ela seguiu o
+   * caminho de vencimento; ou, como as demais, pelo passo
+   * ({@link #withdrawalOf(List)}).
+   */
+  static String withdrawalOf(RunOpenStep step, List<RunEffect> effects) {
+    for (RunEffect effect : effects) {
+      boolean expired = effect instanceof RunEffect.StepResolved resolved
+          && resolved.by() == RunEffect.ResolvedBy.DEADLINE
+          && resolved.step().equals(step.step());
+      if (expired) {
+        return EXPIRED;
+      }
+    }
+    return withdrawalOf(effects);
+  }
+
+  /**
    * Por que as etapas saíram sem decisão: uma exceção interruptiva acionada no
-   * passo (a da etapa ou o prazo vencido) as interrompeu; sem ela, o caminho
-   * delas terminou.
+   * passo (a da etapa ou o prazo de uma exceção vencido) as interrompeu; sem
+   * ela, o caminho delas terminou.
    */
   static String withdrawalOf(List<RunEffect> effects) {
     for (RunEffect effect : effects) {

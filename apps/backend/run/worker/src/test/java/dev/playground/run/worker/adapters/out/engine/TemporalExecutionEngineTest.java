@@ -12,7 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.run.core.domain.model.ActivationId;
@@ -28,6 +30,7 @@ import dev.playground.run.core.domain.model.DecisionVerdict;
 import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MilestoneResult;
+import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.PublishedVersion;
@@ -70,11 +73,16 @@ class TemporalExecutionEngineTest {
   }
 
   private static ProcessRun run(String id, List<String> milestones) {
+    return run(id, milestones, Optional.empty());
+  }
+
+  private static ProcessRun run(String id, List<String> milestones,
+      Optional<PersonId> cardAssignee) {
     WorkspaceId workspace = new WorkspaceId(WorkflowRig.WORKSPACE);
     ProcessRef process = new ProcessRef("p-buy", 2);
     StartRequest request = new StartRequest(workspace, new RunId(id),
         new CardId("c-1"), new BoardId("b-1"), new BindingRef("k-buy", 1),
-        process, milestones, Trigger.COLUMN);
+        process, milestones, Trigger.COLUMN, cardAssignee);
     return ProcessRun.start(request,
         Optional.of(new PublishedVersion(process, "Compras", true)),
         new Authorship(workspace, Actor.system(),
@@ -107,6 +115,21 @@ class TemporalExecutionEngineTest {
   private static StepOpened startedStep(WorkflowRig rig) {
     return assertInstanceOf(StepOpened.class,
         rig.activities().nextProjection().effects().get(0));
+  }
+
+  @Test
+  void startsTheWorkflowWithTheCardAssigneeOfTheRun() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ASSIGNEE,
+        new Assignee("card-assignee", null));
+    try (WorkflowRig rig = WorkflowRig.of(around(human))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+
+      engine.start(run("r-1", List.of(), Optional.of(new PersonId("p-bia"))),
+          CAUSE).await().atMost(WAIT);
+
+      assertEquals(new EffectView.AssigneeView("person", "p-bia"),
+          startedStep(rig).assignee());
+    }
   }
 
   @Test
