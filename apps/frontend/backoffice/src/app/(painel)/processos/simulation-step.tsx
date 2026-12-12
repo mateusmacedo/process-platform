@@ -76,7 +76,42 @@ function PersonActions({
   return null;
 }
 
-/** O que a etapa espera de fora: o resultado de uma atividade, uma mensagem ou o prazo. */
+/**
+ * O tempo vence a etapa: o temporizador, a espera com prazo e a etapa de uma pessoa com prazo de atendimento (a tarefa
+ * humana e a aprovação, que seguem pela saída "Prazo expirado").
+ */
+function deadlineApplies(open: OpenStep): boolean {
+  if (open.waiting === 'time') {
+    return true;
+  }
+  if (open.waiting === 'message') {
+    return open.times.deadline !== null;
+  }
+  return open.waiting === 'person' && open.times.dueIn !== null;
+}
+
+/** "Prazo vencido": a simulação segue como se o tempo da etapa tivesse acabado. */
+function DeadlineAction({ open, busy, onAct }: Readonly<SimulationStepProps>) {
+  if (!deadlineApplies(open)) {
+    return null;
+  }
+  return (
+    <CButton
+      size="sm"
+      color="primary"
+      variant="outline"
+      type="button"
+      disabled={busy}
+      onClick={() =>
+        onAct({ type: 'deadline', step: open.step, token: open.token })
+      }
+    >
+      Prazo vencido
+    </CButton>
+  );
+}
+
+/** O que a etapa espera de fora: o resultado de uma atividade ou uma mensagem. */
 function SignalActions({
   open,
   busy,
@@ -84,9 +119,6 @@ function SignalActions({
   values,
 }: Readonly<StepActionsProps>) {
   const base = { step: open.step, token: open.token };
-  const deadlineApplies =
-    open.waiting === 'time' ||
-    (open.waiting === 'message' && open.times.deadline !== null);
   return (
     <>
       {open.waiting === 'activity' ? (
@@ -117,18 +149,6 @@ function SignalActions({
           Mensagem recebida
         </CButton>
       ) : null}
-      {deadlineApplies ? (
-        <CButton
-          size="sm"
-          color="primary"
-          variant="outline"
-          type="button"
-          disabled={busy}
-          onClick={() => onAct({ type: 'deadline', ...base })}
-        >
-          Prazo vencido
-        </CButton>
-      ) : null}
     </>
   );
 }
@@ -139,6 +159,7 @@ function StepActions(props: Readonly<StepActionsProps>) {
     <div className="d-flex flex-wrap gap-2">
       {open.waiting === 'person' ? <PersonActions {...props} /> : null}
       {open.waiting === 'person' ? null : <SignalActions {...props} />}
+      <DeadlineAction open={open} busy={busy} onAct={onAct} />
       {open.exceptions.map((exception) => (
         <CButton
           key={exception.id}

@@ -2,14 +2,19 @@ import { CButton } from '@coreui/react';
 import Link from 'next/link';
 
 import type { TaskData } from '@/shared/api/task-contract';
+import {
+  assigneeText,
+  claimText,
+  dueText,
+  isOverdue,
+  momentText,
+  type TaskViewer,
+  taskActionsOf,
+} from '@/shared/process/task-handling';
 import { taskKindText } from '@/shared/process/task-kind-text';
+import type { WorkspaceDirectory } from '@/shared/process/workspace-directory';
 
 import type { CardSubjects } from '../use-card-subjects';
-
-const moment = new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
 
 interface MomentProps {
   /** Data e hora, ISO 8601. */
@@ -17,11 +22,11 @@ interface MomentProps {
 }
 
 function Moment({ at }: Readonly<MomentProps>) {
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) {
+  const text = momentText(at);
+  if (text === '') {
     return <>—</>;
   }
-  return <time dateTime={at}>{moment.format(date)}</time>;
+  return <time dateTime={at}>{text}</time>;
 }
 
 interface TaskCardProps {
@@ -41,23 +46,140 @@ function TaskCard({ task, subjects }: Readonly<TaskCardProps>) {
   return <Link href={card.href}>{card.label}</Link>;
 }
 
-export interface TaskTableProps {
-  readonly tasks: readonly TaskData[];
-  readonly subjects: CardSubjects;
-  /** Sem ele, a pessoa não decide tarefas neste espaço, e a coluna de ações some. */
-  readonly onDecide?: (task: TaskData) => void;
+/** O que a pessoa faz com cada tarefa da tabela. */
+export interface TaskRowHandlers {
+  readonly onClaim: (task: TaskData) => void;
+  readonly onRelease: (task: TaskData) => void;
+  readonly onDecide: (task: TaskData) => void;
+  readonly onReassign: (task: TaskData) => void;
 }
 
-/** Tabela das tarefas abertas, uma por linha, com o cartão, o quadro e, para quem pode, o botão de decidir. */
-export function TaskTable({
-  tasks,
-  subjects,
-  onDecide,
-}: Readonly<TaskTableProps>) {
+export interface TaskTableProps extends TaskRowHandlers {
+  readonly tasks: readonly TaskData[];
+  readonly subjects: CardSubjects;
+  readonly viewer: TaskViewer;
+  /** Os papéis e as pessoas do espaço, para os nomes; `null` enquanto não foram lidos. */
+  readonly directory: WorkspaceDirectory | null;
+  /** A hora de referência do prazo. */
+  readonly now: Date;
+  /** A tarefa com um pedido a caminho; os botões dela esperam. */
+  readonly busyTaskId: string | null;
+}
+
+interface DueCellProps {
+  readonly task: TaskData;
+  readonly now: Date;
+}
+
+function DueCell({ task, now }: Readonly<DueCellProps>) {
+  const overdue = isOverdue({ task, now });
+  return (
+    <td className="text-nowrap">
+      {dueText({ task, now })}
+      {overdue ? (
+        <span className="badge text-bg-danger ms-2">Vencida</span>
+      ) : null}
+    </td>
+  );
+}
+
+interface TaskButtonsProps extends TaskRowHandlers {
+  readonly task: TaskData;
+  readonly viewer: TaskViewer;
+  readonly now: Date;
+  readonly busy: boolean;
+}
+
+interface TaskButtonProps {
+  readonly label: string;
+  readonly step: string;
+  readonly busy: boolean;
+  readonly primary?: boolean;
+  readonly onClick: () => void;
+}
+
+function TaskButton({
+  label,
+  step,
+  busy,
+  primary = false,
+  onClick,
+}: Readonly<TaskButtonProps>) {
+  return (
+    <CButton
+      type="button"
+      color={primary ? 'primary' : 'secondary'}
+      variant="outline"
+      size="sm"
+      disabled={busy}
+      aria-label={`${label}: ${step}`}
+      onClick={onClick}
+    >
+      {label}
+    </CButton>
+  );
+}
+
+/** Os botões das ações que o `task` aceita para a tarefa; sem nenhuma, um traço. */
+function TaskButtons(props: Readonly<TaskButtonsProps>) {
+  const { task, viewer, now, busy } = props;
+  const actions = taskActionsOf({ task, viewer, now });
+  const step = task.stepName;
+  const any =
+    actions.claim || actions.release || actions.decide || actions.reassign;
+  if (!any) {
+    return <span className="text-body-secondary">—</span>;
+  }
+  return (
+    <div className="d-flex flex-wrap gap-1">
+      {actions.claim ? (
+        <TaskButton
+          label="Assumir"
+          step={step}
+          busy={busy}
+          onClick={() => props.onClaim(task)}
+        />
+      ) : null}
+      {actions.decide ? (
+        <TaskButton
+          label="Decidir"
+          step={step}
+          busy={busy}
+          primary
+          onClick={() => props.onDecide(task)}
+        />
+      ) : null}
+      {actions.release ? (
+        <TaskButton
+          label="Devolver"
+          step={step}
+          busy={busy}
+          onClick={() => props.onRelease(task)}
+        />
+      ) : null}
+      {actions.reassign ? (
+        <TaskButton
+          label="Reatribuir"
+          step={step}
+          busy={busy}
+          onClick={() => props.onReassign(task)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Tabela das tarefas da caixa, uma por linha: a etapa, o processo, o cartão e o quadro, o responsável, quem assumiu, o
+ * prazo e as ações que o `task` aceita para quem olha.
+ */
+export function TaskTable(props: Readonly<TaskTableProps>) {
+  const { tasks, subjects, viewer, directory, now, busyTaskId } = props;
+  const showActions = viewer.completes || viewer.assigns;
   return (
     <div className="table-responsive">
       <table className="table table-hover align-middle mb-0">
-        <caption className="visually-hidden">Tarefas esperando decisão</caption>
+        <caption className="visually-hidden">Minhas tarefas</caption>
         <thead>
           <tr>
             <th scope="col">Etapa</th>
@@ -65,8 +187,11 @@ export function TaskTable({
             <th scope="col">Processo</th>
             <th scope="col">Cartão</th>
             <th scope="col">Quadro</th>
+            <th scope="col">Responsável</th>
+            <th scope="col">Com quem</th>
+            <th scope="col">Prazo</th>
             <th scope="col">Esperando desde</th>
-            {onDecide ? <th scope="col">Ações</th> : null}
+            {showActions ? <th scope="col">Ações</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -86,21 +211,21 @@ export function TaskTable({
                 <TaskCard task={task} subjects={subjects} />
               </td>
               <td>{subjects.boardName(task.boardId) ?? '—'}</td>
+              <td>
+                {assigneeText({ assignee: task.assignee, directory, viewer })}
+              </td>
+              <td>{claimText({ claim: task.claim, directory, viewer })}</td>
+              <DueCell task={task} now={now} />
               <td className="text-nowrap">
                 <Moment at={task.openedAt} />
               </td>
-              {onDecide ? (
+              {showActions ? (
                 <td>
-                  <CButton
-                    type="button"
-                    color="primary"
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Decidir: ${task.stepName}`}
-                    onClick={() => onDecide(task)}
-                  >
-                    Decidir
-                  </CButton>
+                  <TaskButtons
+                    {...props}
+                    task={task}
+                    busy={busyTaskId === task.taskId}
+                  />
                 </td>
               ) : null}
             </tr>

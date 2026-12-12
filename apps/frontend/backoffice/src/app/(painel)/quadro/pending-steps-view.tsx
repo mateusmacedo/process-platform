@@ -4,17 +4,25 @@ import { useState } from 'react';
 import { useOptionalSession } from '@/core/session/session-context';
 import { sessionAllows } from '@/core/session/session-permissions';
 import type { DecisionReceipt, TaskData } from '@/shared/api/task-contract';
+import { ReassignDialog } from '@/shared/process/reassign-dialog';
 import { TaskDecisionDialog } from '@/shared/process/task-decision-dialog';
 import { type OpenTasks, useOpenTasks } from '@/shared/process/use-open-tasks';
+import { useReassignment } from '@/shared/process/use-reassignment';
 import { decidedText } from '@/shared/process/use-task-to-decide';
+import { useTaskViewer } from '@/shared/process/use-task-viewer';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { type Board, type BoardPerson, findCard } from './model/board';
-import { type PendingStep, PendingStepsTable } from './pending-steps-table';
+import {
+  type PendingStep,
+  PendingStepsTable,
+  type StepsViewer,
+} from './pending-steps-table';
 import type { BoardFilter } from './use-board-filter';
 
 const READ_PERMISSION = 'tasks:read';
 const DECIDE_PERMISSION = 'tasks:complete';
+const ASSIGN_PERMISSION = 'tasks:assign';
 
 function plural(count: number): string {
   return count === 1 ? 'etapa pendente' : 'etapas pendentes';
@@ -70,15 +78,20 @@ interface BoardStepsProps extends Omit<PendingStepsViewProps, 'boardId'> {
   readonly workspaceId: string;
   readonly boardId: string;
   readonly canDecide: boolean;
+  readonly canReassign: boolean;
 }
 
 interface StepsBodyProps extends BoardStepsProps {
   readonly reading: OpenTasks;
   readonly onDecide?: (task: TaskData) => void;
+  readonly onReassign?: (task: TaskData) => void;
+  readonly looking: StepsViewer;
 }
 
 function StepsBody(props: Readonly<StepsBodyProps>) {
-  const { reading, board, people, filter, onOpen, onDecide } = props;
+  const { reading, board, people, filter, onOpen, onDecide, onReassign } =
+    props;
+  const { looking } = props;
   if (reading.phase.kind === 'loading') {
     return <LoadingState label="Carregando as etapas…" rows={3} />;
   }
@@ -117,6 +130,8 @@ function StepsBody(props: Readonly<StepsBodyProps>) {
           keyPrefix={board.config.keyPrefix}
           onOpen={onOpen}
           onDecide={onDecide}
+          onReassign={onReassign}
+          looking={looking}
         />
       ) : (
         <EmptyState message="Nenhuma etapa pendente com os filtros escolhidos." />
@@ -142,10 +157,18 @@ function StepsBody(props: Readonly<StepsBodyProps>) {
 }
 
 function BoardSteps(props: Readonly<BoardStepsProps>) {
-  const { workspaceId, boardId, canDecide } = props;
+  const { workspaceId, boardId, canDecide, canReassign } = props;
   const reading = useOpenTasks({ workspaceId, boardId });
+  const { viewer, directory } = useTaskViewer();
   const [deciding, setDeciding] = useState<TaskData | null>(null);
   const [notice, setNotice] = useState('');
+  const reassignment = useReassignment({
+    workspaceId,
+    onDone: (message) => {
+      setNotice(message);
+      reading.reload();
+    },
+  });
 
   function finishDecision(receipt: DecisionReceipt) {
     if (deciding !== null) {
@@ -162,6 +185,15 @@ function BoardSteps(props: Readonly<BoardStepsProps>) {
         {...props}
         reading={reading}
         onDecide={canDecide ? setDeciding : undefined}
+        onReassign={canReassign ? reassignment.open : undefined}
+        looking={{ viewer, directory, now: new Date() }}
+      />
+      <ReassignDialog
+        task={reassignment.task}
+        busy={reassignment.busy}
+        problem={reassignment.problem}
+        onConfirm={reassignment.confirm}
+        onCancel={reassignment.close}
       />
       <TaskDecisionDialog
         task={deciding}
@@ -174,9 +206,10 @@ function BoardSteps(props: Readonly<BoardStepsProps>) {
 }
 
 /**
- * Visão "Etapas": as tarefas abertas do quadro, lidas do serviço `task`, da que espera há mais tempo para a mais nova,
- * com o cartão e a coluna de cada uma e, para quem tem `tasks:complete`, a decisão. A busca e os filtros da barra do
- * quadro valem aqui pelo cartão dono da etapa.
+ * Visão "Etapas": as tarefas abertas do quadro que a pessoa vê, lidas do serviço `task`, da que espera há mais tempo
+ * para a mais nova, com o cartão e a coluna de cada uma, quem responde por ela, com quem está e o prazo e, para quem
+ * tem `tasks:complete` e responde pela etapa, a decisão e, para quem tem `tasks:assign`, a reatribuição. A busca e os
+ * filtros da barra do quadro valem aqui pelo cartão dono da etapa.
  */
 export function PendingStepsView(props: Readonly<PendingStepsViewProps>) {
   const session = useOptionalSession();
@@ -198,6 +231,7 @@ export function PendingStepsView(props: Readonly<PendingStepsViewProps>) {
       workspaceId={workspaceId}
       boardId={boardId}
       canDecide={sessionAllows({ session, permission: DECIDE_PERMISSION })}
+      canReassign={sessionAllows({ session, permission: ASSIGN_PERMISSION })}
     />
   );
 }

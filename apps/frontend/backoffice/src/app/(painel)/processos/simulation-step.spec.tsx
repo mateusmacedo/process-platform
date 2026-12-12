@@ -247,6 +247,59 @@ describe('SimulationStep', () => {
     expect(screen.queryByRole('button', { name: 'Prazo vencido' })).toBeNull();
   });
 
+  it('vence o prazo de atendimento da tarefa humana, ao lado de concluir', () => {
+    const onAct = renderStep(
+      openStep({
+        step: 'preencher',
+        kind: 'human-task',
+        times: {
+          dueIn: { amount: 2, unit: 'days' },
+          deadline: null,
+          duration: null,
+          until: null,
+        },
+      }),
+    );
+
+    expect(button('Concluir')).toBeTruthy();
+    fireEvent.click(button('Prazo vencido'));
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'deadline',
+      step: 'preencher',
+      token: 't1',
+    });
+  });
+
+  it('vence o prazo da aprovação junto dos pareceres', () => {
+    renderStep(
+      openStep({
+        kind: 'approval',
+        resolution: 'choose',
+        choices: [
+          { id: 'approved', name: 'Aprovado' },
+          { id: 'rejected', name: 'Rejeitado' },
+        ],
+        times: {
+          dueIn: { amount: 1, unit: 'days' },
+          deadline: null,
+          duration: null,
+          until: null,
+        },
+      }),
+    );
+
+    expect(button('Seguir: Aprovado')).toBeTruthy();
+    expect(button('Prazo vencido')).toBeTruthy();
+  });
+
+  it('não oferece o prazo vencido à etapa de uma pessoa sem prazo', () => {
+    renderStep(openStep({ kind: 'human-task' }));
+
+    expect(button('Concluir')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Prazo vencido' })).toBeNull();
+  });
+
   it('vence o prazo do temporizador', () => {
     const onAct = renderStep(
       openStep({ step: 'espera', kind: 'timer', waiting: 'time' }),

@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
-import { failed } from '@/shared/api/api-result';
+import { failed, succeeded } from '@/shared/api/api-result';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
+import { TEST_WORKSPACE_ID } from '@/shared/process/process-providers-test-kit';
 
 import { mockReactFlow } from './react-flow-test-setup';
 import {
@@ -227,5 +228,33 @@ describe('ProcessWorkspace: troca de processo', () => {
     expect(draftStatus()).toBe(
       'Falha ao salvar o rascunho. A edição continua aqui.',
     );
+  });
+});
+
+describe('ProcessWorkspace: responsável da tarefa', () => {
+  it('lê os papéis do espaço ativo só quando a tarefa passa a ser de um papel', async () => {
+    const people = {
+      workspace: vi.fn(async () =>
+        succeeded({
+          id: TEST_WORKSPACE_ID,
+          name: 'Operações',
+          permissions: [],
+          roles: [{ id: 'r-1', name: 'Diretoria', permissions: [] }],
+          members: [],
+        }),
+      ),
+    };
+    await renderWorkspace({ people });
+    fireEvent.click(button('Inserir Tarefa humana'));
+    expect(people.workspace).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Responsável'), {
+      target: { value: 'role' },
+    });
+
+    expect(
+      await screen.findByRole('option', { name: 'Diretoria' }),
+    ).toBeTruthy();
+    expect(people.workspace).toHaveBeenCalledWith(TEST_WORKSPACE_ID);
   });
 });

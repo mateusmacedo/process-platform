@@ -7,7 +7,7 @@ import {
 } from '@/shared/api/process-api-fake';
 import type { NodeType } from '@/shared/api/process-contract';
 import { ProcessProviders } from '@/shared/process/process-providers-test-kit';
-
+import type { WorkspaceDetailsReader } from '@/shared/process/workspace-directory';
 import type { ActiveProcessStore } from './active-process-store';
 import { payloadOfText, sampleDocument } from './document-payload';
 import { BLOCK_SPECS, type Graph, type InputLimit } from './model/blocks';
@@ -83,6 +83,8 @@ export interface WorkspaceSetup {
   readonly workspaceId?: string | null;
   /** As permissões da pessoa no workspace; por padrão, todas as de processo. */
   readonly permissions?: readonly string[];
+  /** Os papéis e os membros do workspace; por padrão, o `access` do painel, que o teste não chama sem papel ou pessoa. */
+  readonly people?: WorkspaceDetailsReader;
 }
 
 export interface RenderedWorkspace {
@@ -118,7 +120,11 @@ export async function renderWorkspace(
       workspaceId={setup.workspaceId}
       permissions={setup.permissions}
     >
-      <ProcessWorkspace sample={sampleProcess} activeStore={activeStore} />
+      <ProcessWorkspace
+        sample={sampleProcess}
+        activeStore={activeStore}
+        people={setup.people}
+      />
     </ProcessProviders>,
   );
   await waitForWorkspace(setup);

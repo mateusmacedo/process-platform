@@ -11,13 +11,17 @@ import type { Page } from './board-contract';
 import { toPage } from './board-contract-readers';
 import { toFieldValues } from './field-values-contract';
 
-/** Onde a tarefa está: aberta, bloqueada pela pausa da execução, decidida, superada pelo processo ou fechada. */
+/**
+ * Onde a tarefa está: aberta, bloqueada pela pausa da execução, decidida, superada pelo processo, fechada ou vencida
+ * (o prazo passou antes da decisão).
+ */
 export type TaskState =
   | 'open'
   | 'blocked'
   | 'decided'
   | 'superseded'
-  | 'closed';
+  | 'closed'
+  | 'expired';
 
 export const TASK_STATES: readonly TaskState[] = [
   'open',
@@ -25,7 +29,32 @@ export const TASK_STATES: readonly TaskState[] = [
   'decided',
   'superseded',
   'closed',
+  'expired',
 ];
+
+/** Para quem é a tarefa: uma pessoa, um papel do workspace ou qualquer membro com a permissão. */
+export type TaskAssigneeKind = 'person' | 'role' | 'anyone';
+
+const ASSIGNEE_KINDS: readonly TaskAssigneeKind[] = [
+  'person',
+  'role',
+  'anyone',
+];
+
+/** O responsável da tarefa: o id da pessoa ou do papel, e `null` em qualquer membro. */
+export interface TaskAssignee {
+  readonly kind: TaskAssigneeKind;
+  readonly id: string | null;
+}
+
+/** A tarefa sem responsável: qualquer membro com a permissão responde por ela. */
+export const ANYONE: TaskAssignee = { kind: 'anyone', id: null };
+
+/** Quem assumiu a tarefa e quando (ISO 8601). */
+export interface TaskClaim {
+  readonly personId: string;
+  readonly claimedAt: string;
+}
 
 /** Como a etapa se resolve: concluindo ou escolhendo o caminho. */
 export type TaskResolution = 'complete' | 'choose';
@@ -120,6 +149,11 @@ export interface TaskData {
   readonly openedAt: string;
   /** Por que o processo recusou a última decisão, quando recusou; a tarefa volta a esperar. */
   readonly rejection: string | null;
+  readonly assignee: TaskAssignee;
+  /** Quem assumiu a tarefa; `null` enquanto ela está livre. */
+  readonly claim: TaskClaim | null;
+  /** Até quando a tarefa espera a decisão (ISO 8601); `null` sem prazo. */
+  readonly dueAt: string | null;
 }
 
 /**
@@ -197,6 +231,31 @@ function toValues(value: unknown): Record<string, TaskValue> {
 
 function textOrNull(value: unknown): string | null {
   return isFilledText(value) ? value : null;
+}
+
+/**
+ * O responsável como o serviço o grava; o que sai do formato (a pessoa ou o papel sem id, a forma desconhecida, a
+ * tarefa gravada antes do campo) lê como qualquer membro, como o `task` lê a tarefa antiga.
+ */
+function toAssignee(value: unknown): TaskAssignee {
+  if (!isRecord(value)) {
+    return ANYONE;
+  }
+  const kind = knownOption({ value: value.kind, options: ASSIGNEE_KINDS });
+  if (kind === undefined || kind === 'anyone' || !isFilledText(value.id)) {
+    return ANYONE;
+  }
+  return { kind, id: value.id };
+}
+
+function toClaim(value: unknown): TaskClaim | null {
+  if (!isRecord(value) || !isFilledText(value.personId)) {
+    return null;
+  }
+  return {
+    personId: value.personId,
+    claimedAt: isFilledText(value.claimedAt) ? value.claimedAt : '',
+  };
 }
 
 function toDecision(value: unknown): TaskDecisionData | null {
@@ -296,6 +355,9 @@ export function toTask(value: unknown): TaskData | null {
     decision: toDecision(value.decision),
     openedAt: isFilledText(value.openedAt) ? value.openedAt : '',
     rejection: isFilledText(value.rejection) ? value.rejection : null,
+    assignee: toAssignee(value.assignee),
+    claim: toClaim(value.claim),
+    dueAt: textOrNull(value.dueAt),
   };
 }
 

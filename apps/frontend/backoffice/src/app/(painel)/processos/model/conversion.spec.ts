@@ -37,16 +37,29 @@ const withFields: Graph = {
 };
 
 describe('campos de cada tipo', () => {
-  it('dá à Aprovação descrição, chave, papel, instruções, prazo, marco do quadro e campos a preencher', () => {
+  it('dá à Aprovação descrição, chave, papel, responsável, instruções, prazo, marco do quadro e campos a preencher', () => {
     expect(FIELDS_BY_KIND.approval).toEqual([
       'description',
       'key',
       'role',
+      'assignee',
       'instructions',
       'dueIn',
       'milestone',
       'fields',
     ]);
+  });
+
+  it('põe o responsável da Tarefa humana logo depois do papel, como o catálogo do serviço', () => {
+    const fields = FIELDS_BY_KIND['human-task'];
+
+    expect(fields.indexOf('assignee')).toBe(fields.indexOf('role') + 1);
+    expect(fieldLabel({ kind: 'human-task', field: 'assignee' })).toBe(
+      'Responsável',
+    );
+    expect(fieldLabel({ kind: 'approval', field: 'assignee' })).toBe(
+      'Responsável',
+    );
   });
 
   it('chama o papel da Aprovação de papel aprovador e mantém os outros nomes', () => {
@@ -110,6 +123,66 @@ describe('conversionReport', () => {
       conversionReport({ graph: approval, nodeId: 'ok', to: 'task' })
         .lostFields,
     ).toEqual(['Papel aprovador']);
+  });
+
+  it('avisa a perda do responsável, do prazo e da conexão do prazo expirado ao sair da Tarefa humana', () => {
+    const timed: Graph = {
+      nodes: [
+        block({
+          id: 'fill',
+          type: 'human-task',
+          data: {
+            assignee: { kind: 'role', id: 'r-1' },
+            dueIn: { amount: 2, unit: 'days' },
+          },
+        }),
+        block({ id: 'next', type: 'end' }),
+        block({ id: 'late', type: 'end' }),
+      ],
+      edges: [
+        link({ source: 'fill', target: 'next' }),
+        link({ source: 'fill', target: 'late', sourceHandle: 'expired' }),
+      ],
+    };
+
+    const report = conversionReport({
+      graph: timed,
+      nodeId: 'fill',
+      to: 'task',
+    });
+    const converted = convertBlock({
+      graph: timed,
+      nodeId: 'fill',
+      to: 'task',
+    });
+
+    expect(report.lostFields).toEqual(['Responsável', 'Prazo de atendimento']);
+    expect(report.lostEdgeIds).toEqual(['fill-expired-late']);
+    expect(converted.nodes[0]?.data.assignee).toBeUndefined();
+    expect(converted.edges.map((edge) => edge.id)).toEqual(['fill-out-next']);
+  });
+
+  it('mantém o responsável, o prazo e a conexão do prazo expirado ao converter em Aprovação', () => {
+    const timed: Graph = {
+      nodes: [
+        block({
+          id: 'fill',
+          type: 'human-task',
+          data: {
+            assignee: { kind: 'card-assignee' },
+            dueIn: { amount: 2, unit: 'days' },
+          },
+        }),
+        block({ id: 'late', type: 'end' }),
+      ],
+      edges: [
+        link({ source: 'fill', target: 'late', sourceHandle: 'expired' }),
+      ],
+    };
+
+    expect(
+      conversionReport({ graph: timed, nodeId: 'fill', to: 'approval' }),
+    ).toEqual({ lostFields: [], lostEdgeIds: [], lostNodeIds: [] });
   });
 
   it('mantém as exceções presas ao converter em Aprovação', () => {

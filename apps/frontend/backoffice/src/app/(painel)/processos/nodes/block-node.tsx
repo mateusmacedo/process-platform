@@ -28,8 +28,8 @@ export interface PortsProps {
 }
 
 /**
- * Saídas com nome (ramos, desfechos da espera, pareceres da aprovação), distribuídas na base do bloco, cada uma sob o
- * próprio nome.
+ * Saídas com nome (ramos, desfechos da espera, pareceres da aprovação, prazo expirado), distribuídas na base do bloco,
+ * cada uma sob o próprio nome; a saída normal da tarefa humana com prazo não tem nome.
  */
 export function NamedOutputs({ node, ports }: Readonly<PortsProps>) {
   return (
@@ -55,14 +55,18 @@ export interface BlockPortsProps {
   readonly node: PortNode;
 }
 
-/** Pontos de entrada e saída do bloco conforme o tipo; o React Flow é avisado quando as saídas mudam. */
+/**
+ * Pontos de entrada e saída do bloco conforme o tipo; o React Flow é avisado quando as saídas mudam. O tipo de saída
+ * única que ganha a saída "Prazo expirado" passa a mostrar as saídas com nome.
+ */
 export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
   const spec = specOf(kindOf(node));
   const ports = outputPorts(node);
   const portIds = ports.map((port) => port.id).join(' ');
   const updateNodeInternals = useUpdateNodeInternals();
   const [single] = ports;
-  const isSingle = spec.output === 'single' && single !== undefined;
+  const isSingle =
+    spec.output === 'single' && single !== undefined && ports.length === 1;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: criar ou remover uma saída muda os pontos, e o React Flow só os remede quando avisado.
   useEffect(() => {

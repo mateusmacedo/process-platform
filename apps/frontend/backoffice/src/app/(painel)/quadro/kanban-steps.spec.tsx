@@ -11,8 +11,8 @@ import {
   type FakeTaskApi,
   fakeTask,
   fakeTaskApi,
-  taskRefusal,
 } from '@/shared/api/task-api-fake';
+import { taskRefusal } from '@/shared/api/task-api-fake-rules';
 
 import {
   detailsPanel,

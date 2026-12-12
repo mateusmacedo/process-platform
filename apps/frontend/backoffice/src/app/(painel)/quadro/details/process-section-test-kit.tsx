@@ -18,7 +18,11 @@ import {
   fakeProcessApi,
 } from '@/shared/api/process-api-fake';
 import { type FakeRunApi, fakeRunApi } from '@/shared/api/run-api-fake';
-import { type FakeTaskApi, fakeTaskApi } from '@/shared/api/task-api-fake';
+import {
+  type FakeTaskApi,
+  fakeTask,
+  fakeTaskApi,
+} from '@/shared/api/task-api-fake';
 import {
   TEST_WORKSPACE_ID,
   testSession,
@@ -74,6 +78,7 @@ export function fakeProcessCommands(): ProcessCommandsFake {
 
 export interface ProcessScreenParams {
   readonly runs?: FakeRunApi;
+  /** Sem ele, o `task` com a tarefa da etapa do `fakeRun()`, sem responsável. */
   readonly tasks?: FakeTaskApi;
   /** Sem ele, o processo `p-1` ("Compras"), sem versão publicada. */
   readonly processes?: FakeProcessApi;
@@ -95,7 +100,7 @@ export function renderProcessScreen(
 ): ProcessScreen {
   const {
     runs = fakeRunApi(),
-    tasks = fakeTaskApi(),
+    tasks = fakeTaskApi([fakeTask()]),
     processes = fakeProcessApi([{ id: 'p-1', name: 'Compras' }]),
     bindings = [],
     permissions = ALL_PROCESS_PERMISSIONS,
@@ -122,14 +127,18 @@ export function renderProcessScreen(
 }
 
 /**
- * Pede "Decidir a etapa" e espera a janela de decisão ficar pronta para o clique.
+ * Espera "Decidir a etapa", que aparece quando a tarefa da etapa foi lida, pede a decisão e espera a janela ficar
+ * pronta para o clique.
  *
  * WHY: a tarefa chega depois do `viewTask` assíncrono, e o `CModal` do CoreUI renderiza a janela no lugar antes de
  * levá-la ao `document.body`, recriando os botões; o `act` assíncrono espera as duas renderizações, e o botão buscado
  * depois dele não sai do documento antes do clique.
  */
 export async function openDecision(): Promise<void> {
+  const decide = await screen.findByRole('button', {
+    name: 'Decidir a etapa',
+  });
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Decidir a etapa' }));
+    fireEvent.click(decide);
   });
 }

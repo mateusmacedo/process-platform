@@ -53,6 +53,37 @@ describe('runSituation', () => {
     });
   });
 
+  it('aguardando a decisão, só diz que é sua a quem tem a permissão e responde pela etapa', () => {
+    const mine = runSituation({
+      run: fakeRun(),
+      canDecide: true,
+      respondsToStep: true,
+    });
+    const others = runSituation({
+      run: fakeRun(),
+      canDecide: true,
+      respondsToStep: false,
+    });
+    const noPermission = runSituation({
+      run: fakeRun(),
+      canDecide: false,
+      respondsToStep: true,
+    });
+
+    expect(mine.title).toBe('Aguardando sua decisão');
+    expect(mine.nextAction).toBe(
+      'Decida a etapa, ou entregue-a a um cartão filho.',
+    );
+    expect(others.title).toBe('Aguardando decisão');
+    expect(others.nextAction).toBe(
+      'A etapa é de outra pessoa ou de um papel que você não tem: quem responde por ela decide.',
+    );
+    expect(noPermission.title).toBe('Aguardando decisão');
+    expect(noPermission.nextAction).toBe(
+      'Quem pode decidir tarefas neste espaço decide a etapa.',
+    );
+  });
+
   it('sem etapa em curso, o processo segue para a próxima', () => {
     const situation = runSituation({
       run: fakeRun({ activations: [] }),
