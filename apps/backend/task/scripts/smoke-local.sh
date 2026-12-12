@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Smoke test do task já implantado no Floci (`pnpm nx deploy task`): o
-# health sem token; a lista do workspace sem token, com token adulterado e de
-# quem não é membro; e a lista vazia de um workspace novo, com o access token
-# de uma pessoa descartável. Na saída, apaga a pessoa e o workspace.
+# health sem token; a lista do workspace e a caixa da pessoa (`/me/tasks`) sem
+# token, com token adulterado e de quem não é membro; a lista e a caixa vazias
+# de um workspace novo; e assumir e reatribuir uma tarefa que não existe, com o
+# access token de uma pessoa descartável. Na saída, apaga a pessoa e o
+# workspace.
 set -euo pipefail
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -95,6 +97,7 @@ access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh
 readonly access_token
 readonly bearer="Authorization: Bearer ${access_token}"
 readonly foreign_list="${api_url}/v1/workspaces/smoke-workspace/${resource}"
+readonly foreign_box="${api_url}/v1/workspaces/smoke-workspace/me/${resource}"
 
 expect "o health responde 200 sem token" "$(status_of "$(request "${api_url}/health")")" 200
 expect "sem token, a lista responde 401" "$(status_of "$(request "${foreign_list}")")" 401
@@ -104,6 +107,11 @@ expect "com token adulterado, a lista responde 401" \
 response="$(request "${foreign_list}" -H "${bearer}")"
 expect "sem ser membro do workspace, a lista responde 403" "$(status_of "${response}")" 403
 expect "a recusa diz forbidden" "$(body_of "${response}" | jq -r .error.code)" forbidden
+
+expect "sem token, a caixa da pessoa responde 401" "$(status_of "$(request "${foreign_box}")")" 401
+response="$(request "${foreign_box}" -H "${bearer}")"
+expect "sem ser membro do workspace, a caixa responde 403" "$(status_of "${response}")" 403
+expect "a recusa da caixa diz forbidden" "$(body_of "${response}" | jq -r .error.code)" forbidden
 
 response="$(request "${access_url}/me" -H "${bearer}")"
 person_id="$(body_of "${response}" | jq -r .id)"
@@ -120,5 +128,20 @@ expect "o access põe a pessoa no workspace como Administrador" "$(status_of "${
 response="$(request "${api_url}/v1/workspaces/${workspace_id}/${resource}" -H "${bearer}")"
 expect "no workspace dela, a lista responde 200" "$(status_of "${response}")" 200
 expect "a lista do workspace novo vem vazia" "$(body_of "${response}" | jq -c .items)" "[]"
+
+response="$(request "${api_url}/v1/workspaces/${workspace_id}/me/${resource}" -H "${bearer}")"
+expect "no workspace dela, a caixa responde 200" "$(status_of "${response}")" 200
+expect "a caixa do workspace novo vem vazia" "$(body_of "${response}" | jq -c .items)" "[]"
+
+readonly missing_task="${api_url}/v1/workspaces/${workspace_id}/${resource}/smoke-inexistente"
+smoke_key="smoke-$(date +%s).$$"
+readonly smoke_key
+response="$(request "${missing_task}/claims" -X POST -H "${bearer}" -H "Idempotency-Key: ${smoke_key}-claim")"
+expect "assumir uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
+expect "a recusa de assumir diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
+response="$(request "${missing_task}/assignments" -X POST -H "${bearer}" -H "Idempotency-Key: ${smoke_key}-assign" \
+  -H 'Content-Type: application/json' --data '{"kind":"anyone"}')"
+expect "reatribuir uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
+expect "a recusa de reatribuir diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
 
 exit "${failed}"

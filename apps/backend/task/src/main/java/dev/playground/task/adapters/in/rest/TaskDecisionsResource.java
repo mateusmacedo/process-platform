@@ -30,9 +30,13 @@ import org.jboss.resteasy.reactive.RestResponse;
 /**
  * A decisão da pessoa na tarefa (ADR 0040): grava a decisão e o
  * {@code task.decided.v1} na mesma transação e responde com o recibo; o
- * processo aplica a decisão depois. O {@code Location} aponta a tarefa.
+ * processo aplica a decisão depois. Decidir assume a tarefa: ela precisa ser
+ * de quem decide, livre ou já assumida por essa pessoa. O {@code Location}
+ * aponta a tarefa.
  */
-@APIResponse(responseCode = "403", description = "Sem permissão",
+@APIResponse(responseCode = "403",
+    description = "Sem a permissão tasks:complete (forbidden), sem responder"
+        + " pela tarefa ou com ela assumida por outra pessoa (not_assignee)",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @APIResponse(responseCode = "404", description = "Tarefa não encontrada",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -68,9 +72,11 @@ public class TaskDecisionsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
       description = "A tarefa já foi decidida ou fechada (task_closed), a"
-          + " execução está pausada (run_paused), a chave de idempotência"
-          + " foi usada em outro pedido (idempotency_key_reused) ou outro"
-          + " pedido mudava a tarefa ao mesmo tempo (conflict)",
+          + " etapa foi resolvida sem ela (task_superseded), o prazo venceu"
+          + " (task_expired), a execução está pausada (run_paused), a chave"
+          + " de idempotência foi usada em outro pedido"
+          + " (idempotency_key_reused) ou outro pedido mudava a tarefa ao"
+          + " mesmo tempo (conflict)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST

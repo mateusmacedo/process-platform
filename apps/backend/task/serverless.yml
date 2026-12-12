@@ -80,6 +80,7 @@ provider:
             - ${ssm:${self:custom.ssm}/task/table/arn}
             - ${ssm:${self:custom.ssm}/task/table/arn}/index/gsi1
             - ${ssm:${self:custom.ssm}/task/table/arn}/index/gsi2
+            - ${ssm:${self:custom.ssm}/task/table/arn}/index/gsi4
 
 package:
   individually: true
@@ -102,6 +103,18 @@ functions:
           method: get
       - httpApi:
           path: /v1/workspaces/{workspaceId}/tasks/{taskId}/decisions
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/me/tasks
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/tasks/{taskId}/claims
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/tasks/{taskId}/claims/current
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/tasks/{taskId}/assignments
           method: post
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
