@@ -90,9 +90,11 @@ module "run_table" {
 
 # NOTE: dados do serviço task (ADR 0030 e ADR 0040): as tarefas humanas, a
 # idempotência e a outbox numa tabela só. O `gsi1` lista as tarefas do workspace
-# por estado, o `gsi2`, as tarefas do quadro por estado, e o `gsi3`, a outbox
-# pendente. O stream alimenta o publicador da outbox, e o TTL limpa a
-# idempotência e a outbox (ADR 0032).
+# por estado, o `gsi2`, as tarefas do quadro por estado, o `gsi3`, a outbox
+# pendente, e o `gsi4`, as tarefas de um responsável (pessoa, papel do
+# workspace ou qualquer membro) por estado, para a caixa de quem chama. O
+# stream alimenta o publicador da outbox, e o TTL limpa a idempotência e a
+# outbox (ADR 0032).
 module "task_table" {
   source = "../../../modules/dynamodb-table"
 
@@ -104,6 +106,7 @@ module "task_table" {
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
     { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
+    { name = "gsi4", hash_key = "gsi4pk", range_key = "gsi4sk" },
   ]
 }
 
