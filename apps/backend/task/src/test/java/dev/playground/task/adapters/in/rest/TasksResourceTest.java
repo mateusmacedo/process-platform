@@ -11,12 +11,17 @@ import static org.hamcrest.Matchers.nullValue;
 
 import dev.playground.task.core.application.service.ListTasks;
 import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.PersonId;
+import dev.playground.task.core.domain.model.RoleId;
+import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskState;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 @QuarkusTest
@@ -24,6 +29,8 @@ import org.junit.jupiter.api.Test;
 @OidcSecurity(claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
     @Claim(key = "sub", value = "sub-ana")})
 class TasksResourceTest extends ResourceTestBase {
+
+  private static final RoleId BUYERS = new RoleId("role-buyers");
 
   private void close(HumanTask task) {
     tasks.put(WORKSPACE, new HumanTask(task.id(), task.workspace(),
@@ -132,7 +139,56 @@ class TasksResourceTest extends ResourceTestBase {
         .body("openedAt", equalTo("2026-12-10T12:01:00Z"))
         .body("$", not(hasKey("activationId")))
         .body("$", not(hasKey("runVersion")))
-        .body("$", not(hasKey("revision")));
+        .body("$", not(hasKey("revision")))
+        .body("assignee.kind", equalTo("anyone"))
+        .body("assignee.id", nullValue()).body("claim", nullValue())
+        .body("dueAt", nullValue());
+  }
+
+  @Test
+  void showsWhoAnswersWhoClaimedAndWhenTheTaskIsDue() {
+    tasks.put(WORKSPACE,
+        claimedBy(store("token-1", TaskAssignee.role(BUYERS),
+            Optional.of(Instant.parse("2026-12-20T18:00:00Z"))), "p-ana"));
+    roles("p-ana", "role-buyers");
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("assignee.kind", equalTo("role"))
+        .body("assignee.id", equalTo("role-buyers"))
+        .body("claim.personId", equalTo("p-ana"))
+        .body("claim.claimedAt", equalTo("2026-12-10T12:00:00Z"))
+        .body("dueAt", equalTo("2026-12-20T18:00:00Z"));
+  }
+
+  @Test
+  void hidesTheTaskOfARoleThePersonDoesNotHave() {
+    store("token-1", TaskAssignee.role(BUYERS), Optional.empty());
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(404)
+        .body("error.code", equalTo("not_found"));
+  }
+
+  @Test
+  void listsOnlyTheTasksThePersonSeesUnlessSheAssignsThem() {
+    store("token-1", TaskAssignee.role(BUYERS), Optional.empty());
+    store("token-2", TaskAssignee.person(new PersonId("p-ana")),
+        Optional.empty());
+
+    given().when().get(TASKS).then().statusCode(200)
+        .body("items.taskId", contains("r-1.token-2"));
+
+    grant(List.of("tasks:read", "tasks:assign"));
+
+    given().when().get(TASKS).then().statusCode(200)
+        .body("items.taskId", contains("r-1.token-1", "r-1.token-2"));
+  }
+
+  @Test
+  void acceptsTheExpiredState() {
+    store("token-1", "b-1", approvalForm(), 1);
+
+    given().queryParam("state", "expired").when().get(TASKS).then()
+        .statusCode(200).body("items", empty());
   }
 
   @Test

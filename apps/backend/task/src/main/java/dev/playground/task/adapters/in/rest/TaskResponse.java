@@ -3,6 +3,8 @@ package dev.playground.task.adapters.in.rest;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.playground.task.core.domain.model.Decided;
 import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.TaskAssignee;
+import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskForm;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,8 +16,9 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * quadro a que pertence, a etapa com o que dá para fazer nela e os valores
  * com que os campos começam ({@code initialValues}, pelo id do campo: o texto
  * do campo ou a marca da caixa, calculados pelo interpretador), a última
- * decisão, quando houver, e por que o processo a recusou ({@code rejection}),
- * até a pessoa decidir de novo.
+ * decisão, quando houver, por que o processo a recusou ({@code rejection}),
+ * até a pessoa decidir de novo, quem responde por ela ({@code assignee}), quem
+ * a assumiu ({@code claim}) e quando ela vence ({@code dueAt}).
  *
  * <p>
  * NOTE: sem dado técnico do motor: a ficha da ativação, a pausa da execução
@@ -26,8 +29,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
     String boardId, String processId, int processVersion, String step,
     String stepName,
     @Schema(enumeration = {
-        "open", "blocked", "decided", "superseded",
-        "closed"}) String state,
+        "open", "blocked", "decided", "superseded", "closed",
+        "expired"}) String state,
     @Schema(enumeration = {"task", "human-task", "approval", "decision",
         "inclusive-split", "subprocess", "automated-task", "send-message",
         "timer", "wait-event"}) String nodeKind,
@@ -35,7 +38,42 @@ public record TaskResponse(String taskId, String runId, String cardId,
     List<StepOption> choices, List<StepException> exceptions,
     List<StepField> fields, Map<String, Object> initialValues,
     @Schema(nullable = true) Decision decision,
-    String openedAt, @Schema(nullable = true) String rejection) {
+    String openedAt, @Schema(nullable = true) String rejection,
+    Assignee assignee, @Schema(nullable = true) Claim claim,
+    @Schema(nullable = true) String dueAt) {
+
+  private static final String PERSON = "person";
+  private static final String ROLE = "role";
+  private static final String ANYONE = "anyone";
+
+  /**
+   * Quem responde pela tarefa: uma pessoa ({@code person}, pelo ID interno),
+   * um papel do workspace ({@code role}, pelo ID) ou qualquer membro com a
+   * permissão ({@code anyone}, sem {@code id}).
+   */
+  public record Assignee(
+      @Schema(enumeration = {
+          "person", "role", "anyone"}) String kind,
+      @Schema(nullable = true) String id) {
+
+    static Assignee of(TaskAssignee assignee) {
+      if (assignee instanceof TaskAssignee.Person person) {
+        return new Assignee(PERSON, person.person().value());
+      }
+      if (assignee instanceof TaskAssignee.Role role) {
+        return new Assignee(ROLE, role.role().value());
+      }
+      return new Assignee(ANYONE, null);
+    }
+  }
+
+  /** Quem assumiu a tarefa, pelo ID interno, e quando. */
+  public record Claim(String personId, String claimedAt) {
+
+    static Claim of(TaskClaim claim) {
+      return new Claim(claim.person().value(), claim.at().toString());
+    }
+  }
 
   /** Uma saída que a escolha aceita. */
   public record StepOption(String id, String name) {
@@ -90,7 +128,9 @@ public record TaskResponse(String taskId, String runId, String cardId,
         options(form.choices()), exceptions(form.exceptions()),
         fields(form.fields()), form.initialValues(),
         task.decided().map(Decision::of).orElse(null),
-        task.openedAt().toString(), task.rejection().orElse(null));
+        task.openedAt().toString(), task.rejection().orElse(null),
+        Assignee.of(task.assignee()), task.claim().map(Claim::of).orElse(null),
+        task.dueAt().map(Object::toString).orElse(null));
   }
 
   private static List<StepException> exceptions(

@@ -1,6 +1,7 @@
 package dev.playground.task.adapters.in.rest;
 
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import dev.playground.task.adapters.out.persistence.InMemoryReceipts;
@@ -13,8 +14,11 @@ import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.CardId;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.IdempotencyKey;
+import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.ProcessRef;
 import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.TaskAssignee;
+import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskForm.FieldType;
@@ -28,16 +32,18 @@ import dev.playground.task.core.domain.model.WorkspaceId;
 import io.quarkus.test.InjectMock;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.WebApplicationException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.junit.jupiter.api.BeforeEach;
 
 /**
- * O que os testes das rotas dividem: a pessoa logada, as permissões que o
- * {@code access} responde, as tarefas guardadas e os fakes em memória,
- * esvaziados a cada teste.
+ * O que os testes das rotas dividem: a pessoa logada, as permissões e os
+ * papéis que o {@code access} responde (por padrão, toda pessoa é membro sem
+ * papel), as tarefas guardadas e os fakes em memória, esvaziados a cada teste.
  */
 abstract class ResourceTestBase {
 
@@ -57,17 +63,53 @@ abstract class ResourceTestBase {
   @Inject
   InMemoryReceipts receipts;
 
+  private String person = "p-ana";
+
   @BeforeEach
   void startEmpty() {
     tasks.clear();
     receipts.clear();
+    person = "p-ana";
     grant(ALL);
+    when(access.member(anyString(), anyString(), anyString()))
+        .thenAnswer(call -> Uni.createFrom()
+            .item(new AccessClient.Member(call.getArgument(2), List.of())));
   }
 
   void grant(List<String> permissions) {
     when(access.me(anyString())).thenReturn(Uni.createFrom()
-        .item(new AccessClient.Me("p-ana", List.of(
+        .item(new AccessClient.Me(person, List.of(
             new AccessClient.JoinedWorkspace("w-1", permissions)))));
+  }
+
+  /** A pessoa logada passa a ser outra, com essas permissões. */
+  void actAs(String someone, List<String> permissions) {
+    person = someone;
+    grant(permissions);
+  }
+
+  /** A pessoa participa do workspace só com esses papéis. */
+  void roles(String someone, String... roles) {
+    when(access.member(anyString(), eq("w-1"), eq(someone)))
+        .thenReturn(Uni.createFrom()
+            .item(new AccessClient.Member(someone, List.of(roles))));
+  }
+
+  /** A pessoa não participa do workspace: o access responde 404. */
+  void outsider(String someone) {
+    when(access.member(anyString(), eq("w-1"), eq(someone))).thenReturn(
+        Uni.createFrom().failure(new WebApplicationException(404)));
+  }
+
+  /** A mesma tarefa, assumida pela pessoa e gravada de novo. */
+  static HumanTask claimedBy(HumanTask task, String someone) {
+    return new HumanTask(task.id(), task.workspace(), task.run(),
+        task.activation(), task.card(), task.board(), task.process(),
+        task.step(), task.stepName(), task.form(), task.state(),
+        task.runPause(), task.decided(), task.openedAt(),
+        task.revision().next(), task.rejection(), task.assignee(),
+        Optional.of(new TaskClaim(new PersonId(someone), OPENED)),
+        task.dueAt());
   }
 
   static TaskForm approvalForm() {
@@ -91,11 +133,23 @@ abstract class ResourceTestBase {
   /** A tarefa aberta da ficha, no quadro, aberta minutos depois da base. */
   HumanTask store(String token, String board, TaskForm form,
       long minutesAfter) {
+    return store(token, board, form, minutesAfter, TaskAssignee.anyone(),
+        Optional.empty());
+  }
+
+  /** A aprovação aberta no quadro b-1, do responsável e com o prazo dados. */
+  HumanTask store(String token, TaskAssignee assignee,
+      Optional<Instant> dueAt) {
+    return store(token, "b-1", approvalForm(), 0, assignee, dueAt);
+  }
+
+  HumanTask store(String token, String board, TaskForm form,
+      long minutesAfter, TaskAssignee assignee, Optional<Instant> dueAt) {
     ActivationId activation = new ActivationId(token);
     TaskDispatch dispatch = new TaskDispatch(WORKSPACE,
         TaskId.of(RUN, activation), RUN, activation, new CardId("c-1"),
         new BoardId(board), new ProcessRef("p-buy", 2), "n-approve",
-        "Aprovar compra", form);
+        "Aprovar compra", form, assignee, dueAt);
     Authorship by = new Authorship(WORKSPACE, Actor.system(),
         new IdempotencyKey("evt-" + token),
         OPENED.plusSeconds(minutesAfter * 60));

@@ -11,6 +11,8 @@ import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.Authorship;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.IdempotencyKey;
+import dev.playground.task.core.domain.model.RoleId;
+import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
 import dev.playground.task.core.domain.model.TaskId;
@@ -22,6 +24,7 @@ import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -140,7 +143,7 @@ class TaskDecisionsResourceTest extends ResourceTestBase {
   }
 
   @Test
-  void refusesASupersededTaskWithTaskClosed() {
+  void refusesASupersededTaskWithTaskSuperseded() {
     HumanTask task = store("token-1", "b-1", approvalForm(), 0);
     Authorship by = new Authorship(WORKSPACE, Actor.system(),
         new IdempotencyKey("evt-x"), OPENED);
@@ -149,7 +152,46 @@ class TaskDecisionsResourceTest extends ResourceTestBase {
         .state(), TaskState.SUPERSEDED);
 
     decide("k-1", CHOOSE).then().statusCode(409)
-        .body("error.code", equalTo("task_closed"));
+        .body("error.code", equalTo("task_superseded"));
+  }
+
+  @Test
+  void refusesALateDecisionWithTaskExpired() {
+    store("token-1", TaskAssignee.anyone(),
+        Optional.of(Instant.parse("2020-01-01T00:00:00Z")));
+
+    decide("k-1", CHOOSE).then().statusCode(409)
+        .body("error.code", equalTo("task_expired"));
+  }
+
+  @Test
+  void refusesWhoDoesNotAnswerForTheTaskWithNotAssignee() {
+    store("token-1", TaskAssignee.role(new RoleId("role-buyers")),
+        Optional.empty());
+
+    decide("k-1", CHOOSE).then().statusCode(403)
+        .body("error.code", equalTo("not_assignee"));
+  }
+
+  @Test
+  void refusesATaskClaimedByAnotherPersonWithNotAssignee() {
+    tasks.put(WORKSPACE, claimedBy(store("token-1", "b-1", approvalForm(), 0),
+        "p-bruno"));
+
+    decide("k-1", CHOOSE).then().statusCode(403)
+        .body("error.code", equalTo("not_assignee"));
+  }
+
+  @Test
+  void whoHasTheRoleDecidesTheTaskOfTheRoleAndClaimsIt() {
+    store("token-1", TaskAssignee.role(new RoleId("role-buyers")),
+        Optional.empty());
+    roles("p-ana", "role-buyers");
+
+    decide("k-1", CHOOSE).then().statusCode(202);
+
+    assertEquals("p-ana", tasks.get(WORKSPACE, TASK).claim().orElseThrow()
+        .person().value());
   }
 
   @Test

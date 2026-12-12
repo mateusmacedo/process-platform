@@ -22,6 +22,21 @@ class AuthenticationTest {
   }
 
   @Test
+  void refusesTheInboxClaimsAndAssignmentsWithoutAToken() {
+    given().when().get("/v1/workspaces/w-1/me/tasks").then().statusCode(401);
+    given().header("Idempotency-Key", "k-1").when()
+        .post("/v1/workspaces/w-1/tasks/r-1.token-1/claims").then()
+        .statusCode(401);
+    given().header("Idempotency-Key", "k-1").when()
+        .delete("/v1/workspaces/w-1/tasks/r-1.token-1/claims/current").then()
+        .statusCode(401);
+    given().header("Idempotency-Key", "k-1").contentType("application/json")
+        .body("{\"kind\":\"anyone\"}").when()
+        .post("/v1/workspaces/w-1/tasks/r-1.token-1/assignments").then()
+        .statusCode(401);
+  }
+
+  @Test
   void answersTheHealthCheckWithoutAToken() {
     given().when().get("/health").then().statusCode(200);
   }

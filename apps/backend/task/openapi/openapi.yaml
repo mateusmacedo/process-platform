@@ -1,6 +1,43 @@
 ---
 components:
   schemas:
+    Assignee:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - person
+          - role
+          - anyone
+        id:
+          type:
+          - string
+          - "null"
+    AssignmentRequest:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          enum:
+          - person
+          - role
+          - anyone
+          pattern: person|role|anyone
+        id:
+          type:
+          - string
+          - "null"
+          description: O ID da pessoa ou do papel; ausente em anyone
+    Claim:
+      type: object
+      properties:
+        personId:
+          type: string
+        claimedAt:
+          type: string
     Decision:
       type: object
       properties:
@@ -171,6 +208,7 @@ components:
           - decided
           - superseded
           - closed
+          - expired
         nodeKind:
           type: string
           enum:
@@ -214,6 +252,16 @@ components:
           type:
           - string
           - "null"
+        assignee:
+          $ref: "#/components/schemas/Assignee"
+        claim:
+          anyOf:
+          - $ref: "#/components/schemas/Claim"
+          - type: "null"
+        dueAt:
+          type:
+          - string
+          - "null"
     TasksResponse:
       type: object
       properties:
@@ -235,6 +283,65 @@ openapi: 3.1.0
 tags:
 - name: Tasks Resource
 paths:
+  /v1/workspaces/{workspaceId}/me/tasks:
+    get:
+      tags:
+      - Tasks Resource
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - description: O nextCursor da página anterior
+        name: cursor
+        in: query
+        schema:
+          type: string
+      - description: "O estado das tarefas; sem ele, todos"
+        schema:
+          type: string
+          enum:
+          - open
+          - blocked
+          - decided
+          - superseded
+          - closed
+          - expired
+        name: state
+        in: query
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Uma página das tarefas de quem pede, pelo estado e, dentro\
+            \ dele, da aberta há mais tempo para a mais nova"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TasksResponse"
+        "400":
+          description: Estado desconhecido ou cursor de outra lista
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/tasks:
     get:
       tags:
@@ -265,6 +372,7 @@ paths:
           - decided
           - superseded
           - closed
+          - expired
         name: state
         in: query
       responses:
@@ -335,7 +443,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TaskResponse"
         "404":
-          description: Tarefa não encontrada
+          description: Tarefa não encontrada ou que a pessoa não vê
           content:
             application/json:
               schema:
@@ -343,6 +451,224 @@ paths:
         "401":
           description: Not Authorized
       summary: View
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}/assignments:
+    post:
+      tags:
+      - Tasks Resource
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentRequest"
+        required: true
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tarefa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: A tarefa reatribuída
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A tarefa já fechou, foi superada ou venceu (task_closed, task_superseded,\
+            \ task_expired), a chave de idempotência foi usada em outro pedido (idempotency_key_reused)\
+            \ ou outro pedido mudava a tarefa ao mesmo tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: A pessoa escolhida não participa do workspace (assignee_not_member)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Assign
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}/claims:
+    post:
+      tags:
+      - Tasks Resource
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      responses:
+        "400":
+          description: Idempotency-Key ausente ou fora do formato
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tarefa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: A tarefa assumida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "403":
+          description: Sem a permissão tasks:complete (forbidden) ou sem responder
+            pela tarefa (not_eligible)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Outra pessoa já assumiu (task_already_claimed), o prazo venceu\
+            \ (task_expired), a etapa foi resolvida sem a tarefa (task_superseded),\
+            \ a tarefa já foi decidida ou fechada (task_closed), a chave de idempotê\
+            ncia foi usada em outro pedido (idempotency_key_reused) ou outro pedido\
+            \ mudava a tarefa ao mesmo tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Claim
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}/claims/current:
+    delete:
+      tags:
+      - Tasks Resource
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      responses:
+        "400":
+          description: Idempotency-Key ausente ou fora do formato
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tarefa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: A tarefa devolvida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "403":
+          description: Sem a permissão tasks:complete (forbidden) ou a tarefa assumida
+            por outra pessoa (not_assignee)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A tarefa já foi decidida, fechada, superada ou vencida (task_closed,\
+            \ task_superseded, task_expired), a chave de idempotência foi usada em\
+            \ outro pedido (idempotency_key_reused) ou outro pedido mudava a tarefa\
+            \ ao mesmo tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Release
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/tasks/{taskId}/decisions:
@@ -376,7 +702,8 @@ paths:
         required: true
       responses:
         "403":
-          description: Sem permissão
+          description: "Sem a permissão tasks:complete (forbidden), sem responder\
+            \ pela tarefa ou com ela assumida por outra pessoa (not_assignee)"
           content:
             application/json:
               schema:
@@ -412,10 +739,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "A tarefa já foi decidida ou fechada (task_closed), a execuç\
-            ão está pausada (run_paused), a chave de idempotência foi usada em outro\
-            \ pedido (idempotency_key_reused) ou outro pedido mudava a tarefa ao mesmo\
-            \ tempo (conflict)"
+          description: "A tarefa já foi decidida ou fechada (task_closed), a etapa\
+            \ foi resolvida sem ela (task_superseded), o prazo venceu (task_expired),\
+            \ a execução está pausada (run_paused), a chave de idempotência foi usada\
+            \ em outro pedido (idempotency_key_reused) ou outro pedido mudava a tarefa\
+            \ ao mesmo tempo (conflict)"
           content:
             application/json:
               schema:

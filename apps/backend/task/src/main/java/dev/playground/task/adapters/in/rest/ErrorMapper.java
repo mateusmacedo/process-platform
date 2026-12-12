@@ -16,6 +16,7 @@ public class ErrorMapper {
   private static final int FORBIDDEN = 403;
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
+  private static final int UNPROCESSABLE = 422;
 
   @ServerExceptionMapper
   public Response domain(TaskError error, HttpHeaders headers) {
@@ -26,10 +27,12 @@ public class ErrorMapper {
   private static int statusOf(TaskError.Code code) {
     return switch (code) {
       case INVALID_INPUT -> BAD_REQUEST;
-      case FORBIDDEN -> FORBIDDEN;
+      case FORBIDDEN, NOT_ELIGIBLE, NOT_ASSIGNEE -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
-      case CONFLICT, TASK_CLOSED, RUN_PAUSED, IDEMPOTENCY_KEY_REUSED ->
+      case CONFLICT, TASK_CLOSED, RUN_PAUSED, IDEMPOTENCY_KEY_REUSED,
+          TASK_ALREADY_CLAIMED, TASK_EXPIRED, TASK_SUPERSEDED ->
         CONFLICT;
+      case ASSIGNEE_NOT_MEMBER -> UNPROCESSABLE;
     };
   }
 }

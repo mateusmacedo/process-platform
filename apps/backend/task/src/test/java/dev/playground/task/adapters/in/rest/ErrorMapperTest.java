@@ -35,7 +35,21 @@ class ErrorMapperTest {
             409, "run_paused"),
         Arguments.of(
             (Function<String, TaskError>) TaskError::idempotencyKeyReused,
-            409, "idempotency_key_reused"));
+            409, "idempotency_key_reused"),
+        Arguments.of((Function<String, TaskError>) TaskError::notEligible,
+            403, "not_eligible"),
+        Arguments.of((Function<String, TaskError>) TaskError::notAssignee,
+            403, "not_assignee"),
+        Arguments.of(
+            (Function<String, TaskError>) TaskError::taskAlreadyClaimed, 409,
+            "task_already_claimed"),
+        Arguments.of((Function<String, TaskError>) TaskError::taskExpired,
+            409, "task_expired"),
+        Arguments.of((Function<String, TaskError>) TaskError::taskSuperseded,
+            409, "task_superseded"),
+        Arguments.of(
+            (Function<String, TaskError>) TaskError::assigneeNotMember, 422,
+            "assignee_not_member"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")
