@@ -3,6 +3,10 @@ package dev.playground.process.core.application.service;
 import static dev.playground.process.core.application.service.Scenario.WS;
 import static dev.playground.process.core.application.service.Scenario.await;
 import static dev.playground.process.core.application.service.Scenario.failureOf;
+import static dev.playground.process.graph.domain.model.TestGraphs.end;
+import static dev.playground.process.graph.domain.model.TestGraphs.graph;
+import static dev.playground.process.graph.domain.model.TestGraphs.link;
+import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -16,7 +20,12 @@ import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessSummary;
 import dev.playground.process.core.domain.model.StoredVersion;
+import dev.playground.process.core.domain.model.ValidationIssue;
 import dev.playground.process.core.domain.model.VersionSummary;
+import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -124,6 +133,22 @@ class PublicationTest {
     assertFalse(refused.issues().isEmpty());
     assertEquals(0, scenario.definitions.get(WS, created.id()).definition()
         .latestVersion());
+  }
+
+  @Test
+  void refusesADueInWithoutTheExpiredPath() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ROLE, "R")
+        .with(NodeField.DUE_IN, new Duration(8, "hours"));
+    ProcessSummary created = scenario.create("Admissão",
+        graph(List.of(node("s", NodeKind.START), human, end("e")),
+            List.of(link("s", "h"), link("h", "e"))));
+
+    ProcessError refused = assertThrows(ProcessError.class, () -> await(
+        scenario.publishVersion().execute(publication(created, "k-1"))));
+
+    assertEquals(ProcessError.Code.INVALID_GRAPH, refused.code());
+    assertEquals(List.of("port-unlinked:expired:h"),
+        refused.issues().stream().map(ValidationIssue::key).toList());
   }
 
   @Test

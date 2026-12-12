@@ -1,5 +1,6 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.DataMapping;
@@ -107,6 +108,7 @@ public final class CanonicalGraph {
       case Duration duration -> duration(duration);
       case Schedule schedule -> schedule(schedule);
       case CalledProcess called -> called(called);
+      case Assignee assignee -> assignee(assignee);
       case Graph inner -> object(levelMembers(inner));
       case List<?> items -> list(items);
       default -> throw new IllegalArgumentException(
@@ -159,6 +161,13 @@ public final class CanonicalGraph {
     members.put("definitionId", string(called.definitionId()));
     members.put("name", string(called.name()));
     members.put("version", String.valueOf(called.version()));
+    return object(members);
+  }
+
+  private static String assignee(Assignee assignee) {
+    Map<String, String> members = new TreeMap<>();
+    putText(members, "id", assignee.id());
+    members.put("kind", string(assignee.kind()));
     return object(members);
   }
 

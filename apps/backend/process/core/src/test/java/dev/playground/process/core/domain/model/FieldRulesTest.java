@@ -8,6 +8,7 @@ import static dev.playground.process.graph.domain.model.TestGraphs.link;
 import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.Duration;
 import dev.playground.process.graph.domain.model.Graph;
@@ -36,6 +37,34 @@ class FieldRulesTest {
     ValidationIssue invalid = issue(issues, "invalid-" + code + ":n");
     assertEquals("n: " + label + " inválido.", invalid.message());
     assertEquals(code, invalid.field());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"group,g-1", "role,", "role,' '", "person,''",
+      "card-assignee,p-1"})
+  void flagsAnAssigneeOutOfTheThreeShapes(String kind, String id) {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ASSIGNEE,
+        new Assignee(kind, id));
+
+    ValidationIssue invalid = issue(FieldRules.formatIssues(human),
+        "invalid-assignee:h");
+
+    assertEquals("h: responsável inválido.", invalid.message());
+    assertEquals("assignee", invalid.field());
+    assertEquals(Severity.ERROR, invalid.severity());
+  }
+
+  @Test
+  void acceptsARoleAPersonAndTheCardAssignee() {
+    Node human = node("h", NodeKind.HUMAN_TASK);
+
+    assertEquals(List.of(), FieldRules.formatIssues(human));
+    assertEquals(List.of(), FieldRules.formatIssues(human
+        .with(NodeField.ASSIGNEE, new Assignee("role", "r-1"))));
+    assertEquals(List.of(), FieldRules.formatIssues(human
+        .with(NodeField.ASSIGNEE, new Assignee("person", "p-1"))));
+    assertEquals(List.of(), FieldRules.formatIssues(human
+        .with(NodeField.ASSIGNEE, new Assignee("card-assignee", null))));
   }
 
   @Test

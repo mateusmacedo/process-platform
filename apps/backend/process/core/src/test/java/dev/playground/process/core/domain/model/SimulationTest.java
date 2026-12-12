@@ -119,6 +119,31 @@ class SimulationTest {
   }
 
   @Test
+  void theDueInOfAHumanTaskExpiresByTheExpiredExit() {
+    Node human = withFields(node("h", NodeKind.HUMAN_TASK),
+        RunGraphs.required("nota", "text"))
+        .with(NodeField.DUE_IN, RunGraphs.hours(4));
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), human, task("late"), end("e")),
+        List.of(link("s", "h"), link("h", "e"),
+            link("h", Ports.EXPIRED, "late"), link("late", "e")));
+
+    SimulationResult result = run(drawing, Map.of(),
+        List.of(new RunEvent.DeadlineReached("h", null, null)));
+
+    assertEquals(1, result.applied());
+    assertEquals(List.of("late"),
+        result.open().stream().map(RunOpenStep::step).toList());
+    assertEquals("Prazo expirado", result.data().get("h").exit());
+    assertTrue(result.takenExits().contains("h:expired"));
+    assertTrue(result.trail().contains(new RunEffect.StepResolved("h", "h",
+        RunEffect.ResolvedBy.DEADLINE,
+        List.of(new RunEffect.ExitTaken(Ports.EXPIRED, "Prazo expirado",
+            null)),
+        List.of(), null)));
+  }
+
+  @Test
   void stopsAtTheFirstRefusedAnswerAndSaysWhichOne() {
     List<RunEvent> answers = List.of(choose("ok", "rejected"),
         complete("pay"));

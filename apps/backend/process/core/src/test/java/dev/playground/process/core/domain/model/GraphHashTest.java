@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.DataMapping;
@@ -37,6 +38,20 @@ class GraphHashTest {
         + "\"format\":1,\"lanes\":[{\"id\":\"l1\",\"name\":\"Compras\"}],"
         + "\"nodes\":[{\"data\":{},\"id\":\"s\",\"kind\":\"start\","
         + "\"label\":\"Início\",\"laneId\":\"l1\"}]}", text);
+  }
+
+  @Test
+  void writesTheAssigneeWithTheIdOnlyWhenItHasOne() {
+    Node byRole = node("a", NodeKind.HUMAN_TASK).with(NodeField.ASSIGNEE,
+        new Assignee("role", "r-1"));
+    Node byCard = node("b", NodeKind.APPROVAL).with(NodeField.ASSIGNEE,
+        new Assignee("card-assignee", null));
+
+    String text = CanonicalGraph.text(graph(List.of(byRole, byCard),
+        List.of()));
+
+    assertContains(text, "\"assignee\":{\"id\":\"r-1\",\"kind\":\"role\"}");
+    assertContains(text, "\"assignee\":{\"kind\":\"card-assignee\"}");
   }
 
   @Test
