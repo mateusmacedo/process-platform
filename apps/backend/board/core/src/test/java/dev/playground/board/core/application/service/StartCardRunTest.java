@@ -80,7 +80,7 @@ class StartCardRunTest {
     assertEquals(SAVED.next(), started.card().revision());
     assertEquals(List.of(new RunStartRequested(occurrence("card-1"), "run-1",
         "card-1", "b-compras", "contract-review", 2, "proc-contratos", 5,
-        List.of(), "manual")), purchases.log.facts());
+        List.of(), "manual", null)), purchases.log.facts());
     assertEquals(started.card(), purchases.cards.get(WORKSPACE, CONTRACT));
   }
 
