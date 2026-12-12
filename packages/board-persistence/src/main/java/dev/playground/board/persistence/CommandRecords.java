@@ -1,5 +1,6 @@
 package dev.playground.board.persistence;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.BoardError;
@@ -220,10 +221,20 @@ public class CommandRecords {
         new CardId(occurrence.aggregateId()), entry), true);
   }
 
-  /** Os campos do fato sem a ocorrência, que o envelope já leva. */
+  /**
+   * Os campos do fato sem a ocorrência, que o envelope já leva, e sem os campos
+   * opcionais vazios (nulos), que o esquema da mensagem não aceita.
+   */
   static String body(DomainFact fact) {
     ObjectNode fields = JSON.valueToTree(fact);
     fields.remove("occurrence");
+    List<String> absent = new ArrayList<>();
+    for (Map.Entry<String, JsonNode> field : fields.properties()) {
+      if (field.getValue().isNull()) {
+        absent.add(field.getKey());
+      }
+    }
+    fields.remove(absent);
     return fields.toString();
   }
 

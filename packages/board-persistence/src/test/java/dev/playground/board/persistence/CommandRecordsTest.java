@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Authorship;
@@ -291,6 +292,21 @@ class CommandRecordsTest {
             canceled -> stale)));
 
     assertSame(stale, error);
+  }
+
+  @Test
+  void leavesTheEmptyOptionalFieldsOutOfTheBody() throws Exception {
+    CardFact.RunStartRequested unassigned = new CardFact.RunStartRequested(
+        BY.occurrence("card-1"), "run-1", "card-1", "b-1", "review", 2,
+        "proc-1", 3, List.of(), "manual", null);
+    CardFact.RunStartRequested assigned = new CardFact.RunStartRequested(
+        BY.occurrence("card-1"), "run-1", "card-1", "b-1", "review", 2,
+        "proc-1", 3, List.of(), "manual", "p-bia");
+
+    assertFalse(new ObjectMapper().readTree(CommandRecords.body(unassigned))
+        .has("cardAssignee"));
+    assertEquals("p-bia", new ObjectMapper()
+        .readTree(CommandRecords.body(assigned)).get("cardAssignee").asText());
   }
 
   @Test
