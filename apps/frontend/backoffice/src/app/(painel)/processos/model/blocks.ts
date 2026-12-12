@@ -66,6 +66,19 @@ export type EndOutcome =
   | 'expired'
   | 'other';
 
+/** As formas do responsável, com o nome que o documento grava. */
+export type AssigneeKind = 'role' | 'person' | 'card-assignee';
+
+/**
+ * Quem responde pela tarefa humana ou pela aprovação: um papel do workspace ou uma pessoa que participa dele, pelo id,
+ * ou o responsável do cartão, sem id. O papel e a pessoa ficam sem `id` enquanto não foram escolhidos, e a validação do
+ * serviço aponta o responsável incompleto.
+ */
+export interface Assignee {
+  readonly kind: AssigneeKind;
+  readonly id?: string;
+}
+
 /** Um dado calculado por uma expressão: a entrada ou a saída de um subprocesso. */
 export interface DataMapping {
   readonly id: string;
@@ -100,8 +113,11 @@ export type BlockData = {
   readonly schedule?: Schedule;
   readonly triggerMessage?: string;
   readonly role?: string;
+  /** Sem ele, a tarefa é de qualquer membro com a permissão de decidir tarefas. */
+  readonly assignee?: Assignee;
   readonly instructions?: string;
   readonly expectedResult?: string;
+  /** Prazo de atendimento; com ele, a tarefa humana e a aprovação ganham a saída "Prazo expirado". */
   readonly dueIn?: Duration;
   readonly system?: string;
   readonly operation?: string;

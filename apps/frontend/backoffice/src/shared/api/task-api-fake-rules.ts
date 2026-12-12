@@ -1,0 +1,262 @@
+import { type ApiFailure, failed, kindOfStatus } from './api-result';
+import type { TaskAssignment, TaskDecision, TasksListing } from './task-api';
+import type {
+  DecisionReceipt,
+  TaskData,
+  TaskDecisionData,
+  TaskState,
+} from './task-contract';
+
+/** Quando o falso grava a decisão e quando a tarefa é assumida. */
+export const FAKE_DECIDED_AT = '2026-12-10T12:00:00.000Z';
+export const FAKE_CLAIMED_AT = '2026-12-10T11:00:00.000Z';
+
+/**
+ * Quem chama o falso, como o `task` o vê: a pessoa, os papéis dela no workspace e se ela distribui as tarefas
+ * (`tasks:assign`). O padrão é a pessoa do painel de teste, sem papéis, que distribui as tarefas e por isso vê todas.
+ */
+export interface FakeCaller {
+  readonly personId: string;
+  readonly roles: readonly string[];
+  readonly assigns: boolean;
+}
+
+export const FAKE_CALLER: FakeCaller = {
+  personId: 'person-1',
+  roles: [],
+  assigns: true,
+};
+
+export interface TaskRefusalParams {
+  readonly status: number;
+  readonly code: string;
+  /** O motivo que o serviço escreveu; sem ele, o próprio `code`. */
+  readonly title?: string;
+}
+
+/** Uma recusa do `task` com o `code` e o status dados. */
+export function taskRefusal(params: TaskRefusalParams): ApiFailure {
+  const { status, code, title = code } = params;
+  return failed({
+    kind: kindOfStatus(status),
+    status,
+    problem: { type: code, title, status },
+  });
+}
+
+export const NOT_FOUND = taskRefusal({ status: 404, code: 'not_found' });
+
+export interface CallerParams {
+  readonly task: TaskData;
+  readonly caller: FakeCaller;
+}
+
+/** A regra do `task`: responde pela tarefa a pessoa dela, quem tem o papel dela ou qualquer membro, sem responsável. */
+export function isEligible({ task, caller }: CallerParams): boolean {
+  const { kind, id } = task.assignee;
+  if (kind === 'person') {
+    return id === caller.personId;
+  }
+  if (kind === 'role') {
+    return id !== null && caller.roles.includes(id);
+  }
+  return true;
+}
+
+/** Vê a tarefa quem responde por ela ou quem distribui as tarefas. */
+export function isVisible(params: CallerParams): boolean {
+  return params.caller.assigns || isEligible(params);
+}
+
+export interface MatchParams {
+  readonly task: TaskData;
+  readonly listing: Pick<TasksListing, 'state' | 'boardId'>;
+}
+
+export function matches({ task, listing }: MatchParams): boolean {
+  if (listing.state && task.state !== listing.state) {
+    return false;
+  }
+  return !listing.boardId || task.boardId === listing.boardId;
+}
+
+const FINAL_STATES: ReadonlySet<TaskState> = new Set([
+  'superseded',
+  'closed',
+  'expired',
+]);
+
+/** A recusa de quem pede ação sobre uma tarefa que já terminou, pelo estado dela. */
+function endedRefusal(state: TaskState): ApiFailure {
+  if (state === 'superseded') {
+    return taskRefusal({ status: 409, code: 'task_superseded' });
+  }
+  if (state === 'expired') {
+    return taskRefusal({ status: 409, code: 'task_expired' });
+  }
+  return taskRefusal({ status: 409, code: 'task_closed' });
+}
+
+function isActionable(state: TaskState): boolean {
+  return !FINAL_STATES.has(state) && state !== 'decided';
+}
+
+/** Quem pede, a hora e os membros do workspace, com que cada regra confere o pedido. */
+export interface RuleContext {
+  readonly caller: FakeCaller;
+  readonly now: Date;
+  /** As pessoas que participam do workspace; sem a lista, toda pessoa participa. */
+  readonly members?: readonly string[];
+}
+
+/** O que a regra devolve: a tarefa como fica e a resposta do serviço, ou a recusa. */
+export type TaskChange<T> =
+  | { readonly ok: true; readonly task: TaskData; readonly response: T }
+  | ApiFailure;
+
+interface ChangedParams<T> {
+  readonly task: TaskData;
+  readonly response: T;
+}
+
+function changed<T>({ task, response }: ChangedParams<T>): TaskChange<T> {
+  return { ok: true, task, response };
+}
+
+/** A tarefa que quem chama vê e o contexto do pedido, que toda regra recebe. */
+export interface RuleParams {
+  readonly task: TaskData;
+  readonly context: RuleContext;
+}
+
+interface ActionRefusalParams extends RuleParams {
+  /** O `code` de quem não responde pela tarefa: `not_eligible` ao assumir, `not_assignee` ao decidir. */
+  readonly notEligible: string;
+}
+
+/** O que impede a pessoa de agir sobre a tarefa: estado, prazo e quem responde, nessa ordem. */
+function actionRefusal(params: ActionRefusalParams): ApiFailure | undefined {
+  const { task, context, notEligible } = params;
+  if (!isActionable(task.state)) {
+    return endedRefusal(task.state);
+  }
+  if (task.dueAt !== null && new Date(task.dueAt) <= context.now) {
+    return taskRefusal({ status: 409, code: 'task_expired' });
+  }
+  if (!isEligible({ task, caller: context.caller })) {
+    return taskRefusal({ status: 403, code: notEligible });
+  }
+  return undefined;
+}
+
+function isHeldByOther({ task, context }: RuleParams): boolean {
+  return task.claim !== null && task.claim.personId !== context.caller.personId;
+}
+
+interface DecideParams extends RuleParams {
+  readonly decision: TaskDecision;
+}
+
+function decisionOf({ decision, context }: DecideParams): TaskDecisionData {
+  return {
+    action: decision.action,
+    exits: decision.exits ?? [],
+    values: decision.values ?? {},
+    note: decision.note ?? null,
+    exception: decision.exception ?? null,
+    decidedBy: context.caller.personId,
+    decidedAt: FAKE_DECIDED_AT,
+  };
+}
+
+/**
+ * Decide a tarefa como o `task`: recusa a que terminou, a vencida, a de quem não responde, a que está com outra pessoa
+ * e a bloqueada pela pausa; decidir assume a tarefa, e a exceção que não interrompe deixa a etapa aberta.
+ */
+export function decided(params: DecideParams): TaskChange<DecisionReceipt> {
+  const { task, context, decision } = params;
+  const refused = actionRefusal({ ...params, notEligible: 'not_assignee' });
+  if (refused !== undefined) {
+    return refused;
+  }
+  if (isHeldByOther(params)) {
+    return taskRefusal({ status: 403, code: 'not_assignee' });
+  }
+  if (task.state === 'blocked') {
+    return taskRefusal({ status: 409, code: 'run_paused' });
+  }
+  const decisionData = decisionOf(params);
+  const claim = {
+    personId: context.caller.personId,
+    claimedAt: FAKE_DECIDED_AT,
+  };
+  const raised = task.exceptions.find(
+    (exception) => exception.id === decision.exception,
+  );
+  const keepsOpen =
+    decision.action === 'raise' && raised?.interrupting === false;
+  const state = keepsOpen ? 'open' : 'decided';
+  const next: TaskData = keepsOpen
+    ? { ...task, claim }
+    : { ...task, state: 'decided', decision: decisionData, claim };
+  return changed({
+    task: next,
+    response: { taskId: task.taskId, state, decision: decisionData },
+  });
+}
+
+/** Assume a tarefa: a de outra pessoa recusa, e assumir de novo a própria não muda nada. */
+export function claimed(params: RuleParams): TaskChange<TaskData> {
+  const { task, context } = params;
+  const refused = actionRefusal({ ...params, notEligible: 'not_eligible' });
+  if (refused !== undefined) {
+    return refused;
+  }
+  if (isHeldByOther(params)) {
+    return taskRefusal({ status: 409, code: 'task_already_claimed' });
+  }
+  const claim = task.claim ?? {
+    personId: context.caller.personId,
+    claimedAt: FAKE_CLAIMED_AT,
+  };
+  const next: TaskData = { ...task, claim };
+  return changed({ task: next, response: next });
+}
+
+/** Devolve a tarefa: só quem a assumiu, e a que ninguém assumiu fica como está. */
+export function released(params: RuleParams): TaskChange<TaskData> {
+  const { task } = params;
+  if (task.claim === null) {
+    return changed({ task, response: task });
+  }
+  if (isHeldByOther(params)) {
+    return taskRefusal({ status: 403, code: 'not_assignee' });
+  }
+  if (!isActionable(task.state)) {
+    return endedRefusal(task.state);
+  }
+  const next: TaskData = { ...task, claim: null };
+  return changed({ task: next, response: next });
+}
+
+interface AssignParams extends RuleParams {
+  readonly assignment: TaskAssignment;
+}
+
+/** Reatribui a tarefa que não terminou e solta quem a tinha assumido; a pessoa precisa participar do workspace. */
+export function assigned(params: AssignParams): TaskChange<TaskData> {
+  const { task, context, assignment } = params;
+  if (FINAL_STATES.has(task.state)) {
+    return endedRefusal(task.state);
+  }
+  const { assignee } = assignment;
+  const outsider =
+    assignee.kind === 'person' &&
+    context.members !== undefined &&
+    !context.members.includes(assignee.id ?? '');
+  if (outsider) {
+    return taskRefusal({ status: 422, code: 'assignee_not_member' });
+  }
+  const next: TaskData = { ...task, assignee, claim: null };
+  return changed({ task: next, response: next });
+}

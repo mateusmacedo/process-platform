@@ -270,3 +270,56 @@ describe('sanitizeBlockData: dados entre etapas', () => {
     expect(result.adjusted).toBe(1);
   });
 });
+
+describe('sanitizeBlockData: responsável', () => {
+  function assigneeOf(assignee: unknown) {
+    return sanitizeBlockData({ label: 'X', raw: { label: 'X', assignee } });
+  }
+
+  it('mantém o papel, a pessoa e o responsável do cartão sem contar ajuste', () => {
+    expect(assigneeOf({ kind: 'role', id: 'r-1' })).toEqual({
+      data: { label: 'X', assignee: { kind: 'role', id: 'r-1' } },
+      adjusted: 0,
+    });
+    expect(assigneeOf({ kind: 'person', id: 'p-1' }).data.assignee).toEqual({
+      kind: 'person',
+      id: 'p-1',
+    });
+    expect(assigneeOf({ kind: 'card-assignee' })).toEqual({
+      data: { label: 'X', assignee: { kind: 'card-assignee' } },
+      adjusted: 0,
+    });
+  });
+
+  it('mantém o papel ainda sem a escolha, que a validação do serviço aponta', () => {
+    expect(assigneeOf({ kind: 'role' })).toEqual({
+      data: { label: 'X', assignee: { kind: 'role' } },
+      adjusted: 0,
+    });
+  });
+
+  it('tira o id que a forma não aceita e conta o ajuste', () => {
+    expect(assigneeOf({ kind: 'person', id: '  ' })).toEqual({
+      data: { label: 'X', assignee: { kind: 'person' } },
+      adjusted: 1,
+    });
+    expect(assigneeOf({ kind: 'role', id: 7 }).data.assignee).toEqual({
+      kind: 'role',
+    });
+    expect(assigneeOf({ kind: 'card-assignee', id: 'p-1' })).toEqual({
+      data: { label: 'X', assignee: { kind: 'card-assignee' } },
+      adjusted: 1,
+    });
+  });
+
+  it('tira a forma desconhecida e o valor que não é objeto, contando o ajuste', () => {
+    expect(assigneeOf({ kind: 'group', id: 'g-1' })).toEqual({
+      data: { label: 'X' },
+      adjusted: 1,
+    });
+    expect(assigneeOf('Diretoria')).toEqual({
+      data: { label: 'X' },
+      adjusted: 1,
+    });
+  });
+});

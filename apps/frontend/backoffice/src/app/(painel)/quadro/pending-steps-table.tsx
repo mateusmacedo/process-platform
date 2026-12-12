@@ -1,10 +1,13 @@
 import { CButton } from '@coreui/react';
 
 import type { TaskData } from '@/shared/api/task-contract';
+import { type TaskViewer, taskActionsOf } from '@/shared/process/task-handling';
 import { taskKindText } from '@/shared/process/task-kind-text';
+import type { WorkspaceDirectory } from '@/shared/process/workspace-directory';
 
 import type { BoardCard, BoardLane } from './model/board';
 import { cardKey } from './model/card-key';
+import { TaskFacts } from './task-facts';
 
 const COLUMNS: readonly string[] = [
   'Cartão',
@@ -34,24 +37,38 @@ export interface PendingStep {
   readonly assignee?: string;
 }
 
+/** Quem olha as etapas, a lista do espaço para os nomes e a hora de referência do prazo. */
+export interface StepsViewer {
+  readonly viewer: TaskViewer;
+  readonly directory: WorkspaceDirectory | null;
+  readonly now: Date;
+}
+
 export interface PendingStepsTableProps {
   readonly steps: readonly PendingStep[];
   readonly keyPrefix: string;
   readonly onOpen: (cardId: string) => void;
-  /** Sem ele, a pessoa não decide tarefas neste espaço, e a coluna de ações some. */
+  /** Sem ele, a pessoa não decide tarefas neste espaço. */
   readonly onDecide?: (task: TaskData) => void;
+  /** Sem ele, a pessoa não reatribui tarefas neste espaço (`tasks:assign`); sem os dois, a coluna de ações some. */
+  readonly onReassign?: (task: TaskData) => void;
+  readonly looking: StepsViewer;
 }
 
 /**
- * Tabela das etapas pendentes: uma por linha, com o cartão dono, a coluna dele, o tipo da etapa, o responsável, desde
- * quando ela espera e, para quem pode, o botão de decidir. O título do cartão abre o cartão.
+ * Tabela das etapas pendentes: uma por linha, com o cartão dono, a coluna dele, a etapa (com quem responde por ela,
+ * com quem está e o prazo), o tipo, o responsável pelo cartão, desde quando ela espera e, quando o `task` aceitaria, o
+ * botão de decidir. O título do cartão abre o cartão.
  */
 export function PendingStepsTable({
   steps,
   keyPrefix,
   onOpen,
   onDecide,
+  onReassign,
+  looking,
 }: Readonly<PendingStepsTableProps>) {
+  const showActions = onDecide !== undefined || onReassign !== undefined;
   return (
     <div className="table-responsive kanban-steps">
       <table className="table table-sm table-hover align-middle mb-0">
@@ -65,7 +82,7 @@ export function PendingStepsTable({
                 {column}
               </th>
             ))}
-            {onDecide ? <th scope="col">Ações</th> : null}
+            {showActions ? <th scope="col">Ações</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -76,6 +93,9 @@ export function PendingStepsTable({
               keyPrefix={keyPrefix}
               onOpen={onOpen}
               onDecide={onDecide}
+              onReassign={onReassign}
+              showActions={showActions}
+              looking={looking}
             />
           ))}
         </tbody>
@@ -89,6 +109,9 @@ interface StepRowProps {
   readonly keyPrefix: string;
   readonly onOpen: (cardId: string) => void;
   readonly onDecide?: (task: TaskData) => void;
+  readonly onReassign?: (task: TaskData) => void;
+  readonly showActions: boolean;
+  readonly looking: StepsViewer;
 }
 
 interface StepCardProps {
@@ -123,8 +146,16 @@ function StepRow({
   keyPrefix,
   onOpen,
   onDecide,
+  onReassign,
+  showActions,
+  looking,
 }: Readonly<StepRowProps>) {
   const { task, card, lane } = step;
+  const { viewer, directory, now } = looking;
+  const actions = taskActionsOf({ task, viewer, now });
+  const offersDecision =
+    onDecide !== undefined && (actions.decide || actions.decideAfterResume);
+  const offersReassign = onReassign !== undefined && actions.reassign;
   return (
     <tr>
       <td>
@@ -133,24 +164,50 @@ function StepRow({
       <td>{lane?.title ?? '—'}</td>
       <th scope="row" className="fw-normal">
         {task.stepName}
+        <TaskFacts
+          task={task}
+          viewer={viewer}
+          directory={directory}
+          now={now}
+        />
       </th>
       <td>{taskKindText(task.nodeKind)}</td>
       <td>{step.assignee ?? '—'}</td>
       <td className="text-nowrap">
         <time dateTime={task.openedAt}>{formatMoment(task.openedAt)}</time>
       </td>
-      {onDecide ? (
+      {showActions ? (
         <td>
-          <CButton
-            type="button"
-            color="primary"
-            variant="outline"
-            size="sm"
-            aria-label={`Decidir: ${task.stepName}`}
-            onClick={() => onDecide(task)}
-          >
-            Decidir
-          </CButton>
+          <div className="d-flex flex-wrap gap-1">
+            {offersDecision ? (
+              <CButton
+                type="button"
+                color="primary"
+                variant="outline"
+                size="sm"
+                disabled={!actions.decide}
+                aria-label={`Decidir: ${task.stepName}`}
+                onClick={() => onDecide?.(task)}
+              >
+                Decidir
+              </CButton>
+            ) : null}
+            {offersReassign ? (
+              <CButton
+                type="button"
+                color="secondary"
+                variant="outline"
+                size="sm"
+                aria-label={`Reatribuir: ${task.stepName}`}
+                onClick={() => onReassign?.(task)}
+              >
+                Reatribuir
+              </CButton>
+            ) : null}
+            {offersDecision || offersReassign ? null : (
+              <span className="text-body-secondary">—</span>
+            )}
+          </div>
         </td>
       ) : null}
     </tr>

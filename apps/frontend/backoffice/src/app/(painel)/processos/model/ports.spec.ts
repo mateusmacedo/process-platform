@@ -1,5 +1,6 @@
 import {
   APPROVED_HANDLE,
+  EXPIRED_HANDLE,
   findOutputPort,
   inputLimit,
   inputPortLabel,
@@ -40,6 +41,42 @@ describe('outputHandles', () => {
         }),
       ),
     ).toEqual(['received', 'expired']);
+  });
+
+  it('abre a saída de prazo expirado da Tarefa humana só com o prazo de atendimento, depois da saída normal', () => {
+    const task = block({ id: 't', type: 'human-task' });
+    const timed = block({
+      id: 't',
+      type: 'human-task',
+      data: { dueIn: { amount: 2, unit: 'days' } },
+    });
+
+    expect(outputHandles(task)).toEqual(['out']);
+    expect(outputHandles(timed)).toEqual(['out', 'expired']);
+  });
+
+  it('abre a saída de prazo expirado da Aprovação com o prazo, depois dos pareceres', () => {
+    const approval = block({
+      id: 'a',
+      type: 'approval',
+      data: { dueIn: { amount: 1, unit: 'days' } },
+    });
+
+    expect(outputHandles(approval)).toEqual([
+      APPROVED_HANDLE,
+      REJECTED_HANDLE,
+      EXPIRED_HANDLE,
+    ]);
+  });
+
+  it('não abre a saída de prazo expirado nos tipos sem prazo de atendimento', () => {
+    const task = block({
+      id: 't',
+      type: 'task',
+      data: { dueIn: { amount: 1, unit: 'days' } },
+    });
+
+    expect(outputHandles(task)).toEqual(['out']);
   });
 
   it('dá à Aprovação as duas saídas fixas, com a favorável primeiro', () => {
@@ -90,6 +127,47 @@ describe('outputPorts', () => {
     ]);
     expect(TRANSITION_TEXT.approved).toBe('Aprovação');
     expect(TRANSITION_TEXT.rejected).toBe('Rejeição');
+  });
+});
+
+describe('saída de prazo expirado da Tarefa humana e da Aprovação', () => {
+  it('dá à saída o nome e o significado da expiração', () => {
+    const task = block({
+      id: 't',
+      type: 'human-task',
+      data: { label: 'Preencher o pedido', dueIn: { amount: 2, unit: 'days' } },
+    });
+    const expired = findOutputPort({ node: task, handle: EXPIRED_HANDLE });
+    if (!expired) {
+      throw new Error('porta ausente');
+    }
+
+    expect(expired).toEqual({
+      id: 'expired',
+      meaning: 'expired',
+      label: 'Prazo expirado',
+    });
+    expect(outputPortLabel({ node: task, port: expired })).toBe(
+      'Saída Prazo expirado de Preencher o pedido',
+    );
+    expect(TRANSITION_TEXT.expired).toBe('Expiração');
+  });
+
+  it('mantém sem nome a saída normal da Tarefa humana com prazo', () => {
+    const task = block({
+      id: 't',
+      type: 'human-task',
+      data: { label: 'Preencher', dueIn: { amount: 2, unit: 'days' } },
+    });
+    const [next] = outputPorts(task);
+    if (!next) {
+      throw new Error('porta ausente');
+    }
+
+    expect(next).toEqual({ id: 'out', meaning: 'next' });
+    expect(outputPortLabel({ node: task, port: next })).toBe(
+      'Saída de Preencher',
+    );
   });
 });
 

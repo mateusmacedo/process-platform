@@ -1,7 +1,14 @@
 'use client';
 
+import { useMemo } from 'react';
+
 import { useOptionalSession } from '@/core/session/session-context';
 import type { PanelApi } from '@/shared/api/panel-api';
+import {
+  type DirectorySource,
+  defaultWorkspaceReader,
+  WorkspaceDirectoryProvider,
+} from '@/shared/process/workspace-directory';
 
 import { boardStorageKey, validBoardName } from './model/workspace';
 import { RelationsProvider, useServiceRelatedBoards } from './relations-scope';
@@ -67,35 +74,42 @@ function WorkspaceBoards({
     readRequestedId: readRequestedBoard,
   });
   const { boards, commands } = workspace;
+  const directory = useMemo<DirectorySource>(
+    () => ({ workspaceId, reader: people ?? defaultWorkspaceReader }),
+    [workspaceId, people],
+  );
 
   return (
-    <WorkspaceFrame
-      workspace={workspace}
-      canCreate={canCreate}
-      renderBoard={(active) => (
-        <RelationsProvider
-          scope={{
-            boardId: active.id,
-            boardName: active.name,
-            otherBoards: boards.filter((board) => board.id !== active.id),
-            related,
-          }}
-        >
-          <ServiceKanbanBoard
-            key={active.id}
-            boardId={active.id}
-            store={store.board(active.id)}
-            storageKey={boardStorageKey(active.id)}
-            settings={{
+    <WorkspaceDirectoryProvider source={directory}>
+      <WorkspaceFrame
+        workspace={workspace}
+        canCreate={canCreate}
+        renderBoard={(active) => (
+          <RelationsProvider
+            scope={{
               boardId: active.id,
-              name: active.name,
-              validateName: (name) =>
-                validBoardName({ boards, name, boardId: active.id }),
-              onRename: (name) => commands.rename({ boardId: active.id, name }),
+              boardName: active.name,
+              otherBoards: boards.filter((board) => board.id !== active.id),
+              related,
             }}
-          />
-        </RelationsProvider>
-      )}
-    />
+          >
+            <ServiceKanbanBoard
+              key={active.id}
+              boardId={active.id}
+              store={store.board(active.id)}
+              storageKey={boardStorageKey(active.id)}
+              settings={{
+                boardId: active.id,
+                name: active.name,
+                validateName: (name) =>
+                  validBoardName({ boards, name, boardId: active.id }),
+                onRename: (name) =>
+                  commands.rename({ boardId: active.id, name }),
+              }}
+            />
+          </RelationsProvider>
+        )}
+      />
+    </WorkspaceDirectoryProvider>
   );
 }

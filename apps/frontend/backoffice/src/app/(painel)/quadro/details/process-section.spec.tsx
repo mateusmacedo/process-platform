@@ -1,20 +1,13 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { failed } from '@/shared/api/api-result';
-import {
-  fakeRun,
-  fakeRunApi,
-  fakeTimelineEntry,
-  runRefusal,
-} from '@/shared/api/run-api-fake';
-import { fakeTask, fakeTaskApi } from '@/shared/api/task-api-fake';
+import { fakeRun, fakeRunApi, runRefusal } from '@/shared/api/run-api-fake';
 
 import type { BoardCard } from '../model/board';
 import { ProcessSection } from './process-section';
 import {
   ALL_PROCESS_PERMISSIONS,
   fakeProcessCommands,
-  openDecision,
   type ProcessCommandsFake,
   renderProcessScreen,
   testBinding,
@@ -128,80 +121,6 @@ describe('ProcessSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ler de novo' }));
 
     expect(await screen.findByText('Aguardando sua decisão')).toBeTruthy();
-  });
-
-  it('aguardando a decisão, mostra a causa e a última mudança, e decide a etapa pelo task', async () => {
-    const runs = fakeRunApi([fakeRun()]);
-    runs.setTimeline('run-1', [
-      fakeTimelineEntry({
-        eventId: 'e-2',
-        type: 'task.dispatched.v1',
-        body: { stepName: 'Revisar contrato' },
-      }),
-    ]);
-    const tasks = fakeTaskApi([fakeTask()]);
-    const onAnnounce = vi.fn();
-    renderProcessScreen({ runs, tasks, children: section({ onAnnounce }) });
-
-    expect(await screen.findByText('Aguardando sua decisão')).toBeTruthy();
-    expect(
-      screen.getByText('A etapa "Revisar contrato" espera uma pessoa decidir.'),
-    ).toBeTruthy();
-    expect(
-      screen.getAllByText(/Etapa "Revisar contrato" à espera de uma pessoa/),
-    ).not.toHaveLength(0);
-    await openDecision();
-    fireEvent.click(screen.getByRole('button', { name: 'Concluir etapa' }));
-
-    await waitFor(() =>
-      expect(onAnnounce).toHaveBeenCalledWith(
-        'Decisão gravada. O processo segue em instantes.',
-      ),
-    );
-    expect(tasks.decisions).toMatchObject([
-      { taskId: 'run-1.a-1', action: 'complete' },
-    ]);
-  });
-
-  it('sem tasks:complete, diz quem decide e não oferece decidir nem delegar', async () => {
-    renderProcessScreen({
-      runs: fakeRunApi([fakeRun()]),
-      permissions: ['executions:read'],
-      children: section(),
-    });
-
-    expect(await screen.findByText('Aguardando decisão')).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Decidir a etapa' }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Delegar a um cartão filho' }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Pausar processo' }),
-    ).toBeNull();
-  });
-
-  it('delega a etapa a um cartão filho e abre o filho', async () => {
-    const commands = fakeProcessCommands();
-    const onOpenCard = vi.fn();
-    renderProcessScreen({
-      runs: fakeRunApi([fakeRun()]),
-      children: section({ commands, onOpenCard }),
-    });
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Delegar a um cartão filho' }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Criar cartão filho' }),
-    );
-
-    await waitFor(() => expect(onOpenCard).toHaveBeenCalledWith('child-1'));
-    expect(commands.delegateTask).toHaveBeenCalledWith({
-      cardId: 'card-1',
-      taskId: 'run-1.a-1',
-    });
   });
 
   it('pausa o processo pelo run e avisa', async () => {

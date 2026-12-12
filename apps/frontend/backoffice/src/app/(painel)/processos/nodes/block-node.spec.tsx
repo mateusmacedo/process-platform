@@ -81,3 +81,43 @@ describe('BlockNode da aprovação', () => {
     expect(screen.queryByLabelText('Saída de Aprovar compra')).toBeNull();
   });
 });
+
+describe('BlockNode com prazo de atendimento', () => {
+  it('mostra a saída normal e a do prazo expirado na Tarefa humana com prazo', () => {
+    renderBlock({
+      type: 'human-task',
+      data: { label: 'Preencher o pedido', dueIn: { amount: 2, unit: 'days' } },
+    });
+
+    expect(screen.getByLabelText('Saída de Preencher o pedido')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Saída Prazo expirado de Preencher o pedido'),
+    ).toBeTruthy();
+    expect(screen.getByText('Prazo expirado')).toBeTruthy();
+  });
+
+  it('mostra só a saída normal na Tarefa humana sem prazo', () => {
+    renderBlock({ type: 'human-task', data: { label: 'Preencher o pedido' } });
+
+    expect(screen.getByLabelText('Saída de Preencher o pedido')).toBeTruthy();
+    expect(
+      screen.queryByLabelText('Saída Prazo expirado de Preencher o pedido'),
+    ).toBeNull();
+  });
+
+  it('acrescenta a saída do prazo expirado depois dos pareceres da Aprovação', () => {
+    renderBlock({
+      type: 'approval',
+      data: { label: 'Aprovar compra', dueIn: { amount: 1, unit: 'days' } },
+    });
+
+    const outputs = screen
+      .getAllByLabelText(/^Saída .* de Aprovar compra$/)
+      .map((handle) => handle.getAttribute('aria-label'));
+    expect(outputs).toEqual([
+      'Saída Aprovado de Aprovar compra',
+      'Saída Rejeitado de Aprovar compra',
+      'Saída Prazo expirado de Aprovar compra',
+    ]);
+  });
+});

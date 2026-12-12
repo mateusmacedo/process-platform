@@ -73,6 +73,28 @@ describe('BlockProperties: atividades', () => {
     });
   });
 
+  it.each([
+    ['human-task', 'Papel responsável'],
+    ['approval', 'Papel aprovador'],
+  ])(
+    'mostra o responsável logo depois do papel (%s), sem responsável por padrão',
+    (type, roleLabel) => {
+      renderBlock({
+        graph: { nodes: [block({ id: 'b', type })], edges: [] },
+        nodeId: 'b',
+        lanes: [],
+      });
+      const labels = [...document.querySelectorAll('label')].map(
+        (label) => label.textContent,
+      );
+
+      expect(labels[labels.indexOf(roleLabel) + 1]).toBe('Responsável');
+      expect(
+        (screen.getByLabelText('Responsável') as HTMLSelectElement).value,
+      ).toBe('anyone');
+    },
+  );
+
   it('mostra o papel da raia sem campo de texto quando há raias', () => {
     renderBlock({
       graph: {
@@ -107,7 +129,11 @@ describe('BlockProperties: atividades', () => {
     fireEvent.change(screen.getByLabelText('Instruções'), {
       target: { value: 'Confira o orçamento.' },
     });
-    fireEvent.click(screen.getByLabelText('Tem prazo de atendimento'));
+    fireEvent.click(
+      screen.getByLabelText(
+        'Tem prazo de atendimento (abre a saída Prazo expirado)',
+      ),
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Adicionar evento de exceção' }),
     );

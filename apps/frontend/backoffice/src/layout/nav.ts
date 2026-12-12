@@ -75,7 +75,7 @@ export const navItems: readonly NavItem[] = [
       },
       {
         kind: 'link',
-        name: 'Tarefas',
+        name: 'Minhas tarefas',
         href: '/processos/tarefas',
         permission: 'tasks:read',
       },

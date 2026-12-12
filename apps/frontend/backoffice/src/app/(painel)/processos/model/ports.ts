@@ -1,4 +1,5 @@
 import {
+  type BlockKind,
   blockName,
   type GraphNode,
   type InputLimit,
@@ -9,7 +10,10 @@ import {
 
 /** Id da saída de Aguardar evento quando o evento chega. */
 export const RECEIVED_HANDLE = 'received';
-/** Id da saída de Aguardar evento quando o prazo termina antes do evento. */
+/**
+ * Id da saída "Prazo expirado": da espera, quando o prazo termina antes do evento, e da tarefa humana e da aprovação,
+ * quando o prazo de atendimento termina antes da decisão.
+ */
 export const EXPIRED_HANDLE = 'expired';
 /** Id da saída de Aprovação quando a pessoa aprova. */
 export const APPROVED_HANDLE = 'approved';
@@ -53,18 +57,32 @@ function branchPorts(node: PortNode): OutputPort[] {
   return ports;
 }
 
-function eventPorts(node: PortNode): OutputPort[] {
-  const ports: OutputPort[] = [
-    { id: RECEIVED_HANDLE, meaning: 'received', label: 'Evento recebido' },
-  ];
-  if (node.data.deadline !== undefined) {
-    ports.push({
-      id: EXPIRED_HANDLE,
-      meaning: 'expired',
-      label: 'Prazo expirado',
-    });
+const RECEIVED_PORT: OutputPort = {
+  id: RECEIVED_HANDLE,
+  meaning: 'received',
+  label: 'Evento recebido',
+};
+
+const EXPIRED_PORT: OutputPort = {
+  id: EXPIRED_HANDLE,
+  meaning: 'expired',
+  label: 'Prazo expirado',
+};
+
+/** O campo de prazo que, preenchido, abre a saída "Prazo expirado" de cada tipo que a tem. */
+const DUE_FIELD: Readonly<Partial<Record<BlockKind, 'deadline' | 'dueIn'>>> = {
+  'wait-event': 'deadline',
+  'human-task': 'dueIn',
+  approval: 'dueIn',
+};
+
+/** A saída "Prazo expirado", que só existe com o prazo do tipo preenchido; vem depois das saídas do modo de saída. */
+function duePorts(node: PortNode): OutputPort[] {
+  const field = DUE_FIELD[kindOf(node)];
+  if (field === undefined || node.data[field] === undefined) {
+    return [];
   }
-  return ports;
+  return [EXPIRED_PORT];
 }
 
 /** As duas saídas fixas da Aprovação; a favorável vem primeiro, e é por ela que segue o bloco inserido numa conexão. */
@@ -85,8 +103,7 @@ function singlePort(node: PortNode): OutputPort {
   };
 }
 
-/** Saídas reais do bloco, na ordem da tela. */
-export function outputPorts(node: PortNode): readonly OutputPort[] {
+function modePorts(node: PortNode): readonly OutputPort[] {
   const { output } = specOf(kindOf(node));
   if (output === 'single') {
     return [singlePort(node)];
@@ -95,12 +112,17 @@ export function outputPorts(node: PortNode): readonly OutputPort[] {
     return branchPorts(node);
   }
   if (output === 'events') {
-    return eventPorts(node);
+    return [RECEIVED_PORT];
   }
   if (output === 'verdicts') {
     return VERDICT_PORTS;
   }
   return [];
+}
+
+/** Saídas reais do bloco, na ordem da tela: as do modo de saída e, por último, a do prazo expirado, quando há prazo. */
+export function outputPorts(node: PortNode): readonly OutputPort[] {
+  return [...modePorts(node), ...duePorts(node)];
 }
 
 /** Ids dos pontos de saída do bloco. */

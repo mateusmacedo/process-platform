@@ -38,6 +38,25 @@ export interface RunSituationParams {
   readonly latest?: TimelineEntry;
   /** Se quem vê pode decidir a etapa (`tasks:complete`). */
   readonly canDecide: boolean;
+  /**
+   * Se quem vê responde por alguma etapa que espera uma pessoa (a pessoa dela, o papel dela ou qualquer membro); sem
+   * ele, vale a permissão.
+   */
+  readonly respondsToStep?: boolean;
+}
+
+const OTHERS_DECIDE =
+  'A etapa é de outra pessoa ou de um papel que você não tem: quem responde por ela decide.';
+
+/** O que a pessoa faz com a etapa que espera uma decisão, pela permissão e por quem responde por ela. */
+function waitingAction(params: RunSituationParams): string {
+  if (!params.canDecide) {
+    return 'Quem pode decidir tarefas neste espaço decide a etapa.';
+  }
+  if (params.respondsToStep === false) {
+    return OTHERS_DECIDE;
+  }
+  return 'Decida a etapa, ou entregue-a a um cartão filho.';
 }
 
 function lastChangeOf(
@@ -118,14 +137,13 @@ function waitingSituation(
 ): RunSituation {
   const steps = run.activations.filter((item) => item.waiting === 'person');
   const names = steps.map((item) => `"${item.stepName}"`).join(', ');
+  const decidesHere = params.canDecide && params.respondsToStep !== false;
   return {
     kind: 'waiting-decision',
-    title: params.canDecide ? 'Aguardando sua decisão' : 'Aguardando decisão',
+    title: decidesHere ? 'Aguardando sua decisão' : 'Aguardando decisão',
     cause: `A etapa ${names} espera uma pessoa decidir.`,
     lastChange: lastChangeOf(params.latest),
-    nextAction: params.canDecide
-      ? 'Decida a etapa, ou entregue-a a um cartão filho.'
-      : 'Quem pode decidir tarefas neste espaço decide a etapa.',
+    nextAction: waitingAction(params),
   };
 }
 

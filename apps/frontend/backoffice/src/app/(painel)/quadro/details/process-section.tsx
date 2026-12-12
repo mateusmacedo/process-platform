@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { useId } from 'react';
 
+import type { RunActivation } from '@/shared/api/run-contract';
 import { RunControls } from '@/shared/process/run-controls';
 import { runDiagramHref } from '@/shared/process/run-links';
+import { useTaskViewer } from '@/shared/process/use-task-viewer';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
 import type { BoardCommands } from '../board-commands';
@@ -22,6 +24,7 @@ import { ProcessSteps } from './process-steps';
 import { ProcessTimeline } from './process-timeline';
 import { useCardReread } from './use-card-reread';
 import { type CardRunReading, useCardRun } from './use-card-run';
+import { respondsToAStep, useStepTasks } from './use-step-tasks';
 
 export interface ProcessSectionProps {
   readonly card: BoardCard;
@@ -32,6 +35,8 @@ export interface ProcessSectionProps {
   readonly onOpenCard: (cardId: string) => void;
   readonly onAnnounce?: Announce;
 }
+
+const NO_ACTIVATIONS: readonly RunActivation[] = [];
 
 interface LoadedProcessProps extends ProcessSectionProps {
   readonly scope: CardProcessScope;
@@ -50,11 +55,17 @@ function LoadedProcess({
   const { run } = reading;
   const { workspaceId, boardId, permissions } = scope;
   useCardReread({ card, run, reread: commands.rereadCard });
+  const readings = useStepTasks({
+    workspaceId,
+    activations: run?.activations ?? NO_ACTIVATIONS,
+  });
+  const { viewer } = useTaskViewer();
   const situation = runSituation({
     reserved: card.run,
     run,
     latest: reading.timeline[0],
     canDecide: permissions.decide,
+    respondsToStep: respondsToAStep({ run, readings, viewer }),
   });
   const inProgress = run !== null && run.lifecycle !== 'closed';
   const canStart =
@@ -74,6 +85,7 @@ function LoadedProcess({
       {run && inProgress ? (
         <ProcessSteps
           run={run}
+          readings={readings}
           cardId={card.id}
           workspaceId={workspaceId}
           permissions={permissions}

@@ -12,6 +12,7 @@ import {
 import type { Lane } from '../model/document';
 import { CHANNELS, isChannel, OUTCOMES } from '../model/fields';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
+import { AssigneeField } from './assignee-field';
 import { AutomaticField, KeyField } from './data-fields';
 import { EVENT_FIELDS, EventField } from './event-fields';
 import {
@@ -133,10 +134,12 @@ function FieldControl(props: Readonly<FieldProps>) {
   switch (field) {
     case 'role':
       return <RoleField {...props} />;
+    case 'assignee':
+      return <AssigneeField {...props} />;
     case 'dueIn':
       return (
         <OptionalDuration
-          toggleLabel="Tem prazo de atendimento"
+          toggleLabel="Tem prazo de atendimento (abre a saída Prazo expirado)"
           label={FIELD_LABEL.dueIn}
           value={data.dueIn}
           onChange={(dueIn) => update({ dueIn })}

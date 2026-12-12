@@ -11,6 +11,7 @@ import type { HttpClient } from './http-client';
 import {
   type DecisionAction,
   type DecisionReceipt,
+  type TaskAssignee,
   type TaskData,
   type TaskState,
   type TaskValue,
@@ -27,9 +28,26 @@ export interface TasksListing extends InWorkspace {
   readonly cursor?: string;
 }
 
+/** A caixa de quem está logado: só as tarefas pelas quais a pessoa responde. */
+export interface MyTasksListing extends InWorkspace {
+  /** O estado das tarefas; sem ele, todos. */
+  readonly state?: TaskState;
+  readonly cursor?: string;
+}
+
 export interface OnTask extends InWorkspace {
   /** No formato `<runId>.<activationId>`. */
   readonly taskId: string;
+}
+
+/** Assumir ou devolver a tarefa, com a chave da intenção. */
+export interface TaskCommand extends OnTask {
+  readonly idempotencyKey: string;
+}
+
+/** Reatribuir a tarefa a uma pessoa, a um papel ou a qualquer membro; quem a tinha assumido a solta. */
+export interface TaskAssignment extends TaskCommand {
+  readonly assignee: TaskAssignee;
 }
 
 /** A decisão de uma pessoa sobre a tarefa, com a chave da intenção, repetida em cada nova tentativa. */
@@ -50,10 +68,19 @@ export interface TaskApi {
   readonly listTasks: (
     listing: TasksListing,
   ) => Promise<ApiResult<Page<TaskData>>>;
+  /** A caixa de quem está logado (`me/tasks`). */
+  readonly listMyTasks: (
+    listing: MyTasksListing,
+  ) => Promise<ApiResult<Page<TaskData>>>;
   readonly viewTask: (task: OnTask) => Promise<ApiResult<TaskData>>;
   readonly decideTask: (
     decision: TaskDecision,
   ) => Promise<ApiResult<DecisionReceipt>>;
+  readonly claimTask: (command: TaskCommand) => Promise<ApiResult<TaskData>>;
+  readonly releaseTask: (command: TaskCommand) => Promise<ApiResult<TaskData>>;
+  readonly assignTask: (
+    assignment: TaskAssignment,
+  ) => Promise<ApiResult<TaskData>>;
 }
 
 function tasksPath(on: InWorkspace): string {
@@ -72,6 +99,29 @@ function listingPath(listing: TasksListing): string {
     query.set('cursor', listing.cursor);
   }
   return withQuery({ path: tasksPath(listing), query });
+}
+
+function myTasksPath(listing: MyTasksListing): string {
+  const query = new URLSearchParams();
+  if (listing.state) {
+    query.set('state', listing.state);
+  }
+  if (listing.cursor) {
+    query.set('cursor', listing.cursor);
+  }
+  return withQuery({ path: `${workspacePath(listing)}/me/tasks`, query });
+}
+
+function taskPath(task: OnTask): string {
+  return `${tasksPath(task)}/${segment(task.taskId)}`;
+}
+
+/** O responsável no corpo da reatribuição: sem `id` em qualquer membro. */
+function assignmentBody(assignee: TaskAssignee): object {
+  if (assignee.kind === 'anyone' || assignee.id === null) {
+    return { kind: 'anyone' };
+  }
+  return { kind: assignee.kind, id: assignee.id };
 }
 
 function decisionBody(decision: TaskDecision): object {
@@ -95,13 +145,16 @@ export function createTaskApi(client: HttpClient): TaskApi {
         request: { method: 'GET', path: listingPath(listing) },
         read: toTaskPage,
       }),
+    listMyTasks: (listing) =>
+      call({
+        client,
+        request: { method: 'GET', path: myTasksPath(listing) },
+        read: toTaskPage,
+      }),
     viewTask: (task) =>
       call({
         client,
-        request: {
-          method: 'GET',
-          path: `${tasksPath(task)}/${segment(task.taskId)}`,
-        },
+        request: { method: 'GET', path: taskPath(task) },
         read: toTask,
       }),
     decideTask: (decision) =>
@@ -109,11 +162,42 @@ export function createTaskApi(client: HttpClient): TaskApi {
         client,
         request: {
           method: 'POST',
-          path: `${tasksPath(decision)}/${segment(decision.taskId)}/decisions`,
+          path: `${taskPath(decision)}/decisions`,
           body: decisionBody(decision),
           idempotencyKey: decision.idempotencyKey,
         },
         read: toDecisionReceipt,
+      }),
+    claimTask: (command) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${taskPath(command)}/claims`,
+          idempotencyKey: command.idempotencyKey,
+        },
+        read: toTask,
+      }),
+    releaseTask: (command) =>
+      call({
+        client,
+        request: {
+          method: 'DELETE',
+          path: `${taskPath(command)}/claims/current`,
+          idempotencyKey: command.idempotencyKey,
+        },
+        read: toTask,
+      }),
+    assignTask: (assignment) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${taskPath(assignment)}/assignments`,
+          body: assignmentBody(assignment.assignee),
+          idempotencyKey: assignment.idempotencyKey,
+        },
+        read: toTask,
       }),
   };
 }

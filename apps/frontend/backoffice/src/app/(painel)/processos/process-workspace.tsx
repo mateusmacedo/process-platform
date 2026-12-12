@@ -3,8 +3,13 @@
 import { useMemo, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
+import {
+  type DirectorySource,
+  defaultWorkspaceReader,
+  type WorkspaceDetailsReader,
+  WorkspaceDirectoryProvider,
+} from '@/shared/process/workspace-directory';
 import { ErrorState } from '@/shared/ui/states';
-
 import {
   type ActiveProcessStore,
   createSessionActiveProcessStore,
@@ -40,6 +45,8 @@ export interface ProcessWorkspaceProps {
   readonly sample: Graph;
   /** Processo aberto por último nesta aba; por padrão, o `sessionStorage`. */
   readonly activeStore?: ActiveProcessStore;
+  /** Os papéis e os membros do espaço, para o responsável das tarefas; por padrão, os do `access` do painel. */
+  readonly people?: WorkspaceDetailsReader;
 }
 
 const NO_WORKSPACE_MESSAGE =
@@ -249,12 +256,17 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
 export function ProcessWorkspace({
   sample,
   activeStore,
+  people = defaultWorkspaceReader,
 }: Readonly<ProcessWorkspaceProps>) {
   const workspaceId = useOptionalSession()?.activeWorkspace?.id;
   const [store] = useState(
     () => activeStore ?? createSessionActiveProcessStore(),
   );
-  if (workspaceId === undefined) {
+  const directory = useMemo<DirectorySource | null>(
+    () => (workspaceId === undefined ? null : { workspaceId, reader: people }),
+    [workspaceId, people],
+  );
+  if (directory === null) {
     return (
       <output className="d-block text-body-secondary py-5 mb-3 text-center">
         {NO_WORKSPACE_MESSAGE}
@@ -262,6 +274,12 @@ export function ProcessWorkspace({
     );
   }
   return (
-    <WorkspaceBody key={workspaceId} sample={sample} activeStore={store} />
+    <WorkspaceDirectoryProvider key={directory.workspaceId} source={directory}>
+      <WorkspaceBody
+        key={directory.workspaceId}
+        sample={sample}
+        activeStore={store}
+      />
+    </WorkspaceDirectoryProvider>
   );
 }

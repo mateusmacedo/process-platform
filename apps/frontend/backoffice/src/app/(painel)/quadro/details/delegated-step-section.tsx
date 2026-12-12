@@ -7,13 +7,16 @@ import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { TaskData, TaskState } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
 import { TaskDecisionDialog } from '@/shared/process/task-decision-dialog';
+import { taskActionsOf } from '@/shared/process/task-handling';
 import { taskKindText } from '@/shared/process/task-kind-text';
 import { decidedText } from '@/shared/process/use-task-to-decide';
+import { useTaskViewer } from '@/shared/process/use-task-viewer';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
 import type { Announce } from '../board-notices';
 import { useCardProcessScope } from '../card-process-scope';
 import type { BoardCard } from '../model/board';
+import { TaskFacts } from '../task-facts';
 
 const STATE_TEXT: Readonly<Record<TaskState, string>> = {
   open: 'Aberta: espera a decisão.',
@@ -21,6 +24,7 @@ const STATE_TEXT: Readonly<Record<TaskState, string>> = {
   decided: 'Decidida.',
   superseded: 'Superada: o processo seguiu sem ela.',
   closed: 'Fechada: o processo do cartão dono terminou.',
+  expired: 'Vencida: o prazo passou antes da decisão.',
 };
 
 type TaskReading =
@@ -74,6 +78,9 @@ function DelegatedTask({
   onDecided,
 }: Readonly<DelegatedTaskProps>) {
   const [deciding, setDeciding] = useState(false);
+  const { viewer, directory } = useTaskViewer();
+  const now = new Date();
+  const decides = canDecide && taskActionsOf({ task, viewer, now }).decide;
   return (
     <div className="d-grid gap-2 small">
       <p className="mb-0">
@@ -81,6 +88,7 @@ function DelegatedTask({
         {taskKindText(task.nodeKind)}) do processo de outro cartão.
       </p>
       <p className="mb-0 text-body-secondary">{STATE_TEXT[task.state]}</p>
+      <TaskFacts task={task} viewer={viewer} directory={directory} now={now} />
       {task.rejection ? (
         <p role="alert" className="mb-0 text-danger">
           O processo recusou a decisão anterior: {task.rejection}
@@ -95,7 +103,7 @@ function DelegatedTask({
         >
           Abrir o cartão dono
         </CButton>
-        {canDecide && task.state === 'open' ? (
+        {decides ? (
           <CButton size="sm" color="primary" onClick={() => setDeciding(true)}>
             Decidir a etapa
           </CButton>

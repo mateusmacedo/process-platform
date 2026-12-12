@@ -157,6 +157,56 @@ describe('edição dos dados', () => {
     expect(result.edges).toBe(graph.edges);
   });
 
+  it('tira a conexão do prazo expirado quando o prazo de atendimento sai, e mantém as outras', () => {
+    const timed: Graph = {
+      nodes: [
+        block({
+          id: 'ok',
+          type: 'approval',
+          data: { dueIn: { amount: 1, unit: 'days' } },
+        }),
+        block({ id: 'end', type: 'end' }),
+        block({ id: 'late', type: 'end' }),
+      ],
+      edges: [
+        link({ source: 'ok', target: 'end', sourceHandle: 'approved' }),
+        link({ source: 'ok', target: 'late', sourceHandle: 'expired' }),
+      ],
+    };
+
+    const result = updateBlockData({
+      graph: timed,
+      nodeId: 'ok',
+      patch: { dueIn: undefined },
+    });
+
+    expect(result.edges.map((edge) => edge.id)).toEqual(['ok-approved-end']);
+  });
+
+  it('mantém a conexão do prazo expirado enquanto a Tarefa humana tem prazo', () => {
+    const timed: Graph = {
+      nodes: [
+        block({
+          id: 'fill',
+          type: 'human-task',
+          data: { dueIn: { amount: 2, unit: 'days' } },
+        }),
+        block({ id: 'late', type: 'end' }),
+      ],
+      edges: [
+        link({ source: 'fill', target: 'late', sourceHandle: 'expired' }),
+      ],
+    };
+
+    const result = updateBlockData({
+      graph: timed,
+      nodeId: 'fill',
+      patch: { dueIn: { amount: 3, unit: 'days' } },
+    });
+
+    expect(result.edges).toBe(timed.edges);
+  });
+
   it('devolve o mesmo grafo para bloco que não existe', () => {
     expect(updateBlockData({ graph, nodeId: 'x', patch: { label: 'y' } })).toBe(
       graph,

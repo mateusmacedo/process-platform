@@ -1,7 +1,9 @@
 import type { StepField } from '@/shared/process/fields';
-import { isRecord } from '@/shared/process/stored-values';
+import { isFilledText, isRecord } from '@/shared/process/stored-values';
 
 import type {
+  Assignee,
+  AssigneeKind,
   BlockData,
   Branch,
   CalledProcess,
@@ -245,6 +247,48 @@ function readFields(value: unknown): Reading<readonly StepField[]> {
   return { value: fields, adjusted: fields.length !== value.length };
 }
 
+const ASSIGNEE_KINDS: readonly AssigneeKind[] = [
+  'role',
+  'person',
+  'card-assignee',
+];
+
+function isAssigneeKind(value: unknown): value is AssigneeKind {
+  return ASSIGNEE_KINDS.some((kind) => kind === value);
+}
+
+interface ChosenAssigneeParams {
+  readonly kind: Exclude<AssigneeKind, 'card-assignee'>;
+  readonly id: unknown;
+}
+
+/** O papel ou a pessoa, com o id quando ele é texto com conteúdo; sem ele, a escolha ainda está por fazer. */
+function readChosenAssignee(params: ChosenAssigneeParams): Reading<Assignee> {
+  const { kind, id } = params;
+  if (isFilledText(id)) {
+    return kept({ kind, id });
+  }
+  return { value: { kind }, adjusted: id !== undefined };
+}
+
+/**
+ * O responsável como a tela o monta: o papel ou a pessoa, com o id escolhido ou ainda sem ele, e o responsável do
+ * cartão, sem id. A forma desconhecida sai, e o id que a forma não aceita também.
+ */
+function readAssignee(value: unknown): Reading<Assignee> {
+  if (value === undefined) {
+    return ABSENT;
+  }
+  if (!isRecord(value) || !isAssigneeKind(value.kind)) {
+    return DROPPED;
+  }
+  if (value.kind !== 'card-assignee') {
+    return readChosenAssignee({ kind: value.kind, id: value.id });
+  }
+  const assignee: Assignee = { kind: value.kind };
+  return { value: assignee, adjusted: value.id !== undefined };
+}
+
 /** A versão que o subprocesso chama: o processo, o nome dele e o número da versão; o que não tiver os três sai. */
 function readCalled(value: unknown): Reading<CalledProcess> {
   if (value === undefined) {
@@ -323,6 +367,7 @@ export function sanitizeBlockData({
     ),
     triggerMessage: take(readText(raw.triggerMessage)),
     role: take(readText(raw.role)),
+    assignee: take(readAssignee(raw.assignee)),
     instructions: take(readText(raw.instructions)),
     expectedResult: take(readText(raw.expectedResult)),
     milestone: take(readText(raw.milestone)),

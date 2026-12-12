@@ -1,11 +1,9 @@
 import { CButton, CSpinner } from '@coreui/react';
 
-import type { TaskData } from '@/shared/api/task-contract';
-import type { OpenTasks } from '@/shared/process/use-open-tasks';
-import type { CardSubjects } from '../use-card-subjects';
-import { TaskTable } from './task-table';
+import { TaskTable, type TaskTableProps } from './task-table';
+import type { MyTasks } from './use-my-tasks';
 
-function countText(reading: OpenTasks): string {
+function countText(reading: MyTasks): string {
   const total = reading.tasks.length;
   const single = total === 1;
   const noun = single ? 'tarefa aberta' : 'tarefas abertas';
@@ -16,27 +14,19 @@ function countText(reading: OpenTasks): string {
 }
 
 export interface TaskListProps {
-  readonly reading: OpenTasks;
-  readonly subjects: CardSubjects;
-  readonly onDecide?: (task: TaskData) => void;
+  readonly reading: MyTasks;
+  /** A tabela, menos as tarefas, que vêm da leitura. */
+  readonly table: Omit<TaskTableProps, 'tasks'>;
 }
 
 /** As tarefas lidas, quantas são e o pedido da página seguinte, com a falha dela sem tirar o que já está na tela. */
-export function TaskList({
-  reading,
-  subjects,
-  onDecide,
-}: Readonly<TaskListProps>) {
+export function TaskList({ reading, table }: Readonly<TaskListProps>) {
   return (
     <>
       <p className="small text-body-secondary mb-2" aria-live="polite">
         {countText(reading)}
       </p>
-      <TaskTable
-        tasks={reading.tasks}
-        subjects={subjects}
-        onDecide={onDecide}
-      />
+      <TaskTable {...table} tasks={reading.tasks} />
       {reading.moreFailure ? (
         <p role="alert" className="small text-danger mt-2 mb-0">
           Não foi possível ler mais tarefas. {reading.moreFailure}

@@ -192,6 +192,47 @@ describe('ciclo salvar e reabrir das atividades feitas por uma pessoa', () => {
   });
 });
 
+describe('ciclo salvar e reabrir do responsável e do caminho de vencimento', () => {
+  const assigned: ProcessDocument = {
+    version: 2,
+    lanes: [],
+    graph: {
+      nodes: [
+        block({
+          id: 'fill',
+          type: 'human-task',
+          data: {
+            assignee: { kind: 'person', id: 'p-1' },
+            dueIn: { amount: 2, unit: 'days' },
+          },
+        }),
+        block({
+          id: 'ok',
+          type: 'approval',
+          data: { assignee: { kind: 'role', id: 'r-1' } },
+        }),
+        block({
+          id: 'check',
+          type: 'human-task',
+          data: { assignee: { kind: 'card-assignee' } },
+        }),
+        block({ id: 'late', type: 'end', data: { outcome: 'expired' } }),
+      ],
+      edges: [
+        link({ source: 'fill', target: 'ok' }),
+        link({ source: 'fill', target: 'late', sourceHandle: 'expired' }),
+      ],
+    },
+  };
+
+  it('devolve iguais as três formas do responsável e a conexão do prazo expirado', () => {
+    const reopened = parseDocument(serializeDocument(assigned));
+
+    expect(reopened?.document.graph).toEqual(assigned.graph);
+    expect(reopened?.adjusted).toBe(0);
+  });
+});
+
 describe('parseDocument com rascunho da versão 1', () => {
   it('converte os valores em texto e informa quantos foram ajustados', () => {
     const legacy = JSON.stringify({

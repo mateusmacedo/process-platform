@@ -50,7 +50,7 @@ describe('navItems', () => {
         },
         {
           kind: 'link',
-          name: 'Tarefas',
+          name: 'Minhas tarefas',
           href: '/processos/tarefas',
           permission: 'tasks:read',
         },
@@ -79,7 +79,7 @@ describe('navItems', () => {
     );
 
     expect(group).toMatchObject({
-      items: [{ name: 'Execuções' }, { name: 'Tarefas' }],
+      items: [{ name: 'Execuções' }, { name: 'Minhas tarefas' }],
     });
   });
 

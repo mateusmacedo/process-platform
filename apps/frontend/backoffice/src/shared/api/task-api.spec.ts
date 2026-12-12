@@ -153,6 +153,157 @@ describe('createTaskApi', () => {
   });
 });
 
+describe('createTaskApi: caixa, posse e responsável', () => {
+  it('lê a caixa de quem está logado pelo estado e pelo cursor', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: { items: [TASK_BODY], nextCursor: null } }),
+    );
+
+    const result = await createTaskApi(client).listMyTasks({
+      workspaceId: 'w-1',
+      state: 'open',
+      cursor: 'xyz',
+    });
+
+    expect(lastSent()).toMatchObject({
+      method: 'GET',
+      url: '/panel-api/v1/workspaces/w-1/me/tasks?state=open&cursor=xyz',
+    });
+    expect(result).toMatchObject({ ok: true, value: { nextCursor: null } });
+  });
+
+  it('lê a caixa inteira sem filtro na consulta', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: { items: [], nextCursor: null } }),
+    );
+
+    await createTaskApi(client).listMyTasks({ workspaceId: 'w-1' });
+
+    expect(lastSent().url).toBe('/panel-api/v1/workspaces/w-1/me/tasks');
+  });
+
+  it('lê o responsável, quem assumiu, o prazo e o estado vencido da tarefa', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        body: {
+          ...TASK_BODY,
+          state: 'expired',
+          assignee: { kind: 'role', id: 'r-1' },
+          claim: { personId: 'p-1', claimedAt: '2026-12-10T10:00:00Z' },
+          dueAt: '2026-12-12T09:30:00Z',
+        },
+      }),
+    );
+
+    const result = await createTaskApi(client).viewTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        state: 'expired',
+        assignee: { kind: 'role', id: 'r-1' },
+        claim: { personId: 'p-1', claimedAt: '2026-12-10T10:00:00Z' },
+        dueAt: '2026-12-12T09:30:00Z',
+      },
+    });
+  });
+
+  it('lê como qualquer membro, livre e sem prazo a tarefa sem esses campos ou fora do formato', async () => {
+    const bodies = [
+      TASK_BODY,
+      { ...TASK_BODY, assignee: { kind: 'person' }, claim: { claimedAt: 'x' } },
+      { ...TASK_BODY, assignee: { kind: 'group', id: 'g' }, dueAt: '' },
+      { ...TASK_BODY, assignee: 'r-1', claim: { personId: 'p-1' } },
+    ];
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { items: bodies, nextCursor: null } }),
+    );
+
+    const result = await createTaskApi(client).listTasks({
+      workspaceId: 'w-1',
+    });
+
+    if (!result.ok) {
+      throw new Error('a página não foi lida');
+    }
+    const [plain, personless, unknown, loose] = result.value.items;
+    expect(plain).toMatchObject({
+      assignee: { kind: 'anyone', id: null },
+      claim: null,
+      dueAt: null,
+    });
+    expect(personless?.assignee).toEqual({ kind: 'anyone', id: null });
+    expect(personless?.claim).toBeNull();
+    expect(unknown?.assignee).toEqual({ kind: 'anyone', id: null });
+    expect(unknown?.dueAt).toBeNull();
+    expect(loose?.claim).toEqual({ personId: 'p-1', claimedAt: '' });
+  });
+
+  it('assume e devolve com a chave da intenção e lê a tarefa da resposta', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: TASK_BODY }),
+    );
+    const api = createTaskApi(client);
+    const command = {
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+      idempotencyKey: 'key-1',
+    };
+
+    const claimed = await api.claimTask(command);
+    const claim = lastSent();
+    const released = await api.releaseTask({
+      ...command,
+      idempotencyKey: 'key-2',
+    });
+    const release = lastSent();
+
+    expect(claim).toMatchObject({
+      method: 'POST',
+      url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/claims',
+    });
+    expect(claim.headers['idempotency-key']).toBe('key-1');
+    expect(release).toMatchObject({
+      method: 'DELETE',
+      url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/claims/current',
+    });
+    expect(release.headers['idempotency-key']).toBe('key-2');
+    expect(claimed).toMatchObject({ ok: true, value: { taskId: 'run-1.a-1' } });
+    expect(released.ok).toBe(true);
+  });
+
+  it('reatribui a uma pessoa, a um papel e a qualquer membro, sem id em qualquer membro', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: TASK_BODY }),
+    );
+    const api = createTaskApi(client);
+    const base = {
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+      idempotencyKey: 'key-1',
+    };
+
+    await api.assignTask({ ...base, assignee: { kind: 'person', id: 'p-2' } });
+    const person = lastSent();
+    await api.assignTask({ ...base, assignee: { kind: 'role', id: 'r-1' } });
+    const role = lastSent();
+    await api.assignTask({ ...base, assignee: { kind: 'anyone', id: null } });
+    const anyone = lastSent();
+
+    expect(person).toMatchObject({
+      method: 'POST',
+      url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/assignments',
+      body: { kind: 'person', id: 'p-2' },
+    });
+    expect(person.headers['idempotency-key']).toBe('key-1');
+    expect(role.body).toEqual({ kind: 'role', id: 'r-1' });
+    expect(anyone.body).toEqual({ kind: 'anyone' });
+  });
+});
+
 describe('taskErrorMessage', () => {
   it('traz o motivo que o serviço deu para a decisão que a etapa não aceita', () => {
     const error = failed({
@@ -185,6 +336,33 @@ describe('taskErrorMessage', () => {
     expect(taskErrorMessage(unknown)).toBe(unknown.message);
     expect(taskErrorMessage(expired)).toBe(
       'Sua sessão expirou. Entre de novo para continuar.',
+    );
+  });
+
+  it('dá o texto de tela dos códigos de quem responde, da posse, do prazo e da reatribuição', () => {
+    function messageOf(code: string, status: number): string {
+      return taskErrorMessage(
+        failed({
+          kind: 'unexpected',
+          status,
+          problem: { type: code, title: code, status },
+        }).error,
+      );
+    }
+
+    expect(messageOf('not_eligible', 403)).toBe(
+      'Esta tarefa é de outra pessoa ou de um papel que você não tem neste espaço.',
+    );
+    expect(messageOf('not_assignee', 403)).toContain('outra pessoa');
+    expect(messageOf('task_already_claimed', 409)).toBe(
+      'Outra pessoa assumiu esta tarefa antes. Atualize a lista para ver quem está com ela.',
+    );
+    expect(messageOf('task_expired', 409)).toBe(
+      'O prazo desta tarefa venceu: o processo segue pelo caminho de vencimento.',
+    );
+    expect(messageOf('task_superseded', 409)).toContain('superada');
+    expect(messageOf('assignee_not_member', 422)).toBe(
+      'A pessoa escolhida não participa deste espaço. Escolha outra pessoa ou um papel.',
     );
   });
 });
