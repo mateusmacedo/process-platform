@@ -79,7 +79,7 @@ class EngineActivitiesTest {
     ProcessRun run = ProcessRun.start(
         new StartRequest(WORKSPACE, RUN, new CardId("c-1"),
             new BoardId("b-1"), new BindingRef("k-buy", 3), PROCESS,
-            milestones, Trigger.COLUMN),
+            milestones, Trigger.COLUMN, Optional.empty()),
         Optional.of(new PublishedVersion(PROCESS, "Compras", true)),
         new Authorship(WORKSPACE, Actor.system(),
             new IdempotencyKey("evt-start"), CLOCK.instant()))
@@ -135,7 +135,8 @@ class EngineActivitiesTest {
   void projectsTheStepsWithTheCauseAsTheKeyAndTheSystemAsTheAuthor() {
     started();
     Projection projection = new Projection("w-1", "r-1",
-        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form()),
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
+            null, null),
             new EffectView.MilestoneReached("milestone-1", "ok", "Aprovar",
                 "Em análise"),
             new EffectView.MilestoneSettled("milestone-1", "Em análise",
@@ -181,7 +182,8 @@ class EngineActivitiesTest {
     states.put("sub/join", "waiting");
 
     activities.project(new Projection("w-1", "r-1",
-        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
+            null, null)),
         "evt-1", "corr-1",
         new StepStatesView(states, List.of("start:out"),
             Map.of("start", new StepStatesView.StepDataView(
@@ -204,7 +206,8 @@ class EngineActivitiesTest {
     started();
 
     activities.project(new Projection("w-1", "r-1",
-        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
+            null, null)),
         "evt-1", "corr-1",
         new StepStatesView(Map.of("ok", "active"), List.of(), null)));
 
@@ -217,7 +220,8 @@ class EngineActivitiesTest {
     started();
 
     activities.project(new Projection("w-1", "r-1",
-        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
+            null, null)),
         "evt-1", "corr-1", null));
 
     assertEquals(Optional.empty(), runs.get(WORKSPACE, RUN).steps());
@@ -227,7 +231,8 @@ class EngineActivitiesTest {
   void refusesAStepStateItDoesNotKnow() {
     started();
     Projection unknown = new Projection("w-1", "r-1",
-        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
+            null, null)),
         "evt-1", "corr-1",
         new StepStatesView(Map.of("ok", "skipped"), List.of(), Map.of()));
 
@@ -257,7 +262,8 @@ class EngineActivitiesTest {
   void withdrawsTheTaskOfAStepThatLeftWithoutTheDecision() {
     started();
     activities.project(new Projection("w-1", "r-1",
-        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form())),
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
+            null, null)),
         "evt-1", "corr-1", null));
 
     activities.project(new Projection("w-1", "r-1",

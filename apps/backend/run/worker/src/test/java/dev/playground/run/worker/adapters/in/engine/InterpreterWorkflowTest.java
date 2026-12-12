@@ -13,15 +13,21 @@ import static dev.playground.run.worker.adapters.in.engine.WorkflowRig.WORKSPACE
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.RunEffect;
 import dev.playground.process.graph.domain.model.RunGraphs;
+import dev.playground.process.graph.domain.model.RunOpenStep;
+import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.run.worker.adapters.in.engine.EffectView.DecisionTaken;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.MilestoneReached;
@@ -31,6 +37,8 @@ import io.temporal.client.WorkflowFailedException;
 import io.temporal.client.WorkflowStub;
 import io.temporal.client.WorkflowUpdateException;
 import io.temporal.failure.ApplicationFailure;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -456,5 +464,240 @@ class InterpreterWorkflowTest {
       assertFalse(running.paused());
       assertEquals(List.of("t"), running.openSteps());
     }
+  }
+
+  @Test
+  void dispatchesTheTaskToTheRoleOfTheStepWithTheDueDateFromTheOpening() {
+    Node human = node("h", NodeKind.HUMAN_TASK)
+        .with(NodeField.ASSIGNEE, new Assignee("role", "role-buyers"))
+        .with(NodeField.DUE_IN, RunGraphs.hours(8));
+    try (WorkflowRig rig = WorkflowRig.of(around(human))) {
+      Instant before = Instant
+          .ofEpochMilli(rig.environment().currentTimeMillis());
+      rig.start("r-1", List.of(), "p-card");
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+      Instant after = Instant
+          .ofEpochMilli(rig.environment().currentTimeMillis());
+
+      assertEquals(new EffectView.AssigneeView("role", "role-buyers"),
+          opened.assignee());
+      Instant due = Instant.parse(opened.dueAt());
+      Duration eight = Duration.ofHours(8);
+      assertFalse(due.isBefore(before.plus(eight)));
+      assertFalse(due.isAfter(after.plus(eight)));
+    }
+  }
+
+  @Test
+  void dispatchesTheTaskOfTheCardAssigneeToThePersonOfTheCard() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ASSIGNEE,
+        new Assignee("card-assignee", null));
+    try (WorkflowRig rig = WorkflowRig.of(around(human))) {
+      rig.start("r-1", List.of(), "p-card");
+
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+
+      assertEquals(new EffectView.AssigneeView("person", "p-card"),
+          opened.assignee());
+      assertNull(opened.dueAt());
+    }
+  }
+
+  @Test
+  void leavesTheTaskOfTheCardAssigneeToAnyMemberWhenTheCardHasNone() {
+    Node approval = node("h", NodeKind.APPROVAL).with(NodeField.ASSIGNEE,
+        new Assignee("card-assignee", null));
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), approval, end("e")),
+        List.of(link("s", "h"), link("h", "approved", "e"),
+            link("h", "rejected", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      rig.start("r-1", List.of());
+
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+
+      assertNull(opened.assignee());
+    }
+  }
+
+  @Test
+  void dispatchesTheTaskOfAPersonToThatPerson() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ASSIGNEE,
+        new Assignee("person", "p-ana"));
+    try (WorkflowRig rig = WorkflowRig.of(around(human))) {
+      rig.start("r-1", List.of(), "p-card");
+
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+
+      assertEquals(new EffectView.AssigneeView("person", "p-ana"),
+          opened.assignee());
+    }
+  }
+
+  /**
+   * Tarefa humana {@code h} com prazo de 1 h: a saída leva a {@code done} e o
+   * prazo expirado a {@code late}, as duas tarefas antes do Fim.
+   */
+  private static Graph expiringFlow() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
+        RunGraphs.hours(1));
+    return graph(
+        List.of(node("s", NodeKind.START), human, task("done"), task("late"),
+            end("e")),
+        List.of(link("s", "h"), link("h", "done"), link("h", "expired", "late"),
+            link("done", "e"), link("late", "e")));
+  }
+
+  @Test
+  void theDueDateExpiresTheStepThatFollowsTheExpiredPath() {
+    try (WorkflowRig rig = WorkflowRig.of(expiringFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+
+      rig.environment().sleep(Duration.ofHours(2));
+      Projection expired = rig.activities().nextProjection();
+
+      assertEquals("r-1/expired-" + opened.activation(), expired.cause());
+      assertEquals(new EffectView.StepWithdrawn(opened.activation(), "h", "h",
+          InterpreterWorkflow.EXPIRED), expired.effects().get(0));
+      assertEquals("late", assertInstanceOf(StepOpened.class,
+          expired.effects().get(1)).step());
+      assertEquals(Decisions.STEP_ALREADY_RESOLVED, refusalOf(
+          () -> workflow.decide(complete("e-1", opened.activation(), "h"))));
+    }
+  }
+
+  @Test
+  void aStepDecidedBeforeItsDueDateDoesNotExpire() {
+    try (WorkflowRig rig = WorkflowRig.of(expiringFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+      workflow.decide(complete("e-1", opened.activation(), "h"));
+      StepOpened done = assertInstanceOf(StepOpened.class,
+          rig.activities().nextProjection().effects().get(1));
+
+      rig.environment().sleep(Duration.ofHours(2));
+      workflow.decide(complete("e-2", done.activation(), "done"));
+      Projection next = rig.activities().nextProjection();
+
+      assertEquals("e-2", next.cause());
+      assertEquals(new DecisionTaken(done.activation(), "done", "done",
+          List.of()), next.effects().get(0));
+    }
+  }
+
+  @Test
+  void theDueDateRunsDuringThePauseAndTheStepExpiresOnResume() {
+    try (WorkflowRig rig = WorkflowRig.of(expiringFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+      workflow.pause();
+      rig.activities().nextResult();
+
+      rig.environment().sleep(Duration.ofHours(2));
+      List<String> whilePaused = workflow.view().openSteps();
+      workflow.resume();
+      rig.activities().nextResult();
+      Projection expired = rig.activities().nextProjection();
+
+      assertEquals(List.of("h"), whilePaused);
+      assertEquals(new EffectView.StepWithdrawn(opened.activation(), "h", "h",
+          InterpreterWorkflow.EXPIRED), expired.effects().get(0));
+    }
+  }
+
+  @Test
+  void aDecisionAlreadyAcceptedWinsOverTheDueDateThatPassedWithIt() {
+    try (WorkflowRig rig = WorkflowRig.of(expiringFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+      workflow.pause();
+      rig.activities().nextResult();
+      rig.environment().sleep(Duration.ofHours(2));
+
+      rig.activities().holdResults();
+      workflow.resume();
+      assertFalse(workflow.view().paused());
+      workflow.decide(complete("e-1", opened.activation(), "h"));
+      rig.activities().releaseResults();
+      rig.activities().nextResult();
+      Projection decided = rig.activities().nextProjection();
+
+      assertEquals("e-1", decided.cause());
+      assertEquals(new DecisionTaken(opened.activation(), "h", "h",
+          List.of()), decided.effects().get(0));
+      assertEquals("done", assertInstanceOf(StepOpened.class,
+          decided.effects().get(1)).step());
+    }
+  }
+
+  @Test
+  void anExpiryThatEndsTheRunStillTellsTheTaskItExpired() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
+        RunGraphs.hours(1));
+    Node late = node("x", NodeKind.END).with(NodeField.OUTCOME, "expired");
+    Graph drawing = graph(List.of(node("s", NodeKind.START), human, end("e"),
+        late),
+        List.of(link("s", "h"), link("h", "e"),
+            link("h", "expired", "x")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      rig.start("r-1", List.of());
+      StepOpened opened = firstOpened(rig.activities().nextProjection());
+
+      rig.environment().sleep(Duration.ofHours(2));
+      Projection expired = rig.activities().nextProjection();
+
+      assertEquals(new EffectView.StepWithdrawn(opened.activation(), "h", "h",
+          InterpreterWorkflow.EXPIRED), expired.effects().get(0));
+      assertEquals("expired", assertInstanceOf(EffectView.Finished.class,
+          expired.effects().get(1)).outcomeKind());
+    }
+  }
+
+  @Test
+  void theStepThatIsDueFirstExpiresFirst() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b", "c"),
+            dueIn("ha", 2), dueIn("hb", 1), dueIn("hc", 3), task("late"),
+            node("j", NodeKind.PARALLEL_JOIN), end("e")),
+        List.of(link("s", "p"), link("p", "a", "ha"), link("p", "b", "hb"),
+            link("p", "c", "hc"), link("ha", "j"), link("hb", "j"),
+            link("hc", "j"), link("j", "e"), link("hb", "expired", "late")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      rig.start("r-1", List.of());
+      rig.activities().nextProjection();
+
+      rig.environment().sleep(Duration.ofMinutes(90));
+      Projection expired = rig.activities().nextProjection();
+
+      EffectView.StepWithdrawn withdrawn = assertInstanceOf(
+          EffectView.StepWithdrawn.class, expired.effects().get(0));
+      assertEquals("hb", withdrawn.step());
+      assertEquals(InterpreterWorkflow.EXPIRED, withdrawn.reason());
+    }
+  }
+
+  private static Node dueIn(String id, int hours) {
+    return node(id, NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
+        RunGraphs.hours(hours));
+  }
+
+  @Test
+  void aStepLeftByTheDueDateOfItsOwnIsExpiredAndTheOthersKeepTheirReason() {
+    RunOpenStep step = new RunOpenStep("token-1", "h", NodeKind.HUMAN_TASK,
+        "h", List.of(), RunToken.State.PENDING, RunStep.Waiting.PERSON,
+        RunStep.Resolution.COMPLETE, List.of(), false, List.of(), List.of(),
+        Map.of(), null, RunOpenStep.Times.NONE);
+    RunEffect byDeadline = new RunEffect.StepResolved("h", "h",
+        RunEffect.ResolvedBy.DEADLINE, List.of(), List.of(), null);
+    RunEffect byPerson = new RunEffect.StepResolved("h", "h",
+        RunEffect.ResolvedBy.PERSON, List.of(), List.of(), null);
+    RunEffect elsewhere = new RunEffect.StepResolved("other", "o",
+        RunEffect.ResolvedBy.DEADLINE, List.of(), List.of(), null);
+
+    assertEquals(InterpreterWorkflow.EXPIRED,
+        InterpreterWorkflow.withdrawalOf(step, List.of(byDeadline)));
+    assertEquals(InterpreterWorkflow.PATH_ENDED,
+        InterpreterWorkflow.withdrawalOf(step, List.of(byPerson, elsewhere)));
   }
 }

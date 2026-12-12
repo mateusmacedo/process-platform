@@ -8,6 +8,7 @@ import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.Outcome;
+import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.worker.adapters.in.engine.DecisionInput;
@@ -135,7 +136,8 @@ public class TemporalExecutionEngine implements ExecutionEngine {
     RunWorkflow workflow = client.newWorkflowStub(RunWorkflow.class, options);
     RunInput input = new RunInput(run.workspace().value(), run.id().value(),
         run.process().processId(), run.process().version(), run.milestones(),
-        cause.key().value(), cause.correlationId());
+        cause.key().value(), cause.correlationId(),
+        run.cardAssignee().map(PersonId::value).orElse(null));
     try {
       WorkflowClient.start(workflow::run, input);
       LOG.infof("Workflow iniciado run=%s processo=%s versão=%d",

@@ -24,8 +24,8 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * O que as provas contra o Floci e o Temporal local dividem: o workspace e o
- * processo que o {@code scripts/prove-start.sh} criou, as mensagens da fila
+ * O que as provas contra o Floci e o Temporal local dividem: o workspace e os
+ * processos que o {@code scripts/prove-start.sh} criou, as mensagens da fila
  * de entrada e a espera pela projeção.
  */
 public final class FlociRuns {
@@ -53,11 +53,26 @@ public final class FlociRuns {
    * etapa tem o marco {@link #MILESTONE}.
    */
   public static InboxMessage start(String runId, List<String> milestones) {
+    return startOf(System.getenv("PROVE_PROCESS_ID"), runId, milestones);
+  }
+
+  /**
+   * O início da versão 1 do processo de prazo curto
+   * ({@code PROVE_EXPIRY_PROCESS_ID}): uma tarefa humana com prazo de 1 min,
+   * cujo vencimento leva à etapa {@code late}.
+   */
+  public static InboxMessage expiringStart(String runId) {
+    return startOf(System.getenv("PROVE_EXPIRY_PROCESS_ID"), runId,
+        List.of());
+  }
+
+  private static InboxMessage startOf(String processId, String runId,
+      List<String> milestones) {
     ObjectNode body = JSON.createObjectNode().put("runId", runId)
         .put("cardId", "prove-card").put("boardId", "prove-board")
         .put("bindingKey", "prove").put("bindingVersion", 1)
-        .put("processId", System.getenv("PROVE_PROCESS_ID"))
-        .put("processVersion", 1).put("trigger", "manual");
+        .put("processId", processId).put("processVersion", 1)
+        .put("trigger", "manual");
     ArrayNode linked = body.putArray("milestones");
     milestones.forEach(linked::add);
     return message("run.start-requested.v1", body);
@@ -99,10 +114,16 @@ public final class FlociRuns {
   /** Espera a projeção chegar à condição, até {@link #WAIT}. */
   public static ProcessRun waitFor(Runs runs, RunId run,
       Predicate<ProcessRun> condition) {
+    return waitFor(runs, run, condition, WAIT);
+  }
+
+  /** Espera a projeção chegar à condição, até {@code within}. */
+  public static ProcessRun waitFor(Runs runs, RunId run,
+      Predicate<ProcessRun> condition, Duration within) {
     return polled(
         () -> Optional
             .ofNullable(runs.find(workspace(), run).await().atMost(WAIT)),
-        found -> found.filter(condition).isPresent(), WAIT).orElse(null);
+        found -> found.filter(condition).isPresent(), within).orElse(null);
   }
 
   /**

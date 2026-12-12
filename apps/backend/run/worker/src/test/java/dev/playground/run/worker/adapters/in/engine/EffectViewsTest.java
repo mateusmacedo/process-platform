@@ -1,19 +1,27 @@
 package dev.playground.run.worker.adapters.in.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import dev.playground.process.graph.domain.model.Duration;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunRefusal;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunToken;
+import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.process.graph.domain.model.StepField;
+import dev.playground.run.core.domain.model.InterpreterEffect;
+import dev.playground.run.core.domain.model.TaskAssignee;
+import dev.playground.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.ExceptionView;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -21,6 +29,8 @@ import org.junit.jupiter.api.Test;
  * interpretador e da recusa dele para o update.
  */
 class EffectViewsTest {
+
+  private static final Instant OPENED = Instant.parse("2026-12-10T12:00:00Z");
 
   private static RunOpenStep open(String name, List<StepField> fields) {
     return new RunOpenStep("token-2", "sp/t", NodeKind.TASK, name, List.of(),
@@ -30,10 +40,20 @@ class EffectViewsTest {
         fields, Map.of(), null, RunOpenStep.Times.NONE);
   }
 
+  private static RunOpenStep attended(StepAssignee assignee) {
+    return new RunOpenStep("token-3", "check", NodeKind.HUMAN_TASK,
+        "Conferir", List.of(), RunToken.State.PENDING,
+        RunStep.Waiting.PERSON, RunStep.Resolution.COMPLETE, List.of(),
+        false, List.of(), List.of(), Map.of(), "Compras", assignee,
+        new RunOpenStep.Times(new Duration(8, "hours"), null, null, null));
+  }
+
   @Test
   void namesTheStepAndTheOptionByTheAddressWhenTheNameIsBlank() {
-    EffectView.StepOpened blank = EffectViews.opened(open(" ", List.of()));
-    EffectView.StepOpened missing = EffectViews.opened(open(null, List.of()));
+    EffectView.StepOpened blank = EffectViews.opened(open(" ", List.of()),
+        null, null);
+    EffectView.StepOpened missing = EffectViews.opened(open(null, List.of()),
+        null, null);
 
     assertEquals("sp/t", blank.stepName());
     assertEquals("sp/t", missing.stepName());
@@ -49,8 +69,8 @@ class EffectViewsTest {
         new StepField("c", "C", StepField.CHOICE, true, List.of("x", "y"),
             null, null));
 
-    List<FieldView> written = EffectViews.opened(open("T", fields)).form()
-        .fields();
+    List<FieldView> written = EffectViews.opened(open("T", fields), null, null)
+        .form().fields();
 
     assertEquals(List.of(new FieldView("a", "A", "text", false, List.of()),
         new FieldView("b", "B", "choice", true, List.of()),
@@ -80,9 +100,67 @@ class EffectViewsTest {
   void refusesAValueThatTheRunDoesNotKnow() {
     List<EffectView> views = List.of(new EffectView.StepOpened("token-2",
         "t", "T", new EffectView.FormView("unknown-kind", "complete",
-            List.of(), List.of(), List.of(), Map.of())));
+            List.of(), List.of(), List.of(), Map.of()),
+        null, null));
 
     assertThrows(IllegalArgumentException.class,
         () -> EffectTranslation.effectsOf(views));
+  }
+
+  @Test
+  void resolvesTheAssigneeOfTheStepWithTheCardAssignee() {
+    StepAssignee role = new StepAssignee(StepAssignee.Kind.ROLE, "role-1");
+    StepAssignee person = new StepAssignee(StepAssignee.Kind.PERSON, "p-1");
+
+    assertEquals(new AssigneeView("role", "role-1"),
+        EffectViews.assigneeOf(role, "p-card"));
+    assertEquals(new AssigneeView("person", "p-1"),
+        EffectViews.assigneeOf(person, "p-card"));
+    assertEquals(new AssigneeView("person", "p-card"),
+        EffectViews.assigneeOf(StepAssignee.CARD_ASSIGNEE, "p-card"));
+    assertNull(EffectViews.assigneeOf(StepAssignee.CARD_ASSIGNEE, null));
+    assertNull(EffectViews.assigneeOf(null, "p-card"));
+  }
+
+  @Test
+  void countsTheDueDateFromTheOpeningInEachUnit() {
+    assertEquals(Instant.parse("2026-12-10T12:30:00Z"),
+        EffectViews.dueAt(OPENED, new Duration(30, "minutes")));
+    assertEquals(Instant.parse("2026-12-10T20:00:00Z"),
+        EffectViews.dueAt(OPENED, new Duration(8, "hours")));
+    assertEquals(Instant.parse("2026-12-12T12:00:00Z"),
+        EffectViews.dueAt(OPENED, new Duration(2, "days")));
+    assertEquals(Instant.parse("2026-12-24T12:00:00Z"),
+        EffectViews.dueAt(OPENED, new Duration(2, "weeks")));
+    assertNull(EffectViews.dueAt(OPENED, null));
+  }
+
+  @Test
+  void theOpenedStepCarriesTheAssigneeAndTheDueDateToTheRun() {
+    Instant due = EffectViews.dueAt(OPENED, new Duration(8, "hours"));
+    EffectView.StepOpened opened = EffectViews.opened(
+        attended(StepAssignee.CARD_ASSIGNEE), "p-card", due);
+
+    InterpreterEffect.StepOpened effect = (InterpreterEffect.StepOpened) EffectTranslation
+        .effectsOf(List.of(opened)).get(0);
+
+    assertEquals("2026-12-10T20:00:00Z", opened.dueAt());
+    assertEquals(Optional.of(new TaskAssignee(TaskAssignee.Kind.PERSON,
+        "p-card")), effect.assignee());
+    assertEquals(Optional.of(due), effect.dueAt());
+  }
+
+  @Test
+  void aStepWithoutAssigneeNorDueDateCarriesNeither() {
+    EffectView.StepOpened opened = EffectViews.opened(attended(null), null,
+        null);
+
+    InterpreterEffect.StepOpened effect = (InterpreterEffect.StepOpened) EffectTranslation
+        .effectsOf(List.of(opened)).get(0);
+
+    assertNull(opened.assignee());
+    assertNull(opened.dueAt());
+    assertEquals(Optional.empty(), effect.assignee());
+    assertEquals(Optional.empty(), effect.dueAt());
   }
 }

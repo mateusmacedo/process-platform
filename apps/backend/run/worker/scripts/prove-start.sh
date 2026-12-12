@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Prova do worker (README do worker): publica, num workspace descartável, a
 # versão 1 de um processo (duas etapas, a segunda com um marco) e a 2
-# desativada, roda o flociTest do run-worker e, na saída, apaga o que criou
-# direto nas tabelas e no bucket, porque os serviços não excluem dado. Rode
-# pela trava e pelo heavy-run: o flociTest compila e sobe o Quarkus.
+# desativada, e a versão 1 de um processo de prazo curto (uma tarefa humana
+# que vence em 1 min), roda o flociTest do run-worker e, na saída, apaga o que
+# criou direto nas tabelas e no bucket, porque os serviços não excluem dado.
+# Rode pela trava e pelo heavy-run: o flociTest compila e sobe o Quarkus.
 set -euo pipefail
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 readonly repo_root
@@ -25,6 +26,15 @@ readonly first_document='{"version":2,"lanes":[],"graph":{"nodes":[
 {"id":"task-1-task-2","source":"task-1","target":"task-2","sourceHandle":"out","targetHandle":"in"},
 {"id":"task-2-end","source":"task-2","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
 readonly second_document="${first_document/Triagem/Análise}"
+readonly expiry_document='{"version":2,"lanes":[],"graph":{"nodes":[
+{"id":"start","type":"start","position":{"x":40,"y":0},"data":{"label":"Início","trigger":"manual"}},
+{"id":"check","type":"human-task","position":{"x":0,"y":120},"data":{"label":"Conferir","role":"Prova","dueIn":{"amount":1,"unit":"minutes"}}},
+{"id":"late","type":"task","position":{"x":200,"y":200},"data":{"label":"Tratar o atraso"}},
+{"id":"end","type":"end","position":{"x":40,"y":280},"data":{"label":"Fim","outcome":"completed"}}],"edges":[
+{"id":"start-check","source":"start","target":"check","sourceHandle":"out","targetHandle":"in"},
+{"id":"check-end","source":"check","target":"end","sourceHandle":"out","targetHandle":"in"},
+{"id":"check-late","source":"check","target":"late","sourceHandle":"expired","targetHandle":"in"},
+{"id":"late-end","source":"late","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
 
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION="${region}" AWS_PAGER=""
 
@@ -147,9 +157,17 @@ call 201 POST "${processes_url}/${process_id}/versions" -H "Idempotency-Key: pro
   -H "If-Match: \"${revision}\""
 call 204 POST "${processes_url}/${process_id}/versions/2/deactivation"
 printf 'ok     workspace %s com a versão 1 ativa e a 2 desativada do processo %s\n' "${workspace_id}" "${process_id}"
+send_json 201 POST "${processes_url}" \
+  "$(jq -cn --argjson document "${expiry_document}" '{name: "Prova do prazo", document: $document}')"
+expiry_process_id="$(jq -r .id "${body}")"
+revision="$(jq -r .draftRevision.id "${body}")"
+call 201 POST "${processes_url}/${expiry_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-expiry" \
+  -H "If-Match: \"${revision}\""
+printf 'ok     versão 1 do processo de prazo curto %s\n' "${expiry_process_id}"
 
 cd "${repo_root}"
 PROVE_WORKSPACE_ID="${workspace_id}" PROVE_PROCESS_ID="${process_id}" \
+  PROVE_EXPIRY_PROCESS_ID="${expiry_process_id}" \
   RUN_TABLE_NAME="${run_table}" PROCESS_BASE_URL="${process_url}" \
   OAUTH_BASE_URL="$(ssm_value platform/cognito-user-pool/oauth-base-url)" \
   RUN_MACHINE_CLIENT_ID="$(ssm_value run/cognito-client/id)" \

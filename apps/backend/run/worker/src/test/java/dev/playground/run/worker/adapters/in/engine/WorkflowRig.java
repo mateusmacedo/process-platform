@@ -44,16 +44,29 @@ public final class WorkflowRig implements AutoCloseable {
   }
 
   public static RunInput input(String runId, List<String> milestones) {
+    return input(runId, milestones, null);
+  }
+
+  /** A entrada com o responsável do cartão, que pode faltar. */
+  public static RunInput input(String runId, List<String> milestones,
+      String cardAssignee) {
     return new RunInput(WORKSPACE, runId, "p-buy", 2, milestones, CAUSE,
-        CORRELATION);
+        CORRELATION, cardAssignee);
   }
 
   /** Começa o workflow e devolve o stub tipado, para update, sinal e consulta. */
   public RunWorkflow start(String runId, List<String> milestones) {
+    return start(runId, milestones, null);
+  }
+
+  /** Começa o workflow de um cartão com o responsável dado, ou sem ele. */
+  public RunWorkflow start(String runId, List<String> milestones,
+      String cardAssignee) {
     RunWorkflow workflow = client().newWorkflowStub(RunWorkflow.class,
         WorkflowOptions.newBuilder().setWorkflowId(runId).setTaskQueue(QUEUE)
             .build());
-    WorkflowClient.start(workflow::run, input(runId, milestones));
+    WorkflowClient.start(workflow::run,
+        input(runId, milestones, cardAssignee));
     return workflow;
   }
 

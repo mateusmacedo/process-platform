@@ -87,7 +87,7 @@ class InboxRoutesForRunTest {
     ProcessRun started = ProcessRun.start(
         new StartRequest(WORKSPACE, new RunId("r-1"), new CardId("c-1"),
             new BoardId("b-1"), new BindingRef("k-buy", 3), PROCESS,
-            List.of("Em análise"), Trigger.COLUMN),
+            List.of("Em análise"), Trigger.COLUMN, Optional.empty()),
         Optional.of(new PublishedVersion(PROCESS, "Compras", true)),
         new Authorship(WORKSPACE, Actor.system(),
             new IdempotencyKey("evt-start"), CLOCK.instant()))
@@ -99,7 +99,8 @@ class InboxRoutesForRunTest {
         new IdempotencyKey("evt-step"), CLOCK.instant());
     ProcessRun opened = started
         .project(new InterpreterEffect.StepOpened(
-            new ActivationId("token-2"), "t", "Triagem", form), bySystem)
+            new ActivationId("token-2"), "t", "Triagem", form,
+            Optional.empty(), Optional.empty()), bySystem)
         .state();
     return opened
         .project(new InterpreterEffect.MilestoneReached(
@@ -122,8 +123,23 @@ class InboxRoutesForRunTest {
     ProcessRun run = runs.get(WORKSPACE, new RunId("r-1"));
     assertEquals(Lifecycle.ACTIVE, run.lifecycle());
     assertEquals(List.of("Em análise"), run.milestones());
+    assertEquals(Optional.empty(), run.cardAssignee());
     assertEquals(List.of("start r-1 evt-1", "start r-1 evt-1"),
         engine.calls());
+  }
+
+  @Test
+  void recordsTheCardAssigneeOfTheStartWhenTheCardHasOne() {
+    versions.publish(WORKSPACE,
+        new PublishedVersion(PROCESS, "Compras", true));
+    StartRequestedRoute route = startRoute();
+
+    route.deliver(message(route.type(), "evt-1", "p-ana",
+        startBody("r-1", 2).put("cardAssignee", "p-bia"))).await()
+        .atMost(WAIT);
+
+    assertEquals(Optional.of(new PersonId("p-bia")),
+        runs.get(WORKSPACE, new RunId("r-1")).cardAssignee());
   }
 
   @Test
@@ -148,9 +164,10 @@ class InboxRoutesForRunTest {
     ObjectNode wrongTrigger = startBody("r-1", 2).put("trigger", "timer");
     ObjectNode noVersion = startBody("r-1", 2).put("processVersion", "2");
     ObjectNode badMilestones = startBody("r-1", 2).put("milestones", "x");
+    ObjectNode blankAssignee = startBody("r-1", 2).put("cardAssignee", " ");
 
     for (ObjectNode body : List.of(wrongTrigger, noVersion, badMilestones,
-        JSON.createObjectNode())) {
+        blankAssignee, JSON.createObjectNode())) {
       assertThrows(MalformedMessage.class, () -> route
           .deliver(message(route.type(), "evt-1", "p-ana", body)));
     }

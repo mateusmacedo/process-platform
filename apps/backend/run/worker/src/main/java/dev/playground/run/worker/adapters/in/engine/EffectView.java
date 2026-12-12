@@ -31,9 +31,19 @@ import java.util.Map;
     @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
 public sealed interface EffectView {
 
-  /** Uma etapa aberta para uma pessoa, com o formulário dela. */
+  /**
+   * Uma etapa aberta para uma pessoa, com o formulário dela, o responsável já
+   * resolvido e o instante em que ela vence ({@code AAAA-MM-DDTHH:MM:SSZ}).
+   *
+   * <p>
+   * NOTE: {@code assignee} e {@code dueAt} faltam ({@code null}) na tarefa de
+   * qualquer membro, na que não vence e na projeção pedida por um workflow
+   * anterior a eles.
+   */
   record StepOpened(String activation, String step, String stepName,
-      FormView form) implements EffectView {
+      FormView form, AssigneeView assignee, String dueAt)
+      implements
+        EffectView {
   }
 
   /** A etapa foi resolvida: pela pessoa da ativação, ou pela regra. */
@@ -59,7 +69,8 @@ public sealed interface EffectView {
 
   /**
    * A etapa de uma pessoa saiu sem a decisão dela: interrompida
-   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended}).
+   * ({@code interrupted}), com o caminho terminado ({@code path_ended}) ou
+   * vencida pelo prazo da tarefa ({@code expired}).
    */
   record StepWithdrawn(String activation, String step, String stepName,
       String reason) implements EffectView {
@@ -95,6 +106,10 @@ public sealed interface EffectView {
   }
 
   record OptionView(String id, String name) {
+  }
+
+  /** Uma pessoa ({@code person}) ou um papel ({@code role}), pelo id. */
+  record AssigneeView(String kind, String id) {
   }
 
   /** Uma exceção presa à etapa, com a marca de interruptiva. */

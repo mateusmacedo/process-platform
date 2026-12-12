@@ -4,6 +4,7 @@ import dev.playground.run.core.application.service.RecordRunStart;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
 import dev.playground.run.core.domain.model.CardId;
+import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StartRequest;
@@ -16,6 +17,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  * O pedido de início do {@code board} ({@code run.start-requested.v1},
  * ADR 0040): grava a execução na projeção e inicia o workflow, pelo
  * {@code RecordRunStart}; a reentrega completa o início, sem outro workflow.
+ * O responsável do cartão ({@code cardAssignee}) pode faltar.
  */
 @ApplicationScoped
 public class StartRequestedRoute implements InboxRoute {
@@ -46,7 +48,8 @@ public class StartRequestedRoute implements InboxRoute {
         new BoardId(body.text("boardId")),
         new BindingRef(body.text("bindingKey"), body.integer("bindingVersion")),
         new ProcessRef(body.text("processId"), body.integer("processVersion")),
-        body.texts("milestones"), triggerOf(body.text("trigger")));
+        body.texts("milestones"), triggerOf(body.text("trigger")),
+        body.optionalText("cardAssignee").map(PersonId::new));
   }
 
   private static Trigger triggerOf(String value) {
