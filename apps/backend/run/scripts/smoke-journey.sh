@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Smoke do percurso da execução no Floci, com tudo implantado (README do run):
-# publica uma versão com uma tarefa (com um campo de valor inicial calculado) e
-# um marco no Fim, vincula ao quadro, move o cartão para a coluna de gatilho,
-# espera a tarefa no task com o valor inicial, decide e confere o cartão na
-# coluna do marco e a execução encerrada com os dados da tarefa, com o tempo de
-# cada trecho. Na saída, apaga o que criou direto nas tabelas e no bucket.
+# publica uma versão com uma tarefa (com um campo de valor inicial calculado),
+# uma tarefa humana atribuída ao papel Aprovadores e um marco no Fim, vincula
+# ao quadro, move o cartão para a coluna de gatilho, espera a tarefa no task com
+# o valor inicial e a decide; depois, com duas pessoas de teste (A com o papel
+# Aprovadores, B só com o papel Conferentes), confere que a aprovação está na
+# caixa de A e não na de B, que B não pode assumi-la e que A a assume e decide;
+# por fim, o cartão na coluna do marco e a execução encerrada com os dados da
+# tarefa, com o tempo de cada trecho. Na saída, apaga o que criou: as três
+# pessoas, os papéis e os membros, e o que ficou nas tabelas e no bucket.
 set -euo pipefail
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -15,18 +19,24 @@ readonly wait_seconds="${JOURNEY_WAIT_SECONDS:-90}"
 run_id="$(date +%s).$$"
 readonly run_id
 readonly email="run-journey.${run_id}@example.com"
+readonly approver_email="run-journey-a.${run_id}@example.com"
+readonly outsider_email="run-journey-b.${run_id}@example.com"
 readonly password='Percurso-Senha-12345'
 readonly milestone='Concluído'
 work_dir="$(mktemp -d)"
 readonly work_dir
 readonly body="${work_dir}/body"
-readonly document='{"version":2,"lanes":[],"graph":{"nodes":[
+readonly approvers_placeholder='@APPROVERS_ROLE@'
+readonly document_template='{"version":2,"lanes":[],"graph":{"nodes":[
 {"id":"start","type":"start","position":{"x":40,"y":0},"data":{"label":"Início","trigger":"manual"}},
 {"id":"review","type":"task","position":{"x":0,"y":120},"data":{"label":"Analisar pedido","fields":[
 {"id":"f-total","label":"Total","type":"number","required":false,"key":"total","initial":"2.0 * 500.0"}]}},
-{"id":"end","type":"end","position":{"x":40,"y":240},"data":{"label":"Fim","outcome":"completed","milestone":"Concluído"}}],"edges":[
+{"id":"approve","type":"human-task","position":{"x":0,"y":200},"data":{"label":"Aprovar pedido","role":"Aprovadores",
+"assignee":{"kind":"role","id":"@APPROVERS_ROLE@"}}},
+{"id":"end","type":"end","position":{"x":40,"y":320},"data":{"label":"Fim","outcome":"completed","milestone":"Concluído"}}],"edges":[
 {"id":"start-review","source":"start","target":"review","sourceHandle":"out","targetHandle":"in"},
-{"id":"review-end","source":"review","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
+{"id":"review-approve","source":"review","target":"approve","sourceHandle":"out","targetHandle":"in"},
+{"id":"approve-end","source":"approve","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
 
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION="${region}" AWS_PAGER=""
 
@@ -66,6 +76,10 @@ readonly access_table process_table board_table task_table run_table drafts_buck
 access_token=""
 person_id=""
 workspace_id=""
+approver_token=""
+outsider_token=""
+approver_id=""
+outsider_id=""
 
 delete_items() {
   local table="$1"
@@ -92,8 +106,21 @@ delete_draft_versions() {
     done
 }
 
+# A pessoa no access: o perfil e o vínculo com o provedor; o membro sai com o workspace.
+delete_person() {
+  local id="$1"
+  [[ -n "${id}" && "${id}" != null ]] || return 0
+  aws_local dynamodb scan --table-name "${access_table}" --filter-expression 'personId = :id AND sk = :link' \
+    --expression-attribute-values "{\":id\":{\"S\":\"${id}\"},\":link\":{\"S\":\"LINK\"}}" |
+    delete_items "${access_table}" || true
+  aws_local dynamodb delete-item --table-name "${access_table}" \
+    --key "{\"pk\":{\"S\":\"PERSON#${id}\"},\"sk\":{\"S\":\"PROFILE\"}}" >/dev/null || true
+}
+
 cleanup() {
-  aws_local cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true
+  for user in "${email}" "${approver_email}" "${outsider_email}"; do
+    aws_local cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${user}" >/dev/null 2>&1 || true
+  done
   if [[ -n "${workspace_id}" && "${workspace_id}" != null ]]; then
     for table in "${process_table}" "${board_table}" "${task_table}" "${run_table}"; do
       delete_workspace_items "${table}" || true
@@ -103,32 +130,37 @@ cleanup() {
       --expression-attribute-values "{\":pk\":{\"S\":\"WORKSPACE#${workspace_id}\"}}" |
       delete_items "${access_table}" || true
   fi
-  if [[ -n "${person_id}" && "${person_id}" != null ]]; then
-    aws_local dynamodb scan --table-name "${access_table}" --filter-expression 'personId = :id AND sk = :link' \
-      --expression-attribute-values "{\":id\":{\"S\":\"${person_id}\"},\":link\":{\"S\":\"LINK\"}}" |
-      delete_items "${access_table}" || true
-    aws_local dynamodb delete-item --table-name "${access_table}" \
-      --key "{\"pk\":{\"S\":\"PERSON#${person_id}\"},\"sk\":{\"S\":\"PROFILE\"}}" >/dev/null || true
-  fi
+  for id in "${person_id}" "${approver_id}" "${outsider_id}"; do
+    delete_person "${id}"
+  done
   trash "${work_dir}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-# Faz o pedido, grava o corpo e imprime o status.
-request() {
-  local method="$1" url="$2"
-  shift 2
+# Faz o pedido com o token dado, grava o corpo e imprime o status.
+request_as() {
+  local token="$1" method="$2" url="$3"
+  shift 3
   curl -sS -o "${body}" -w '%{http_code}' --max-time 60 -X "${method}" -H 'Expect:' \
-    -H "Authorization: Bearer ${access_token}" "$@" "${url}"
+    -H "Authorization: Bearer ${token}" "$@" "${url}"
+}
+
+# O pedido de quem administra a plataforma e montou o percurso.
+request() {
+  request_as "${access_token}" "$@"
 }
 
 # O pedido que precisa dar o status esperado; a prova para se não der.
-call() {
-  local expected="$1" method="$2" url="$3"
-  shift 3
+call_as() {
+  local token="$1" expected="$2" method="$3" url="$4"
+  shift 4
   local status
-  status="$(request "${method}" "${url}" "$@")"
+  status="$(request_as "${token}" "${method}" "${url}" "$@")"
   [[ "${status}" == "${expected}" ]] || fail "${method} ${url}: esperado ${expected}, veio ${status}: $(head -c 300 "${body}")"
+}
+
+call() {
+  call_as "${access_token}" "$@"
 }
 
 send_json() {
@@ -141,6 +173,25 @@ send_json() {
 command_json() {
   local expected="$1" method="$2" url="$3" key="$4" json="$5"
   send_json "${expected}" "${method}" "${url}" "${json}" -H "Idempotency-Key: journey-${run_id}-${key}"
+}
+
+# A escrita do task feita por outra pessoa, com o token dela.
+command_as() {
+  local token="$1" expected="$2" method="$3" url="$4" key="$5"
+  shift 5
+  call_as "${token}" "${expected}" "${method}" "${url}" -H "Idempotency-Key: journey-${run_id}-${key}" "$@"
+}
+
+# Cria a pessoa de teste no Cognito, sem administrar a plataforma, e imprime o token dela.
+person_token() {
+  local person_email="$1" name="$2"
+  aws_local cognito-idp admin-create-user --user-pool-id "${pool_id}" --username "${person_email}" \
+    --message-action SUPPRESS --user-attributes Name=email,Value="${person_email}" Name=email_verified,Value=true \
+    Name=name,Value="${name}" >/dev/null
+  aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --username "${person_email}" \
+    --password "${password}" --permanent
+  bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${person_email}" "${password}" |
+    jq -r .access_token
 }
 
 # Repete a conferência (uma função) até ela passar ou o prazo acabar.
@@ -160,6 +211,16 @@ task_is_open() {
   [[ "$(request GET "${task_url}${ws_path_suffix}/${workspace_id}/tasks?boardId=${board_id}")" == 200 ]] || return 1
   task_id="$(jq -r --arg card "${card_id}" '.items[] | select(.cardId == $card and .state == "open") | .taskId' "${body}" | head -n 1)"
   [[ -n "${task_id}" ]]
+}
+
+approval_id=""
+
+approval_in_box_of_approver() {
+  [[ "$(request_as "${approver_token}" GET "${task_url}${ws_path_suffix}/${workspace_id}/me/tasks?state=open")" == 200 ]] ||
+    return 1
+  approval_id="$(jq -r --arg card "${card_id}" '.items[] | select(.cardId == $card and .step == "approve") | .taskId' \
+    "${body}" | head -n 1)"
+  [[ -n "${approval_id}" ]]
 }
 
 card_in_milestone_column() {
@@ -196,6 +257,26 @@ admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}
 send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}"
 ok "pessoa e workspace ${workspace_id} com o papel Administrador"
 
+readonly task_permissions='["tasks:read","tasks:complete"]'
+send_json 201 POST "${access_url}/workspaces/${workspace_id}/roles" \
+  "{\"name\":\"Aprovadores\",\"permissions\":${task_permissions}}"
+approvers_role="$(jq -r .id "${body}")"
+send_json 201 POST "${access_url}/workspaces/${workspace_id}/roles" \
+  "{\"name\":\"Conferentes\",\"permissions\":${task_permissions}}"
+checkers_role="$(jq -r .id "${body}")"
+approver_token="$(person_token "${approver_email}" "Percurso A")"
+call_as "${approver_token}" 200 GET "${access_url}/me"
+approver_id="$(jq -r .id "${body}")"
+outsider_token="$(person_token "${outsider_email}" "Percurso B")"
+call_as "${outsider_token}" 200 GET "${access_url}/me"
+outsider_id="$(jq -r .id "${body}")"
+send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${approver_id}" \
+  "{\"roles\":[\"${approvers_role}\"]}"
+send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${outsider_id}" \
+  "{\"roles\":[\"${checkers_role}\"]}"
+ok "papéis Aprovadores e Conferentes (tasks:read e tasks:complete); A ${approver_id} com Aprovadores, B ${outsider_id} com Conferentes"
+
+readonly document="${document_template/"${approvers_placeholder}"/${approvers_role}}"
 readonly processes_url="${process_url}${ws_path_suffix}/${workspace_id}/processes"
 send_json 201 POST "${processes_url}" \
   "$(jq -cn --argjson document "${document}" '{name: "Percurso do run", document: $document}')"
@@ -203,7 +284,7 @@ process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${process_id}/versions" -H "Idempotency-Key: journey-${run_id}-publish" \
   -H "If-Match: \"${revision}\""
-ok "versão 1 do processo ${process_id} publicada (tarefa Analisar pedido e marco ${milestone} no Fim)"
+ok "versão 1 do processo ${process_id} publicada (Analisar pedido, Aprovar pedido para Aprovadores e marco ${milestone} no Fim)"
 
 readonly boards_url="${board_url}${ws_path_suffix}/${workspace_id}/boards"
 command_json 201 POST "${boards_url}" board '{"name":"Quadro do percurso"}'
@@ -244,19 +325,40 @@ call 200 GET "${task_url}${ws_path_suffix}/${workspace_id}/tasks/${task_id}"
   fail "os valores iniciais da tarefa são $(jq -c .initialValues "${body}")"
 ok "tarefa com o valor inicial calculado pelo interpretador ($(jq -c .initialValues "${body}"))"
 
-decided_at="$(millis)"
 command_json 202 POST "${task_url}${ws_path_suffix}/${workspace_id}/tasks/${task_id}/decisions" decide \
   '{"action":"complete","values":{"f-total":1500},"note":"Conferido"}'
+ok "tarefa Analisar pedido decidida"
+
+readonly my_tasks_url="${task_url}${ws_path_suffix}/${workspace_id}/me/tasks?state=open"
+readonly approval_path_prefix="${task_url}${ws_path_suffix}/${workspace_id}/tasks"
+wait_until "a tarefa Aprovar pedido chegar à caixa de A" approval_in_box_of_approver
+ok "tarefa ${approval_id} na caixa de A, que tem o papel Aprovadores"
+call_as "${outsider_token}" 200 GET "${my_tasks_url}"
+[[ "$(jq -r --arg id "${approval_id}" '[.items[] | select(.taskId == $id)] | length' "${body}")" == 0 ]] ||
+  fail "a tarefa do papel Aprovadores apareceu na caixa de B"
+ok "a caixa de B, sem o papel Aprovadores, não tem a tarefa"
+command_as "${outsider_token}" 403 POST "${approval_path_prefix}/${approval_id}/claims" claim-outsider
+[[ "$(jq -r .error.code "${body}")" == not_eligible ]] || fail "B assumir a tarefa recusou com $(jq -c .error "${body}")"
+ok "B não pode assumir a tarefa (403 not_eligible)"
+command_as "${approver_token}" 200 POST "${approval_path_prefix}/${approval_id}/claims" claim-approver
+[[ "$(jq -r .claim.personId "${body}")" == "${approver_id}" ]] ||
+  fail "a tarefa assumida por A ficou com $(jq -c .claim "${body}")"
+ok "A assume a tarefa"
+
+decided_at="$(millis)"
+command_as "${approver_token}" 202 POST "${approval_path_prefix}/${approval_id}/decisions" decide-approval \
+  -H 'Content-Type: application/json' --data '{"action":"complete"}'
+ok "A decide a tarefa Aprovar pedido"
 wait_until "o cartão chegar à coluna do marco, sem a reserva" card_in_milestone_column
 card_at="$(millis)"
-ok "cartão na coluna ${milestone}, reserva liberada, em $((card_at - decided_at)) ms depois da decisão"
+ok "cartão na coluna ${milestone}, reserva liberada, em $((card_at - decided_at)) ms depois da decisão de A"
 
 wait_until "a execução encerrar" run_is_closed
 closed_at="$(millis)"
 cause="$(jq -r .closing.cause "${body}")"
 outcome="$(jq -r .closing.outcome.kind "${body}")"
 [[ "${cause}" == completed ]] || fail "a execução encerrou com ${cause}, e não completed"
-ok "execução encerrada (${cause}, desfecho ${outcome}) em $((closed_at - decided_at)) ms depois da decisão"
+ok "execução encerrada (${cause}, desfecho ${outcome}) em $((closed_at - decided_at)) ms depois da decisão de A"
 [[ "$(step_states)" == "done,done,done" ]] ||
   fail "o estado das etapas da execução encerrada é $(jq -c .stepStates "${body}")"
 ok "estado das etapas da execução encerrada: as três concluídas ($(jq -c .stepStates.takenExits "${body}"))"
