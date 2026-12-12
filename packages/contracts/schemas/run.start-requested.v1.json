@@ -130,6 +130,11 @@
         "trigger": {
           "description": "Como a execução começou: pelo movimento de uma pessoa para a coluna de gatilho (column) ou pelo início manual no cartão (manual).",
           "enum": ["column", "manual"]
+        },
+        "cardAssignee": {
+          "description": "ID interno da pessoa responsável pelo cartão no momento do pedido, quando o cartão tem responsável. O run o usa nas etapas atribuídas ao responsável do cartão; a troca do responsável durante a execução não chega à tarefa. Opcional: sem ele, essas etapas ficam para qualquer membro com a permissão.",
+          "type": "string",
+          "minLength": 1
         }
       }
     }
