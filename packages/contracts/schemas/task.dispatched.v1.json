@@ -252,6 +252,28 @@
               }
             ]
           }
+        },
+        "assignee": {
+          "description": "Responsável pela tarefa, já resolvido pelo run: uma pessoa (o responsável do cartão vira a pessoa dele) ou um papel do workspace, pelo ID. Opcional: sem ele, a tarefa é de qualquer membro com a permissão.",
+          "type": "object",
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": {
+              "description": "person: uma pessoa; role: um papel do workspace.",
+              "enum": ["person", "role"]
+            },
+            "id": {
+              "description": "ID interno da pessoa ou ID do papel.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "dueAt": {
+          "description": "Instante em que a tarefa vence, calculado pelo run na abertura da etapa a partir do prazo do desenho; ao vencer, a etapa segue o caminho de vencimento e a tarefa fecha como vencida. Opcional: sem ele, a tarefa não vence.",
+          "type": "string",
+          "format": "date-time"
         }
       },
       "allOf": [
