@@ -20,6 +20,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 
 /**
  * NOTE: as tarefas na tabela do serviço. Toda gravação passa pelo
@@ -33,6 +34,12 @@ public class DynamoTasks implements Tasks {
   private static final String EXISTS = "A tarefa já existe.";
   private static final String CHANGED = "A tarefa mudou desde a leitura."
       + " Recarregue e tente de novo.";
+
+  /**
+   * WHY: a caixa de quem tem muitos papéis lê uma partição por papel; o
+   * limite evita abrir todas as leituras de uma vez.
+   */
+  static final int PARTITION_READS = 4;
 
   private final DynamoDbAsyncClient dynamo;
   private final String table;
@@ -116,6 +123,24 @@ public class DynamoTasks implements Tasks {
           return new Results(found,
               reading.cursorAfter(response.lastEvaluatedKey()));
         });
+  }
+
+  /**
+   * Lê uma página de cada partição do índice por responsável, até
+   * {@link #PARTITION_READS} de cada vez, e as junta na ordem do índice.
+   */
+  @Override
+  public Uni<Results> assigned(WorkspaceId workspace,
+      AssigneeListing listing) {
+    return Uni.createFrom().deferred(() -> {
+      TaskInbox inbox = TaskInbox.of(workspace, listing);
+      List<Uni<QueryResponse>> reads = new ArrayList<>();
+      for (QueryRequest query : inbox.queries(table)) {
+        reads.add(Uni.createFrom().completionStage(() -> dynamo.query(query)));
+      }
+      return Uni.join().all(reads).usingConcurrencyOf(PARTITION_READS)
+          .andFailFast().map(inbox::page);
+    });
   }
 
   private Uni<List<TaskId>> idsOf(WorkspaceId workspace, RunId run) {

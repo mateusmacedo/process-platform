@@ -3,13 +3,17 @@ package dev.playground.task.persistence;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.task.core.domain.model.TaskFact;
+import dev.playground.task.core.domain.model.TaskFact.TaskAssigned;
 import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
+import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
 import dev.playground.task.core.domain.model.TaskFact.TaskClosed;
 import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
+import dev.playground.task.core.domain.model.TaskFact.TaskExpired;
 import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
 import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
 import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
 import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
+import dev.playground.task.core.domain.model.TaskFact.TaskUnclaimed;
 
 /**
  * NOTE: o corpo do evento da outbox, no formato do esquema do tipo em
@@ -40,6 +44,11 @@ final class EventBodies {
       case TaskSuperseded superseded -> task(superseded).put("reason",
           superseded.reason());
       case TaskClosed closed -> task(closed);
+      case TaskClaimed claimed -> task(claimed);
+      case TaskUnclaimed unclaimed -> task(unclaimed);
+      case TaskAssigned assigned -> task(assigned).put("assignee",
+          assigned.assignee());
+      case TaskExpired expired -> task(expired);
     };
     return JsonText.write(body);
   }

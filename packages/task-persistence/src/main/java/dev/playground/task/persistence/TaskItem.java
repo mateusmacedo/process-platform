@@ -7,10 +7,13 @@ import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.CardId;
 import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.ProcessRef;
 import dev.playground.task.core.domain.model.Revision;
 import dev.playground.task.core.domain.model.RunId;
 import dev.playground.task.core.domain.model.RunPause;
+import dev.playground.task.core.domain.model.TaskAssignee;
+import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
 import dev.playground.task.core.domain.model.WorkspaceId;
@@ -21,10 +24,13 @@ import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
- * NOTE: o item da tarefa, com as chaves do {@code gsi1} e do {@code gsi2}, e o
- * item que a liga à execução; o formulário e a decisão vão em texto JSON
- * ({@link TaskParts}), a decisão fora do item quando ausente, e o texto da
- * recusa do processo ({@code rejection}) só quando há.
+ * NOTE: o item da tarefa, com as chaves do {@code gsi1}, do {@code gsi2} e do
+ * {@code gsi4}, e o item que a liga à execução; o formulário e a decisão vão
+ * em texto JSON ({@link TaskParts}), a decisão fora do item quando ausente, e
+ * o texto da recusa do processo ({@code rejection}), quem assumiu
+ * ({@code claimedBy} e {@code claimedAt}) e o prazo ({@code dueAt}) só quando
+ * há. O item gravado antes do responsável lê como a tarefa sem responsável,
+ * sem quem a assumiu e sem prazo.
  */
 final class TaskItem {
 
@@ -46,6 +52,10 @@ final class TaskItem {
   private static final String OPENED_AT = "openedAt";
   private static final String REJECTION = "rejection";
   private static final String REVISION = "revision";
+  private static final String ASSIGNEE = "assigneeKey";
+  private static final String CLAIMED_BY = "claimedBy";
+  private static final String CLAIMED_AT = "claimedAt";
+  private static final String DUE_AT = "dueAt";
 
   private TaskItem() {
   }
@@ -62,6 +72,9 @@ final class TaskItem {
     item.put("gsi1sk", text(listed));
     item.put("gsi2pk", text(TaskTable.tasksOfBoard(workspace, task.board())));
     item.put("gsi2sk", text(listed));
+    item.put("gsi4pk",
+        text(TaskTable.tasksOfAssignee(workspace, task.assignee())));
+    item.put("gsi4sk", text(listed));
     item.put(WORKSPACE, text(workspace.value()));
     item.put(TASK, text(task.id().value()));
     item.put(RUN, text(task.run().value()));
@@ -80,6 +93,12 @@ final class TaskItem {
         decided -> item.put(DECIDED, text(TaskParts.decided(decided))));
     task.rejection().ifPresent(message -> item.put(REJECTION, text(message)));
     item.put(OPENED_AT, text(task.openedAt().toString()));
+    item.put(ASSIGNEE, text(task.assignee().key()));
+    task.claim().ifPresent(claim -> {
+      item.put(CLAIMED_BY, text(claim.person().value()));
+      item.put(CLAIMED_AT, text(claim.at().toString()));
+    });
+    task.dueAt().ifPresent(due -> item.put(DUE_AT, text(due.toString())));
     item.put(REVISION, number(stored.value()));
     return item;
   }
@@ -112,6 +131,30 @@ final class TaskItem {
             .map(TaskParts::decided),
         Instant.parse(item.get(OPENED_AT).s()),
         new Revision(Long.parseLong(item.get(REVISION).n())),
-        Optional.ofNullable(item.get(REJECTION)).map(AttributeValue::s));
+        Optional.ofNullable(item.get(REJECTION)).map(AttributeValue::s),
+        assigneeOf(item), claimOf(item), dueOf(item));
+  }
+
+  private static TaskAssignee assigneeOf(Map<String, AttributeValue> item) {
+    AttributeValue stored = item.get(ASSIGNEE);
+    if (stored == null) {
+      return TaskAssignee.anyone();
+    }
+    return TaskAssignee.ofKey(stored.s());
+  }
+
+  private static Optional<TaskClaim> claimOf(
+      Map<String, AttributeValue> item) {
+    AttributeValue person = item.get(CLAIMED_BY);
+    if (person == null) {
+      return Optional.empty();
+    }
+    return Optional.of(new TaskClaim(new PersonId(person.s()),
+        Instant.parse(item.get(CLAIMED_AT).s())));
+  }
+
+  private static Optional<Instant> dueOf(Map<String, AttributeValue> item) {
+    return Optional.ofNullable(item.get(DUE_AT)).map(AttributeValue::s)
+        .map(Instant::parse);
   }
 }

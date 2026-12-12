@@ -8,13 +8,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.playground.task.core.domain.model.Occurrence;
 import dev.playground.task.core.domain.model.TaskFact;
+import dev.playground.task.core.domain.model.TaskFact.TaskAssigned;
 import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
+import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
 import dev.playground.task.core.domain.model.TaskFact.TaskClosed;
 import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
+import dev.playground.task.core.domain.model.TaskFact.TaskExpired;
 import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
 import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
 import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
 import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
+import dev.playground.task.core.domain.model.TaskFact.TaskUnclaimed;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -133,5 +137,19 @@ class EventBodiesTest {
   @Test
   void writesOnlyTheTaskWhenItCloses() throws JsonProcessingException {
     assertBody("{'taskId':'r-1.token-1'}", new TaskClosed(BY_ANA));
+  }
+
+  @Test
+  void writesOnlyTheTaskWhenItIsClaimedGivenBackOrExpired()
+      throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1'}", new TaskClaimed(BY_ANA));
+    assertBody("{'taskId':'r-1.token-1'}", new TaskUnclaimed(BY_ANA));
+    assertBody("{'taskId':'r-1.token-1'}", new TaskExpired(BY_ANA));
+  }
+
+  @Test
+  void writesTheKeyOfTheNewAssignee() throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','assignee':'ROLE#role-buyers'}",
+        new TaskAssigned(BY_ANA, "ROLE#role-buyers"));
   }
 }

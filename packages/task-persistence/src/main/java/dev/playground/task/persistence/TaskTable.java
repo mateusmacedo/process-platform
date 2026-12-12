@@ -5,6 +5,7 @@ import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.IdempotencyKey;
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import java.time.Instant;
@@ -22,7 +23,9 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * gravado com a tarefa e lido com leitura forte. O índice {@code gsi1} lista
  * as tarefas do workspace, sob {@code WS#<ws>#TASKS}, e o {@code gsi2} as do
  * quadro, sob {@code WS#<ws>#BOARD#<boardId>#TASKS}, os dois ordenados por
- * {@code <estado>#<abertaEm>#<taskId>}. O recibo da chave do contexto fica em
+ * {@code <estado>#<abertaEm>#<taskId>}; o {@code gsi4} lista as tarefas de cada
+ * responsável, sob {@code WS#<ws>#ASSIGNEE#<chave do responsável>} e na mesma
+ * ordem. O recibo da chave do contexto fica em
  * {@code WS#<ws>#IDEMPOTENCY#<autor>#<chave>} / {@code TASK#<taskId>}, e cada
  * evento da outbox, o item da lib {@code outbox}, em
  * {@code WS#<ws>#OUTBOX#<eventId>} / {@code EVENT}; o
@@ -67,6 +70,16 @@ final class TaskTable {
 
   static String tasksOfBoard(WorkspaceId workspace, BoardId board) {
     return "WS#" + workspace.value() + "#BOARD#" + board.value() + "#TASKS";
+  }
+
+  /** O começo das partições do {@code gsi4} no workspace. */
+  static String assigneesOf(WorkspaceId workspace) {
+    return "WS#" + workspace.value() + "#ASSIGNEE#";
+  }
+
+  static String tasksOfAssignee(WorkspaceId workspace,
+      TaskAssignee assignee) {
+    return assigneesOf(workspace) + assignee.key();
   }
 
   static String receipt(WorkspaceId workspace, Actor actor,
