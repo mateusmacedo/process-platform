@@ -1,23 +1,30 @@
 package dev.playground.task.core.application.service;
 
+import dev.playground.task.core.domain.model.Caller;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.TaskPermission;
 import dev.playground.task.core.domain.port.out.Grants;
+import dev.playground.task.core.domain.port.out.People;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
+import java.util.List;
 import java.util.Objects;
 
 /**
- * Lê a tarefa do workspace com a permissão {@code tasks:read}; a de outro
- * workspace, ou a que não existe, responde {@code not_found}.
+ * Lê a tarefa do workspace com a permissão {@code tasks:read}, se quem pede a
+ * vê: responde por ela ou distribui as tarefas ({@code tasks:assign}). A de
+ * outro workspace, a que não existe e a que quem pede não vê respondem
+ * {@code not_found}.
  */
 public final class ViewTask {
 
   private final Grants grants;
+  private final Callers callers;
   private final Tasks tasks;
 
-  public ViewTask(Grants grants, Tasks tasks) {
+  public ViewTask(Grants grants, People people, Tasks tasks) {
     this.grants = Objects.requireNonNull(grants, "grants");
+    this.callers = new Callers(people);
     this.tasks = Objects.requireNonNull(tasks, "tasks");
   }
 
@@ -25,7 +32,16 @@ public final class ViewTask {
     Objects.requireNonNull(target, "target");
     return grants.in(target.workspace())
         .invoke(granted -> granted.require(TaskPermission.READ))
-        .flatMap(granted -> TaskLookup.require(tasks, target.workspace(),
-            target.task()));
+        .flatMap(granted -> TaskLookup
+            .require(tasks, target.workspace(), target.task())
+            .flatMap(task -> callers.seeing(granted, List.of(task))
+                .map(caller -> visibleOrMissing(task, caller))));
+  }
+
+  private static HumanTask visibleOrMissing(HumanTask task, Caller caller) {
+    if (!task.isVisibleTo(caller)) {
+      throw TaskLookup.missing();
+    }
+    return task;
   }
 }

@@ -65,6 +65,24 @@ class StepEndMessagesTest {
   }
 
   @Test
+  void theDueDateLeavesTheTaskExpiredAndALateRejectionChangesNothing() {
+    HumanTask open = tasks.get(WORKSPACE, TASK);
+    tasks.put(WORKSPACE,
+        open.decide(choose("x-ok"), byAna("k-decide")).state());
+
+    HumanTask expired = await(withdrawTask.execute(new WithdrawTask.Command(
+        WORKSPACE, TASK, RUN, TOKEN_1, WithdrawalReason.EXPIRED,
+        event("evt-expired"))));
+    HumanTask after = await(applyDecisionRejection
+        .execute(new ApplyDecisionRejection.Command(WORKSPACE, TASK,
+            RejectionReason.STEP_ALREADY_RESOLVED, event("evt-rejected"))));
+
+    assertEquals(TaskState.EXPIRED, expired.state());
+    assertEquals(TaskState.EXPIRED, after.state());
+    assertEquals(1, tasks.writes());
+  }
+
+  @Test
   void failsTheWithdrawalOfATaskThatHasNotArrivedYet() {
     assertFails(Code.NOT_FOUND,
         withdrawTask.execute(withdrawal(new TaskId("r-9.token-1"))));

@@ -6,9 +6,13 @@ import java.util.Objects;
  * NOTE: o código é estável e é o que o entrypoint traduz para a fronteira; a
  * mensagem é segura para exibir a quem chama. {@code conflict} é a gravação
  * recusada porque a tarefa mudou desde a leitura; a decisão que a tarefa não
- * aceita tem código próprio ({@code task_closed}, {@code run_paused}), e a
- * chave de idempotência usada antes em outro pedido também
- * ({@code idempotency_key_reused}).
+ * aceita tem código próprio ({@code task_closed}, {@code task_superseded},
+ * {@code task_expired}, {@code run_paused}), e a chave de idempotência usada
+ * antes em outro pedido também ({@code idempotency_key_reused}). Quem não
+ * responde pela tarefa recebe {@code not_eligible} ao assumir e
+ * {@code not_assignee} ao decidir ou devolver; a tarefa assumida por outra
+ * pessoa, {@code task_already_claimed} ao assumir; e a atribuição a quem não
+ * participa do workspace, {@code assignee_not_member}.
  */
 public final class TaskError extends RuntimeException {
 
@@ -19,7 +23,13 @@ public final class TaskError extends RuntimeException {
     CONFLICT("conflict"),
     TASK_CLOSED("task_closed"),
     RUN_PAUSED("run_paused"),
-    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused");
+    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused"),
+    NOT_ELIGIBLE("not_eligible"),
+    NOT_ASSIGNEE("not_assignee"),
+    TASK_ALREADY_CLAIMED("task_already_claimed"),
+    TASK_EXPIRED("task_expired"),
+    TASK_SUPERSEDED("task_superseded"),
+    ASSIGNEE_NOT_MEMBER("assignee_not_member");
 
     private final String value;
 
@@ -65,6 +75,30 @@ public final class TaskError extends RuntimeException {
 
   public static TaskError idempotencyKeyReused(String message) {
     return new TaskError(Code.IDEMPOTENCY_KEY_REUSED, message);
+  }
+
+  public static TaskError notEligible(String message) {
+    return new TaskError(Code.NOT_ELIGIBLE, message);
+  }
+
+  public static TaskError notAssignee(String message) {
+    return new TaskError(Code.NOT_ASSIGNEE, message);
+  }
+
+  public static TaskError taskAlreadyClaimed(String message) {
+    return new TaskError(Code.TASK_ALREADY_CLAIMED, message);
+  }
+
+  public static TaskError taskExpired(String message) {
+    return new TaskError(Code.TASK_EXPIRED, message);
+  }
+
+  public static TaskError taskSuperseded(String message) {
+    return new TaskError(Code.TASK_SUPERSEDED, message);
+  }
+
+  public static TaskError assigneeNotMember(String message) {
+    return new TaskError(Code.ASSIGNEE_NOT_MEMBER, message);
   }
 
   public Code code() {

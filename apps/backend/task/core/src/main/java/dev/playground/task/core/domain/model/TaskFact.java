@@ -107,4 +107,42 @@ public sealed interface TaskFact {
       return "task.closed.v1";
     }
   }
+
+  /** A pessoa do fato assumiu a tarefa. */
+  record TaskClaimed(Occurrence occurrence) implements TaskFact {
+
+    @Override
+    public String type() {
+      return "task.claimed.v1";
+    }
+  }
+
+  /** Quem tinha assumido a tarefa a devolveu. */
+  record TaskUnclaimed(Occurrence occurrence) implements TaskFact {
+
+    @Override
+    public String type() {
+      return "task.unclaimed.v1";
+    }
+  }
+
+  /** NOTE: {@code assignee} é a chave do responsável novo. */
+  record TaskAssigned(Occurrence occurrence, String assignee)
+      implements
+        TaskFact {
+
+    @Override
+    public String type() {
+      return "task.assigned.v1";
+    }
+  }
+
+  /** O prazo da tarefa venceu antes da decisão. */
+  record TaskExpired(Occurrence occurrence) implements TaskFact {
+
+    @Override
+    public String type() {
+      return "task.expired.v1";
+    }
+  }
 }

@@ -5,6 +5,7 @@ import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
 import dev.playground.task.core.domain.model.WorkspaceId;
@@ -12,6 +13,7 @@ import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * As tarefas humanas do serviço.
@@ -31,8 +33,11 @@ import java.util.Optional;
  * ou em todos, ordenadas pelo estado e, dentro dele, da aberta há mais tempo
  * para a mais nova, até {@code limit} por página; o cursor da página
  * seguinte é {@code null} na última, e um cursor que ela não emitiu é entrada
- * inválida. A lista é eventual: a tarefa gravada agora pode demorar a
- * aparecer.
+ * inválida. {@code assigned} emite, na mesma ordem e com as mesmas páginas, as
+ * tarefas de algumas chaves de responsável juntas. As duas listas são
+ * eventuais: a tarefa gravada agora pode demorar a aparecer. O responsável e
+ * quem assumiu a tarefa são gravados pelo {@code save}, com a mesma condição
+ * de revisão.
  */
 public interface Tasks {
 
@@ -48,6 +53,8 @@ public interface Tasks {
 
   Uni<Results> list(WorkspaceId workspace, Listing listing);
 
+  Uni<Results> assigned(WorkspaceId workspace, AssigneeListing listing);
+
   /**
    * NOTE: sem {@code state}, todos os estados; sem {@code board}, o workspace
    * inteiro; {@code cursor} é {@code null} na primeira página.
@@ -58,6 +65,26 @@ public interface Tasks {
     public Listing {
       Objects.requireNonNull(state, "state");
       Objects.requireNonNull(board, "board");
+    }
+  }
+
+  /**
+   * NOTE: as tarefas de cada responsável de {@code assignees}, num estado ou
+   * em todos; {@code cursor} é {@code null} na primeira página. O cursor
+   * guarda até onde cada responsável já foi lido: o responsável que entra
+   * numa página seguinte (o papel ganho entre duas leituras) começa do
+   * início, e o que sai (o papel perdido) é esquecido.
+   */
+  record AssigneeListing(Set<TaskAssignee> assignees,
+      Optional<TaskState> state, String cursor, int limit) {
+
+    public AssigneeListing {
+      assignees = Set.copyOf(assignees);
+      Objects.requireNonNull(state, "state");
+      if (assignees.isEmpty()) {
+        throw new IllegalArgumentException(
+            "a lista por responsável precisa de ao menos um responsável");
+      }
     }
   }
 

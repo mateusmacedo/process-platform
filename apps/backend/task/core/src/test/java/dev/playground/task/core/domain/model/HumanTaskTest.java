@@ -99,14 +99,14 @@ class HumanTaskTest {
   }
 
   @Test
-  void aTaskThatIsNotOpenRefusesTheDecisionWithTaskClosed() {
+  void aTaskThatIsNotOpenRefusesTheDecisionWithTheErrorOfItsState() {
     HumanTask superseded = decided()
         .rejectDecision(RejectionReason.RUN_CLOSED, bySystem("e")).state();
     HumanTask closed = openTask(approvalForm()).close(bySystem("e")).state();
 
     assertRefused(Code.TASK_CLOSED,
         () -> decided().decide(choose("x-no"), byAna("k-2")));
-    assertRefused(Code.TASK_CLOSED,
+    assertRefused(Code.TASK_SUPERSEDED,
         () -> superseded.decide(choose("x-no"), byAna("k-2")));
     assertRefused(Code.TASK_CLOSED,
         () -> closed.decide(choose("x-no"), byAna("k-2")));
@@ -130,6 +130,27 @@ class HumanTaskTest {
         () -> new HumanTask(TASK, WORKSPACE, RUN, TOKEN_1, CARD, BOARD,
             PROCESS, "n-approve", "Aprovar compra", form, TaskState.DECIDED,
             unknownPause, noDecision, NOW, unsaved));
+  }
+
+  @Test
+  void aTaskBuiltWithoutTheAssignmentIsOfAnyMemberFreeAndWithoutDueDate() {
+    HumanTask open = openTask(approvalForm());
+
+    HumanTask withRefusal = new HumanTask(TASK, WORKSPACE, RUN, TOKEN_1,
+        CARD, BOARD, PROCESS, "n-approve", "Aprovar compra", open.form(),
+        TaskState.OPEN, RunPause.unknown(), Optional.empty(), NOW,
+        Revision.unsaved(), Optional.of("Recusada"));
+    HumanTask plain = new HumanTask(TASK, WORKSPACE, RUN, TOKEN_1, CARD,
+        BOARD, PROCESS, "n-approve", "Aprovar compra", open.form(),
+        TaskState.OPEN, RunPause.unknown(), Optional.empty(), NOW,
+        Revision.unsaved());
+
+    for (HumanTask task : List.of(withRefusal, plain)) {
+      assertEquals(TaskAssignee.anyone(), task.assignee());
+      assertEquals(Optional.empty(), task.claim());
+      assertEquals(Optional.empty(), task.dueAt());
+    }
+    assertEquals(Optional.empty(), plain.rejection());
   }
 
   @Test

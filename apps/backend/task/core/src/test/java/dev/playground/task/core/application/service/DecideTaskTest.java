@@ -1,7 +1,12 @@
 package dev.playground.task.core.application.service;
 
+import static dev.playground.task.core.TaskSamples.ANA;
 import static dev.playground.task.core.TaskSamples.BRUNO;
+import static dev.playground.task.core.TaskSamples.BUYERS;
 import static dev.playground.task.core.TaskSamples.CLOCK;
+import static dev.playground.task.core.TaskSamples.NOW;
+import static dev.playground.task.core.TaskSamples.RUN;
+import static dev.playground.task.core.TaskSamples.TOKEN_1;
 import static dev.playground.task.core.TaskSamples.TASK;
 import static dev.playground.task.core.TaskSamples.WORKSPACE;
 import static dev.playground.task.core.TaskSamples.approvalForm;
@@ -9,6 +14,7 @@ import static dev.playground.task.core.TaskSamples.assertFails;
 import static dev.playground.task.core.TaskSamples.await;
 import static dev.playground.task.core.TaskSamples.bySystem;
 import static dev.playground.task.core.TaskSamples.choose;
+import static dev.playground.task.core.TaskSamples.claimedBy;
 import static dev.playground.task.core.TaskSamples.nextRevision;
 import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,12 +24,16 @@ import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.CommandRequest;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.IdempotencyKey;
+import dev.playground.task.core.domain.model.TaskAssignee;
+import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskPermission;
 import dev.playground.task.core.domain.model.TaskState;
+import dev.playground.task.core.domain.model.WithdrawalReason;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +41,9 @@ class DecideTaskTest {
 
   private final FakeGrants grants = new FakeGrants();
   private final InMemoryTasks tasks = new InMemoryTasks();
-  private final DecideTask decideTask = new DecideTask(grants, tasks, CLOCK);
+  private final FakePeople people = new FakePeople();
+  private final DecideTask decideTask = new DecideTask(grants, people, tasks,
+      CLOCK);
 
   @BeforeEach
   void storeTheTaskAndAllowTheDecision() {
@@ -91,5 +103,54 @@ class DecideTaskTest {
     assertFails(Code.FORBIDDEN,
         decideTask.execute(decision(TASK, choose("x-ok"), "k-decide")));
     assertEquals(List.of(), tasks.facts());
+  }
+
+  @Test
+  void whoHasTheRoleDecidesTheTaskOfTheRoleAndClaimsIt() {
+    tasks.put(WORKSPACE, openTask(TaskAssignee.role(BUYERS),
+        Optional.empty()));
+    people.join(WORKSPACE, ANA, BUYERS);
+
+    HumanTask task = await(
+        decideTask.execute(decision(TASK, choose("x-ok"), "k-decide")));
+
+    assertEquals(TaskState.DECIDED, task.state());
+    assertEquals(Optional.of(new TaskClaim(ANA, NOW)), task.claim());
+  }
+
+  @Test
+  void whoDoesNotAnswerForTheTaskGetsNotAssignee() {
+    tasks.put(WORKSPACE, openTask(TaskAssignee.role(BUYERS),
+        Optional.empty()));
+    people.join(WORKSPACE, ANA);
+
+    assertFails(Code.NOT_ASSIGNEE,
+        decideTask.execute(decision(TASK, choose("x-ok"), "k-decide")));
+  }
+
+  @Test
+  void aTaskClaimedByAnotherPersonGetsNotAssignee() {
+    tasks.put(WORKSPACE, claimedBy(openTask(approvalForm()), BRUNO));
+
+    assertFails(Code.NOT_ASSIGNEE,
+        decideTask.execute(decision(TASK, choose("x-ok"), "k-decide")));
+  }
+
+  @Test
+  void aLateDecisionGetsTaskExpired() {
+    tasks.put(WORKSPACE, openTask(TaskAssignee.anyone(),
+        Optional.of(NOW.minusSeconds(1))));
+
+    assertFails(Code.TASK_EXPIRED,
+        decideTask.execute(decision(TASK, choose("x-ok"), "k-decide")));
+  }
+
+  @Test
+  void aDecisionOnASupersededTaskGetsTaskSuperseded() {
+    tasks.put(WORKSPACE, openTask(approvalForm()).withdraw(RUN, TOKEN_1,
+        WithdrawalReason.PATH_ENDED, bySystem("e")).state());
+
+    assertFails(Code.TASK_SUPERSEDED,
+        decideTask.execute(decision(TASK, choose("x-ok"), "k-decide")));
   }
 }
