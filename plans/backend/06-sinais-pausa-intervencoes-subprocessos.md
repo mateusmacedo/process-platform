@@ -29,7 +29,7 @@ Dar ao backend as capacidades de controle que o painel não tinha: sinais extern
 | `POST /v1/runs/{id}/interventions/{activationId}/resolutions` | `executions:manage`                               | `409 intervention_resolved`, `422 resolution_not_allowed`                            |
 | `GET /v1/runs/{id}/children`                                  | `executions:read`                                 | execuções filhas                                                                     |
 
-- As expirações da 04 (tarefa) e da 05 (espera por vaga) ganham a política "abrir intervenção".
+- As expirações da 04 (tarefa) e da 05 (espera por vaga) ganham a política "abrir intervenção". A tarefa humana ganha também a política "reatribuir" no vencimento, que saiu da 04 em 12/12/2026 (relatório de decisões da 04): as duas pedem o mesmo campo de política no nó e uma mensagem do `run` para o `task` que não fecha a etapa; na 04, o vencimento só segue o caminho `expired`.
 
 ### BFF (rotas, allowlist, o que repassa)
 
