@@ -31,6 +31,8 @@ import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.IdempotencyKey;
 import dev.playground.task.core.domain.model.PersonId;
+import dev.playground.task.core.domain.model.RoleId;
+import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskId;
@@ -192,6 +194,74 @@ class CommandsHandlerTest {
         "evt-5", 9, withdrawn("token-1", "interrupted")))));
 
     assertEquals(TaskState.SUPERSEDED, stateOf(TASK));
+  }
+
+  @Test
+  void leavesTheTaskExpiredWhenItsDueDateClosedTheStep() throws IOException {
+    failedIn(batch(dispatch("evt-1", "token-1")));
+
+    assertEquals(List.of(), failedIn(batch(ofTheRun("task.withdrawn.v1",
+        "evt-5", 9, withdrawn("token-1", "expired")))));
+
+    assertEquals(TaskState.EXPIRED, stateOf(TASK));
+  }
+
+  @Test
+  void opensTheTaskOfThePersonWithTheDueDateOfTheMessage()
+      throws IOException {
+    ObjectNode body = dispatched("token-1");
+    body.putObject("assignee").put("kind", "person").put("id", "p-bruno");
+    body.put("dueAt", "2026-12-11T09:30:00Z");
+
+    assertEquals(List.of(), failedIn(batch(ofTheRun("task.dispatched.v1",
+        "evt-1", 3, body))));
+
+    HumanTask opened = tasks.get(WORKSPACE, TASK);
+    assertEquals(TaskAssignee.person(new PersonId("p-bruno")),
+        opened.assignee());
+    assertEquals(Optional.of(Instant.parse("2026-12-11T09:30:00Z")),
+        opened.dueAt());
+  }
+
+  @Test
+  void opensTheTaskOfARoleOfTheWorkspace() throws IOException {
+    ObjectNode body = dispatched("token-1");
+    body.putObject("assignee").put("kind", "role").put("id", "role-buyers");
+
+    failedIn(batch(ofTheRun("task.dispatched.v1", "evt-1", 3, body)));
+
+    assertEquals(TaskAssignee.role(new RoleId("role-buyers")),
+        tasks.get(WORKSPACE, TASK).assignee());
+  }
+
+  @Test
+  void opensATaskOfAnyMemberWithoutDueDateWhenTheMessageHasNeither()
+      throws IOException {
+    ObjectNode body = dispatched("token-1");
+    body.putNull("assignee");
+    body.putNull("dueAt");
+
+    failedIn(batch(dispatch("evt-1", "token-2"),
+        ofTheRun("task.dispatched.v1", "evt-2", 3, body)));
+
+    HumanTask opened = tasks.get(WORKSPACE, TASK);
+    assertEquals(TaskAssignee.anyone(), opened.assignee());
+    assertEquals(Optional.empty(), opened.dueAt());
+    assertEquals(TaskAssignee.anyone(),
+        tasks.get(WORKSPACE, new TaskId("r-1.token-2")).assignee());
+  }
+
+  @Test
+  void returnsADispatchWithAnUnknownAssigneeOrDueDate() throws IOException {
+    ObjectNode group = dispatched("token-1");
+    group.putObject("assignee").put("kind", "group").put("id", "g-1");
+    ObjectNode noDate = dispatched("token-2");
+    noDate.put("dueAt", "amanhã");
+
+    assertEquals(List.of("m-1", "m-2"), failedIn(batch(
+        ofTheRun("task.dispatched.v1", "evt-1", 3, group),
+        ofTheRun("task.dispatched.v1", "evt-2", 3, noDate))));
+    assertNull(tasks.get(WORKSPACE, TASK));
   }
 
   @Test
