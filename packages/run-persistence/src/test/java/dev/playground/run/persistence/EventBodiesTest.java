@@ -1,6 +1,7 @@
 package dev.playground.run.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -21,6 +22,7 @@ import dev.playground.run.core.domain.model.RunFact.RunStarted;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
 import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
 import dev.playground.run.core.domain.model.RunFact.TaskWithdrawn;
+import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
 import dev.playground.run.core.domain.model.TaskForm.FieldType;
 import dev.playground.run.core.domain.model.TaskForm.FormField;
@@ -28,6 +30,7 @@ import dev.playground.run.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.run.core.domain.model.TaskForm.Option;
 import dev.playground.run.core.domain.model.TaskForm.Resolution;
 import dev.playground.run.core.domain.model.TaskForm.StepKind;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,7 +95,33 @@ class EventBodiesTest {
         + "'required':false}],"
         + "'initialValues':{'f-note':'Sem pendências','f-ok':true}}",
         new TaskDispatched(BY_SYSTEM, "r-1.token-1", "token-1", "c-1", "b-1",
-            "p-buy", 2, "approve", "Aprovar", form));
+            "p-buy", 2, "approve", "Aprovar", form, Optional.empty(),
+            Optional.empty()));
+  }
+
+  @Test
+  void writesTheAssigneeAndTheDueDateOfTheDispatchedTaskWhenItHasThem()
+      throws JsonProcessingException {
+    TaskForm form = new TaskForm(StepKind.HUMAN_TASK, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(), Map.of());
+    TaskDispatched forRole = new TaskDispatched(BY_SYSTEM, "r-1.token-1",
+        "token-1", "c-1", "b-1", "p-buy", 2, "check", "Conferir", form,
+        Optional.of(new TaskAssignee(TaskAssignee.Kind.ROLE, "role-buyers")),
+        Optional.of(Instant.parse("2026-12-10T20:00:00Z")));
+    TaskDispatched forPerson = new TaskDispatched(BY_SYSTEM, "r-1.token-2",
+        "token-2", "c-1", "b-1", "p-buy", 2, "check", "Conferir", form,
+        Optional.of(new TaskAssignee(TaskAssignee.Kind.PERSON, "p-bia")),
+        Optional.empty());
+
+    JsonNode role = JSON.readTree(EventBodies.of(forRole));
+    JsonNode person = JSON.readTree(EventBodies.of(forPerson));
+
+    assertEquals(JSON.readTree("{\"kind\":\"role\",\"id\":\"role-buyers\"}"),
+        role.get("assignee"));
+    assertEquals("2026-12-10T20:00:00Z", role.get("dueAt").textValue());
+    assertEquals(JSON.readTree("{\"kind\":\"person\",\"id\":\"p-bia\"}"),
+        person.get("assignee"));
+    assertFalse(person.has("dueAt"));
   }
 
   @Test

@@ -17,6 +17,7 @@ import dev.playground.run.core.domain.model.RunFact.RunStarted;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
 import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
 import dev.playground.run.core.domain.model.RunFact.TaskWithdrawn;
+import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
 import java.util.List;
 import java.util.Map;
@@ -111,7 +112,15 @@ final class EventBodies {
       }
     }
     initials(body.putObject("initialValues"), form.initialValues());
+    dispatched.assignee().ifPresent(assignee -> assignee(body, assignee));
+    dispatched.dueAt()
+        .ifPresent(dueAt -> body.put("dueAt", dueAt.toString()));
     return body;
+  }
+
+  private static void assignee(ObjectNode body, TaskAssignee assignee) {
+    body.putObject("assignee").put("kind", assignee.kind().value())
+        .put("id", assignee.id());
   }
 
   /** O valor inicial é texto ou marca ({@code TaskForm}). */
