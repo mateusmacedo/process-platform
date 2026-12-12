@@ -44,10 +44,13 @@ class NodeTypesTest {
     NodeType approval = NodeTypes.of(NodeKind.APPROVAL);
 
     assertEquals(List.of(NodeField.DESCRIPTION, NodeField.KEY,
-        NodeField.ROLE, NodeField.INSTRUCTIONS, NodeField.DUE_IN,
-        NodeField.MILESTONE, NodeField.FIELDS), fieldsOf(approval));
+        NodeField.ROLE, NodeField.ASSIGNEE, NodeField.INSTRUCTIONS,
+        NodeField.DUE_IN, NodeField.MILESTONE, NodeField.FIELDS),
+        fieldsOf(approval));
     assertEquals(Requirement.EXPECTED, approval.fields().get(2)
         .requirement());
+    assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.HUMAN_TASK,
+        NodeField.ASSIGNEE));
     assertEquals(List.of(), fieldsOf(NodeTypes.of(NodeKind.ANNOTATION)));
   }
 
@@ -99,8 +102,23 @@ class NodeTypesTest {
     assertEquals(List.of(), NodeTypes.of(NodeKind.DECISION).outputPorts());
     assertEquals(PortMeaning.EXCEPTION, NodeTypes.of(NodeKind.EXCEPTION)
         .outputPorts().get(0).meaning());
-    assertEquals(2, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
-    assertEquals(1, NodeTypes.VERSION);
+    assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
+    assertEquals(2, NodeTypes.VERSION);
+  }
+
+  @Test
+  void catalogsTheExpiredOutputOfTheAttendedKindsWithTheDueIn() {
+    NodeType human = NodeTypes.of(NodeKind.HUMAN_TASK);
+    NodeType approval = NodeTypes.of(NodeKind.APPROVAL);
+
+    assertEquals(List.of(Ports.SINGLE_OUTPUT, Ports.EXPIRED),
+        human.outputPorts().stream().map(PortSpec::id).toList());
+    assertEquals(new PortSpec(Ports.EXPIRED, PortMeaning.EXPIRED,
+        "Prazo expirado", NodeField.DUE_IN), human.outputPorts().get(1));
+    assertEquals(List.of(Ports.APPROVED, Ports.REJECTED, Ports.EXPIRED),
+        approval.outputPorts().stream().map(PortSpec::id).toList());
+    assertEquals(NodeField.DUE_IN, approval.outputPorts().get(2)
+        .presentWith());
   }
 
   @Test
@@ -129,6 +147,22 @@ class NodeTypesTest {
     assertEquals(List.of(Ports.RECEIVED), Ports.outputIdsOf(wait));
     assertEquals(List.of(Ports.RECEIVED, Ports.EXPIRED), Ports.outputIdsOf(
         wait.with(NodeField.DEADLINE, new Duration(1, "hours"))));
+  }
+
+  @Test
+  void attendedStepsOfferTheExpiredOutputOnlyWithADueIn() {
+    Node human = node("h", NodeKind.HUMAN_TASK);
+    Node approval = node("ap", NodeKind.APPROVAL);
+    Duration dueIn = new Duration(8, "hours");
+
+    assertEquals(List.of(Ports.SINGLE_OUTPUT), Ports.outputIdsOf(human));
+    assertEquals(List.of(new OutputPort("out", PortMeaning.NEXT, null),
+        new OutputPort(Ports.EXPIRED, PortMeaning.EXPIRED, "Prazo expirado")),
+        Ports.outputsOf(human.with(NodeField.DUE_IN, dueIn)));
+    assertEquals(List.of(Ports.APPROVED, Ports.REJECTED, Ports.EXPIRED),
+        Ports.outputIdsOf(approval.with(NodeField.DUE_IN, dueIn)));
+    assertEquals(List.of(Ports.SINGLE_OUTPUT), Ports.outputIdsOf(
+        node("t", NodeKind.TASK).with(NodeField.DUE_IN, dueIn)));
   }
 
   @Test

@@ -1,5 +1,6 @@
 package dev.playground.process.graph.domain.model;
 
+import static dev.playground.process.graph.domain.model.RunDriver.choose;
 import static dev.playground.process.graph.domain.model.RunDriver.complete;
 import static dev.playground.process.graph.domain.model.RunDriver.raise;
 import static dev.playground.process.graph.domain.model.RunGraphs.exception;
@@ -14,6 +15,7 @@ import static dev.playground.process.graph.domain.model.TestGraphs.link;
 import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,6 +71,86 @@ class InterpreterSignalsTest {
 
     assertEquals(List.of("late"), run.refs());
     assertEquals("Prazo expirado", run.state().data().get("w").exit());
+  }
+
+  @Test
+  void aDeadlineExpiresTheHumanTaskWithADueIn() {
+    Node human = RunGraphs.withFields(node("h", NodeKind.HUMAN_TASK),
+        RunGraphs.required("nota", "text")).with(NodeField.DUE_IN, hours(8));
+    RunDriver run = RunDriver.started(attended(human, Ports.SINGLE_OUTPUT));
+
+    run.apply(new RunEvent.DeadlineReached("h", null, null));
+
+    RunEffect.StepResolved resolved = run
+        .effect(RunEffect.StepResolved.class);
+    assertEquals(RunEffect.ResolvedBy.DEADLINE, resolved.by());
+    assertEquals(List.of(new RunEffect.ExitTaken(Ports.EXPIRED,
+        "Prazo expirado", null)), resolved.exits());
+    assertEquals(List.of(), resolved.entries());
+    assertEquals(List.of("late"), run.refs());
+    assertEquals("Prazo expirado", run.state().data().get("h").exit());
+    assertEquals(Map.of(), run.values("h"));
+  }
+
+  @Test
+  void aDeadlineExpiresTheApprovalWithADueInThatNoPersonChooses() {
+    Node approval = node("h", NodeKind.APPROVAL).with(NodeField.DUE_IN,
+        hours(8));
+    RunDriver run = RunDriver.started(attended(approval, Ports.APPROVED));
+
+    assertEquals(RunRefusal.INVALID_EXIT,
+        run.refuse(choose("h", Ports.EXPIRED)));
+    run.apply(new RunEvent.DeadlineReached("h", null, null));
+
+    assertEquals(List.of("late"), run.refs());
+    assertEquals(RunEffect.ResolvedBy.DEADLINE,
+        run.effect(RunEffect.StepResolved.class).by());
+  }
+
+  @Test
+  void theDueInExpiresBeforeAnyTimeoutExceptionUnlessOneIsChosen() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
+        hours(8));
+    Graph drawing = withException(attended(human, Ports.SINGLE_OUTPUT),
+        timeout("fast", "h", new Duration(30, "minutes")));
+
+    RunDriver byDueIn = RunDriver.started(drawing)
+        .apply(new RunEvent.DeadlineReached("h", null, null));
+    RunDriver byException = RunDriver.started(drawing)
+        .apply(new RunEvent.DeadlineReached("h", null, "fast"));
+
+    assertEquals(List.of("late"), byDueIn.refs());
+    assertEquals(List.of("handle-fast"), byException.refs());
+  }
+
+  @Test
+  void anInvalidDueInLeavesTheDeadlineToTheTimeoutException() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
+        new Duration(0, "hours"));
+    Graph drawing = attended(human, Ports.SINGLE_OUTPUT);
+
+    assertEquals(RunRefusal.NO_DEADLINE, RunDriver.started(drawing)
+        .refuse(new RunEvent.DeadlineReached("h", null, null)));
+    RunDriver run = RunDriver.started(withException(drawing,
+        timeout("fast", "h", hours(1))));
+    run.apply(new RunEvent.DeadlineReached("h", null, null));
+    assertEquals(List.of("handle-fast"), run.refs());
+  }
+
+  @Test
+  void onlyAStepThatWaitsForAnActionExpires() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
+        hours(8));
+    RunLevel plan = RunGraphs.plan(attended(human, Ports.SINGLE_OUTPUT));
+    RunState state = new RunState(RunState.Status.RUNNING,
+        List.of(new RunToken("token-1", "h", RunToken.State.WAITING)), 2,
+        List.of(), Map.of(), null, null);
+
+    InterpreterResult result = new Interpreter(new ScriptedExpressions())
+        .apply(plan, state, new RunEvent.DeadlineReached("h", null, null));
+
+    assertEquals(RunRefusal.NOT_ACTIONABLE,
+        assertInstanceOf(InterpreterResult.Refused.class, result).refusal());
   }
 
   @Test
@@ -171,6 +253,30 @@ class InterpreterSignalsTest {
         List.of(link("s", "w"), link("w", Ports.RECEIVED, "ok"),
             link("w", Ports.EXPIRED, "late"), link("ok", "e"),
             link("late", "e")));
+  }
+
+  /**
+   * O nó {@code h} entre o Início e o Fim, com a saída dada levando a
+   * {@code ok} e o prazo expirado levando a {@code late}.
+   */
+  private static Graph attended(Node node, String doneExit) {
+    return graph(
+        List.of(node("s", NodeKind.START), node, task("ok"), task("late"),
+            end("e")),
+        List.of(link("s", "h"), link("h", doneExit, "ok"),
+            link("h", Ports.EXPIRED, "late"), link("ok", "e"),
+            link("late", "e")));
+  }
+
+  /** O desenho com a exceção presa, levando a {@code handle-<exceção>}. */
+  private static Graph withException(Graph drawing, Node exception) {
+    List<Node> nodes = new ArrayList<>(drawing.nodes());
+    List<Edge> edges = new ArrayList<>(drawing.edges());
+    nodes.add(exception);
+    nodes.add(task("handle-" + exception.id()));
+    edges.add(link(exception.id(), "handle-" + exception.id()));
+    edges.add(link("handle-" + exception.id(), "e"));
+    return graph(nodes, edges);
   }
 
   /**

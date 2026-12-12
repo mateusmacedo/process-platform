@@ -1,5 +1,6 @@
 package dev.playground.process.graph.domain.model;
 
+import static dev.playground.process.graph.domain.model.NodeField.ASSIGNEE;
 import static dev.playground.process.graph.domain.model.NodeField.AUTOMATIC;
 import static dev.playground.process.graph.domain.model.NodeField.BRANCHES;
 import static dev.playground.process.graph.domain.model.NodeField.CALLED;
@@ -60,7 +61,7 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 1;
+  public static final int VERSION = 2;
 
   private static final PortSpec SINGLE_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
@@ -74,6 +75,8 @@ public final class NodeTypes {
   private static final List<PortSpec> VERDICT_OUTPUTS = List.of(
       new PortSpec(Ports.APPROVED, PortMeaning.APPROVED, "Aprovado", null),
       new PortSpec(Ports.REJECTED, PortMeaning.REJECTED, "Rejeitado", null));
+  private static final PortSpec DUE_EXPIRED = new PortSpec(Ports.EXPIRED,
+      PortMeaning.EXPIRED, "Prazo expirado", DUE_IN);
 
   private static final List<NodeType> LIBRARY = List.of(start(), waitEvent(),
       timer(), exception(), end(), task(), humanTask(), approval(),
@@ -119,19 +122,18 @@ public final class NodeTypes {
   }
 
   private static NodeType humanTask() {
-    return activity(NodeKind.HUMAN_TASK, OutputMode.SINGLE,
+    return attended(NodeKind.HUMAN_TASK, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ROLE, EXPECTED,
-            INSTRUCTIONS, OPTIONAL, EXPECTED_RESULT, OPTIONAL, DUE_IN,
-            OPTIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL),
-        true);
+            ASSIGNEE, OPTIONAL, INSTRUCTIONS, OPTIONAL, EXPECTED_RESULT,
+            OPTIONAL, DUE_IN, OPTIONAL, MILESTONE, OPTIONAL, FIELDS,
+            OPTIONAL));
   }
 
   private static NodeType approval() {
-    return activity(NodeKind.APPROVAL, OutputMode.VERDICTS,
+    return attended(NodeKind.APPROVAL, OutputMode.VERDICTS,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ROLE, EXPECTED,
-            INSTRUCTIONS, OPTIONAL, DUE_IN, OPTIONAL, MILESTONE, OPTIONAL,
-            FIELDS, OPTIONAL),
-        true);
+            ASSIGNEE, OPTIONAL, INSTRUCTIONS, OPTIONAL, DUE_IN, OPTIONAL,
+            MILESTONE, OPTIONAL, FIELDS, OPTIONAL));
   }
 
   private static NodeType automatedTask() {
@@ -237,11 +239,26 @@ public final class NodeTypes {
 
   private static NodeType activity(NodeKind kind, OutputMode output,
       List<FieldSpec> fields, boolean acceptsExceptions) {
-    List<PortSpec> ports = output == OutputMode.VERDICTS
+    return new NodeType(kind, NodeCategory.ACTIVITIES, InputLimit.ONE, output,
+        activityOutputs(output), fields, acceptsExceptions, Optional.empty());
+  }
+
+  /**
+   * A atividade de uma pessoa, com prazo de atendimento: o prazo vencido
+   * segue pela saída do prazo expirado, que só existe com o prazo.
+   */
+  private static NodeType attended(NodeKind kind, OutputMode output,
+      List<FieldSpec> fields) {
+    List<PortSpec> ports = new ArrayList<>(activityOutputs(output));
+    ports.add(DUE_EXPIRED);
+    return new NodeType(kind, NodeCategory.ACTIVITIES, InputLimit.ONE, output,
+        ports, fields, true, Optional.empty());
+  }
+
+  private static List<PortSpec> activityOutputs(OutputMode output) {
+    return output == OutputMode.VERDICTS
         ? VERDICT_OUTPUTS
         : List.of(SINGLE_OUTPUT);
-    return new NodeType(kind, NodeCategory.ACTIVITIES, InputLimit.ONE, output,
-        ports, fields, acceptsExceptions, Optional.empty());
   }
 
   private static NodeType gateway(NodeKind kind, InputLimit input,

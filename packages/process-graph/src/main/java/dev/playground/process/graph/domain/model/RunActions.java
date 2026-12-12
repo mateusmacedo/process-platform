@@ -8,9 +8,9 @@ import java.util.Set;
 
 /**
  * As ações sobre uma etapa parada, como o {@code engine-steps.ts} do painel:
- * concluir, escolher por onde seguir e acionar uma exceção presa. Cada uma
- * confere o que a etapa aceita, registra o efeito, guarda o que a etapa
- * produziu e leva as fichas adiante.
+ * concluir, escolher por onde seguir, vencer o prazo e acionar uma exceção
+ * presa. Cada uma confere o que a etapa aceita, registra o efeito, guarda o
+ * que a etapa produziu e leva as fichas adiante.
  */
 final class RunActions {
 
@@ -64,17 +64,27 @@ final class RunActions {
     if (!check.ok()) {
       return refused(check.refusal());
     }
-    List<RunEffect.ExitTaken> taken = new ArrayList<>();
-    List<String> names = new ArrayList<>();
-    for (RunStep.Exit exit : chosen) {
-      taken.add(new RunEffect.ExitTaken(exit.id(), exit.name(), null));
-      names.add(exit.name());
+    return follow(target, chosen, check.entries(), check.data(), cleanNote,
+        by);
+  }
+
+  /**
+   * Segue pelo prazo expirado da etapa, sem valores nem observação: o prazo
+   * venceu antes de alguém resolvê-la. Quem chama confere que a etapa tem
+   * prazo válido ({@link RunStep#expiresByDeadline()}).
+   */
+  static InterpreterResult expire(RunTarget target) {
+    if (target.token().state() != RunToken.State.PENDING) {
+      return refused(RunRefusal.NOT_ACTIONABLE);
     }
-    String exitNames = String.join(EXIT_SEPARATOR, names);
-    RunEffect effect = new RunEffect.StepResolved(target.place().ref(),
-        step.name(), by, taken, check.entries(), cleanNote);
-    return moveOn(target, effect, new ArrayList<>(chosen), true,
-        RunStepData.of(check.data(), exitNames, cleanNote));
+    List<RunStep.Exit> expired = new ArrayList<>();
+    for (RunStep.Exit exit : target.step().exits()) {
+      if (exit.meaning() == PortMeaning.EXPIRED) {
+        expired.add(exit);
+      }
+    }
+    return follow(target, expired, List.of(), Map.of(), null,
+        RunEffect.ResolvedBy.DEADLINE);
   }
 
   /**
@@ -98,6 +108,26 @@ final class RunActions {
     List<RunStep.Way> ways = new ArrayList<>();
     ways.add(boundary);
     return moveOn(target, effect, ways, boundary.interrupting(), null);
+  }
+
+  /**
+   * Segue pelas saídas, com os valores já conferidos ({@code entries} como a
+   * trilha os mostra e {@code data} pela chave) e a observação limpa.
+   */
+  private static InterpreterResult follow(RunTarget target,
+      List<RunStep.Exit> chosen, List<RunEffect.Entry> entries,
+      Map<String, Object> data, String note, RunEffect.ResolvedBy by) {
+    List<RunEffect.ExitTaken> taken = new ArrayList<>();
+    List<String> names = new ArrayList<>();
+    for (RunStep.Exit exit : chosen) {
+      taken.add(new RunEffect.ExitTaken(exit.id(), exit.name(), null));
+      names.add(exit.name());
+    }
+    String exitNames = String.join(EXIT_SEPARATOR, names);
+    RunEffect effect = new RunEffect.StepResolved(target.place().ref(),
+        target.step().name(), by, taken, entries, note);
+    return moveOn(target, effect, new ArrayList<>(chosen), true,
+        RunStepData.of(data, exitNames, note));
   }
 
   /** Texto opcional sem espaços nas pontas; vazio conta como ausente. */

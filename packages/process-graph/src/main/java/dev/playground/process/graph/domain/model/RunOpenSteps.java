@@ -63,7 +63,8 @@ public final class RunOpenSteps {
     if (token.state() == RunToken.State.WAITING) {
       return new RunOpenStep(token.id(), place.ref(), step.kind(),
           step.name(), within, token.state(), null, null, List.of(), false,
-          List.of(), List.of(), Map.of(), step.role(), RunOpenStep.Times.NONE);
+          List.of(), List.of(), Map.of(), step.role(), step.assignee(),
+          RunOpenStep.Times.NONE);
     }
     boolean pending = token.state() == RunToken.State.PENDING;
     RunStep.Resolution resolution = pending ? step.resolution() : null;
@@ -74,6 +75,7 @@ public final class RunOpenSteps {
         within, token.state(), pending ? step.waiting() : null, resolution,
         choicesOf(step, resolution), step.allowsManyChoices(),
         step.boundaries(), step.fields(), initial, step.role(),
+        step.assignee(),
         new RunOpenStep.Times(step.dueIn(), step.deadline(), step.duration(),
             step.until()));
   }

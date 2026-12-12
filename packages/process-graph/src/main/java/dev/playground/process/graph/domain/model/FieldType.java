@@ -25,7 +25,8 @@ public enum FieldType {
   STEP_FIELDS("step-fields", List.class, StepField.class),
   DATA_MAPPINGS("data-mappings", List.class, DataMapping.class),
   GRAPH("graph", Graph.class, null),
-  CALLED_PROCESS("called-process", CalledProcess.class, null);
+  CALLED_PROCESS("called-process", CalledProcess.class, null),
+  ASSIGNEE("assignee", Assignee.class, null);
 
   private final String value;
   private final Class<?> valueType;
