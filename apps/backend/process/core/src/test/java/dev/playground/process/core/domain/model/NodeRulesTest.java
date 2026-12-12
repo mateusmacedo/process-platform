@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.process.graph.domain.model.Duration;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
@@ -77,6 +78,39 @@ class NodeRulesTest {
     assertEquals("ap: a saída \"Rejeitado\" não está conectada.",
         unlinked.message());
     assertEquals("rejected", unlinked.itemId());
+  }
+
+  @Test
+  void asksTheExpiredOutputOfADueInToBeConnected() {
+    Duration dueIn = new Duration(8, "hours");
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ROLE, "R")
+        .with(NodeField.DUE_IN, dueIn);
+    Node approval = node("ap", NodeKind.APPROVAL).with(NodeField.ROLE, "R")
+        .with(NodeField.DUE_IN, dueIn);
+    Graph graph = graph(List.of(node("s", NodeKind.START), human, approval,
+        end("e")),
+        List.of(link("s", "h"), link("h", "ap"),
+            link("ap", Ports.APPROVED, "e"), link("ap", Ports.REJECTED, "e")));
+
+    List<ValidationIssue> issues = validator.validate(graph);
+
+    assertEquals(List.of("port-unlinked:expired:h",
+        "port-unlinked:expired:ap"), keys(issues));
+    assertEquals("h: a saída \"Prazo expirado\" não está conectada.",
+        issues.get(0).message());
+    assertEquals(Severity.ERROR, issues.get(0).severity());
+    assertEquals(Ports.EXPIRED, issues.get(1).itemId());
+  }
+
+  @Test
+  void acceptsADueInWithTheExpiredOutputConnected() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ROLE, "R")
+        .with(NodeField.DUE_IN, new Duration(2, "days"));
+    Graph graph = graph(List.of(node("s", NodeKind.START), human, end("e")),
+        List.of(link("s", "h"), link("h", "e"),
+            link("h", Ports.EXPIRED, "e")));
+
+    assertEquals(List.of(), validator.validate(graph));
   }
 
   @Test

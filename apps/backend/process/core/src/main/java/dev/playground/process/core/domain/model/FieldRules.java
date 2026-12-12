@@ -1,5 +1,6 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalendarText;
 import dev.playground.process.graph.domain.model.Duration;
@@ -15,7 +16,9 @@ import java.util.Set;
 
 /**
  * Campos com formato próprio e o dado que cada modo pede, e o nome dos ramos,
- * como no editor ({@code validation-fields.ts}).
+ * como no editor ({@code validation-fields.ts}). O responsável é conferido
+ * só na forma: a existência do papel ou da pessoa fica com quem atribui a
+ * tarefa.
  */
 final class FieldRules {
 
@@ -27,6 +30,7 @@ final class FieldRules {
 
   static List<ValidationIssue> formatIssues(Node node) {
     List<ValidationIssue> issues = new ArrayList<>(invalidDurations(node));
+    issues.addAll(invalidAssignee(node));
     issues.addAll(modeIssues(node));
     return issues;
   }
@@ -81,6 +85,21 @@ final class FieldRules {
       }
     }
     return issues;
+  }
+
+  /**
+   * Papel ou pessoa sem id, responsável do cartão com id ou forma
+   * desconhecida.
+   */
+  private static List<ValidationIssue> invalidAssignee(Node node) {
+    Assignee assignee = node.data().assignee();
+    if (assignee == null || assignee.isValid()) {
+      return List.of();
+    }
+    return List.of(ValidationIssue
+        .ofNode("invalid-assignee", node.id(),
+            node.name() + ": responsável inválido.")
+        .about(NodeField.ASSIGNEE));
   }
 
   private static List<ValidationIssue> modeIssues(Node node) {
