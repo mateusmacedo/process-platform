@@ -45,7 +45,7 @@ final class RunSamples {
 
   /**
    * Ativa, esperando uma pessoa e um marco, com a pausa pedida por Ana e
-   * ainda não cumprida.
+   * ainda não cumprida, num cartão de que Bia é a responsável.
    */
   static ProcessRun activeRun() {
     Intervention pause = new Intervention(Intervention.Kind.PAUSE, ANA,
@@ -54,7 +54,8 @@ final class RunSamples {
     return new ProcessRun(RUN, WORKSPACE, CARD, BOARD,
         new ProcessRef("p-buy", 2), Optional.of("Compras"),
         new BindingRef("k-buy", 3), List.of("approved", "delivered"),
-        Trigger.COLUMN, ANA, STARTED, Lifecycle.ACTIVE,
+        Trigger.COLUMN, Optional.of(new PersonId("p-bia")), ANA, STARTED,
+        Lifecycle.ACTIVE,
         List.of(
             new Activation(new ActivationId("token-1"), "approve",
                 "Aprovar", Activation.Waiting.PERSON, Optional.empty()),
@@ -106,7 +107,8 @@ final class RunSamples {
   static ProcessRun revised(ProcessRun run, Revision revision) {
     return new ProcessRun(run.id(), run.workspace(), run.card(), run.board(),
         run.process(), run.processName(), run.binding(), run.milestones(),
-        run.trigger(), run.startedBy(), run.startedAt(), run.lifecycle(),
+        run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
+        run.lifecycle(),
         run.activations(), run.steps(), run.pending(), run.closing(),
         revision);
   }
@@ -125,7 +127,7 @@ final class RunSamples {
     return new ProcessRun(RUN, WORKSPACE, CARD, BOARD,
         new ProcessRef("p-buy", 2), Optional.empty(),
         new BindingRef("k-buy", 3), List.of(), Trigger.MANUAL,
-        Actor.system(), STARTED, Lifecycle.CLOSED, List.of(),
+        Optional.empty(), Actor.system(), STARTED, Lifecycle.CLOSED, List.of(),
         Optional.empty(), Optional.empty(), Optional.of(closing), READ);
   }
 }

@@ -7,6 +7,7 @@ import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Revision;
@@ -25,7 +26,7 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * NOTE: o item da execução, com as chaves do {@code gsi1} e do {@code gsi2};
  * as etapas em curso, o estado de cada etapa, o pedido pendente e o
  * encerramento vão em texto JSON ({@link RunParts}), os três últimos fora do
- * item quando ausentes.
+ * item quando ausentes, como o responsável do cartão.
  */
 final class RunItem {
 
@@ -40,6 +41,7 @@ final class RunItem {
   private static final String BINDING_VERSION = "bindingVersion";
   private static final String MILESTONES = "milestones";
   private static final String TRIGGER = "trigger";
+  private static final String CARD_ASSIGNEE = "cardAssignee";
   private static final String STARTED_BY = "startedBy";
   private static final String STARTED_AT = "startedAt";
   private static final String LIFECYCLE = "lifecycle";
@@ -75,6 +77,8 @@ final class RunItem {
     item.put(BINDING_VERSION, number(run.binding().version()));
     item.put(MILESTONES, milestones(run.milestones()));
     item.put(TRIGGER, text(run.trigger().value()));
+    run.cardAssignee().ifPresent(
+        person -> item.put(CARD_ASSIGNEE, text(person.value())));
     item.put(STARTED_BY, text(run.startedBy().value()));
     item.put(STARTED_AT, text(run.startedAt().toString()));
     item.put(LIFECYCLE, text(run.lifecycle().value()));
@@ -103,6 +107,7 @@ final class RunItem {
         new CardId(item.get(CARD).s()), new BoardId(item.get(BOARD).s()),
         process, optionalText(item, PROCESS_NAME), binding,
         milestonesOf(item.get(MILESTONES)), trigger,
+        optionalText(item, CARD_ASSIGNEE).map(PersonId::new),
         RunTable.actor(item.get(STARTED_BY).s()),
         Instant.parse(item.get(STARTED_AT).s()), lifecycle,
         RunParts.activations(item.get(ACTIVATIONS).s()),

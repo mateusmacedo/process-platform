@@ -40,6 +40,7 @@ class RunItemTest {
     assertEquals("5", item.get("revision").n());
     assertEquals(List.of("approved", "delivered"),
         item.get("milestones").l().stream().map(AttributeValue::s).toList());
+    assertEquals("p-bia", item.get("cardAssignee").s());
   }
 
   @Test
@@ -73,6 +74,7 @@ class RunItemTest {
 
     assertFalse(item.containsKey("processName"));
     assertFalse(item.containsKey("pending"));
+    assertFalse(item.containsKey("cardAssignee"));
     assertEquals("closed", item.get("lifecycle").s());
     assertEquals("system", item.get("startedBy").s());
   }
