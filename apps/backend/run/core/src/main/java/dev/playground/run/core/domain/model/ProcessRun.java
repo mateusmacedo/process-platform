@@ -37,6 +37,11 @@ import java.util.Optional;
  * motor ainda não cumpriu e o encerramento.
  *
  * <p>
+ * NOTE: {@code cardAssignee} é o responsável do cartão no pedido de início,
+ * que o workflow usa nas etapas atribuídas ao responsável do cartão; a troca
+ * do responsável depois do início não chega à execução.
+ *
+ * <p>
  * NOTE: cada ciclo de vida admite um só pedido pendente: a ativa espera a
  * pausa, a pausada espera a retomada, a em cancelamento espera o cancelamento
  * e a encerrada não espera nada.
@@ -51,7 +56,8 @@ import java.util.Optional;
 public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     BoardId board, ProcessRef process, Optional<String> processName,
     BindingRef binding, List<String> milestones, Trigger trigger,
-    Actor startedBy, Instant startedAt, Lifecycle lifecycle,
+    Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
+    Lifecycle lifecycle,
     List<Activation> activations, Optional<StepStates> steps,
     Optional<Intervention> pending, Optional<Closing> closing,
     Revision revision) {
@@ -77,6 +83,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Objects.requireNonNull(binding, "binding");
     milestones = List.copyOf(milestones);
     Objects.requireNonNull(trigger, "trigger");
+    Objects.requireNonNull(cardAssignee, "cardAssignee");
     Objects.requireNonNull(startedBy, "startedBy");
     Objects.requireNonNull(startedAt, "startedAt");
     Objects.requireNonNull(lifecycle, "lifecycle");
@@ -106,7 +113,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     ProcessRun run = new ProcessRun(request.run(), request.workspace(),
         request.card(), request.board(), request.process(),
         version.map(PublishedVersion::processName), request.binding(),
-        request.milestones(), request.trigger(), by.actor(), by.at(),
+        request.milestones(), request.trigger(), request.cardAssignee(),
+        by.actor(), by.at(),
         Lifecycle.ACTIVE, List.of(), Optional.empty(), Optional.empty(),
         Optional.empty(), Revision.unsaved());
     RunStarted started = new RunStarted(by.occurrence(run.id.value()),
@@ -158,7 +166,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Objects.requireNonNull(marked, "marked");
     StepStates kept = isClosed() ? marked.settled() : marked;
     return new ProcessRun(id, workspace, card, board, process, processName,
-        binding, milestones, trigger, startedBy, startedAt, lifecycle,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
+        lifecycle,
         activations, Optional.of(kept), pending, closing, revision);
   }
 
@@ -268,7 +277,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         TaskId.of(id, opened.activation()).value(),
         opened.activation().value(), card.value(), board.value(),
         process.processId(), process.version(), opened.step(),
-        opened.stepName(), opened.form());
+        opened.stepName(), opened.form(), opened.assignee(), opened.dueAt());
     return Change.of(withActivations(adding(waiting)), dispatched);
   }
 
@@ -372,7 +381,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         .or(() -> cancellation.flatMap(Intervention::reason));
     Closing closed = new Closing(cause, outcome, why, by.at());
     ProcessRun run = new ProcessRun(id, workspace, card, board, process,
-        processName, binding, milestones, trigger, startedBy, startedAt,
+        processName, binding, milestones, trigger, cardAssignee, startedBy,
+        startedAt,
         Lifecycle.CLOSED, List.of(), steps.map(StepStates::settled),
         Optional.empty(), Optional.of(closed), revision);
     RunClosed fact = new RunClosed(occurrence(author), card.value(),
@@ -410,13 +420,15 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
 
   private ProcessRun with(Lifecycle next, Optional<Intervention> request) {
     return new ProcessRun(id, workspace, card, board, process, processName,
-        binding, milestones, trigger, startedBy, startedAt, next, activations,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt, next,
+        activations,
         steps, request, closing, revision);
   }
 
   private ProcessRun withActivations(List<Activation> next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
-        binding, milestones, trigger, startedBy, startedAt, lifecycle, next,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
+        lifecycle, next,
         steps, pending, closing, revision);
   }
 

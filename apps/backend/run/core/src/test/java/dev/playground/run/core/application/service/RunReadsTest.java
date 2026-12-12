@@ -57,7 +57,7 @@ class RunReadsTest {
   private static ProcessRun runOf(String id, String card, int minutes) {
     return ProcessRun.start(
         new StartRequest(WORKSPACE, new RunId(id), new CardId(card), BOARD,
-            BINDING, PROCESS, List.of(), Trigger.MANUAL),
+            BINDING, PROCESS, List.of(), Trigger.MANUAL, Optional.empty()),
         Optional.of(VERSION),
         new Authorship(WORKSPACE, Actor.of(BRUNO),
             new IdempotencyKey("evt-" + id),

@@ -173,7 +173,8 @@ public class InMemoryRuns implements Runs {
   private static ProcessRun revised(ProcessRun run) {
     return new ProcessRun(run.id(), run.workspace(), run.card(), run.board(),
         run.process(), run.processName(), run.binding(), run.milestones(),
-        run.trigger(), run.startedBy(), run.startedAt(), run.lifecycle(),
+        run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
+        run.lifecycle(),
         run.activations(), run.steps(), run.pending(), run.closing(),
         run.revision().next());
   }

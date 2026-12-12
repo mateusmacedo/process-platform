@@ -76,7 +76,7 @@ abstract class ResourceTestBase {
     ProcessRun started = ProcessRun.start(
         new StartRequest(WORKSPACE, new RunId(run), new CardId(card),
             new BoardId("b-1"), new BindingRef("k-buy", 3), PROCESS,
-            List.of("approved"), Trigger.COLUMN),
+            List.of("approved"), Trigger.COLUMN, Optional.empty()),
         Optional.of(new PublishedVersion(PROCESS, "Compras", true)),
         new Authorship(WORKSPACE, Actor.of(new PersonId("p-bruno")),
             new IdempotencyKey("evt-" + run),
