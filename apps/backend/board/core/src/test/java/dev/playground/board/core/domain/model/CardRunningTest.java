@@ -48,8 +48,18 @@ class CardRunningTest {
     assertEquals(List.of(new RunStartRequested(
         new Occurrence("w-1", "card-1", "p-ana", AT.toString()), "run-1",
         "card-1", "b-1", "contract-review", 3, "proc-contratos", 5,
-        List.of("Em análise", "Aprovado"), "column")), change.facts());
+        List.of("Em análise", "Aprovado"), "column", null)), change.facts());
     assertEquals("run.start-requested.v1", change.facts().get(0).type());
+  }
+
+  @Test
+  void requestsTheStartWithTheCardAssigneeOfThatMoment() {
+    Card assigned = card().withAssignee(Optional.of(new PersonId("p-bia")));
+
+    Change<Card> change = CardRunning.reserve(assigned, START, CONTEXT, BY);
+
+    RunStartRequested requested = (RunStartRequested) change.facts().get(0);
+    assertEquals("p-bia", requested.cardAssignee());
   }
 
   @Test

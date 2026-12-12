@@ -80,6 +80,7 @@ class ExecutionModelTest {
   @Test
   void readsTheValuesThatTheMessagesCarry() {
     assertEquals(Optional.of(TaskState.BLOCKED), TaskState.of("blocked"));
+    assertEquals(Optional.of(TaskState.EXPIRED), TaskState.of("expired"));
     assertEquals(Optional.empty(), TaskState.of("lost"));
     assertEquals(Optional.of(RunCause.CANCELLED), RunCause.of("cancelled"));
     assertEquals(Optional.empty(), RunCause.of("ended"));

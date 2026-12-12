@@ -56,7 +56,8 @@ public final class CardRunning {
         card.id().value(), card.board().value(), binding.key().value(),
         binding.version(), binding.process().processId(),
         binding.process().number(), binding.terms().milestoneKeys(),
-        start.trigger().value());
+        start.trigger().value(),
+        card.assignee().map(PersonId::value).orElse(null));
     return Change.of(card.withRun(Optional.of(reservation)), requested);
   }
 

@@ -367,11 +367,14 @@ public sealed interface CardFact extends DomainFact {
   /**
    * O cartão reservou a execução {@code runId} e pediu ao {@code run} que a
    * inicie: o comando {@code run.start-requested.v1} de
-   * {@code packages/contracts}, com os marcos que o vínculo liga a uma coluna.
+   * {@code packages/contracts}, com os marcos que o vínculo liga a uma coluna
+   * e o responsável do cartão naquele momento ({@code cardAssignee}, nulo
+   * quando o cartão não tem responsável; o corpo da mensagem o deixa de fora).
    */
   record RunStartRequested(Occurrence occurrence, String runId, String cardId,
       String boardId, String bindingKey, int bindingVersion, String processId,
-      int processVersion, List<String> milestones, String trigger)
+      int processVersion, List<String> milestones, String trigger,
+      String cardAssignee)
       implements
         CardFact {
 

@@ -85,7 +85,7 @@ class MoveCardStartTest {
     assertTrue(facts().get(0) instanceof CardMoved);
     assertEquals(new RunStartRequested(occurrence("card-1"), "run-1",
         "card-1", "b-compras", "contract-review", 3, "proc-contratos", 5,
-        List.of("Aprovado"), "column"), facts().get(1));
+        List.of("Aprovado"), "column", null), facts().get(1));
   }
 
   @Test
