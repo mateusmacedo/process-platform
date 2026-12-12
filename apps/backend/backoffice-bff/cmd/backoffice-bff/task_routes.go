@@ -5,10 +5,15 @@ import "apps/backend/backoffice-bff/internal/core"
 // NOTE: as operações do task (apps/backend/task/openapi/openapi.yaml), com os
 // mesmos nomes de parâmetro; o teste do contrato confere as duas listas. O
 // `taskId` tem a forma `<runId>.<activationId>`, com ponto: o curinga do
-// ServeMux casa o segmento inteiro.
+// ServeMux casa o segmento inteiro. A caixa da pessoa fica sob `me`, um
+// segmento literal que nenhum outro serviço usa depois do workspace.
 var taskRoutePatterns = []string{
+	"GET /panel-api/v1/workspaces/{workspaceId}/me/tasks",
 	"GET /panel-api/v1/workspaces/{workspaceId}/tasks",
 	"GET /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}",
+	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/assignments",
+	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/claims",
+	"DELETE /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/claims/current",
 	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/decisions",
 }
 

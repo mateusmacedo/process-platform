@@ -66,7 +66,7 @@ O painel usa as execuções e as tarefas chamando o `run` e o `task` pelo BFF, t
 
 - `board`: `GET /boards/{boardId}/bindings`; `PUT /boards/{boardId}/bindings/{bindingKey}`; `POST /cards/{cardId}/runs` (início manual, `202` com `Location` para a execução); `POST /cards/{cardId}/delegations`.
 - `run`: `GET /runs`; `GET /runs/{runId}`; `GET /runs/{runId}/timeline`; `GET /cards/{cardId}/runs`; `POST /runs/{runId}/cancellations`, `/pauses` e `/resumptions`.
-- `task`: `GET /tasks` (com `state`, `boardId` e `cursor` repassados sem alteração); `GET /tasks/{taskId}`; `POST /tasks/{taskId}/decisions`. O `taskId` tem a forma `<runId>.<activationId>`, com ponto, e chega inteiro ao serviço.
+- `task`: `GET /me/tasks` (a caixa de quem está logado, com `state` e `cursor` repassados sem alteração); `GET /tasks` (com `state`, `boardId` e `cursor` repassados sem alteração); `GET /tasks/{taskId}`; `POST /tasks/{taskId}/claims` e `DELETE /tasks/{taskId}/claims/current` (assumir e devolver); `POST /tasks/{taskId}/assignments` (reatribuir); `POST /tasks/{taskId}/decisions`. O `taskId` tem a forma `<runId>.<activationId>`, com ponto, e chega inteiro ao serviço. A caixa fica sob o segmento literal `me`, que nenhuma outra lista usa depois do workspace.
 
 O caminho `/cards/{cardId}/runs` tem dois donos, um por método: o `POST` é do `board` e o `GET` é do `run`; o `ServeMux` separa os dois pelo método. O `Location` do início manual vem do `board` como `/v1/workspaces/{workspaceId}/runs/{runId}`, e o BFF o devolve sob `/panel-api`, que cai na lista do `run`.
 
@@ -74,7 +74,7 @@ Um teste lê o contrato de cada serviço ([`run`](../run/openapi/openapi.yaml) e
 
 - **Sessão, ida e volta**: como no `board` e no `process`: `Bearer` da sessão, `Idempotency-Key` e `If-Match` na ida, `ETag` e `Location` na volta, o `401` renova a sessão uma vez e repete a chamada.
 - **Tetos**: o pedido vai até 1 MiB e a resposta até 5 MiB, abaixo do limite de 6 MB da Lambda; acima disso, `413` com `payload_too_large` no pedido e `502` na resposta.
-- **Erros**: o erro do serviço volta como veio (por exemplo, `409 run_closed`, `409 run_paused`, `409 task_closed`). Com o `run` ou o `task` fora do ar ou sem resposta no prazo, `502` com `run_unavailable` ou `task_unavailable` (o detalhe vai para o log, `run_relay_failed` ou `task_relay_failed`).
+- **Erros**: o erro do serviço volta como veio (por exemplo, `409 run_closed`, `409 run_paused`, `409 task_closed`, `409 task_already_claimed`, `403 not_eligible`, `422 assignee_not_member`). Com o `run` ou o `task` fora do ar ou sem resposta no prazo, `502` com `run_unavailable` ou `task_unavailable` (o detalhe vai para o log, `run_relay_failed` ou `task_relay_failed`).
 - **Prazo**: 10 s por chamada, o mesmo do `board`; o pior caminho (chamar, renovar o token e chamar de novo) fica abaixo dos 29 s da função.
 
 As cinco traduções (`access`, `board`, `process`, `run` e `task`) usam o mesmo `internal/relay`. Em todas, a resposta acima do teto é falha (`502`), e não um corpo cortado, e a rota fora da lista responde `404` com `not_found`.

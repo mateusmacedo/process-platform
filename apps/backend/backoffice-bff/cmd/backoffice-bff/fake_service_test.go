@@ -10,6 +10,7 @@ import (
 
 // receivedByService é o que o serviço falso recebeu do BFF.
 type receivedByService struct {
+	method string
 	header http.Header
 	path   string
 	query  string
@@ -20,6 +21,7 @@ func fakeService(t *testing.T, status int, header http.Header, body []byte) (*ht
 	t.Helper()
 	received := &receivedByService{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received.method = r.Method
 		received.header = r.Header.Clone()
 		received.path = r.URL.EscapedPath()
 		received.query = r.URL.RawQuery

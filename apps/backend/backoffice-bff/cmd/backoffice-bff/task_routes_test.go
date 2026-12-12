@@ -78,10 +78,28 @@ func TestTaskRoutesRepassamOsFiltrosDaListaSemMexer(t *testing.T) {
 	}
 }
 
+func TestTaskRoutesRepassamOsFiltrosDaCaixaSemMexer(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK}}
+	request := signedIn(httptest.NewRequest(http.MethodGet, "/panel-api/v1/workspaces/ws-1/me/tasks?state=open&cursor=c%2F1", nil))
+
+	response := taskThrough(service, request)
+
+	if response.StatusCode != http.StatusOK || len(service.calls) != 1 {
+		t.Fatalf("esperava a chamada repassada, recebido %d e %d chamadas", response.StatusCode, len(service.calls))
+	}
+	if call := service.calls[0]; call.Method != http.MethodGet || call.Path != "/v1/workspaces/ws-1/me/tasks" ||
+		call.Query != "state=open&cursor=c%2F1" {
+		t.Fatalf("chamada inesperada: %+v", call)
+	}
+}
+
 func TestTaskRoutesAceitamOIdDaTarefaComPonto(t *testing.T) {
 	cases := []struct{ method, path string }{
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1"},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/decisions"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims"},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims/current"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/assignments"},
 	}
 	for _, test := range cases {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
@@ -111,6 +129,17 @@ func TestTaskRoutesRecusamComNotFoundOQueNaoEstaNaLista(t *testing.T) {
 		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/tasks/t-1/decisions"},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/t-1/outra"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks/t-1/decisions/d-1"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks/t-1/claims"},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/t-1/claims"},
+		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/tasks/t-1/claims/current"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/t-1/claims/current"},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/t-1/claims/outra"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks/t-1/assignments"},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/t-1/assignments"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/me"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/me/tasks"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/me/tasks/t-1"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/me/boards"},
 		{http.MethodGet, "/panel-api/health"},
 		{http.MethodGet, "/panel-api/v2/workspaces/ws-1/tasks"},
 	}
@@ -167,6 +196,36 @@ func TestTaskRoutesLevamOsCabecalhosCertosNaIdaENaVolta(t *testing.T) {
 	}
 }
 
+func TestTaskRoutesLevamAChaveAoAssumirDevolverEReatribuir(t *testing.T) {
+	cases := []struct{ method, path, body string }{
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims", ""},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims/current", ""},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/assignments", `{"kind":"role","id":"r-1"}`},
+	}
+	for _, test := range cases {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			task, received := fakeService(t, http.StatusOK, jsonHeader(), []byte(`{"taskId":"run-1.act-1"}`))
+			request := writingFromPanel(httptest.NewRequest(test.method, test.path, strings.NewReader(test.body)))
+			request.Header.Set("Idempotency-Key", "chave-1")
+
+			response := serveThrough(taskRoutesFor(task.URL, task.Client()), &stubRelay{}, &stubProvider{}, request)
+
+			if response.StatusCode != http.StatusOK {
+				t.Fatalf("esperava a resposta do task, recebido %d", response.StatusCode)
+			}
+			sent := received.header
+			if received.method != test.method || received.path != strings.TrimPrefix(test.path, panelAPIPrefix) ||
+				string(received.body) != test.body {
+				t.Fatalf("o task deveria receber o método, o caminho e o corpo como vieram: %s %s %q",
+					received.method, received.path, received.body)
+			}
+			if sent.Get("Idempotency-Key") != "chave-1" || sent.Get("Authorization") != "Bearer token-da-ana" {
+				t.Fatalf("o task deveria receber a chave e o Bearer da sessão: %v", sent)
+			}
+		})
+	}
+}
+
 func TestTaskRoutesRepassamOErroDoTaskComoVeio(t *testing.T) {
 	cases := []struct {
 		label  string
@@ -185,6 +244,16 @@ func TestTaskRoutesRepassamOErroDoTaskComoVeio(t *testing.T) {
 			`{"error":{"code":"not_found","message":"Tarefa não encontrada","requestId":"r-4"}}`},
 		{"erro interno", http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks", http.StatusInternalServerError,
 			`{"error":{"code":"internal","message":"Erro interno","requestId":"r-5"}}`},
+		{"assumida por outra pessoa", http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims", http.StatusConflict,
+			`{"error":{"code":"task_already_claimed","message":"Outra pessoa já assumiu esta tarefa.","requestId":"r-6"}}`},
+		{"quem não responde pela tarefa", http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims", http.StatusForbidden,
+			`{"error":{"code":"not_eligible","message":"Você não responde por esta tarefa.","requestId":"r-7"}}`},
+		{"devolver a de outra pessoa", http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims/current", http.StatusForbidden,
+			`{"error":{"code":"not_assignee","message":"Só quem assumiu a tarefa pode devolvê-la.","requestId":"r-8"}}`},
+		{"pessoa fora do workspace", http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/assignments", http.StatusUnprocessableEntity,
+			`{"error":{"code":"assignee_not_member","message":"A pessoa escolhida não participa deste espaço de trabalho.","requestId":"r-9"}}`},
+		{"prazo vencido", http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/decisions", http.StatusConflict,
+			`{"error":{"code":"task_expired","message":"O prazo desta tarefa venceu.","requestId":"r-10"}}`},
 	}
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {
