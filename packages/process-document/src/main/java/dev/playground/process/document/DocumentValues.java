@@ -1,6 +1,7 @@
 package dev.playground.process.document;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.DataMapping;
@@ -34,6 +35,7 @@ final class DocumentValues {
       case DATA_MAPPINGS -> mappings(json, path);
       case GRAPH -> DocumentReader.level(path.object(json), path);
       case CALLED_PROCESS -> called(json, path);
+      case ASSIGNEE -> assignee(json, path);
       default -> path.text(json);
     };
   }
@@ -125,6 +127,17 @@ final class DocumentValues {
           at.member("expression").text(mapping.get("expression"))));
     }
     return mappings;
+  }
+
+  /**
+   * NOTE: guarda a forma como veio, mesmo fora da regra (um {@code kind}
+   * desconhecido, o {@code id} que falta ou sobra): quem aponta o que não
+   * serve é a validação do grafo, e não a leitura.
+   */
+  private static Assignee assignee(JsonNode json, DocumentPath path) {
+    JsonNode assignee = path.object(json);
+    return new Assignee(path.member("kind").text(assignee.get("kind")),
+        path.member("id").optionalText(assignee.get("id")));
   }
 
   private static CalledProcess called(JsonNode json, DocumentPath path) {
