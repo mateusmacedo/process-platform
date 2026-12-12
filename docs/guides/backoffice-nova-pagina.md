@@ -90,7 +90,7 @@ O menu é hierárquico. A rota nova que é **filha de outra** (`/clientes/segmen
 - Se o pai ainda é um link solto, ele **vira o grupo**: o grupo fica com o nome, o ícone e o selo que o link tinha, e a rota do pai passa a ser o primeiro filho, com um nome que diz o que ela é ("Lista", "Editor").
 - O grupo não tem endereço: o clique nele só abre e fecha o submenu. O ícone fica no grupo, e a permissão, em cada filho.
 - Rota de detalhe com parâmetro (`/clientes/:id`) não entra no menu: ela só ganha o título do breadcrumb.
-- No painel, "Processos" é o exemplo: o grupo tem os filhos "Editor" (`/processos`), "Execuções" (`/processos/execucao`) e "Tarefas" (`/processos/tarefas`).
+- No painel, "Processos" é o exemplo: o grupo tem os filhos "Editor" (`/processos`), "Execuções" (`/processos/execucao`) e "Minhas tarefas" (`/processos/tarefas`).
 
 ### Qual item fica ativo
 

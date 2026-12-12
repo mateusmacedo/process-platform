@@ -31,16 +31,16 @@ BFF_URL=http://127.0.0.1:4020
 
 ## O que a API faz
 
-| O quê                        | Como                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Quadros                      | Serviço `board`, no workspace ativo, por comandos                                                                                     |
-| Definições de processo       | Serviço `process`, no workspace ativo: lista, rascunho com revisão, validação, simulação, comparação e versões publicadas             |
-| Execuções                    | Serviço `run`: a execução, a linha do tempo e os pedidos de cancelar, pausar e retomar; o início à mão e a delegação são do `board`   |
-| Tarefas                      | Serviço `task`: as tarefas abertas, a tarefa e a decisão (concluir, escolher o caminho ou acionar uma exceção)                        |
-| Gravação do quadro           | Cada ação vira um comando, enviado na ordem em que foi feita; o efeito previsto vale na tela na hora                                  |
-| Gravação do processo         | Em "Salvar rascunho", em "Publicar versão" e a cada ação do catálogo, como criar, renomear e arquivar                                 |
-| Mudança feita em outro lugar | A tela relê ao voltar para a aba; no quadro, o comando sobre revisão antiga recebe 412 e a tela relê o card; no editor, vira conflito |
-| Falha ao ler ou gravar       | Sem rede, tempo esgotado, recusa ou erro do servidor                                                                                  |
+| O quê                        | Como                                                                                                                                                                                                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quadros                      | Serviço `board`, no workspace ativo, por comandos                                                                                                                                                                                                                   |
+| Definições de processo       | Serviço `process`, no workspace ativo: lista, rascunho com revisão, validação, simulação, comparação e versões publicadas                                                                                                                                           |
+| Execuções                    | Serviço `run`: a execução, a linha do tempo e os pedidos de cancelar, pausar e retomar; o início à mão e a delegação são do `board`                                                                                                                                 |
+| Tarefas                      | Serviço `task`: a caixa da pessoa (`me/tasks`, as tarefas de que ela responde, por pessoa ou papel do workspace), as tarefas que ela vê, a tarefa, assumir, devolver, reatribuir (`tasks:assign`) e a decisão (concluir, escolher o caminho ou acionar uma exceção) |
+| Gravação do quadro           | Cada ação vira um comando, enviado na ordem em que foi feita; o efeito previsto vale na tela na hora                                                                                                                                                                |
+| Gravação do processo         | Em "Salvar rascunho", em "Publicar versão" e a cada ação do catálogo, como criar, renomear e arquivar                                                                                                                                                               |
+| Mudança feita em outro lugar | A tela relê ao voltar para a aba; no quadro, o comando sobre revisão antiga recebe 412 e a tela relê o card; no editor, vira conflito                                                                                                                               |
+| Falha ao ler ou gravar       | Sem rede, tempo esgotado, recusa ou erro do servidor                                                                                                                                                                                                                |
 
 Ficam só no navegador: qual processo está aberto, o tema e as preferências de tela. O quadro e o card abertos ficam no endereço.
 
