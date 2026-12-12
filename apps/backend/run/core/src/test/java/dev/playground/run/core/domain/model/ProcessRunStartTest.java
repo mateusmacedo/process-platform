@@ -41,6 +41,7 @@ class ProcessRunStartTest {
     assertEquals(BINDING, run.binding());
     assertEquals(List.of("approved", "delivered"), run.milestones());
     assertEquals(Trigger.COLUMN, run.trigger());
+    assertEquals(Optional.empty(), run.cardAssignee());
     assertEquals(Actor.of(BRUNO), run.startedBy());
     assertEquals(NOW, run.startedAt());
     assertEquals(Lifecycle.ACTIVE, run.lifecycle());
@@ -48,6 +49,20 @@ class ProcessRunStartTest {
     assertEquals(Revision.unsaved(), run.revision());
     assertEquals(List.of(new RunStarted(occurrence("p-bruno", START_EVENT),
         "c-1", "b-1", "p-buy", 2, "k-buy", 3, "column")), started.facts());
+  }
+
+  @Test
+  void keepsTheCardAssigneeOfTheRequest() {
+    StartRequest base = startRequest();
+    PersonId assignee = new PersonId("p-ana");
+    StartRequest request = new StartRequest(base.workspace(), base.run(),
+        base.card(), base.board(), base.binding(), base.process(),
+        base.milestones(), base.trigger(), Optional.of(assignee));
+
+    ProcessRun run = ProcessRun.start(request, Optional.of(VERSION),
+        by(Actor.of(BRUNO), START_EVENT)).state();
+
+    assertEquals(Optional.of(assignee), run.cardAssignee());
   }
 
   @Test
@@ -120,7 +135,8 @@ class ProcessRunStartTest {
       Optional<Intervention> pending, Optional<Closing> closing) {
     return new ProcessRun(run.id(), run.workspace(), run.card(), run.board(),
         run.process(), run.processName(), run.binding(), run.milestones(),
-        run.trigger(), run.startedBy(), run.startedAt(), lifecycle,
+        run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
+        lifecycle,
         run.activations(), run.steps(), pending, closing, run.revision());
   }
 }

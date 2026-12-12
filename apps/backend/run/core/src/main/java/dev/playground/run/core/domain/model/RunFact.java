@@ -1,5 +1,6 @@
 package dev.playground.run.core.domain.model;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,9 +36,14 @@ public sealed interface RunFact {
     }
   }
 
+  /**
+   * NOTE: {@code assignee} e {@code dueAt} faltam na tarefa de qualquer
+   * membro e na que não vence; a mensagem os leva só quando existem.
+   */
   record TaskDispatched(Occurrence occurrence, String taskId,
       String activationId, String cardId, String boardId, String processId,
-      int processVersion, String step, String stepName, TaskForm form)
+      int processVersion, String step, String stepName, TaskForm form,
+      Optional<TaskAssignee> assignee, Optional<Instant> dueAt)
       implements
         RunFact {
 
@@ -152,8 +158,10 @@ public sealed interface RunFact {
 
   /**
    * A etapa de uma tarefa fechou sem a decisão da pessoa: uma exceção
-   * interruptiva ou o prazo a interrompeu ({@code interrupted}), ou o caminho
-   * dela terminou ({@code path_ended}).
+   * interruptiva ou o prazo de uma exceção a interrompeu
+   * ({@code interrupted}), o caminho dela terminou ({@code path_ended}) ou o
+   * prazo da tarefa venceu e a etapa seguiu o caminho de vencimento
+   * ({@code expired}).
    */
   record TaskWithdrawn(Occurrence occurrence, String taskId,
       String activationId, String reason) implements RunFact {

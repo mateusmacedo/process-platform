@@ -47,7 +47,8 @@ class RunsResourceTest extends ResourceTestBase {
         TaskForm.Resolution.COMPLETE, List.of(), List.of(), List.of(),
         Map.of());
     ProcessRun opened = run.project(new InterpreterEffect.StepOpened(
-        new ActivationId("token-1"), "n-buy", "Comprar", form),
+        new ActivationId("token-1"), "n-buy", "Comprar", form,
+        Optional.empty(), Optional.empty()),
         bySystem("evt-step")).state();
     ProcessRun waiting = opened.project(
         new InterpreterEffect.MilestoneReached(new ActivationId("milestone-1"),

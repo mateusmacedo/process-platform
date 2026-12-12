@@ -203,7 +203,17 @@ class RunValuesTest {
 
     assertThrows(IllegalArgumentException.class,
         () -> new StartRequest(WORKSPACE, RUN, card, board, binding, process,
-            emptyMilestone, Trigger.MANUAL));
+            emptyMilestone, Trigger.MANUAL, Optional.empty()));
+  }
+
+  @Test
+  void theTaskAssigneeNamesItsKindAndRefusesABlankId() {
+    assertEquals("person", TaskAssignee.Kind.PERSON.value());
+    assertEquals("role", TaskAssignee.Kind.ROLE.value());
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskAssignee(TaskAssignee.Kind.ROLE, " "));
+    assertThrows(NullPointerException.class,
+        () -> new TaskAssignee(null, "role-1"));
   }
 
   @Test
@@ -234,7 +244,7 @@ class RunValuesTest {
     List<RunFact> facts = List.of(
         new RunFact.RunStarted(AT, "c", "b", "p", 1, "k", 1, "column"),
         new RunFact.TaskDispatched(AT, "t", "a", "c", "b", "p", 1, "s", "S",
-            form),
+            form, Optional.empty(), Optional.empty()),
         new RunFact.StepDecided(AT, Optional.empty(), "s", "S", List.of()),
         new RunFact.MilestoneRequested(AT, "a", "c", "b", "m"),
         new RunFact.MilestoneSettled(AT, "a", "m", "applied", "col",

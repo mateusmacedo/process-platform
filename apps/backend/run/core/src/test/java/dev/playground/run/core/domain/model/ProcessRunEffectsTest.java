@@ -22,6 +22,7 @@ import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
 import dev.playground.run.core.domain.model.RunFact.RunClosed;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
 import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,8 @@ class ProcessRunEffectsTest {
 
   private static final String EVENT = "evt-step";
   private static final StepOpened APPROVAL = new StepOpened(TOKEN_1,
-      "n-approve", "Aprovar compra", approvalForm());
+      "n-approve", "Aprovar compra", approvalForm(), Optional.empty(),
+      Optional.empty());
   private static final MilestoneReached APPROVED_MILESTONE = new MilestoneReached(
       TOKEN_2, "n-approve", "Aprovar compra", "approved");
   private static final Outcome DONE = new Outcome(Outcome.Kind.COMPLETED,
@@ -49,7 +51,25 @@ class ProcessRunEffectsTest {
         opened.state().activations());
     assertEquals(List.of(new TaskDispatched(occurrence("system", EVENT),
         "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "n-approve",
-        "Aprovar compra", approvalForm())), opened.facts());
+        "Aprovar compra", approvalForm(), Optional.empty(),
+        Optional.empty())), opened.facts());
+  }
+
+  @Test
+  void theDispatchedTaskCarriesTheAssigneeAndTheDueDateOfTheStep() {
+    TaskAssignee buyers = new TaskAssignee(TaskAssignee.Kind.ROLE,
+        "role-buyers");
+    Instant due = NOW.plusSeconds(8 * 3600);
+    StepOpened attended = new StepOpened(TOKEN_1, "n-approve",
+        "Aprovar compra", approvalForm(), Optional.of(buyers),
+        Optional.of(due));
+
+    Change<ProcessRun> opened = activeRun().project(attended,
+        bySystem(EVENT));
+
+    TaskDispatched dispatched = (TaskDispatched) opened.facts().get(0);
+    assertEquals(Optional.of(buyers), dispatched.assignee());
+    assertEquals(Optional.of(due), dispatched.dueAt());
   }
 
   @Test
@@ -170,6 +190,22 @@ class ProcessRunEffectsTest {
   }
 
   @Test
+  void aStepWhoseTaskExpiredWithdrawsTheTaskAsExpired() {
+    ProcessRun waiting = activeRun().project(APPROVAL, bySystem(EVENT))
+        .state();
+
+    Change<ProcessRun> expired = waiting.project(
+        new StepWithdrawn(TOKEN_1, "approve", "Aprovar",
+            StepWithdrawn.Reason.EXPIRED),
+        bySystem("r-1/expired-token-1"));
+
+    assertTrue(expired.state().activations().isEmpty());
+    assertEquals(List.of(new RunFact.TaskWithdrawn(
+        occurrence("system", "r-1/expired-token-1"), "r-1.token-1",
+        "token-1", "expired")), expired.facts());
+  }
+
+  @Test
   void withdrawingAStepThatDoesNotAwaitAPersonChangesNothing() {
     ProcessRun waiting = activeRun().project(APPROVED_MILESTONE,
         bySystem(EVENT)).state();
@@ -216,7 +252,7 @@ class ProcessRunEffectsTest {
     ProcessRun closed = activeRun().project(new Finished(DONE),
         bySystem(EVENT)).state();
     StepOpened another = new StepOpened(TOKEN_2, "n-pay", "Pagar",
-        simpleForm());
+        simpleForm(), Optional.empty(), Optional.empty());
 
     assertTrue(closed.project(another, bySystem("evt-late")).isEmpty());
     assertTrue(closed.project(new DecisionTaken(Optional.empty(), "n-route",

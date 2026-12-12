@@ -1,5 +1,6 @@
 package dev.playground.run.core.domain.model;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -16,13 +17,22 @@ import java.util.Optional;
  */
 public sealed interface InterpreterEffect {
 
+  /**
+   * NOTE: {@code assignee} é o responsável já resolvido, e falta quando a
+   * tarefa é de qualquer membro com a permissão; {@code dueAt} é o instante
+   * em que ela vence, e falta quando a etapa não tem prazo.
+   */
   record StepOpened(ActivationId activation, String step, String stepName,
-      TaskForm form) implements InterpreterEffect {
+      TaskForm form, Optional<TaskAssignee> assignee, Optional<Instant> dueAt)
+      implements
+        InterpreterEffect {
 
     public StepOpened {
       requireActivation(activation);
       requireStep(step, stepName);
       Objects.requireNonNull(form, "form");
+      Objects.requireNonNull(assignee, "assignee");
+      Objects.requireNonNull(dueAt, "dueAt");
     }
   }
 
@@ -59,14 +69,16 @@ public sealed interface InterpreterEffect {
 
   /**
    * A etapa de uma pessoa saiu sem a decisão dela: uma exceção interruptiva
-   * ou o prazo a interrompeu, ou o caminho dela terminou.
+   * ou o prazo de uma exceção a interrompeu, o caminho dela terminou ou o
+   * prazo da própria tarefa venceu.
    */
   record StepWithdrawn(ActivationId activation, String step, String stepName,
       Reason reason) implements InterpreterEffect {
 
     public enum Reason {
       INTERRUPTED("interrupted"),
-      PATH_ENDED("path_ended");
+      PATH_ENDED("path_ended"),
+      EXPIRED("expired");
 
       private final String value;
 

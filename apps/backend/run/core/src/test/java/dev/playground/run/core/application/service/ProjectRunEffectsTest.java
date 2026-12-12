@@ -35,7 +35,8 @@ import org.junit.jupiter.api.Test;
 class ProjectRunEffectsTest {
 
   private static final StepOpened APPROVAL = new StepOpened(TOKEN_1,
-      "n-approve", "Aprovar compra", approvalForm());
+      "n-approve", "Aprovar compra", approvalForm(), Optional.empty(),
+      Optional.empty());
 
   private final InMemoryRuns runs = new InMemoryRuns();
   private final ProjectRunEffects projectRunEffects = new ProjectRunEffects(

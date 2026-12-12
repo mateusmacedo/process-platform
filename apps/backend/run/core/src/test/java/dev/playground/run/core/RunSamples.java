@@ -61,7 +61,8 @@ public final class RunSamples {
 
   public static StartRequest startRequest() {
     return new StartRequest(WORKSPACE, RUN, CARD, BOARD, BINDING, PROCESS,
-        List.of(APPROVED, DELIVERED, APPROVED), Trigger.COLUMN);
+        List.of(APPROVED, DELIVERED, APPROVED), Trigger.COLUMN,
+        Optional.empty());
   }
 
   public static CommandContext context(Actor actor, String key) {
