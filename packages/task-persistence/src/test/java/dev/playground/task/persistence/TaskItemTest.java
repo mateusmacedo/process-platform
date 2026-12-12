@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.PersonId;
+import dev.playground.task.core.domain.model.RoleId;
+import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
@@ -39,6 +42,57 @@ class TaskItemTest {
     assertEquals("WS#w-1#BOARD#b-1#TASKS", item.get("gsi2pk").s());
     assertEquals(listed, item.get("gsi2sk").s());
     assertEquals("5", item.get("revision").n());
+  }
+
+  @Test
+  void keepsTheTaskInThePartitionOfItsAssignee() {
+    HumanTask task = TaskSamples.claimedTask(TaskSamples.TASK,
+        TaskAssignee.role(new RoleId("role-buyers")), 0);
+
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE, task, STORED);
+
+    assertEquals("WS#w-1#ASSIGNEE#ROLE#role-buyers", item.get("gsi4pk").s());
+    assertEquals("open#2026-12-10T09:30:00.500000000Z#r-1.token-1",
+        item.get("gsi4sk").s());
+    assertEquals("ROLE#role-buyers", item.get("assigneeKey").s());
+    assertEquals("p-ana", item.get("claimedBy").s());
+    assertEquals("2026-12-10T10:00:00Z", item.get("claimedAt").s());
+    assertEquals("2026-12-11T09:30:00Z", item.get("dueAt").s());
+  }
+
+  @Test
+  void readsBackTheAssigneeTheClaimAndTheDueDate() {
+    HumanTask task = TaskSamples.claimedTask(TaskSamples.TASK,
+        TaskAssignee.person(new PersonId("p-bruno")), 0);
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+  }
+
+  @Test
+  void leavesTheClaimAndTheDueDateOutOfAFreeTaskWithoutThem() {
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE,
+        TaskSamples.openTask(), STORED);
+
+    assertEquals("ANYONE", item.get("assigneeKey").s());
+    assertEquals("WS#w-1#ASSIGNEE#ANYONE", item.get("gsi4pk").s());
+    assertFalse(item.containsKey("claimedBy"));
+    assertFalse(item.containsKey("claimedAt"));
+    assertFalse(item.containsKey("dueAt"));
+  }
+
+  @Test
+  void readsAnItemStoredBeforeTheAssigneeAsATaskOfAnyMember() {
+    Map<String, AttributeValue> item = new HashMap<>(
+        TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED));
+    item.remove("assigneeKey");
+    item.remove("gsi4pk");
+    item.remove("gsi4sk");
+
+    HumanTask task = TaskItem.toTask(item);
+
+    assertEquals(TaskAssignee.anyone(), task.assignee());
+    assertEquals(Optional.empty(), task.claim());
+    assertEquals(Optional.empty(), task.dueAt());
   }
 
   @Test

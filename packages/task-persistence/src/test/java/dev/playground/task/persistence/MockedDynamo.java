@@ -96,6 +96,17 @@ final class MockedDynamo {
         call -> CompletableFuture.completedFuture(next.next()));
   }
 
+  /** Responde cada consulta pela partição que ela pede; vazia se não há. */
+  void answersByPartition(Map<String, QueryResponse> pages) {
+    when(client.query(any(QueryRequest.class))).thenAnswer(call -> {
+      QueryRequest request = call.getArgument(0);
+      String partition = request.expressionAttributeValues()
+          .get(":partition").s();
+      return CompletableFuture.completedFuture(pages.getOrDefault(partition,
+          QueryResponse.builder().build()));
+    });
+  }
+
   List<QueryRequest> queries() {
     ArgumentCaptor<QueryRequest> sent = ArgumentCaptor
         .forClass(QueryRequest.class);

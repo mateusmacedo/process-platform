@@ -14,6 +14,8 @@ import dev.playground.task.core.domain.model.ProcessRef;
 import dev.playground.task.core.domain.model.Revision;
 import dev.playground.task.core.domain.model.RunId;
 import dev.playground.task.core.domain.model.RunPause;
+import dev.playground.task.core.domain.model.TaskAssignee;
+import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskForm.FieldType;
@@ -99,7 +101,26 @@ final class TaskSamples {
         task.activation(), task.card(), task.board(), task.process(),
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(), revision,
-        task.rejection());
+        task.rejection(), task.assignee(), task.claim(), task.dueAt());
+  }
+
+  /**
+   * A tarefa aberta do responsável dado, assumida por Ana e com prazo, aberta
+   * alguns minutos depois da de sempre.
+   */
+  static HumanTask claimedTask(TaskId id, TaskAssignee assignee,
+      int minutesAfter) {
+    HumanTask open = task(id, TaskState.OPEN, RunPause.unknown(),
+        Optional.empty());
+    return new HumanTask(open.id(), open.workspace(), open.run(),
+        open.activation(), open.card(), open.board(), open.process(),
+        open.step(), open.stepName(), open.form(), open.state(),
+        open.runPause(), open.decided(),
+        OPENED.plusSeconds(60L * minutesAfter), open.revision(),
+        Optional.empty(), assignee,
+        Optional.of(new TaskClaim(new PersonId("p-ana"),
+            Instant.parse("2026-12-10T10:00:00Z"))),
+        Optional.of(Instant.parse("2026-12-11T09:30:00Z")));
   }
 
   static CommandContext context(Actor actor, String key) {
