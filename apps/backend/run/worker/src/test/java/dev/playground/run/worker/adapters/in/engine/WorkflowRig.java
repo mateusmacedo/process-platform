@@ -8,6 +8,10 @@ import io.temporal.client.WorkflowOptions;
 import io.temporal.client.WorkflowStub;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -80,6 +84,25 @@ public final class WorkflowRig implements AutoCloseable {
 
   public TestWorkflowEnvironment environment() {
     return environment;
+  }
+
+  /**
+   * Grava o histórico do workflow com o nome do cenário na pasta de
+   * {@code RECORD_HISTORIES}, para o {@link RecordedHistoriesReplayTest};
+   * sem a variável, não grava nada.
+   */
+  public void recordHistory(String runId, String scenario) {
+    String folder = System.getenv("RECORD_HISTORIES");
+    if (folder == null || folder.isBlank()) {
+      return;
+    }
+    String history = client().fetchHistory(runId).toJson(true);
+    try {
+      Files.writeString(Path.of(folder, scenario + ".json"), history,
+          StandardCharsets.UTF_8);
+    } catch (IOException unwritable) {
+      throw new IllegalStateException(unwritable);
+    }
   }
 
   public FakeActivities activities() {

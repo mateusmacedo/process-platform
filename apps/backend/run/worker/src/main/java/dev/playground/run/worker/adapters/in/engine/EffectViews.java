@@ -10,6 +10,7 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FormView;
+import dev.playground.run.worker.adapters.in.engine.EffectView.ItemView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.OptionView;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -107,11 +108,13 @@ final class EffectViews {
     List<FieldView> fields = new ArrayList<>();
     for (StepField field : open.fields()) {
       fields.add(new FieldView(field.id(), field.label(), field.type(),
-          field.required(), optionsOf(field)));
+          field.required(), optionsOf(field), field.itemType()));
     }
+    RunOpenStep.Item item = open.item();
     return new FormView(open.kind().value(),
         open.resolution().name().toLowerCase(Locale.ROOT), choices,
-        exceptions, fields, open.initialValues());
+        exceptions, fields, open.initialValues(),
+        item == null ? null : new ItemView(item.index(), item.value()));
   }
 
   private static List<String> optionsOf(StepField field) {

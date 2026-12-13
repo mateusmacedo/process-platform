@@ -27,10 +27,6 @@ import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunGraphs;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.VersionRef;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -43,9 +39,9 @@ import org.junit.jupiter.api.Test;
  * Equivalência entre a simulação do {@code process-core} e o workflow no
  * {@code TestWorkflowEnvironment} (ADR 0039): as mesmas respostas, no mesmo
  * desenho, levam ao mesmo estado, ao mesmo desfecho, aos mesmos dados e às
- * mesmas etapas abertas, com o mesmo formulário. Os cenários cobrem os 18
- * tipos de nó, a decisão que a regra toma e a que cai para uma pessoa
- * (ADR 0019).
+ * mesmas etapas abertas, com o mesmo formulário, e ao mesmo andamento dos
+ * Laços. Os cenários cobrem todos os tipos de nó, a decisão que a regra toma
+ * e a que cai para uma pessoa (ADR 0019) e os Laços (ADR 0041).
  *
  * <p>
  * NOTE: com a variável {@code RECORD_HISTORIES} apontando para uma pasta, o
@@ -99,10 +95,10 @@ class SimulationEquivalenceTest {
   }
 
   @Test
-  void theScenariosCoverTheEighteenNodeKinds() {
+  void theScenariosCoverEveryNodeKind() {
     Set<NodeKind> covered = EnumSet.noneOf(NodeKind.class);
     for (Graph drawing : List.of(personSteps(), gateways(),
-        exceptionAndSubprocesses())) {
+        exceptionAndSubprocesses(), loops(), forEach())) {
       covered.addAll(kindsIn(drawing));
     }
 
@@ -137,6 +133,34 @@ class SimulationEquivalenceTest {
         PublishedGraphs.of(Map.of(new VersionRef(CALLED, 1), calledInner)),
         List.of(Answer.raise("h", "x"), Answer.complete("sp/it"),
             Answer.complete("sc/ct")));
+  }
+
+  /**
+   * O Laço interno chega ao limite e sai por ele e recomeça na volta do
+   * externo; a execução para com os dois Laços contando (ADR 0041).
+   */
+  @Test
+  void theLoopsThatReachTheLimitAndStartOver() {
+    assertEquivalent("loops", loops(), PublishedGraphs.none(),
+        List.of(Answer.complete("a"), Answer.complete("b"),
+            Answer.choose("db", "again"), Answer.complete("b"),
+            Answer.choose("db", "again"), Answer.choose("da", "again"),
+            Answer.complete("a"), Answer.complete("b")));
+  }
+
+  /**
+   * O "para cada" abre dois itens de três, abre o terceiro quando o primeiro
+   * termina e deixa o resultado alinhado, com {@code null} no item sem valor
+   * (ADR 0041).
+   */
+  @Test
+  void theItemsOfAForEachUpToTheLimit() {
+    assertEquivalent("for-each", forEach(), PublishedGraphs.none(),
+        List.of(Answer.complete("pedido",
+            Map.of("itens", List.of("a", "b", "c"))),
+            Answer.complete("fe", Map.of("nota", 10.0)),
+            Answer.complete("fe"),
+            Answer.complete("fe", Map.of("nota", 30.0))));
   }
 
   @Test
@@ -212,6 +236,43 @@ class SimulationEquivalenceTest {
 
   }
 
+  /**
+   * Um Laço dentro do ciclo de outro: o interno repete a etapa b, o externo
+   * repete desde a etapa a, e cada limite atingido segue o próprio caminho.
+   */
+  private static Graph loops() {
+    return graph(
+        List.of(node("s", NodeKind.START), RunGraphs.loop("o", 2), task("a"),
+            RunGraphs.loop("i", 2), task("b"), again("db"), again("da"),
+            end("e"), node("x", NodeKind.END).with(NodeField.OUTCOME,
+                "rejected")),
+        List.of(link("s", "o"), link("o", Ports.NEXT, "a"), link("a", "i"),
+            link("i", Ports.NEXT, "b"), link("b", "db"),
+            link("db", "again", "i"), link("db", "done", "da"),
+            link("i", Ports.EXHAUSTED, "da"), link("da", "again", "o"),
+            link("da", "done", "e"), link("o", Ports.EXHAUSTED, "x")));
+  }
+
+  /** O pedido com a lista, o "para cada" sobre ela e a conferência. */
+  private static Graph forEach() {
+    Node order = withFields(task("pedido"),
+        RunGraphs.list("itens", "text").withKey("itens"));
+    Node each = withFields(node("fe", NodeKind.FOR_EACH)
+        .with(NodeField.SOURCE, "etapas.pedido.itens")
+        .with(NodeField.MAX_CONCURRENCY, 2.0),
+        RunGraphs.field("nota", "number").withKey("nota"));
+    return graph(
+        List.of(node("s", NodeKind.START), order, each, task("conferir"),
+            end("e")),
+        List.of(link("s", "pedido"), link("pedido", "fe"),
+            link("fe", "conferir"), link("conferir", "e")));
+  }
+
+  private static Node again(String id) {
+    return gateway(id, NodeKind.DECISION, branch("again", null),
+        branch("done", null));
+  }
+
   /** A exceção acionada numa etapa e os subprocessos embutido e chamado. */
   private static Graph exceptionAndSubprocesses() {
     Graph inner = around(task("it"));
@@ -240,14 +301,16 @@ class SimulationEquivalenceTest {
     try (WorkflowRig rig = new WorkflowRig(documentsOf(drawing, published))) {
       RunWorkflow workflow = rig.start("r-eq", List.of());
       Map<String, EffectView.StepOpened> open = new LinkedHashMap<>();
-      track(open, rig.activities().nextProjection());
+      Projection last = rig.activities().nextProjection();
+      track(open, last);
       int sequence = 0;
       for (Answer answer : answers) {
-        EffectView.StepOpened step = open.get(answer.step());
+        EffectView.StepOpened step = oldestOpen(open, answer.step());
         assertNotNull(step, "o workflow não abriu " + answer.step());
         workflow.decide(answer.decision("e-" + (++sequence),
             step.activation()));
-        track(open, rig.activities().nextProjection());
+        last = rig.activities().nextProjection();
+        track(open, last);
       }
       RunView view = simulated.status() == SimulationResult.Status.COMPLETED
           ? rig.stub("r-eq").getResult(RunView.class)
@@ -262,21 +325,39 @@ class SimulationEquivalenceTest {
           : simulated.outcome().label(), view.outcomeLabel());
       assertEquals(dataOf(simulated), view.data());
       assertEquals(formsOf(simulated), formsOf(open));
-      recordHistory(rig, scenario);
+      assertEquals(progressOf(simulated), last.steps().progress());
+      rig.recordHistory("r-eq", scenario);
     }
   }
 
+  /**
+   * As etapas abertas pela ativação, na ordem em que abriram: o "para cada"
+   * deixa várias abertas na mesma etapa, uma por item.
+   */
   private static void track(Map<String, EffectView.StepOpened> open,
       Projection projection) {
     for (EffectView effect : projection.effects()) {
       if (effect instanceof EffectView.StepOpened opened) {
-        open.put(opened.step(), opened);
+        open.put(opened.activation(), opened);
       } else if (effect instanceof EffectView.DecisionTaken taken
           && taken.activation() != null) {
-        open.values().removeIf(
-            step -> step.activation().equals(taken.activation()));
+        open.remove(taken.activation());
       }
     }
+  }
+
+  /**
+   * A etapa aberta há mais tempo no endereço, como a simulação escolhe a
+   * ficha quando a resposta não diz qual.
+   */
+  private static EffectView.StepOpened oldestOpen(
+      Map<String, EffectView.StepOpened> open, String step) {
+    for (EffectView.StepOpened opened : open.values()) {
+      if (opened.step().equals(step)) {
+        return opened;
+      }
+    }
+    return null;
   }
 
   private static VersionDocuments documentsOf(Graph drawing,
@@ -294,6 +375,14 @@ class SimulationEquivalenceTest {
     return simulated.status() == SimulationResult.Status.COMPLETED
         ? RunView.COMPLETED
         : RunView.RUNNING;
+  }
+
+  private static Map<String, StepStatesView.ProgressView> progressOf(
+      SimulationResult simulated) {
+    Map<String, StepStatesView.ProgressView> progress = new LinkedHashMap<>();
+    simulated.progress().forEach((step, counted) -> progress.put(step,
+        new StepStatesView.ProgressView(counted.done(), counted.total())));
+    return progress;
   }
 
   private static Map<String, Map<String, Object>> dataOf(
@@ -317,7 +406,9 @@ class SimulationEquivalenceTest {
   private static Map<String, EffectView.FormView> formsOf(
       Map<String, EffectView.StepOpened> open) {
     Map<String, EffectView.FormView> forms = new LinkedHashMap<>();
-    open.forEach((step, opened) -> forms.put(step, opened.form()));
+    for (EffectView.StepOpened opened : open.values()) {
+      forms.put(opened.step(), opened.form());
+    }
     return forms;
   }
 
@@ -331,19 +422,5 @@ class SimulationEquivalenceTest {
       }
     }
     return kinds;
-  }
-
-  private static void recordHistory(WorkflowRig rig, String scenario) {
-    String folder = System.getenv("RECORD_HISTORIES");
-    if (folder == null || folder.isBlank()) {
-      return;
-    }
-    String history = rig.client().fetchHistory("r-eq").toJson(true);
-    try {
-      Files.writeString(Path.of(folder, scenario + ".json"), history,
-          StandardCharsets.UTF_8);
-    } catch (IOException unwritable) {
-      throw new IllegalStateException(unwritable);
-    }
   }
 }

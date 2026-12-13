@@ -45,8 +45,18 @@ import org.slf4j.Logger;
  * NOTE: as decisões, as respostas aos marcos, a pausa e a retomada entram numa
  * fila e são aplicadas uma de cada vez, na ordem em que chegaram, pelo laço
  * principal. O marco ligado a uma coluna divide os efeitos do passo: o
- * workflow projeta até o marco, espera a resposta do {@code board} e só então
- * projeta o que vem depois.
+ * workflow projeta até o marco e estaciona o resto do passo, e o laço segue
+ * atendendo a fila e os vencimentos dos outros ramos enquanto o
+ * {@code board} não responde (a espera por vaga pode durar horas,
+ * ADR 0042). A resposta casa com a espera mais antiga daquele marco e
+ * projeta o resto com o estado de agora. O histórico gravado antes disso
+ * espera a resposta dentro do passo, travando o laço.
+ *
+ * <p>
+ * NOTE: a resposta que chega com a execução pausada é aplicada na hora, como
+ * antes: a pausa só barra as decisões e os vencimentos. O cancelamento
+ * descarta o que está estacionado; o encerramento da projeção fecha as
+ * ativações, e o {@code run.closed.v1} desfaz a espera no {@code board}.
  *
  * <p>
  * NOTE: com a fila vazia, o laço espera também o vencimento mais próximo das
@@ -78,6 +88,12 @@ public class InterpreterWorkflow implements RunWorkflow {
   static final String DEADLINE_TIMERS = "deadline-timers";
   private static final int WITH_DEADLINE_TIMERS = 1;
 
+  // WHY: estacionar o resto do passo no marco muda os comandos do workflow;
+  // o histórico gravado antes dele (sem o marcador) segue esperando a
+  // resposta dentro do passo no replay.
+  static final String MILESTONE_PARKING = "milestone-parking";
+  private static final int WITH_MILESTONE_PARKING = 1;
+
   // WHY: a atividade tenta de novo sem limite (o motor é a verdade, e a
   // projeção só falta enquanto o DynamoDB ou o process estiverem fora), com a
   // espera crescendo até 1 min entre as tentativas.
@@ -97,11 +113,13 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final List<MilestoneAnswer> answers = new ArrayList<>();
   private final Set<String> answered = new HashSet<>();
   private final Map<String, Dispatched> dispatched = new LinkedHashMap<>();
+  private final List<Parked> parked = new ArrayList<>();
 
   private RunInput input;
   private RunLevel plan;
   private RunState state;
   private boolean paused;
+  private boolean parking;
   private int milestones;
   private int interventions;
   private String failure;
@@ -119,6 +137,18 @@ public class InterpreterWorkflow implements RunWorkflow {
   private record Resumed() implements Pending {
   }
 
+  private record Answered(MilestoneAnswer answer) implements Pending {
+  }
+
+  /**
+   * O resto de um passo à espera da resposta do {@code board} a um marco: a
+   * ativação e a chave do marco, a causa do trecho que o pediu e os efeitos
+   * que vêm depois dele, na ordem.
+   */
+  private record Parked(String activation, String milestone, String cause,
+      List<RunEffect> rest) {
+  }
+
   /**
    * Uma etapa despachada para uma pessoa, com o instante em que ela vence,
    * calculado uma vez, no despacho; falta ({@code null}) na etapa sem prazo.
@@ -133,7 +163,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       if (!started()) {
         return view();
       }
-      while (state.status() == RunState.Status.RUNNING) {
+      while (isRunning() || closingParked()) {
         Dispatched expired = awaitWork();
         if (expired == null) {
           handle(queue.removeFirst());
@@ -141,6 +171,7 @@ public class InterpreterWorkflow implements RunWorkflow {
           expire(expired);
         }
       }
+      abandonParked();
       Workflow.await(Workflow::isEveryHandlerFinished);
       return view();
     } catch (TemporalFailure interrupted) {
@@ -179,7 +210,12 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void milestoneAnswered(MilestoneAnswer answer) {
-    if (answered.add(answer.eventId())) {
+    if (!answered.add(answer.eventId())) {
+      return;
+    }
+    if (parking) {
+      queue.addLast(new Answered(answer));
+    } else {
       answers.add(answer);
     }
   }
@@ -320,6 +356,7 @@ public class InterpreterWorkflow implements RunWorkflow {
           .applyResult(engineState(EngineResult.PAUSED));
       case Resumed() -> activities
           .applyResult(engineState(EngineResult.RUNNING));
+      case Answered(var answer) -> settle(answer);
     }
   }
 
@@ -346,19 +383,28 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Projeta o passo: primeiro as etapas que saíram (a da decisão, com as
-   * saídas que ela tomou), depois os efeitos na ordem, parando em cada marco
-   * ligado até a resposta do {@code board}. Cada trecho leva o estado de cada
-   * etapa depois do passo inteiro, como a simulação o mostra.
+   * saídas que ela tomou), depois os efeitos na ordem.
    */
   private void advance(InterpreterResult.Accepted accepted, String cause,
       DecisionInput decision) {
     state = accepted.state();
+    projectEffects(new ArrayList<>(closedSteps(accepted, decision)), cause,
+        accepted.effects());
+  }
+
+  /**
+   * Projeta os efeitos na ordem, com o estado de cada etapa de agora. No
+   * marco ligado, projeta até ele e estaciona o resto para a resposta do
+   * {@code board} ({@link #settle}); o histórico anterior espera ali mesmo.
+   */
+  private void projectEffects(List<EffectView> start, String cause,
+      List<RunEffect> effects) {
     StepStatesView steps = StepStatesView.of(plan, state);
-    List<EffectView> segment = new ArrayList<>(closedSteps(accepted,
-        decision));
-    String segmentCause = cause;
     Map<String, RunOpenStep> open = openByToken();
-    for (RunEffect effect : accepted.effects()) {
+    List<EffectView> segment = start;
+    String segmentCause = cause;
+    for (int index = 0; index < effects.size(); index++) {
+      RunEffect effect = effects.get(index);
       if (effect instanceof RunEffect.MilestoneReached reached
           && input.milestones().contains(reached.milestone())) {
         String activation = MILESTONE_PREFIX + (++milestones);
@@ -366,17 +412,99 @@ public class InterpreterWorkflow implements RunWorkflow {
             reached.step(), EffectViews.nameOr(reached.name(),
                 reached.step()),
             reached.milestone()));
+        if (parksMilestones()) {
+          parked.add(new Parked(activation, reached.milestone(),
+              segmentCause, List.copyOf(effects.subList(index + 1,
+                  effects.size()))));
+          project(segment, segmentCause, steps);
+          return;
+        }
         project(segment, segmentCause, steps);
         MilestoneAnswer answer = awaitAnswer(reached.milestone());
-        segment = new ArrayList<>(List.of(new EffectView.MilestoneSettled(
-            activation, answer.milestone(), answer.result(),
-            answer.columnId(), answer.reason())));
+        segment = new ArrayList<>(List.of(settled(activation, answer)));
         segmentCause = answer.eventId();
       } else {
         segment.addAll(viewsOf(effect, open));
       }
     }
     project(segment, segmentCause, steps);
+  }
+
+  /**
+   * Se o resto do passo estaciona no marco; o resultado decide também para
+   * onde vai a resposta que o sinal traz (a fila ou a espera dentro do
+   * passo).
+   */
+  private boolean parksMilestones() {
+    parking = Workflow.getVersion(MILESTONE_PARKING,
+        Workflow.DEFAULT_VERSION,
+        WITH_MILESTONE_PARKING) >= WITH_MILESTONE_PARKING;
+    return parking;
+  }
+
+  /**
+   * Aplica a resposta do {@code board} à espera mais antiga daquele marco e
+   * projeta o marco resolvido e o resto do passo com o estado de agora: a
+   * ficha que deixou de estar aberta durante a espera não é despachada, e um
+   * marco no resto estaciona de novo.
+   */
+  private void settle(MilestoneAnswer answer) {
+    Parked waiting = oldestParked(answer.milestone());
+    if (waiting == null) {
+      log.warn("Resposta de marco sem espera; o processo não muda run={}"
+          + " marco={} evento={}", input.runId(), answer.milestone(),
+          answer.eventId());
+      return;
+    }
+    parked.remove(waiting);
+    warnIfRefused(answer);
+    projectEffects(new ArrayList<>(List.of(settled(waiting.activation(),
+        answer))), answer.eventId(), waiting.rest());
+  }
+
+  private Parked oldestParked(String milestone) {
+    for (Parked waiting : parked) {
+      if (waiting.milestone().equals(milestone)) {
+        return waiting;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Se o encerramento da execução está no resto estacionado (o marco no
+   * Fim): o laço segue até a resposta, para projetá-lo.
+   */
+  private boolean closingParked() {
+    for (Parked waiting : parked) {
+      for (RunEffect effect : waiting.rest()) {
+        if (effect instanceof RunEffect.ProcessFinished) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * A execução que outro caminho encerrou deixa o resto estacionado sem
+   * projeção: o encerramento já fechou as ativações e avisou o
+   * {@code board}.
+   */
+  private void abandonParked() {
+    for (Parked waiting : parked) {
+      log.warn("Execução encerrada com o marco à espera; o resto do passo"
+          + " fica sem projeção run={} marco={} ativação={} causa={}",
+          input.runId(), waiting.milestone(), waiting.activation(),
+          waiting.cause());
+    }
+    parked.clear();
+  }
+
+  private static EffectView settled(String activation,
+      MilestoneAnswer answer) {
+    return new EffectView.MilestoneSettled(activation, answer.milestone(),
+        answer.result(), answer.columnId(), answer.reason());
   }
 
   /**
@@ -520,20 +648,28 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * Espera a resposta do {@code board} ao marco; a recusa (coluna removida,
-   * cartão arquivado) também solta a espera, e o processo segue, como no
-   * motor do navegador quando o marco não move o cartão.
+   * Espera a resposta do {@code board} ao marco dentro do passo, no
+   * histórico anterior ao {@link #MILESTONE_PARKING}.
    */
   private MilestoneAnswer awaitAnswer(String milestone) {
     Workflow.await(() -> answerFor(milestone) != null);
     MilestoneAnswer answer = answerFor(milestone);
     answers.remove(answer);
+    warnIfRefused(answer);
+    return answer;
+  }
+
+  /**
+   * A recusa (coluna removida, cartão arquivado) também solta a espera, e o
+   * processo segue, como no motor do navegador quando o marco não move o
+   * cartão.
+   */
+  private void warnIfRefused(MilestoneAnswer answer) {
     if (MilestoneAnswer.REFUSED.equals(answer.result())) {
       log.warn("Marco recusado pelo board; o processo segue run={} marco={}"
-          + " coluna={} motivo={}", input.runId(), milestone,
+          + " coluna={} motivo={}", input.runId(), answer.milestone(),
           answer.columnId(), answer.reason());
     }
-    return answer;
   }
 
   private MilestoneAnswer answerFor(String milestone) {

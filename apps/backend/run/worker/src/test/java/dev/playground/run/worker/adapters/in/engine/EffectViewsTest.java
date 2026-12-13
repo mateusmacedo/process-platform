@@ -15,6 +15,7 @@ import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.process.graph.domain.model.StepField;
 import dev.playground.run.core.domain.model.InterpreterEffect;
 import dev.playground.run.core.domain.model.TaskAssignee;
+import dev.playground.run.core.domain.model.TaskForm;
 import dev.playground.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.ExceptionView;
@@ -72,9 +73,47 @@ class EffectViewsTest {
     List<FieldView> written = EffectViews.opened(open("T", fields), null, null)
         .form().fields();
 
-    assertEquals(List.of(new FieldView("a", "A", "text", false, List.of()),
-        new FieldView("b", "B", "choice", true, List.of()),
-        new FieldView("c", "C", "choice", true, List.of("x", "y"))), written);
+    assertEquals(List.of(new FieldView("a", "A", "text", false, List.of(),
+        null), new FieldView("b", "B", "choice", true, List.of(), null),
+        new FieldView("c", "C", "choice", true, List.of("x", "y"), null)),
+        written);
+  }
+
+  @Test
+  void carriesTheItemTypeOfTheListFieldToTheTask() {
+    List<StepField> fields = List.of(new StepField("l", "Itens",
+        StepField.LIST, true, null, null, null, "number"),
+        StepField.of("t", "Nome", "text"));
+    EffectView.StepOpened opened = EffectViews.opened(open("T", fields), null,
+        null);
+
+    InterpreterEffect.StepOpened effect = (InterpreterEffect.StepOpened) EffectTranslation
+        .effectsOf(List.of(opened)).get(0);
+
+    assertEquals(new FieldView("l", "Itens", "list", true, List.of(),
+        "number"), opened.form().fields().get(0));
+    assertEquals(Optional.of(TaskForm.ItemType.NUMBER),
+        effect.form().fields().get(0).itemType());
+    assertEquals(Optional.empty(), effect.form().fields().get(1).itemType());
+  }
+
+  @Test
+  void carriesTheItemOfAForEachToTheTask() {
+    RunOpenStep item = new RunOpenStep("token-4", "fe", NodeKind.FOR_EACH,
+        "Cotar", List.of(), RunToken.State.PENDING, RunStep.Waiting.ACTIVITY,
+        RunStep.Resolution.COMPLETE, List.of(), false, List.of(), List.of(),
+        Map.of(), null, null, RunOpenStep.Times.NONE,
+        new RunOpenStep.Item(1, "Gráfica Sul"));
+    EffectView.StepOpened opened = EffectViews.opened(item, null, null);
+
+    InterpreterEffect.StepOpened effect = (InterpreterEffect.StepOpened) EffectTranslation
+        .effectsOf(List.of(opened)).get(0);
+
+    assertEquals(new EffectView.ItemView(1, "Gráfica Sul"),
+        opened.form().item());
+    assertEquals(Optional.of(new TaskForm.Item(1, "Gráfica Sul")),
+        effect.form().item());
+    assertEquals(TaskForm.StepKind.FOR_EACH, effect.form().kind());
   }
 
   @Test
@@ -100,7 +139,7 @@ class EffectViewsTest {
   void refusesAValueThatTheRunDoesNotKnow() {
     List<EffectView> views = List.of(new EffectView.StepOpened("token-2",
         "t", "T", new EffectView.FormView("unknown-kind", "complete",
-            List.of(), List.of(), List.of(), Map.of()),
+            List.of(), List.of(), List.of(), Map.of(), null),
         null, null));
 
     assertThrows(IllegalArgumentException.class,

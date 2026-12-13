@@ -66,6 +66,17 @@ public final class FlociRuns {
         List.of());
   }
 
+  /**
+   * O início da versão 1 do processo do "para cada"
+   * ({@code PROVE_FOR_EACH_PROCESS_ID}): a etapa {@code pedido}, com a lista
+   * de itens, o "para cada" {@code fe} de teto 2 sobre ela e a etapa
+   * {@code conferir}.
+   */
+  public static InboxMessage forEachStart(String runId) {
+    return startOf(System.getenv("PROVE_FOR_EACH_PROCESS_ID"), runId,
+        List.of());
+  }
+
   private static InboxMessage startOf(String processId, String runId,
       List<String> milestones) {
     ObjectNode body = JSON.createObjectNode().put("runId", runId)
