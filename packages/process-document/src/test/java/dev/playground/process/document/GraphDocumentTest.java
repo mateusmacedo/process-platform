@@ -43,7 +43,9 @@ class GraphDocumentTest {
          "data":{"label":"Revisar","laneId":"l1","role":"Compras",
           "dueIn":{"amount":2,"unit":"days"},"color":"azul",
           "fields":[{"id":"f1","label":"Valor","type":"choice",
-           "required":true,"options":["a","b"],"key":"valor","hint":"x"}]}},
+           "required":true,"options":["a","b"],"key":"valor","hint":"x"},
+           {"id":"f2","label":"Itens","type":"list","required":false,
+           "itemType":"number","initial":"[1, 2]"}]}},
         {"id":"x","type":"exception","parentId":"h","position":{"x":1,"y":2},
          "data":{"label":"","exceptionTrigger":"timeout",
           "timeout":{"amount":1.5,"unit":"hours"},"interrupting":false}},
@@ -59,7 +61,9 @@ class GraphDocumentTest {
           "process":{"nodes":[{"id":"is","type":"start",
            "position":{"x":5,"y":5},"data":{"label":""}}],"edges":[]}}},
         {"id":"q","type":"mystery","position":{"x":0,"y":400},
-         "data":{"label":"Sem tipo"}}],
+         "data":{"label":"Sem tipo"}},
+        {"id":"l","type":"loop","position":{"x":0,"y":500},
+         "data":{"label":"Refazer","maxPasses":3}}],
        "edges":[{"id":"e1","source":"s","target":"h","sourceHandle":null,
          "targetHandle":null,"animated":true},
         {"id":"e2","source":"d","target":"p","sourceHandle":"yes",
@@ -80,7 +84,10 @@ class GraphDocumentTest {
     assertEquals(new Duration(2, "days"),
         task.data().duration(NodeField.DUE_IN));
     assertEquals(List.of(new StepField("f1", "Valor", "choice", true,
-        List.of("a", "b"), "valor", null)), task.data().fields());
+        List.of("a", "b"), "valor", null),
+        new StepField("f2", "Itens", StepField.LIST, false, null, null,
+            "[1, 2]", "number")),
+        task.data().fields());
     assertEquals("h", graph.node("x").orElseThrow().parentId());
     assertEquals(false, graph.node("x").orElseThrow().data()
         .flag(NodeField.INTERRUPTING));
@@ -98,6 +105,9 @@ class GraphDocumentTest {
         call.data().called());
     assertEquals(List.of(new DataMapping("m1", "valor", "1.0")),
         call.data().dataInputs());
+    Node loop = graph.node("l").orElseThrow();
+    assertEquals(NodeKind.LOOP, loop.kind());
+    assertEquals(3.0, loop.data().number(NodeField.MAX_PASSES));
     assertEquals(NodeKind.START,
         call.data().process().nodes().get(0).kind());
     assertEquals(NodeKind.TASK, graph.node("q").orElseThrow().kind());
@@ -140,6 +150,24 @@ class GraphDocumentTest {
     assertEquals(256, written.at("/lanes/1/width").intValue());
     assertTrue(written.at("/graph/edges/0/sourceHandle").isNull());
     assertEquals("fica", written.get("extra").textValue());
+  }
+
+  @Test
+  void writesTheItemTypeOnlyWhileTheFieldHasOne() throws Exception {
+    GraphDocument document = GraphDocument.read(JSON.readTree(DOCUMENT));
+    Node task = document.graph().node("h").orElseThrow();
+    StepField choice = task.data().fields().get(0);
+    StepField list = task.data().fields().get(1);
+    Node changed = task.with(NodeField.FIELDS,
+        List.of(choice.withItemType("date"), new StepField(list.id(),
+            list.label(), "text", false, null, null, null)));
+
+    JsonNode written = document.toJson(new Graph(List.of(changed), List.of(),
+        List.of()));
+
+    JsonNode fields = written.at("/graph/nodes/0/data/fields");
+    assertEquals("date", fields.get(0).get("itemType").textValue());
+    assertFalse(fields.get(1).has("itemType"));
   }
 
   @Test
@@ -204,7 +232,11 @@ class GraphDocumentTest {
             {"version":2,"lanes":[],"graph":{"nodes":[{"id":"h",
              "type":"human-task","data":{"label":"R",
              "assignee":{"kind":"role","id":7}}}],"edges":[]}}""",
-            "graph.nodes[0].data.assignee.id"));
+            "graph.nodes[0].data.assignee.id"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[{"id":"l",
+             "type":"loop","data":{"label":"R","maxPasses":"três"}}],
+             "edges":[]}}""", "graph.nodes[0].data.maxPasses"));
   }
 
   @ParameterizedTest(name = "{1}")

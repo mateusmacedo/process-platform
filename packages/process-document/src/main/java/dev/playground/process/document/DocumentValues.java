@@ -21,6 +21,7 @@ final class DocumentValues {
 
   private static final String LAST_DAY_OF_MONTH = "last";
   private static final String LABEL = "label";
+  private static final String ITEM_TYPE = "itemType";
 
   private DocumentValues() {
   }
@@ -28,6 +29,7 @@ final class DocumentValues {
   static Object read(NodeField field, JsonNode json, DocumentPath path) {
     return switch (field.type()) {
       case BOOLEAN -> path.bool(json);
+      case NUMBER -> path.number(json);
       case DURATION -> duration(json, path);
       case SCHEDULE -> schedule(json, path);
       case BRANCHES -> branches(json, path);
@@ -95,7 +97,8 @@ final class DocumentValues {
         path.member("type").text(field.get("type")), isRequired,
         options(field.get("options"), path.member("options")).orElse(null),
         path.member("key").optionalText(field.get("key")),
-        path.member("initial").optionalText(field.get("initial")));
+        path.member("initial").optionalText(field.get("initial")),
+        path.member(ITEM_TYPE).optionalText(field.get(ITEM_TYPE)));
   }
 
   /**
