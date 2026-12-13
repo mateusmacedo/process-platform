@@ -2,6 +2,7 @@ package dev.playground.run.adapters.in.rest;
 
 import dev.playground.rest.errors.ErrorResponse;
 import dev.playground.run.core.RunError;
+import dev.playground.run.core.application.service.ListChildRuns;
 import dev.playground.run.core.application.service.ListRunTimeline;
 import dev.playground.run.core.application.service.ListRuns;
 import dev.playground.run.core.application.service.RunTarget;
@@ -27,8 +28,8 @@ import org.jboss.resteasy.reactive.RestQuery;
 
 /**
  * As leituras da projeção das execuções (ADR 0040), com a permissão
- * {@code executions:read}: a lista do workspace, a execução e a linha do
- * tempo dela. A execução de início ainda pendente (a reserva do
+ * {@code executions:read}: a lista do workspace, a execução, a linha do
+ * tempo e as execuções filhas dela (ADR 0043). A execução de início ainda pendente (a reserva do
  * {@code board} sem a projeção) responde {@code 404}.
  */
 @APIResponse(responseCode = "403", description = "Sem permissão",
@@ -47,12 +48,14 @@ public class RunsResource {
   private final ListRuns listRuns;
   private final ViewRun viewRun;
   private final ListRunTimeline listRunTimeline;
+  private final ListChildRuns listChildRuns;
 
   RunsResource(ListRuns listRuns, ViewRun viewRun,
-      ListRunTimeline listRunTimeline) {
+      ListRunTimeline listRunTimeline, ListChildRuns listChildRuns) {
     this.listRuns = listRuns;
     this.viewRun = viewRun;
     this.listRunTimeline = listRunTimeline;
+    this.listChildRuns = listChildRuns;
   }
 
   @APIResponse(responseCode = "200",
@@ -120,6 +123,31 @@ public class RunsResource {
             new RunTarget(new WorkspaceId(workspaceId), new RunId(runId)),
             Queries.given(cursor).orElse(null)))
         .map(RunTimelineResponse::of);
+  }
+
+  @APIResponse(responseCode = "200",
+      description = "Uma página das execuções filhas, da iniciada há mais"
+          + " tempo para a mais nova",
+      content = @Content(
+          schema = @Schema(implementation = RunsResponse.class)))
+  @APIResponse(responseCode = "400", description = "Cursor inválido",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404",
+      description = "Execução não encontrada ou com o início pendente",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @GET
+  @Path("/{runId}/children")
+  public Uni<RunsResponse> children(@RestPath @NotBlank String workspaceId,
+      @RestPath @NotBlank String runId,
+      @Parameter(
+          description = "O nextCursor da página anterior") @RestQuery String cursor) {
+    return listChildRuns
+        .execute(new ListChildRuns.Command(
+            new RunTarget(new WorkspaceId(workspaceId), new RunId(runId)),
+            Queries.given(cursor).orElse(null)))
+        .map(RunsResponse::of);
   }
 
   private static Optional<Lifecycle> stateOf(String state) {

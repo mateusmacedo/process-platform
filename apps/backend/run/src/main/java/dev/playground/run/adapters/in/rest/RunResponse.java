@@ -2,10 +2,13 @@ package dev.playground.run.adapters.in.rest;
 
 import dev.playground.run.core.domain.model.Activation;
 import dev.playground.run.core.domain.model.Closing;
+import dev.playground.run.core.domain.model.IncidentId;
 import dev.playground.run.core.domain.model.Intervention;
 import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StepStates;
 import dev.playground.run.core.domain.model.TaskId;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,7 +25,9 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * seguintes, na forma da simulação do {@code process}). A ficha do
  * interpretador e a revisão ficam fora, porque são do motor e da gravação;
  * {@code stepStates} e {@code data} são {@code null} até o primeiro passo do
- * workflow e nas execuções gravadas antes deles.
+ * workflow e nas execuções gravadas antes deles. {@code parentRunId} e
+ * {@code parentActivationId}, a execução mãe e a ativação que iniciou a
+ * filha (ADR 0043), são {@code null} na execução que não é filha.
  */
 public record RunResponse(String runId, String cardId, String boardId,
     String processId, int processVersion,
@@ -37,7 +42,9 @@ public record RunResponse(String runId, String cardId, String boardId,
     @Schema(nullable = true) RunStepStates stepStates,
     @Schema(nullable = true) Map<String, RunStepData> data,
     @Schema(nullable = true) RunPending pending,
-    @Schema(nullable = true) RunClosing closing) {
+    @Schema(nullable = true) RunClosing closing,
+    @Schema(nullable = true) String parentRunId,
+    @Schema(nullable = true) String parentActivationId) {
 
   /**
    * O estado de cada etapa alcançada, pelo endereço dela no desenho
@@ -67,16 +74,31 @@ public record RunResponse(String runId, String cardId, String boardId,
   }
 
   /**
-   * A etapa em curso: a tarefa de uma pessoa ou a espera de um marco; na
-   * tarefa de um item de um "para cada", o item ({@code index}, a partir de
-   * zero, e {@code value}).
+   * A etapa em curso, pelo id da ativação: a tarefa de uma pessoa, a espera
+   * de um marco, o temporizador, que espera o relógio sem tarefa, ou a espera
+   * por evento, que espera um sinal sem tarefa (ADR 0043); na tarefa de um
+   * item de um "para cada", o item ({@code index}, a partir de zero, e
+   * {@code value}); no temporizador, e na espera por sinal com prazo, o
+   * instante em que vence ({@code dueAt}); na espera por sinal, o evento
+   * aguardado ({@code eventName}), que falta quando o desenho não o define;
+   * na etapa parada num incidente ({@code incident}), o id dele
+   * ({@code incidentId}); na etapa que espera a execução filha
+   * ({@code child}), o id dela ({@code childRunId}); na tarefa que desfaz
+   * uma etapa concluída da execução cancelada (ADR 0043), o endereço da etapa
+   * desfeita ({@code compensationOf}).
    */
-  public record RunActivation(@Schema(nullable = true) String taskId,
-      String step, String stepName,
+  public record RunActivation(String activationId,
+      @Schema(nullable = true) String taskId, String step, String stepName,
       @Schema(enumeration = {
-          "person", "milestone"}) String waiting,
+          "person", "milestone", "time", "signal", "incident",
+          "child"}) String waiting,
       @Schema(nullable = true) String milestone,
-      @Schema(nullable = true) RunItem item) {
+      @Schema(nullable = true) RunItem item,
+      @Schema(nullable = true, format = "date-time") String dueAt,
+      @Schema(nullable = true) String eventName,
+      @Schema(nullable = true) String incidentId,
+      @Schema(nullable = true) String childRunId,
+      @Schema(nullable = true) String compensationOf) {
   }
 
   /** O item de um "para cada": a posição e o valor, texto ou número. */
@@ -118,21 +140,29 @@ public record RunResponse(String runId, String cardId, String boardId,
         run.steps().map(RunResponse::stepStatesOf).orElse(null),
         run.steps().map(RunResponse::dataOf).orElse(null),
         run.pending().map(RunResponse::pendingOf).orElse(null),
-        run.closing().map(RunResponse::closingOf).orElse(null));
+        run.closing().map(RunResponse::closingOf).orElse(null),
+        run.parent().map(parent -> parent.run().value()).orElse(null),
+        run.parent().map(parent -> parent.activation().value())
+            .orElse(null));
   }
 
   private static List<RunActivation> activationsOf(ProcessRun run) {
     List<RunActivation> activations = new ArrayList<>();
     for (Activation activation : run.activations()) {
       boolean person = activation.waiting() == Activation.Waiting.PERSON;
-      activations.add(new RunActivation(
+      activations.add(new RunActivation(activation.id().value(),
           person ? TaskId.of(run.id(), activation.id()).value() : null,
           activation.step(), activation.stepName(),
           activation.waiting().name().toLowerCase(Locale.ROOT),
           activation.milestone().orElse(null),
           activation.item()
               .map(item -> new RunItem(item.index(), item.value()))
-              .orElse(null)));
+              .orElse(null),
+          activation.dueAt().map(Instant::toString).orElse(null),
+          activation.eventName().orElse(null),
+          activation.incident().map(IncidentId::value).orElse(null),
+          activation.childRun().map(RunId::value).orElse(null),
+          activation.compensationOf().orElse(null)));
     }
     return activations;
   }

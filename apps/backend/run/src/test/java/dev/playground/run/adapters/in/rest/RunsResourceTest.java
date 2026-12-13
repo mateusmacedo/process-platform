@@ -11,11 +11,14 @@ import static org.hamcrest.Matchers.nullValue;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Authorship;
+import dev.playground.run.core.domain.model.ChildStart;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.InterpreterEffect;
 import dev.playground.run.core.domain.model.Outcome;
+import dev.playground.run.core.domain.model.ParentRun;
+import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StepStates;
@@ -25,6 +28,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -120,13 +124,101 @@ class RunsResourceTest extends ResourceTestBase {
         .body("trigger", is("column")).body("startedBy", is("p-bruno"))
         .body("startedAt", is("2026-12-10T12:00:00Z"))
         .body("lifecycle", is("active"))
+        .body("activations[0].activationId", is("token-1"))
         .body("activations[0].taskId", is("r-1.token-1"))
         .body("activations[0].waiting", is("person"))
         .body("activations[0].stepName", is("Comprar"))
+        .body("activations[0].dueAt", nullValue())
+        .body("activations[0].eventName", nullValue())
         .body("activations[1].taskId", nullValue())
         .body("activations[1].waiting", is("milestone"))
         .body("activations[1].milestone", is("approved"))
         .body("pending", nullValue()).body("closing", nullValue());
+  }
+
+  /** A filha da execução "r-1", iniciada pela ativação dada. */
+  private ProcessRun childOf(ProcessRun mother, String activation,
+      long minutesAfter) {
+    ActivationId origin = new ActivationId(activation);
+    ProcessRun child = ProcessRun.startChild(
+        new ChildStart(WORKSPACE, RunId.childOf(mother.id(), origin),
+            new ParentRun(mother.id(), origin), new ProcessRef("p-pay", 3)),
+        mother, Optional.of("Pagamento"),
+        new Authorship(WORKSPACE, Actor.system(),
+            new IdempotencyKey("rec-" + activation),
+            STARTED.plusSeconds(minutesAfter * 60)))
+        .state();
+    runs.put(WORKSPACE, child);
+    return child;
+  }
+
+  @Test
+  void showsTheMotherOfAChildAndTheChildThatAStepWaitsFor() {
+    ProcessRun mother = store("r-1", "c-1", 0);
+    runs.put(WORKSPACE, mother.project(new InterpreterEffect.ChildStarted(
+        new ActivationId("token-1"), "sp", "Pagar",
+        new RunId("r-1.token-1"), new ProcessRef("p-pay", 3)),
+        bySystem("evt-child")).state());
+    childOf(mother, "token-1", 1);
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("parentRunId", nullValue())
+        .body("parentActivationId", nullValue())
+        .body("activations[0].waiting", is("child"))
+        .body("activations[0].childRunId", is("r-1.token-1"))
+        .body("activations[0].taskId", nullValue());
+    given().when().get(RUNS + "/r-1.token-1").then().statusCode(200)
+        .body("parentRunId", is("r-1"))
+        .body("parentActivationId", is("token-1"))
+        .body("processId", is("p-pay"))
+        .body("milestones", empty());
+  }
+
+  @Test
+  void listsTheChildrenOfARunFromTheOldest() {
+    ProcessRun mother = store("r-1", "c-1", 0);
+    childOf(mother, "token-2", 2);
+    childOf(mother, "token-1", 1);
+    store("r-2", "c-2", 3);
+
+    given().when().get(RUNS + "/r-1/children").then().statusCode(200)
+        .body("items.runId", contains("r-1.token-1", "r-1.token-2"))
+        .body("items[0].parentRunId", is("r-1"))
+        .body("nextCursor", nullValue());
+    given().when().get(RUNS + "/r-9/children").then().statusCode(404)
+        .body("error.code", is("not_found"));
+  }
+
+  @Test
+  void showsTheTimerThatWaitsForTheClockWithItsDueDate() {
+    runs.put(WORKSPACE, store("r-1", "c-1", 0).project(
+        new InterpreterEffect.TimerStarted(new ActivationId("token-2"),
+            "n-wait", "Esperar a entrega",
+            Instant.parse("2026-12-11T12:00:00Z")),
+        bySystem("evt-timer")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("activations[0].waiting", is("time"))
+        .body("activations[0].taskId", nullValue())
+        .body("activations[0].step", is("n-wait"))
+        .body("activations[0].stepName", is("Esperar a entrega"))
+        .body("activations[0].dueAt", is("2026-12-11T12:00:00Z"));
+  }
+
+  @Test
+  void showsTheWaitForASignalWithItsEventAndDueDate() {
+    runs.put(WORKSPACE, store("r-1", "c-1", 0).project(
+        new InterpreterEffect.SignalWaitStarted(new ActivationId("token-2"),
+            "n-wait", "Esperar pagamento", Optional.of("pagamento-confirmado"),
+            Optional.of(Instant.parse("2026-12-11T12:00:00Z"))),
+        bySystem("evt-wait")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("activations[0].activationId", is("token-2"))
+        .body("activations[0].waiting", is("signal"))
+        .body("activations[0].taskId", nullValue())
+        .body("activations[0].eventName", is("pagamento-confirmado"))
+        .body("activations[0].dueAt", is("2026-12-11T12:00:00Z"));
   }
 
   @Test
@@ -142,6 +234,26 @@ class RunsResourceTest extends ResourceTestBase {
     given().when().get(RUNS + "/r-1").then().statusCode(200)
         .body("activations[0].item.index", is(1))
         .body("activations[0].item.value", is("Gráfica Sul"));
+  }
+
+  @Test
+  void showsTheCompensationTaskWithTheStepItUndoes() {
+    TaskForm form = new TaskForm(TaskForm.StepKind.COMPENSATION,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(), List.of(),
+        Map.of(), Optional.empty(), Optional.of("Estornar o pagamento"));
+    runs.put(WORKSPACE, store("r-1", "c-1", 0).project(
+        new InterpreterEffect.CompensationStarted(
+            new ActivationId("compensation-1"), "n-pay", "Pagar", form,
+            Optional.empty()),
+        bySystem("r-1/compensating")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("lifecycle", is("cancelling"))
+        .body("activations[0].waiting", is("person"))
+        .body("activations[0].taskId", is("r-1.compensation-1"))
+        .body("activations[0].step", is("n-pay"))
+        .body("activations[0].stepName", is("Desfazer: Pagar"))
+        .body("activations[0].compensationOf", is("n-pay"));
   }
 
   @Test
