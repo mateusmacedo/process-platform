@@ -1,5 +1,11 @@
 import type { TimelineEntry } from '@/shared/api/run-contract';
+import {
+  INCIDENT_CAUSE_SHORT,
+  RESOLUTION_ASKED_TEXT,
+  RESOLUTION_DONE_TEXT,
+} from './incident-text';
 import { milestoneRefusalText } from './milestone-refusals';
+import { formatMoment } from './process-moment';
 import { isFilledText, isRecord } from './stored-values';
 
 function textOf(value: unknown): string {
@@ -63,6 +69,135 @@ function rejectedText(entry: TimelineEntry): string {
   return withReason('O processo recusou a decisão', entry.body.message);
 }
 
+function timerStartedText(entry: TimelineEntry): string {
+  const { dueAt } = entry.body;
+  const due = typeof dueAt === 'string' ? formatMoment(dueAt) : '';
+  return due === ''
+    ? 'Temporizador iniciado'
+    : `Temporizador iniciado, vence em ${due}`;
+}
+
+function signalRequestedText(entry: TimelineEntry): string {
+  const eventName = textOf(entry.body.eventName);
+  return eventName === ''
+    ? 'Sinal registrado'
+    : `Sinal registrado: ${eventName}`;
+}
+
+function signalWaitStartedText(entry: TimelineEntry): string {
+  const eventName = textOf(entry.body.eventName);
+  const waited = eventName === '' ? 'um sinal' : `o evento ${eventName}`;
+  const { dueAt } = entry.body;
+  const due = typeof dueAt === 'string' ? formatMoment(dueAt) : '';
+  const text = `Etapa "${stepOf(entry)}" esperando ${waited}`;
+  return due === '' ? text : `${text}, prazo até ${due}`;
+}
+
+const SIGNAL_WAIT_WITHDRAWALS: Readonly<Record<string, string>> = {
+  interrupted: 'a etapa foi interrompida por uma exceção ou pelo prazo',
+  path_ended: 'o caminho da etapa terminou',
+};
+
+function signalWaitWithdrawnText(entry: TimelineEntry): string {
+  const reason = SIGNAL_WAIT_WITHDRAWALS[textOf(entry.body.reason)];
+  return reason === undefined
+    ? 'Espera do sinal retirada'
+    : `Espera do sinal retirada: ${reason}`;
+}
+
+const SIGNAL_REJECTIONS: Readonly<Record<string, string>> = {
+  run_closed: 'a execução já estava encerrada',
+  activation_not_waiting: 'a etapa não esperava mais este evento',
+};
+
+function signalRejectedText(entry: TimelineEntry): string {
+  const reason = SIGNAL_REJECTIONS[textOf(entry.body.reason)];
+  return reason === undefined ? 'Sinal recusado' : `Sinal recusado: ${reason}`;
+}
+
+const INCIDENT_CAUSES: Readonly<Record<string, string>> = INCIDENT_CAUSE_SHORT;
+
+function incidentOpenedText(entry: TimelineEntry): string {
+  const text = `Etapa "${stepOf(entry)}" precisa de intervenção`;
+  const cause = INCIDENT_CAUSES[textOf(entry.body.cause)];
+  return cause === undefined ? text : `${text}: ${cause}`;
+}
+
+const INCIDENT_RESOLUTIONS: Readonly<Record<string, string>> =
+  RESOLUTION_DONE_TEXT;
+
+function incidentResolvedText(entry: TimelineEntry): string {
+  const done = INCIDENT_RESOLUTIONS[textOf(entry.body.kind)];
+  return done === undefined
+    ? 'Intervenção resolvida'
+    : `Intervenção resolvida: ${done}`;
+}
+
+const INCIDENT_ASKED: Readonly<Record<string, string>> = RESOLUTION_ASKED_TEXT;
+
+function incidentResolutionRequestedText(entry: TimelineEntry): string {
+  const asked = INCIDENT_ASKED[textOf(entry.body.kind)];
+  return asked === undefined
+    ? 'Resolução da intervenção pedida'
+    : `Resolução da intervenção pedida: ${asked}`;
+}
+
+const INCIDENT_REJECTIONS: Readonly<Record<string, string>> = {
+  run_closed: 'a execução já estava encerrada',
+  run_paused: 'a execução estava pausada',
+  incident_resolved: 'a intervenção já tinha sido resolvida',
+};
+
+function incidentRejectionDetail(entry: TimelineEntry): string {
+  const reason = textOf(entry.body.reason);
+  if (reason === 'invalid_resolution') {
+    return textOf(entry.body.message);
+  }
+  return INCIDENT_REJECTIONS[reason] ?? '';
+}
+
+function incidentResolutionRejectedText(entry: TimelineEntry): string {
+  const detail = incidentRejectionDetail(entry);
+  return detail === ''
+    ? 'Resolução da intervenção recusada'
+    : `Resolução da intervenção recusada: ${detail}`;
+}
+
+function incidentWithdrawnText(entry: TimelineEntry): string {
+  const reason = SIGNAL_WAIT_WITHDRAWALS[textOf(entry.body.reason)];
+  return reason === undefined
+    ? 'Intervenção retirada'
+    : `Intervenção retirada: ${reason}`;
+}
+
+function childStartedText(entry: TimelineEntry): string {
+  return `Etapa "${stepOf(entry)}" iniciou uma execução filha`;
+}
+
+const CHILD_CLOSINGS: Readonly<Record<string, string>> = {
+  completed: 'concluída',
+  cancelled: 'cancelada',
+  failed: 'falhou',
+};
+
+function childClosedText(entry: TimelineEntry): string {
+  const closing = CHILD_CLOSINGS[textOf(entry.body.cause)];
+  return closing === undefined
+    ? 'Execução filha encerrada'
+    : `Execução filha ${closing}`;
+}
+
+function compensationStartedText(entry: TimelineEntry): string {
+  return `Compensação da etapa "${stepOf(entry)}" iniciada`;
+}
+
+function childWithdrawnText(entry: TimelineEntry): string {
+  const reason = SIGNAL_WAIT_WITHDRAWALS[textOf(entry.body.reason)];
+  return reason === undefined
+    ? 'Espera da execução filha retirada'
+    : `Espera da execução filha retirada: ${reason}`;
+}
+
 type EntryText = (entry: TimelineEntry) => string;
 
 const TEXTS: Readonly<Record<string, EntryText>> = {
@@ -84,6 +219,22 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.closed.v1': closedText,
   'run.decision-rejected.v1': rejectedText,
   'task.withdrawn.v1': withdrawnText,
+  'run.timer-started.v1': timerStartedText,
+  'run.timer-withdrawn.v1': () => 'Temporizador retirado',
+  'run.signal-requested.v1': signalRequestedText,
+  'run.signal-wait-started.v1': signalWaitStartedText,
+  'run.signal-wait-withdrawn.v1': signalWaitWithdrawnText,
+  'run.signal-rejected.v1': signalRejectedText,
+  'run.incident-opened.v1': incidentOpenedText,
+  'run.incident-resolution-requested.v1': incidentResolutionRequestedText,
+  'run.incident-resolution-rejected.v1': incidentResolutionRejectedText,
+  'run.incident-resolved.v1': incidentResolvedText,
+  'run.incident-withdrawn.v1': incidentWithdrawnText,
+  'run.compensation-started.v1': compensationStartedText,
+  'run.compensation-completed.v1': () => 'Compensação concluída',
+  'run.child-started.v1': childStartedText,
+  'run.child-closed.v1': childClosedText,
+  'run.child-withdrawn.v1': childWithdrawnText,
 };
 
 /** O fato da linha do tempo da execução em uma frase para a tela; tipo desconhecido vira o próprio nome. */

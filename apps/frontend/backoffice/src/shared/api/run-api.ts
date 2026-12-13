@@ -1,3 +1,4 @@
+import type { DataValues } from '@/shared/process/fields';
 import type { ApiResult } from './api-result';
 import type { Page } from './board-contract';
 import {
@@ -11,11 +12,22 @@ import type { HttpClient } from './http-client';
 import {
   type RunData,
   type RunLifecycle,
+  type SignalReceipt,
   type TimelineEntry,
   toRun,
   toRunPage,
+  toSignalReceipt,
   toTimelinePage,
 } from './run-contract';
+import {
+  type IncidentData,
+  type IncidentResolutionKind,
+  type IncidentState,
+  type ResolutionReceipt,
+  toIncidentPage,
+  toResolutionReceipt,
+} from './run-incident-contract';
+import type { TaskAssignee } from './task-contract';
 
 export interface RunsListing extends InWorkspace {
   /** O ciclo de vida das execuções; sem ele, todas. */
@@ -32,6 +44,11 @@ export interface OnRun extends InWorkspace {
   readonly runId: string;
 }
 
+/** As filhas de uma execução: as execuções que os subprocessos dela iniciaram. */
+export interface ChildrenListing extends OnRun {
+  readonly cursor?: string;
+}
+
 export interface TimelineListing extends OnRun {
   readonly cursor?: string;
 }
@@ -41,6 +58,35 @@ export interface RunIntervention extends OnRun {
   readonly idempotencyKey: string;
   /** O motivo, até 500 caracteres; vazio vale como sem motivo. */
   readonly reason?: string;
+}
+
+/** O sinal para uma etapa que espera um evento; a chave da intenção o identifica e se repete em cada nova tentativa. */
+export interface RunSignal extends OnRun {
+  readonly idempotencyKey: string;
+  /** A etapa em curso que recebe o sinal (`activationId` da ativação). */
+  readonly activationId: string;
+  /** O evento que a etapa espera, até 500 caracteres. */
+  readonly eventName: string;
+}
+
+export interface IncidentsListing extends InWorkspace {
+  /** A situação dos incidentes; sem ela, todos. A tela de intervenções lê só os abertos. */
+  readonly state?: IncidentState;
+  readonly cursor?: string;
+}
+
+/** O pedido de resolver um incidente, com a chave da intenção, repetida em cada nova tentativa. */
+export interface IncidentResolution extends OnRun {
+  readonly idempotencyKey: string;
+  readonly incidentId: string;
+  readonly kind: IncidentResolutionKind;
+  /** A saída por onde a etapa segue no `skip`, quando ela tem escolhas. */
+  readonly exit?: string;
+  /** Os valores do `confirm`, pelo id do campo. */
+  readonly values?: DataValues;
+  /** O novo responsável da tarefa no `reassign`. */
+  readonly assignee?: TaskAssignee;
+  readonly note?: string;
 }
 
 /** As execuções do serviço `run`, pelo BFF, na própria origem (`/panel-api/v1/workspaces/{ws}/runs`). */
@@ -53,6 +99,10 @@ export interface RunApi {
   ) => Promise<ApiResult<Page<RunData>>>;
   /** A execução; `404` enquanto o início está pendente. */
   readonly viewRun: (run: OnRun) => Promise<ApiResult<RunData>>;
+  /** As execuções filhas da execução, no mesmo formato de página da lista de execuções. */
+  readonly listChildren: (
+    listing: ChildrenListing,
+  ) => Promise<ApiResult<Page<RunData>>>;
   readonly listTimeline: (
     listing: TimelineListing,
   ) => Promise<ApiResult<Page<TimelineEntry>>>;
@@ -65,6 +115,16 @@ export interface RunApi {
   readonly resumeRun: (
     intervention: RunIntervention,
   ) => Promise<ApiResult<RunData>>;
+  /** Registra o sinal: o serviço o aceita (`202`) e o processo o aplica depois, ou recusa com `activation_not_waiting`. */
+  readonly sendSignal: (signal: RunSignal) => Promise<ApiResult<SignalReceipt>>;
+  /** Os incidentes do workspace: as etapas que pararam e esperam uma pessoa resolver. */
+  readonly listIncidents: (
+    listing: IncidentsListing,
+  ) => Promise<ApiResult<Page<IncidentData>>>;
+  /** Resolve o incidente: o serviço aceita (`202`) e o processo aplica depois, ou recusa com o `code` do motivo. */
+  readonly resolveIncident: (
+    resolution: IncidentResolution,
+  ) => Promise<ApiResult<ResolutionReceipt>>;
 }
 
 function runsPath(on: InWorkspace): string {
@@ -96,9 +156,50 @@ function cardRunsPath(listing: CardRunsListing): string {
   return withQuery({ path, query: cursorQuery(listing.cursor) });
 }
 
+function childrenPath(listing: ChildrenListing): string {
+  const path = `${runPath(listing)}/children`;
+  return withQuery({ path, query: cursorQuery(listing.cursor) });
+}
+
 function timelinePath(listing: TimelineListing): string {
   const path = `${runPath(listing)}/timeline`;
   return withQuery({ path, query: cursorQuery(listing.cursor) });
+}
+
+function incidentsPath(listing: IncidentsListing): string {
+  const query = cursorQuery(listing.cursor);
+  if (listing.state) {
+    query.set('state', listing.state);
+  }
+  return withQuery({
+    path: `${workspacePath(listing)}/incidents`,
+    query,
+  });
+}
+
+function resolutionPath(resolution: IncidentResolution): string {
+  return `${runPath(resolution)}/incidents/${segment(resolution.incidentId)}/resolutions`;
+}
+
+/** O responsável como o `run` o recebe: "qualquer membro" vai sem `id`, e o papel e a pessoa, com ele. */
+function assigneeBody(assignee: TaskAssignee | undefined): object | undefined {
+  if (assignee === undefined) {
+    return undefined;
+  }
+  return assignee.kind === 'anyone'
+    ? { kind: 'anyone' }
+    : { kind: assignee.kind, id: assignee.id };
+}
+
+function resolutionBody(resolution: IncidentResolution): object {
+  const note = resolution.note?.trim() ?? '';
+  return {
+    kind: resolution.kind,
+    exit: resolution.exit,
+    values: resolution.values,
+    assignee: assigneeBody(resolution.assignee),
+    note: note === '' ? undefined : note,
+  };
 }
 
 interface InterventionParams {
@@ -147,6 +248,12 @@ export function createRunApi(client: HttpClient): RunApi {
         request: { method: 'GET', path: runPath(run) },
         read: toRun,
       }),
+    listChildren: (listing) =>
+      call({
+        client,
+        request: { method: 'GET', path: childrenPath(listing) },
+        read: toRunPage,
+      }),
     listTimeline: (listing) =>
       call({
         client,
@@ -159,5 +266,36 @@ export function createRunApi(client: HttpClient): RunApi {
       intervene({ client, intervention, resource: 'pauses' }),
     resumeRun: (intervention) =>
       intervene({ client, intervention, resource: 'resumptions' }),
+    sendSignal: (signal) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${runPath(signal)}/signals`,
+          body: {
+            activationId: signal.activationId,
+            eventName: signal.eventName,
+          },
+          idempotencyKey: signal.idempotencyKey,
+        },
+        read: toSignalReceipt,
+      }),
+    listIncidents: (listing) =>
+      call({
+        client,
+        request: { method: 'GET', path: incidentsPath(listing) },
+        read: toIncidentPage,
+      }),
+    resolveIncident: (resolution) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: resolutionPath(resolution),
+          body: resolutionBody(resolution),
+          idempotencyKey: resolution.idempotencyKey,
+        },
+        read: toResolutionReceipt,
+      }),
   };
 }

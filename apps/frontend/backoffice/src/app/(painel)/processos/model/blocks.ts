@@ -81,6 +81,12 @@ export interface Assignee {
   readonly id?: string;
 }
 
+/** O que acontece quando o prazo de atendimento da tarefa humana ou da aprovação vence. */
+export type ExpiryPolicy = 'expired-path' | 'open-incident' | 'reassign';
+
+/** O que a execução filha faz quando a mãe é cancelada: é cancelada junto ou termina sozinha. */
+export type CancelPropagation = 'cancel' | 'let-finish';
+
 /** Um dado calculado por uma expressão: a entrada ou a saída de um subprocesso. */
 export interface DataMapping {
   readonly id: string;
@@ -121,6 +127,20 @@ export type BlockData = {
   readonly expectedResult?: string;
   /** Prazo de atendimento; com ele, a tarefa humana e a aprovação ganham a saída "Prazo expirado". */
   readonly dueIn?: Duration;
+  /**
+   * O que fazer quando o prazo de atendimento vence; sem ele, vale `expired-path` (segue a saída "Prazo expirado").
+   * Com `open-incident` ou `reassign`, a saída "Prazo expirado" não existe.
+   */
+  readonly onExpiry?: ExpiryPolicy;
+  /** Quem recebe a tarefa quando o prazo vence com `onExpiry` `reassign`; sem ele, qualquer membro com a permissão. */
+  readonly expiryAssignee?: Assignee;
+  /**
+   * Como desfazer a etapa, depois de concluída, se o processo for cancelado (até 500 caracteres); sem ele, a etapa não
+   * compensa. Vale na tarefa humana, na aprovação, na tarefa automatizada e no envio de mensagem.
+   */
+  readonly compensation?: string;
+  /** Quem desfaz a etapa; sem ele, o responsável do cartão. */
+  readonly compensationAssignee?: Assignee;
   readonly system?: string;
   readonly operation?: string;
   readonly inputs?: string;
@@ -133,7 +153,10 @@ export type BlockData = {
   readonly deadline?: Duration;
   readonly timerMode?: TimerMode;
   readonly duration?: Duration;
-  /** Data e horário locais `AAAA-MM-DDTHH:MM`. */
+  /**
+   * Data e horário com o deslocamento do navegador que gravou, `AAAA-MM-DDTHH:MM±HH:MM`; sem deslocamento (rascunho
+   * antigo), vale o horário local de quem abre.
+   */
   readonly until?: string;
   readonly pairId?: string;
   readonly exceptionTrigger?: ExceptionTrigger;
@@ -144,6 +167,11 @@ export type BlockData = {
   readonly process?: InnerProcess;
   /** O subprocesso chama esta versão publicada; editar o desenho de dentro desliga a chamada. */
   readonly called?: CalledProcess;
+  /**
+   * O que a filha faz quando a mãe é cancelada; só vale com `called`. Sem ele, vale `cancel` (cancela a filha junto),
+   * então as versões antigas não mudam.
+   */
+  readonly cancelPropagation?: CancelPropagation;
   readonly outcome?: EndOutcome;
   /** Nome do desfecho quando ele é "Outro". */
   readonly outcomeLabel?: string;

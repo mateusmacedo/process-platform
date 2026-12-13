@@ -244,4 +244,23 @@ describe('TaskInbox', () => {
     const [first, second] = tasks.decisions;
     expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
   });
+
+  it('rotula a tarefa de compensação como "Compensação"', async () => {
+    renderInbox({
+      tasks: fakeTaskApi([
+        fakeTask({
+          taskId: 'run-3.a-1',
+          cardId: 'c-1',
+          stepName: 'Desfazer: Revisar contrato',
+          nodeKind: 'compensation',
+        }),
+      ]),
+    });
+
+    const compensation = await screen.findByRole('row', {
+      name: /Desfazer: Revisar contrato/,
+    });
+
+    expect(compensation.textContent).toContain('Compensação');
+  });
 });

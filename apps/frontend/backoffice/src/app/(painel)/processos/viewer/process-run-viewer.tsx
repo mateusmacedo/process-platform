@@ -6,6 +6,7 @@ import { CButton } from '@coreui/react';
 import type { NodeChangeset } from '@xyflow/react';
 import { useMemo, useState } from 'react';
 
+import { useSignalRegistration } from '@/shared/process/signal-registration';
 import {
   type StepProgress,
   type StepStates,
@@ -125,6 +126,7 @@ function RunLevels({
   progress = NO_PROGRESS,
   details,
 }: Readonly<RunLevelsProps>) {
+  const onRegisterSignal = useSignalRegistration();
   const [openPath, setOpenPath] = useState<ProcessPath>([]);
   const [arrangements, setArrangements] = useState<
     ReadonlyMap<string, Arrangement>
@@ -343,6 +345,7 @@ function RunLevels({
           onSelectBlock={selectBlock}
           onOpenStep={openStep}
           onClose={() => selectBlock(null)}
+          onRegisterSignal={onRegisterSignal}
         />
       </div>
     </div>

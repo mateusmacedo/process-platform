@@ -17,6 +17,7 @@ import {
 const MILESTONE_RUN = fakeRun({
   activations: [
     {
+      activationId: 'milestone-1',
       taskId: null,
       step: 'marco',
       stepName: 'Análise',

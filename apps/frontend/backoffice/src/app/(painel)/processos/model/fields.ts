@@ -6,6 +6,7 @@ import type {
   Schedule,
   ScheduleRecurrence,
 } from './blocks';
+import { untilForInput } from './timer-until';
 
 export interface Option<T extends string> {
   readonly value: T;
@@ -160,13 +161,24 @@ export function isDate(value: unknown): value is string {
   );
 }
 
-/** Data e horário locais `AAAA-MM-DDTHH:MM`, como o campo `datetime-local` devolve. */
+const OFFSET = /^(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+const TIME_LENGTH = 'HH:MM'.length;
+
+/**
+ * Data e horário `AAAA-MM-DDTHH:MM`, como o campo `datetime-local` devolve, ou com o deslocamento do fuso
+ * (`AAAA-MM-DDTHH:MM±HH:MM`, como o editor grava).
+ */
 export function isDateTime(value: unknown): value is string {
   if (typeof value !== 'string') {
     return false;
   }
-  const [date, time] = value.split('T');
-  return isDate(date) && isTime(time);
+  const [date, clock = ''] = value.split('T');
+  const offset = clock.slice(TIME_LENGTH);
+  return (
+    isDate(date) &&
+    isTime(clock.slice(0, TIME_LENGTH)) &&
+    (offset === '' || OFFSET.test(offset))
+  );
 }
 
 export function isSchedule(value: unknown): value is Schedule {
@@ -217,8 +229,9 @@ function formatDate(date: string): string {
   return `${day}/${month}/${year}`;
 }
 
+/** A data e o horário no fuso do navegador, mesmo quando o valor traz o deslocamento de outro fuso. */
 export function formatDateTime(value: string): string {
-  const [date = '', time = ''] = value.split('T');
+  const [date = '', time = ''] = untilForInput(value).split('T');
   return `${formatDate(date)} às ${time}`;
 }
 

@@ -4,6 +4,7 @@ import {
   CallableProcessesProvider,
   type CallableSource,
 } from '../callable-processes';
+import type { GraphNode } from '../model/blocks';
 import { DOCUMENT_VERSION } from '../model/document';
 import { serializeDocument } from '../model/draft';
 import { block } from '../model/test-graph';
@@ -128,7 +129,7 @@ describe('SubprocessCallField', () => {
 
     expect(commands.updateBlock).toHaveBeenCalledWith({
       nodeId: 'billing',
-      patch: { called: undefined },
+      patch: { called: undefined, cancelPropagation: undefined },
     });
     expect(readVersion).not.toHaveBeenCalled();
   });
@@ -153,5 +154,117 @@ describe('SubprocessCallField', () => {
     );
 
     expect(field().selectedOptions[0]?.textContent).toBe('Pagamento, versão 9');
+  });
+
+  it('aceita a versão de qualquer profundidade, porque o limite de níveis é da validação do serviço', async () => {
+    const deepText = serializeDocument({
+      version: DOCUMENT_VERSION,
+      lanes: [],
+      graph: {
+        nodes: [
+          {
+            ...block({ id: 'outer', type: 'subprocess' }),
+            data: {
+              label: 'Fundo',
+              process: { nodes: deepNodes(6), edges: [] },
+            },
+          },
+        ],
+        edges: [],
+      },
+    });
+    readVersion.mockResolvedValueOnce({
+      kind: 'ready',
+      documentText: deepText,
+    });
+    const commands = renderField(nodeWith({ label: 'Cobrança' }));
+
+    fireEvent.change(field(), { target: { value: 'process-2:1' } });
+
+    await waitFor(() => expect(commands.updateBlock).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/níveis de subprocesso/)).toBeNull();
+  });
+});
+
+function deepNodes(depth: number): GraphNode[] {
+  const leaf = block({ id: 'leaf', type: 'task' });
+  if (depth === 0) {
+    return [leaf];
+  }
+  return [
+    {
+      ...block({ id: `sub-${depth}`, type: 'subprocess' }),
+      data: {
+        label: 'Sub',
+        process: { nodes: deepNodes(depth - 1), edges: [] },
+      },
+    },
+  ];
+}
+
+describe('SubprocessCallField: propagação do cancelamento', () => {
+  const CALLED = {
+    definitionId: 'process-2',
+    name: 'Pagamento',
+    version: 1,
+  };
+
+  function propagation(): HTMLSelectElement {
+    return screen.getByLabelText(
+      'Se a execução mãe for cancelada',
+    ) as HTMLSelectElement;
+  }
+
+  it('só aparece com a versão chamada, não no desenho feito aqui', () => {
+    renderField(nodeWith({ label: 'Cobrança' }));
+
+    expect(
+      screen.queryByLabelText('Se a execução mãe for cancelada'),
+    ).toBeNull();
+  });
+
+  it('oferece as duas opções e começa por cancelar a filha junto, que é o padrão', () => {
+    renderField(nodeWith({ label: 'Cobrança', called: CALLED }));
+
+    expect(Array.from(propagation().options).map((o) => o.textContent)).toEqual(
+      ['Cancelar a filha junto', 'Deixar a filha terminar'],
+    );
+    expect(propagation().value).toBe('cancel');
+    expect(
+      screen.getByText(
+        /a filha também é, e a mãe só fecha depois que a filha fecha/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('grava deixar a filha terminar quando a pessoa o escolhe', () => {
+    const commands = renderField(
+      nodeWith({ label: 'Cobrança', called: CALLED }),
+    );
+
+    fireEvent.change(propagation(), { target: { value: 'let-finish' } });
+    expect(commands.updateBlock).toHaveBeenLastCalledWith({
+      nodeId: 'billing',
+      patch: { cancelPropagation: 'let-finish' },
+    });
+  });
+
+  it('mostra a política gravada e, ao voltar ao padrão, apaga o campo', () => {
+    const commands = renderField(
+      nodeWith({
+        label: 'Cobrança',
+        called: CALLED,
+        cancelPropagation: 'let-finish',
+      }),
+    );
+
+    expect(propagation().value).toBe('let-finish');
+    expect(screen.getByText(/segue até o fim sozinha/)).toBeTruthy();
+    fireEvent.change(propagation(), { target: { value: 'cancel' } });
+
+    expect(commands.updateBlock).toHaveBeenLastCalledWith({
+      nodeId: 'billing',
+      patch: { cancelPropagation: undefined },
+    });
   });
 });

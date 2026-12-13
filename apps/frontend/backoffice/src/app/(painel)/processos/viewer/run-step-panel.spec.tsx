@@ -276,3 +276,103 @@ describe('RunStepPanel', () => {
     ).toBeTruthy();
   });
 });
+
+describe('RunStepPanel: temporizador', () => {
+  it('mostra quando vence o temporizador em curso na etapa', () => {
+    renderPanel({
+      details: detailsWith({
+        state: 'active',
+        timerDueAts: ['2026-12-12T09:00:00.000Z'],
+      }),
+    });
+
+    const timer = screen.getByRole('region', { name: 'Temporizador' });
+
+    expect(within(timer).getByText('Vence em')).toBeTruthy();
+    expect(
+      timer.querySelector('time[datetime="2026-12-12T09:00:00.000Z"]'),
+    ).not.toBeNull();
+  });
+
+  it('lista cada vencimento quando a etapa tem mais de um temporizador', () => {
+    renderPanel({
+      details: detailsWith({
+        state: 'active',
+        timerDueAts: ['2026-12-12T09:00:00.000Z', '2026-12-20T09:00:00.000Z'],
+      }),
+    });
+
+    const timer = screen.getByRole('region', { name: 'Temporizador' });
+
+    expect(within(timer).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('sem temporizador na etapa, não mostra a seção', () => {
+    renderPanel({ details: detailsWith({ state: 'active' }) });
+
+    expect(screen.queryByRole('region', { name: 'Temporizador' })).toBeNull();
+  });
+});
+
+describe('RunStepPanel: sinal', () => {
+  const WAIT = {
+    activationId: 'token-3',
+    eventName: 'pagamento-confirmado',
+    dueAt: '2026-12-12T09:00:00.000Z',
+  };
+
+  it('mostra o evento esperado e o prazo, e abre o registro do sinal da etapa', () => {
+    const onRegisterSignal = vi.fn();
+    renderPanel({
+      details: detailsWith({ state: 'active', signalWaits: [WAIT] }),
+      onRegisterSignal,
+    });
+
+    const signal = screen.getByRole('region', { name: 'Sinal' });
+
+    expect(
+      within(signal).getByText(
+        /Espera o evento "pagamento-confirmado"\. Prazo:/,
+      ),
+    ).toBeTruthy();
+    expect(
+      signal.querySelector('time[datetime="2026-12-12T09:00:00.000Z"]'),
+    ).not.toBeNull();
+    fireEvent.click(
+      within(signal).getByRole('button', { name: 'Registrar sinal' }),
+    );
+    expect(onRegisterSignal).toHaveBeenCalledWith(WAIT);
+  });
+
+  it('sem permissão para registrar, só informa a espera', () => {
+    renderPanel({
+      details: detailsWith({ state: 'active', signalWaits: [WAIT] }),
+    });
+
+    const signal = screen.getByRole('region', { name: 'Sinal' });
+
+    expect(within(signal).getByText(/Espera o evento/)).toBeTruthy();
+    expect(within(signal).queryByRole('button')).toBeNull();
+  });
+
+  it('lista cada espera por sinal da etapa', () => {
+    renderPanel({
+      details: detailsWith({
+        state: 'active',
+        signalWaits: [WAIT, { activationId: 'token-4' }],
+      }),
+      onRegisterSignal: vi.fn(),
+    });
+
+    const signal = screen.getByRole('region', { name: 'Sinal' });
+
+    expect(within(signal).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(signal).getByText('Espera um sinal.')).toBeTruthy();
+  });
+
+  it('sem espera por sinal na etapa, não mostra a seção', () => {
+    renderPanel({ details: detailsWith({ state: 'active' }) });
+
+    expect(screen.queryByRole('region', { name: 'Sinal' })).toBeNull();
+  });
+});

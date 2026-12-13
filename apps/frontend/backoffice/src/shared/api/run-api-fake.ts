@@ -1,23 +1,35 @@
-import {
-  type ApiFailure,
-  type ApiResult,
-  failed,
-  kindOfStatus,
-  succeeded,
-} from './api-result';
+import { type ApiFailure, type ApiResult, succeeded } from './api-result';
 import type { Page } from './board-contract';
 import type {
   CardRunsListing,
+  ChildrenListing,
   RunApi,
   RunIntervention,
+  RunSignal,
   RunsListing,
 } from './run-api';
-import type { PendingKind, RunData, TimelineEntry } from './run-contract';
+import {
+  type AcceptedSignal,
+  FAKE_REQUESTED_AT,
+  intervened,
+  NOT_FOUND,
+  pageOf,
+  runRefusal,
+  signalRefusal,
+} from './run-api-fake-rules';
+import type {
+  PendingKind,
+  RunActivation,
+  RunData,
+  SignalReceipt,
+  TimelineEntry,
+} from './run-contract';
+import type { IncidentData } from './run-incident-contract';
+import { fakeIncidents, type ReceivedResolution } from './run-incident-fake';
 
-/** Quando as execuções do falso começaram e quando os pedidos foram feitos. */
+/** Quando as execuções do falso começaram e quando vence o temporizador delas. */
 export const FAKE_RUN_STARTED_AT = '2026-12-10T09:00:00.000Z';
-export const FAKE_REQUESTED_AT = '2026-12-10T12:00:00.000Z';
-const FAKE_REQUESTER = 'person-1';
+export const FAKE_TIMER_DUE_AT = '2026-12-11T09:00:00.000Z';
 const DEFAULT_PAGE_SIZE = 20;
 
 type RunOperation = keyof RunApi;
@@ -31,7 +43,15 @@ export interface ReceivedIntervention extends RunIntervention {
 export interface FakeRunApi extends RunApi {
   readonly runs: () => readonly RunData[];
   readonly interventions: readonly ReceivedIntervention[];
+  /** Os sinais recebidos, aceitos ou não, na ordem em que chegaram. */
+  readonly signals: readonly RunSignal[];
   readonly listings: readonly RunsListing[];
+  /** Os incidentes em memória, abertos e resolvidos. */
+  readonly incidents: () => readonly IncidentData[];
+  /** Põe um incidente novo, ou troca o de mesmo `incidentId` na mesma execução. */
+  readonly putIncident: (incident: IncidentData) => void;
+  /** Os pedidos de resolução recebidos, aceitos ou não, na ordem em que chegaram. */
+  readonly resolutions: readonly ReceivedResolution[];
   /** A próxima chamada da operação falha com `failure`; as seguintes voltam ao normal. */
   readonly failNext: (operation: RunOperation, failure: ApiFailure) => void;
   readonly setPageSize: (size: number) => void;
@@ -63,6 +83,7 @@ export function fakeRun(overrides: Partial<RunData> = {}): RunData {
     lifecycle: 'active',
     activations: [
       {
+        activationId: 'token-1',
         taskId: `${runId}.a-1`,
         step: 'step-1',
         stepName: 'Revisar contrato',
@@ -74,6 +95,58 @@ export function fakeRun(overrides: Partial<RunData> = {}): RunData {
     data: null,
     pending: null,
     closing: null,
+    parentRunId: null,
+    parentActivationId: null,
+    ...overrides,
+  };
+}
+
+/** A etapa de temporizador em curso: sem tarefa e com o vencimento, com o que o teste não informar. */
+export function fakeTimerActivation(
+  overrides: Partial<RunActivation> = {},
+): RunActivation {
+  return {
+    activationId: 'token-2',
+    taskId: null,
+    step: 'timer-1',
+    stepName: 'Esperar a resposta',
+    waiting: 'time',
+    milestone: null,
+    dueAt: FAKE_TIMER_DUE_AT,
+    ...overrides,
+  };
+}
+
+export const FAKE_SIGNAL_EVENT = 'pagamento-confirmado';
+
+/** A etapa que espera um sinal: sem tarefa, esperando o evento `FAKE_SIGNAL_EVENT`, com o que o teste não informar. */
+export function fakeSignalActivation(
+  overrides: Partial<RunActivation> = {},
+): RunActivation {
+  return {
+    activationId: 'token-3',
+    taskId: null,
+    step: 'signal-1',
+    stepName: 'Aguardar o pagamento',
+    waiting: 'signal',
+    milestone: null,
+    eventName: FAKE_SIGNAL_EVENT,
+    ...overrides,
+  };
+}
+
+/** A etapa parada num incidente: sem tarefa, esperando uma pessoa resolver `inc-1`, com o que o teste não informar. */
+export function fakeIncidentActivation(
+  overrides: Partial<RunActivation> = {},
+): RunActivation {
+  return {
+    activationId: 'token-1',
+    taskId: null,
+    step: 'step-1',
+    stepName: 'Revisar contrato',
+    waiting: 'incident',
+    milestone: null,
+    incidentId: 'inc-1',
     ...overrides,
   };
 }
@@ -92,66 +165,19 @@ export function fakeTimelineEntry(
   };
 }
 
-export interface RunRefusalParams {
-  readonly status: number;
-  readonly code: string;
-}
-
-/** Uma recusa do `run` com o `code` e o status dados. */
-export function runRefusal({ status, code }: RunRefusalParams): ApiFailure {
-  return failed({
-    kind: kindOfStatus(status),
-    status,
-    problem: { type: code, title: code, status },
-  });
-}
-
-const NOT_FOUND = runRefusal({ status: 404, code: 'not_found' });
-
-interface PagingParams<T> {
-  readonly items: readonly T[];
-  readonly cursor?: string;
-  readonly size: number;
-}
-
-function pageOf<T>({ items, cursor, size }: PagingParams<T>): Page<T> {
-  const start = cursor ? Number(cursor) : 0;
-  const end = start + size;
-  return {
-    items: items.slice(start, end),
-    nextCursor: end < items.length ? String(end) : null,
-  };
-}
-
-/** O que cada pedido faz com a execução, ou por que ela o recusa. */
-function intervened(run: RunData, kind: PendingKind): ApiResult<RunData> {
-  const closed = run.lifecycle === 'closed' || run.lifecycle === 'cancelling';
-  if (closed) {
-    return runRefusal({ status: 409, code: 'run_closed' });
-  }
-  if (kind === 'pause' && run.lifecycle === 'paused') {
-    return runRefusal({ status: 409, code: 'run_paused' });
-  }
-  if (kind === 'resume' && run.lifecycle !== 'paused') {
-    return runRefusal({ status: 409, code: 'run_not_paused' });
-  }
-  const pending = {
-    kind,
-    requestedBy: FAKE_REQUESTER,
-    reason: null,
-    requestedAt: FAKE_REQUESTED_AT,
-  };
-  const lifecycle = kind === 'cancel' ? 'cancelling' : run.lifecycle;
-  return succeeded({ ...run, lifecycle, pending });
-}
-
 export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
   const store: RunData[] = [...seeds];
   const timelines = new Map<string, readonly TimelineEntry[]>();
   const failures = new Map<RunOperation, ApiFailure>();
   const interventions: ReceivedIntervention[] = [];
+  const signals: RunSignal[] = [];
+  const acceptedSignals = new Map<string, AcceptedSignal>();
   const listings: RunsListing[] = [];
   let pageSize = DEFAULT_PAGE_SIZE;
+  const incidents = fakeIncidents({
+    findRun: (runId) => store.find((run) => run.runId === runId),
+    pageSize: () => pageSize,
+  });
 
   function failure(operation: RunOperation): ApiFailure | undefined {
     const queued = failures.get(operation);
@@ -184,8 +210,38 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
     return result;
   }
 
+  function signal(received: RunSignal): ApiResult<SignalReceipt> {
+    const run = store.find((item) => item.runId === received.runId);
+    if (run === undefined) {
+      return NOT_FOUND;
+    }
+    const request = `${received.activationId}|${received.eventName}`;
+    const earlier = acceptedSignals.get(received.idempotencyKey);
+    if (earlier !== undefined) {
+      return earlier.request === request
+        ? succeeded(earlier.receipt)
+        : runRefusal({ status: 409, code: 'idempotency_key_reused' });
+    }
+    const refusal = signalRefusal(run, received);
+    if (refusal !== null) {
+      return refusal;
+    }
+    const receipt = {
+      activationId: received.activationId,
+      eventName: received.eventName,
+      receivedAt: FAKE_REQUESTED_AT,
+    };
+    acceptedSignals.set(received.idempotencyKey, { request, receipt });
+    return succeeded(receipt);
+  }
+
   function cardRuns(listing: CardRunsListing): Page<RunData> {
     const items = store.filter((run) => run.cardId === listing.cardId);
+    return pageOf({ items, cursor: listing.cursor, size: pageSize });
+  }
+
+  function childrenOf(listing: ChildrenListing): Page<RunData> {
+    const items = store.filter((run) => run.parentRunId === listing.runId);
     return pageOf({ items, cursor: listing.cursor, size: pageSize });
   }
 
@@ -199,7 +255,11 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
   return {
     runs: () => [...store],
     interventions,
+    signals,
     listings,
+    incidents: incidents.all,
+    putIncident: incidents.put,
+    resolutions: incidents.resolutions,
     failNext: (operation, refusal) => failures.set(operation, refusal),
     setPageSize: (size) => {
       pageSize = size;
@@ -216,6 +276,8 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
       const found = store.find((run) => run.runId === on.runId);
       return failure('viewRun') ?? (found ? succeeded(found) : NOT_FOUND);
     },
+    listChildren: async (listing) =>
+      failure('listChildren') ?? succeeded(childrenOf(listing)),
     listTimeline: async (listing) => {
       const items = timelines.get(listing.runId) ?? [];
       const page = pageOf({ items, cursor: listing.cursor, size: pageSize });
@@ -227,5 +289,13 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
       failure('pauseRun') ?? intervene(intervention, 'pause'),
     resumeRun: async (intervention) =>
       failure('resumeRun') ?? intervene(intervention, 'resume'),
+    sendSignal: async (received) => {
+      signals.push(received);
+      return failure('sendSignal') ?? signal(received);
+    },
+    listIncidents: async (listing) =>
+      failure('listIncidents') ?? succeeded(incidents.list(listing)),
+    resolveIncident: async (received) =>
+      failure('resolveIncident') ?? incidents.resolve(received),
   };
 }

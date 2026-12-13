@@ -116,3 +116,342 @@ describe('timelineText', () => {
     expect(timelineText(unknown)).toBe('run.algo-novo.v1');
   });
 });
+
+describe('timelineText: temporizador', () => {
+  it('diz que o temporizador começou e quando ele vence, no horário de quem vê', () => {
+    const started = fakeTimelineEntry({
+      type: 'run.timer-started.v1',
+      body: { step: 'esperar', dueAt: '2026-12-11T09:00:00Z' },
+    });
+
+    expect(timelineText(started)).toMatch(
+      /^Temporizador iniciado, vence em \d{2}\/\d{2}\/\d{4},? \d{2}:\d{2}$/,
+    );
+  });
+
+  it('diz só que o temporizador começou quando o vencimento falta ou não é um instante', () => {
+    const missing = fakeTimelineEntry({
+      type: 'run.timer-started.v1',
+      body: { step: 'esperar' },
+    });
+    const unreadable = fakeTimelineEntry({
+      type: 'run.timer-started.v1',
+      body: { dueAt: 'amanhã' },
+    });
+
+    expect(timelineText(missing)).toBe('Temporizador iniciado');
+    expect(timelineText(unreadable)).toBe('Temporizador iniciado');
+  });
+
+  it('diz que o temporizador foi retirado', () => {
+    const withdrawn = fakeTimelineEntry({
+      type: 'run.timer-withdrawn.v1',
+      body: { reason: 'interrupted' },
+    });
+
+    expect(timelineText(withdrawn)).toBe('Temporizador retirado');
+  });
+});
+
+describe('timelineText: sinal', () => {
+  it('diz que o sinal foi registrado e qual era o evento', () => {
+    const requested = fakeTimelineEntry({
+      type: 'run.signal-requested.v1',
+      body: { eventName: 'pagamento-confirmado', signalId: 'k-1' },
+    });
+    const unnamed = fakeTimelineEntry({
+      type: 'run.signal-requested.v1',
+      body: {},
+    });
+
+    expect(timelineText(requested)).toBe(
+      'Sinal registrado: pagamento-confirmado',
+    );
+    expect(timelineText(unnamed)).toBe('Sinal registrado');
+  });
+
+  it('diz que a etapa começou a esperar o evento, com o prazo quando o nó tem', () => {
+    const waiting = fakeTimelineEntry({
+      type: 'run.signal-wait-started.v1',
+      body: {
+        stepName: 'Aguardar o pagamento',
+        eventName: 'pagamento-confirmado',
+      },
+    });
+    const withDeadline = fakeTimelineEntry({
+      type: 'run.signal-wait-started.v1',
+      body: {
+        stepName: 'Aguardar o pagamento',
+        eventName: 'pagamento-confirmado',
+        dueAt: '2026-12-12T09:00:00Z',
+      },
+    });
+
+    expect(timelineText(waiting)).toBe(
+      'Etapa "Aguardar o pagamento" esperando o evento pagamento-confirmado',
+    );
+    expect(timelineText(withDeadline)).toMatch(
+      /^Etapa "Aguardar o pagamento" esperando o evento pagamento-confirmado, prazo até \d{2}\/\d{2}\/\d{4},? \d{2}:\d{2}$/,
+    );
+  });
+
+  it('diz que a etapa espera um sinal quando o nó não define o evento', () => {
+    const waiting = fakeTimelineEntry({
+      type: 'run.signal-wait-started.v1',
+      body: { step: 'aguardar', dueAt: 'amanhã' },
+    });
+
+    expect(timelineText(waiting)).toBe('Etapa "aguardar" esperando um sinal');
+  });
+
+  it('diz por que a espera do sinal foi retirada', () => {
+    const interrupted = fakeTimelineEntry({
+      type: 'run.signal-wait-withdrawn.v1',
+      body: { reason: 'interrupted' },
+    });
+    const ended = fakeTimelineEntry({
+      type: 'run.signal-wait-withdrawn.v1',
+      body: { reason: 'path_ended' },
+    });
+    const unknown = fakeTimelineEntry({
+      type: 'run.signal-wait-withdrawn.v1',
+      body: { reason: 'outra' },
+    });
+
+    expect(timelineText(interrupted)).toBe(
+      'Espera do sinal retirada: a etapa foi interrompida por uma exceção ou pelo prazo',
+    );
+    expect(timelineText(ended)).toBe(
+      'Espera do sinal retirada: o caminho da etapa terminou',
+    );
+    expect(timelineText(unknown)).toBe('Espera do sinal retirada');
+  });
+
+  it('diz por que o sinal foi recusado', () => {
+    const closed = fakeTimelineEntry({
+      type: 'run.signal-rejected.v1',
+      body: { reason: 'run_closed' },
+    });
+    const notWaiting = fakeTimelineEntry({
+      type: 'run.signal-rejected.v1',
+      body: { reason: 'activation_not_waiting' },
+    });
+    const unknown = fakeTimelineEntry({
+      type: 'run.signal-rejected.v1',
+      body: {},
+    });
+
+    expect(timelineText(closed)).toBe(
+      'Sinal recusado: a execução já estava encerrada',
+    );
+    expect(timelineText(notWaiting)).toBe(
+      'Sinal recusado: a etapa não esperava mais este evento',
+    );
+    expect(timelineText(unknown)).toBe('Sinal recusado');
+  });
+});
+
+describe('timelineText: intervenção', () => {
+  it('diz que a etapa precisa de intervenção, com a causa quando o serviço a informa', () => {
+    const expired = fakeTimelineEntry({
+      type: 'run.incident-opened.v1',
+      body: { step: 'review', stepName: 'Analisar', cause: 'task-expired' },
+    });
+    const capacity = fakeTimelineEntry({
+      type: 'run.incident-opened.v1',
+      body: { stepName: 'Analisar', cause: 'capacity-expired' },
+    });
+    const child = fakeTimelineEntry({
+      type: 'run.incident-opened.v1',
+      body: { stepName: 'Analisar', cause: 'child-failed' },
+    });
+    const unknown = fakeTimelineEntry({
+      type: 'run.incident-opened.v1',
+      body: { step: 'review', cause: 'outra' },
+    });
+
+    expect(timelineText(expired)).toBe(
+      'Etapa "Analisar" precisa de intervenção: prazo da tarefa vencido',
+    );
+    expect(timelineText(capacity)).toBe(
+      'Etapa "Analisar" precisa de intervenção: espera por vaga vencida',
+    );
+    expect(timelineText(child)).toBe(
+      'Etapa "Analisar" precisa de intervenção: execução filha com falha',
+    );
+    expect(timelineText(unknown)).toBe('Etapa "review" precisa de intervenção');
+  });
+
+  it('diz o que a resolução fez com a etapa, sem o nome dela, que o fato não traz', () => {
+    const resolved = (kind: string) =>
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.incident-resolved.v1',
+          body: { incidentId: 'incident-1', kind },
+        }),
+      );
+
+    expect(resolved('retry')).toBe('Intervenção resolvida: etapa repetida');
+    expect(resolved('skip')).toBe('Intervenção resolvida: etapa pulada');
+    expect(resolved('confirm')).toBe(
+      'Intervenção resolvida: resultado confirmado',
+    );
+    expect(resolved('reassign')).toBe(
+      'Intervenção resolvida: tarefa reatribuída',
+    );
+    expect(resolved('outra')).toBe('Intervenção resolvida');
+  });
+
+  it('diz o que se pediu quando a resolução é pedida', () => {
+    const requested = (kind: string) =>
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.incident-resolution-requested.v1',
+          body: { kind },
+        }),
+      );
+
+    expect(requested('retry')).toBe(
+      'Resolução da intervenção pedida: repetir a etapa',
+    );
+    expect(requested('reassign')).toBe(
+      'Resolução da intervenção pedida: reatribuir a tarefa',
+    );
+    expect(requested('outra')).toBe('Resolução da intervenção pedida');
+  });
+
+  it('diz por que a resolução foi recusada, com a mensagem do motor quando a resolução não vale', () => {
+    const rejected = (body: Record<string, unknown>) =>
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.incident-resolution-rejected.v1',
+          body,
+        }),
+      );
+
+    expect(rejected({ reason: 'run_closed' })).toBe(
+      'Resolução da intervenção recusada: a execução já estava encerrada',
+    );
+    expect(rejected({ reason: 'run_paused' })).toBe(
+      'Resolução da intervenção recusada: a execução estava pausada',
+    );
+    expect(rejected({ reason: 'incident_resolved' })).toBe(
+      'Resolução da intervenção recusada: a intervenção já tinha sido resolvida',
+    );
+    expect(
+      rejected({ reason: 'invalid_resolution', message: 'Falta o parecer.' }),
+    ).toBe('Resolução da intervenção recusada: Falta o parecer.');
+    expect(rejected({ reason: 'invalid_resolution' })).toBe(
+      'Resolução da intervenção recusada',
+    );
+    expect(rejected({ reason: 'outra' })).toBe(
+      'Resolução da intervenção recusada',
+    );
+  });
+
+  it('diz por que a intervenção foi retirada', () => {
+    const withdrawn = (reason: string) =>
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.incident-withdrawn.v1',
+          body: { reason },
+        }),
+      );
+
+    expect(withdrawn('interrupted')).toBe(
+      'Intervenção retirada: a etapa foi interrompida por uma exceção ou pelo prazo',
+    );
+    expect(withdrawn('path_ended')).toBe(
+      'Intervenção retirada: o caminho da etapa terminou',
+    );
+    expect(withdrawn('outra')).toBe('Intervenção retirada');
+  });
+});
+
+describe('timelineText: espera da execução filha retirada', () => {
+  it('diz por que a espera da filha saiu por outro caminho', () => {
+    const withdrawn = (reason: string) =>
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.child-withdrawn.v1',
+          body: { activationId: 'token-4', childRunId: 'run-2', reason },
+        }),
+      );
+
+    expect(withdrawn('interrupted')).toBe(
+      'Espera da execução filha retirada: a etapa foi interrompida por uma exceção ou pelo prazo',
+    );
+    expect(withdrawn('path_ended')).toBe(
+      'Espera da execução filha retirada: o caminho da etapa terminou',
+    );
+    expect(withdrawn('outra')).toBe('Espera da execução filha retirada');
+  });
+});
+
+describe('timelineText: execução filha', () => {
+  it('diz que a etapa iniciou uma execução filha', () => {
+    const started = fakeTimelineEntry({
+      type: 'run.child-started.v1',
+      body: { step: 'sub-1', stepName: 'Cobrança', childRunId: 'run-2' },
+    });
+    const unnamed = fakeTimelineEntry({
+      type: 'run.child-started.v1',
+      body: { step: 'sub-1' },
+    });
+
+    expect(timelineText(started)).toBe(
+      'Etapa "Cobrança" iniciou uma execução filha',
+    );
+    expect(timelineText(unnamed)).toBe(
+      'Etapa "sub-1" iniciou uma execução filha',
+    );
+  });
+
+  it('diz como a execução filha acabou', () => {
+    const closed = (cause: string) =>
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.child-closed.v1',
+          body: { childRunId: 'run-2', cause },
+        }),
+      );
+
+    expect(closed('completed')).toBe('Execução filha concluída');
+    expect(closed('cancelled')).toBe('Execução filha cancelada');
+    expect(closed('failed')).toBe('Execução filha falhou');
+    expect(closed('outra')).toBe('Execução filha encerrada');
+  });
+});
+
+describe('timelineText: compensação', () => {
+  it('diz que a compensação da etapa começou, com o nome dela', () => {
+    const started = fakeTimelineEntry({
+      type: 'run.compensation-started.v1',
+      body: {
+        activationId: 'token-6',
+        compensationOf: 'sub/charge',
+        stepName: 'Cobrar',
+      },
+    });
+    const unnamed = fakeTimelineEntry({
+      type: 'run.compensation-started.v1',
+      body: { activationId: 'token-6', compensationOf: 'sub/charge' },
+    });
+
+    expect(timelineText(started)).toBe(
+      'Compensação da etapa "Cobrar" iniciada',
+    );
+    expect(timelineText(unnamed)).toBe(
+      'Compensação da etapa "sem nome" iniciada',
+    );
+  });
+
+  it('diz que a compensação terminou', () => {
+    const completed = fakeTimelineEntry({
+      type: 'run.compensation-completed.v1',
+      body: { activationId: 'token-6', compensationOf: 'sub/charge' },
+    });
+
+    expect(timelineText(completed)).toBe('Compensação concluída');
+  });
+});

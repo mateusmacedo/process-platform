@@ -6,6 +6,7 @@ import { useId } from 'react';
 import type { RunActivation } from '@/shared/api/run-contract';
 import { RunControls } from '@/shared/process/run-controls';
 import { runDiagramHref } from '@/shared/process/run-links';
+import { useRunIncidents } from '@/shared/process/use-run-incidents';
 import { useTaskViewer } from '@/shared/process/use-task-viewer';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -64,6 +65,7 @@ function LoadedProcess({
     activations: run?.activations ?? NO_ACTIVATIONS,
   });
   const { viewer } = useTaskViewer();
+  const incidents = useRunIncidents({ workspaceId, run });
   const situation = runSituation({
     reserved: card.run,
     run,
@@ -73,6 +75,9 @@ function LoadedProcess({
     capacityWait: card.capacityWait,
     lanes,
     canRetryWait: permissions.updateBoard,
+    canSignal: permissions.manage,
+    incidents,
+    canResolveIncident: permissions.manage,
   });
   const canRetryWait =
     situation.kind === 'capacity-expired' && permissions.updateBoard;
@@ -103,6 +108,7 @@ function LoadedProcess({
         <ProcessSteps
           run={run}
           readings={readings}
+          incidents={incidents}
           cardId={card.id}
           workspaceId={workspaceId}
           permissions={permissions}

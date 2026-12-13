@@ -1,0 +1,215 @@
+import type {
+  ActivationWaiting,
+  RunActivation,
+  RunData,
+} from '@/shared/api/run-contract';
+import type { IncidentData } from '@/shared/api/run-incident-contract';
+import {
+  compensationActivations,
+  compensationName,
+} from '@/shared/process/compensation';
+import { INCIDENT_CAUSE_TEXT } from '@/shared/process/incident-text';
+import { incidentWaitsOf } from '@/shared/process/incident-wait';
+
+/** O fim da frase sobre as etapas, com uma etapa e com várias. */
+interface StepsEnding {
+  readonly one: string;
+  readonly many: string;
+}
+
+interface StepsPhraseParams {
+  readonly run: RunData;
+  /** As esperas das ativações que entram na frase. */
+  readonly waiting: readonly ActivationWaiting[];
+  readonly ending: StepsEnding;
+}
+
+const TIMER_WAITING: readonly ActivationWaiting[] = ['time'];
+const SIGNAL_WAITING: readonly ActivationWaiting[] = ['signal'];
+const INCIDENT_WAITING: readonly ActivationWaiting[] = ['incident'];
+const CHILD_WAITING: readonly ActivationWaiting[] = ['child'];
+
+/**
+ * A frase sobre as etapas que esperam, sem repetir a etapa que tem várias ativações (os itens de um "Para cada"):
+ * `A etapa "X" espera ...` ou `As etapas "X", "Y" e "Z" esperam ...`.
+ */
+function stepsPhrase({ run, waiting, ending }: StepsPhraseParams): string {
+  const names: string[] = [];
+  for (const activation of run.activations) {
+    const name = `"${activation.stepName}"`;
+    if (waiting.includes(activation.waiting) && !names.includes(name)) {
+      names.push(name);
+    }
+  }
+  if (names.length === 1) {
+    return `A etapa ${names[0]} ${ending.one}`;
+  }
+  const last = names.at(-1);
+  const others = names.slice(0, -1).join(', ');
+  return `As etapas ${others} e ${last} ${ending.many}`;
+}
+
+/** Quem a execução espera: as etapas que esperam uma pessoa decidir. */
+export function waitingCause(run: RunData): string {
+  return stepsPhrase({
+    run,
+    waiting: ['person'],
+    ending: {
+      one: 'espera uma pessoa decidir.',
+      many: 'esperam uma pessoa decidir.',
+    },
+  });
+}
+
+function activationsWaiting(
+  run: RunData,
+  waiting: readonly ActivationWaiting[],
+): RunActivation[] {
+  return run.activations.filter((item) => waiting.includes(item.waiting));
+}
+
+/** O vencimento mais próximo entre as esperas; sem vencimento informado, nenhum. */
+function nearestDueAt(
+  activations: readonly RunActivation[],
+): string | undefined {
+  const dueAts: string[] = [];
+  for (const activation of activations) {
+    if (activation.dueAt !== undefined) {
+      dueAts.push(activation.dueAt);
+    }
+  }
+  dueAts.sort((left, right) => Date.parse(left) - Date.parse(right));
+  return dueAts[0];
+}
+
+/** As etapas em curso que esperam o vencimento de um temporizador. */
+export function timerActivations(run: RunData): RunActivation[] {
+  return activationsWaiting(run, TIMER_WAITING);
+}
+
+/** A frase das etapas que esperam o temporizador. */
+export function timerCause(run: RunData): string {
+  return stepsPhrase({
+    run,
+    waiting: TIMER_WAITING,
+    ending: { one: 'espera o temporizador.', many: 'esperam o temporizador.' },
+  });
+}
+
+/** O vencimento mais próximo entre os temporizadores em curso; sem vencimento informado, nenhum. */
+export function nextTimerDueAt(run: RunData): string | undefined {
+  return nearestDueAt(timerActivations(run));
+}
+
+/** As etapas em curso que esperam um sinal. */
+export function signalActivations(run: RunData): RunActivation[] {
+  return activationsWaiting(run, SIGNAL_WAITING);
+}
+
+/** O evento que todas as etapas de sinal esperam; `undefined` quando elas esperam eventos diferentes ou algum nó não o define. */
+function sharedEventName(run: RunData): string | undefined {
+  const names = new Set<string | undefined>();
+  for (const activation of signalActivations(run)) {
+    names.add(activation.eventName);
+  }
+  const [only] = names;
+  return names.size === 1 ? only : undefined;
+}
+
+/** A frase das etapas que esperam um sinal, com o nome do evento quando é um só. */
+export function signalCause(run: RunData): string {
+  const eventName = sharedEventName(run);
+  if (eventName === undefined) {
+    return stepsPhrase({
+      run,
+      waiting: SIGNAL_WAITING,
+      ending: { one: 'espera um sinal.', many: 'esperam um sinal.' },
+    });
+  }
+  return stepsPhrase({
+    run,
+    waiting: SIGNAL_WAITING,
+    ending: {
+      one: `espera o evento "${eventName}".`,
+      many: `esperam o evento "${eventName}".`,
+    },
+  });
+}
+
+/** O prazo mais próximo entre as esperas por sinal; sem prazo nos nós, nenhum. */
+export function nextSignalDueAt(run: RunData): string | undefined {
+  return nearestDueAt(signalActivations(run));
+}
+
+/**
+ * A frase das etapas paradas à espera de uma pessoa, com a causa de cada uma quando o incidente foi lido; sem ele, só a
+ * frase geral.
+ */
+export function incidentCause(
+  run: RunData,
+  incidents: readonly IncidentData[],
+): string {
+  const phrase = stepsPhrase({
+    run,
+    waiting: INCIDENT_WAITING,
+    ending: {
+      one: 'parou e espera uma pessoa resolver.',
+      many: 'pararam e esperam uma pessoa resolver.',
+    },
+  });
+  const causes: string[] = [];
+  for (const wait of incidentWaitsOf(run, incidents)) {
+    const text = wait.incident && INCIDENT_CAUSE_TEXT[wait.incident.cause];
+    if (text !== undefined && text !== '' && !causes.includes(text)) {
+      causes.push(text);
+    }
+  }
+  return [phrase, ...causes].join(' ');
+}
+
+/** A frase das etapas que esperam uma execução filha terminar. */
+export function childCause(run: RunData): string {
+  return stepsPhrase({
+    run,
+    waiting: CHILD_WAITING,
+    ending: {
+      one: 'espera a execução filha terminar.',
+      many: 'esperam as execuções filhas terminarem.',
+    },
+  });
+}
+
+/** Os nomes numa frase: `"A"`, `"A" e "B"` ou `"A", "B" e "C"`. */
+function namesPhrase(names: readonly string[]): string {
+  const quoted = names.map((name) => `"${name}"`);
+  const last = quoted.at(-1);
+  if (quoted.length === 1) {
+    return `${last}`;
+  }
+  return `${quoted.slice(0, -1).join(', ')} e ${last}`;
+}
+
+/**
+ * A causa do processo cancelado que ainda desfaz etapas: o que o cancelamento faz e as compensações em aberto, com a
+ * quantidade e o nome de cada uma.
+ */
+export function compensationCause(run: RunData): string {
+  const names = compensationActivations(run).map(compensationName);
+  const count = names.length;
+  const open =
+    count === 1
+      ? `A desfazer agora: 1 etapa (${namesPhrase(names)}).`
+      : `A desfazer agora: ${count} etapas (${namesPhrase(names)}).`;
+  return `O processo foi cancelado e desfaz as etapas já concluídas, da última para a primeira. ${open}`;
+}
+
+/** A causa do processo em andamento: o marco pedido ao quadro ou o avanço normal. */
+export function runningCause(run: RunData): string {
+  const milestone = run.activations.find(
+    (item) => item.waiting === 'milestone',
+  );
+  if (milestone?.milestone) {
+    return `O processo pediu ao quadro para levar o cartão ao marco "${milestone.milestone}".`;
+  }
+  return 'O processo está seguindo para a próxima etapa.';
+}

@@ -26,7 +26,19 @@ export const TEXTAREA_FIELDS = new Set<BlockField>([
   'inputs',
   'outputs',
   'content',
+  'compensation',
 ]);
+
+/** O limite de caracteres que o serviço aceita em um campo de texto, quando ele tem. */
+export const MAX_LENGTH: Readonly<Partial<Record<BlockField, number>>> = {
+  compensation: 500,
+};
+
+/** A explicação que o campo de texto leva embaixo, quando ele precisa de uma. */
+const FIELD_HELP: Readonly<Partial<Record<BlockField, string>>> = {
+  compensation:
+    'Diga o que precisa ser desfeito. Sem texto, a etapa concluída não é desfeita se o processo for cancelado.',
+};
 
 export interface ChoiceOption<T extends string> {
   readonly value: T;
@@ -120,6 +132,8 @@ export function TextField({ field, node, update }: Readonly<FieldProps>) {
         label={label}
         rows={field === 'description' ? 2 : 3}
         className="mb-3"
+        maxLength={MAX_LENGTH[field]}
+        text={FIELD_HELP[field]}
         value={text}
         onChange={(event) => update({ [field]: event.target.value })}
       />

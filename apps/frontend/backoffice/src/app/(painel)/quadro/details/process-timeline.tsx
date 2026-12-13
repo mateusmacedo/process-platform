@@ -1,9 +1,8 @@
 import { CButton } from '@coreui/react';
 
 import type { TimelineEntry } from '@/shared/api/run-contract';
+import { ProcessMoment } from '@/shared/process/process-moment';
 import { timelineText } from '@/shared/process/timeline-text';
-
-import { ProcessMoment } from './process-moment';
 
 export interface ProcessTimelineProps {
   /** Do fato mais recente ao mais antigo. */

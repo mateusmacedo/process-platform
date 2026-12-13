@@ -1,4 +1,14 @@
-import { fakeRun, fakeTimelineEntry } from '@/shared/api/run-api-fake';
+import {
+  fakeIncidentActivation,
+  fakeRun,
+  fakeSignalActivation,
+  fakeTimelineEntry,
+  fakeTimerActivation,
+} from '@/shared/api/run-api-fake';
+
+import { fakeChildActivation, fakeChildRun } from '@/shared/api/run-child-fake';
+import { fakeCompensationActivation } from '@/shared/api/run-compensation-fake';
+import { fakeIncident } from '@/shared/api/run-incident-fake';
 
 import type { DocumentStep } from '../viewer/document-steps';
 import { UNNAMED_STEP } from '../viewer/step-details';
@@ -65,6 +75,7 @@ describe('runMarks', () => {
     const run = fakeRun({
       activations: [
         {
+          activationId: 'milestone-1',
           taskId: null,
           step: 'route',
           stepName: 'Rota',
@@ -85,6 +96,7 @@ describe('runMarks', () => {
 
   it('junta os itens do "para cada" em curso nos detalhes da etapa, um por ativação', () => {
     const itemStep = {
+      activationId: 'token-1',
       step: 'review',
       stepName: 'Analisar',
       waiting: 'person' as const,
@@ -105,6 +117,240 @@ describe('runMarks', () => {
       { index: 1, value: 'B' },
     ]);
     expect(marks.details.get('route')?.openItems).toBeUndefined();
+  });
+
+  it('leva aos detalhes da etapa o vencimento do temporizador em curso, do mais próximo ao mais distante, sem repeti-lo', () => {
+    const run = fakeRun({
+      activations: [
+        fakeTimerActivation({
+          step: 'review',
+          dueAt: '2026-12-20T09:00:00.000Z',
+        }),
+        fakeTimerActivation({
+          step: 'review',
+          dueAt: '2026-12-12T09:00:00.000Z',
+        }),
+        fakeTimerActivation({
+          step: 'review',
+          dueAt: '2026-12-12T09:00:00.000Z',
+        }),
+      ],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.states.get('review')).toBe('active');
+    expect(marks.details.get('review')?.timerDueAts).toEqual([
+      '2026-12-12T09:00:00.000Z',
+      '2026-12-20T09:00:00.000Z',
+    ]);
+  });
+
+  it('não leva vencimento aos detalhes da etapa que não espera um temporizador ou não informa o vencimento', () => {
+    const run = fakeRun({
+      activations: [
+        fakeTimerActivation({ step: 'route', dueAt: undefined }),
+        {
+          ...fakeTimerActivation({ step: 'review' }),
+          waiting: 'signal',
+        },
+      ],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.details.get('route')?.timerDueAts).toBeUndefined();
+    expect(marks.details.get('review')?.timerDueAts).toBeUndefined();
+  });
+
+  it('leva aos detalhes da etapa a espera por sinal com o evento e o prazo', () => {
+    const run = fakeRun({
+      activations: [
+        fakeSignalActivation({
+          step: 'review',
+          dueAt: '2026-12-12T09:00:00.000Z',
+        }),
+      ],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.states.get('review')).toBe('active');
+    expect(marks.details.get('review')?.signalWaits).toEqual([
+      {
+        activationId: 'token-3',
+        eventName: 'pagamento-confirmado',
+        dueAt: '2026-12-12T09:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('não leva espera por sinal aos detalhes da etapa que espera outra coisa ou que o serviço não identificou', () => {
+    const run = fakeRun({
+      activations: [
+        fakeSignalActivation({ step: 'route', activationId: '' }),
+        fakeTimerActivation({ step: 'review' }),
+      ],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.details.get('route')?.signalWaits).toBeUndefined();
+    expect(marks.details.get('review')?.signalWaits).toBeUndefined();
+  });
+
+  it('leva ao detalhe da etapa a espera por intervenção, com o incidente lido dela', () => {
+    const run = fakeRun({
+      activations: [
+        fakeIncidentActivation({ step: 'review', stepName: 'Analisar' }),
+        fakeIncidentActivation({
+          step: 'route',
+          stepName: 'Rota',
+          activationId: 'token-9',
+          incidentId: 'inc-9',
+        }),
+      ],
+    });
+    const incident = fakeIncident({ step: 'review', cause: 'child-failed' });
+
+    const marks = runMarks({
+      run,
+      timeline: [],
+      steps: STEPS,
+      incidents: [incident],
+    });
+
+    expect(marks.details.get('review')?.incidentWaits).toMatchObject([
+      {
+        activation: { incidentId: 'inc-1' },
+        incident: { cause: 'child-failed' },
+      },
+    ]);
+    expect(marks.details.get('route')?.incidentWaits).toMatchObject([
+      { activation: { incidentId: 'inc-9' } },
+    ]);
+    expect(
+      marks.details.get('route')?.incidentWaits?.[0]?.incident,
+    ).toBeUndefined();
+  });
+
+  it('leva ao detalhe da etapa a filha que ela espera, com o estado dela quando a tela já a leu', () => {
+    const run = fakeRun({
+      activations: [
+        fakeChildActivation({ step: 'review', stepName: 'Analisar' }),
+        fakeChildActivation({
+          activationId: 'token-9',
+          step: 'route',
+          stepName: 'Rota',
+          childRunId: 'run-9',
+        }),
+      ],
+    });
+
+    const marks = runMarks({
+      run,
+      timeline: [],
+      steps: STEPS,
+      children: [fakeChildRun({ lifecycle: 'paused' })],
+    });
+
+    expect(marks.details.get('review')?.childWaits).toEqual([
+      { childRunId: 'run-2', stateText: 'Pausada' },
+    ]);
+    expect(marks.details.get('route')?.childWaits).toEqual([
+      { childRunId: 'run-9', stateText: undefined },
+    ]);
+  });
+
+  it('acha a filha pela ativação de origem quando a etapa não traz o endereço dela', () => {
+    const run = fakeRun({
+      activations: [
+        fakeChildActivation({ step: 'review', childRunId: undefined }),
+      ],
+    });
+
+    const marks = runMarks({
+      run,
+      timeline: [],
+      steps: STEPS,
+      children: [fakeChildRun()],
+    });
+
+    expect(marks.details.get('review')?.childWaits).toEqual([
+      { childRunId: 'run-2', stateText: 'Em andamento' },
+    ]);
+  });
+
+  it('leva ao detalhe da etapa original a compensação em curso que a desfaz, sem marcá-la como em curso nem trocar o nome dela', () => {
+    const run = fakeRun({
+      activations: [
+        fakeCompensationActivation({
+          step: 'review',
+          stepName: 'Desfazer: Analisar',
+          compensationOf: 'review',
+        }),
+      ],
+      stepStates: {
+        states: new Map([['review', 'done']]),
+        takenExits: new Set(),
+      },
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.states.get('review')).toBe('done');
+    expect(marks.details.get('review')?.name).toBe('Analisar');
+    expect(marks.details.get('review')?.compensations).toEqual([
+      { activationId: 'token-6', name: 'Desfazer: Analisar' },
+    ]);
+  });
+
+  it('não leva compensação aos detalhes da etapa que nenhuma compensação desfaz', () => {
+    const run = fakeRun({
+      activations: [fakeTimerActivation({ step: 'review' })],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.details.get('review')?.compensations).toBeUndefined();
+  });
+
+  it('não leva espera por filha aos detalhes da etapa que espera outra coisa', () => {
+    const run = fakeRun({
+      activations: [fakeTimerActivation({ step: 'review' })],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.details.get('review')?.childWaits).toBeUndefined();
+  });
+
+  it('não liga a etapa ao incidente de outra execução com o mesmo `incidentId`', () => {
+    const run = fakeRun({
+      activations: [fakeIncidentActivation({ step: 'review' })],
+    });
+    const foreign = fakeIncident({ runId: 'run-9', cause: 'child-failed' });
+
+    const marks = runMarks({
+      run,
+      timeline: [],
+      steps: STEPS,
+      incidents: [foreign],
+    });
+
+    expect(
+      marks.details.get('review')?.incidentWaits?.[0]?.incident,
+    ).toBeUndefined();
+  });
+
+  it('não leva espera por intervenção aos detalhes da etapa que espera outra coisa', () => {
+    const run = fakeRun({
+      activations: [fakeTimerActivation({ step: 'review' })],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.details.get('review')?.incidentWaits).toBeUndefined();
   });
 
   it('sem o estado de cada etapa, marca pelos fatos da linha do tempo e pelas etapas em curso', () => {

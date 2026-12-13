@@ -7,6 +7,7 @@ export const routeTitles: RouteTitles = {
   '/processos': 'Processos',
   '/processos/execucao': 'Execuções',
   '/processos/tarefas': 'Minhas tarefas',
+  '/processos/intervencoes': 'Intervenções',
   '/administracao/espacos': 'Espaços de trabalho',
   '/administracao/espacos/espaco': 'Espaço de trabalho',
   '/sem-acesso': 'Sem acesso',

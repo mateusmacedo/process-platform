@@ -41,12 +41,39 @@ function RunCard({ run, subjects }: Readonly<RunCardProps>) {
   return <Link href={card.href}>{card.label}</Link>;
 }
 
+interface RunProcessProps {
+  readonly run: RunData;
+}
+
+/** O processo da execução e, quando ela é filha, o selo com o link da execução mãe. */
+function RunProcess({ run }: Readonly<RunProcessProps>) {
+  return (
+    <>
+      {runProcessText(run)}
+      {run.parentRunId === null ? null : (
+        <div className="small text-body-secondary">
+          Filha da{' '}
+          <Link
+            href={runDiagramHref(run.parentRunId)}
+            aria-label={`Ver a execução mãe de ${runProcessText(run)}`}
+          >
+            execução mãe
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}
+
 export interface RunListTableProps {
   readonly runs: readonly RunData[];
   readonly subjects: CardSubjects;
 }
 
-/** Tabela das execuções, uma por linha, com o processo, a situação, o cartão, o quadro e o link do diagrama. */
+/**
+ * Tabela das execuções, uma por linha, com o processo (e, na filha, o link da execução mãe), a situação, o cartão, o
+ * quadro e o link do diagrama.
+ */
 export function RunListTable({ runs, subjects }: Readonly<RunListTableProps>) {
   return (
     <div className="table-responsive">
@@ -67,7 +94,9 @@ export function RunListTable({ runs, subjects }: Readonly<RunListTableProps>) {
         <tbody>
           {runs.map((run) => (
             <tr key={run.runId}>
-              <td>{runProcessText(run)}</td>
+              <td>
+                <RunProcess run={run} />
+              </td>
               <td>{runStatusText(run)}</td>
               <td>
                 <RunCard run={run} subjects={subjects} />

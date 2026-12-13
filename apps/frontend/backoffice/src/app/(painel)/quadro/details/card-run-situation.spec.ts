@@ -1,8 +1,21 @@
-import { fakeRun, fakeTimelineEntry } from '@/shared/api/run-api-fake';
+import {
+  FAKE_TIMER_DUE_AT,
+  fakeIncidentActivation,
+  fakeRun,
+  fakeSignalActivation,
+  fakeTimelineEntry,
+  fakeTimerActivation,
+} from '@/shared/api/run-api-fake';
+import { fakePending } from '@/shared/api/run-api-fake-rules';
+import { fakeChildActivation } from '@/shared/api/run-child-fake';
+import { fakeCompensationActivation } from '@/shared/api/run-compensation-fake';
+import type { RunData } from '@/shared/api/run-contract';
+import { fakeIncident } from '@/shared/api/run-incident-fake';
 
 import { runSituation } from './card-run-situation';
 
 const WAITING_MILESTONE = {
+  activationId: 'milestone-1',
   taskId: null,
   step: 'marco',
   stepName: 'Em análise',
@@ -11,6 +24,7 @@ const WAITING_MILESTONE = {
 };
 
 const PERSON_STEP = {
+  activationId: 'token-1',
   taskId: 'run-1.a-1',
   step: 'step-1',
   stepName: 'Revisar contrato',
@@ -330,5 +344,625 @@ describe('runSituation: espera por vaga', () => {
     });
 
     expect(situation.kind).toBe('running');
+  });
+});
+
+describe('runSituation: etapa que espera o temporizador', () => {
+  it('diz que a etapa espera o temporizador e quando ele vence', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [fakeTimerActivation()] }),
+      latest: fakeTimelineEntry({
+        type: 'run.step-activated.v1',
+        occurredAt: '2026-12-10T10:00:00.000Z',
+      }),
+      canDecide: true,
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'waiting-timer',
+      title: 'Aguardando o temporizador',
+      cause: 'A etapa "Esperar a resposta" espera o temporizador.',
+      timerDueAt: FAKE_TIMER_DUE_AT,
+    });
+    expect(situation.lastChange?.at).toBe('2026-12-10T10:00:00.000Z');
+    expect(situation.nextAction).toContain('segue sozinha');
+  });
+
+  it('com vários temporizadores, diz o vencimento mais próximo e as etapas no plural', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeTimerActivation({
+            step: 'tarde',
+            stepName: 'Cobrar',
+            dueAt: '2026-12-20T09:00:00.000Z',
+          }),
+          fakeTimerActivation({
+            step: 'cedo',
+            stepName: 'Lembrar',
+            dueAt: '2026-12-12T09:00:00.000Z',
+          }),
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.timerDueAt).toBe('2026-12-12T09:00:00.000Z');
+    expect(situation.cause).toBe(
+      'As etapas "Cobrar" e "Lembrar" esperam o temporizador.',
+    );
+  });
+
+  it('sem vencimento informado, não diz quando vence', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [fakeTimerActivation({ dueAt: undefined })],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('waiting-timer');
+    expect(situation.timerDueAt).toBeUndefined();
+  });
+
+  it('a etapa que espera uma pessoa vale mais que o temporizador', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [fakeTimerActivation(), PERSON_STEP] }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('waiting-decision');
+    expect(situation.timerDueAt).toBeUndefined();
+  });
+
+  it('pausada, a situação é a pausa, e não o temporizador', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        lifecycle: 'paused',
+        activations: [fakeTimerActivation()],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('paused');
+  });
+});
+
+describe('runSituation: etapa que espera uma execução filha', () => {
+  it('diz que aguarda a execução filha e leva até ela', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [fakeChildActivation({ stepName: 'Conferir' })],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'waiting-child',
+      title: 'Aguardando a execução filha',
+      cause: 'A etapa "Conferir" espera a execução filha terminar.',
+      childLinks: [{ runId: 'run-2', stepName: 'Conferir' }],
+    });
+  });
+
+  it('com duas etapas esperando filha, diz as duas no plural e leva a cada filha', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeChildActivation({ stepName: 'Conferir', childRunId: 'run-2' }),
+          fakeChildActivation({
+            activationId: 'token-5',
+            stepName: 'Revisar',
+            childRunId: 'run-3',
+          }),
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toBe(
+      'As etapas "Conferir" e "Revisar" esperam as execuções filhas terminarem.',
+    );
+    expect(situation.childLinks).toEqual([
+      { runId: 'run-2', stepName: 'Conferir' },
+      { runId: 'run-3', stepName: 'Revisar' },
+    ]);
+  });
+
+  it('deixa sem link a etapa que o serviço não ligou a uma filha', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [fakeChildActivation({ childRunId: undefined })],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('waiting-child');
+    expect(situation.childLinks).toEqual([]);
+  });
+
+  it('vale mais que o marco pedido ao quadro, que se resolve em instantes', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [fakeChildActivation(), WAITING_MILESTONE],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('waiting-child');
+  });
+
+  it('vale menos que a etapa que espera uma pessoa, um sinal ou um temporizador', () => {
+    const kind = (...others: RunData['activations']) =>
+      runSituation({
+        run: fakeRun({ activations: [fakeChildActivation(), ...others] }),
+        canDecide: true,
+      }).kind;
+
+    expect(kind(fakeTimerActivation())).toBe('waiting-timer');
+    expect(kind(fakeSignalActivation())).toBe('waiting-signal');
+    expect(
+      kind({
+        ...WAITING_MILESTONE,
+        taskId: 'run-1.a-2',
+        waiting: 'person',
+      }),
+    ).toBe('waiting-decision');
+  });
+
+  it('vale menos que o incidente e que a pausa pedida', () => {
+    const run = (overrides: Partial<RunData>) =>
+      runSituation({
+        run: fakeRun({ activations: [fakeChildActivation()], ...overrides }),
+        canDecide: true,
+      }).kind;
+
+    expect(
+      run({
+        activations: [fakeChildActivation(), fakeIncidentActivation()],
+      }),
+    ).toBe('incident');
+    expect(run({ pending: fakePending('pause') })).toBe('pause-requested');
+  });
+});
+
+describe('runSituation: etapa que espera um sinal', () => {
+  const DUE_AT = '2026-12-12T09:00:00.000Z';
+
+  it('diz o evento esperado e o prazo, e manda registrar o sinal a quem tem a permissão', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [fakeSignalActivation({ dueAt: DUE_AT })] }),
+      canDecide: true,
+      canSignal: true,
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'waiting-signal',
+      title: 'Aguardando um sinal',
+      cause:
+        'A etapa "Aguardar o pagamento" espera o evento "pagamento-confirmado".',
+      nextAction: 'Registre o sinal na etapa quando o evento acontecer.',
+      signalDueAt: DUE_AT,
+    });
+  });
+
+  it('sem a permissão, diz que quem gere execuções registra o sinal', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [fakeSignalActivation()] }),
+      canDecide: true,
+      canSignal: false,
+    });
+
+    expect(situation.nextAction).toBe(
+      'Quem pode gerir execuções neste espaço registra o sinal da etapa.',
+    );
+  });
+
+  it('sem prazo no nó, não diz o prazo', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [fakeSignalActivation()] }),
+      canDecide: true,
+    });
+
+    expect(situation.signalDueAt).toBeUndefined();
+  });
+
+  it('com vários prazos, diz o mais próximo', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeSignalActivation({
+            activationId: 'token-3',
+            dueAt: '2026-12-20T09:00:00.000Z',
+          }),
+          fakeSignalActivation({
+            activationId: 'token-4',
+            step: 'signal-2',
+            dueAt: DUE_AT,
+          }),
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.signalDueAt).toBe(DUE_AT);
+  });
+
+  it('sem evento no nó, diz só que a etapa espera um sinal', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [fakeSignalActivation({ eventName: undefined })],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toBe(
+      'A etapa "Aguardar o pagamento" espera um sinal.',
+    );
+  });
+
+  it('com duas etapas do mesmo evento, diz o evento uma vez', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeSignalActivation(),
+          fakeSignalActivation({
+            activationId: 'token-4',
+            step: 'signal-2',
+            stepName: 'Cobrar',
+          }),
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toBe(
+      'As etapas "Aguardar o pagamento" e "Cobrar" esperam o evento "pagamento-confirmado".',
+    );
+  });
+
+  it('com eventos diferentes, não nomeia o evento', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeSignalActivation(),
+          fakeSignalActivation({
+            activationId: 'token-4',
+            step: 'signal-2',
+            stepName: 'Cobrar',
+            eventName: 'cobranca-paga',
+          }),
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toBe(
+      'As etapas "Aguardar o pagamento" e "Cobrar" esperam um sinal.',
+    );
+  });
+
+  it('a etapa que espera uma pessoa vale mais que o sinal, e o sinal vale mais que o temporizador', () => {
+    const withPerson = runSituation({
+      run: fakeRun({ activations: [fakeSignalActivation(), PERSON_STEP] }),
+      canDecide: true,
+    });
+    const withTimer = runSituation({
+      run: fakeRun({
+        activations: [fakeTimerActivation(), fakeSignalActivation()],
+      }),
+      canDecide: true,
+    });
+
+    expect(withPerson.kind).toBe('waiting-decision');
+    expect(withTimer.kind).toBe('waiting-signal');
+    expect(withTimer.timerDueAt).toBeUndefined();
+  });
+
+  it('pausada, a situação é a pausa', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        lifecycle: 'paused',
+        activations: [fakeSignalActivation()],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('paused');
+  });
+});
+
+describe('runSituation: pausa e retomada solicitadas', () => {
+  const MILESTONE_WAIT = {
+    columnId: 'review',
+    milestone: 'Em análise',
+    runId: 'run-1',
+    since: '2026-12-12T10:00:00.000Z',
+    deadline: '2026-12-13T10:00:00.000Z',
+    state: 'waiting' as const,
+  };
+
+  it('diz que a pausa espera o ponto seguro e que as etapas já não aceitam decisão', () => {
+    const situation = runSituation({
+      run: fakeRun({ pending: fakePending('pause') }),
+      latest: fakeTimelineEntry({
+        type: 'run.pause-requested.v1',
+        occurredAt: '2026-12-10T12:00:00.000Z',
+      }),
+      canDecide: true,
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'pause-requested',
+      title: 'Pausa solicitada',
+      cause:
+        'O processo pausa quando as etapas em curso chegarem a um ponto seguro. As etapas já não aceitam decisão.',
+      nextAction:
+        'Aguarde o ponto seguro: a seção lê de novo ao voltar para a aba.',
+      lastChange: { at: '2026-12-10T12:00:00.000Z', text: 'Pausa pedida' },
+    });
+  });
+
+  it('com o marco pedido ao quadro, diz que falta a resposta dele', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        pending: fakePending('pause'),
+        activations: [WAITING_MILESTONE],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toBe(
+      'O processo pausa quando as etapas em curso chegarem a um ponto seguro. As etapas já não aceitam decisão. Falta o quadro responder ao marco "Em análise".',
+    );
+  });
+
+  it('com a espera por vaga do marco, diz que falta a resposta do quadro a esse marco', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        pending: fakePending('pause'),
+        activations: [WAITING_MILESTONE],
+      }),
+      capacityWait: { ...MILESTONE_WAIT, milestone: 'Aprovado' },
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('pause-requested');
+    expect(situation.cause).toContain(
+      'Falta o quadro responder ao marco "Aprovado".',
+    );
+  });
+
+  it('a pausa solicitada vale mais que a espera da etapa e que a espera por vaga', () => {
+    const waitingPerson = runSituation({
+      run: fakeRun({ pending: fakePending('pause') }),
+      canDecide: true,
+    });
+    const waitingCapacity = runSituation({
+      run: fakeRun({ pending: fakePending('pause') }),
+      capacityWait: MILESTONE_WAIT,
+      canDecide: true,
+    });
+
+    expect(waitingPerson.kind).toBe('pause-requested');
+    expect(waitingCapacity.kind).toBe('pause-requested');
+  });
+
+  it('a retomada solicitada fica separada do processo pausado', () => {
+    const resuming = runSituation({
+      run: fakeRun({ lifecycle: 'paused', pending: fakePending('resume') }),
+      canDecide: true,
+    });
+    const paused = runSituation({
+      run: fakeRun({ lifecycle: 'paused' }),
+      canDecide: true,
+    });
+
+    expect(resuming).toMatchObject({
+      kind: 'resume-requested',
+      title: 'Retomada solicitada',
+      cause:
+        'A retomada foi pedida e está a caminho do motor: as etapas voltam a aceitar decisão quando ela for aplicada.',
+    });
+    expect(paused.kind).toBe('paused');
+  });
+
+  it('o cancelamento pedido vale mais que a pausa solicitada', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        lifecycle: 'cancelling',
+        pending: fakePending('cancel'),
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('cancelling');
+  });
+});
+
+describe('runSituation: etapa parada num incidente', () => {
+  const STOPPED = fakeIncidentActivation();
+
+  it('diz que precisa de intervenção, com a causa do incidente lido, e manda resolver a quem tem a permissão', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [STOPPED] }),
+      canDecide: true,
+      canResolveIncident: true,
+      incidents: [fakeIncident({ cause: 'child-failed' })],
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'incident',
+      title: 'Precisa de intervenção',
+      cause:
+        'A etapa "Revisar contrato" parou e espera uma pessoa resolver. A execução filha falhou ou foi cancelada.',
+    });
+    expect(situation.nextAction).toContain('Resolva a intervenção na tela');
+  });
+
+  it('sem o incidente lido, diz só que a etapa parou, e sem a permissão aponta quem resolve', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [STOPPED] }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toBe(
+      'A etapa "Revisar contrato" parou e espera uma pessoa resolver.',
+    );
+    expect(situation.nextAction).toBe(
+      'Quem pode gerir execuções neste espaço resolve a intervenção na tela "Intervenções".',
+    );
+  });
+
+  it('vale mais que a etapa que espera uma pessoa e que o que mais está em espera', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          {
+            ...WAITING_MILESTONE,
+            taskId: 'run-1.a-2',
+            stepName: 'Decidir',
+            waiting: 'person',
+          },
+          STOPPED,
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('incident');
+  });
+
+  it('vale mais que a espera por vaga do mesmo processo, e guarda os instantes dela', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [STOPPED] }),
+      canDecide: true,
+      capacityWait: {
+        columnId: 'review',
+        milestone: 'Em análise',
+        runId: 'run-1',
+        since: '2026-12-12T10:00:00.000Z',
+        deadline: '2026-12-13T10:00:00.000Z',
+        state: 'expired',
+      },
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'incident',
+      capacityWait: {
+        since: '2026-12-12T10:00:00.000Z',
+        deadline: '2026-12-13T10:00:00.000Z',
+      },
+    });
+  });
+
+  it('não guarda os instantes da espera por vaga de outra execução', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [STOPPED] }),
+      canDecide: true,
+      capacityWait: {
+        columnId: 'review',
+        milestone: 'Em análise',
+        runId: 'run-9',
+        since: '2026-12-12T10:00:00.000Z',
+        deadline: '2026-12-13T10:00:00.000Z',
+        state: 'expired',
+      },
+    });
+
+    expect(situation.capacityWait).toBeUndefined();
+  });
+
+  it('a pausa, a retomada e o cancelamento valem mais que a etapa parada', () => {
+    const run = (overrides: Partial<RunData>) =>
+      runSituation({
+        run: fakeRun({ activations: [STOPPED], ...overrides }),
+        canDecide: true,
+      }).kind;
+
+    expect(run({ lifecycle: 'paused' })).toBe('paused');
+    expect(run({ pending: fakePending('pause') })).toBe('pause-requested');
+    expect(run({ lifecycle: 'cancelling' })).toBe('cancelling');
+  });
+});
+
+describe('runSituation: processo cancelado que desfaz etapas', () => {
+  const CANCELLING = {
+    lifecycle: 'cancelling',
+    pending: fakePending('cancel'),
+  } as const;
+
+  it('diz que desfaz etapas, quantas faltam e quais, em vez de só "Cancelamento pedido"', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        ...CANCELLING,
+        activations: [
+          fakeCompensationActivation({
+            activationId: 'token-7',
+            stepName: 'Desfazer: Pagar',
+          }),
+          fakeCompensationActivation({
+            stepName: 'Desfazer: Revisar contrato',
+          }),
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'compensating',
+      title: 'Desfazendo etapas',
+      cause:
+        'O processo foi cancelado e desfaz as etapas já concluídas, da última para a primeira. A desfazer agora: 2 etapas ("Desfazer: Pagar" e "Desfazer: Revisar contrato").',
+    });
+    expect(situation.nextAction).toContain('Conclua cada tarefa "Desfazer"');
+  });
+
+  it('com uma só compensação, diz uma etapa, e com o nome da etapa original também', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        ...CANCELLING,
+        activations: [fakeCompensationActivation({ stepName: 'Pagar' })],
+      }),
+      canDecide: false,
+    });
+
+    expect(situation.cause).toContain(
+      'A desfazer agora: 1 etapa ("Desfazer: Pagar").',
+    );
+    expect(situation.nextAction).toBe(
+      'Quem responde por cada tarefa "Desfazer" a conclui: o processo fecha como cancelado quando a última terminar.',
+    );
+  });
+
+  it('com mais de duas, junta os nomes com vírgula e "e"', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        ...CANCELLING,
+        activations: ['A', 'B', 'C'].map((name) =>
+          fakeCompensationActivation({
+            activationId: `token-${name}`,
+            stepName: name,
+          }),
+        ),
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toContain(
+      '3 etapas ("Desfazer: A", "Desfazer: B" e "Desfazer: C")',
+    );
+  });
+
+  it('sem compensação em aberto, o cancelamento segue dito como "Cancelamento pedido"', () => {
+    const situation = runSituation({
+      run: fakeRun({ ...CANCELLING, activations: [] }),
+      canDecide: true,
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'cancelling',
+      title: 'Cancelamento pedido',
+    });
   });
 });

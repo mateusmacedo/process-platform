@@ -51,6 +51,7 @@ function processes() {
 const RUN = fakeRun({
   activations: [
     {
+      activationId: 'token-2',
       taskId: 'run-1.a-2',
       step: 'approve',
       stepName: 'Aprovar',
@@ -113,6 +114,7 @@ function runsWithStepStates() {
     fakeRun({
       activations: [
         {
+          activationId: 'token-3',
           taskId: 'run-1.a-3',
           step: 'bill',
           stepName: 'Faturar',
@@ -205,10 +207,11 @@ describe('RunDiagram', () => {
 
     expect(
       await screen.findByText(
-        'Pausa pedida. As etapas param de aceitar decisão em instantes.',
+        'Pausa pedida. A execução fica pausada quando as etapas em curso chegarem a um ponto seguro; até lá, as etapas não aceitam decisão.',
       ),
     ).toBeTruthy();
     expect(runs.interventions).toMatchObject([{ kind: 'pause' }]);
+    expect(await screen.findByText('Pausa solicitada')).toBeTruthy();
   });
 
   it('sem executions:manage, não oferece pausar nem cancelar', async () => {

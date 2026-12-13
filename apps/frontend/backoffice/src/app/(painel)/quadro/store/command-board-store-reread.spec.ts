@@ -17,6 +17,23 @@ describe('createCommandBoardStore: releitura e espera', () => {
     expect(titlesIn({ board: fresh, laneId: 'todo' })[0]).toBe('Papel novo');
   });
 
+  it('relê o quadro sem esvaziar as colunas no meio da leitura', async () => {
+    const { service, store } = setupStore(LIMITED_BOARD_SEED);
+    await store.load();
+    service.editElsewhere({ cardId: 'k-a', title: 'Papel novo' });
+    const cardsSeen: number[] = [];
+    const stop = store.subscribe(() => {
+      const board = store.snapshot().board;
+      cardsSeen.push(titlesIn({ board, laneId: 'todo' }).length);
+    });
+
+    await store.refresh();
+    stop();
+
+    expect(cardsSeen.length).toBeGreaterThan(0);
+    expect(Math.min(...cardsSeen)).toBeGreaterThan(0);
+  });
+
   it('não relê com intenção esperando, nem quando a leitura falha', async () => {
     const { service, store } = setupStore(LIMITED_BOARD_SEED);
     await store.load();

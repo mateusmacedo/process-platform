@@ -14,6 +14,7 @@ import {
   DEFAULT_SCHEDULE,
   isDateTime,
 } from '../model/fields';
+import { untilForInput, untilWithOffset } from '../model/timer-until';
 import {
   Choice,
   type ChoiceOption,
@@ -65,7 +66,7 @@ export function triggerPatch(trigger: StartTrigger): Partial<BlockData> {
   }
 }
 
-/** Amanhã às 09:00 no horário local, ponto de partida do modo "até data e horário". */
+/** Amanhã às 09:00 no horário local, ponto de partida do modo "até data e horário", sem o deslocamento. */
 function tomorrowMorning(): string {
   const date = new Date();
   date.setDate(date.getDate() + 1);
@@ -74,10 +75,14 @@ function tomorrowMorning(): string {
   return `${date.getFullYear()}-${month}-${day}T09:00`;
 }
 
-/** Trocar o modo do temporizador deixa só o dado do modo novo. */
+/** Trocar o modo do temporizador deixa só o dado do modo novo; a data nasce com o deslocamento do navegador. */
 export function timerModePatch(timerMode: TimerMode): Partial<BlockData> {
   return timerMode === 'until'
-    ? { timerMode, duration: undefined, until: tomorrowMorning() }
+    ? {
+        timerMode,
+        duration: undefined,
+        until: untilWithOffset(tomorrowMorning()),
+      }
     : { timerMode, duration: DEFAULT_DURATION, until: undefined };
 }
 
@@ -102,10 +107,10 @@ function UntilField({ node, update }: Readonly<FieldProps>) {
       label={FIELD_LABEL.until}
       className="mb-3"
       required
-      value={node.data.until ?? ''}
+      value={untilForInput(node.data.until ?? '')}
       onChange={(event) => {
         if (isDateTime(event.target.value)) {
-          update({ until: event.target.value });
+          update({ until: untilWithOffset(event.target.value) });
         }
       }}
     />

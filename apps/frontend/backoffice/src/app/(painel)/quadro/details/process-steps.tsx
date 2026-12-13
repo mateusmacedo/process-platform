@@ -4,12 +4,15 @@ import { CButton } from '@coreui/react';
 import { useState } from 'react';
 
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
+import type { IncidentData } from '@/shared/api/run-incident-contract';
 import type { TaskData } from '@/shared/api/task-contract';
-import { collectionItemText } from '@/shared/process/collection-item';
+import { decisionBlocked } from '@/shared/process/compensation';
 import { ReassignDialog } from '@/shared/process/reassign-dialog';
+import { SignalDialog } from '@/shared/process/signal-dialog';
 import { TaskDecisionDialog } from '@/shared/process/task-decision-dialog';
 import type { TaskViewer } from '@/shared/process/task-handling';
 import { useReassignment } from '@/shared/process/use-reassignment';
+import { useSignal } from '@/shared/process/use-signal';
 import {
   decidedText,
   useTaskToDecide,
@@ -21,13 +24,17 @@ import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import type { BoardCommands } from '../board-commands';
 import type { ProcessPermissions } from '../card-process-scope';
 import { TaskFacts } from '../task-facts';
+import { StepHeading } from './step-heading';
 import { stepTaskOffers } from './step-task-offers';
+import { StepWaitNote } from './step-wait-note';
 import { type StepTaskReading, stepTask } from './use-step-tasks';
 
 export interface ProcessStepsProps {
   readonly run: RunData;
   /** As tarefas das etapas em curso, lidas pela seção (`useStepTasks`). */
   readonly readings: ReadonlyMap<string, StepTaskReading>;
+  /** Os incidentes abertos da execução, que dão a causa das etapas paradas; vazio enquanto não foram lidos. */
+  readonly incidents: readonly IncidentData[];
   readonly cardId: string;
   readonly workspaceId: string;
   readonly permissions: ProcessPermissions;
@@ -38,14 +45,11 @@ export interface ProcessStepsProps {
   readonly onDelegated: (childId: string) => void;
 }
 
-/** Cada item do "para cada" tem tarefa própria na mesma etapa; o marco, sem tarefa, é um por etapa. */
+/** Cada item do "para cada" tem tarefa própria na mesma etapa; sem tarefa (marco, temporizador), a etapa e o item a distinguem. */
 function activationKey(activation: RunActivation): string {
-  return activation.taskId ?? activation.step;
-}
-
-function milestoneText(activation: RunActivation): string {
-  const milestone = activation.milestone ?? activation.stepName;
-  return `Esperando o quadro levar o cartão ao marco "${milestone}".`;
+  return (
+    activation.taskId ?? `${activation.step}#${activation.item?.index ?? ''}`
+  );
 }
 
 interface StepTaskLineProps {
@@ -162,11 +166,14 @@ function PersonStep({
  * As etapas em curso da execução: a que espera uma pessoa mostra quem responde pela tarefa, com quem ela está e o
  * prazo, e oferece decidir (concluir, escolher o caminho ou acionar uma exceção) quando o `task` aceitaria a decisão de
  * quem olha, entregar a etapa a um card filho a quem responde por ela ou tem `tasks:assign` e, com `tasks:assign`,
- * reatribuí-la; a que espera um marco diz o que o quadro tem de fazer.
+ * reatribuí-la; a que espera um marco diz o que o quadro tem de fazer, a que espera um temporizador diz quando ele vence e
+ * a que espera um sinal diz o evento e o prazo, com o registro do sinal para quem tem `executions:manage`, e a que
+ * parou num incidente diz a causa e leva à tela das intervenções.
  */
 export function ProcessSteps({
   run,
   readings,
+  incidents,
   cardId,
   workspaceId,
   permissions,
@@ -177,10 +184,18 @@ export function ProcessSteps({
   const deciding = useTaskToDecide(workspaceId);
   const { viewer, directory } = useTaskViewer();
   const reassignment = useReassignment({ workspaceId, onDone: onChanged });
+  const signal = useSignal({
+    workspaceId,
+    runId: run.runId,
+    onDone: onChanged,
+  });
   const now = new Date();
   const [delegating, setDelegating] = useState<RunActivation | null>(null);
   const [busy, setBusy] = useState(false);
-  const blocked = run.lifecycle !== 'active';
+  const blocked = run.lifecycle !== 'active' || run.pending !== null;
+  const acceptsSignal =
+    permissions.manage &&
+    (run.lifecycle === 'active' || run.lifecycle === 'paused');
 
   async function delegate(activation: RunActivation) {
     if (activation.taskId === null) {
@@ -206,17 +221,8 @@ export function ProcessSteps({
             key={activationKey(activation)}
             className="border rounded p-2 small"
           >
-            <p className="fw-semibold mb-1">{activation.stepName}</p>
-            {activation.item === undefined ? null : (
-              <p className="text-body-secondary mb-1">
-                {collectionItemText(activation.item)}
-              </p>
-            )}
-            {activation.waiting === 'milestone' ? (
-              <p className="text-body-secondary mb-0">
-                {milestoneText(activation)}
-              </p>
-            ) : (
+            <StepHeading activation={activation} />
+            {activation.waiting === 'person' ? (
               <PersonStep
                 activation={activation}
                 reading={
@@ -226,11 +232,19 @@ export function ProcessSteps({
                 }
                 looking={{ viewer, directory, now }}
                 permissions={permissions}
-                decideDisabled={blocked || deciding.opening}
+                decideDisabled={
+                  decisionBlocked(run, activation) || deciding.opening
+                }
                 delegateDisabled={blocked || busy}
                 onDecide={deciding.open}
                 onDelegate={setDelegating}
                 onReassign={reassignment.open}
+              />
+            ) : (
+              <StepWaitNote
+                activation={activation}
+                incidents={incidents}
+                onSignal={acceptsSignal ? signal.open : undefined}
               />
             )}
           </li>
@@ -247,6 +261,13 @@ export function ProcessSteps({
         problem={reassignment.problem}
         onConfirm={reassignment.confirm}
         onCancel={reassignment.close}
+      />
+      <SignalDialog
+        wait={signal.wait}
+        busy={signal.busy}
+        problem={signal.problem}
+        onConfirm={signal.confirm}
+        onCancel={signal.close}
       />
       <TaskDecisionDialog
         task={deciding.task}

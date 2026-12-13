@@ -1,93 +1,27 @@
-import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
-import { timelineText } from '@/shared/process/timeline-text';
+import type { RunData } from '@/shared/api/run-contract';
+import { childActivations } from '@/shared/process/child-wait';
+import { compensationActivations } from '@/shared/process/compensation';
+import { incidentActivations } from '@/shared/process/incident-wait';
 
 import {
-  type BoardLane,
-  type CardCapacityWait,
-  type CardRunRef,
-  laneCardCount,
-} from '../model/board';
-
-/** Em que situação o processo do card está, pelo que o `board` e o `run` dizem. */
-export type RunSituationKind =
-  | 'saved'
-  | 'start-pending'
-  | 'waiting-decision'
-  | 'running'
-  | 'paused'
-  | 'cancelling'
-  | 'failed'
-  | 'ended'
-  | 'capacity-waiting'
-  | 'capacity-expired';
-
-/** A última mudança do processo: quando e o que foi. */
-export interface LastChange {
-  readonly at: string;
-  readonly text: string;
-}
-
-/** Os instantes da espera por vaga: a chegada à fila e o prazo (ISO 8601). */
-export interface CapacityWaitMoments {
-  readonly since: string;
-  readonly deadline: string;
-}
-
-/** A situação do processo do card, com a causa, a última mudança e o que fazer agora. */
-export interface RunSituation {
-  readonly kind: RunSituationKind;
-  readonly title: string;
-  readonly cause: string;
-  readonly lastChange?: LastChange;
-  readonly nextAction: string;
-  /** Só na espera por vaga. */
-  readonly capacityWait?: CapacityWaitMoments;
-}
-
-export interface RunSituationParams {
-  /** A execução reservada no card, como o `board` a guarda. */
-  readonly reserved?: CardRunRef;
-  /** A execução mostrada: a da reserva ou, sem reserva, a última do card; `null` quando não há nenhuma. */
-  readonly run: RunData | null;
-  /** O fato mais recente da linha do tempo da execução mostrada. */
-  readonly latest?: TimelineEntry;
-  /** Se quem vê pode decidir a etapa (`tasks:complete`). */
-  readonly canDecide: boolean;
-  /**
-   * Se quem vê responde por alguma etapa que espera uma pessoa (a pessoa dela, o papel dela ou qualquer membro); sem
-   * ele, vale a permissão.
-   */
-  readonly respondsToStep?: boolean;
-  /** A espera do card por vaga na coluna do marco, como o `board` a guarda. */
-  readonly capacityWait?: CardCapacityWait;
-  /** As colunas do quadro, que dão o nome, a ocupação e o limite da coluna da espera. */
-  readonly lanes?: readonly BoardLane[];
-  /** Se quem vê pode tentar de novo a espera vencida (`boards:update`). */
-  readonly canRetryWait?: boolean;
-}
-
-const OTHERS_DECIDE =
-  'A etapa é de outra pessoa ou de um papel que você não tem: quem responde por ela decide.';
-
-/** O que a pessoa faz com a etapa que espera uma decisão, pela permissão e por quem responde por ela. */
-function waitingAction(params: RunSituationParams): string {
-  if (!params.canDecide) {
-    return 'Quem pode decidir tarefas neste espaço decide a etapa.';
-  }
-  if (params.respondsToStep === false) {
-    return OTHERS_DECIDE;
-  }
-  return 'Decida a etapa, ou entregue-a a um cartão filho.';
-}
-
-function lastChangeOf(
-  latest: TimelineEntry | undefined,
-): LastChange | undefined {
-  if (latest === undefined) {
-    return undefined;
-  }
-  return { at: latest.occurredAt, text: timelineText(latest) };
-}
+  lastChangeOf,
+  type RunSituation,
+  type RunSituationParams,
+} from './run-situation-model';
+import {
+  runningCause,
+  signalActivations,
+  timerActivations,
+} from './step-waiting-text';
+import {
+  capacitySituation,
+  childSituation,
+  compensationSituation,
+  incidentSituation,
+  signalSituation,
+  timerSituation,
+  waitingSituation,
+} from './wait-situations';
 
 function savedSituation(): RunSituation {
   return {
@@ -152,99 +86,72 @@ function timelineTextOfClosing(run: RunData): string {
   return label ? `O processo terminou: ${label}.` : 'O processo terminou.';
 }
 
-function waitingSituation(
+/** O marco pedido ao quadro que ainda espera a resposta dele: o da espera por vaga ou o da etapa que espera o quadro. */
+function outstandingMilestone(
+  params: RunSituationParams,
+  run: RunData,
+): string | undefined {
+  const wait = params.capacityWait;
+  if (wait?.runId === run.runId) {
+    return wait.milestone;
+  }
+  const activation = run.activations.find(
+    (item) => item.waiting === 'milestone',
+  );
+  return activation?.milestone ?? undefined;
+}
+
+/** A pausa pedida que ainda não chegou ao ponto seguro: o processo só pausa quando nada espera resposta do quadro. */
+function pauseRequestedSituation(
   params: RunSituationParams,
   run: RunData,
 ): RunSituation {
-  const decidesHere = params.canDecide && params.respondsToStep !== false;
+  const milestone = outstandingMilestone(params, run);
+  const awaiting = milestone
+    ? ` Falta o quadro responder ao marco "${milestone}".`
+    : '';
   return {
-    kind: 'waiting-decision',
-    title: decidesHere ? 'Aguardando sua decisão' : 'Aguardando decisão',
-    cause: waitingCause(run),
+    kind: 'pause-requested',
+    title: 'Pausa solicitada',
+    cause: `O processo pausa quando as etapas em curso chegarem a um ponto seguro. As etapas já não aceitam decisão.${awaiting}`,
     lastChange: lastChangeOf(params.latest),
-    nextAction: waitingAction(params),
+    nextAction:
+      'Aguarde o ponto seguro: a seção lê de novo ao voltar para a aba.',
   };
 }
 
-/**
- * Quem a execução espera, sem repetir a etapa que tem várias tarefas abertas (os itens de um "Para cada").
- */
-function waitingCause(run: RunData): string {
-  const names: string[] = [];
-  for (const activation of run.activations) {
-    const name = `"${activation.stepName}"`;
-    if (activation.waiting === 'person' && !names.includes(name)) {
-      names.push(name);
-    }
-  }
-  if (names.length === 1) {
-    return `A etapa ${names[0]} espera uma pessoa decidir.`;
-  }
-  const last = names.at(-1);
-  const others = names.slice(0, -1).join(', ');
-  return `As etapas ${others} e ${last} esperam uma pessoa decidir.`;
+function resumeRequestedSituation(params: RunSituationParams): RunSituation {
+  return {
+    kind: 'resume-requested',
+    title: 'Retomada solicitada',
+    cause:
+      'A retomada foi pedida e está a caminho do motor: as etapas voltam a aceitar decisão quando ela for aplicada.',
+    lastChange: lastChangeOf(params.latest),
+    nextAction: 'Aguarde: a seção lê de novo ao voltar para a aba.',
+  };
 }
 
-interface WaitColumnParams {
-  readonly wait: CardCapacityWait;
-  readonly lanes: readonly BoardLane[];
-}
-
-/** A coluna da espera pelo nome, com a ocupação e o limite que a tela conhece: `a coluna "Em análise" (3 de 3 cartões)`. */
-function waitColumnPhrase({ wait, lanes }: WaitColumnParams): string {
-  const lane = lanes.find((candidate) => candidate.id === wait.columnId);
-  if (lane === undefined) {
-    return 'a coluna do marco';
-  }
-  const named = `a coluna "${lane.title}"`;
-  if (lane.wipLimit === undefined) {
-    return named;
-  }
-  const cards = lane.wipLimit === 1 ? 'cartão' : 'cartões';
-  return `${named} (${laneCardCount(lane)} de ${lane.wipLimit} ${cards})`;
-}
-
-function expiredAction(params: RunSituationParams): string {
-  if (!params.canRetryWait) {
-    return 'Quem pode alterar o quadro tenta de novo a espera; enquanto isso, o processo segue parado no marco.';
-  }
-  return 'Abra uma vaga ou aumente o limite da coluna e use "Tentar de novo": a espera volta ao fim da fila, com prazo novo.';
-}
-
-/** A espera do card por vaga na coluna do marco, ou o prazo dela vencido sem vaga. */
-function capacitySituation(
+/** As situações que vêm do ciclo de vida e do pedido de controle, que valem mais que o que a etapa espera; `null` sem elas. */
+function lifecycleSituation(
   params: RunSituationParams,
-  wait: CardCapacityWait,
-): RunSituation {
-  const column = waitColumnPhrase({ wait, lanes: params.lanes ?? [] });
-  const moments = { since: wait.since, deadline: wait.deadline };
+  run: RunData,
+): RunSituation | null {
   const lastChange = lastChangeOf(params.latest);
-  if (wait.state === 'expired') {
+  if (run.lifecycle === 'cancelling') {
+    if (compensationActivations(run).length > 0) {
+      return compensationSituation(params, run);
+    }
     return {
-      kind: 'capacity-expired',
-      title: 'Vaga não abriu no prazo',
-      cause: `O prazo venceu e ${column} continuou cheia: o cartão não chegou ao marco "${wait.milestone}", e o processo segue parado nele.`,
+      kind: 'cancelling',
+      title: 'Cancelamento pedido',
+      cause: 'O cancelamento foi pedido e está a caminho do motor.',
       lastChange,
-      nextAction: expiredAction(params),
-      capacityWait: moments,
+      nextAction: 'Aguarde: a seção lê de novo ao voltar para a aba.',
     };
   }
-  return {
-    kind: 'capacity-waiting',
-    title: 'Aguardando vaga na coluna',
-    cause: `O processo pediu ao quadro para levar o cartão ao marco "${wait.milestone}", e ${column} está cheia.`,
-    lastChange,
-    nextAction:
-      'Aguarde: o cartão entra sozinho quando abrir uma vaga, na ordem de chegada. Mover ou arquivar um cartão da coluna, ou aumentar o limite, abre a vaga.',
-    capacityWait: moments,
-  };
-}
-
-function activeSituation(
-  params: RunSituationParams,
-  run: RunData,
-): RunSituation {
-  const lastChange = lastChangeOf(params.latest);
+  if (run.pending?.kind === 'resume') {
+    return resumeRequestedSituation(params);
+  }
   if (run.lifecycle === 'paused') {
     return {
       kind: 'paused',
@@ -254,14 +161,22 @@ function activeSituation(
       nextAction: 'Retome o processo para as etapas andarem.',
     };
   }
-  if (run.lifecycle === 'cancelling') {
-    return {
-      kind: 'cancelling',
-      title: 'Cancelamento pedido',
-      cause: 'O cancelamento foi pedido e está a caminho do motor.',
-      lastChange,
-      nextAction: 'Aguarde: a seção lê de novo ao voltar para a aba.',
-    };
+  if (run.pending?.kind === 'pause') {
+    return pauseRequestedSituation(params, run);
+  }
+  return null;
+}
+
+function activeSituation(
+  params: RunSituationParams,
+  run: RunData,
+): RunSituation {
+  const requested = lifecycleSituation(params, run);
+  if (requested !== null) {
+    return requested;
+  }
+  if (incidentActivations(run).length > 0) {
+    return incidentSituation(params, run);
   }
   const wait = params.capacityWait;
   if (wait?.runId === run.runId) {
@@ -270,16 +185,20 @@ function activeSituation(
   if (run.activations.some((item) => item.waiting === 'person')) {
     return waitingSituation(params, run);
   }
-  const milestone = run.activations.find(
-    (item) => item.waiting === 'milestone',
-  );
+  if (signalActivations(run).length > 0) {
+    return signalSituation(params, run);
+  }
+  if (timerActivations(run).length > 0) {
+    return timerSituation(params, run);
+  }
+  if (childActivations(run).length > 0) {
+    return childSituation(params, run);
+  }
   return {
     kind: 'running',
     title: 'Processo em andamento',
-    cause: milestone?.milestone
-      ? `O processo pediu ao quadro para levar o cartão ao marco "${milestone.milestone}".`
-      : 'O processo está seguindo para a próxima etapa.',
-    lastChange,
+    cause: runningCause(run),
+    lastChange: lastChangeOf(params.latest),
     nextAction: 'Aguarde: a seção lê de novo ao voltar para a aba.',
   };
 }

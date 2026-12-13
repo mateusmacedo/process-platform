@@ -70,6 +70,42 @@ describe('outputHandles', () => {
     ]);
   });
 
+  it('tira a saída de prazo expirado quando a política do vencimento é abrir intervenção ou reatribuir', () => {
+    const due = { amount: 2, unit: 'days' } as const;
+    const withPolicy = (type: 'human-task' | 'approval', onExpiry: string) =>
+      outputHandles(
+        block({
+          id: 't',
+          type,
+          data: { dueIn: due, onExpiry: onExpiry as 'reassign' },
+        }),
+      );
+
+    expect(withPolicy('human-task', 'open-incident')).toEqual(['out']);
+    expect(withPolicy('human-task', 'reassign')).toEqual(['out']);
+    expect(withPolicy('approval', 'open-incident')).toEqual([
+      APPROVED_HANDLE,
+      REJECTED_HANDLE,
+    ]);
+    expect(withPolicy('human-task', 'expired-path')).toEqual([
+      'out',
+      'expired',
+    ]);
+  });
+
+  it('mantém a saída de prazo expirado da espera por evento, que não tem política de vencimento', () => {
+    const wait = block({
+      id: 'w',
+      type: 'wait-event',
+      data: {
+        deadline: { amount: 1, unit: 'days' },
+        onExpiry: 'open-incident',
+      },
+    });
+
+    expect(outputHandles(wait)).toEqual(['received', 'expired']);
+  });
+
   it('não abre a saída de prazo expirado nos tipos sem prazo de atendimento', () => {
     const task = block({
       id: 't',

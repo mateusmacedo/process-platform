@@ -286,6 +286,7 @@ describe('ProcessSection: a tarefa da etapa', () => {
 
   it('mostra cada item do "para cada" como uma etapa em curso própria, com o item e a decisão dele', async () => {
     const itemStep = {
+      activationId: 'token-1',
       step: 'check',
       stepName: 'Conferir volume',
       waiting: 'person' as const,

@@ -3,10 +3,16 @@ import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
 import { useId } from 'react';
 
+import type { SignalWait } from '@/shared/process/signal-wait';
 import type { RunEvent } from '@/shared/process/step-marks';
 
 import { RunMarkBadge } from './run-mark-badge';
+import { RunStepChildren } from './run-step-children';
+import { RunStepCompensations } from './run-step-compensations';
+import { RunStepIncidents } from './run-step-incidents';
 import { RunStepItems } from './run-step-items';
+import { RunStepSignals } from './run-step-signals';
+import { RunStepTimers } from './run-step-timers';
 import type {
   AttachedException,
   BlockInfo,
@@ -309,6 +315,8 @@ export interface RunStepPanelProps {
   /** Leva à etapa, abrindo o subprocesso dela quando for o caso. */
   readonly onOpenStep: (stepRef: string) => void;
   readonly onClose: () => void;
+  /** Abre o registro do sinal da etapa; sem ele, o painel não oferece o registro. */
+  readonly onRegisterSignal?: (wait: SignalWait) => void;
 }
 
 /**
@@ -323,6 +331,7 @@ export function RunStepPanel({
   onSelectBlock,
   onOpenStep,
   onClose,
+  onRegisterSignal,
 }: Readonly<RunStepPanelProps>) {
   const headingId = useId();
   if (block === null) {
@@ -358,6 +367,14 @@ export function RunStepPanel({
       </p>
       <Owner owner={block.owner} onSelectBlock={onSelectBlock} />
       <RunStepItems items={details?.openItems ?? []} />
+      <RunStepTimers dueAts={details?.timerDueAts ?? []} />
+      <RunStepSignals
+        waits={details?.signalWaits ?? []}
+        onRegister={onRegisterSignal}
+      />
+      <RunStepIncidents waits={details?.incidentWaits ?? []} />
+      <RunStepChildren waits={details?.childWaits ?? []} />
+      <RunStepCompensations compensations={details?.compensations ?? []} />
       {details ? <StepRecords details={details} /> : null}
       <Exceptions exceptions={block.exceptions} onSelectBlock={onSelectBlock} />
       <Connections

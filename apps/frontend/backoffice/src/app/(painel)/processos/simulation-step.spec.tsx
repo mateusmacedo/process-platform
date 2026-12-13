@@ -3,11 +3,16 @@ import type { OpenStep } from '@/shared/api/process-simulation-contract';
 import { SimulationStep } from './simulation-step';
 import { openStep } from './simulation-test-kit';
 
-function renderStep(open: OpenStep, busy = false) {
+function renderStep(open: OpenStep, busy = false, expiresByExit?: boolean) {
   const onAct = vi.fn();
   render(
     <ul>
-      <SimulationStep open={open} busy={busy} onAct={onAct} />
+      <SimulationStep
+        open={open}
+        busy={busy}
+        onAct={onAct}
+        expiresByExit={expiresByExit}
+      />
     </ul>,
   );
   return onAct;
@@ -294,6 +299,29 @@ describe('SimulationStep', () => {
       step: 'preencher',
       token: 't1',
     });
+  });
+
+  it('não oferece o prazo vencido quando o desenho abre intervenção ou reatribui, que a simulação não faz', () => {
+    const timed = openStep({
+      kind: 'human-task',
+      times: {
+        dueIn: { amount: 2, unit: 'days' },
+        deadline: null,
+        duration: null,
+        until: null,
+      },
+    });
+
+    renderStep(timed, false, false);
+
+    expect(button('Concluir')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Prazo vencido' })).toBeNull();
+  });
+
+  it('segue oferecendo o prazo vencido ao temporizador e à espera com prazo, que não têm política de vencimento', () => {
+    renderStep(openStep({ kind: 'timer', waiting: 'time' }), false, false);
+
+    expect(button('Prazo vencido')).toBeTruthy();
   });
 
   it('vence o prazo da aprovação junto dos pareceres', () => {

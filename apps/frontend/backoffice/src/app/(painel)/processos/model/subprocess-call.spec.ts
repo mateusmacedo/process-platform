@@ -2,7 +2,7 @@ import type { GraphNode, InnerProcess } from './blocks';
 import { DOCUMENT_VERSION } from './document';
 import { serializeDocument } from './draft';
 import { withInnerGraph } from './subprocess';
-import { callPatch, MAX_CALL_DEPTH, nestingDepth } from './subprocess-call';
+import { callPatch } from './subprocess-call';
 import { block, link } from './test-graph';
 
 function nested(depth: number): InnerProcess {
@@ -35,13 +35,6 @@ const payment: InnerProcess = {
 
 const called = { definitionId: 'process-2', name: 'Pagamento', version: 1 };
 
-describe('nestingDepth', () => {
-  it('conta os níveis de subprocesso dentro do desenho', () => {
-    expect(nestingDepth(nested(0))).toBe(0);
-    expect(nestingDepth(nested(2))).toBe(2);
-  });
-});
-
 describe('callPatch', () => {
   it('traz a referência e a cópia do desenho principal da versão, sem as raias', () => {
     const result = callPatch({ called, documentText: textOf(payment) });
@@ -58,17 +51,17 @@ describe('callPatch', () => {
     ).toEqual(['start', 'pay']);
   });
 
-  it('recusa a versão ilegível e a que tem subprocessos demais', () => {
+  it('recusa a versão ilegível', () => {
     expect(callPatch({ called, documentText: '{quebrado' })).toEqual({
       ok: false,
       message: 'Não foi possível ler essa versão do processo.',
     });
-    expect(
-      callPatch({ called, documentText: textOf(nested(MAX_CALL_DEPTH)) }),
-    ).toEqual({
-      ok: false,
-      message: `Essa versão já tem ${MAX_CALL_DEPTH} níveis de subprocesso; escolha uma mais simples.`,
-    });
+  });
+
+  it('aceita a versão com tantos níveis de subprocesso quanto ela tiver: o limite é da validação do serviço', () => {
+    const result = callPatch({ called, documentText: textOf(nested(6)) });
+
+    expect(result.ok).toBe(true);
   });
 });
 
@@ -89,5 +82,23 @@ describe('withInnerGraph numa chamada', () => {
 
     expect(next.nodes[0]?.data.called).toBeUndefined();
     expect(next.nodes[0]?.data.process).toBe(edited);
+  });
+
+  it('desliga também a propagação do cancelamento, que só vale com a chamada', () => {
+    const caller: GraphNode = {
+      ...block({ id: 'billing', type: 'subprocess' }),
+      data: {
+        label: 'Cobrança',
+        process: payment,
+        called,
+        cancelPropagation: 'let-finish',
+      },
+    };
+    const root = { nodes: [caller], edges: [] };
+    const edited = { ...payment, nodes: payment.nodes.slice(0, 1) };
+
+    const next = withInnerGraph({ root, path: ['billing'], inner: edited });
+
+    expect(next.nodes[0]?.data.cancelPropagation).toBeUndefined();
   });
 });

@@ -116,7 +116,12 @@ export function withInnerGraph<N extends GraphNode, E extends GraphEdge>(
     candidate.id === first
       ? {
           ...candidate,
-          data: { ...candidate.data, process, called: undefined },
+          data: {
+            ...candidate.data,
+            process,
+            called: undefined,
+            cancelPropagation: undefined,
+          },
         }
       : candidate,
   );

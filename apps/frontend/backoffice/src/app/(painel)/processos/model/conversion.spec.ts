@@ -37,7 +37,7 @@ const withFields: Graph = {
 };
 
 describe('campos de cada tipo', () => {
-  it('dá à Aprovação descrição, chave, papel, responsável, instruções, prazo, marco do quadro e campos a preencher', () => {
+  it('dá à Aprovação descrição, chave, papel, responsável, instruções, prazo, política de vencimento, marco do quadro, campos a preencher e compensação', () => {
     expect(FIELDS_BY_KIND.approval).toEqual([
       'description',
       'key',
@@ -45,9 +45,86 @@ describe('campos de cada tipo', () => {
       'assignee',
       'instructions',
       'dueIn',
+      'onExpiry',
+      'expiryAssignee',
       'milestone',
       'fields',
+      'compensation',
+      'compensationAssignee',
     ]);
+  });
+
+  it('põe a política de vencimento e o responsável dela logo depois do prazo, na tarefa humana', () => {
+    const fields = FIELDS_BY_KIND['human-task'];
+
+    expect(fields.indexOf('onExpiry')).toBe(fields.indexOf('dueIn') + 1);
+    expect(fields.indexOf('expiryAssignee')).toBe(fields.indexOf('dueIn') + 2);
+    expect(fieldLabel({ kind: 'human-task', field: 'onExpiry' })).toBe(
+      'Quando o prazo vencer',
+    );
+    expect(fieldLabel({ kind: 'approval', field: 'expiryAssignee' })).toBe(
+      'Responsável da reatribuição',
+    );
+  });
+
+  it('põe a propagação do cancelamento do Subprocesso logo depois da chamada, com o nome da tela', () => {
+    const fields = FIELDS_BY_KIND.subprocess;
+
+    expect(fields.indexOf('cancelPropagation')).toBe(
+      fields.indexOf('called') + 1,
+    );
+    expect(fieldLabel({ kind: 'subprocess', field: 'cancelPropagation' })).toBe(
+      'Se a execução mãe for cancelada',
+    );
+  });
+
+  it.each([
+    'human-task',
+    'approval',
+    'automated-task',
+    'send-message',
+  ] as const)(
+    'dá à etapa %s a compensação e quem desfaz, nesta ordem',
+    (kind) => {
+      const fields = FIELDS_BY_KIND[kind];
+
+      expect(fields.indexOf('compensationAssignee')).toBe(
+        fields.indexOf('compensation') + 1,
+      );
+      expect(fields.indexOf('compensation')).toBeGreaterThan(-1);
+      expect(fieldLabel({ kind, field: 'compensation' })).toBe(
+        'Como desfazer esta etapa se o processo for cancelado',
+      );
+      expect(fieldLabel({ kind, field: 'compensationAssignee' })).toBe(
+        'Quem desfaz',
+      );
+    },
+  );
+
+  it('deixa a compensação fora dos tipos que não são de atividade nem de pessoa', () => {
+    for (const kind of [
+      'task',
+      'timer',
+      'wait-event',
+      'subprocess',
+      'end',
+    ] as const) {
+      expect(FIELDS_BY_KIND[kind]).not.toContain('compensation');
+      expect(FIELDS_BY_KIND[kind]).not.toContain('compensationAssignee');
+    }
+  });
+
+  it('deixa a propagação do cancelamento fora dos tipos que não chamam outro processo', () => {
+    for (const kind of ['task', 'human-task', 'timer', 'end'] as const) {
+      expect(FIELDS_BY_KIND[kind]).not.toContain('cancelPropagation');
+    }
+  });
+
+  it('deixa a política de vencimento fora dos tipos que não têm prazo de atendimento', () => {
+    for (const kind of ['task', 'wait-event', 'timer', 'subprocess'] as const) {
+      expect(FIELDS_BY_KIND[kind]).not.toContain('onExpiry');
+      expect(FIELDS_BY_KIND[kind]).not.toContain('expiryAssignee');
+    }
   });
 
   it('põe o responsável da Tarefa humana logo depois do papel, como o catálogo do serviço', () => {

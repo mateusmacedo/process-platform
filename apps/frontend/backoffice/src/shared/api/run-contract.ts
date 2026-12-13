@@ -4,7 +4,9 @@ import {
   isFilledText,
   isPositiveInteger,
   isRecord,
+  isTimestamp,
   knownOption,
+  optionalText,
   type UnknownRecord,
 } from '@/shared/process/stored-values';
 import { listOf } from './access-contract';
@@ -24,10 +26,26 @@ export const RUN_LIFECYCLES: readonly RunLifecycle[] = [
   'closed',
 ];
 
-/** O que a etapa em curso espera: uma pessoa (pela tarefa) ou o quadro aplicar um marco. */
-export type ActivationWaiting = 'person' | 'milestone';
+/**
+ * O que a etapa em curso espera: uma pessoa (pela tarefa), o quadro aplicar um marco, o vencimento de um temporizador,
+ * um sinal, uma pessoa resolver um incidente ou a execução filha acabar.
+ */
+export type ActivationWaiting =
+  | 'person'
+  | 'milestone'
+  | 'time'
+  | 'signal'
+  | 'incident'
+  | 'child';
 
-const WAITINGS: readonly ActivationWaiting[] = ['person', 'milestone'];
+const WAITINGS: readonly ActivationWaiting[] = [
+  'person',
+  'milestone',
+  'time',
+  'signal',
+  'incident',
+  'child',
+];
 
 /** Como a execução começou: pela coluna de início do vínculo ou à mão, no cartão. */
 export type RunTrigger = 'column' | 'manual';
@@ -65,15 +83,27 @@ const OUTCOME_KINDS: readonly OutcomeKind[] = [
 
 /** Uma etapa em curso da execução; a que espera pessoa traz a tarefa. */
 export interface RunActivation {
-  /** No formato `<runId>.<activationId>`; `null` na etapa que espera um marco. */
+  /** O identificador da ativação, que o pedido de sinal usa para dizer qual etapa recebe; vazio quando o serviço não o enviou. */
+  readonly activationId: string;
+  /** No formato `<runId>.<activationId>`; `null` na etapa que não espera pessoa (marco, temporizador, sinal). */
   readonly taskId: string | null;
   /** O endereço da etapa no desenho, com os subprocessos separados por `/`. */
   readonly step: string;
   readonly stepName: string;
   readonly waiting: ActivationWaiting;
   readonly milestone: string | null;
+  /** O vencimento da espera (ISO 8601), como o do temporizador ou o prazo do sinal; sem ele, a espera não tem vencimento conhecido. */
+  readonly dueAt?: string;
+  /** O evento que a etapa de sinal espera; sem ele, o nó não define o evento e quem registra o sinal o informa. */
+  readonly eventName?: string;
   /** O item do "para cada" que a etapa resolve; sem ele, a etapa não é de um item. */
   readonly item?: CollectionItem;
+  /** O incidente que a etapa `incident` espera resolver; sem ele, a etapa não é de um incidente. */
+  readonly incidentId?: string;
+  /** A execução filha que a etapa `child` espera terminar; sem ela, a etapa não é de uma filha. */
+  readonly childRunId?: string;
+  /** O endereço da etapa concluída que esta ativação desfaz (compensação); sem ele, a ativação não é de uma compensação. */
+  readonly compensationOf?: string;
 }
 
 export interface RunPending {
@@ -118,6 +148,10 @@ export interface RunData {
   readonly data: RunProcessData | null;
   readonly pending: RunPending | null;
   readonly closing: RunClosing | null;
+  /** A execução mãe, quando esta é uma execução filha de um subprocesso; `null` na execução que não é filha. */
+  readonly parentRunId: string | null;
+  /** A etapa da mãe (`activationId`) que originou esta filha; `null` na execução que não é filha. */
+  readonly parentActivationId: string | null;
 }
 
 /** Um fato da linha do tempo da execução, como o serviço o gravou. */
@@ -147,12 +181,18 @@ function toActivation(value: unknown): RunActivation | null {
     return null;
   }
   return {
+    activationId: textOrEmpty(value.activationId),
     taskId: textOrNull(value.taskId),
     step: value.step,
     stepName: isFilledText(value.stepName) ? value.stepName : value.step,
     waiting,
     milestone: textOrNull(value.milestone),
+    dueAt: isTimestamp(value.dueAt) ? value.dueAt : undefined,
+    eventName: optionalText(value.eventName),
     item: toCollectionItem(value.item) ?? undefined,
+    incidentId: optionalText(value.incidentId),
+    childRunId: optionalText(value.childRunId),
+    compensationOf: optionalText(value.compensationOf),
   };
 }
 
@@ -247,6 +287,29 @@ function stateOf(value: UnknownRecord): RunState | null {
   return { lifecycle, trigger, activations, milestones };
 }
 
+/** O recibo que o serviço devolve ao aceitar um sinal: a ativação, o evento e quando o pedido foi recebido. */
+export interface SignalReceipt {
+  readonly activationId: string;
+  readonly eventName: string;
+  readonly receivedAt: string;
+}
+
+/** Lê o recibo do sinal; `null` quando ele sai do formato. */
+export function toSignalReceipt(value: unknown): SignalReceipt | null {
+  if (
+    !isRecord(value) ||
+    !isFilledText(value.activationId) ||
+    !isFilledText(value.eventName)
+  ) {
+    return null;
+  }
+  return {
+    activationId: value.activationId,
+    eventName: value.eventName,
+    receivedAt: textOrEmpty(value.receivedAt),
+  };
+}
+
 /** Lê uma execução do contrato do `run`; `null` quando ela sai do formato. */
 export function toRun(value: unknown): RunData | null {
   if (!isRecord(value)) {
@@ -271,6 +334,8 @@ export function toRun(value: unknown): RunData | null {
     data: toRunProcessData(value.data),
     pending: toPending(value.pending),
     closing: toClosing(value.closing),
+    parentRunId: textOrNull(value.parentRunId),
+    parentActivationId: textOrNull(value.parentActivationId),
   };
 }
 

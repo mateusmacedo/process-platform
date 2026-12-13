@@ -1,25 +1,29 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import { RUNS_HREF } from '@/shared/process/run-links';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { RunSituation } from './run-situation';
-import { useRunView } from './use-run-view';
+import { type RunViewReading, useRunView } from './use-run-view';
 
-interface WorkspaceRunDiagramProps {
+/** O cabeçalho da página; `parentRunId` é a execução mãe, ou `null` enquanto lê e quando a execução não é filha. */
+export type RenderRunHeader = (parentRunId: string | null) => ReactNode;
+
+interface RunReadingProps {
+  readonly reading: RunViewReading;
+  readonly reload: () => void;
   readonly workspaceId: string;
-  readonly runId: string;
 }
 
-function WorkspaceRunDiagram({
+function RunReading({
+  reading,
+  reload,
   workspaceId,
-  runId,
-}: Readonly<WorkspaceRunDiagramProps>) {
-  const { reading, reload } = useRunView({ workspaceId, runId });
+}: Readonly<RunReadingProps>) {
   const [notice, setNotice] = useState('');
   if (reading.kind === 'loading') {
     return <LoadingState label="Carregando a execução…" rows={4} />;
@@ -57,18 +61,45 @@ function WorkspaceRunDiagram({
   );
 }
 
+interface WorkspaceRunDiagramProps {
+  readonly workspaceId: string;
+  readonly runId: string;
+  readonly renderHeader?: RenderRunHeader;
+}
+
+function WorkspaceRunDiagram({
+  workspaceId,
+  runId,
+  renderHeader,
+}: Readonly<WorkspaceRunDiagramProps>) {
+  const { reading, reload } = useRunView({ workspaceId, runId });
+  const parentRunId =
+    reading.kind === 'ready' ? reading.view.run.parentRunId : null;
+  return (
+    <>
+      {renderHeader?.(parentRunId)}
+      <RunReading reading={reading} reload={reload} workspaceId={workspaceId} />
+    </>
+  );
+}
+
 export interface RunDiagramProps {
   /** A execução pedida no endereço (`?run=<runId>`). */
   readonly runId: string;
+  /** O cabeçalho da página, que a execução completa com o link da mãe quando é filha; sem ele, só o diagrama. */
+  readonly renderHeader?: RenderRunHeader;
 }
 
 /** Diagrama da execução pedida no endereço, com a situação e o desenho lidos da API do painel (ADR 0017). */
-export function RunDiagram({ runId }: Readonly<RunDiagramProps>) {
+export function RunDiagram({ runId, renderHeader }: Readonly<RunDiagramProps>) {
   const session = useOptionalSession();
   const workspaceId = session?.activeWorkspace?.id;
   if (!workspaceId) {
     return (
-      <EmptyState message="Escolha um espaço de trabalho para ver a execução." />
+      <>
+        {renderHeader?.(null)}
+        <EmptyState message="Escolha um espaço de trabalho para ver a execução." />
+      </>
     );
   }
   return (
@@ -76,6 +107,7 @@ export function RunDiagram({ runId }: Readonly<RunDiagramProps>) {
       key={workspaceId}
       workspaceId={workspaceId}
       runId={runId}
+      renderHeader={renderHeader}
     />
   );
 }
