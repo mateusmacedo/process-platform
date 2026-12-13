@@ -1,5 +1,6 @@
 package dev.playground.task.persistence;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.playground.task.core.domain.model.Decided;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskForm;
@@ -38,11 +39,13 @@ final class TaskParts {
 
   /**
    * NOTE: {@code initialValues} nulo é de uma tarefa gravada antes dos valores
-   * iniciais, e o formulário dela começa vazio.
+   * iniciais, e o formulário dela começa vazio. {@code description} só existe
+   * na tarefa com descrição (a de compensação) e sai do JSON nas demais.
    */
   record FormEntry(String kind, String resolution, List<OptionEntry> choices,
       List<ExceptionEntry> exceptions, List<FieldEntry> fields,
-      Map<String, Object> initialValues, ItemEntry item) {
+      Map<String, Object> initialValues, ItemEntry item,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String description) {
   }
 
   /**
@@ -71,7 +74,8 @@ final class TaskParts {
         form.resolution().value(), optionEntries(form.choices()),
         exceptionEntries(form.exceptions()), fields, form.initialValues(),
         form.item().map(item -> new ItemEntry(item.index(), item.value()))
-            .orElse(null)));
+            .orElse(null),
+        form.description().orElse(null)));
   }
 
   static TaskForm form(String json) {
@@ -94,7 +98,8 @@ final class TaskParts {
     Optional<TaskForm.Item> item = Optional.ofNullable(entry.item())
         .map(stored -> new TaskForm.Item(stored.index(), stored.value()));
     return new TaskForm(kind, resolution, options(entry.choices()),
-        exceptions(entry.exceptions()), fields, initials, item);
+        exceptions(entry.exceptions()), fields, initials, item,
+        Optional.ofNullable(entry.description()));
   }
 
   private static Optional<TaskForm.ItemType> itemTypeOf(FieldEntry field) {
