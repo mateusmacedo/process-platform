@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
 /**
@@ -39,7 +38,7 @@ final class ChildItems {
     item.putAll(RunTable.keyOf(RunTable.run(workspace, mother),
         sortKey(run)));
     return List.of(TransactWriteItem.builder()
-        .put(Put.builder().tableName(table).item(item).build()).build());
+        .put(put -> put.tableName(table).item(item)).build());
   }
 
   /** As filhas ordenam pelo início e, no mesmo instante, pelo id. */
