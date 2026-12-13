@@ -1,6 +1,8 @@
 import { ServiceRefusal } from '../service-refusal';
-import type { InterventionKind, RunRecord, TaskRecord } from './records';
-import { closeRun } from './run-flow';
+import { beginCancellation } from './cancellation';
+import { pauseChildren, resumeChildren } from './child-runs';
+import type { InterventionKind, RunRecord } from './records';
+import { pauseRun, resumeRun } from './run-pausing';
 import type { ExecutionWorld } from './world';
 
 const CONFLICT = 409;
@@ -31,10 +33,20 @@ interface RequestedIntervention {
   readonly run: RunRecord;
 }
 
-/** As recusas do `run` ao pedido: a execução encerrada, a pausa da já pausada e a retomada da que não está. */
+/**
+ * As recusas do `run` ao pedido: a execução encerrada, a pausa e a retomada da filha (valem na mãe, e as filhas
+ * acompanham), a pausa da já pausada e a retomada da que não está.
+ */
 function requireAccepted({ kind, run }: RequestedIntervention): void {
   if (run.lifecycle === 'closed' || run.lifecycle === 'cancelling') {
     refuse({ code: 'run_closed', message: 'A execução já terminou.' });
+  }
+  if (kind !== 'cancel' && run.parentRunId !== undefined) {
+    refuse({
+      code: 'run_is_child',
+      message:
+        'Esta é uma execução filha: pausar e retomar valem na execução mãe.',
+    });
   }
   if (kind === 'pause' && run.lifecycle === 'paused') {
     refuse({ code: 'run_paused', message: 'A execução já está pausada.' });
@@ -47,51 +59,48 @@ function requireAccepted({ kind, run }: RequestedIntervention): void {
   }
 }
 
-interface TaskStateChange {
-  readonly world: ExecutionWorld;
-  readonly run: RunRecord;
-  readonly from: TaskRecord['state'];
-  readonly to: TaskRecord['state'];
-}
-
-/** A pausa bloqueia as tarefas abertas da execução, e a retomada as abre de novo, como o `task` faz. */
-function moveTasks({ world, run, from, to }: TaskStateChange): void {
-  for (const task of world.tasks) {
-    if (task.runId === run.runId && task.state === from) {
-      world.saveTask({ ...task, state: to });
-    }
-  }
-}
-
-/** O motor atende o pedido na hora: a pausa, a retomada ou o cancelamento, com os fatos na linha do tempo. */
+/**
+ * O motor atende o pedido na hora: a pausa, a retomada ou o cancelamento, com os fatos na linha do tempo. A pausa e a
+ * retomada chegam às filhas em andamento; o cancelamento desfaz as etapas concluídas que têm compensação, uma por vez, e
+ * só então fecha a execução (veja `beginCancellation`).
+ */
 function applyIntervention(params: InterventionParams): void {
-  const { world, runId, kind, reason } = params;
+  const { world, runId, kind } = params;
   const run = world.run(runId);
   if (kind === 'cancel') {
-    closeRun({ world, run, cause: 'cancelled', reason });
+    beginCancellation({ world, run });
     return;
   }
-  const paused = kind === 'pause';
-  const changed = world.saveRun({
-    ...run,
-    lifecycle: paused ? 'paused' : 'active',
-    pending: null,
-  });
-  world.record({
-    run: changed,
-    type: paused ? 'run.paused.v1' : 'run.resumed.v1',
-  });
-  moveTasks({
-    world,
-    run: changed,
-    from: paused ? 'open' : 'blocked',
-    to: paused ? 'blocked' : 'open',
-  });
+  if (kind === 'pause') {
+    pauseChildren({ world, run });
+    pauseRun({ world, run });
+    return;
+  }
+  resumeRun({ world, run });
+  resumeChildren({ world, run });
+}
+
+export interface SafePoint {
+  readonly world: ExecutionWorld;
+  readonly runId: string;
+}
+
+/**
+ * O ponto seguro chegou: a pausa pedida que o teste segurou (`world.holdPauses`) é aplicada, com o `run.paused.v1`, e as
+ * tarefas abertas passam a bloqueadas.
+ */
+export function reachSafePoint({ world, runId }: SafePoint): void {
+  const { pending } = world.run(runId);
+  if (pending?.kind !== 'pause') {
+    throw new Error(`A execução ${runId} não tem pausa pedida para aplicar.`);
+  }
+  applyIntervention({ world, runId, kind: 'pause', reason: pending.reason });
 }
 
 /**
  * O pedido de pausar, retomar ou cancelar, como o `run` o aceita: a resposta `202` traz a execução com o pedido
- * pendente, e o motor o atende logo depois, para a tela, ao ler de novo, mostrar a próxima situação.
+ * pendente, e o motor o atende logo depois, para a tela, ao ler de novo, mostrar a próxima situação. A pausa que o teste
+ * segurou fica pedida (`pending.kind: pause` com a execução ativa) até `reachSafePoint`.
  */
 export function intervene(params: InterventionParams): RunRecord {
   const { world, runId, kind, reason } = params;
@@ -112,6 +121,9 @@ export function intervene(params: InterventionParams): RunRecord {
     type: REQUESTED_FACTS[kind],
     body: { reason },
   });
+  if (kind === 'pause' && world.holdsPauses) {
+    return requested;
+  }
   applyIntervention(params);
   return requested;
 }

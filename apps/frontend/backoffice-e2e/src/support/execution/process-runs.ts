@@ -6,23 +6,27 @@ import type {
   ProcessTask,
   RunReservation,
 } from '../board-service/execution-port';
-import type { AssigneeRecord, RunLifecycle, TaskRecord } from './records';
-import { beginRun, resolveStep, settleWaitingMilestone } from './run-flow';
+import { completeChild, failChild } from './child-runs';
+import {
+  type ResolutionRequest,
+  requestResolution,
+} from './incident-resolution';
+import { expireCapacityWaitWithIncident } from './incidents';
+import { reachSafePoint } from './interventions';
+import type {
+  AssigneeRecord,
+  IncidentRecord,
+  RunLifecycle,
+  TaskRecord,
+} from './records';
+import { beginRun, settleWaitingMilestone } from './run-flow';
 import type { RunScript } from './run-scripts';
 import { assignTask, claimTask } from './task-claims';
 import { decideTask } from './task-decisions';
+import { expireTask } from './task-expiry';
 import { isDue } from './task-rules';
-import type { ExecutionWorld } from './world';
-
-const EXPIRED_EXIT = 'expired';
-/**
- * WHY: a tarefa final não muda com o vencimento, como no `task`; a decidida também não, porque o `run` simulado já
- * aplicou a decisão e a etapa não está mais em curso.
- */
-const WITHDRAWABLE: ReadonlySet<TaskRecord['state']> = new Set([
-  'open',
-  'blocked',
-]);
+import { elapseTimer, receiveSignal } from './waits';
+import type { ExecutionWorld, IncidentOf } from './world';
 
 export interface CardRunStart {
   readonly cardId: string;
@@ -43,6 +47,24 @@ export interface ClaimBy {
 export interface AssignmentOf {
   readonly taskId: string;
   readonly assignee: AssigneeRecord;
+}
+
+export interface ActivationOfStep {
+  readonly runId: string;
+  readonly stepName: string;
+}
+
+export interface ActivationOf {
+  readonly runId: string;
+  readonly activationId: string;
+}
+
+export interface SignalElsewhere extends ActivationOf {
+  readonly eventName: string;
+}
+
+export interface ResolveElsewhere extends IncidentOf {
+  readonly request: ResolutionRequest;
 }
 
 /**
@@ -199,33 +221,120 @@ export class ProcessRuns implements ExecutionPort {
 
   /**
    * O prazo da tarefa venceu, e o temporizador do `run` disparou: a tarefa fica vencida (`task.withdrawn.v1` com o
-   * motivo `expired`), e a execução segue para a parada seguinte do roteiro, que faz o papel do caminho "Prazo
-   * expirado".
+   * motivo `expired`), e o `run` faz o que o bloco manda em `onExpiry`: sem política, a execução segue para a parada
+   * seguinte do roteiro, que faz o papel do caminho "Prazo expirado"; com `open-incident`, a etapa para num incidente
+   * (`task-expired`); com `reassign`, a etapa abre de novo.
    */
   expire(taskId: string): TaskRecord {
-    const task = this.world.task(taskId);
-    if (!WITHDRAWABLE.has(task.state)) {
-      return task;
+    return expireTask({ world: this.world, taskId });
+  }
+
+  /**
+   * O prazo da espera por vaga do card venceu: o `board` marca a falha no card e o `run` abre o incidente
+   * (`capacity-expired`) na etapa que esperava o marco; o "Tentar de novo" do quadro deixa de soltar o processo, que
+   * espera a resolução.
+   */
+  expireCapacityWait(cardId: string): void {
+    expireCapacityWaitWithIncident({ world: this.world, cardId });
+  }
+
+  /** O id do último incidente da etapa na execução, para as leituras do teste e para `resolveElsewhere`. */
+  incidentIdOf({ runId, stepName }: ActivationOfStep): string {
+    const found = this.world.incidents
+      .filter(
+        (incident) =>
+          incident.runId === runId && incident.stepName === stepName,
+      )
+      .at(-1);
+    if (found === undefined) {
+      throw new Error(
+        `A execução ${runId} não tem incidente na etapa ${stepName}.`,
+      );
     }
-    const expired = this.world.saveTask({ ...task, state: 'expired' });
-    const run = this.world.run(task.runId);
-    this.world.record({
-      run,
-      type: 'task.withdrawn.v1',
-      body: { taskId, step: task.step, reason: EXPIRED_EXIT },
-      actor: 'system',
-    });
-    resolveStep({
-      world: this.world,
-      run,
-      task: expired,
-      exits: [EXPIRED_EXIT],
-    });
-    return expired;
+    return found.incidentId;
+  }
+
+  /** O id da filha que a etapa da mãe espera agora, para o teste abrir a execução dela e fechá-la. */
+  childRunIdOf({ runId, stepName }: ActivationOfStep): string {
+    const found = this.world
+      .run(runId)
+      .activations.find(
+        (activation) =>
+          activation.stepName === stepName &&
+          activation.childRunId !== undefined,
+      );
+    if (found?.childRunId === undefined) {
+      throw new Error(
+        `A execução ${runId} não espera uma execução filha na etapa ${stepName}.`,
+      );
+    }
+    return found.childRunId;
+  }
+
+  /** A filha concluiu, sem passar pela tela: a mãe segue com a saída da etapa (`run.child-closed.v1` e a decisão). */
+  completeChild(childRunId: string): void {
+    completeChild({ world: this.world, run: this.world.run(childRunId) });
+  }
+
+  /** A filha falhou, sem passar pela tela: a mãe abre o incidente `child-failed` na etapa que a esperava. */
+  failChild(childRunId: string): void {
+    failChild({ world: this.world, run: this.world.run(childRunId) });
+  }
+
+  /** O incidente como o `run` o guarda agora, para o teste esperar o efeito de uma ação com `expect.poll`. */
+  incidentById({ runId, incidentId }: IncidentOf): IncidentRecord {
+    return this.world.incident({ runId, incidentId });
+  }
+
+  /** Outra pessoa resolve o incidente, sem passar pela tela, com as regras do `run`: para o teste da tela desatualizada. */
+  resolveElsewhere({ runId, incidentId, request }: ResolveElsewhere): void {
+    requestResolution({ world: this.world, runId, incidentId, request });
   }
 
   /** A situação da última execução do card; `undefined` sem nenhuma. */
   lifecycleOf(cardId: string): RunLifecycle | undefined {
     return this.world.lifecycleOf(cardId);
+  }
+
+  /** Os tipos dos fatos da linha do tempo da execução, do mais recente ao mais antigo, para o teste conferir o que o motor gravou. */
+  timelineTypes(runId: string): readonly string[] {
+    return this.world.timeline(runId).map((entry) => entry.type);
+  }
+
+  /**
+   * Segura as próximas pausas no pedido: a execução fica ativa, com `pending.kind: pause`, e a tela mostra "Pausa
+   * solicitada" até `reachSafePoint`. Sem isto, o motor simulado pausa na hora, como quando nada atrasa o ponto seguro.
+   */
+  holdPauses(): void {
+    this.world.holdPauses();
+  }
+
+  /** As etapas em curso chegaram ao ponto seguro: a pausa pedida vira `paused`, com o `run.paused.v1`. */
+  reachSafePoint(runId: string): void {
+    reachSafePoint({ world: this.world, runId });
+  }
+
+  /** O id da última ativação da etapa na execução, para `elapse` e `signalElsewhere` e as leituras do teste. */
+  activationIdOf({ runId, stepName }: ActivationOfStep): string {
+    const found = this.world
+      .run(runId)
+      .activations.filter((activation) => activation.stepName === stepName)
+      .at(-1);
+    if (found === undefined) {
+      throw new Error(
+        `A execução ${runId} não tem a etapa ${stepName} em curso.`,
+      );
+    }
+    return found.activationId;
+  }
+
+  /** O temporizador venceu, e o `run` segue a etapa para a parada seguinte do roteiro (a ativação `time` sai). */
+  elapse({ runId, activationId }: ActivationOf): void {
+    elapseTimer({ world: this.world, runId, activationId });
+  }
+
+  /** Outra pessoa registra o sinal, sem passar pela tela, com as regras do `run`: para o teste da tela já desatualizada. */
+  signalElsewhere({ runId, activationId, eventName }: SignalElsewhere): void {
+    receiveSignal({ world: this.world, runId, activationId, eventName });
   }
 }

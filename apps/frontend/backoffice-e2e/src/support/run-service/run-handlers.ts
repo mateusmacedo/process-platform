@@ -1,12 +1,14 @@
 import { collectionProgress } from '../execution/collections';
 import { intervene } from '../execution/interventions';
 import type {
+  ActivationRecord,
   InterventionKind,
   JsonObject,
   RunLifecycle,
   RunRecord,
   TimelineRecord,
 } from '../execution/records';
+import { receiveSignal } from '../execution/waits';
 import type { ExecutionWorld } from '../execution/world';
 import type {
   ServiceAnswer,
@@ -14,6 +16,7 @@ import type {
   ServiceHandlers,
   ServiceRequest,
 } from '../service-types';
+import { INCIDENT_HANDLERS } from './incident-handlers';
 
 const OK = 200;
 const ACCEPTED = 202;
@@ -53,6 +56,24 @@ function stepStatesView(run: RunRecord): JsonObject {
   return { stepStates: { states: {}, takenExits: [], progress } };
 }
 
+/** A etapa em curso no formato do `RunActivation` do `run`: `dueAt` e `eventName` só nas esperas que os têm. */
+function activationView(activation: ActivationRecord): JsonObject {
+  return {
+    activationId: activation.activationId,
+    taskId: activation.taskId,
+    step: activation.step,
+    stepName: activation.stepName,
+    waiting: activation.waiting,
+    milestone: activation.milestone,
+    item: activation.item ?? null,
+    dueAt: activation.dueAt ?? null,
+    eventName: activation.eventName ?? null,
+    incidentId: activation.incidentId ?? null,
+    childRunId: activation.childRunId ?? null,
+    compensationOf: activation.compensationOf ?? null,
+  };
+}
+
 /** A execução no formato do `RunResponse` do `run`. */
 export function runView(run: RunRecord): JsonObject {
   return {
@@ -69,14 +90,9 @@ export function runView(run: RunRecord): JsonObject {
     startedBy: run.startedBy,
     startedAt: run.startedAt,
     lifecycle: run.lifecycle,
-    activations: run.activations.map((activation) => ({
-      taskId: activation.taskId,
-      step: activation.step,
-      stepName: activation.stepName,
-      waiting: activation.waiting,
-      milestone: activation.milestone,
-      item: activation.item ?? null,
-    })),
+    parentRunId: run.parentRunId ?? null,
+    parentActivationId: run.parentActivationId ?? null,
+    activations: run.activations.map(activationView),
     data: dataView(run),
     ...stepStatesView(run),
     pending: run.pending === null ? null : { ...run.pending },
@@ -107,6 +123,12 @@ function lifecycleOf(query: URLSearchParams): RunLifecycle | undefined {
 
 function listRuns({ world, query }: RunRequest): ServiceAnswer {
   return runsPage(world.listRuns({ lifecycle: lifecycleOf(query) }));
+}
+
+/** As filhas da execução, das iniciadas há mais tempo para as mais novas, numa página só; a mãe que não existe é `404`. */
+function listChildren({ world, params }: RunRequest): ServiceAnswer {
+  const mother = world.run(params.runId);
+  return runsPage(world.childrenOf(mother.runId));
 }
 
 function listCardRuns({ world, params }: RunRequest): ServiceAnswer {
@@ -141,13 +163,32 @@ function intervention(kind: InterventionKind): ServiceHandler<ExecutionWorld> {
   };
 }
 
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** O sinal registrado: `202` com o recibo; a recusa (`run_closed`, `activation_not_waiting`) sai do motor simulado. */
+function signal({ world, params, body }: RunRequest): ServiceAnswer {
+  const asked = (body ?? {}) as JsonObject;
+  const receipt = receiveSignal({
+    world,
+    runId: params.runId,
+    activationId: textOf(asked.activationId),
+    eventName: textOf(asked.eventName),
+  });
+  return { status: ACCEPTED, body: receipt };
+}
+
 /** Os handlers do `run`, pelo método e pelo caminho do contrato depois de `/v1/workspaces/{workspaceId}`. */
 export const RUN_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'get /runs': listRuns,
   'get /cards/{cardId}/runs': listCardRuns,
   'get /runs/{runId}': viewRun,
+  'get /runs/{runId}/children': listChildren,
   'get /runs/{runId}/timeline': listTimeline,
   'post /runs/{runId}/cancellations': intervention('cancel'),
   'post /runs/{runId}/pauses': intervention('pause'),
   'post /runs/{runId}/resumptions': intervention('resume'),
+  'post /runs/{runId}/signals': signal,
+  ...INCIDENT_HANDLERS,
 };

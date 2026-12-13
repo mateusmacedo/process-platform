@@ -3,6 +3,7 @@ import type { BoardWorld } from '../board-service/world';
 import type { ProcessWorld } from '../process-service/world';
 import { notFound } from '../service-refusal';
 import type {
+  IncidentRecord,
   JsonObject,
   RunLifecycle,
   RunRecord,
@@ -28,6 +29,11 @@ export interface FactParams {
   readonly actor?: string;
 }
 
+export interface IncidentOf {
+  readonly runId: string;
+  readonly incidentId: string;
+}
+
 export interface RunQuery {
   /** Só as execuções nesta situação; sem ela, todas. */
   readonly lifecycle?: RunLifecycle;
@@ -51,9 +57,11 @@ export class ExecutionWorld {
   private readonly scripts = new Map<string, RunScript>();
   private runList: readonly RunRecord[] = [];
   private taskList: readonly TaskRecord[] = [];
+  private incidentList: readonly IncidentRecord[] = [];
   private readonly timelines = new Map<string, readonly TimelineRecord[]>();
   private heldStarts: readonly RunReservation[] = [];
   private holding = false;
+  private pausesHeld = false;
   private sequence = 0;
 
   constructor({ workspaceId, board, processes, caller }: ExecutionWorldParams) {
@@ -79,6 +87,11 @@ export class ExecutionWorld {
 
   get tasks(): readonly TaskRecord[] {
     return this.taskList;
+  }
+
+  /** Os incidentes do workspace, dos abertos há mais tempo para os mais novos, em qualquer estado. */
+  get incidents(): readonly IncidentRecord[] {
+    return this.incidentList;
   }
 
   /** Um número novo, para os ids das ativações e dos fatos. */
@@ -121,6 +134,15 @@ export class ExecutionWorld {
     return held;
   }
 
+  /** Segura as próximas pausas no pedido: a execução fica ativa, com a pausa pendente, até o ponto seguro do teste. */
+  holdPauses(): void {
+    this.pausesHeld = true;
+  }
+
+  get holdsPauses(): boolean {
+    return this.pausesHeld;
+  }
+
   addRun(run: RunRecord): RunRecord {
     this.runList = [...this.runList, run];
     return run;
@@ -132,6 +154,43 @@ export class ExecutionWorld {
       candidate.runId === run.runId ? run : candidate,
     );
     return run;
+  }
+
+  addIncident(incident: IncidentRecord): IncidentRecord {
+    this.incidentList = [...this.incidentList, incident];
+    return incident;
+  }
+
+  /** Grava a versão nova do incidente: o número (`incident-<n>`) se repete entre execuções, então vale o par. */
+  saveIncident(incident: IncidentRecord): IncidentRecord {
+    this.incidentList = this.incidentList.map((candidate) =>
+      candidate.runId === incident.runId &&
+      candidate.incidentId === incident.incidentId
+        ? incident
+        : candidate,
+    );
+    return incident;
+  }
+
+  /** O incidente da execução, ou a recusa `404 not_found` como o `run` a faz. */
+  incident({ runId, incidentId }: IncidentOf): IncidentRecord {
+    const found = this.incidentList.find(
+      (candidate) =>
+        candidate.runId === runId && candidate.incidentId === incidentId,
+    );
+    if (found === undefined) {
+      throw notFound('O incidente não foi encontrado.');
+    }
+    return found;
+  }
+
+  /** O fim da execução fecha os incidentes que ainda esperavam uma pessoa. */
+  closeIncidentsOf(runId: string): void {
+    this.incidentList = this.incidentList.map((incident) =>
+      incident.runId === runId && incident.state === 'open'
+        ? { ...incident, state: 'closed' }
+        : incident,
+    );
   }
 
   addTask(task: TaskRecord): TaskRecord {
@@ -161,6 +220,11 @@ export class ExecutionWorld {
       return this.runList;
     }
     return this.runList.filter((run) => run.lifecycle === lifecycle);
+  }
+
+  /** As filhas da execução, das iniciadas há mais tempo para as mais novas. */
+  childrenOf(runId: string): readonly RunRecord[] {
+    return this.runList.filter((run) => run.parentRunId === runId);
   }
 
   runsOfCard(cardId: string): readonly RunRecord[] {

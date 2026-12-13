@@ -16,12 +16,14 @@ import {
   situationTitle,
 } from './support/card-process-screen';
 import { EXAMPLE_PROCESS, MAIN_PROCESS_ID } from './support/process-documents';
+import { returnToTab } from './support/return-to-tab';
 import { test } from './support/session-test';
 
 const CARD = 'Item 4';
 const CARD_ID = 'item-4';
 const STEP = 'Primeira etapa';
-const PAUSED = 'Pausa pedida. As etapas param de aceitar decisão em instantes.';
+const PAUSED =
+  'Pausa pedida. A execução fica pausada quando as etapas em curso chegarem a um ponto seguro; até lá, as etapas não aceitam decisão.';
 const RESUMED =
   'Retomada pedida. As etapas voltam a aceitar decisão em instantes.';
 
@@ -64,6 +66,54 @@ test.describe('processos: pausar e retomar a execução', () => {
     ).toBeVisible();
     await completeStep({ page, section, stepName: STEP });
     await expect(section).toContainText('O processo terminou: Concluído.');
+  });
+
+  test('pedida, a pausa fica solicitada e só vale quando as etapas chegam ao ponto seguro', async ({
+    page,
+    runs,
+  }) => {
+    runs.holdPauses();
+    const runId = runs.startOnCard({
+      cardId: CARD_ID,
+      bindingKey: MAIN_PROCESS_ID,
+    });
+    await openBoard(page);
+    const section = await openCardProcess({ page, cardTitle: CARD });
+
+    await section.getByRole('button', { name: 'Pausar processo' }).click();
+
+    await expect(announcement(page)).toHaveText(PAUSED);
+    await expect(situationTitle(section, 'Pausa solicitada')).toBeVisible();
+    await expect(section).toContainText(
+      'O processo pausa quando as etapas em curso chegarem a um ponto seguro. As etapas já não aceitam decisão.',
+    );
+    await expect(
+      runStep({ section, name: STEP }).getByRole('button', {
+        name: 'Decidir a etapa',
+      }),
+    ).toBeDisabled();
+    await expect(
+      section.getByRole('button', { name: 'Pausar processo' }),
+    ).toBeDisabled();
+    await expect(
+      section.getByRole('button', { name: 'Retomar processo' }),
+    ).toHaveCount(0);
+    expect(runs.lifecycleOf(CARD_ID)).toBe('active');
+    expect(runs.world.run(runId).pending?.kind).toBe('pause');
+    expect(runs.world.tasks.map((task) => task.state)).toEqual(['open']);
+    expect(runs.timelineTypes(runId)).not.toContain('run.paused.v1');
+
+    runs.reachSafePoint(runId);
+    await returnToTab(page);
+
+    await expect(situationTitle(section, 'Processo pausado')).toBeVisible();
+    await expect(situationTitle(section, 'Pausa solicitada')).toHaveCount(0);
+    await expect(
+      section.getByRole('button', { name: 'Retomar processo' }),
+    ).toBeEnabled();
+    expect(runs.lifecycleOf(CARD_ID)).toBe('paused');
+    expect(runs.world.tasks.map((task) => task.state)).toEqual(['blocked']);
+    expect(runs.timelineTypes(runId)).toContain('run.paused.v1');
   });
 
   test('pausada e retomada pelo diagrama da execução', async ({

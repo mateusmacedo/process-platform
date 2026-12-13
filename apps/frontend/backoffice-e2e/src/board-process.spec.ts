@@ -278,7 +278,7 @@ test.describe('quadro kanban: execução do processo no card', () => {
     await confirm.getByRole('button', { name: 'Cancelar processo' }).click();
 
     await expect(announcement(page)).toHaveText(
-      'Cancelamento pedido. O processo encerra em instantes.',
+      'Cancelamento pedido. O processo encerra quando as etapas a desfazer, se houver, terminarem.',
     );
     await expect(situationTitle(section, 'Movimento salvo')).toBeVisible();
     await expect(section).toContainText(
