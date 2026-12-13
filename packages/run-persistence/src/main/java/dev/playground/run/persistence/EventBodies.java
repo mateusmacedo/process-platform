@@ -110,12 +110,25 @@ final class EventBodies {
       if (field.type() == TaskForm.FieldType.CHOICE) {
         texts(entry.putArray("options"), field.options());
       }
+      field.itemType()
+          .ifPresent(itemType -> entry.put("itemType", itemType.value()));
     }
     initials(body.putObject("initialValues"), form.initialValues());
+    form.item().ifPresent(item -> item(body.putObject("item"), item));
     dispatched.assignee().ifPresent(assignee -> assignee(body, assignee));
     dispatched.dueAt()
         .ifPresent(dueAt -> body.put("dueAt", dueAt.toString()));
     return body;
+  }
+
+  /** O item do "para cada": a posição e o valor, texto ou número. */
+  private static void item(ObjectNode target, TaskForm.Item item) {
+    target.put("index", item.index());
+    if (item.value() instanceof String text) {
+      target.put("value", text);
+    } else {
+      target.put("value", ((Number) item.value()).doubleValue());
+    }
   }
 
   private static void assignee(ObjectNode body, TaskAssignee assignee) {
@@ -123,14 +136,18 @@ final class EventBodies {
         .put("id", assignee.id());
   }
 
-  /** O valor inicial é texto ou marca ({@code TaskForm}). */
+  /** O valor inicial é texto, marca ou lista de textos ({@code TaskForm}). */
   private static void initials(ObjectNode target,
       Map<String, Object> initialValues) {
     for (Map.Entry<String, Object> entry : initialValues.entrySet()) {
-      if (entry.getValue() instanceof Boolean mark) {
-        target.put(entry.getKey(), mark);
-      } else {
-        target.put(entry.getKey(), (String) entry.getValue());
+      Object value = entry.getValue();
+      switch (value) {
+        case Boolean mark -> target.put(entry.getKey(), mark);
+        case List<?> items -> {
+          ArrayNode texts = target.putArray(entry.getKey());
+          items.forEach(item -> texts.add((String) item));
+        }
+        case null, default -> target.put(entry.getKey(), (String) value);
       }
     }
   }
