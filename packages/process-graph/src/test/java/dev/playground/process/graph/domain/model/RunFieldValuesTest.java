@@ -2,11 +2,14 @@ package dev.playground.process.graph.domain.model;
 
 import static dev.playground.process.graph.domain.model.RunGraphs.choice;
 import static dev.playground.process.graph.domain.model.RunGraphs.field;
+import static dev.playground.process.graph.domain.model.RunGraphs.list;
 import static dev.playground.process.graph.domain.model.RunGraphs.required;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +92,80 @@ class RunFieldValuesTest {
 
     assertEquals(List.of(), check.entries());
     assertEquals(List.of("Lista"), check.invalid());
+  }
+
+  @Test
+  void acceptsAListOfEachItemTypeAndShowsTheItemsTogether() {
+    List<StepField> fields = List.of(list("t", "text"), list("n", "number"),
+        list("d", "date"));
+    Map<String, Object> values = Map.of("t", List.of(" a ", "b"), "n",
+        List.of(1500, "2.5"), "d", List.of("2024-02-29", "2026-12-12"));
+
+    RunFieldValues.Check check = RunFieldValues.check(fields, values);
+
+    assertTrue(check.ok());
+    assertEquals(List.of(entry("t", "a, b"), entry("n", "1500, 2.5"),
+        entry("d", "29/02/2024, 12/12/2026")), check.entries());
+    assertEquals(Map.of("t", List.of("a", "b"), "n", List.of(1500.0, 2.5),
+        "d", List.of("2024-02-29", "2026-12-12")), check.data());
+  }
+
+  @Test
+  void anEmptyListCountsAsWithoutValue() {
+    StepField required = new StepField("r", "Campo r", StepField.LIST, true,
+        null, null, null, "text");
+    List<StepField> fields = List.of(required, list("o", "number"));
+
+    RunFieldValues.Check check = RunFieldValues.check(fields,
+        Map.of("r", List.of(), "o", List.of()));
+
+    assertEquals(List.of("Campo r"), check.missing());
+    assertEquals(List.of(), check.invalid());
+    assertEquals(Map.of(), check.data());
+  }
+
+  @Test
+  void refusesAListWithAnItemOutsideTheType() {
+    List<StepField> fields = List.of(list("t", "text"), list("n", "number"),
+        list("d", "date"), list("x", "date"), list("s", "text"),
+        list("z", "number"));
+    Map<String, Object> values = new HashMap<>();
+    values.put("t", List.of("a", " "));
+    values.put("n", List.of(1, "um"));
+    values.put("d", List.of("2023-02-29"));
+    values.put("x", List.of(20261212));
+    values.put("s", "a");
+    values.put("z", Collections.singletonList(null));
+
+    RunFieldValues.Check check = RunFieldValues.check(fields, values);
+
+    assertEquals(List.of("Campo t", "Campo n", "Campo d", "Campo x",
+        "Campo s", "Campo z"), check.invalid());
+  }
+
+  @Test
+  void refusesAListLongerThanTheLimit() {
+    List<Object> items = new ArrayList<>(
+        Collections.nCopies(StepField.MAX_ITEMS, "a"));
+    Map<String, Object> full = Map.of("t", List.copyOf(items));
+    items.add("a");
+    Map<String, Object> over = Map.of("t", items);
+    List<StepField> fields = List.of(list("t", "text"));
+
+    assertTrue(RunFieldValues.check(fields, full).ok());
+    assertEquals(List.of("Campo t"),
+        RunFieldValues.check(fields, over).invalid());
+  }
+
+  @Test
+  void refusesTheValueOfAListWithoutAKnownItemType() {
+    List<StepField> fields = List.of(field("a", StepField.LIST),
+        list("b", "color"));
+
+    RunFieldValues.Check check = RunFieldValues.check(fields,
+        Map.of("a", List.of("x"), "b", List.of("x")));
+
+    assertEquals(List.of("Campo a", "Campo b"), check.invalid());
   }
 
   @Test

@@ -27,6 +27,8 @@ final class RunFlow {
   private final List<RunToken> tokens;
   private final Set<String> takenExits;
   private final Map<String, RunStepData> data;
+  private final Map<String, Integer> passes;
+  private final Map<String, RunCollection> collections;
   private final List<RunEffect> effects = new ArrayList<>();
   private final Deque<RunPlace> arrivals = new ArrayDeque<>();
   private int nextToken;
@@ -40,6 +42,8 @@ final class RunFlow {
     this.tokens = new ArrayList<>(state.tokens());
     this.takenExits = new LinkedHashSet<>(state.takenExits());
     this.data = new LinkedHashMap<>(state.data());
+    this.passes = new LinkedHashMap<>(state.passes());
+    this.collections = new LinkedHashMap<>(state.collections());
     this.nextToken = state.nextToken();
     this.milestone = state.milestone();
   }
@@ -78,8 +82,39 @@ final class RunFlow {
     data.put(ref, stepData);
   }
 
+  /**
+   * Apaga o que uma passagem anterior deixou dentro do subprocesso: os
+   * dados, as passagens contadas nos Laços e os itens dos "para cada".
+   */
   void forgetWithin(String scope) {
     data.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
+    passes.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
+    collections.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
+  }
+
+  RunCollection collection(String forEachRef) {
+    return collections.get(forEachRef);
+  }
+
+  void keepCollection(String forEachRef, RunCollection collection) {
+    collections.put(forEachRef, collection);
+  }
+
+  void dropCollection(String forEachRef) {
+    collections.remove(forEachRef);
+  }
+
+  /** As passagens já contadas no Laço desde que o contador zerou. */
+  int passes(String loopRef) {
+    return passes.getOrDefault(loopRef, 0);
+  }
+
+  void countPasses(String loopRef, int counted) {
+    passes.put(loopRef, counted);
+  }
+
+  void resetPasses(String loopRef) {
+    passes.remove(loopRef);
   }
 
   void removeTokens(Predicate<RunToken> gone) {
@@ -116,11 +151,12 @@ final class RunFlow {
   }
 
   /** Para a ficha numa etapa que pede ação e abre a tarefa ou a espera. */
-  void open(RunPlace place) {
+  RunToken open(RunPlace place) {
     RunToken token = rest(place, RunToken.State.PENDING);
     RunStep step = place.step();
     addEffect(new RunEffect.StepOpened(place.ref(), token.id(), step.kind(),
         step.name(), step.waiting()));
+    return token;
   }
 
   /** Encerra um caminho; na raiz, o desfecho vale para a execução. */
@@ -155,10 +191,12 @@ final class RunFlow {
   RunState close() {
     if (!tokens.isEmpty()) {
       return new RunState(RunState.Status.RUNNING, tokens, nextToken,
-          List.copyOf(takenExits), data, null, milestone);
+          List.copyOf(takenExits), data, null, milestone, passes,
+          collections);
     }
     addEffect(new RunEffect.ProcessFinished(outcome));
     return new RunState(RunState.Status.COMPLETED, List.of(), nextToken,
-        List.copyOf(takenExits), data, outcome, milestone);
+        List.copyOf(takenExits), data, outcome, milestone, passes,
+        collections);
   }
 }

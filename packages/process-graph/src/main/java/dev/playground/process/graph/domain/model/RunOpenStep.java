@@ -18,6 +18,8 @@ import java.util.Objects;
  * que os campos começam, pelo id do campo; os prazos podem faltar.
  * {@code assignee} é o responsável da tarefa humana e da aprovação, e falta
  * ({@code null}) nas demais etapas e quando o desenho não traz um válido.
+ * {@code item} é o item do "para cada" que a ficha conclui, e falta nas
+ * demais fichas.
  */
 public record RunOpenStep(String token, String step, NodeKind kind,
     String name, List<String> within, RunToken.State state,
@@ -25,7 +27,18 @@ public record RunOpenStep(String token, String step, NodeKind kind,
     List<Choice> choices, boolean multiple,
     List<RunStep.Boundary> exceptions, List<StepField> fields,
     Map<String, Object> initialValues, String role, StepAssignee assignee,
-    Times times) {
+    Times times, Item item) {
+
+  /**
+   * O item de um "para cada": a posição dele na lista da fonte, a partir de
+   * zero, e o valor (texto ou número).
+   */
+  public record Item(int index, Object value) {
+
+    public Item {
+      Objects.requireNonNull(value, "value");
+    }
+  }
 
   /** Uma saída que a escolha aceita, com o nome da tela. */
   public record Choice(String id, String name) {
@@ -63,5 +76,17 @@ public record RunOpenStep(String token, String step, NodeKind kind,
       Map<String, Object> initialValues, String role, Times times) {
     this(token, step, kind, name, within, state, waiting, resolution, choices,
         multiple, exceptions, fields, initialValues, role, null, times);
+  }
+
+  /** A ficha que não é de item de um "para cada". */
+  public RunOpenStep(String token, String step, NodeKind kind, String name,
+      List<String> within, RunToken.State state, RunStep.Waiting waiting,
+      RunStep.Resolution resolution, List<Choice> choices, boolean multiple,
+      List<RunStep.Boundary> exceptions, List<StepField> fields,
+      Map<String, Object> initialValues, String role, StepAssignee assignee,
+      Times times) {
+    this(token, step, kind, name, within, state, waiting, resolution, choices,
+        multiple, exceptions, fields, initialValues, role, assignee, times,
+        null);
   }
 }

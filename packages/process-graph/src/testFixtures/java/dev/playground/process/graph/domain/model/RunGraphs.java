@@ -30,6 +30,16 @@ public final class RunGraphs {
     return field(id, StepField.CHOICE).withOptions(List.of(options));
   }
 
+  public static StepField list(String id, String itemType) {
+    return field(id, StepField.LIST).withItemType(itemType);
+  }
+
+  /** O Laço com o máximo de passagens. */
+  public static Node loop(String id, int maxPasses) {
+    return node(id, NodeKind.LOOP).with(NodeField.MAX_PASSES,
+        (double) maxPasses);
+  }
+
   public static Branch branch(String id, String condition) {
     return new Branch(id, "Ramo " + id, condition, null);
   }

@@ -68,6 +68,10 @@ public record NodeData(Map<NodeField, Object> values) {
     return (Duration) values.get(field);
   }
 
+  public Double number(NodeField field) {
+    return (Double) values.get(field);
+  }
+
   public Schedule schedule() {
     return (Schedule) values.get(NodeField.SCHEDULE);
   }

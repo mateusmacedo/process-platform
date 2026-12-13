@@ -22,6 +22,8 @@ import static dev.playground.process.graph.domain.model.NodeField.INPUTS;
 import static dev.playground.process.graph.domain.model.NodeField.INSTRUCTIONS;
 import static dev.playground.process.graph.domain.model.NodeField.INTERRUPTING;
 import static dev.playground.process.graph.domain.model.NodeField.KEY;
+import static dev.playground.process.graph.domain.model.NodeField.MAX_CONCURRENCY;
+import static dev.playground.process.graph.domain.model.NodeField.MAX_PASSES;
 import static dev.playground.process.graph.domain.model.NodeField.MILESTONE;
 import static dev.playground.process.graph.domain.model.NodeField.OPERATION;
 import static dev.playground.process.graph.domain.model.NodeField.OUTCOME;
@@ -31,6 +33,7 @@ import static dev.playground.process.graph.domain.model.NodeField.PAIR_ID;
 import static dev.playground.process.graph.domain.model.NodeField.PROCESS;
 import static dev.playground.process.graph.domain.model.NodeField.RECIPIENT;
 import static dev.playground.process.graph.domain.model.NodeField.ROLE;
+import static dev.playground.process.graph.domain.model.NodeField.SOURCE;
 import static dev.playground.process.graph.domain.model.NodeField.SCHEDULE;
 import static dev.playground.process.graph.domain.model.NodeField.SYSTEM;
 import static dev.playground.process.graph.domain.model.NodeField.TIMEOUT;
@@ -50,7 +53,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * O catálogo dos 18 tipos de nó, que o {@code GET /node-types} serve: portas,
+ * O catálogo dos 20 tipos de nó, que o {@code GET /node-types} serve: portas,
  * limite de entrada, modo de saída e campos de configuração de cada tipo, fiel
  * ao editor do painel ({@code blocks.ts}, {@code ports.ts} e
  * {@code conversion.ts}).
@@ -61,7 +64,7 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 2;
+  public static final int VERSION = 3;
 
   private static final PortSpec SINGLE_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
@@ -77,12 +80,16 @@ public final class NodeTypes {
       new PortSpec(Ports.REJECTED, PortMeaning.REJECTED, "Rejeitado", null));
   private static final PortSpec DUE_EXPIRED = new PortSpec(Ports.EXPIRED,
       PortMeaning.EXPIRED, "Prazo expirado", DUE_IN);
+  private static final List<PortSpec> LOOP_OUTPUTS = List.of(
+      new PortSpec(Ports.NEXT, PortMeaning.NEXT, "Repetir", null),
+      new PortSpec(Ports.EXHAUSTED, PortMeaning.EXHAUSTED, "Limite atingido",
+          null));
 
   private static final List<NodeType> LIBRARY = List.of(start(), waitEvent(),
       timer(), exception(), end(), task(), humanTask(), approval(),
       automatedTask(), sendMessage(), subprocess(), decision(), merge(),
       inclusiveSplit(), inclusiveJoin(), parallelSplit(), parallelJoin(),
-      annotation());
+      loop(), forEach(), annotation());
 
   private static final Map<NodeKind, NodeType> BY_KIND = byKind();
 
@@ -204,6 +211,29 @@ public final class NodeTypes {
     return gateway(NodeKind.PARALLEL_JOIN, InputLimit.MANY, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, PAIR_ID, REQUIRED),
         Optional.of(NodeKind.PARALLEL_SPLIT));
+  }
+
+  /**
+   * O Laço (ADR 0041): recebe a volta de um ciclo e conta as passagens; sai
+   * por {@code next} até o máximo e por {@code exhausted} na seguinte.
+   */
+  private static NodeType loop() {
+    return new NodeType(NodeKind.LOOP, NodeCategory.GATEWAYS, InputLimit.MANY,
+        OutputMode.PASSES, LOOP_OUTPUTS,
+        fields(DESCRIPTION, OPTIONAL, MAX_PASSES, REQUIRED), false,
+        Optional.empty());
+  }
+
+  /**
+   * O "para cada" (ADR 0041): abre uma atividade por item da lista de
+   * {@code source}, com no máximo {@code maxConcurrency} abertas, e sai pela
+   * saída única quando todas terminam.
+   */
+  private static NodeType forEach() {
+    return activity(NodeKind.FOR_EACH, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, SOURCE, REQUIRED,
+            MAX_CONCURRENCY, REQUIRED, FIELDS, OPTIONAL),
+        false);
   }
 
   private static NodeType exception() {

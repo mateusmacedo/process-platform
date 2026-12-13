@@ -9,16 +9,26 @@ import java.util.Set;
  *
  * <p>
  * NOTE: {@code type} é {@code text}, {@code long-text}, {@code number},
- * {@code date}, {@code choice} ou {@code checkbox}; {@code options} só existe
- * na lista ({@code choice}) e é {@code null} nos demais. {@code key} (nome nas
- * expressões) e {@code initial} (expressão do valor inicial) podem faltar.
+ * {@code date}, {@code choice}, {@code checkbox} ou {@code list};
+ * {@code options} só existe na escolha ({@code choice}) e é {@code null} nos
+ * demais. {@code itemType} é o tipo dos itens da lista ({@code text},
+ * {@code number} ou {@code date}, ADR 0041) e é {@code null} nos demais.
+ * {@code key} (nome nas expressões) e {@code initial} (expressão do valor
+ * inicial) podem faltar.
  */
 public record StepField(String id, String label, String type,
-    boolean required, List<String> options, String key, String initial) {
+    boolean required, List<String> options, String key, String initial,
+    String itemType) {
 
   public static final String CHOICE = "choice";
+  public static final String LIST = "list";
   public static final Set<String> TYPES = Set.of("text", "long-text",
-      "number", "date", CHOICE, "checkbox");
+      "number", "date", CHOICE, "checkbox", LIST);
+  public static final Set<String> ITEM_TYPES = Set.of("text", "number",
+      "date");
+
+  /** Quantos itens uma lista aceita (ADR 0041). */
+  public static final int MAX_ITEMS = 100;
 
   public StepField {
     Objects.requireNonNull(id, "id");
@@ -27,22 +37,43 @@ public record StepField(String id, String label, String type,
     options = options == null ? null : List.copyOf(options);
   }
 
+  /** O campo que não é lista, sem tipo de item. */
+  public StepField(String id, String label, String type, boolean required,
+      List<String> options, String key, String initial) {
+    this(id, label, type, required, options, key, initial, null);
+  }
+
   public static StepField of(String id, String label, String type) {
     return new StepField(id, label, type, false, null, null, null);
   }
 
   public StepField withOptions(List<String> newOptions) {
-    return new StepField(id, label, type, required, newOptions, key, initial);
+    return new StepField(id, label, type, required, newOptions, key, initial,
+        itemType);
   }
 
   public StepField withKey(String newKey) {
     return new StepField(id, label, type, required, options, newKey,
-        initial);
+        initial, itemType);
   }
 
   public StepField withInitial(String newInitial) {
     return new StepField(id, label, type, required, options, key,
-        newInitial);
+        newInitial, itemType);
+  }
+
+  public StepField withItemType(String newItemType) {
+    return new StepField(id, label, type, required, options, key, initial,
+        newItemType);
+  }
+
+  public boolean isList() {
+    return LIST.equals(type);
+  }
+
+  /** Lista sem um tipo de item conhecido: o valor dela não tem como ser lido. */
+  public boolean lacksItemType() {
+    return isList() && (itemType == null || !ITEM_TYPES.contains(itemType));
   }
 
   /**
@@ -54,7 +85,7 @@ public record StepField(String id, String label, String type,
     return name.isEmpty() ? "Campo " + position : name;
   }
 
-  /** Lista sem nenhuma opção escrita: o campo nunca recebe valor. */
+  /** Escolha sem nenhuma opção escrita: o campo nunca recebe valor. */
   public boolean lacksOptions() {
     if (!CHOICE.equals(type)) {
       return false;

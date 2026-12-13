@@ -3,7 +3,7 @@ package dev.playground.process.graph.domain.model;
 import java.util.Optional;
 
 /**
- * Os 18 tipos de nó do editor de processos, com o nome que o documento grava
+ * Os 20 tipos de nó do editor de processos, com o nome que o documento grava
  * e o rótulo que as mensagens usam quando o nó não tem título.
  */
 public enum NodeKind {
@@ -21,6 +21,8 @@ public enum NodeKind {
   INCLUSIVE_JOIN("inclusive-join", "Junção inclusiva"),
   PARALLEL_SPLIT("parallel-split", "Abertura paralela"),
   PARALLEL_JOIN("parallel-join", "Sincronização paralela"),
+  LOOP("loop", "Laço"),
+  FOR_EACH("for-each", "Para cada"),
   EXCEPTION("exception", "Evento de exceção"),
   SUBPROCESS("subprocess", "Subprocesso"),
   END("end", "Fim"),

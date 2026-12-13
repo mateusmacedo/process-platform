@@ -15,6 +15,10 @@ public final class Ports {
   public static final String EXPIRED = "expired";
   public static final String APPROVED = "approved";
   public static final String REJECTED = "rejected";
+  /** Saída do Laço enquanto há passagem: repetir o ciclo. */
+  public static final String NEXT = "next";
+  /** Saída do Laço quando as passagens acabam. */
+  public static final String EXHAUSTED = "exhausted";
 
   private static final String ERROR_TRIGGER = "error";
   private static final String TIMEOUT_TRIGGER = "timeout";
@@ -51,6 +55,7 @@ public final class Ports {
       case BRANCHES -> branchOutputs(node);
       case EVENTS -> List.of(RECEIVED_OUTPUT);
       case VERDICTS -> verdictOutputs();
+      case PASSES -> loopOutputs();
       case NONE -> List.of();
     };
   }
@@ -90,6 +95,12 @@ public final class Ports {
       }
     }
     return ports;
+  }
+
+  /** Repetir vem primeiro; o limite atingido, depois. */
+  private static List<OutputPort> loopOutputs() {
+    return List.of(new OutputPort(NEXT, PortMeaning.NEXT, "Repetir"),
+        new OutputPort(EXHAUSTED, PortMeaning.EXHAUSTED, "Limite atingido"));
   }
 
   /** A favorável vem primeiro. */

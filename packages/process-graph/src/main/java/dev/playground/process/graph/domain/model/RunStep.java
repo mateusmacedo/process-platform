@@ -19,10 +19,13 @@ import java.util.Set;
  * {@code inner} é {@code null} quando o subprocesso não tem canvas com Início
  * e vale como tarefa simples. Como os prazos, o responsável que a validação
  * aponta como inválido fica de fora ({@link #assignee()}).
+ * {@code innerLoops} são os ids dos Laços do mesmo nível que ficam dentro do
+ * ciclo deste Laço, e é vazio nas demais etapas.
  */
 public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<Boundary> boundaries, List<StepField> fields,
-    List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner) {
+    List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
+    List<String> innerLoops) {
 
   /** Como uma etapa que pede ação é resolvida. */
   public enum Resolution {
@@ -42,11 +45,11 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   private static final Set<NodeKind> COMPLETE_KINDS = Set.of(NodeKind.TASK,
       NodeKind.HUMAN_TASK, NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE,
-      NodeKind.TIMER);
+      NodeKind.TIMER, NodeKind.FOR_EACH);
   private static final Set<NodeKind> CHOOSE_KINDS = Set.of(NodeKind.DECISION,
       NodeKind.INCLUSIVE_SPLIT, NodeKind.WAIT_EVENT, NodeKind.APPROVAL);
   private static final Set<NodeKind> ACTIVITY_KINDS = Set
-      .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE);
+      .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE, NodeKind.FOR_EACH);
   private static final Set<NodeKind> ATTENDED_KINDS = Set
       .of(NodeKind.HUMAN_TASK, NodeKind.APPROVAL);
 
@@ -57,6 +60,12 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     fields = List.copyOf(fields);
     dataInputs = List.copyOf(dataInputs);
     dataOutputs = List.copyOf(dataOutputs);
+    innerLoops = List.copyOf(innerLoops);
+  }
+
+  RunStep withInnerLoops(List<String> loops) {
+    return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
+        dataOutputs, inner, loops);
   }
 
   public String id() {
@@ -112,6 +121,31 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     return ACTIVITY_KINDS.contains(kind());
   }
 
+  /** O Laço conta as passagens e escolhe a saída sozinho. */
+  public boolean isLoop() {
+    return kind() == NodeKind.LOOP;
+  }
+
+  /** O máximo de passagens do Laço ({@link LoopPasses#of}). */
+  public int maxPasses() {
+    return LoopPasses.of(node.data().number(NodeField.MAX_PASSES));
+  }
+
+  /** O "para cada" abre uma atividade por item de uma lista. */
+  public boolean isForEach() {
+    return kind() == NodeKind.FOR_EACH;
+  }
+
+  /** O caminho da lista do "para cada", ou {@code null} sem um escrito. */
+  public String source() {
+    return filled(node.data().text(NodeField.SOURCE));
+  }
+
+  /** O teto de itens abertos do "para cada" ({@link ConcurrentItems#of}). */
+  public int maxConcurrency() {
+    return ConcurrentItems.of(node.data().number(NodeField.MAX_CONCURRENCY));
+  }
+
   /** Junção: a ficha que chega espera os outros caminhos. */
   public boolean isJoin() {
     return kind() == NodeKind.PARALLEL_JOIN
@@ -148,6 +182,16 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   /** A primeira saída, por onde segue a etapa de saída única. */
   public Exit firstExit() {
     return exits.isEmpty() ? null : exits.get(0);
+  }
+
+  /** A saída com o id, ou {@code null} quando a etapa não a tem. */
+  public Exit exit(String exitId) {
+    for (Exit exit : exits) {
+      if (exit.id().equals(exitId)) {
+        return exit;
+      }
+    }
+    return null;
   }
 
   /** As saídas e as exceções presas: por onde uma ficha pode sair dali. */
@@ -295,7 +339,8 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
         PortMeaning.PARALLEL, "Ramo", PortMeaning.RECEIVED,
         "Evento recebido", PortMeaning.EXPIRED, "Prazo expirado",
         PortMeaning.APPROVED, "Aprovado", PortMeaning.REJECTED, "Rejeitado",
-        PortMeaning.EXCEPTION, "Seguir");
+        PortMeaning.EXHAUSTED, "Limite atingido", PortMeaning.EXCEPTION,
+        "Seguir");
 
     /** Nome da saída na trilha: o rótulo ou, sem ele, o que ela significa. */
     public String name() {
