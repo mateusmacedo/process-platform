@@ -179,6 +179,26 @@ class CommandRecordsTest {
   }
 
   @Test
+  void publishesTheExpiredCapacityWaitToTheRun() throws Exception {
+    dynamo.acceptsWrites();
+
+    await(records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE,
+            new CardFact.CapacityWaitExpired(BY.occurrence("k-1"), "r-1",
+                "Em análise", "col-2")),
+        canceled -> canceled));
+
+    Map<String, AttributeValue> event = item(2);
+    assertEquals("card.capacity-wait-expired.v1", event.get("type").s());
+    assertEquals("WS#w-1#OUTBOX", event.get("gsi3pk").s());
+    assertEquals(new ObjectMapper().readTree(
+        "{\"runId\":\"r-1\",\"milestone\":\"Em análise\","
+            + "\"columnId\":\"col-2\"}"),
+        new ObjectMapper()
+            .readTree(event.get("body").s()));
+  }
+
+  @Test
   void writesTheHistoryOfACardFactInTheCardPartition() {
     dynamo.acceptsWrites();
 
