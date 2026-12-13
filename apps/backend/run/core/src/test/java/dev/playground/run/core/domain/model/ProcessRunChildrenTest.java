@@ -48,7 +48,7 @@ class ProcessRunChildrenTest {
 
   @Test
   void theIdOfTheChildIsTheIdOfTheMotherAndOfTheActivation() {
-    assertEquals(new RunId("r-1.token-1"), CHILD);
+    assertEquals(new RunId("r-1.token-1"), RunId.childOf(RUN, TOKEN_1));
   }
 
   @Test
@@ -147,6 +147,8 @@ class ProcessRunChildrenTest {
 
   @Test
   void onlyTheWaitForAChildHasAChildRun() {
+    Optional<RunId> child = Optional.of(CHILD);
+
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(TOKEN_1, "sp", "Pagar", Activation.Waiting.CHILD,
             Optional.empty(), Optional.empty(), Optional.empty(),
@@ -156,6 +158,6 @@ class ProcessRunChildrenTest {
         () -> new Activation(TOKEN_1, "sp", "Pagar",
             Activation.Waiting.PERSON, Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.of(CHILD)));
+            Optional.empty(), child));
   }
 }

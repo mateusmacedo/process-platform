@@ -47,7 +47,7 @@ class RunChildrenTest {
         new ParentRun(RUN, activation), CALLED);
   }
 
-  private ProcessRun record(ActivationId activation) {
+  private ProcessRun recordChild(ActivationId activation) {
     return await(recordChildRun.execute(new RecordChildRun.Command(
         startOf(activation),
         context(Actor.system(), RUN.value() + "." + activation.value()
@@ -60,8 +60,8 @@ class RunChildrenTest {
     versions.publish(WORKSPACE, new PublishedVersion(CALLED, "Pagamento",
         true));
 
-    ProcessRun child = record(TOKEN_1);
-    ProcessRun again = record(TOKEN_1);
+    ProcessRun child = recordChild(TOKEN_1);
+    ProcessRun again = recordChild(TOKEN_1);
 
     assertEquals(new RunId("r-1.token-1"), child.id());
     assertEquals(Optional.of("Pagamento"), child.processName());
@@ -73,7 +73,7 @@ class RunChildrenTest {
   void aChildOfACalledVersionThatIsGoneIsRecordedWithoutTheName() {
     runs.put(WORKSPACE, activeRun());
 
-    assertEquals(Optional.empty(), record(TOKEN_1).processName());
+    assertEquals(Optional.empty(), recordChild(TOKEN_1).processName());
   }
 
   @Test
@@ -87,7 +87,7 @@ class RunChildrenTest {
       }
     });
 
-    assertEquals(Optional.of("Antes"), record(TOKEN_1).processName());
+    assertEquals(Optional.of("Antes"), recordChild(TOKEN_1).processName());
   }
 
   @Test
@@ -100,8 +100,8 @@ class RunChildrenTest {
   @Test
   void listsTheChildrenOfARunFromTheOldestInPages() {
     runs.put(WORKSPACE, activeRun());
-    record(TOKEN_2);
-    record(TOKEN_1);
+    recordChild(TOKEN_2);
+    recordChild(TOKEN_1);
     grants.allow(WORKSPACE, RunPermission.READ);
 
     ListRuns.Page page = await(listChildRuns.execute(
