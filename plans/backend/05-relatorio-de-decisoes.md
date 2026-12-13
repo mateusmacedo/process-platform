@@ -703,3 +703,41 @@ Pendências para o mantenedor:
 - **Validação das correções**: `./gradlew --no-daemon --max-workers=2` com `spotlessApply` e `test` de `board-core` (895 testes), `board-consumer` (42), `board-persistence` (200), `run-core` (130), `task-core` (159), `process-core` (239), `process-cel` (102), `process-graph` (205) e `run-persistence` (70), sem falha (a primeira chamada não começou: o zsh leu `:$p:s` como modificador e montou nomes de tarefa errados); `pnpm nx test backoffice` com os 7 specs afetados (61 testes) e `tsc --noEmit` do painel, sem erro; `biome check` dos 3 arquivos de TypeScript, sem mudança.
 - **Commits**: as correções entraram por `fixup` e `rebase --autosquash` nos commits de cada projeto; a árvore final é a mesma de antes do `rebase` (23 commits, nenhum `fixup` sobrando).
 - **Análise de novo**, nas duas partes: 0 achados no Java, Go e YAML e 0 no TypeScript, inclusive o `S7503` antigo.
+
+### Fechamento (12/12 22:30): o push caiu com o `pre-push` passando
+
+- **Fato**: o `pre-push` passou (218 tarefas, 67 do cache, 6 min 58 s, o `backoffice:test` com 3 min 41 s), mas o GitHub fechou a conexão SSH, aberta antes do hook e ociosa durante ele ("Connection to github.com closed by remote host", saída 141); a branch não chegou ao remoto.
+- **Opções**: 1) repetir o push: o hook roda de novo, agora do cache do Nx, em segundos, e a conexão não fica ociosa; ganha o push sem pular o hook; perde nada. 2) `--no-verify`: proibido.
+- **Escolhida**: 1.
+- **Fonte**: `scratchpad/push.log`; `git rev-parse origin/feat/GH-8-parallelism-capacity-collections` sem a referência.
+
+### Fechamento (12/12 23:04): PR #35 e o merge
+
+- **PR** [#35](https://github.com/mateusmacedo/process-platform/pull/35), aberto pelo `pr-create.mjs` (dry-run antes), com a milestone 05, as labels da issue e o Project em "In Progress".
+- **Checks**: os 12 passaram ("Análise" em 10 min, "Checks" em 10 min, "E2E" em 5 min, CodeQL, "PR rules", "Format", labels e actionlint); quality gate do SonarCloud `OK` no PR (cobertura do código novo 98,4%, duplicação 1,3%, hotspots revisados 100%), 0 achados e 0 hotspots. O monitor dos checks não emitiu nada em 30 minutos porque esta versão do `gh pr checks` não aceita `--json` e o laço engolia o erro; o estado foi lido direto.
+- **Merge**: por rebase, como o mantenedor pediu ("com merge na main") e o repositório exige; `mergeStateStatus` `CLEAN`, 24 commits, `main` ainda em `b317869d`.
+
+### Fechamento (12/12 23:05): a #33 aberta na milestone 05
+
+- **Questão**: depois do merge, a milestone "05 Paralelismo, capacidade e coleções" tem a #8 e o PR #35 fechados e a [#33](https://github.com/mateusmacedo/process-platform/issues/33) aberta (achados do SonarCloud do PR #32, trabalho transversal que veio da 04).
+- **Opções**: 1) levar a #33 para a milestone "06 Sinais, pausa, intervenções e subprocessos" e fechar a 05: ganha a 05 fechada com tudo dela fechado, e a #33 na entrega seguinte, como no fechamento da 04; perde nada. 2) fechar a 05 com a #33 aberta: perde a milestone coerente. 3) deixar a 05 aberta: perde a regra "a milestone fecha quando a issue da entrega fecha".
+- **Escolhida**: 1.
+- **Por quê**: rule `github-tracking`; o mesmo caminho do fechamento da 04 (relatório da 04, "a #33 aberta na milestone 04").
+- **Fonte**: `gh issue list --milestone '05 Paralelismo, capacidade e coleções' --state all` às 23:05.
+
+### Fechamento (12/12 23:05): status update, cronograma e o que fica sem commit
+
+- **Questão**: a 05 fechou em 12/12, quatro dias antes do fim previsto (16/12); a rule pede um status update a cada entrega fechada; os registros depois do merge (este relatório e o README do programa) não estão no PR.
+- **Opções**: 1) `ON_TRACK`, de 2026-12-01 a 2026-12-31, sem mudar o cronograma, e os registros sem commit, para a branch da 06, como o mantenedor decidiu no fechamento da 04: ganha o mesmo critério das entregas anteriores e nenhum PR só de registro; perde os registros fora da `main` até a próxima branch. 2) antecipar a 06 e as seguintes: perde, porque mudar o cronograma é decisão do mantenedor. 3) um PR só com os registros: perde mais uma rodada de CI sem código.
+- **Escolhida**: 1.
+- **Fonte**: `plans/backend/README.md` (cronograma); relatório da 04 ("status update e cronograma"); corpo em `scratchpad/status-update-05.md`.
+
+### Fechamento (12/12 23:08): resultado
+
+- PR #35 integrado por rebase às 23:02 (`20ed51ef` na `main`, 24 commits; `git cherry` só com `-`); #8 fechada pelo `Closes #8`, e a #8 e o PR #35 em "Done" no Project 6.
+- Milestone "05 Paralelismo, capacidade e coleções" fechada (2 fechados, 0 abertos), depois de a #33 passar para a 06.
+- Status update publicado no Project 6: `ON_TRACK`, de 2026-12-01 a 2026-12-31.
+- Branch local `feat/GH-8-parallelism-capacity-collections` apagada (era `10f1c469`; a árvore da `main` é a mesma); a branch remota saiu no merge; `main` local em `20ed51ef`.
+- `plans/backend/README.md`: "12/12 (concluída)" no cronograma e a linha de 12/12 no Registro.
+- Sem commit, para a branch da 06 (o mesmo caminho da 04): este relatório e o README do programa.
+- Continuam com o mantenedor: a lacuna da rule `services-java` (pacote do handler agendado), a S2 (pedido reentregue depois do recibo de 24 horas) e o limite da D12 do 05.5, como na conferência das 19:33.
