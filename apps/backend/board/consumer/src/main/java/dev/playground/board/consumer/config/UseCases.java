@@ -1,12 +1,15 @@
 package dev.playground.board.consumer.config;
 
+import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.ApplyMilestone;
 import dev.playground.board.core.application.service.CloseCardRun;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
 import dev.playground.board.core.application.service.FollowDoneChildren;
+import dev.playground.board.core.application.service.ReconcileCapacityWaits;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
 import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CapacityWaits;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.persistence.TableName;
@@ -61,15 +64,31 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   ApplyMilestone applyMilestone(Boards boards, Columns columns, Cards cards,
-      Bindings bindings, Clock clock) {
-    return new ApplyMilestone(boards, columns, cards, bindings, clock);
+      Bindings bindings, CapacityWaits waits, ConsumerConfig config,
+      Clock clock) {
+    return new ApplyMilestone(boards, columns, cards, bindings, waits,
+        config.capacityWaitTimeout(), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AdmitCapacityWaits admitCapacityWaits(Boards boards, Columns columns,
+      Cards cards, CapacityWaits waits, Clock clock) {
+    return new AdmitCapacityWaits(boards, columns, cards, waits, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReconcileCapacityWaits reconcileCapacityWaits(Boards boards,
+      Columns columns, Cards cards, CapacityWaits waits, Clock clock) {
+    return new ReconcileCapacityWaits(boards, columns, cards, waits, clock);
   }
 
   @Produces
   @ApplicationScoped
   CloseCardRun closeCardRun(Boards boards, Columns columns, Cards cards,
-      Clock clock) {
-    return new CloseCardRun(boards, columns, cards, clock);
+      CapacityWaits waits, Clock clock) {
+    return new CloseCardRun(boards, columns, cards, waits, clock);
   }
 
   @Produces

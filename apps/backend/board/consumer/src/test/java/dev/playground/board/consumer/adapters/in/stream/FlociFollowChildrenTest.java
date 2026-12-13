@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.application.service.AddColumn;
+import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.BoardTarget;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
 import dev.playground.board.core.application.service.CreateBoard;
@@ -32,6 +33,7 @@ import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.persistence.CommandRecords;
 import dev.playground.board.persistence.DynamoBindings;
 import dev.playground.board.persistence.DynamoBoards;
+import dev.playground.board.persistence.DynamoCapacityWaits;
 import dev.playground.board.persistence.DynamoCards;
 import dev.playground.board.persistence.DynamoColumns;
 import dev.playground.board.persistence.DynamoReceipts;
@@ -126,8 +128,11 @@ class FlociFollowChildrenTest {
   private final Grants grants = requested -> Uni.createFrom()
       .item(new WorkspaceGrants(requested, ANA, Set.of(BoardPermission.CREATE,
           BoardPermission.UPDATE, BoardPermission.READ)));
+  private final DynamoCapacityWaits waits = new DynamoCapacityWaits(dynamo,
+      enhanced, table, records);
   private final StreamHandler handler = new StreamHandler(JSON,
       new OutboxFacts(new FollowDoneChildren(boards, columns, cards, clock),
+          new AdmitCapacityWaits(boards, columns, cards, waits, clock),
           JSON));
 
   /** O quadro com "A fazer" e "Feito", a conclusão e a regra ligadas. */

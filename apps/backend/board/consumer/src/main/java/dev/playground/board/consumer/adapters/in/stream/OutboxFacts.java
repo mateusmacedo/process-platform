@@ -4,7 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.FollowDoneChildren;
+import dev.playground.board.core.application.service.Handling;
 import dev.playground.board.core.application.service.Reaction;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
@@ -14,43 +16,54 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.jboss.logging.Logger;
 
 /**
- * Traduz o fato da outbox do {@code board} (ADR 0032) que chega pelo stream no
- * comando da política "o pai acompanha os filhos" (ADR 0037): o movimento de
- * um cartão que mudou de coluna e o arquivamento do cartão escolhido. O
- * descendente arquivado junto com ele fica de fora, porque o pai dele foi
- * arquivado na mesma transação.
+ * Traduz o fato da outbox do {@code board} (ADR 0032) que chega pelo stream
+ * nos comandos que reagem a ele. O movimento de um cartão que mudou de coluna
+ * e o arquivamento do cartão escolhido vão para a política "o pai acompanha
+ * os filhos" (ADR 0037); o descendente arquivado junto fica de fora dela,
+ * porque o pai dele foi arquivado na mesma transação. Os fatos que abrem vaga
+ * numa coluna (a saída do cartão, o arquivamento, inclusive de descendente, o
+ * limite que muda ou sai e a espera que volta à fila) vão para a admissão das
+ * esperas por vaga (ADR 0042), depois da política.
  *
  * <p>
  * NOTE: o resto do stream (agregados, recibos, histórico e os outros fatos)
  * passa sem efeito. O fato malformado é registrado e descartado, porque
- * entregá-lo de novo não o conserta; a falha do comando sobe, para a Lambda
- * entregar o registro de novo.
+ * entregá-lo de novo não o conserta; a falha da política sobe, para a Lambda
+ * entregar o registro de novo. A admissão disputada ({@code conflict} ou
+ * {@code precondition_failed}) não trava o lote: fica no log, e o
+ * reconciliador tenta de novo a cada minuto.
  */
 @ApplicationScoped
 public class OutboxFacts implements Changes {
 
   static final String MOVED = "card.moved.v1";
   static final String ARCHIVED = "card.archived.v1";
+  static final String LIMIT_SET = "column.wip-limit-set.v1";
+  static final String LIMIT_REMOVED = "column.wip-limit-removed.v1";
+  static final String WAIT_RETRIED = "card.capacity-wait-retried.v1";
+  private static final Set<String> READ = Set.of(MOVED, ARCHIVED, LIMIT_SET,
+      LIMIT_REMOVED, WAIT_RETRIED);
+  private static final Set<BoardError.Code> DISPUTES = Set.of(
+      BoardError.Code.CONFLICT, BoardError.Code.PRECONDITION_FAILED);
   private static final String OUTBOX_SORT_KEY = "EVENT";
   private static final String OUTBOX_PARTITION = "#OUTBOX#";
   private static final Logger LOG = Logger.getLogger(OutboxFacts.class);
 
-  /** O envelope do fato, com o corpo já lido. */
-  private record Fact(String eventId, String type, String workspaceId,
-      String aggregateId, String correlationId, JsonNode body) {
-  }
-
   private final FollowDoneChildren followDoneChildren;
+  private final AdmitCapacityWaits admitCapacityWaits;
   private final ObjectMapper json;
 
   @Inject
   public OutboxFacts(FollowDoneChildren followDoneChildren,
-      ObjectMapper json) {
+      AdmitCapacityWaits admitCapacityWaits, ObjectMapper json) {
     this.followDoneChildren = Objects.requireNonNull(followDoneChildren,
         "followDoneChildren");
+    this.admitCapacityWaits = Objects.requireNonNull(admitCapacityWaits,
+        "admitCapacityWaits");
     this.json = Objects.requireNonNull(json, "json");
   }
 
@@ -59,17 +72,12 @@ public class OutboxFacts implements Changes {
     if (!isOutboxInsert(change)) {
       return Uni.createFrom().voidItem();
     }
-    Optional<Fact> fact = factOf(change);
-    if (fact.isEmpty() || !followsChildren(fact.get())) {
+    Optional<OutboxFact> read = factOf(change);
+    if (read.isEmpty()) {
       return Uni.createFrom().voidItem();
     }
-    Optional<FollowDoneChildren.Command> command = commandOf(fact.get(),
-        change);
-    if (command.isEmpty()) {
-      return Uni.createFrom().voidItem();
-    }
-    return followDoneChildren.execute(command.get())
-        .invoke(reaction -> logged(fact.get(), reaction)).replaceWithVoid();
+    OutboxFact fact = read.get();
+    return followed(fact, change).chain(() -> admitted(fact, change));
   }
 
   private static boolean isOutboxInsert(ChangeRecord change) {
@@ -80,10 +88,9 @@ public class OutboxFacts implements Changes {
     return change.isInsert() && outboxKey;
   }
 
-  private Optional<Fact> factOf(ChangeRecord change) {
+  private Optional<OutboxFact> factOf(ChangeRecord change) {
     Optional<String> type = change.text("type");
-    if (type.isEmpty() || !(MOVED.equals(type.get())
-        || ARCHIVED.equals(type.get()))) {
+    if (type.isEmpty() || !READ.contains(type.get())) {
       return Optional.empty();
     }
     Optional<String> eventId = filled(change, "eventId");
@@ -99,8 +106,9 @@ public class OutboxFacts implements Changes {
           change.sequenceNumber(), type.get());
       return Optional.empty();
     }
-    return Optional.of(new Fact(eventId.get(), type.get(), workspaceId.get(),
-        aggregateId.get(), correlationId.get(), body.get()));
+    return Optional.of(new OutboxFact(eventId.get(), type.get(),
+        workspaceId.get(), aggregateId.get(), correlationId.get(),
+        body.get()));
   }
 
   private static Optional<String> filled(ChangeRecord change,
@@ -116,18 +124,28 @@ public class OutboxFacts implements Changes {
     }
   }
 
-  private static boolean followsChildren(Fact fact) {
-    if (MOVED.equals(fact.type())) {
-      String from = fact.body().path("fromColumnId").asText();
-      String to = fact.body().path("toColumnId").asText();
-      return !from.equals(to);
+  private Uni<Void> followed(OutboxFact fact, ChangeRecord change) {
+    if (!followsChildren(fact)) {
+      return Uni.createFrom().voidItem();
     }
-    JsonNode with = fact.body().path("with");
-    return with.isMissingNode() || with.isNull();
+    Optional<FollowDoneChildren.Command> command = followCommandOf(fact,
+        change);
+    if (command.isEmpty()) {
+      return Uni.createFrom().voidItem();
+    }
+    return followDoneChildren.execute(command.get())
+        .invoke(reaction -> logged(fact, reaction)).replaceWithVoid();
   }
 
-  private static Optional<FollowDoneChildren.Command> commandOf(Fact fact,
-      ChangeRecord change) {
+  private static boolean followsChildren(OutboxFact fact) {
+    if (MOVED.equals(fact.type())) {
+      return fact.changesColumn();
+    }
+    return ARCHIVED.equals(fact.type()) && fact.isChosenRoot();
+  }
+
+  private static Optional<FollowDoneChildren.Command> followCommandOf(
+      OutboxFact fact, ChangeRecord change) {
     try {
       return Optional.of(new FollowDoneChildren.Command(
           new WorkspaceId(fact.workspaceId()),
@@ -141,7 +159,39 @@ public class OutboxFacts implements Changes {
     }
   }
 
-  private static void logged(Fact fact, Reaction reaction) {
+  private Uni<Void> admitted(OutboxFact fact, ChangeRecord change) {
+    Optional<AdmitCapacityWaits.Command> command = CapacityOpenings
+        .commandOf(fact);
+    if (command.isEmpty()) {
+      return Uni.createFrom().voidItem();
+    }
+    String column = command.get().column().value();
+    return admitCapacityWaits.execute(command.get())
+        .invoke(handling -> admissionLogged(fact, column, handling))
+        .onFailure(OutboxFacts::isDispute).recoverWithItem(dispute -> {
+          LOG.warnf("Capacity admission disputed; the reconciler retries"
+              + " sequenceNumber=%s eventId=%s columnId=%s code=%s",
+              change.sequenceNumber(), fact.eventId(), column,
+              ((BoardError) dispute).code().value());
+          return null;
+        }).replaceWithVoid();
+  }
+
+  private static boolean isDispute(Throwable failure) {
+    return failure instanceof BoardError error
+        && DISPUTES.contains(error.code());
+  }
+
+  private static void admissionLogged(OutboxFact fact, String column,
+      Handling handling) {
+    if (handling.kind() == Handling.Kind.APPLIED) {
+      LOG.infof("Capacity waits admitted after a slot opened eventId=%s"
+          + " type=%s columnId=%s detail=%s", fact.eventId(), fact.type(),
+          column, handling.detail());
+    }
+  }
+
+  private static void logged(OutboxFact fact, Reaction reaction) {
     if (reaction.kind() == Reaction.Kind.MOVED) {
       LOG.infof("Parent card followed its children to the done column"
           + " eventId=%s childId=%s parentId=%s", fact.eventId(),

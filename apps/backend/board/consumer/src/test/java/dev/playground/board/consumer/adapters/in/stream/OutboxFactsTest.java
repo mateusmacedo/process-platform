@@ -14,8 +14,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.application.service.FollowDoneChildren;
+import dev.playground.board.core.application.service.Handling;
 import dev.playground.board.core.application.service.Reaction;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
@@ -29,6 +31,7 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -43,12 +46,15 @@ class OutboxFactsTest {
   private static final Duration TIMEOUT = Duration.ofSeconds(1);
 
   private final FollowDoneChildren follow = mock(FollowDoneChildren.class);
-  private final OutboxFacts facts = new OutboxFacts(follow, JSON);
+  private final AdmitCapacityWaits admit = mock(AdmitCapacityWaits.class);
+  private final OutboxFacts facts = new OutboxFacts(follow, admit, JSON);
 
   @BeforeEach
   void answerWithNothingToDo() {
     when(follow.execute(any())).thenReturn(Uni.createFrom().item(
         new Reaction(Reaction.Kind.NONE, Optional.empty(), Optional.empty())));
+    when(admit.execute(any())).thenReturn(
+        Uni.createFrom().item(new Handling(Handling.Kind.IGNORED, "none")));
   }
 
   /** O item da outbox como o stream o entrega, com o corpo do fato. */
@@ -195,10 +201,111 @@ class OutboxFactsTest {
   }
 
   @Test
-  void requiresThePolicyAndTheReader() {
+  void requiresThePolicyTheAdmissionAndTheReader() {
     assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(null, JSON));
+        () -> new OutboxFacts(null, admit, JSON));
     assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(follow, null));
+        () -> new OutboxFacts(follow, null, JSON));
+    assertThrows(NullPointerException.class,
+        () -> new OutboxFacts(follow, admit, null));
+  }
+
+  private AdmitCapacityWaits.Command sentAdmission() {
+    ArgumentCaptor<AdmitCapacityWaits.Command> sent = ArgumentCaptor
+        .forClass(AdmitCapacityWaits.Command.class);
+    verify(admit).execute(sent.capture());
+    return sent.getValue();
+  }
+
+  @Test
+  void admitsTheWaitsOfTheColumnTheCardLeft() {
+    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
+
+    assertEquals(AdmitCapacityWaits.Command.openedBy(new WorkspaceId("w-1"),
+        new CardId("card-c"), new ColumnId("c-doing")), sentAdmission());
+  }
+
+  @Test
+  void admitsNothingForTheMoveInsideTheSameColumn() {
+    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-done", "c-done"))));
+
+    verify(admit, never()).execute(any());
+  }
+
+  @Test
+  void admitsTheWaitsOfTheColumnOfEveryArchivedCard() {
+    apply(inserted(outbox(OutboxFacts.ARCHIVED, "{\"columnId\":\"c-todo\","
+        + "\"with\":{\"cardId\":\"card-r\",\"title\":\"Raiz\"}}")));
+
+    assertEquals(AdmitCapacityWaits.Command.openedBy(new WorkspaceId("w-1"),
+        new CardId("card-c"), new ColumnId("c-todo")), sentAdmission());
+    verify(follow, never()).execute(any());
+  }
+
+  @Test
+  void admitsTheWaitsOfTheWaitThatWentBackToTheQueue() {
+    apply(inserted(outbox(OutboxFacts.WAIT_RETRIED,
+        "{\"runId\":\"run-1\",\"milestone\":\"Em análise\","
+            + "\"columnId\":\"c-doing\",\"deadline\":\"x\"}")));
+
+    assertEquals(AdmitCapacityWaits.Command.openedBy(new WorkspaceId("w-1"),
+        new CardId("card-c"), new ColumnId("c-doing")), sentAdmission());
+    verify(follow, never()).execute(any());
+  }
+
+  @Test
+  void admitsTheWaitsOfTheColumnWhoseLimitChanged() {
+    ObjectNode limit = outbox(OutboxFacts.LIMIT_SET,
+        "{\"boardId\":\"b-1\",\"max\":3,\"strict\":true}");
+    text(limit, "aggregateId", "c-doing");
+    ObjectNode removed = outbox(OutboxFacts.LIMIT_REMOVED,
+        "{\"boardId\":\"b-1\"}");
+    text(removed, "aggregateId", "c-doing");
+
+    apply(inserted(limit));
+    apply(inserted(removed));
+
+    AdmitCapacityWaits.Command expected = AdmitCapacityWaits.Command.inBoard(
+        new WorkspaceId("w-1"), new BoardId("b-1"), new ColumnId("c-doing"));
+    ArgumentCaptor<AdmitCapacityWaits.Command> sent = ArgumentCaptor
+        .forClass(AdmitCapacityWaits.Command.class);
+    verify(admit, times(2)).execute(sent.capture());
+    assertEquals(List.of(expected, expected), sent.getAllValues());
+  }
+
+  @Test
+  void leavesToTheReconcilerTheFactWithoutTheBoardOrTheColumn() {
+    apply(inserted(outbox(OutboxFacts.LIMIT_SET, "{\"max\":3}")));
+    apply(inserted(outbox(OutboxFacts.WAIT_RETRIED, "{\"columnId\":\" \"}")));
+
+    verify(admit, never()).execute(any());
+  }
+
+  @Test
+  void goesOnWhenTheAdmissionIsDisputedOrApplied() {
+    when(admit.execute(any())).thenReturn(
+        Uni.createFrom().failure(BoardError.conflict("ocupado")),
+        Uni.createFrom().failure(BoardError.preconditionFailed("mudou")),
+        Uni.createFrom().item(
+            new Handling(Handling.Kind.APPLIED, "admitted=1")));
+
+    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
+    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
+    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
+
+    verify(admit, times(3)).execute(any());
+  }
+
+  @Test
+  void failsTheRecordWhenTheAdmissionFailsForAnotherReason() {
+    when(admit.execute(any())).thenReturn(Uni.createFrom()
+        .failure(new IllegalStateException("tabela fora do ar")));
+
+    ChangeRecord change = inserted(
+        outbox(OutboxFacts.MOVED, moved("c-doing", "c-done")));
+    UniAwait<Void> applying = facts.apply(change).await();
+
+    assertThrows(IllegalStateException.class,
+        () -> applying.atMost(TIMEOUT));
   }
 }

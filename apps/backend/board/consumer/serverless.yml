@@ -39,11 +39,13 @@ custom:
 # 0004): o serviço só lê o nome e os ARNs no contrato SSM, e o deploy falha se
 # eles ainda não existirem. A role lê o stream, manda para a fila de falhas e,
 # na tabela, só lê (o cartão, o quadro e as colunas pela chave, os vizinhos
-# pelo gsi1 e o recibo) e grava o movimento: a transação pede PutItem para cada
-# item que grava e ConditionCheckItem para os bloqueadores que só confere. O
-# publicador e a varredura da outbox (ADR 0040) publicam só no barramento de
-# domínio, marcam o envio com UpdateItem na tabela e leem o índice esparso
-# gsi3 com Scan, porque a chave dele é por workspace. A fila de entrada
+# pelo gsi1, a fila de espera por vaga e o recibo) e grava o movimento: a
+# transação pede PutItem para cada item que grava, DeleteItem para a espera
+# que sai da fila e ConditionCheckItem para os bloqueadores e a coluna que só
+# confere. O publicador e a varredura da outbox (ADR 0040) publicam só no
+# barramento de domínio, marcam o envio com UpdateItem na tabela e leem o
+# índice esparso gsi3 com Scan, porque a chave dele é por workspace; pelo mesmo
+# motivo, o reconciliador das esperas (ADR 0042) lê o gsi2. A fila de entrada
 # board-inbox, com a DLQ, também é do Terraform (L2): a função commands só lê o
 # ARN dela no SSM, e a role recebe, apaga e devolve as mensagens dela.
 provider:
@@ -67,6 +69,7 @@ provider:
             - dynamodb:GetItem
             - dynamodb:Query
             - dynamodb:PutItem
+            - dynamodb:DeleteItem
             - dynamodb:ConditionCheckItem
           Resource:
             - ${ssm:${self:custom.ssm}/board/table/arn}
@@ -80,6 +83,7 @@ provider:
           Action:
             - dynamodb:Scan
           Resource:
+            - ${ssm:${self:custom.ssm}/board/table/arn}/index/gsi2
             - ${ssm:${self:custom.ssm}/board/table/arn}/index/gsi3
         - Effect: Allow
           Action:
@@ -123,6 +127,9 @@ package:
 # as tentativas e a fila de falhas do stream; o sweep republica a outbox
 # pendente além do prazo (ADR 0040), e a regra agendada é dele e pode morrer
 # com ele.
+# NOTE: o reconciler (ADR 0042) admite as esperas por vaga cujo aviso se
+# perdeu no stream e vence as de prazo passado; a regra agendada é dele e pode
+# morrer com ele, como a do sweep.
 # WHY: a função commands consome a board-inbox (ADR 0040) em lotes de 5, com
 # prazo de 10 s por mensagem, para o pior lote caber no timeout de 60 s; a
 # resposta lista só as mensagens que falharam (ReportBatchItemFailures), e o
@@ -178,6 +185,16 @@ functions:
       QUARKUS_LAMBDA_HANDLER: sweep
     events:
       - schedule: rate(1 minute)
+
+  reconciler:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: reconciler
+    events:
+      - schedule: rate(1 minute)
+
   commands:
     handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
     package:
