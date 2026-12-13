@@ -1,6 +1,7 @@
 import { MAIN_BOARD_ID } from './board-service/baseline';
 import { addBindingVersion } from './board-service/bindings';
 import type {
+  AutomatedMoveAtCapacity,
   BindingRecord,
   CardRecord,
   ManualColumnChanges,
@@ -133,6 +134,8 @@ export interface BindingSeed {
   readonly milestones?: readonly MilestoneRecord[];
   readonly guardedColumnIds?: readonly string[];
   readonly manualColumnChangesDuringRun?: ManualColumnChanges;
+  /** Sem ela, `exceed`, como o vínculo gravado antes da opção existir. */
+  readonly onAutomatedMoveAtCapacity?: AutomatedMoveAtCapacity;
 }
 
 export interface SeedBindingParams {
@@ -163,6 +166,7 @@ export function seedBinding({
     guardedColumnIds: [...(binding.guardedColumnIds ?? [])],
     manualColumnChangesDuringRun:
       binding.manualColumnChangesDuringRun ?? 'allowed',
+    onAutomatedMoveAtCapacity: binding.onAutomatedMoveAtCapacity ?? 'exceed',
     activatedBy: board.actor,
     activatedAt: new Date().toISOString(),
     active: true,

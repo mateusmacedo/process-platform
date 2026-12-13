@@ -1,4 +1,11 @@
-import type { AssigneeRecord, DataValue, OutcomeKind } from './records';
+import type {
+  AssigneeRecord,
+  DataItem,
+  DataValue,
+  InitialValue,
+  OutcomeKind,
+  ProgressRecord,
+} from './records';
 
 /** O que uma etapa resolvida sem pessoa deixou para as seguintes, como o interpretador guardaria. */
 export interface ScriptStepData {
@@ -17,7 +24,7 @@ export interface ScriptStep {
    * Os valores com que os campos da etapa começam, pelo id do campo: o que o interpretador calcularia pelas expressões
    * de valor inicial, que o e2e não avalia.
    */
-  readonly initialValues?: Readonly<Record<string, string | boolean>>;
+  readonly initialValues?: Readonly<Record<string, InitialValue>>;
   /** As etapas que o `run` resolveu sozinho no caminho até esta (uma decisão automática), pelo endereço. */
   readonly passedThrough?: Readonly<Record<string, ScriptStepData>>;
   /**
@@ -27,10 +34,25 @@ export interface ScriptStep {
   readonly assignee?: AssigneeRecord;
   /** O instante em que a tarefa vence, como o `run` o calcula pelo prazo do bloco; sem ele, a tarefa não vence. */
   readonly dueAt?: string;
+  /**
+   * O andamento dos Laços que o interpretador contaria ao chegar a esta etapa, pelo endereço do Laço: o `run` o devolve
+   * em `stepStates.progress` enquanto a parada está em curso.
+   */
+  readonly loopProgress?: Readonly<Record<string, ProgressRecord>>;
+  /**
+   * Com ela, a etapa é um "para cada": a lista que o interpretador leria da fonte do bloco, que o e2e não avalia. O
+   * teto vem do bloco no desenho, e o `run` simulado abre os itens até ele.
+   */
+  readonly items?: readonly DataItem[];
 }
 
 /** Uma parada da execução: as etapas abertas ao mesmo tempo; o texto é o endereço de uma etapa que espera uma pessoa. */
 export type ScriptStop = readonly (string | ScriptStep)[];
+
+/** A etapa da parada: o texto é só o endereço. */
+export function stepOf(entry: string | ScriptStep): ScriptStep {
+  return typeof entry === 'string' ? { step: entry } : entry;
+}
 
 /**
  * O caminho que a execução de um processo percorre no e2e, porque o `run` simulado não interpreta o desenho: as

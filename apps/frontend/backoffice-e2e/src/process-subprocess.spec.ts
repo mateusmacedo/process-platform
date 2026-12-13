@@ -43,7 +43,7 @@ test.describe('processos: subprocesso embutido na execução', () => {
     await approvePurchase({ page, section });
 
     await expect(section).toContainText(
-      'A etapa "Pedir cotações", "Reservar o orçamento" espera uma pessoa decidir.',
+      'As etapas "Pedir cotações" e "Reservar o orçamento" esperam uma pessoa decidir.',
     );
     await completeStep({ page, section, stepName: 'Pedir cotações' });
     await expect(runStep({ section, name: 'Pedir cotações' })).toHaveCount(0);

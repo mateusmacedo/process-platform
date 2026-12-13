@@ -15,7 +15,8 @@ import { CARD_LINK_HANDLERS } from './card-link-handlers';
 import { CARD_PROCESS_HANDLERS } from './card-process-handlers';
 import { CARD_TREE_HANDLERS } from './card-tree-handlers';
 import { COLUMN_HANDLERS } from './column-handlers';
-import type { HandlerTable } from './handler';
+import type { BoardHandler, HandlerTable } from './handler';
+import { admitCapacityWaits } from './run-reactions';
 import type { BoardWorld } from './world';
 
 const CONTRACT_FILE = {
@@ -30,8 +31,33 @@ const CONTRACT_FILE = {
   id: 'board',
 };
 const UNAVAILABLE_CODE = 'board_unavailable';
+const READ_PREFIX = 'get ';
 
-const HANDLERS: HandlerTable = {
+function admittingAfter(handler: BoardHandler): BoardHandler {
+  return (request) => {
+    const answer = handler(request);
+    admitCapacityWaits(request.world);
+    return answer;
+  };
+}
+
+/**
+ * Depois de cada comando aceito, a vaga que ele abriu admite as esperas da frente, como o stream e o reconciliador do
+ * `board` fazem logo depois, fora do pedido: a resposta do comando não muda, e a releitura mostra a entrada.
+ */
+function withCapacityAdmission(handlers: HandlerTable): HandlerTable {
+  const wrapped: Record<string, BoardHandler> = {};
+  for (const [key, handler] of Object.entries(handlers)) {
+    if (key.startsWith(READ_PREFIX)) {
+      wrapped[key] = handler;
+    } else {
+      wrapped[key] = admittingAfter(handler);
+    }
+  }
+  return wrapped;
+}
+
+const HANDLERS: HandlerTable = withCapacityAdmission({
   ...BOARD_HANDLERS,
   ...COLUMN_HANDLERS,
   ...CARD_HANDLERS,
@@ -41,7 +67,7 @@ const HANDLERS: HandlerTable = {
   ...CARD_CONTENT_HANDLERS,
   ...BINDING_HANDLERS,
   ...CARD_PROCESS_HANDLERS,
-};
+});
 
 let sharedContract: OpenApiContract | null = null;
 

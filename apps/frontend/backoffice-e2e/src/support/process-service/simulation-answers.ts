@@ -106,3 +106,38 @@ export function singleStepSimulation(single: SingleStep): SimulationAnswer {
     return answered ? completedAnswerOf(single) : runningAnswerOf(single);
   };
 }
+
+export interface LoopPass {
+  /** O Laço: o id do bloco e o nome dele. */
+  readonly loop: SingleStep;
+  /** A etapa que o Laço repete, aberta para uma pessoa depois da passagem. */
+  readonly step: SingleStep;
+  /** A passagem que a chegada ao Laço contou, de 1 em diante. */
+  readonly pass: number;
+  readonly maxPasses: number;
+}
+
+/**
+ * A simulação parada na etapa que o Laço repete, depois da passagem dada, no formato que o serviço dá: a trilha com a
+ * passagem (`loop-passed`) e o andamento do Laço (`progress`). Não conta nada do desenho: o teste diz a passagem.
+ */
+export function loopPassSimulation(passed: LoopPass): SimulationAnswer {
+  const { loop, step, pass, maxPasses } = passed;
+  return () => ({
+    ...runningAnswerOf(step),
+    trail: [
+      { type: 'process-started' },
+      {
+        type: 'loop-passed',
+        step: loop.step,
+        name: loop.name,
+        pass,
+        maxPasses,
+        exhausted: false,
+      },
+      openedEffectOf(step),
+    ],
+    states: { [loop.step]: 'done', [step.step]: 'active' },
+    progress: { [loop.step]: { done: pass, total: maxPasses } },
+  });
+}

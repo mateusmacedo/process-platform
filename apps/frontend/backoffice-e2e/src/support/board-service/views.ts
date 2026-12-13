@@ -2,6 +2,7 @@ import type {
   AttachmentRecord,
   BindingRecord,
   BoardRecord,
+  CapacityWaitRecord,
   CardRecord,
   CardTypeRecord,
   ColumnRecord,
@@ -113,6 +114,21 @@ function childrenSummary({ world, card }: CardViewParams): JsonObject {
   return { total: children.length, done: done.length };
 }
 
+/** A espera por vaga como o `CardResponse` a traz: sem a ordem de chegada, que é da fila. */
+function capacityWaitView(wait: CapacityWaitRecord | null): JsonObject | null {
+  if (wait === null) {
+    return null;
+  }
+  return {
+    columnId: wait.columnId,
+    milestone: wait.milestone,
+    runId: wait.runId,
+    since: wait.since,
+    deadline: wait.deadline,
+    state: wait.state,
+  };
+}
+
 export function cardView({
   world,
   card,
@@ -146,6 +162,7 @@ export function cardView({
     runId: card.run?.runId ?? null,
     startPending: startPending && card.run !== null,
     delegatedTaskId: card.delegatedTaskId,
+    capacityWait: capacityWaitView(card.capacityWait),
     revision: card.revision,
   };
 }
@@ -194,6 +211,7 @@ export function bindingView(binding: BindingRecord): JsonObject {
     milestones: binding.milestones.map((milestone) => ({ ...milestone })),
     guardedColumnIds: [...binding.guardedColumnIds],
     manualColumnChangesDuringRun: binding.manualColumnChangesDuringRun,
+    onAutomatedMoveAtCapacity: binding.onAutomatedMoveAtCapacity,
     activatedBy: binding.activatedBy,
     activatedAt: binding.activatedAt,
     active: binding.active,

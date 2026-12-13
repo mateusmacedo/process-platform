@@ -3,6 +3,7 @@ import type {
   FieldRecord,
   FieldType,
   JsonObject,
+  ListItemType,
   OptionRecord,
   StepFormRecord,
 } from './records';
@@ -20,7 +21,11 @@ const TASK_NODE_KINDS = new Set([
   'send-message',
   'timer',
   'wait-event',
+  'for-each',
 ]);
+/** O teto do "para cada" que o processo aceita; fora dele, o rascunho simulado abre um item por vez. */
+const MIN_CONCURRENCY = 1;
+const MAX_CONCURRENCY = 10;
 const CHOSEN_KINDS = new Set(['approval', 'decision', 'inclusive-split']);
 const APPROVAL_CHOICES: readonly OptionRecord[] = [
   { id: 'approved', name: 'Aprovado' },
@@ -33,7 +38,9 @@ const FIELD_TYPES: readonly FieldType[] = [
   'date',
   'choice',
   'checkbox',
+  'list',
 ];
+const ITEM_TYPES: readonly ListItemType[] = ['text', 'number', 'date'];
 
 interface GraphNode {
   readonly id: string;
@@ -120,6 +127,12 @@ function fieldTypeOf(value: unknown): FieldType {
   return FIELD_TYPES.find((type) => type === value) ?? 'text';
 }
 
+/** O tipo dos itens da lista de valores, só nela; o `task` não devolve a chave nos outros tipos. */
+function itemTypeOf(field: JsonObject): Pick<FieldRecord, 'itemType'> {
+  const itemType = ITEM_TYPES.find((type) => type === field.itemType);
+  return field.type === 'list' && itemType !== undefined ? { itemType } : {};
+}
+
 function fieldsOf(node: GraphNode): FieldRecord[] {
   const raw = Array.isArray(node.data.fields) ? node.data.fields : [];
   const fields: FieldRecord[] = [];
@@ -131,9 +144,26 @@ function fieldsOf(node: GraphNode): FieldRecord[] {
       type: fieldTypeOf(field.type),
       required: field.required === true,
       options: options.map(String),
+      ...itemTypeOf(field),
     });
   }
   return fields;
+}
+
+/** Quantos itens o "para cada" deixa abertos ao mesmo tempo, pelo bloco do desenho; fora de 1 a 10, um por vez. */
+export function maxConcurrencyOf(params: StepFormParams): number {
+  const value = nodeAt(params).node.data.maxConcurrency;
+  const valid =
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= MIN_CONCURRENCY &&
+    value <= MAX_CONCURRENCY;
+  return valid ? value : MIN_CONCURRENCY;
+}
+
+/** O nome da etapa no bloco do desenho, de qualquer tipo, como o `run` o devolve na etapa em curso. */
+export function stepNameOf(params: StepFormParams): string {
+  return textOf(nodeAt(params).node.data.label);
 }
 
 /**

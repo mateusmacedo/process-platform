@@ -1,4 +1,5 @@
 import type {
+  DataItem,
   DataValue,
   DecisionAction,
   JsonObject,
@@ -9,12 +10,15 @@ import type {
 import type { ScriptStep, ScriptStepData } from './run-scripts';
 import type { ExecutionWorld } from './world';
 
+function isDataItem(value: unknown): value is DataItem {
+  return typeof value === 'string' || typeof value === 'number';
+}
+
 function isDataValue(value: unknown): value is DataValue {
-  return (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  );
+  if (Array.isArray(value)) {
+    return value.every(isDataItem);
+  }
+  return isDataItem(value) || typeof value === 'boolean';
 }
 
 /** As chaves que o motor preenche em toda etapa; um campo não as usa. */
@@ -35,7 +39,9 @@ function suggestedKey(name: string): string {
  * A chave de cada campo, pelo id, como o `run` guarda os dados: sem chave escrita (nenhum desenho do e2e tem), a
  * sugerida pelo nome do campo ("Campo N" sem nome), única no bloco e sem as chaves do motor.
  */
-function fieldDataKeys(fields: TaskRecord['fields']): Map<string, string> {
+export function fieldDataKeys(
+  fields: TaskRecord['fields'],
+): Map<string, string> {
   const keys = new Map<string, string>();
   const taken = new Set(STEP_DATA_KEYS);
   let position = 0;
@@ -54,13 +60,13 @@ function fieldDataKeys(fields: TaskRecord['fields']): Map<string, string> {
   return keys;
 }
 
-interface DecidedValues {
+export interface DecidedValues {
   readonly task: TaskRecord;
   readonly values: JsonObject;
 }
 
-/** Os valores da decisão pela chave do campo; o que não é texto, número nem marca fica de fora. */
-function dataValuesOf({
+/** Os valores da decisão pela chave do campo; o que não é texto, número, marca nem lista deles fica de fora. */
+export function dataValuesOf({
   task,
   values,
 }: DecidedValues): Record<string, DataValue> {
@@ -96,7 +102,7 @@ function chosenExitName({ task, asked }: DecisionData): string | null {
   return chosen?.name ?? null;
 }
 
-interface StepDataSave {
+export interface StepDataSave {
   readonly world: ExecutionWorld;
   readonly run: RunRecord;
   readonly step: string;
@@ -104,7 +110,12 @@ interface StepDataSave {
 }
 
 /** Grava o que a etapa deixou; a etapa que roda de novo substitui o que tinha deixado (ADR 0019). */
-function saveStepData({ world, run, step, stepData }: StepDataSave): RunRecord {
+export function saveStepData({
+  world,
+  run,
+  step,
+  stepData,
+}: StepDataSave): RunRecord {
   const current = world.run(run.runId);
   return world.saveRun({
     ...current,

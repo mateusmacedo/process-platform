@@ -7,6 +7,12 @@ export type RunLifecycle = 'active' | 'paused' | 'cancelling' | 'closed';
 
 export type RunWaiting = 'person' | 'milestone';
 
+/** Um item do "para cada": a posição dele na lista de origem, a partir de zero, e o valor. */
+export interface ItemRecord {
+  readonly index: number;
+  readonly value: DataItem;
+}
+
 /** Uma etapa em curso da execução: a que espera uma pessoa tem a tarefa; a que espera um marco, o nome dele. */
 export interface ActivationRecord {
   readonly activationId: string;
@@ -16,6 +22,8 @@ export interface ActivationRecord {
   readonly stepName: string;
   readonly waiting: RunWaiting;
   readonly milestone: string | null;
+  /** O item do "para cada" que a etapa resolve; sem ele, a etapa não é de um item. */
+  readonly item?: ItemRecord;
 }
 
 export type InterventionKind = 'cancel' | 'pause' | 'resume';
@@ -48,8 +56,20 @@ export interface ClosingRecord {
   readonly closedAt: string;
 }
 
-/** Um dado do processo: texto, número ou verdadeiro e falso. */
-export type DataValue = string | number | boolean;
+/** Um item da lista de valores nos dados: texto (a data como `AAAA-MM-DD`) ou número. */
+export type DataItem = string | number;
+
+/** Um dado do processo: texto, número, verdadeiro e falso ou os itens de uma lista de valores. */
+export type DataValue = string | number | boolean | readonly DataItem[];
+
+/** Uma posição do resultado do "para cada": o valor do campo naquele item, ou `null` no item que ficou sem ele. */
+export type ResultItem = DataItem | boolean | null;
+
+/** O que uma etapa deixou num dado: o valor de um campo ou, no "para cada", a lista dos valores do campo em cada item. */
+export type StepValue = DataValue | readonly ResultItem[];
+
+/** O valor com que um campo começa, como o `task` o devolve: o texto, a marca ou as linhas da lista de valores. */
+export type InitialValue = string | boolean | readonly string[];
 
 /**
  * O que uma etapa deixou para as seguintes, como o `run` devolve em `data`: os valores pela chave do dado (a sugerida
@@ -57,10 +77,28 @@ export type DataValue = string | number | boolean;
  * entradas do subprocesso.
  */
 export interface StepDataRecord {
-  readonly values: Readonly<Record<string, DataValue>>;
+  readonly values: Readonly<Record<string, StepValue>>;
   readonly exit: string | null;
   readonly note: string | null;
   readonly inputs: Readonly<Record<string, DataValue>>;
+}
+
+/**
+ * O "para cada" em curso numa etapa, como o interpretador guarda: a lista lida da fonte, o teto, o próximo item a abrir,
+ * quantos terminaram e os valores de cada item concluído, pela posição e pela chave do campo.
+ */
+export interface CollectionRecord {
+  readonly items: readonly DataItem[];
+  readonly maxConcurrency: number;
+  readonly next: number;
+  readonly done: number;
+  readonly results: readonly (Readonly<Record<string, DataValue>> | null)[];
+}
+
+/** O andamento de um Laço (as passagens contadas e o máximo) ou de um "para cada" (os itens concluídos e o total). */
+export interface ProgressRecord {
+  readonly done: number;
+  readonly total: number;
 }
 
 /** A execução como o `run` a guarda; `stop` é a parada do roteiro em que ela está. */
@@ -84,6 +122,10 @@ export interface RunRecord {
   /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */
   readonly data: Readonly<Record<string, StepDataRecord>>;
   readonly stop: number;
+  /** O andamento dos Laços que o roteiro deu na parada em curso, pelo endereço do Laço; sem ele, nenhum. */
+  readonly progress?: Readonly<Record<string, ProgressRecord>>;
+  /** Os "para cada" em curso, pelo endereço da etapa; sem ele, nenhum. */
+  readonly collections?: Readonly<Record<string, CollectionRecord>>;
 }
 
 /** Um fato da linha do tempo da execução, no formato que o `run` devolve. */
@@ -113,7 +155,11 @@ export type FieldType =
   | 'number'
   | 'date'
   | 'choice'
-  | 'checkbox';
+  | 'checkbox'
+  | 'list';
+
+/** O tipo dos itens de uma lista de valores. */
+export type ListItemType = 'text' | 'number' | 'date';
 
 export interface FieldRecord {
   readonly id: string;
@@ -121,6 +167,8 @@ export interface FieldRecord {
   readonly type: FieldType;
   readonly required: boolean;
   readonly options: readonly string[];
+  /** Só na lista de valores; os outros tipos não têm a chave. */
+  readonly itemType?: ListItemType;
 }
 
 export type DecisionAction = 'complete' | 'choose' | 'raise';
@@ -170,7 +218,7 @@ export interface TaskRecord extends StepFormRecord {
   readonly step: string;
   readonly state: TaskState;
   /** Os valores com que os campos começam, pelo id do campo: os que o roteiro diz que o interpretador calcularia. */
-  readonly initialValues: Readonly<Record<string, string | boolean>>;
+  readonly initialValues: Readonly<Record<string, InitialValue>>;
   readonly decision: DecisionRecord | null;
   readonly openedAt: string;
   readonly rejection: string | null;
@@ -178,4 +226,6 @@ export interface TaskRecord extends StepFormRecord {
   readonly claim: ClaimRecord | null;
   /** O instante em que a tarefa vence; `null` sem prazo. */
   readonly dueAt: string | null;
+  /** O item do "para cada" que a tarefa resolve; sem ele, a tarefa não é de um item. */
+  readonly item?: ItemRecord;
 }

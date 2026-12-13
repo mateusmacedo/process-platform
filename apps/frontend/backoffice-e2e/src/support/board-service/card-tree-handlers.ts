@@ -105,6 +105,7 @@ function copyTree({
     blockedBy: [],
     relatedCardIds: [],
     archived: null,
+    capacityWait: null,
     revision: 1,
     position: original.position + 0.5,
   });
