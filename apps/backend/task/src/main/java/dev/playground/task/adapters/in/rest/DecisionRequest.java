@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskDecision.Action;
+import dev.playground.task.core.domain.model.TaskForm;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,10 +21,13 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * ({@code raise}), com os valores pelo id do campo e a nota.
  *
  * <p>
- * NOTE: cada valor é texto, número, booleano ou nulo (o nulo é um valor
- * recusado pelo campo, e não a falta dele); o número vira {@code BigDecimal},
- * como no {@code FieldsBody} do {@code board}. As regras que dependem da etapa
- * (a saída que existe, o campo obrigatório) são do núcleo.
+ * NOTE: cada valor é texto, número, booleano, nulo (o nulo é um valor
+ * recusado pelo campo, e não a falta dele) ou, no campo de lista, uma lista de
+ * até {@link TaskForm#MAX_LIST_ITEMS} textos e números, como o
+ * {@code task.decided.v1} aceita; o número vira {@code BigDecimal}, como no
+ * {@code FieldsBody} do {@code board}. As regras que dependem da etapa (a
+ * saída que existe, o campo obrigatório, o tipo de cada item) são do núcleo e
+ * do interpretador.
  */
 public record DecisionRequest(
     @NotNull @Pattern(regexp = "complete|choose|raise") @Schema(
@@ -70,16 +75,45 @@ public record DecisionRequest(
     if (value == null || value.isNull()) {
       return null;
     }
+    if (value.isBoolean()) {
+      return value.booleanValue();
+    }
+    if (value.isArray()) {
+      return itemsOf(field, value);
+    }
+    Object item = itemOf(value);
+    if (item == null) {
+      throw TaskError.invalidInput("O valor do campo " + field
+          + " precisa ser texto, número, booleano, nulo ou lista.");
+    }
+    return item;
+  }
+
+  private static List<Object> itemsOf(String field, JsonNode items) {
+    if (items.size() > TaskForm.MAX_LIST_ITEMS) {
+      throw TaskError.invalidInput("A lista do campo " + field
+          + " aceita até " + TaskForm.MAX_LIST_ITEMS + " itens.");
+    }
+    List<Object> read = new ArrayList<>();
+    for (JsonNode item : items) {
+      Object text = itemOf(item);
+      if (text == null) {
+        throw TaskError.invalidInput("Cada item da lista do campo " + field
+            + " precisa ser texto ou número.");
+      }
+      read.add(text);
+    }
+    return read;
+  }
+
+  /** O texto ou o número, ou {@code null} para outro tipo de valor. */
+  private static Object itemOf(JsonNode value) {
     if (value.isTextual()) {
       return value.textValue();
     }
     if (value.isNumber()) {
       return value.decimalValue();
     }
-    if (value.isBoolean()) {
-      return value.booleanValue();
-    }
-    throw TaskError.invalidInput("O valor do campo " + field
-        + " precisa ser texto, número, booleano ou nulo.");
+    return null;
   }
 }

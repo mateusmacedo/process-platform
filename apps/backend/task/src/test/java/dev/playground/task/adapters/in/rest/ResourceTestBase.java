@@ -123,6 +123,20 @@ abstract class ResourceTestBase {
         Map.of("f-kind", "Compra"));
   }
 
+  static TaskForm itemForm() {
+    return new TaskForm(StepKind.FOR_EACH, Resolution.COMPLETE, List.of(),
+        List.of(), List.of(new FormField("f-price", "Preço",
+            FieldType.NUMBER, true, List.of())),
+        Map.of(), Optional.of(new TaskForm.Item(1, "Gráfica Sul")));
+  }
+
+  static TaskForm listForm() {
+    return new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+        List.of(), List.of(new FormField("f-items", "Itens", FieldType.LIST,
+            true, List.of(), Optional.of(TaskForm.ItemType.NUMBER))),
+        Map.of("f-items", List.of("1500", "2.5")));
+  }
+
   static TaskForm simpleForm() {
     return new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
         List.of(), List.of(new FormField("f-amount", "Valor",

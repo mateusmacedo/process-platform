@@ -15,10 +15,12 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * A tarefa humana de uma etapa, como a pessoa a vê: a execução, o cartão e o
  * quadro a que pertence, a etapa com o que dá para fazer nela e os valores
  * com que os campos começam ({@code initialValues}, pelo id do campo: o texto
- * do campo ou a marca da caixa, calculados pelo interpretador), a última
+ * do campo, a marca da caixa ou a lista dos textos dos itens, calculados pelo
+ * interpretador), a última
  * decisão, quando houver, por que o processo a recusou ({@code rejection}),
  * até a pessoa decidir de novo, quem responde por ela ({@code assignee}), quem
- * a assumiu ({@code claim}) e quando ela vence ({@code dueAt}).
+ * a assumiu ({@code claim}), quando ela vence ({@code dueAt}) e, na tarefa
+ * de um item de um "para cada", o item ({@code item}).
  *
  * <p>
  * NOTE: sem dado técnico do motor: a ficha da ativação, a pausa da execução
@@ -33,14 +35,22 @@ public record TaskResponse(String taskId, String runId, String cardId,
         "expired"}) String state,
     @Schema(enumeration = {"task", "human-task", "approval", "decision",
         "inclusive-split", "subprocess", "automated-task", "send-message",
-        "timer", "wait-event"}) String nodeKind,
+        "timer", "wait-event", "for-each"}) String nodeKind,
     @Schema(enumeration = {"complete", "choose"}) String resolution,
     List<StepOption> choices, List<StepException> exceptions,
     List<StepField> fields, Map<String, Object> initialValues,
     @Schema(nullable = true) Decision decision,
     String openedAt, @Schema(nullable = true) String rejection,
     Assignee assignee, @Schema(nullable = true) Claim claim,
-    @Schema(nullable = true) String dueAt) {
+    @Schema(nullable = true) String dueAt,
+    @Schema(nullable = true) Item item) {
+
+  /**
+   * O item de um "para cada" que a tarefa conclui: a posição na lista da
+   * fonte, a partir de zero, e o valor, texto ou número.
+   */
+  public record Item(int index, Object value) {
+  }
 
   private static final String PERSON = "person";
   private static final String ROLE = "role";
@@ -87,15 +97,18 @@ public record TaskResponse(String taskId, String runId, String cardId,
   }
 
   /**
-   * Um campo a preencher; {@code options} só aparece no campo de lista, o
-   * único que o núcleo deixa ter opções.
+   * Um campo a preencher; {@code options} só aparece na lista de opções
+   * ({@code choice}), o único campo que o núcleo deixa ter opções, e
+   * {@code itemType}, o tipo dos itens, só na lista ({@code list}).
    */
   public record StepField(String id, String label,
       @Schema(enumeration = {
-          "text", "long-text", "number", "date", "choice",
-          "checkbox"}) String type,
+          "text", "long-text", "number", "date", "choice", "checkbox",
+          "list"}) String type,
       boolean required,
-      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options) {
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(enumeration = {
+          "text", "number", "date"}) String itemType) {
   }
 
   /**
@@ -130,7 +143,9 @@ public record TaskResponse(String taskId, String runId, String cardId,
         task.decided().map(Decision::of).orElse(null),
         task.openedAt().toString(), task.rejection().orElse(null),
         Assignee.of(task.assignee()), task.claim().map(Claim::of).orElse(null),
-        task.dueAt().map(Object::toString).orElse(null));
+        task.dueAt().map(Object::toString).orElse(null),
+        form.item().map(item -> new Item(item.index(), item.value()))
+            .orElse(null));
   }
 
   private static List<StepException> exceptions(
@@ -155,7 +170,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
     List<StepField> shown = new ArrayList<>();
     for (TaskForm.FormField field : fields) {
       shown.add(new StepField(field.id(), field.label(), field.type().value(),
-          field.required(), field.options()));
+          field.required(), field.options(),
+          field.itemType().map(TaskForm.ItemType::value).orElse(null)));
     }
     return shown;
   }
