@@ -28,8 +28,12 @@ final class TaskParts {
   record ExceptionEntry(String id, String name, Boolean interrupting) {
   }
 
+  /**
+   * NOTE: {@code itemType} só existe no campo de lista; nulo nos demais e na
+   * tarefa gravada antes dele.
+   */
   record FieldEntry(String id, String label, String type, boolean required,
-      List<String> options) {
+      List<String> options, String itemType) {
   }
 
   /**
@@ -38,7 +42,14 @@ final class TaskParts {
    */
   record FormEntry(String kind, String resolution, List<OptionEntry> choices,
       List<ExceptionEntry> exceptions, List<FieldEntry> fields,
-      Map<String, Object> initialValues) {
+      Map<String, Object> initialValues, ItemEntry item) {
+  }
+
+  /**
+   * NOTE: {@code item} nulo é de uma tarefa que não é item de um "para cada"
+   * ou que foi gravada antes dele.
+   */
+  record ItemEntry(int index, Object value) {
   }
 
   record DecidedEntry(String action, List<String> exits,
@@ -53,11 +64,14 @@ final class TaskParts {
     List<FieldEntry> fields = new ArrayList<>();
     for (TaskForm.FormField field : form.fields()) {
       fields.add(new FieldEntry(field.id(), field.label(),
-          field.type().value(), field.required(), field.options()));
+          field.type().value(), field.required(), field.options(),
+          field.itemType().map(TaskForm.ItemType::value).orElse(null)));
     }
     return JsonText.write(new FormEntry(form.kind().value(),
         form.resolution().value(), optionEntries(form.choices()),
-        exceptionEntries(form.exceptions()), fields, form.initialValues()));
+        exceptionEntries(form.exceptions()), fields, form.initialValues(),
+        form.item().map(item -> new ItemEntry(item.index(), item.value()))
+            .orElse(null)));
   }
 
   static TaskForm form(String json) {
@@ -67,7 +81,7 @@ final class TaskParts {
       TaskForm.FieldType type = TaskTable.stored(TaskForm.FieldType.values(),
           TaskForm.FieldType::value, field.type());
       fields.add(new TaskForm.FormField(field.id(), field.label(), type,
-          field.required(), field.options()));
+          field.required(), field.options(), itemTypeOf(field)));
     }
     TaskForm.StepKind kind = TaskTable.stored(TaskForm.StepKind.values(),
         TaskForm.StepKind::value, entry.kind());
@@ -77,8 +91,18 @@ final class TaskParts {
     Map<String, Object> initials = entry.initialValues() == null
         ? Map.of()
         : entry.initialValues();
+    Optional<TaskForm.Item> item = Optional.ofNullable(entry.item())
+        .map(stored -> new TaskForm.Item(stored.index(), stored.value()));
     return new TaskForm(kind, resolution, options(entry.choices()),
-        exceptions(entry.exceptions()), fields, initials);
+        exceptions(entry.exceptions()), fields, initials, item);
+  }
+
+  private static Optional<TaskForm.ItemType> itemTypeOf(FieldEntry field) {
+    if (field.itemType() == null) {
+      return Optional.empty();
+    }
+    return Optional.of(TaskTable.stored(TaskForm.ItemType.values(),
+        TaskForm.ItemType::value, field.itemType()));
   }
 
   static String decided(Decided decided) {

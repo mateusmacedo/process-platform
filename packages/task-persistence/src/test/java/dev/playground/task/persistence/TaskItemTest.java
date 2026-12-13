@@ -7,15 +7,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.task.core.domain.model.Decided;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.RoleId;
 import dev.playground.task.core.domain.model.TaskAssignee;
+import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
 import dev.playground.task.core.domain.model.TaskState;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -157,6 +161,42 @@ class TaskItemTest {
         open.step(), open.stepName(), form, TaskState.OPEN, open.runPause(),
         Optional.empty(), open.openedAt(), open.revision(),
         Optional.of("Preencha o campo Valor."));
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+  }
+
+  @Test
+  void readsBackAListFieldWithTheTypeOfItsItemsAndAListValue() {
+    HumanTask open = TaskSamples.openTask();
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(new TaskForm.FormField("f-items", "Itens",
+            TaskForm.FieldType.LIST, true, List.of(),
+            Optional.of(TaskForm.ItemType.DATE))),
+        Map.of("f-items", List.of("2026-12-20")));
+    TaskDecision decision = new TaskDecision(TaskDecision.Action.COMPLETE,
+        List.of(), Map.of("f-items", List.of("a", new BigDecimal("2.5"))),
+        Optional.empty(), Optional.empty());
+    HumanTask task = new HumanTask(open.id(), open.workspace(), open.run(),
+        open.activation(), open.card(), open.board(), open.process(),
+        open.step(), open.stepName(), form, TaskState.DECIDED,
+        open.runPause(), Optional.of(new Decided(decision, TaskSamples.ANA,
+            Instant.parse("2026-12-10T11:00:00Z"))),
+        open.openedAt(), open.revision(), Optional.empty());
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+  }
+
+  @Test
+  void readsBackTheItemOfTheTaskOfAForEach() {
+    HumanTask open = TaskSamples.openTask();
+    TaskForm form = new TaskForm(StepKind.FOR_EACH, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(), Map.of(),
+        Optional.of(new TaskForm.Item(1, "Gráfica Sul")));
+    HumanTask task = new HumanTask(open.id(), open.workspace(), open.run(),
+        open.activation(), open.card(), open.board(), open.process(),
+        open.step(), open.stepName(), form, TaskState.OPEN, open.runPause(),
+        Optional.empty(), open.openedAt(), open.revision(), Optional.empty());
 
     assertEquals(TaskSamples.revised(task, STORED), readBack(task));
   }
