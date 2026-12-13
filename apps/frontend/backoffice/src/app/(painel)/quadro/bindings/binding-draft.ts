@@ -1,5 +1,6 @@
 import type { BindingActivation } from '@/shared/api/binding-api';
 import type {
+  AutomatedMoveAtCapacity,
   BindingData,
   CardTypeMatch,
   ManualColumnChanges,
@@ -36,6 +37,8 @@ export interface BindingDraft {
   readonly milestoneColumns: Readonly<Record<string, string>>;
   readonly guardedColumnIds: readonly string[];
   readonly manualChanges: ManualColumnChanges;
+  /** O que o marco faz quando a coluna de destino está cheia pelo limite rígido. */
+  readonly atCapacity: AutomatedMoveAtCapacity;
 }
 
 function cardTypeOf(binding: BindingData): string {
@@ -62,6 +65,7 @@ export function draftOfBinding(binding: BindingData): BindingDraft {
     milestoneColumns,
     guardedColumnIds: binding.guardedColumnIds,
     manualChanges: binding.manualColumnChangesDuringRun,
+    atCapacity: binding.onAutomatedMoveAtCapacity,
   };
 }
 
@@ -72,7 +76,10 @@ export interface NewDraftParams {
   readonly processVersion: number;
 }
 
-/** Um vínculo novo: a primeira coluna que pode iniciar, qualquer tipo de cartão e o processo dado. */
+/**
+ * Um vínculo novo: a primeira coluna que pode iniciar, qualquer tipo de cartão, o processo dado e o marco que espera a
+ * vaga na coluna cheia, como o ADR 0042 propõe.
+ */
 export function newBindingDraft(params: NewDraftParams): BindingDraft {
   return {
     revision: 0,
@@ -83,6 +90,7 @@ export function newBindingDraft(params: NewDraftParams): BindingDraft {
     milestoneColumns: {},
     guardedColumnIds: [],
     manualChanges: 'allowed',
+    atCapacity: 'wait',
   };
 }
 
@@ -154,6 +162,7 @@ export function activationOf(params: ActivationParams): BindingActivation {
     milestones: milestoneTargets({ draft, milestones }),
     guardedColumnIds: guardedWithoutTrigger(draft),
     manualColumnChangesDuringRun: draft.manualChanges,
+    onAutomatedMoveAtCapacity: draft.atCapacity,
   };
 }
 

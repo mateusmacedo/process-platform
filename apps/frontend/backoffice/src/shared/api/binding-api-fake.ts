@@ -83,6 +83,7 @@ function versionOf({ activation, version }: VersionParams): BindingData {
     milestones: activation.milestones,
     guardedColumnIds: activation.guardedColumnIds,
     manualColumnChangesDuringRun: activation.manualColumnChangesDuringRun,
+    onAutomatedMoveAtCapacity: activation.onAutomatedMoveAtCapacity,
     activatedBy: FAKE_AUTHOR,
     activatedAt: FAKE_BINDING_TIME,
   };

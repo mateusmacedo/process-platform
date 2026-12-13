@@ -4,13 +4,16 @@ import { useId } from 'react';
 import type { TaskField } from '@/shared/api/task-contract';
 import { CheckField } from '@/shared/ui/check-field';
 
+import type { FieldInputValue } from './fields';
+import { ListFieldInput, listLines } from './list-field-input';
+
 const REQUIRED_HELP = 'Obrigatório.';
 
 export interface TaskFieldInputProps {
   readonly field: TaskField;
   /** O que a pessoa preencheu; `undefined` enquanto não mexeu no campo. */
-  readonly value: string | boolean | undefined;
-  readonly onChange: (value: string | boolean) => void;
+  readonly value: FieldInputValue | undefined;
+  readonly onChange: (value: FieldInputValue) => void;
 }
 
 interface CheckboxFieldProps extends TaskFieldInputProps {
@@ -44,7 +47,8 @@ function CheckboxField({
 }
 
 /**
- * O controle de um campo da tarefa, conforme o tipo dele: caixa, lista, texto longo, número, data ou texto.
+ * O controle de um campo da tarefa, conforme o tipo dele: caixa, lista de opções, lista de valores, texto longo,
+ * número, data ou texto.
  *
  * NOTE: os tipos `text`, `number` e `date` do campo têm o mesmo nome do tipo do controle.
  */
@@ -61,6 +65,17 @@ export function TaskFieldInput(props: Readonly<TaskFieldInputProps>) {
 
   if (field.type === 'checkbox') {
     return <CheckboxField {...props} id={id} />;
+  }
+  if (field.type === 'list') {
+    return (
+      <ListFieldInput
+        label={field.label}
+        itemType={field.itemType ?? 'text'}
+        initial={listLines(value)}
+        help={field.required ? REQUIRED_HELP : undefined}
+        onChange={onChange}
+      />
+    );
   }
   if (field.type === 'choice') {
     return (

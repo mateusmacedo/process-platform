@@ -86,9 +86,9 @@ export function LaneLimitDialog({
           />
           <p className="small text-body-secondary mb-0 mt-1">
             Com o bloqueio, quem arrasta ou cria um card numa coluna cheia vê o
-            aviso e o card fica onde está. Regras do quadro e processos
-            continuam movendo, e o histórico do card registra a entrada acima do
-            limite.
+            aviso e o card fica onde está, e as regras do quadro também não
+            levam cards para ela. O processo segue a opção do vínculo: espera
+            uma vaga ou entra acima do limite, registrado no histórico do card.
           </p>
         </div>
       </form>

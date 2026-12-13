@@ -2,6 +2,7 @@ import type {
   ArchivedData,
   BoardColor,
   BoardRuleName,
+  CapacityWaitData,
   CardFieldValue,
   LabelData,
   WipData,
@@ -57,6 +58,8 @@ export interface CardSeed {
   readonly runId?: string;
   readonly startPending?: boolean;
   readonly delegatedTaskId?: string;
+  /** A espera por vaga na coluna do marco, como o `board` a guarda no card. */
+  readonly capacityWait?: CapacityWaitData;
   readonly comments?: readonly CommentSeed[];
   readonly attachments?: readonly AttachmentSeed[];
 }
@@ -139,6 +142,7 @@ function cardExtrasFrom(seed: CardSeed): Partial<FakeCard> {
     runId: seed.runId ?? null,
     startPending: seed.startPending ?? false,
     delegatedTaskId: seed.delegatedTaskId ?? null,
+    capacityWait: seed.capacityWait ?? null,
     ...(seed.number === undefined ? {} : { number: seed.number }),
   };
 }

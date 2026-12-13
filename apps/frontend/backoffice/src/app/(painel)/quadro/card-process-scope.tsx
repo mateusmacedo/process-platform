@@ -17,6 +17,8 @@ export interface ProcessPermissions {
   readonly decide: boolean;
   /** `boards:update` e `tasks:complete`: entregar a etapa a um card filho. */
   readonly delegate: boolean;
+  /** `boards:update`: tentar de novo a espera por vaga vencida. */
+  readonly updateBoard: boolean;
 }
 
 /** O workspace e o quadro em que a seção de processo do card chama o `run`, o `task` e o `board`. */
@@ -53,6 +55,7 @@ export function CardProcessScopeProvider({
     const allows = (permission: string) =>
       sessionAllows({ session, permission });
     const decide = allows('tasks:complete');
+    const updateBoard = allows('boards:update');
     return {
       workspaceId,
       boardId,
@@ -61,7 +64,8 @@ export function CardProcessScopeProvider({
         start: allows('executions:start'),
         manage: allows('executions:manage'),
         decide,
-        delegate: decide && allows('boards:update'),
+        delegate: decide && updateBoard,
+        updateBoard,
       },
     };
   }, [session, workspaceId, boardId]);

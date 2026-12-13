@@ -96,6 +96,57 @@ describe('displayEdges', () => {
   });
 });
 
+describe('Laço: ligações e o ciclo sem Laço', () => {
+  const looped = toProcessGraph({
+    nodes: [
+      block({ id: 'fix', type: 'human-task', data: { label: 'Corrigir' } }),
+      block({ id: 'again', type: 'loop', data: { label: 'De novo?' } }),
+      block({ id: 'stop', type: 'end' }),
+    ],
+    edges: [
+      link({ source: 'fix', target: 'again' }),
+      link({ source: 'again', target: 'fix', sourceHandle: 'next' }),
+      link({ source: 'again', target: 'stop', sourceHandle: 'exhausted' }),
+    ],
+  });
+
+  it('dá às saídas do Laço o nome e o significado delas', () => {
+    const displays = edgeDisplays(looped);
+
+    expect(displays.get('again-next-fix')).toMatchObject({
+      text: 'Repetir',
+      meaning: 'repeat',
+      meaningText: 'Repetição',
+    });
+    expect(displays.get('again-exhausted-stop')).toMatchObject({
+      text: 'Limite atingido',
+      meaning: 'exhausted',
+    });
+  });
+
+  it('destaca a ligação que fecha um ciclo sem Laço, pelo problema que a validação prende a ela', () => {
+    const edges = displayEdges({
+      graph: looped,
+      issuesById: issuesByElement([
+        {
+          key: 'undeclared-loop:fix-out-again',
+          severity: 'error',
+          message:
+            'Corrigir: a conexão para "De novo?" fecha um ciclo sem um Laço.',
+          edgeId: 'fix-out-again',
+        },
+      ]),
+    });
+
+    expect(edges.find((edge) => edge.id === 'fix-out-again')?.className).toBe(
+      'process-edge--invalid',
+    );
+    expect(
+      edges.find((edge) => edge.id === 'again-next-fix')?.className,
+    ).toBeUndefined();
+  });
+});
+
 describe('edgeDisplays', () => {
   it('dá o texto, o significado e a descrição de cada conexão', () => {
     const displays = edgeDisplays(graph);

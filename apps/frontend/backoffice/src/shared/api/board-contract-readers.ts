@@ -2,6 +2,7 @@ import {
   isCount,
   isFilledText,
   isRecord,
+  knownOption,
   optionalText,
   type UnknownRecord,
 } from '@/shared/process/stored-values';
@@ -13,6 +14,8 @@ import type {
   BoardDetails,
   BoardRuleName,
   BoardSummary,
+  CapacityWaitData,
+  CapacityWaitState,
   CardData,
   CardTypeData,
   ChecklistItemData,
@@ -22,6 +25,11 @@ import type {
   Page,
   WipData,
 } from './board-contract';
+
+const CAPACITY_WAIT_STATES: readonly CapacityWaitState[] = [
+  'waiting',
+  'expired',
+];
 
 const COLORS: ReadonlySet<string> = new Set([
   'danger',
@@ -187,6 +195,29 @@ function archivedOf(value: unknown): ArchivedData | null {
   return { at: value.at, rootId: optionalText(value.rootId) ?? '' };
 }
 
+/** A espera por vaga do cartão; `null` sem ela, inclusive no cartão de antes da espera existir no contrato. */
+function capacityWaitOf(value: unknown): CapacityWaitData | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { columnId, milestone, runId, since, deadline } = value;
+  const state = knownOption({
+    value: value.state,
+    options: CAPACITY_WAIT_STATES,
+  });
+  if (
+    !isFilledText(columnId) ||
+    !isFilledText(milestone) ||
+    !isFilledText(runId) ||
+    !isFilledText(since) ||
+    !isFilledText(deadline) ||
+    state === undefined
+  ) {
+    return null;
+  }
+  return { columnId, milestone, runId, since, deadline, state };
+}
+
 export function toCard(value: unknown): CardData | null {
   if (
     !isRecord(value) ||
@@ -219,6 +250,7 @@ export function toCard(value: unknown): CardData | null {
     runId: textOrNull(value.runId),
     startPending: value.startPending === true,
     delegatedTaskId: textOrNull(value.delegatedTaskId),
+    capacityWait: capacityWaitOf(value.capacityWait),
     revision: countOr({ value: value.revision, fallback: 0 }),
   };
 }

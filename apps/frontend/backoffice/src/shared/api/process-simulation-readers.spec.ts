@@ -435,8 +435,58 @@ describe('toSimulationResult', () => {
       open: [],
       states: new Map(),
       takenExits: new Set(),
+      progress: new Map(),
       issues: [],
     });
+  });
+
+  it('lê a passagem pelo Laço e o andamento dos Laços, deixando de fora o andamento fora do formato', () => {
+    const result = readWith({
+      trail: [
+        {
+          type: 'loop-passed',
+          step: 'again',
+          name: 'De novo?',
+          pass: 2,
+          maxPasses: 3,
+          exhausted: false,
+        },
+        {
+          type: 'loop-passed',
+          step: 'again',
+          pass: 4,
+          maxPasses: 3,
+          exhausted: true,
+        },
+      ],
+      progress: {
+        again: { done: 2, total: 3 },
+        broken: { done: -1, total: 3 },
+        zero: { done: 0, total: 0 },
+      },
+    });
+
+    expect(result?.trail).toEqual([
+      {
+        type: 'loop-passed',
+        step: 'again',
+        name: 'De novo?',
+        pass: 2,
+        maxPasses: 3,
+        exhausted: false,
+      },
+      {
+        type: 'loop-passed',
+        step: 'again',
+        name: 'again',
+        pass: 4,
+        maxPasses: 3,
+        exhausted: true,
+      },
+    ]);
+    expect(result?.progress).toEqual(
+      new Map([['again', { done: 2, total: 3 }]]),
+    );
   });
 
   it('deixa de fora o efeito de um tipo que o painel não conhece e o estado de diagrama desconhecido', () => {
@@ -510,6 +560,31 @@ describe('toSimulationResult', () => {
     });
   });
 
+  it('lê o item do "para cada" de cada ficha aberta e deixa de fora o item fora do formato', () => {
+    const item = {
+      token: 't-1',
+      step: 'conferir',
+      kind: 'for-each',
+      state: 'pending',
+      waiting: 'activity',
+      resolution: 'complete',
+    };
+    const result = readWith({
+      open: [
+        { ...item, item: { index: 2, value: '2026-12-15' } },
+        { ...item, token: 't-2', item: { index: 1.5, value: 'x' } },
+        { ...item, token: 't-3', item: null },
+      ],
+    });
+
+    expect(result?.open.map((open) => open.item)).toEqual([
+      { index: 2, value: '2026-12-15' },
+      undefined,
+      undefined,
+    ]);
+    expect(result?.open[0]?.waiting).toBe('activity');
+  });
+
   it.each([
     ['sem status conhecido', { status: 'pausada' }],
     ['sem a contagem de respostas', { applied: -1 }],
@@ -554,6 +629,10 @@ describe('toSimulationResult', () => {
     ['subprocess-entered sem etapa', { type: 'subprocess-entered' }],
     ['subprocess-finished sem etapa', { type: 'subprocess-finished' }],
     ['milestone-reached sem marco', { type: 'milestone-reached', step: 'a' }],
+    [
+      'loop-passed sem a passagem',
+      { type: 'loop-passed', step: 'a', maxPasses: 3 },
+    ],
     ['path-ended sem desfecho', { type: 'path-ended', step: 'a' }],
     ['process-finished sem desfecho', { type: 'process-finished' }],
     [

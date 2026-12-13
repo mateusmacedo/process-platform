@@ -26,6 +26,7 @@ const CARD = {
   runId: 'r-1',
   startPending: true,
   delegatedTaskId: null,
+  capacityWait: null,
   revision: 3,
 };
 

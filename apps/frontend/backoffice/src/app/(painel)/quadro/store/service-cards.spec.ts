@@ -63,7 +63,25 @@ describe('cardFromService', () => {
       fields: { valor: 3 },
       run: undefined,
       delegatedTaskId: undefined,
+      capacityWait: undefined,
     });
+  });
+
+  it('traz a espera por vaga na coluna do marco', () => {
+    const wait = {
+      columnId: 'doing',
+      milestone: 'Em análise',
+      runId: 'run-1',
+      since: '2026-12-12T10:00:00Z',
+      deadline: '2026-12-13T10:00:00Z',
+      state: 'waiting' as const,
+    };
+
+    const card = cardFromService(
+      cardData({ runId: 'run-1', capacityWait: wait }),
+    );
+
+    expect(card.capacityWait).toEqual(wait);
   });
 });
 

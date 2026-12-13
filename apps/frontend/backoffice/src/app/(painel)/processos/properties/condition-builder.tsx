@@ -47,10 +47,18 @@ interface Choice {
   readonly data: OfferedData;
 }
 
+/**
+ * WHY: a condição simples compara um valor só; a lista de valores se confere numa expressão escrita, com `size()`,
+ * `in` ou as macros, como o ADR 0041 descreve.
+ */
+function comparable(data: OfferedData): boolean {
+  return data.type !== 'list';
+}
+
 function choicesOf(steps: readonly OfferedStep[]): Choice[] {
   const choices: Choice[] = [];
   for (const step of steps) {
-    for (const data of step.data) {
+    for (const data of step.data.filter(comparable)) {
       choices.push({
         reference: `${step.key}.${data.key}`,
         label: `${step.name}: ${data.label}`,

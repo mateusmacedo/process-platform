@@ -4,6 +4,7 @@ import type {
   OpenStep,
   SimulationAnswer,
 } from '@/shared/api/process-simulation-contract';
+import { collectionItemText } from '@/shared/process/collection-item';
 import type { FieldValues } from '@/shared/process/fields';
 import { CheckField } from '@/shared/ui/check-field';
 import { filledValues, noteOf } from './simulation-answers';
@@ -249,6 +250,8 @@ export function SimulationStep({
   const [values, setValues] = useState<FieldValues>(open.initialValues);
   const [note, setNote] = useState('');
   const titleId = `${id}-title`;
+  const itemId = `${id}-item`;
+  const labelledBy = open.item === undefined ? titleId : `${titleId} ${itemId}`;
 
   if (open.state === 'waiting') {
     return (
@@ -265,12 +268,17 @@ export function SimulationStep({
   return (
     <li>
       <section
-        aria-labelledby={titleId}
+        aria-labelledby={labelledBy}
         className="border rounded p-2 d-grid gap-2"
       >
         <h4 id={titleId} className="h6 mb-0">
           {open.name}
         </h4>
+        {open.item === undefined ? null : (
+          <p id={itemId} className="small text-body-secondary mb-0">
+            {collectionItemText(open.item)}
+          </p>
+        )}
         {open.fields.map((field) => (
           <FieldInput
             key={field.id}

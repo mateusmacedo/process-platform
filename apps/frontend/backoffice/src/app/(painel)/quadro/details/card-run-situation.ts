@@ -1,7 +1,12 @@
 import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
 import { timelineText } from '@/shared/process/timeline-text';
 
-import type { CardRunRef } from '../model/board';
+import {
+  type BoardLane,
+  type CardCapacityWait,
+  type CardRunRef,
+  laneCardCount,
+} from '../model/board';
 
 /** Em que situação o processo do card está, pelo que o `board` e o `run` dizem. */
 export type RunSituationKind =
@@ -12,12 +17,20 @@ export type RunSituationKind =
   | 'paused'
   | 'cancelling'
   | 'failed'
-  | 'ended';
+  | 'ended'
+  | 'capacity-waiting'
+  | 'capacity-expired';
 
 /** A última mudança do processo: quando e o que foi. */
 export interface LastChange {
   readonly at: string;
   readonly text: string;
+}
+
+/** Os instantes da espera por vaga: a chegada à fila e o prazo (ISO 8601). */
+export interface CapacityWaitMoments {
+  readonly since: string;
+  readonly deadline: string;
 }
 
 /** A situação do processo do card, com a causa, a última mudança e o que fazer agora. */
@@ -27,6 +40,8 @@ export interface RunSituation {
   readonly cause: string;
   readonly lastChange?: LastChange;
   readonly nextAction: string;
+  /** Só na espera por vaga. */
+  readonly capacityWait?: CapacityWaitMoments;
 }
 
 export interface RunSituationParams {
@@ -43,6 +58,12 @@ export interface RunSituationParams {
    * ele, vale a permissão.
    */
   readonly respondsToStep?: boolean;
+  /** A espera do card por vaga na coluna do marco, como o `board` a guarda. */
+  readonly capacityWait?: CardCapacityWait;
+  /** As colunas do quadro, que dão o nome, a ocupação e o limite da coluna da espera. */
+  readonly lanes?: readonly BoardLane[];
+  /** Se quem vê pode tentar de novo a espera vencida (`boards:update`). */
+  readonly canRetryWait?: boolean;
 }
 
 const OTHERS_DECIDE =
@@ -135,15 +156,87 @@ function waitingSituation(
   params: RunSituationParams,
   run: RunData,
 ): RunSituation {
-  const steps = run.activations.filter((item) => item.waiting === 'person');
-  const names = steps.map((item) => `"${item.stepName}"`).join(', ');
   const decidesHere = params.canDecide && params.respondsToStep !== false;
   return {
     kind: 'waiting-decision',
     title: decidesHere ? 'Aguardando sua decisão' : 'Aguardando decisão',
-    cause: `A etapa ${names} espera uma pessoa decidir.`,
+    cause: waitingCause(run),
     lastChange: lastChangeOf(params.latest),
     nextAction: waitingAction(params),
+  };
+}
+
+/**
+ * Quem a execução espera, sem repetir a etapa que tem várias tarefas abertas (os itens de um "Para cada").
+ */
+function waitingCause(run: RunData): string {
+  const names: string[] = [];
+  for (const activation of run.activations) {
+    const name = `"${activation.stepName}"`;
+    if (activation.waiting === 'person' && !names.includes(name)) {
+      names.push(name);
+    }
+  }
+  if (names.length === 1) {
+    return `A etapa ${names[0]} espera uma pessoa decidir.`;
+  }
+  const last = names.at(-1);
+  const others = names.slice(0, -1).join(', ');
+  return `As etapas ${others} e ${last} esperam uma pessoa decidir.`;
+}
+
+interface WaitColumnParams {
+  readonly wait: CardCapacityWait;
+  readonly lanes: readonly BoardLane[];
+}
+
+/** A coluna da espera pelo nome, com a ocupação e o limite que a tela conhece: `a coluna "Em análise" (3 de 3 cartões)`. */
+function waitColumnPhrase({ wait, lanes }: WaitColumnParams): string {
+  const lane = lanes.find((candidate) => candidate.id === wait.columnId);
+  if (lane === undefined) {
+    return 'a coluna do marco';
+  }
+  const named = `a coluna "${lane.title}"`;
+  if (lane.wipLimit === undefined) {
+    return named;
+  }
+  const cards = lane.wipLimit === 1 ? 'cartão' : 'cartões';
+  return `${named} (${laneCardCount(lane)} de ${lane.wipLimit} ${cards})`;
+}
+
+function expiredAction(params: RunSituationParams): string {
+  if (!params.canRetryWait) {
+    return 'Quem pode alterar o quadro tenta de novo a espera; enquanto isso, o processo segue parado no marco.';
+  }
+  return 'Abra uma vaga ou aumente o limite da coluna e use "Tentar de novo": a espera volta ao fim da fila, com prazo novo.';
+}
+
+/** A espera do card por vaga na coluna do marco, ou o prazo dela vencido sem vaga. */
+function capacitySituation(
+  params: RunSituationParams,
+  wait: CardCapacityWait,
+): RunSituation {
+  const column = waitColumnPhrase({ wait, lanes: params.lanes ?? [] });
+  const moments = { since: wait.since, deadline: wait.deadline };
+  const lastChange = lastChangeOf(params.latest);
+  if (wait.state === 'expired') {
+    return {
+      kind: 'capacity-expired',
+      title: 'Vaga não abriu no prazo',
+      cause: `O prazo venceu e ${column} continuou cheia: o cartão não chegou ao marco "${wait.milestone}", e o processo segue parado nele.`,
+      lastChange,
+      nextAction: expiredAction(params),
+      capacityWait: moments,
+    };
+  }
+  return {
+    kind: 'capacity-waiting',
+    title: 'Aguardando vaga na coluna',
+    cause: `O processo pediu ao quadro para levar o cartão ao marco "${wait.milestone}", e ${column} está cheia.`,
+    lastChange,
+    nextAction:
+      'Aguarde: o cartão entra sozinho quando abrir uma vaga, na ordem de chegada. Mover ou arquivar um cartão da coluna, ou aumentar o limite, abre a vaga.',
+    capacityWait: moments,
   };
 }
 
@@ -169,6 +262,10 @@ function activeSituation(
       lastChange,
       nextAction: 'Aguarde: a seção lê de novo ao voltar para a aba.',
     };
+  }
+  const wait = params.capacityWait;
+  if (wait?.runId === run.runId) {
+    return capacitySituation(params, wait);
   }
   if (run.activations.some((item) => item.waiting === 'person')) {
     return waitingSituation(params, run);

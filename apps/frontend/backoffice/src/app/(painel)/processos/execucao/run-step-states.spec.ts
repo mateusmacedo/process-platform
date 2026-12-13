@@ -45,6 +45,22 @@ describe('runMarks', () => {
     expect(marks.details.get('review')?.events).toHaveLength(1);
   });
 
+  it('leva ao diagrama o andamento dos Laços que o run devolve', () => {
+    const progress = new Map([['route', { done: 1, total: 2 }]]);
+    const run = fakeRun({
+      activations: [],
+      stepStates: {
+        states: new Map([['route', 'done']]),
+        takenExits: new Set(),
+        progress,
+      },
+    });
+
+    expect(runMarks({ run, timeline: [], steps: STEPS }).progress).toEqual(
+      progress,
+    );
+  });
+
   it('marca em curso a etapa que espera o quadro, além do estado do run', () => {
     const run = fakeRun({
       activations: [
@@ -65,6 +81,30 @@ describe('runMarks', () => {
     const marks = runMarks({ run, timeline: [], steps: STEPS });
 
     expect(marks.states.get('route')).toBe('active');
+  });
+
+  it('junta os itens do "para cada" em curso nos detalhes da etapa, um por ativação', () => {
+    const itemStep = {
+      step: 'review',
+      stepName: 'Analisar',
+      waiting: 'person' as const,
+      milestone: null,
+    };
+    const run = fakeRun({
+      activations: [
+        { ...itemStep, taskId: 'run-1.a-1', item: { index: 0, value: 'A' } },
+        { ...itemStep, taskId: 'run-1.a-2', item: { index: 1, value: 'B' } },
+      ],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.states.get('review')).toBe('active');
+    expect(marks.details.get('review')?.openItems).toEqual([
+      { index: 0, value: 'A' },
+      { index: 1, value: 'B' },
+    ]);
+    expect(marks.details.get('route')?.openItems).toBeUndefined();
   });
 
   it('sem o estado de cada etapa, marca pelos fatos da linha do tempo e pelas etapas em curso', () => {

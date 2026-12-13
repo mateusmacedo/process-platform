@@ -53,6 +53,7 @@ export function testBinding(overrides: Partial<BindingData> = {}): BindingData {
     milestones: [],
     guardedColumnIds: [],
     manualColumnChangesDuringRun: 'allowed',
+    onAutomatedMoveAtCapacity: 'exceed',
     activatedBy: 'person-1',
     activatedAt: '2026-12-10T12:00:00.000Z',
     ...overrides,
@@ -83,6 +84,8 @@ export interface ProcessScreenParams {
   /** Sem ele, o processo `p-1` ("Compras"), sem versão publicada. */
   readonly processes?: FakeProcessApi;
   readonly bindings?: readonly BindingData[];
+  /** As rotas dos cartões que o teste usa, como a nova tentativa da espera por vaga; sem elas, nenhuma. */
+  readonly cards?: Partial<CardApi>;
   /** As permissões da pessoa no workspace; por padrão, todas as da seção. */
   readonly permissions?: readonly string[];
   readonly children: ReactNode;
@@ -103,12 +106,13 @@ export function renderProcessScreen(
     tasks = fakeTaskApi([fakeTask()]),
     processes = fakeProcessApi([{ id: 'p-1', name: 'Compras' }]),
     bindings = [],
+    cards = {},
     permissions = ALL_PROCESS_PERMISSIONS,
     children,
   } = params;
   const api = {
     board: {} as BoardApi,
-    cards: {} as CardApi,
+    cards: cards as CardApi,
     processes,
     bindings: fakeBindingApi(bindings),
     tasks,
@@ -138,7 +142,8 @@ export async function openDecision(): Promise<void> {
   const decide = await screen.findByRole('button', {
     name: 'Decidir a etapa',
   });
-  await act(async () => {
+  await act(() => {
     fireEvent.click(decide);
+    return Promise.resolve();
   });
 }

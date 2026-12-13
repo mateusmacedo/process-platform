@@ -51,6 +51,7 @@ export const FIELDS_BY_KIND: Readonly<
     'milestone',
     'fields',
   ],
+  'for-each': ['description', 'key', 'source', 'maxConcurrency', 'fields'],
   'send-message': [
     'description',
     'key',
@@ -74,6 +75,7 @@ export const FIELDS_BY_KIND: Readonly<
   'inclusive-join': ['description', 'pairId'],
   'parallel-split': ['description', 'branches'],
   'parallel-join': ['description', 'pairId'],
+  loop: ['description', 'maxPasses'],
   exception: ['exceptionTrigger', 'timeout', 'interrupting'],
   subprocess: [
     'description',
@@ -130,6 +132,9 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   dataInputs: 'Dados de entrada',
   dataOutputs: 'Dados de saída',
   milestone: 'Marco do quadro',
+  maxPasses: 'Máximo de passagens',
+  source: 'Lista de origem',
+  maxConcurrency: 'Itens ao mesmo tempo',
 };
 
 /** Nome que o campo ganha num tipo específico, quando o nome geral não descreve o papel dele ali. */
@@ -138,6 +143,7 @@ const KIND_FIELD_LABEL: Readonly<
 > = {
   approval: { role: 'Papel aprovador' },
   'automated-task': { fields: 'Campos do resultado' },
+  'for-each': { fields: 'Campos do resultado de cada item' },
   'send-message': { fields: 'Campos do resultado' },
 };
 

@@ -54,6 +54,7 @@ export function SimulationRun({
             documentText={documentText}
             states={result.states}
             takenExits={result.takenExits}
+            progress={result.progress}
             details={details}
           />
         </ReactFlowProvider>

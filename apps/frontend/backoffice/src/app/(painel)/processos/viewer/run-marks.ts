@@ -1,5 +1,6 @@
 import {
   exitKey,
+  type StepProgress,
   type StepState,
   stepRefOf,
 } from '@/shared/process/step-marks';
@@ -92,6 +93,54 @@ export function nodeMarks(params: LevelRun): ReadonlyMap<string, RunMark> {
     }
   }
   return marks;
+}
+
+export interface LevelProgressParams {
+  readonly graph: Graph;
+  /** Endereço do subprocesso que contém o nível; sem ele, o nível é o processo principal. */
+  readonly scope?: string;
+  readonly progress: ReadonlyMap<string, StepProgress>;
+}
+
+/** Andamento de cada Laço e de cada "para cada" do nível com andamento em curso, pelo id do bloco. */
+export function levelProgress(
+  params: LevelProgressParams,
+): ReadonlyMap<string, StepProgress> {
+  const { graph, scope, progress } = params;
+  const byNode = new Map<string, StepProgress>();
+  for (const node of graph.nodes) {
+    const found = progress.get(stepRefOf({ scope, id: node.id }));
+    if (found !== undefined) {
+      byNode.set(node.id, found);
+    }
+  }
+  return byNode;
+}
+
+/** O que o andamento conta: as passagens de um Laço ou os itens de um "para cada". */
+export type ProgressUnit = 'passes' | 'items';
+
+interface UnitWords {
+  readonly one: string;
+  readonly many: string;
+}
+
+const UNIT_WORDS: Readonly<Record<ProgressUnit, UnitWords>> = {
+  passes: { one: 'passagem', many: 'passagens' },
+  items: { one: 'item', many: 'itens' },
+};
+
+export interface ProgressTextParams {
+  readonly progress: StepProgress;
+  readonly unit: ProgressUnit;
+}
+
+/** O andamento em palavras: "2 de 3 passagens" no Laço, "2 de 5 itens" no "para cada". */
+export function progressText({ progress, unit }: ProgressTextParams): string {
+  const { done, total } = progress;
+  const words = UNIT_WORDS[unit];
+  const counted = total === 1 ? words.one : words.many;
+  return `${done} de ${total} ${counted}`;
 }
 
 interface EdgeKeyParams {

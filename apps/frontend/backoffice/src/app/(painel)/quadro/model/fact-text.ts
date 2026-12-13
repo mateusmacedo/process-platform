@@ -1,3 +1,4 @@
+import { milestoneRefusalText } from '@/shared/process/milestone-refusals';
 import {
   isRecord,
   optionalText,
@@ -205,6 +206,29 @@ function wipExceededText({ body, names }: FactContext): string {
   return `Entrou em ${lane} acima do limite da coluna (${occupancy} de ${limit}).`;
 }
 
+function waitLane({ body, names }: FactContext): string {
+  return laneName({ body, key: 'columnId', names });
+}
+
+function waitEndedText(fact: FactContext): string {
+  const lane = waitLane(fact);
+  const outcome = text({ body: fact.body, key: 'outcome' });
+  const milestone = text({ body: fact.body, key: 'milestone' });
+  if (outcome === 'admitted') {
+    return `Entrou em ${lane} pelo marco "${milestone}", quando a vaga abriu.`;
+  }
+  if (outcome === 'run_closed') {
+    return `A espera por vaga em ${lane} acabou com o fim do processo.`;
+  }
+  if (outcome === 'superseded') {
+    return `A espera por vaga em ${lane} foi trocada por outro marco do processo.`;
+  }
+  const reason = milestoneRefusalText(outcome);
+  return reason
+    ? `A espera por vaga em ${lane} acabou: ${reason}.`
+    : `A espera por vaga em ${lane} acabou.`;
+}
+
 type FactWriter = (fact: FactContext) => string;
 
 /** A frase de cada tipo de fato do histórico do card, pelo nome do contrato. */
@@ -216,6 +240,15 @@ const FACT_WRITERS: Readonly<Record<string, FactWriter>> = {
   'card.description-changed.v1': () => 'Descrição alterada.',
   'card.moved.v1': movedText,
   'card.wip-limit-exceeded.v1': wipExceededText,
+  'card.capacity-wait-started.v1': (fact) =>
+    `Passou a esperar vaga em ${waitLane(fact)} para o marco "${text({ body: fact.body, key: 'milestone' })}".`,
+  'card.capacity-wait-joined.v1': (fact) =>
+    `O marco "${text({ body: fact.body, key: 'milestone' })}" entrou na espera por vaga já aberta em ${waitLane(fact)}.`,
+  'card.capacity-wait-expired.v1': (fact) =>
+    `A vaga em ${waitLane(fact)} não abriu no prazo do marco "${text({ body: fact.body, key: 'milestone' })}".`,
+  'card.capacity-wait-retried.v1': (fact) =>
+    `A espera por vaga em ${waitLane(fact)} voltou à fila, com prazo novo.`,
+  'card.capacity-wait-ended.v1': waitEndedText,
   'card.type-changed.v1': typeText,
   'card.type-cleared.v1': () => `Tipo alterado para ${DEFAULT_TYPE_NAME}.`,
   'card.fields-changed.v1': fieldsText,

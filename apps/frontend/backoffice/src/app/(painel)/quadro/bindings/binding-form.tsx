@@ -5,6 +5,7 @@ import type { BindingData } from '@/shared/api/binding-contract';
 import type { OnBoard } from '@/shared/api/board-routes';
 
 import {
+  BindingCapacityFields,
   BindingProcessFields,
   BindingTriggerFields,
 } from './binding-choice-fields';
@@ -138,8 +139,8 @@ function useBindingForm(params: FormLogicParams): BindingFormLogic {
 }
 
 /**
- * O vínculo que a pessoa escolhe e ativa: o gatilho, o processo na versão publicada, o destino de cada marco, as
- * colunas protegidas e o movimento manual. A ativação grava na hora; os motivos de uma recusa aparecem em cada campo.
+ * O vínculo que a pessoa escolhe e ativa: o gatilho, o processo na versão publicada, o destino de cada marco, o que o
+ * marco faz com a coluna cheia, as colunas protegidas e o movimento manual. A ativação grava na hora; os motivos de uma recusa aparecem em cada campo.
  */
 export function BindingForm(props: Readonly<BindingFormProps>) {
   const { names, startLaneIds, processes, onCancel } = props;
@@ -170,6 +171,7 @@ export function BindingForm(props: Readonly<BindingFormProps>) {
         refusals={refusals.milestones}
         onChange={(choice) => change(withMilestone({ draft, ...choice }))}
       />
+      <BindingCapacityFields {...choiceProps} />
       <BindingGuardFields
         lanes={names.lanes.filter((lane) => lane.id !== draft.triggerColumnId)}
         guardedColumnIds={draft.guardedColumnIds}

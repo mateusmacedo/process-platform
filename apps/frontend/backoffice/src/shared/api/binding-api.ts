@@ -1,5 +1,6 @@
 import type { ApiResult } from './api-result';
 import {
+  type AutomatedMoveAtCapacity,
   type BindingData,
   type CardTypeMatch,
   type ManualColumnChanges,
@@ -32,6 +33,7 @@ export interface BindingActivation extends OnBoard, Command {
   readonly milestones: readonly MilestoneColumn[];
   readonly guardedColumnIds: readonly string[];
   readonly manualColumnChangesDuringRun: ManualColumnChanges;
+  readonly onAutomatedMoveAtCapacity: AutomatedMoveAtCapacity;
 }
 
 /**
@@ -75,6 +77,7 @@ function activationBody(activation: BindingActivation): object {
     milestones: activation.milestones,
     guardedColumnIds: activation.guardedColumnIds,
     manualColumnChangesDuringRun: activation.manualColumnChangesDuringRun,
+    onAutomatedMoveAtCapacity: activation.onAutomatedMoveAtCapacity,
   };
 }
 

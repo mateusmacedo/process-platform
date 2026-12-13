@@ -2,6 +2,7 @@ import { type ApiFailure, failed, kindOfStatus } from '@/shared/api/api-result';
 import type {
   ArchivedData,
   BoardRuleName,
+  CapacityWaitData,
   CardFieldValue,
   CardTypeData,
   LabelData,
@@ -60,6 +61,7 @@ export interface FakeCard {
   readonly runId: string | null;
   readonly startPending: boolean;
   readonly delegatedTaskId: string | null;
+  readonly capacityWait: CapacityWaitData | null;
   readonly comments: readonly FakeComment[];
   readonly attachments: readonly FakeAttachment[];
   readonly revision: number;

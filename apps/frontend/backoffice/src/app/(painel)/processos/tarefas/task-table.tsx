@@ -2,6 +2,7 @@ import { CButton } from '@coreui/react';
 import Link from 'next/link';
 
 import type { TaskData } from '@/shared/api/task-contract';
+import { collectionItemText } from '@/shared/process/collection-item';
 import {
   assigneeText,
   claimText,
@@ -199,6 +200,11 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
             <tr key={task.taskId}>
               <th className="fw-normal" scope="row">
                 {task.stepName}
+                {task.item === undefined ? null : (
+                  <span className="d-block small text-body-secondary">
+                    {collectionItemText(task.item)}
+                  </span>
+                )}
               </th>
               <td>{taskKindText(task.nodeKind)}</td>
               <td>

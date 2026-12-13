@@ -43,6 +43,18 @@ describe('specsOfNodeTypes', () => {
     ]);
   });
 
+  it('aceita o Laço com a entrada sem limite e o modo de saída das passagens', () => {
+    const [loop] = specsOfNodeTypes([
+      type({ kind: 'loop', inputLimit: null, outputMode: 'passes' }),
+    ]);
+
+    expect(loop).toMatchObject({
+      kind: 'loop',
+      input: 'many',
+      output: 'passes',
+    });
+  });
+
   it('mantém o modo de saída do painel quando o serviço manda um modo desconhecido', () => {
     const [task] = specsOfNodeTypes([
       type({ kind: 'task', outputMode: 'novo' }),

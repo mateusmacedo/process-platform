@@ -5,14 +5,19 @@ import type { TaskDecision } from '@/shared/api/task-api';
 import type { DecisionReceipt, TaskData } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
 
-import { type FieldValues, type RefusedValues, validateValues } from './fields';
+import {
+  type FieldInputValue,
+  type FieldValues,
+  type RefusedValues,
+  validateValues,
+} from './fields';
 
 /** Resolver a etapa (concluir ou escolher o caminho) ou acionar uma exceção dela. */
 export type DecisionMode = 'resolve' | 'raise';
 
 export interface FieldChange {
   readonly fieldId: string;
-  readonly value: string | boolean;
+  readonly value: FieldInputValue;
 }
 
 export interface ExitChange {

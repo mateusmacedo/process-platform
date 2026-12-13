@@ -115,6 +115,49 @@ describe('decisão automática', () => {
     expect(within(value).getAllByRole('option')).toHaveLength(3);
   });
 
+  it('não oferece a lista de valores na condição simples, que compara um valor só', () => {
+    const withList = block({
+      id: 'pedido',
+      type: 'human-task',
+      data: {
+        label: 'Pedido',
+        fields: [
+          {
+            id: 'f-itens',
+            label: 'Itens',
+            type: 'list',
+            itemType: 'text',
+            required: false,
+          },
+          {
+            id: 'f-valor',
+            label: 'Valor',
+            type: 'number',
+            required: true,
+          },
+        ],
+      },
+    });
+    const graph = flowWith(decision());
+    renderBlock({
+      graph: {
+        ...graph,
+        nodes: graph.nodes.map((node) =>
+          node.id === 'pedido' ? withList : node,
+        ),
+      },
+      nodeId: 'decisao',
+    });
+
+    const data = screen.getByLabelText('Dado da condição do ramo Alto');
+    const offered = within(data)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+
+    expect(offered).toContain('Pedido: Valor');
+    expect(offered).not.toContain('Pedido: Itens');
+  });
+
   it('escreve a caixa de marcação como marcada assim que o dado é escolhido', () => {
     const commands = renderBlock({
       graph: flowWith(decision()),

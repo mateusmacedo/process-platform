@@ -32,6 +32,23 @@ const TASK_BODY = {
   openedAt: '2026-12-10T09:30:00Z',
 };
 
+const LIST_FIELDS = [
+  {
+    id: 'f-3',
+    label: 'Quantidades',
+    type: 'list',
+    itemType: 'number',
+    required: true,
+  },
+  {
+    id: 'f-5',
+    label: 'Texto',
+    type: 'text',
+    itemType: 'date',
+    required: false,
+  },
+];
+
 describe('createTaskApi', () => {
   it('lê uma página das tarefas abertas de um quadro, com o cursor', async () => {
     const { client, lastSent } = clientAnswering(() =>
@@ -114,6 +131,8 @@ describe('createTaskApi', () => {
               'f-3': true,
               'f-4': null,
               'f-5': {},
+              'f-6': ['a', 2],
+              'f-7': ['a', {}],
             },
             note: null,
             exception: null,
@@ -130,14 +149,18 @@ describe('createTaskApi', () => {
       idempotencyKey: 'key-1',
       action: 'choose',
       exits: ['x-1'],
-      values: { 'f-1': 'A' },
+      values: { 'f-1': 'A', 'f-6': ['a', 2] },
     });
 
     const sent = lastSent();
     expect(sent).toMatchObject({
       method: 'POST',
       url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/decisions',
-      body: { action: 'choose', exits: ['x-1'], values: { 'f-1': 'A' } },
+      body: {
+        action: 'choose',
+        exits: ['x-1'],
+        values: { 'f-1': 'A', 'f-6': ['a', 2] },
+      },
     });
     expect(sent.headers['idempotency-key']).toBe('key-1');
     expect(result).toMatchObject({
@@ -146,10 +169,90 @@ describe('createTaskApi', () => {
         taskId: 'run-1.a-1',
         decision: {
           action: 'choose',
-          values: { 'f-1': 'A', 'f-2': 10.5, 'f-3': true, 'f-4': null },
+          values: {
+            'f-1': 'A',
+            'f-2': 10.5,
+            'f-3': true,
+            'f-4': null,
+            'f-6': ['a', 2],
+          },
         },
       },
     });
+    expect(result.ok && result.value.decision.values).not.toHaveProperty('f-7');
+  });
+
+  it('lê a lista de valores com o tipo dos itens e as linhas iniciais, e só ela leva o tipo dos itens', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        body: {
+          ...TASK_BODY,
+          fields: LIST_FIELDS,
+          initialValues: { 'f-3': ['1', 2] },
+        },
+      }),
+    );
+
+    const result = await createTaskApi(client).viewTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+    });
+
+    expect(result.ok && result.value.fields).toEqual([
+      {
+        id: 'f-3',
+        label: 'Quantidades',
+        type: 'list',
+        itemType: 'number',
+        required: true,
+      },
+      { id: 'f-5', label: 'Texto', type: 'text', required: false },
+    ]);
+    expect(result.ok && result.value.initialValues).toEqual({
+      'f-3': ['1', '2'],
+    });
+  });
+
+  it('recusa como inesperada a tarefa com uma lista de valores sem o tipo dos itens', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        body: {
+          ...TASK_BODY,
+          fields: [{ id: 'f-4', label: 'Sem tipo', type: 'list' }],
+        },
+      }),
+    );
+
+    const result = await createTaskApi(client).viewTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'unexpected' } });
+  });
+
+  it('lê o tipo "para cada" e o item da tarefa, e deixa de fora o item fora do formato', async () => {
+    const bodies = [
+      { ...TASK_BODY, nodeKind: 'for-each', item: { index: 1, value: 'B' } },
+      { ...TASK_BODY, nodeKind: 'for-each', item: { index: -1, value: 'B' } },
+      { ...TASK_BODY, item: null },
+    ];
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: bodies.shift() }),
+    );
+    const api = createTaskApi(client);
+    const ask = { workspaceId: 'w-1', taskId: 'run-1.a-1' };
+
+    const item = await api.viewTask(ask);
+    const malformed = await api.viewTask(ask);
+    const none = await api.viewTask(ask);
+
+    expect(item).toMatchObject({
+      ok: true,
+      value: { nodeKind: 'for-each', item: { index: 1, value: 'B' } },
+    });
+    expect(malformed.ok && malformed.value.item).toBeUndefined();
+    expect(none.ok && none.value.item).toBeUndefined();
   });
 });
 

@@ -181,6 +181,37 @@ describe('offeredSteps', () => {
   });
 });
 
+describe('offeredSteps: "para cada"', () => {
+  it('oferece cada campo do resultado como a lista dos valores dos itens', () => {
+    const graph: Graph = {
+      nodes: [
+        block({
+          id: 'f',
+          type: 'for-each',
+          data: { label: 'Conferir', fields: [amount] },
+        }),
+      ],
+      edges: [],
+    };
+
+    expect(offeredSteps(graph)).toEqual([
+      {
+        nodeId: 'f',
+        key: 'conferir',
+        name: 'Conferir',
+        data: [
+          {
+            key: 'valor_do_pedido',
+            label: 'Valor do pedido',
+            type: 'list',
+            fieldId: 'f-valor',
+          },
+        ],
+      },
+    ]);
+  });
+});
+
 describe('upstreamIds', () => {
   const graph: Graph = {
     nodes: [

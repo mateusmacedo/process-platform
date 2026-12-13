@@ -5,6 +5,7 @@ import {
   knownOption,
 } from '@/shared/process/stored-values';
 import { listOf } from './access-contract';
+import { toProgress } from './step-progress-contract';
 
 const STEP_STATES: readonly StepState[] = ['active', 'waiting', 'done'];
 
@@ -29,8 +30,9 @@ function statesOf(value: unknown): Map<string, StepState> | null {
 
 /**
  * Lê o estado de cada etapa que o `run` devolve na execução (`stepStates`), na forma da simulação: o estado pelo
- * endereço da etapa e as saídas percorridas. `null` quando o campo falta (a execução gravada antes dele, ou antes do
- * primeiro passo do workflow) ou sai do formato; aí o diagrama marca pela linha do tempo.
+ * endereço da etapa, as saídas percorridas e o andamento dos Laços e dos "para cada". `null` quando o campo falta (a
+ * execução gravada antes dele, ou antes do primeiro passo do workflow) ou sai do formato; aí o diagrama marca pela
+ * linha do tempo.
  */
 export function toRunStepStates(value: unknown): StepStates | null {
   if (!isRecord(value)) {
@@ -41,5 +43,9 @@ export function toRunStepStates(value: unknown): StepStates | null {
   if (states === null || takenExits === null) {
     return null;
   }
-  return { states, takenExits: new Set(takenExits) };
+  return {
+    states,
+    takenExits: new Set(takenExits),
+    progress: toProgress(value.progress),
+  };
 }

@@ -23,7 +23,7 @@ const BINDING_BODY = {
 };
 
 describe('createBindingApi', () => {
-  it('lê os vínculos do quadro pelo BFF', async () => {
+  it('lê os vínculos do quadro pelo BFF; o vínculo sem a opção da coluna cheia passa do limite', async () => {
     const { client, lastSent } = clientAnswering(() =>
       apiResponse({ body: { items: [BINDING_BODY] } }),
     );
@@ -50,6 +50,7 @@ describe('createBindingApi', () => {
           milestones: [{ milestone: 'Em análise', columnId: 'c-doing' }],
           guardedColumnIds: ['c-done'],
           manualColumnChangesDuringRun: 'blocked',
+          onAutomatedMoveAtCapacity: 'exceed',
           activatedBy: 'person-1',
           activatedAt: '2026-12-10T12:00:00Z',
         },
@@ -57,19 +58,40 @@ describe('createBindingApi', () => {
     });
   });
 
-  it('recusa como inesperada a lista com um vínculo fora do contrato', async () => {
+  it('lê a opção de esperar a vaga quando a coluna do marco estiver cheia', async () => {
     const { client } = clientAnswering(() =>
       apiResponse({
         body: {
-          items: [{ ...BINDING_BODY, manualColumnChangesDuringRun: 'x' }],
+          items: [{ ...BINDING_BODY, onAutomatedMoveAtCapacity: 'wait' }],
         },
       }),
     );
 
     const result = await createBindingApi(client).listBindings(ON_BOARD);
 
-    expect(result).toMatchObject({ ok: false, error: { kind: 'unexpected' } });
+    expect(result.ok && result.value[0]?.onAutomatedMoveAtCapacity).toBe(
+      'wait',
+    );
   });
+
+  it.each([
+    ['o movimento manual', { manualColumnChangesDuringRun: 'x' }],
+    ['a opção da coluna cheia', { onAutomatedMoveAtCapacity: 'x' }],
+  ])(
+    'recusa como inesperada a lista com um vínculo fora do contrato em %s',
+    async (_caso, change) => {
+      const { client } = clientAnswering(() =>
+        apiResponse({ body: { items: [{ ...BINDING_BODY, ...change }] } }),
+      );
+
+      const result = await createBindingApi(client).listBindings(ON_BOARD);
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { kind: 'unexpected' },
+      });
+    },
+  );
 
   it('ativa o vínculo com PUT, a chave da intenção, a versão lida no If-Match e o corpo do contrato', async () => {
     const { client, lastSent } = clientAnswering(() =>
@@ -88,6 +110,7 @@ describe('createBindingApi', () => {
       milestones: [{ milestone: 'Em análise', columnId: 'c-doing' }],
       guardedColumnIds: [],
       manualColumnChangesDuringRun: 'allowed',
+      onAutomatedMoveAtCapacity: 'wait',
     });
 
     const sent = lastSent();
@@ -105,6 +128,7 @@ describe('createBindingApi', () => {
       milestones: [{ milestone: 'Em análise', columnId: 'c-doing' }],
       guardedColumnIds: [],
       manualColumnChangesDuringRun: 'allowed',
+      onAutomatedMoveAtCapacity: 'wait',
     });
     expect(result).toMatchObject({ ok: true, value: { version: 2 } });
   });
@@ -141,6 +165,7 @@ describe('createBindingApi', () => {
       milestones: [],
       guardedColumnIds: [],
       manualColumnChangesDuringRun: 'allowed',
+      onAutomatedMoveAtCapacity: 'wait',
     });
 
     expect(result).toMatchObject({

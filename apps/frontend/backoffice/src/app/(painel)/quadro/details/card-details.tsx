@@ -105,6 +105,7 @@ export function CardDetails({
         commands={commands}
         onOpenCard={actions.onOpenCard}
         onAnnounce={actions.onAnnounce}
+        lanes={lanes}
       />
       <PlacementFields location={location} lanes={lanes} commands={commands} />
       <ChildrenSection

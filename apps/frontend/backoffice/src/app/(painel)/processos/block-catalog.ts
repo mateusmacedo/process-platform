@@ -29,6 +29,7 @@ const OUTPUT_MODES: readonly OutputMode[] = [
   'branches',
   'events',
   'verdicts',
+  'passes',
 ];
 
 function inputOf(limit: number | null): InputLimit {

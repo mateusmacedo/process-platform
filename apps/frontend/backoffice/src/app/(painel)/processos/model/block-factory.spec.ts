@@ -88,6 +88,26 @@ describe('createBlock', () => {
     });
   });
 
+  it('cria o Laço com três passagens', () => {
+    const node = createBlock({
+      kind: 'loop',
+      position: { x: 0, y: 0 },
+      createId: sequentialIds('id'),
+    });
+
+    expect(node.data).toEqual({ label: 'Laço', maxPasses: 3 });
+  });
+
+  it('cria o "para cada" com um item por vez', () => {
+    const node = createBlock({
+      kind: 'for-each',
+      position: { x: 0, y: 0 },
+      createId: sequentialIds('id'),
+    });
+
+    expect(node.data).toEqual({ label: 'Para cada', maxConcurrency: 1 });
+  });
+
   it('cria o subprocesso com um canvas interno de Início ligado ao Fim', () => {
     const node = createBlock({
       kind: 'subprocess',

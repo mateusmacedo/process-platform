@@ -284,6 +284,58 @@ describe('ProcessSection: a tarefa da etapa', () => {
     ).toBeNull();
   });
 
+  it('mostra cada item do "para cada" como uma etapa em curso própria, com o item e a decisão dele', async () => {
+    const itemStep = {
+      step: 'check',
+      stepName: 'Conferir volume',
+      waiting: 'person' as const,
+      milestone: null,
+    };
+    const run = fakeRun({
+      activations: [
+        { ...itemStep, taskId: 'run-1.a-1', item: { index: 0, value: 'A' } },
+        { ...itemStep, taskId: 'run-1.a-2', item: { index: 1, value: 'B' } },
+      ],
+    });
+    const itemTask = {
+      step: 'check',
+      stepName: 'Conferir volume',
+      nodeKind: 'for-each',
+    };
+    renderProcessScreen({
+      runs: fakeRunApi([run]),
+      tasks: fakeTaskApi([
+        fakeTask({
+          ...itemTask,
+          taskId: 'run-1.a-1',
+          item: { index: 0, value: 'A' },
+        }),
+        fakeTask({
+          ...itemTask,
+          taskId: 'run-1.a-2',
+          item: { index: 1, value: 'B' },
+        }),
+      ]),
+      children: section(),
+    });
+
+    const first = (await screen.findByText('Item 1: A')).closest('li');
+    const second = screen.getByText('Item 2: B').closest('li');
+
+    expect(first).not.toBe(second);
+    expect(
+      within(first as HTMLElement).getByText('Conferir volume'),
+    ).toBeTruthy();
+    expect(
+      await within(second as HTMLElement).findByRole('button', {
+        name: 'Decidir a etapa',
+      }),
+    ).toBeTruthy();
+    expect(
+      await screen.findAllByRole('button', { name: 'Decidir a etapa' }),
+    ).toHaveLength(2);
+  });
+
   it('com tasks:assign, oferece delegar a etapa de outra pessoa', async () => {
     renderProcessScreen({
       runs: fakeRunApi([fakeRun()]),

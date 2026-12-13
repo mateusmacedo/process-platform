@@ -124,6 +124,14 @@ function isTimerMode(value: unknown): value is TimerMode {
   return value === 'duration' || value === 'until';
 }
 
+/**
+ * WHY: o máximo de passagens do Laço e o teto do "para cada" ficam como estão, mesmo fora da faixa, para a validação
+ * apontar; só o que não é número sai, porque o `process` recusa o documento inteiro com o número em texto.
+ */
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
 function isExceptionTrigger(value: unknown): value is ExceptionTrigger {
   return value === 'error' || value === 'timeout';
 }
@@ -404,6 +412,11 @@ export function sanitizeBlockData({
     automatic: take(readBoolean(raw.automatic)),
     dataInputs: take(readMappings(raw.dataInputs)),
     dataOutputs: take(readMappings(raw.dataOutputs)),
+    maxPasses: take(readChecked({ value: raw.maxPasses, isValid: isNumber })),
+    source: take(readText(raw.source)),
+    maxConcurrency: take(
+      readChecked({ value: raw.maxConcurrency, isValid: isNumber }),
+    ),
   };
   return { data: withoutEmpty(data), adjusted };
 }

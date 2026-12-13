@@ -4,6 +4,7 @@ import {
   findOutputPort,
   inputLimit,
   inputPortLabel,
+  type OutputPort,
   outputHandles,
   outputPortLabel,
   outputPorts,
@@ -84,6 +85,20 @@ describe('outputHandles', () => {
 
     expect(outputHandles(approval)).toEqual([APPROVED_HANDLE, REJECTED_HANDLE]);
     expect(inputLimit(approval)).toBe('one');
+  });
+
+  it('dá ao Laço a entrada múltipla e as saídas Repetir e Limite atingido, com a de repetir primeiro', () => {
+    const loop = block({ id: 'l', type: 'loop', data: { label: 'Revisar' } });
+
+    expect(inputLimit(loop)).toBe('many');
+    expect(outputPorts(loop)).toEqual([
+      { id: 'next', meaning: 'repeat', label: 'Repetir' },
+      { id: 'exhausted', meaning: 'exhausted', label: 'Limite atingido' },
+    ]);
+    expect(
+      outputPortLabel({ node: loop, port: outputPorts(loop)[1] as OutputPort }),
+    ).toBe('Saída Limite atingido de Revisar');
+    expect(TRANSITION_TEXT.repeat).toBe('Repetição');
   });
 });
 

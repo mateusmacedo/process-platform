@@ -1,4 +1,5 @@
 import type {
+  LoopPassedEffect,
   ResolvedBy,
   SimulationEffect,
   StepWaiting,
@@ -27,6 +28,23 @@ const RESOLVED_BY_TEXT: Readonly<Record<ResolvedBy, string>> = {
   deadline: 'pelo prazo vencido',
   message: 'pela mensagem recebida',
 };
+
+function passesText(count: number): string {
+  return count === 1 ? '1 passagem' : `${count} passagens`;
+}
+
+/** A passagem pelo Laço em poucas palavras: "passagem 2 de 3" ou "limite atingido depois de 3 passagens". */
+export function loopPassDetail(effect: LoopPassedEffect): string {
+  if (effect.exhausted) {
+    return `limite atingido depois de ${passesText(effect.maxPasses)}`;
+  }
+  return `passagem ${effect.pass} de ${effect.maxPasses}`;
+}
+
+function loopPassLine(effect: LoopPassedEffect): string {
+  const exit = effect.exhausted ? 'Limite atingido' : 'Repetir';
+  return `${effect.name}: ${loopPassDetail(effect)}, segue por ${exit}.`;
+}
 
 function exitNames(exits: readonly TakenExit[]): string {
   return exits.map((exit) => exit.name).join(', ');
@@ -121,6 +139,8 @@ function lineOf(effect: SimulationEffect): Line {
       };
     case 'milestone-reached':
       return { text: `${effect.name}: marco ${effect.milestone} alcançado.` };
+    case 'loop-passed':
+      return { text: loopPassLine(effect) };
     case 'path-ended':
       return {
         text: `${effect.name}: caminho encerrado, ${effect.outcome.label}.`,

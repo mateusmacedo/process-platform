@@ -111,6 +111,39 @@ describe('RunStepPanel', () => {
     expect(records.querySelector('time')).toBeNull();
   });
 
+  it('diz cada passagem pelo Laço no registro da etapa', () => {
+    renderPanel({
+      details: detailsWith({ events: [eventOf('loop', 'passagem 2 de 3')] }),
+    });
+
+    expect(recordedText('Passagem pelo laço: passagem 2 de 3')).toBeTruthy();
+  });
+
+  it('lista os itens do "para cada" em curso na ordem da lista de origem', () => {
+    renderPanel({
+      details: detailsWith({
+        state: 'active',
+        openItems: [
+          { index: 2, value: 'C' },
+          { index: 0, value: 'A' },
+        ],
+      }),
+    });
+
+    const items = screen.getByRole('region', { name: 'Itens em curso' });
+    expect(
+      within(items)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Item 1: A', 'Item 3: C']);
+  });
+
+  it('não mostra a seção dos itens na etapa sem item em curso', () => {
+    renderPanel({ details: detailsWith() });
+
+    expect(screen.queryByRole('region', { name: 'Itens em curso' })).toBeNull();
+  });
+
   it('diz quando a etapa ainda não deixou dados nem registros', () => {
     renderPanel({ details: detailsWith() });
 

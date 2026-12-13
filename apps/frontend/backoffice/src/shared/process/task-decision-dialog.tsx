@@ -11,6 +11,7 @@ import type {
 import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
+import { collectionItemText } from './collection-item';
 import { TaskFieldInput } from './task-field-input';
 import { taskKindText } from './task-kind-text';
 import {
@@ -196,6 +197,11 @@ function DecisionModal({
           {taskKindText(task.nodeKind)}, na versão {task.processVersion} do
           processo.
         </p>
+        {task.item === undefined ? null : (
+          <p className="small fw-semibold mb-0">
+            {collectionItemText(task.item)}
+          </p>
+        )}
         {task.rejection ? (
           <p role="alert" className="small text-danger mb-0">
             O processo recusou a decisão anterior: {task.rejection}

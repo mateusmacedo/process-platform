@@ -7,6 +7,7 @@ import {
   knownOption,
 } from '@/shared/process/stored-values';
 import { listOf } from './access-contract';
+import { toCollectionItem } from './collection-item-contract';
 import { toFieldValues } from './field-values-contract';
 import type {
   OpenChoice,
@@ -27,6 +28,7 @@ import {
   textOrNull,
   toOutcome,
 } from './process-simulation-values';
+import { toProgress } from './step-progress-contract';
 
 const STATUSES: readonly SimulationStatus[] = [
   'not-started',
@@ -112,6 +114,7 @@ function toOpenStep(value: unknown): OpenStep | null {
     fields: fieldsOf(value.fields),
     initialValues: toFieldValues(value.initialValues),
     times: toTimes(value.times),
+    item: toCollectionItem(value.item) ?? undefined,
   };
 }
 
@@ -171,6 +174,7 @@ export function toSimulationResult(value: unknown): SimulationResult | null {
     open,
     states: toStates(value.states),
     takenExits: new Set(taken),
+    progress: toProgress(value.progress),
     issues,
   };
 }

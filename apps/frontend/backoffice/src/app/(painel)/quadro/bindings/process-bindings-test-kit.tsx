@@ -84,6 +84,7 @@ export function inUse(overrides: Partial<BindingData> = {}): BindingData {
     milestones: [],
     guardedColumnIds: [],
     manualColumnChangesDuringRun: 'allowed',
+    onAutomatedMoveAtCapacity: 'exceed',
     activatedBy: 'person-1',
     activatedAt: '2026-12-10T12:00:00Z',
     ...overrides,

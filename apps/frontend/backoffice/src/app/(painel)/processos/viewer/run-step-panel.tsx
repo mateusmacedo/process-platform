@@ -6,6 +6,7 @@ import { useId } from 'react';
 import type { RunEvent } from '@/shared/process/step-marks';
 
 import { RunMarkBadge } from './run-mark-badge';
+import { RunStepItems } from './run-step-items';
 import type {
   AttachedException,
   BlockInfo,
@@ -65,6 +66,8 @@ function eventText(event: RunEvent): string {
       return withDetail({ text: 'Marco alcançado', detail });
     case 'rule':
       return withDetail({ text: 'Regra', detail });
+    case 'loop':
+      return withDetail({ text: 'Passagem pelo laço', detail });
   }
 }
 
@@ -354,6 +357,7 @@ export function RunStepPanel({
         )}
       </p>
       <Owner owner={block.owner} onSelectBlock={onSelectBlock} />
+      <RunStepItems items={details?.openItems ?? []} />
       {details ? <StepRecords details={details} /> : null}
       <Exceptions exceptions={block.exceptions} onSelectBlock={onSelectBlock} />
       <Connections

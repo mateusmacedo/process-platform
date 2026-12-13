@@ -10,6 +10,12 @@ describe('filledValues', () => {
   it('devolve vazio quando nada foi preenchido', () => {
     expect(filledValues({})).toEqual({});
   });
+
+  it('manda a lista de valores sem as linhas em branco, e deixa de fora a que ficou sem linha', () => {
+    expect(filledValues({ itens: [' 1 ', '', '2'], datas: ['', ' '] })).toEqual(
+      { itens: ['1', '2'] },
+    );
+  });
 });
 
 describe('noteOf', () => {

@@ -2,6 +2,8 @@ import { CFormSelect } from '@coreui/react';
 import { useId } from 'react';
 
 import {
+  AUTOMATED_MOVES_AT_CAPACITY,
+  type AutomatedMoveAtCapacity,
   MANUAL_COLUMN_CHANGES,
   type ManualColumnChanges,
 } from '@/shared/api/binding-contract';
@@ -14,7 +16,11 @@ import {
   DEFAULT_CARD_TYPE,
 } from './binding-draft';
 import type { BindingRefusals } from './binding-refusals';
-import { type BoardNames, MANUAL_CHANGES_TEXT } from './binding-text';
+import {
+  AT_CAPACITY_TEXT,
+  type BoardNames,
+  MANUAL_CHANGES_TEXT,
+} from './binding-text';
 import {
   activeVersions,
   bindableProcesses,
@@ -142,6 +148,10 @@ function manualChangesOf(value: string): ManualColumnChanges {
   return knownOption({ value, options: MANUAL_COLUMN_CHANGES }) ?? 'allowed';
 }
 
+function atCapacityOf(value: string): AutomatedMoveAtCapacity {
+  return knownOption({ value, options: AUTOMATED_MOVES_AT_CAPACITY }) ?? 'wait';
+}
+
 /** O processo, a versão publicada e se a pessoa pode mudar o cartão de coluna enquanto o processo corre. */
 export function BindingProcessFields({
   draft,
@@ -202,5 +212,36 @@ export function BindingProcessFields({
         ))}
       </CFormSelect>
     </>
+  );
+}
+
+/**
+ * O que o marco faz quando a coluna de destino está cheia pelo limite rígido: esperar uma vaga, com o processo parado
+ * no marco até ela abrir, ou passar do limite.
+ */
+export function BindingCapacityFields({
+  draft,
+  refusals,
+  onChange,
+}: Readonly<BindingChoiceFieldsProps>) {
+  const id = useId();
+  return (
+    <CFormSelect
+      id={`${id}-capacity`}
+      size="sm"
+      label="Quando a coluna do marco estiver cheia"
+      value={draft.atCapacity}
+      invalid={refusals.atCapacity !== undefined}
+      feedbackInvalid={refusals.atCapacity}
+      onChange={(event) =>
+        onChange({ ...draft, atCapacity: atCapacityOf(event.target.value) })
+      }
+    >
+      {AUTOMATED_MOVES_AT_CAPACITY.map((value) => (
+        <option key={value} value={value}>
+          {AT_CAPACITY_TEXT[value]}
+        </option>
+      ))}
+    </CFormSelect>
   );
 }

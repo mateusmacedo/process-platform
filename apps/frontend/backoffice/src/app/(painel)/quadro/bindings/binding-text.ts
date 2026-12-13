@@ -1,4 +1,5 @@
 import type {
+  AutomatedMoveAtCapacity,
   BindingData,
   ManualColumnChanges,
 } from '@/shared/api/binding-contract';
@@ -15,6 +16,13 @@ export const MANUAL_CHANGES_TEXT: Readonly<
 > = {
   allowed: 'Permitido, menos para as colunas protegidas',
   blocked: 'Bloqueado enquanto o processo corre',
+};
+
+export const AT_CAPACITY_TEXT: Readonly<
+  Record<AutomatedMoveAtCapacity, string>
+> = {
+  wait: 'Esperar uma vaga',
+  exceed: 'Passar do limite',
 };
 
 /** O que a tela conhece do quadro para dar nome às colunas e aos tipos do vínculo. */
@@ -57,7 +65,10 @@ export interface BindingTextParams {
   readonly processName?: string;
 }
 
-/** O vínculo em frases: o processo, quando ele começa, os marcos, as colunas protegidas e o movimento manual. */
+/**
+ * O vínculo em frases: o processo, quando ele começa, os marcos, a coluna cheia, as colunas protegidas e o movimento
+ * manual.
+ */
 export interface BindingText {
   readonly title: string;
   readonly lines: readonly string[];
@@ -73,6 +84,21 @@ function milestonesLine({ binding, names }: BindingTextParams): string {
     parts.push(`${target.milestone} leva o cartão para ${column}`);
   }
   return `Marcos: ${parts.join('; ')}.`;
+}
+
+interface AtCapacityLinesParams {
+  readonly binding: BindingData;
+  readonly atCapacity: string;
+}
+
+/** A opção da coluna cheia só diz algo quando algum marco leva o cartão a uma coluna. */
+function atCapacityLines(params: AtCapacityLinesParams): readonly string[] {
+  if (params.binding.milestones.length === 0) {
+    return [];
+  }
+  return [
+    `Quando a coluna do marco estiver cheia: ${params.atCapacity.toLowerCase()}.`,
+  ];
 }
 
 function guardedLine({ binding, names }: BindingTextParams): string {
@@ -91,11 +117,13 @@ export function bindingText(params: BindingTextParams): BindingText {
   const trigger = columnName({ names, columnId: binding.trigger.columnId });
   const cardType = cardTypeText({ names, binding });
   const manual = MANUAL_CHANGES_TEXT[binding.manualColumnChangesDuringRun];
+  const atCapacity = AT_CAPACITY_TEXT[binding.onAutomatedMoveAtCapacity];
   return {
     title: `${processName ?? UNKNOWN_PROCESS}, versão ${binding.processVersion}`,
     lines: [
       `Começa quando uma pessoa põe ${cardType} em ${trigger}.`,
       milestonesLine(params),
+      ...atCapacityLines({ binding, atCapacity }),
       guardedLine(params),
       `Mudar o cartão de coluna à mão durante o processo: ${manual.toLowerCase()}.`,
     ],

@@ -1,5 +1,6 @@
+import type { CollectionItem } from '@/shared/process/collection-item';
 import type { FieldValues, StepField } from '@/shared/process/fields';
-import type { StepState } from '@/shared/process/step-marks';
+import type { StepProgress, StepState } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { ProcessDocumentPayload } from './process-contract';
 
@@ -159,6 +160,17 @@ export interface MilestoneReachedEffect extends EffectOnStep {
   readonly milestone: string;
 }
 
+/**
+ * A ficha chegou a um Laço: a passagem que ela conta (de 1 em diante) e o máximo; `exhausted` na chegada depois do
+ * máximo, quando ela segue pelo limite e o contador volta a zero.
+ */
+export interface LoopPassedEffect extends EffectOnStep {
+  readonly type: 'loop-passed';
+  readonly pass: number;
+  readonly maxPasses: number;
+  readonly exhausted: boolean;
+}
+
 export interface PathEndedEffect extends EffectOnStep {
   readonly type: 'path-ended';
   readonly outcome: SimulationOutcome;
@@ -187,6 +199,7 @@ export type SimulationEffect =
   | SubprocessEnteredEffect
   | SubprocessFinishedEffect
   | MilestoneReachedEffect
+  | LoopPassedEffect
   | PathEndedEffect
   | ProcessFinishedEffect
   | NodeProblemEffect;
@@ -241,6 +254,8 @@ export interface OpenStep {
   /** Os valores com que os campos começam, pelo id do campo. */
   readonly initialValues: FieldValues;
   readonly times: OpenTimes;
+  /** O item do "para cada" que a ficha resolve; sem ele, a ficha não é de um item. */
+  readonly item?: CollectionItem;
 }
 
 /**
@@ -268,5 +283,7 @@ export interface SimulationResult {
   readonly states: ReadonlyMap<string, StepState>;
   /** As saídas e exceções percorridas (`<endereço>:<id da saída>`), para destacar as conexões do diagrama. */
   readonly takenExits: ReadonlySet<string>;
+  /** O andamento de cada Laço com contagem em curso e de cada "para cada" com itens, pelo endereço; sem ele, nenhum. */
+  readonly progress?: ReadonlyMap<string, StepProgress>;
   readonly issues: readonly SimulationIssue[];
 }

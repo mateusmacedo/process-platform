@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { StepField } from '@/shared/process/fields';
 
+import type { ProcessIssue } from '../model/issues';
 import { block } from '../model/test-graph';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
 import type { StepFieldCommands } from './panel-commands';
@@ -15,7 +16,10 @@ function commandsMock() {
   } satisfies StepFieldCommands;
 }
 
-function renderEditor(fields?: readonly StepField[]) {
+function renderEditor(
+  fields?: readonly StepField[],
+  issues: readonly ProcessIssue[] = [],
+) {
   const graph = toProcessGraph({
     nodes: [block({ id: 'step', type: 'human-task', data: { fields } })],
     edges: [],
@@ -24,6 +28,7 @@ function renderEditor(fields?: readonly StepField[]) {
   render(
     <StepFieldsEditor
       node={graph.nodes[0] as ProcessNode}
+      issues={issues}
       commands={commands}
     />,
   );
@@ -99,8 +104,63 @@ describe('StepFieldsEditor', () => {
       'Número',
       'Data',
       'Lista de opções',
+      'Lista de valores',
       'Caixa de marcação',
     ]);
+  });
+
+  it('escolhe o tipo dos itens da lista de valores', () => {
+    const commands = renderEditor([
+      {
+        id: 'items',
+        label: 'Quantidades',
+        type: 'list',
+        itemType: 'text',
+        required: false,
+      },
+    ]);
+    const itemType = screen.getByLabelText<HTMLSelectElement>(
+      'Tipo dos itens do campo Quantidades',
+    );
+
+    expect([...itemType.options].map((option) => option.text)).toEqual([
+      'Itens: Texto',
+      'Itens: Número',
+      'Itens: Data',
+    ]);
+    fireEvent.change(itemType, { target: { value: 'number' } });
+    fireEvent.change(itemType, { target: { value: 'cor' } });
+
+    expect(commands.updateStepField).toHaveBeenCalledTimes(1);
+    expect(commands.updateStepField).toHaveBeenCalledWith({
+      nodeId: 'step',
+      fieldId: 'items',
+      patch: { itemType: 'number' },
+    });
+    expect(screen.queryByLabelText('Opções do campo Quantidades')).toBeNull();
+  });
+
+  it('pede o tipo dos itens da lista sem ele e mostra ali o problema da validação', () => {
+    const message =
+      'Pedido: a lista "Datas" precisa do tipo dos itens: texto, número ou data.';
+    renderEditor(
+      [{ id: 'dates', label: 'Datas', type: 'list', required: false }],
+      [
+        {
+          key: 'invalid-list-item-type:dates:step',
+          message,
+          severity: 'error',
+          nodeId: 'step',
+        },
+      ],
+    );
+    const itemType = screen.getByLabelText<HTMLSelectElement>(
+      'Tipo dos itens do campo Datas',
+    );
+
+    expect(itemType.value).toBe('');
+    expect(itemType.options[0]?.text).toBe('Escolha o tipo dos itens');
+    expect(screen.getByText(message)).toBeTruthy();
   });
 
   it('edita o nome, o tipo e a obrigatoriedade do campo', () => {

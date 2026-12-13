@@ -1,3 +1,4 @@
+import type { CollectionItem } from '@/shared/process/collection-item';
 import type { StepStates } from '@/shared/process/step-marks';
 import {
   isFilledText,
@@ -9,6 +10,7 @@ import {
 import { listOf } from './access-contract';
 import type { Page } from './board-contract';
 import { toPage } from './board-contract-readers';
+import { toCollectionItem } from './collection-item-contract';
 import { type RunProcessData, toRunProcessData } from './run-data-contract';
 import { toRunStepStates } from './run-steps-contract';
 
@@ -70,6 +72,8 @@ export interface RunActivation {
   readonly stepName: string;
   readonly waiting: ActivationWaiting;
   readonly milestone: string | null;
+  /** O item do "para cada" que a etapa resolve; sem ele, a etapa não é de um item. */
+  readonly item?: CollectionItem;
 }
 
 export interface RunPending {
@@ -148,6 +152,7 @@ function toActivation(value: unknown): RunActivation | null {
     stepName: isFilledText(value.stepName) ? value.stepName : value.step,
     waiting,
     milestone: textOrNull(value.milestone),
+    item: toCollectionItem(value.item) ?? undefined,
   };
 }
 

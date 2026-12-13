@@ -1,3 +1,4 @@
+import type { CollectionItem } from '@/shared/process/collection-item';
 import {
   type DataEntry,
   type RunEvent,
@@ -24,6 +25,8 @@ export interface StepDetails {
   readonly entries: readonly DataEntry[];
   /** Registros da trilha desta etapa, do mais antigo para o mais recente. */
   readonly events: readonly RunEvent[];
+  /** Os itens do "para cada" em curso na etapa, um por ativação; sem eles, nenhum. */
+  readonly openItems?: readonly CollectionItem[];
 }
 
 /** As etapas que a execução já tocou: as que têm estado, dado ou registro. São as do índice do painel. */

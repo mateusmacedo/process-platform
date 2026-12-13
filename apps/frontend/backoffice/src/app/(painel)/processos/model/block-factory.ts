@@ -8,7 +8,11 @@ import {
   type Point,
   specOf,
 } from './blocks';
-import { DEFAULT_DURATION } from './fields';
+import {
+  DEFAULT_CONCURRENCY,
+  DEFAULT_DURATION,
+  DEFAULT_MAX_PASSES,
+} from './fields';
 import { suggestedName } from './names';
 
 /** Distância vertical entre o Início e o Fim do canvas interno de um subprocesso novo. */
@@ -99,6 +103,10 @@ function defaultData(params: DefaultDataParams): BlockData {
       return { label, exceptionTrigger: 'error', interrupting: true };
     case 'subprocess':
       return { label, process: startToEnd({ createId }) };
+    case 'loop':
+      return { label, maxPasses: DEFAULT_MAX_PASSES };
+    case 'for-each':
+      return { label, maxConcurrency: DEFAULT_CONCURRENCY };
     default:
       return { label };
   }
@@ -110,7 +118,10 @@ export interface CreateBlockParams {
   readonly createId: () => string;
 }
 
-/** Bloco novo com os dados padrão do tipo; a Decisão exclusiva já nasce com os ramos "Sim" e "Não". */
+/**
+ * Bloco novo com os dados padrão do tipo; a Decisão exclusiva já nasce com os ramos "Sim" e "Não", o Laço, com 3
+ * passagens, e o "para cada", com um item por vez.
+ */
 export function createBlock(params: CreateBlockParams) {
   const { kind, position, createId } = params;
   const data = defaultData({ kind, createId });
