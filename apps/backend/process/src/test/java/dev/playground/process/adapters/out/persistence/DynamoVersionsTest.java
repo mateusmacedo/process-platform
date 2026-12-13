@@ -35,6 +35,7 @@ import dev.playground.process.core.domain.model.StoredVersion;
 import dev.playground.process.core.domain.model.VersionSummary;
 import dev.playground.process.core.domain.port.out.DraftDocuments;
 import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Semantics;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Optional;
@@ -218,5 +219,27 @@ class DynamoVersionsTest {
         published(read).version().deactivate(), SOURCE));
 
     assertFalse(VersionItems.summary(item).isActive());
+  }
+
+  @Test
+  void writesTheSemanticsTheVersionWasPublishedWith() {
+    var item = VersionItems.version(WS, ID, published(read(0)).version(),
+        SOURCE);
+
+    assertEquals(String.valueOf(Semantics.CURRENT.number()),
+        item.get("semantics").n());
+    assertEquals(Semantics.CURRENT, VersionItems.summary(item).semantics());
+  }
+
+  @Test
+  void readsAVersionWrittenBeforeTheSemanticsAsTheFirst() {
+    ProcessSummary read = read(0);
+    var item = new java.util.HashMap<>(VersionItems.version(WS, ID,
+        published(read).version(), SOURCE));
+    item.remove("semantics");
+
+    assertEquals(Semantics.FIRST, VersionItems.summary(item).semantics());
+    assertEquals(Semantics.FIRST,
+        VersionItems.version(item, Graph.empty()).semantics());
   }
 }

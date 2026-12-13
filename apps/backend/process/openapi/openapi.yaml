@@ -832,6 +832,9 @@ components:
           type: string
         active:
           type: boolean
+        semantics:
+          type: integer
+          format: int32
         processName:
           type: string
         document:
@@ -852,6 +855,9 @@ components:
           type: string
         active:
           type: boolean
+        semantics:
+          type: integer
+          format: int32
     VersionsResponse:
       type: object
       properties:

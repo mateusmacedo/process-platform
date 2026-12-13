@@ -32,8 +32,9 @@ import org.junit.jupiter.params.provider.MethodSource;
  * <p>
  * NOTE: as fixtures saem de um spec temporário do painel, rodado uma vez e
  * descartado; as regras só do Java (salto entre ramos, chamada a
- * subprocesso e ciclo sem Laço) não têm par no painel e ficam fora da
- * comparação. O demo 4 troca a Convergência do retrabalho por um Laço, com o
+ * subprocesso, ciclo sem Laço, data do temporizador sem o fuso e política de
+ * vencimento e compensação, ADR 0043)
+ * não têm par no painel e ficam fora da comparação. O demo 4 troca a Convergência do retrabalho por um Laço, com o
  * limite atingido levado a um Fim próprio (ADR 0041), à mão. A saída
  * "Prazo expirado" da tarefa humana e da aprovação com prazo (versão 2 do
  * catálogo) entrou à mão nas issues esperadas ({@code port-unlinked} e o
@@ -45,7 +46,10 @@ class ValidationParityTest {
 
   private static final String FIXTURES = "/validation-parity";
   private static final Set<String> JAVA_ONLY = Set.of("parallel-jump",
-      "call-unreadable", "call-too-deep", "undeclared-loop");
+      "call-unreadable", "call-too-deep", "undeclared-loop",
+      "until-without-offset", "invalid-on-expiry", "invalid-expiry-assignee",
+      "missing-expiry-assignee", "invalid-cancel-propagation",
+      "compensation-too-long", "invalid-compensation-assignee");
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private static final Pattern WRITING_POSITION = Pattern
@@ -114,6 +118,21 @@ class ValidationParityTest {
         .map(ValidationIssue::key).toList();
 
     assertEquals(expected == null ? List.of() : List.of(expected), found);
+  }
+
+  @Test
+  void warnsAboutTheTimerDateWithoutTheOffsetThatThePanelDoesNotKnow()
+      throws IOException {
+    JsonNode content = read("rule-field-formats-and-modes.json");
+
+    List<ValidationIssue> found = validator
+        .validate(ProcessDocuments.graphOf(content.get("document"))).stream()
+        .filter(issue -> issue.code().equals("until-without-offset"))
+        .toList();
+
+    assertEquals(List.of("until-without-offset:tm4"),
+        found.stream().map(ValidationIssue::key).toList());
+    assertEquals("warning", found.get(0).severity().value());
   }
 
   private static JsonNode read(String fixture) throws IOException {

@@ -9,6 +9,7 @@ import dev.playground.process.core.domain.model.VersionState;
 import dev.playground.process.core.domain.model.VersionSummary;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Semantics;
 import java.util.HashMap;
 import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -18,7 +19,9 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  *
  * <p>
  * NOTE: o item não guarda o grafo; ele aponta para o objeto imutável da
- * revisão de origem, que é o grafo exato da versão, sem cópia (ADR 0039).
+ * revisão de origem, que é o grafo exato da versão, sem cópia (ADR 0039). O
+ * item gravado antes da semântica não tem {@code semantics} e é lido como da
+ * primeira (ADR 0043).
  */
 final class VersionItems {
 
@@ -27,6 +30,7 @@ final class VersionItems {
   private static final String SOURCE_REVISION_ID = "sourceRevisionId";
   private static final String AUTHOR = "author";
   private static final String PUBLISHED_AT = "publishedAt";
+  private static final String SEMANTICS = "semantics";
 
   private VersionItems() {
   }
@@ -44,6 +48,7 @@ final class VersionItems {
     item.put(AUTHOR, Attributes.text(version.author().value()));
     item.put(PUBLISHED_AT, Attributes.instant(version.publishedAt()));
     item.put(STATE, Attributes.text(version.state().value()));
+    item.put(SEMANTICS, Attributes.number(version.semantics().number()));
     return item;
   }
 
@@ -60,7 +65,8 @@ final class VersionItems {
         new GraphHash(Attributes.text(item, "hash")),
         new DraftRevisionId(Attributes.text(item, SOURCE_REVISION_ID)),
         new PersonId(Attributes.text(item, AUTHOR)),
-        Attributes.instant(item, PUBLISHED_AT), stateOf(item));
+        Attributes.instant(item, PUBLISHED_AT), stateOf(item),
+        semanticsOf(item));
   }
 
   static ProcessVersion version(Map<String, AttributeValue> item,
@@ -69,11 +75,17 @@ final class VersionItems {
         new GraphHash(Attributes.text(item, "hash")),
         Attributes.number(item, "sourceRevisionNumber"),
         new PersonId(Attributes.text(item, AUTHOR)),
-        Attributes.instant(item, PUBLISHED_AT), stateOf(item));
+        Attributes.instant(item, PUBLISHED_AT), stateOf(item),
+        semanticsOf(item));
   }
 
   static DraftRevisionId source(Map<String, AttributeValue> item) {
     return new DraftRevisionId(Attributes.text(item, SOURCE_REVISION_ID));
+  }
+
+  private static Semantics semanticsOf(Map<String, AttributeValue> item) {
+    Long stored = Attributes.optionalNumber(item, SEMANTICS);
+    return Semantics.of(stored == null ? null : Math.toIntExact(stored));
   }
 
   private static VersionState stateOf(Map<String, AttributeValue> item) {
