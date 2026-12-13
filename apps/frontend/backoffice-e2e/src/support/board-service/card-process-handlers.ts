@@ -1,5 +1,6 @@
 import { notFound, ServiceRefusal } from '../service-refusal';
 import { currentBindings } from './bindings';
+import { retryCapacityWait } from './capacity-waits';
 import { placeNewCard } from './card-placement';
 import { startReservedRun, withReservedRun } from './card-runs';
 import {
@@ -7,6 +8,7 @@ import {
   type BoardRequest,
   bodyOf,
   cardOfPath,
+  expectRevision,
   type HandlerTable,
   refuseConflict,
 } from './handler';
@@ -14,6 +16,7 @@ import type { CardRecord } from './records';
 import { servesCard } from './run-guards';
 import { cardView } from './views';
 
+const OK = 200;
 const ACCEPTED = 202;
 const CREATED = 201;
 const UNPROCESSABLE = 422;
@@ -120,8 +123,25 @@ function delegateTask(request: BoardRequest): BoardAnswer {
   };
 }
 
-/** Os handlers do processo no card: o início à mão e a delegação da etapa a um card filho. */
+/** A nova tentativa da espera por vaga vencida: a espera volta ao fim da fila da coluna, com prazo novo. */
+function retryWait(request: BoardRequest): BoardAnswer {
+  const { world } = request;
+  const card = cardOfPath(request);
+  expectRevision({ request, current: card.revision });
+  const saved = retryCapacityWait({ world, card });
+  return {
+    status: OK,
+    body: cardView({ world, card: saved }),
+    revision: saved.revision,
+  };
+}
+
+/**
+ * Os handlers do processo no card: o início à mão, a delegação da etapa a um card filho e a nova tentativa da espera
+ * por vaga vencida.
+ */
 export const CARD_PROCESS_HANDLERS: HandlerTable = {
   'post /cards/{cardId}/runs': startCardRun,
   'post /cards/{cardId}/delegations': delegateTask,
+  'post /cards/{cardId}/capacity-retries': retryWait,
 };

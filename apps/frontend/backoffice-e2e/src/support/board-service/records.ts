@@ -47,6 +47,9 @@ export interface MilestoneRecord {
 
 export type ManualColumnChanges = 'allowed' | 'blocked';
 
+/** O que o marco faz com a coluna de destino cheia pelo limite rígido: esperar a vaga ou passar do limite. */
+export type AutomatedMoveAtCapacity = 'wait' | 'exceed';
+
 /** Uma versão de um vínculo do quadro; a remoção grava a versão seguinte, inativa. */
 export interface BindingRecord {
   readonly bindingKey: string;
@@ -57,6 +60,7 @@ export interface BindingRecord {
   readonly milestones: readonly MilestoneRecord[];
   readonly guardedColumnIds: readonly string[];
   readonly manualColumnChangesDuringRun: ManualColumnChanges;
+  readonly onAutomatedMoveAtCapacity: AutomatedMoveAtCapacity;
   readonly activatedBy: string;
   readonly activatedAt: string;
   readonly active: boolean;
@@ -96,6 +100,20 @@ export interface CardRunRecord {
   readonly bindingVersion: number;
 }
 
+export type CapacityWaitState = 'waiting' | 'expired';
+
+/** A espera do card por vaga na coluna do marco, como o `board` guarda no card e na fila da coluna. */
+export interface CapacityWaitRecord {
+  readonly columnId: string;
+  readonly milestone: string;
+  readonly runId: string;
+  readonly since: string;
+  readonly deadline: string;
+  readonly state: CapacityWaitState;
+  /** A ordem de chegada na fila da coluna: a menor entra primeiro. */
+  readonly arrival: number;
+}
+
 export interface CardRecord {
   readonly id: string;
   readonly boardId: string;
@@ -117,6 +135,8 @@ export interface CardRecord {
   readonly run: CardRunRecord | null;
   /** A tarefa da etapa que este card filho executa para o card dono. */
   readonly delegatedTaskId: string | null;
+  /** A espera por vaga na coluna do marco que a execução pediu. */
+  readonly capacityWait: CapacityWaitRecord | null;
   readonly revision: number;
   /** A ordem do card na coluna; menor vem antes. */
   readonly position: number;

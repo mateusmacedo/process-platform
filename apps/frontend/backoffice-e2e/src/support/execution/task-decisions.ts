@@ -1,5 +1,6 @@
 import { finishDelegatedChild } from '../board-service/run-reactions';
 import { ServiceRefusal } from '../service-refusal';
+import { keepItemResult } from './collections';
 import type {
   DecisionAction,
   DecisionRecord,
@@ -77,6 +78,9 @@ function refuseInput(message: string): never {
 function isFilled(value: unknown): boolean {
   if (typeof value === 'string') {
     return value.trim() !== '';
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0;
   }
   return value !== undefined && value !== null && value !== false;
 }
@@ -245,12 +249,11 @@ export function decideTask({
     taskId,
     resolved: asked.action !== 'raise',
   });
-  const withData = keepDecidedData({
-    world,
-    run: world.run(decided.runId),
-    task: decided,
-    asked,
-  });
+  const run = world.run(decided.runId);
+  const withData =
+    decided.item === undefined
+      ? keepDecidedData({ world, run, task: decided, asked })
+      : keepItemResult({ world, run, task: decided, values: asked.values });
   resolveStep({
     world,
     run: withData,

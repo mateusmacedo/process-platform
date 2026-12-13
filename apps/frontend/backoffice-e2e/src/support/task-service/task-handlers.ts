@@ -67,6 +67,7 @@ export function taskView(task: TaskRecord): JsonObject {
     assignee: { ...task.assignee },
     claim: task.claim === null ? null : { ...task.claim },
     dueAt: task.dueAt,
+    item: task.item === undefined ? null : { ...task.item },
   };
 }
 

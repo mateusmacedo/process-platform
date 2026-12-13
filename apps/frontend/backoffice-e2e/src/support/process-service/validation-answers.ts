@@ -205,6 +205,35 @@ export function refusedCondition(refused: RefusedCondition): ValidationAnswer {
   };
 }
 
+export interface UndeclaredLoop {
+  /** A ligação que fecha o ciclo: enquanto o desenho a tiver, o problema continua. */
+  readonly edgeId: string;
+  /** O texto que o serviço dá ao problema. */
+  readonly message: string;
+}
+
+/**
+ * O erro `undeclared-loop` que o serviço prende à ligação que fecha um ciclo sem Laço, enquanto ela existe. Não procura
+ * ciclos no desenho: quem diz qual ligação fecha o ciclo, e com que texto, é o teste.
+ */
+export function undeclaredLoop(loop: UndeclaredLoop): ValidationAnswer {
+  const { edgeId, message } = loop;
+  return (document) => {
+    const edges = listOf({ value: recordOf(document.graph), field: 'edges' });
+    if (!edges.some((edge) => edge.id === edgeId)) {
+      return bodyOf([]);
+    }
+    return bodyOf([
+      issueOf({
+        key: `undeclared-loop:${edgeId}`,
+        code: 'undeclared-loop',
+        edgeId,
+        message,
+      }),
+    ]);
+  };
+}
+
 /** A validação que junta os problemas de cada resposta, na ordem dada. */
 export function combined(
   ...answers: readonly ValidationAnswer[]

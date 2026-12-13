@@ -9,6 +9,7 @@ import {
   type RequestBody,
 } from './handler';
 import type {
+  AutomatedMoveAtCapacity,
   BindingRecord,
   BindingTriggerRecord,
   BoardRecord,
@@ -107,6 +108,11 @@ function textsOf(value: unknown): string[] {
   return listOf(value).map(String);
 }
 
+/** WHY: o pedido sem a opção da coluna cheia vale `exceed`, como no `board`, que lê assim as versões gravadas antes dela. */
+function moveAtCapacityOf(body: RequestBody): AutomatedMoveAtCapacity {
+  return body.text('onAutomatedMoveAtCapacity') === 'wait' ? 'wait' : 'exceed';
+}
+
 /** O que o pedido de ativação define; a versão, o autor e o momento são do `board`. */
 interface BindingTerms {
   readonly trigger: BindingTriggerRecord;
@@ -115,6 +121,7 @@ interface BindingTerms {
   readonly milestones: readonly MilestoneRecord[];
   readonly guardedColumnIds: readonly string[];
   readonly manualColumnChangesDuringRun: ManualColumnChanges;
+  readonly onAutomatedMoveAtCapacity: AutomatedMoveAtCapacity;
 }
 
 interface TermsRead {
@@ -147,6 +154,7 @@ function termsOf({ board, body }: TermsRead): BindingTerms {
     milestones: milestonesOf(body),
     guardedColumnIds: textsOf(body.json.guardedColumnIds),
     manualColumnChangesDuringRun: manual,
+    onAutomatedMoveAtCapacity: moveAtCapacityOf(body),
   };
 }
 
@@ -158,6 +166,7 @@ function termsOfBinding(binding: BindingRecord): BindingTerms {
     milestones: binding.milestones,
     guardedColumnIds: binding.guardedColumnIds,
     manualColumnChangesDuringRun: binding.manualColumnChangesDuringRun,
+    onAutomatedMoveAtCapacity: binding.onAutomatedMoveAtCapacity,
   };
 }
 

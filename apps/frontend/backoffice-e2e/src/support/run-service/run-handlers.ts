@@ -1,3 +1,4 @@
+import { collectionProgress } from '../execution/collections';
 import { intervene } from '../execution/interventions';
 import type {
   InterventionKind,
@@ -39,6 +40,19 @@ function dataView(run: RunRecord): JsonObject {
   return data;
 }
 
+/**
+ * O `stepStates` só com o andamento dos Laços que o roteiro deu e dos "para cada" em curso: o `run` simulado não
+ * interpreta o desenho nem guarda o estado de cada etapa, e sem andamento o campo fica de fora, como na execução gravada
+ * antes dele (o painel marca pela linha do tempo).
+ */
+function stepStatesView(run: RunRecord): JsonObject {
+  const progress = { ...run.progress, ...collectionProgress(run) };
+  if (Object.keys(progress).length === 0) {
+    return {};
+  }
+  return { stepStates: { states: {}, takenExits: [], progress } };
+}
+
 /** A execução no formato do `RunResponse` do `run`. */
 export function runView(run: RunRecord): JsonObject {
   return {
@@ -61,8 +75,10 @@ export function runView(run: RunRecord): JsonObject {
       stepName: activation.stepName,
       waiting: activation.waiting,
       milestone: activation.milestone,
+      item: activation.item ?? null,
     })),
     data: dataView(run),
+    ...stepStatesView(run),
     pending: run.pending === null ? null : { ...run.pending },
     closing:
       run.closing === null

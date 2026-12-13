@@ -1,21 +1,24 @@
 import type { RunReservation } from '../board-service/execution-port';
 import { applyMilestone, closeCardRun } from '../board-service/run-reactions';
+import { openCollection, settleItem } from './collections';
 import type {
   ActivationRecord,
-  AssigneeRecord,
   ClosingCause,
-  JsonObject,
   OutcomeKind,
-  RunRecord,
+  ProgressRecord,
   TaskRecord,
 } from './records';
-import type { ScriptStep, ScriptStop } from './run-scripts';
+import { type ScriptStop, stepOf } from './run-scripts';
 import { keepPassedData } from './step-data';
-import { stepFormOf } from './step-forms';
+import { stepNameOf } from './step-forms';
+import {
+  documentOf,
+  openTask,
+  type RunAt,
+  type StepOpening,
+} from './task-opening';
 import type { ExecutionWorld } from './world';
 
-const TASK_ID_SEPARATOR = '.';
-const ANYONE: AssigneeRecord = { kind: 'anyone', id: null };
 /** O rótulo de cada desfecho, como o `run` o devolve no fim que não declara um. */
 const OUTCOME_LABELS: Readonly<Record<OutcomeKind, string>> = {
   completed: 'Concluído',
@@ -25,102 +28,45 @@ const OUTCOME_LABELS: Readonly<Record<OutcomeKind, string>> = {
   other: 'Outro',
 };
 
-interface RunAt {
-  readonly world: ExecutionWorld;
-  readonly run: RunRecord;
-}
-
-function documentOf({ world, run }: RunAt): JsonObject {
-  const process = world.processes.get(run.processId);
-  const version = process.versions.find(
-    (candidate) => candidate.number === run.processVersion,
-  );
-  if (version === undefined) {
-    throw new Error(
-      `A versão ${run.processVersion} do processo ${run.processId} não está publicada no e2e.`,
-    );
-  }
-  return version.document;
-}
-
-function stepOf(entry: string | ScriptStep): ScriptStep {
-  return typeof entry === 'string' ? { step: entry } : entry;
-}
-
-interface StepOpening extends RunAt {
-  readonly scripted: ScriptStep;
-}
-
-/** A etapa que espera uma pessoa: a tarefa nasce aberta no `task`, com o formulário do bloco. */
-function openTask({ world, run, scripted }: StepOpening): ActivationRecord {
-  const activationId = `activation-${world.nextNumber()}`;
-  const taskId = `${run.runId}${TASK_ID_SEPARATOR}${activationId}`;
-  const form = stepFormOf({
-    document: documentOf({ world, run }),
-    step: scripted.step,
-  });
-  const task: TaskRecord = {
-    ...form,
-    taskId,
-    runId: run.runId,
-    cardId: run.cardId,
-    boardId: run.boardId,
-    processId: run.processId,
-    processVersion: run.processVersion,
-    step: scripted.step,
-    state: run.lifecycle === 'paused' ? 'blocked' : 'open',
-    initialValues: { ...scripted.initialValues },
-    decision: null,
-    openedAt: new Date().toISOString(),
-    rejection: null,
-    assignee: scripted.assignee ?? ANYONE,
-    claim: null,
-    dueAt: scripted.dueAt ?? null,
-  };
-  world.addTask(task);
-  world.record({
-    run,
-    type: 'task.dispatched.v1',
-    body: {
-      taskId,
-      activationId,
-      step: scripted.step,
-      stepName: form.stepName,
-      nodeKind: form.nodeKind,
-    },
-  });
-  return {
-    activationId,
-    taskId,
-    step: scripted.step,
-    stepName: form.stepName,
-    waiting: 'person',
-    milestone: null,
-  };
-}
-
 interface MilestoneReach extends StepOpening {
   readonly milestone: string;
 }
 
-/** O marco: o `run` pede ao `board` levar o card, e o `board` responde na hora; a etapa não fica aberta. */
+/**
+ * O marco: o `run` pede ao `board` levar o card, e o `board` responde na hora, ou, com a coluna cheia e o vínculo que
+ * espera a vaga, só quando o card entrar; enquanto isso, a etapa fica em curso, esperando o marco.
+ */
 function reachMilestone({
   world,
   run,
   scripted,
   milestone,
-}: MilestoneReach): void {
+}: MilestoneReach): ActivationRecord | null {
   const activationId = `activation-${world.nextNumber()}`;
   world.record({
     run,
     type: 'card.milestone-requested.v1',
     body: { activationId, milestone, step: scripted.step },
   });
-  const moved = applyMilestone({
+  const outcome = applyMilestone({
     world: world.board,
     cardId: run.cardId,
     milestone,
   });
+  if (outcome === 'waiting') {
+    return {
+      activationId,
+      taskId: null,
+      step: scripted.step,
+      stepName: stepNameOf({
+        document: documentOf({ world, run }),
+        step: scripted.step,
+      }),
+      waiting: 'milestone',
+      milestone,
+    };
+  }
+  const moved = outcome === 'moved';
   world.record({
     run,
     type: 'run.milestone-settled.v1',
@@ -133,6 +79,39 @@ function reachMilestone({
         : 'O vínculo não leva o card a outra coluna neste marco.',
     },
   });
+  return null;
+}
+
+/** O andamento dos Laços que as etapas da parada trazem do roteiro, juntos; `undefined` sem nenhum. */
+function stopProgress(
+  entries: ScriptStop,
+): Readonly<Record<string, ProgressRecord>> | undefined {
+  let progress: Record<string, ProgressRecord> | undefined;
+  for (const entry of entries) {
+    const scripted = stepOf(entry);
+    if (scripted.loopProgress !== undefined) {
+      progress = { ...progress, ...scripted.loopProgress };
+    }
+  }
+  return progress;
+}
+
+/** As etapas em curso que a etapa do roteiro abre: a tarefa, os itens do "para cada" ou o marco que espera vaga. */
+function openStep(opening: StepOpening): readonly ActivationRecord[] {
+  const { world, run, scripted } = opening;
+  if (scripted.items !== undefined) {
+    return openCollection(opening);
+  }
+  if (scripted.milestone === undefined) {
+    return [openTask(opening)];
+  }
+  const waiting = reachMilestone({
+    world,
+    run,
+    scripted,
+    milestone: scripted.milestone,
+  });
+  return waiting === null ? [] : [waiting];
 }
 
 interface StopEntry extends RunAt {
@@ -156,19 +135,16 @@ function enterStop({ world, run, stop }: StopEntry): void {
   for (const entry of entries) {
     const scripted = stepOf(entry);
     keepPassedData({ world, run, scripted });
-    const current = world.run(run.runId);
-    if (scripted.milestone === undefined) {
-      activations.push(openTask({ world, run: current, scripted }));
-    } else {
-      reachMilestone({
-        world,
-        run: current,
-        scripted,
-        milestone: scripted.milestone,
-      });
-    }
+    activations.push(
+      ...openStep({ world, run: world.run(run.runId), scripted }),
+    );
   }
-  const entered = world.saveRun({ ...world.run(run.runId), stop, activations });
+  const entered = world.saveRun({
+    ...world.run(run.runId),
+    stop,
+    activations,
+    progress: stopProgress(entries),
+  });
   if (activations.length === 0) {
     enterStop({ world, run: entered, stop: stop + 1 });
   }
@@ -246,6 +222,8 @@ export function closeRun(closing: RunClosing): void {
     ...world.run(run.runId),
     lifecycle: 'closed',
     activations: [],
+    progress: undefined,
+    collections: undefined,
     pending: null,
     closing: {
       cause,
@@ -279,7 +257,10 @@ export interface StepResolution extends RunAt {
   readonly exits: readonly string[];
 }
 
-/** A etapa resolvida (`run.step-decided.v1`) sai das em curso; sem nenhuma em curso, abre a parada seguinte. */
+/**
+ * A etapa resolvida (`run.step-decided.v1`) sai das em curso; o item do "para cada" abre o seguinte da lista, até o
+ * teto. Sem nenhuma etapa em curso, abre a parada seguinte.
+ */
 export function resolveStep({ world, run, task, exits }: StepResolution): void {
   const activation = run.activations.find(
     (candidate) => candidate.taskId === task.taskId,
@@ -294,8 +275,52 @@ export function resolveStep({ world, run, task, exits }: StepResolution): void {
       exits: [...exits],
     },
   });
-  const activations = run.activations.filter(
+  const others = run.activations.filter(
     (candidate) => candidate.taskId !== task.taskId,
+  );
+  const activations =
+    task.item === undefined ? others : settleItem({ world, run, task, others });
+  const remaining = world.saveRun({ ...world.run(run.runId), activations });
+  if (activations.length === 0) {
+    enterStop({ world, run: remaining, stop: remaining.stop + 1 });
+  }
+}
+
+export interface MilestoneSettling {
+  readonly world: ExecutionWorld;
+  readonly runId: string;
+  readonly milestone: string;
+}
+
+/**
+ * O `board` aplicou o marco que esperava vaga (`card.milestone-applied.v1`): o `run` registra o marco aplicado, tira a
+ * etapa das em curso e, sem outra em curso, abre a parada seguinte do roteiro.
+ */
+export function settleWaitingMilestone({
+  world,
+  runId,
+  milestone,
+}: MilestoneSettling): void {
+  const run = world.run(runId);
+  const parked = run.activations.find(
+    (candidate) =>
+      candidate.waiting === 'milestone' && candidate.milestone === milestone,
+  );
+  if (parked === undefined) {
+    return;
+  }
+  world.record({
+    run,
+    type: 'run.milestone-settled.v1',
+    body: {
+      activationId: parked.activationId,
+      milestone,
+      result: 'applied',
+      reason: null,
+    },
+  });
+  const activations = run.activations.filter(
+    (candidate) => candidate.activationId !== parked.activationId,
   );
   const remaining = world.saveRun({ ...run, activations });
   if (activations.length === 0) {

@@ -2,11 +2,12 @@ import { currentBindings } from '../board-service/bindings';
 import { startReservedRun, withReservedRun } from '../board-service/card-runs';
 import type {
   ExecutionPort,
+  MilestoneSettlement,
   ProcessTask,
   RunReservation,
 } from '../board-service/execution-port';
 import type { AssigneeRecord, RunLifecycle, TaskRecord } from './records';
-import { beginRun, resolveStep } from './run-flow';
+import { beginRun, resolveStep, settleWaitingMilestone } from './run-flow';
 import type { RunScript } from './run-scripts';
 import { assignTask, claimTask } from './task-claims';
 import { decideTask } from './task-decisions';
@@ -108,6 +109,11 @@ export class ProcessRuns implements ExecutionPort {
         exception: null,
       },
     });
+  };
+
+  /** O card entrou na coluna do marco que esperava vaga: o `run` recebe o marco aplicado e segue o roteiro. */
+  readonly settleMilestone = (settlement: MilestoneSettlement): void => {
+    settleWaitingMilestone({ world: this.world, ...settlement });
   };
 
   /** Define o caminho das execuções do processo (veja `RunScript`); vale para as que começarem depois. */

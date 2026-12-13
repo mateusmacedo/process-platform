@@ -99,6 +99,20 @@
       "fields": []
     },
     {
+      "kind": "loop",
+      "inputLimit": null,
+      "outputMode": "passes",
+      "ports": [],
+      "fields": []
+    },
+    {
+      "kind": "for-each",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [],
+      "fields": []
+    },
+    {
       "kind": "exception",
       "inputLimit": 0,
       "outputMode": "single",

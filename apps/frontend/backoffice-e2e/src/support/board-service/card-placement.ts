@@ -191,6 +191,7 @@ export function placeNewCard({
     archived: null,
     run: null,
     delegatedTaskId: null,
+    capacityWait: null,
     revision: 1,
     position: positionIn({ world, board, columnId }),
   });

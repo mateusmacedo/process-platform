@@ -31,15 +31,21 @@ export interface LinkProcessParams {
   readonly milestone?: MilestoneChoice;
   /** As colunas que o vínculo protege. */
   readonly guardedLanes?: readonly string[];
+  /** O que o marco faz com a coluna cheia, pelo rótulo ("Esperar uma vaga" ou "Passar do limite"); sem ele, o proposto. */
+  readonly atCapacity?: string;
 }
 
-/** Abre "Vincular processo", escolhe a coluna de início, o processo, o marco e as colunas protegidas, e ativa. */
+/**
+ * Abre "Vincular processo", escolhe a coluna de início, o processo, o marco, o que ele faz com a coluna cheia e as
+ * colunas protegidas, e ativa.
+ */
 export async function linkProcess({
   bindings,
   triggerLane,
   processName,
   milestone,
   guardedLanes = [],
+  atCapacity,
 }: LinkProcessParams): Promise<void> {
   await bindings.getByRole('button', { name: 'Vincular processo' }).click();
   const form = bindings.getByRole('group', { name: 'Vínculo novo' });
@@ -53,6 +59,11 @@ export async function linkProcess({
     await form
       .getByLabel(`Marco ${milestone.name}: coluna de destino`)
       .selectOption({ label: milestone.lane });
+  }
+  if (atCapacity !== undefined) {
+    await form
+      .getByLabel('Quando a coluna do marco estiver cheia')
+      .selectOption({ label: atCapacity });
   }
   for (const lane of guardedLanes) {
     await form.getByRole('checkbox', { name: `Proteger ${lane}` }).check();

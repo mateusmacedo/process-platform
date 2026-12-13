@@ -1,9 +1,17 @@
 import { bindingVersion } from './bindings';
+import {
+  nextAdmissible,
+  recordWaitEnded,
+  startCapacityWait,
+  waitsForSlot,
+} from './capacity-waits';
 import { positionIn } from './card-placement';
 import type { BoardRecord, CardRecord } from './records';
 import type { BoardWorld } from './world';
 
 const TASK_ID_SEPARATOR = '.';
+const ADMITTED = 'admitted';
+const RUN_CLOSED = 'run_closed';
 
 interface CardPlacement {
   readonly world: BoardWorld;
@@ -25,17 +33,29 @@ interface ColumnEnd {
   readonly board: BoardRecord;
   readonly card: CardRecord;
   readonly columnId: string;
+  /** O que muda no card junto com o movimento, como a espera que acaba na entrada. */
+  readonly changes?: Partial<CardRecord>;
 }
 
 /** O card no fim da coluna, como a política do `board` leva o card (marco, fim do processo, filho concluído). */
-function toColumnEnd({ world, board, card, columnId }: ColumnEnd): CardRecord {
+function toColumnEnd({
+  world,
+  board,
+  card,
+  columnId,
+  changes = {},
+}: ColumnEnd): CardRecord {
   const position = positionIn({ world, board, columnId, card });
   world.recordActivity({
     card,
     type: 'card.moved.v1',
     body: { fromColumnId: card.columnId, toColumnId: columnId },
   });
-  return saveChanged({ world, card, changes: { columnId, position } });
+  return saveChanged({
+    world,
+    card,
+    changes: { ...changes, columnId, position },
+  });
 }
 
 interface CardKey {
@@ -68,14 +88,22 @@ function releaseDelegatedSteps({ world, runId }: RunClosedParams): void {
 }
 
 /**
- * O fim da execução no `board` (`run.closed.v1`): libera a reserva do card, leva o card à conclusão com
- * `processEndMovesCard` e a execução concluída, e desfaz o elo dos filhos que ainda executavam etapas dela.
+ * O fim da execução no `board` (`run.closed.v1`): libera a reserva do card e a espera por vaga dela, leva o card à
+ * conclusão com `processEndMovesCard` e a execução concluída, e desfaz o elo dos filhos que ainda executavam etapas
+ * dela.
  */
 export function closeCardRun(params: RunClosedParams): void {
   const { world, cardId, runId, completed } = params;
   const card = liveCard({ world, cardId });
   if (card !== undefined && card.run?.runId === runId) {
-    const released = saveChanged({ world, card, changes: { run: null } });
+    const endsWait = card.capacityWait?.runId === runId;
+    if (endsWait) {
+      recordWaitEnded({ world, card, outcome: RUN_CLOSED });
+    }
+    const changes: Partial<CardRecord> = endsWait
+      ? { run: null, capacityWait: null }
+      : { run: null };
+    const released = saveChanged({ world, card, changes });
     const board = world.boardOf(released);
     const moves =
       completed &&
@@ -100,18 +128,22 @@ export interface MilestoneParams {
   readonly milestone: string;
 }
 
+/** O que o `board` fez com o marco: levou o card, não mudou nada ou deixou o card esperando vaga na coluna. */
+export type MilestoneOutcome = 'moved' | 'unchanged' | 'waiting';
+
 /**
  * O marco pedido pelo processo (`card.milestone-requested.v1`): o `board` leva o card para a coluna que o vínculo
- * fixado na reserva liga ao marco. Devolve se o card mudou de coluna.
+ * fixado na reserva liga ao marco; com a coluna cheia pelo limite rígido e o vínculo que espera, o card fica onde está,
+ * esperando a vaga, e a resposta ao `run` só sai na entrada.
  */
 export function applyMilestone({
   world,
   cardId,
   milestone,
-}: MilestoneParams): boolean {
+}: MilestoneParams): MilestoneOutcome {
   const card = liveCard({ world, cardId });
   if (card === undefined || card.run === null) {
-    return false;
+    return 'unchanged';
   }
   const board = world.boardOf(card);
   const binding = bindingVersion({
@@ -123,10 +155,57 @@ export function applyMilestone({
     (candidate) => candidate.milestone === milestone,
   );
   if (target === undefined || target.columnId === card.columnId) {
-    return false;
+    return 'unchanged';
   }
-  toColumnEnd({ world, board, card, columnId: target.columnId });
-  return true;
+  const columnId = target.columnId;
+  if (binding && waitsForSlot({ world, board, columnId, binding })) {
+    startCapacityWait({
+      world,
+      card,
+      columnId,
+      milestone,
+      runId: card.run.runId,
+    });
+    return 'waiting';
+  }
+  toColumnEnd({ world, board, card, columnId });
+  return 'moved';
+}
+
+interface WaitAdmission {
+  readonly world: BoardWorld;
+  readonly card: CardRecord;
+}
+
+function admitWait({ world, card }: WaitAdmission): void {
+  const wait = card.capacityWait;
+  if (wait === null) {
+    return;
+  }
+  recordWaitEnded({ world, card, outcome: ADMITTED });
+  toColumnEnd({
+    world,
+    board: world.boardOf(card),
+    card,
+    columnId: wait.columnId,
+    changes: { capacityWait: null },
+  });
+  world.execution.settleMilestone({
+    runId: wait.runId,
+    milestone: wait.milestone,
+  });
+}
+
+/**
+ * A vaga aberta admite as esperas da frente de cada fila, uma por vez, como o `board-consumer` e o reconciliador: o
+ * card entra no fim da coluna, a espera acaba com `admitted`, e o `run` recebe o marco aplicado e segue.
+ */
+export function admitCapacityWaits(world: BoardWorld): void {
+  let next = nextAdmissible(world);
+  while (next !== undefined) {
+    admitWait({ world, card: next });
+    next = nextAdmissible(world);
+  }
 }
 
 export interface DelegatedDecisionParams {

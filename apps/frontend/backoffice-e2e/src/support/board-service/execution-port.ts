@@ -32,14 +32,21 @@ export interface ProcessTask {
   readonly needsInput: boolean;
 }
 
+/** O marco que esperava vaga, aplicado quando o card entrou na coluna. */
+export interface MilestoneSettlement {
+  readonly runId: string;
+  readonly milestone: string;
+}
+
 /**
  * O que o `board` simulado pede ao `run` e ao `task` simulados: começar a execução reservada (a mensagem de início),
- * ler a tarefa (a consulta do `board` ao `task`) e concluir a etapa do card filho que chegou à conclusão (a mensagem
- * de conclusão pedida).
+ * ler a tarefa (a consulta do `board` ao `task`), concluir a etapa do card filho que chegou à conclusão (a mensagem
+ * de conclusão pedida) e responder o marco que esperava vaga (`card.milestone-applied.v1`).
  */
 export interface ExecutionPort {
   readonly startRun: (reservation: RunReservation) => void;
   /** A tarefa do workspace; `undefined` quando ela não existe. */
   readonly task: (taskId: string) => ProcessTask | undefined;
   readonly completeByChild: (taskId: string) => void;
+  readonly settleMilestone: (settlement: MilestoneSettlement) => void;
 }
