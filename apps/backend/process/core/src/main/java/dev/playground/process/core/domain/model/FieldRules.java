@@ -5,10 +5,12 @@ import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalendarText;
 import dev.playground.process.graph.domain.model.ConcurrentItems;
 import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.ExpiryPolicy;
 import dev.playground.process.graph.domain.model.LoopPasses;
 import dev.playground.process.graph.domain.model.Names;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Schedule;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -26,6 +28,9 @@ final class FieldRules {
 
   private static final List<NodeField> DURATIONS = List.of(NodeField.DUE_IN,
       NodeField.DEADLINE, NodeField.DURATION, NodeField.TIMEOUT);
+  private static final Set<NodeKind> COMPENSATED = Set.of(NodeKind.HUMAN_TASK,
+      NodeKind.APPROVAL, NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE);
+  static final int MAX_COMPENSATION = 500;
 
   private FieldRules() {
   }
@@ -34,6 +39,9 @@ final class FieldRules {
     List<ValidationIssue> issues = new ArrayList<>(invalidDurations(node));
     issues.addAll(invalidAssignee(node));
     issues.addAll(modeIssues(node));
+    issues.addAll(expiryIssues(node));
+    issues.addAll(cancelPropagationIssues(node));
+    issues.addAll(compensationIssues(node));
     return issues;
   }
 
@@ -104,6 +112,86 @@ final class FieldRules {
         .about(NodeField.ASSIGNEE));
   }
 
+  /**
+   * A política de vencimento da tarefa humana e da aprovação precisa ser uma
+   * das conhecidas, e a reatribuição precisa de um responsável válido
+   * (ADR 0043).
+   */
+  private static List<ValidationIssue> expiryIssues(Node node) {
+    boolean attended = node.kind() == NodeKind.HUMAN_TASK
+        || node.kind() == NodeKind.APPROVAL;
+    if (!attended) {
+      return List.of();
+    }
+    List<ValidationIssue> issues = new ArrayList<>();
+    String written = node.data().text(NodeField.ON_EXPIRY);
+    if (written != null
+        && !NodeField.ON_EXPIRY.options().contains(written)) {
+      issues.add(ValidationIssue
+          .ofNode("invalid-on-expiry", node.id(),
+              node.name() + ": política de vencimento inválida.")
+          .about(NodeField.ON_EXPIRY));
+    }
+    Object reassignTo = node.data().get(NodeField.EXPIRY_ASSIGNEE);
+    if (reassignTo instanceof Assignee assignee && !assignee.isValid()) {
+      issues.add(ValidationIssue
+          .ofNode("invalid-expiry-assignee", node.id(),
+              node.name() + ": responsável na reatribuição inválido.")
+          .about(NodeField.EXPIRY_ASSIGNEE));
+    }
+    boolean reassigns = ExpiryPolicy.of(node.data()) == ExpiryPolicy.REASSIGN;
+    if (reassigns && reassignTo == null) {
+      issues.add(modeIssue("missing-expiry-assignee", node,
+          "indique o responsável da reatribuição", NodeField.EXPIRY_ASSIGNEE));
+    }
+    return issues;
+  }
+
+  /**
+   * A propagação do cancelamento do subprocesso precisa ser uma das
+   * conhecidas (ADR 0043).
+   */
+  private static List<ValidationIssue> cancelPropagationIssues(Node node) {
+    String written = node.data().text(NodeField.CANCEL_PROPAGATION);
+    boolean unknown = written != null
+        && !NodeField.CANCEL_PROPAGATION.options().contains(written);
+    if (node.kind() != NodeKind.SUBPROCESS || !unknown) {
+      return List.of();
+    }
+    return List.of(ValidationIssue
+        .ofNode("invalid-cancel-propagation", node.id(),
+            node.name() + ": propagação do cancelamento inválida.")
+        .about(NodeField.CANCEL_PROPAGATION));
+  }
+
+  /**
+   * O que desfazer cabe em {@link #MAX_COMPENSATION} caracteres, e quem
+   * desfaz precisa ter forma válida (ADR 0043); o responsável sem o texto não
+   * faz nada e passa.
+   */
+  private static List<ValidationIssue> compensationIssues(Node node) {
+    if (!COMPENSATED.contains(node.kind())) {
+      return List.of();
+    }
+    List<ValidationIssue> issues = new ArrayList<>();
+    String undo = node.data().text(NodeField.COMPENSATION);
+    if (undo != null && undo.strip().length() > MAX_COMPENSATION) {
+      issues.add(ValidationIssue
+          .ofNode("compensation-too-long", node.id(),
+              node.name() + ": o que desfazer passa de " + MAX_COMPENSATION
+                  + " caracteres.")
+          .about(NodeField.COMPENSATION));
+    }
+    Object undoer = node.data().get(NodeField.COMPENSATION_ASSIGNEE);
+    if (undoer instanceof Assignee assignee && !assignee.isValid()) {
+      issues.add(ValidationIssue
+          .ofNode("invalid-compensation-assignee", node.id(),
+              node.name() + ": responsável da compensação inválido.")
+          .about(NodeField.COMPENSATION_ASSIGNEE));
+    }
+    return issues;
+  }
+
   private static List<ValidationIssue> modeIssues(Node node) {
     return switch (node.kind()) {
       case START -> startModeIssues(node);
@@ -163,17 +251,33 @@ final class FieldRules {
 
   private static List<ValidationIssue> timerModeIssues(Node node) {
     if ("until".equals(node.data().text(NodeField.TIMER_MODE))) {
-      if (CalendarText.isDateTime(node.data().text(NodeField.UNTIL))) {
-        return List.of();
-      }
-      return List.of(modeIssue("missing-until", node,
-          "indique a data e o horário", NodeField.UNTIL));
+      return untilIssues(node);
     }
     if (node.data().has(NodeField.DURATION)) {
       return List.of();
     }
     return List.of(modeIssue("missing-duration", node,
         "indique a duração da espera", NodeField.DURATION));
+  }
+
+  /**
+   * WHY: sem o deslocamento, o temporizador vence no horário lido em UTC, e
+   * não no que a pessoa viu na tela; salvar o rascunho de novo grava o fuso
+   * do navegador (ADR 0043).
+   */
+  private static List<ValidationIssue> untilIssues(Node node) {
+    String until = node.data().text(NodeField.UNTIL);
+    if (CalendarText.hasOffset(until)) {
+      return List.of();
+    }
+    if (CalendarText.isDateTime(until)) {
+      return List.of(modeIssue("until-without-offset", node,
+          "a data não tem o fuso e vale como horário UTC; abra o rascunho e"
+              + " salve de novo para gravar o fuso",
+          NodeField.UNTIL).warning());
+    }
+    return List.of(modeIssue("missing-until", node,
+        "indique a data e o horário", NodeField.UNTIL));
   }
 
   private static List<ValidationIssue> exceptionModeIssues(Node node) {

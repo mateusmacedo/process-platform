@@ -14,6 +14,7 @@ import dev.playground.process.graph.domain.model.RunRules;
 import dev.playground.process.graph.domain.model.RunState;
 import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunStepStates;
+import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -49,12 +50,13 @@ public final class Simulation {
    * NOTE: {@code input} são os dados de exemplo pelo endereço da etapa e o
    * id do campo; valem nos campos que a resposta não preenche.
    * {@code published} traz as versões chamadas por subprocesso, para o nó
-   * que não traz a cópia do desenho delas.
+   * que não traz a cópia do desenho delas. {@code semantics} é a corrente no
+   * rascunho, e a da versão quando a simulada é uma versão publicada.
    */
   public SimulationResult run(Graph graph,
       Map<String, Map<String, Object>> input, List<RunEvent> answers,
-      PublishedGraphs published) {
-    RunLevel plan = RunLevel.of(graph, published);
+      PublishedGraphs published, Semantics semantics) {
+    RunLevel plan = RunLevel.of(graph, published, semantics);
     InterpreterResult started = interpreter.start(plan);
     if (started instanceof InterpreterResult.Refused(RunRefusal refusal)) {
       return SimulationResult.notStarted(new SimulationResult.Issue(

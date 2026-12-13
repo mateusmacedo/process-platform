@@ -25,6 +25,26 @@ final class CallRules {
   private CallRules() {
   }
 
+  /**
+   * O desenho principal não passa de {@value SubprocessCalls#MAX_DEPTH}
+   * níveis de subprocesso: o problema fica no subprocesso da raiz cujo canvas
+   * passa do limite, uma vez, na raiz.
+   */
+  static List<ValidationIssue> depthIssues(Graph root) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    for (Node node : root.nodes()) {
+      Graph inner = node.data().process();
+      boolean tooDeep = node.kind() == NodeKind.SUBPROCESS && inner != null
+          && 1 + SubprocessCalls.depthOf(inner) > SubprocessCalls.MAX_DEPTH;
+      if (tooDeep) {
+        issues.add(ValidationIssue.ofNode(TOO_DEEP, node.id(), node.name()
+            + ": com ele, o desenho passa de " + SubprocessCalls.MAX_DEPTH
+            + " níveis de subprocesso.").about(NodeField.PROCESS));
+      }
+    }
+    return issues;
+  }
+
   static List<ValidationIssue> of(Graph graph, PublishedGraphs published) {
     List<ValidationIssue> issues = new ArrayList<>();
     for (Node node : graph.nodes()) {

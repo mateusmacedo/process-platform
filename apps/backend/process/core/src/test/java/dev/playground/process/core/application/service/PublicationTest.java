@@ -26,6 +26,7 @@ import dev.playground.process.graph.domain.model.Duration;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Semantics;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +51,7 @@ class PublicationTest {
     assertEquals(created.draftRevision().id(), version.sourceRevision());
     assertEquals(GraphHash.of(Graphs.valid()), version.hash());
     assertTrue(version.isActive());
+    assertEquals(Semantics.CURRENT, version.semantics());
     assertEquals(1,
         scenario.definitions.get(WS, created.id()).definition()
             .latestVersion());

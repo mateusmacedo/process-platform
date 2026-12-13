@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.port.out.Receipt;
 import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Semantics;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -75,7 +76,7 @@ class ProcessModelTest {
 
     assertThrows(IllegalArgumentException.class,
         () -> new VersionSummary(0, hash, revision, author, Instant.EPOCH,
-            VersionState.ACTIVE));
+            VersionState.ACTIVE, Semantics.CURRENT));
   }
 
   @Test

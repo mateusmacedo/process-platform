@@ -49,6 +49,7 @@ public final class GraphValidator {
     List<ValidationIssue> issues = new ArrayList<>(
         LaneRules.of(graph.lanes()));
     issues.addAll(validateLevel(graph, null, published));
+    issues.addAll(CallRules.depthIssues(graph));
     return issues;
   }
 

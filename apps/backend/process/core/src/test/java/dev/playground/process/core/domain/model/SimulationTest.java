@@ -34,6 +34,7 @@ import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunStepStates;
 import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.process.graph.domain.model.ScriptedExpressions;
+import dev.playground.process.graph.domain.model.Semantics;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -68,7 +69,8 @@ class SimulationTest {
         complete("pay"));
 
     SimulationResult result = SIMULATION.run(approvalFlow(), null, answers,
-        PublishedGraphs.none());
+        PublishedGraphs.none(),
+        Semantics.CURRENT);
 
     assertTrue(result.finished());
     assertEquals("Concluído", result.outcome().label());
@@ -161,7 +163,8 @@ class SimulationTest {
   void reportsADrawingThatCannotStart() {
     SimulationResult result = SIMULATION.run(
         graph(List.of(task("t")), List.of()), null, List.of(),
-        PublishedGraphs.none());
+        PublishedGraphs.none(),
+        Semantics.CURRENT);
 
     assertEquals(SimulationResult.Status.NOT_STARTED, result.status());
     assertEquals(List.of(new SimulationResult.Issue("missing-start", null,
@@ -184,7 +187,8 @@ class SimulationTest {
         new ScriptedExpressions().returning("never", false));
 
     SimulationResult result = simulation.run(drawing, Map.of(),
-        List.of(choose("d", "a")), PublishedGraphs.none());
+        List.of(choose("d", "a")), PublishedGraphs.none(),
+        Semantics.CURRENT);
 
     assertEquals(List.of(
         new SimulationResult.Issue("rule-undecided", "d", "d", null,
@@ -296,7 +300,8 @@ class SimulationTest {
         .failing("broken", "Não calcula."));
 
     SimulationResult result = simulation.run(around(form), Map.of(),
-        List.of(), PublishedGraphs.none());
+        List.of(), PublishedGraphs.none(),
+        Semantics.CURRENT);
 
     assertEquals(Map.of("n", "1500", "d", "2026-12-08", "c", "B", "b", true,
         "t", "olá"), result.open().get(0).initialValues());
@@ -304,7 +309,8 @@ class SimulationTest {
 
   private static SimulationResult run(Graph drawing,
       Map<String, Map<String, Object>> input, List<RunEvent> answers) {
-    return SIMULATION.run(drawing, input, answers, PublishedGraphs.none());
+    return SIMULATION.run(drawing, input, answers, PublishedGraphs.none(),
+        Semantics.CURRENT);
   }
 
   /** Aprovação da diretoria ({@code ok}), pagamento ({@code pay}) e o Fim. */
