@@ -1,7 +1,10 @@
 package dev.playground.run.core.domain.model;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -13,18 +16,168 @@ import java.util.Optional;
  * {@code packages/contracts} ({@code task.dispatched.v1},
  * {@code card.milestone-requested.v1}, {@code run.paused.v1},
  * {@code run.resumed.v1}, {@code run.closed.v1},
- * {@code run.decision-rejected.v1} e {@code task.withdrawn.v1}) e os três
+ * {@code run.decision-rejected.v1} e {@code task.withdrawn.v1}) e os cinco
  * comandos internos que vão ao
  * worker pela fila de entrada ({@code run.cancel-requested.v1},
- * {@code run.pause-requested.v1} e {@code run.resume-requested.v1}, ADR
- * 0040); os demais ficam na execução. O {@code aggregateId} de todos é o
- * {@code runId}.
+ * {@code run.pause-requested.v1}, {@code run.resume-requested.v1}, ADR
+ * 0040, e {@code run.signal-requested.v1} e
+ * {@code run.incident-resolution-requested.v1}, ADR 0043); os demais ficam na
+ * execução. O {@code aggregateId} de todos é o {@code runId}.
  */
 public sealed interface RunFact {
 
   Occurrence occurrence();
 
   String type();
+
+  /** O fato que muda um incidente, que tem item próprio na projeção. */
+  interface AboutIncident {
+
+    String incidentId();
+  }
+
+  /**
+   * A etapa parou e espera uma pessoa resolver (ADR 0043): a tarefa vencida
+   * com a política de abrir incidente ({@code task-expired}), a espera por
+   * vaga vencida ({@code capacity-expired}, com o marco) ou a execução filha
+   * que falhou ({@code child-failed}).
+   */
+  record IncidentOpened(Occurrence occurrence, String incidentId,
+      String activationId, String step, String stepName, String cause,
+      Optional<String> milestone) implements RunFact, AboutIncident {
+
+    @Override
+    public String type() {
+      return "run.incident-opened.v1";
+    }
+  }
+
+  /**
+   * A pessoa pediu a resolução de um incidente; é também o comando interno
+   * que a leva ao worker.
+   */
+  record IncidentResolutionRequested(Occurrence occurrence, String incidentId,
+      String activationId, String kind, Optional<String> exit,
+      Map<String, Object> values, Optional<TaskAssignee> assignee,
+      Optional<String> note) implements RunFact, AboutIncident {
+
+    public IncidentResolutionRequested {
+      values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+
+    @Override
+    public String type() {
+      return "run.incident-resolution-requested.v1";
+    }
+  }
+
+  /**
+   * O motor recusou a resolução, e o incidente volta a ficar aberto: a
+   * execução encerrada ({@code run_closed}) ou pausada ({@code run_paused}),
+   * o incidente que já não estava aberto nele ({@code incident_resolved}) ou
+   * a saída e os valores que a etapa não aceita ({@code invalid_resolution},
+   * com a frase do interpretador).
+   */
+  record IncidentResolutionRejected(Occurrence occurrence, String incidentId,
+      String reason, Optional<String> message)
+      implements
+        RunFact,
+        AboutIncident {
+
+    @Override
+    public String type() {
+      return "run.incident-resolution-rejected.v1";
+    }
+  }
+
+  /** O motor aplicou a resolução do incidente, com o tipo dela. */
+  record IncidentResolved(Occurrence occurrence, String incidentId,
+      String activationId, String kind) implements RunFact, AboutIncident {
+
+    @Override
+    public String type() {
+      return "run.incident-resolved.v1";
+    }
+  }
+
+  /**
+   * A etapa do incidente aberto saiu por outro caminho: interrompida
+   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended}).
+   */
+  record IncidentWithdrawn(Occurrence occurrence, String incidentId,
+      String activationId, String reason) implements RunFact, AboutIncident {
+
+    @Override
+    public String type() {
+      return "run.incident-withdrawn.v1";
+    }
+  }
+
+  /**
+   * A etapa de subprocesso iniciou a execução filha da versão chamada
+   * (ADR 0043).
+   */
+  record ChildStarted(Occurrence occurrence, String activationId, String step,
+      String stepName, String childRunId, String processId,
+      int processVersion) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.child-started.v1";
+    }
+  }
+
+  /**
+   * A execução filha que a etapa esperava fechou: concluída
+   * ({@code completed}), cancelada ({@code cancelled}) ou com falha
+   * ({@code failed}).
+   */
+  record ChildClosed(Occurrence occurrence, String activationId,
+      String childRunId, String cause) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.child-closed.v1";
+    }
+  }
+
+  /**
+   * A etapa que esperava a execução filha saiu por outro caminho, sem o fim
+   * dela: interrompida ({@code interrupted}) ou com o caminho terminado
+   * ({@code path_ended}); a filha é cancelada ou segue, pela política do
+   * subprocesso.
+   */
+  record ChildWithdrawn(Occurrence occurrence, String activationId,
+      String childRunId, String reason) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.child-withdrawn.v1";
+    }
+  }
+
+  /**
+   * A execução cancelada abriu a tarefa que desfaz a etapa concluída
+   * ({@code compensationOf}, o endereço dela, com o nome dela), ADR 0043.
+   */
+  record CompensationStarted(Occurrence occurrence, String activationId,
+      String compensationOf, String stepName) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.compensation-started.v1";
+    }
+  }
+
+  /** A tarefa que desfazia a etapa concluída foi concluída (ADR 0043). */
+  record CompensationCompleted(Occurrence occurrence, String activationId,
+      String compensationOf) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.compensation-completed.v1";
+    }
+  }
 
   record RunStarted(Occurrence occurrence, String cardId, String boardId,
       String processId, int processVersion, String bindingKey,
@@ -50,6 +203,90 @@ public sealed interface RunFact {
     @Override
     public String type() {
       return "task.dispatched.v1";
+    }
+  }
+
+  /**
+   * O temporizador passou a esperar o relógio até {@code dueAt}, sem tarefa
+   * (ADR 0043); fica na linha do tempo da execução.
+   */
+  record TimerStarted(Occurrence occurrence, String activationId,
+      String step, String stepName, Instant dueAt) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.timer-started.v1";
+    }
+  }
+
+  /**
+   * O temporizador saiu antes de vencer: interrompido ({@code interrupted})
+   * ou com o caminho terminado ({@code path_ended}). Sem tarefa, não há o que
+   * avisar ao {@code task}; fica na linha do tempo da execução.
+   */
+  record TimerWithdrawn(Occurrence occurrence, String activationId,
+      String reason) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.timer-withdrawn.v1";
+    }
+  }
+
+  /**
+   * A espera por evento passou a esperar um sinal, sem tarefa (ADR 0043):
+   * com o evento aguardado, quando o desenho o define, e o instante em que
+   * vence, quando tem prazo; fica na linha do tempo da execução.
+   */
+  record SignalWaitStarted(Occurrence occurrence, String activationId,
+      String step, String stepName, Optional<String> eventName,
+      Optional<Instant> dueAt) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.signal-wait-started.v1";
+    }
+  }
+
+  /**
+   * A espera por sinal saiu sem o sinal nem o vencimento: interrompida
+   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended});
+   * fica na linha do tempo da execução.
+   */
+  record SignalWaitWithdrawn(Occurrence occurrence, String activationId,
+      String reason) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.signal-wait-withdrawn.v1";
+    }
+  }
+
+  /**
+   * A pessoa registrou um sinal para a espera ({@code signalId} é a
+   * {@code Idempotency-Key} do pedido); é também o comando interno que leva o
+   * sinal ao worker.
+   */
+  record SignalRequested(Occurrence occurrence, String activationId,
+      String eventName, String signalId) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.signal-requested.v1";
+    }
+  }
+
+  /**
+   * O motor recusou o sinal: a execução já tinha sido encerrada
+   * ({@code run_closed}) ou a ativação já não esperava aquele sinal
+   * ({@code activation_not_waiting}); fica na linha do tempo da execução.
+   */
+  record SignalRejected(Occurrence occurrence, String activationId,
+      String eventName, String signalId, String reason) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.signal-rejected.v1";
     }
   }
 

@@ -31,6 +31,9 @@ import java.util.Optional;
  * mais nova, até {@code limit} por página; o cursor da página seguinte é
  * {@code null} na última, e um cursor que ela não emitiu é entrada inválida.
  * A lista é eventual: a execução gravada agora pode demorar a aparecer.
+ * {@code children} emite as execuções filhas de uma execução (ADR 0043), da
+ * iniciada há mais tempo para a mais nova, nas mesmas páginas, com leitura
+ * forte.
  */
 public interface Runs {
 
@@ -43,6 +46,9 @@ public interface Runs {
       CommandContext context);
 
   Uni<Results> list(WorkspaceId workspace, Listing listing);
+
+  Uni<Results> children(WorkspaceId workspace, RunId parent, String cursor,
+      int limit);
 
   /**
    * NOTE: sem {@code state}, todos os ciclos de vida; sem {@code card}, o

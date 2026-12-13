@@ -18,6 +18,7 @@ import dev.playground.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.playground.run.core.domain.model.InterpreterEffect.MilestoneSettled;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepOpened;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepWithdrawn;
+import dev.playground.run.core.domain.model.InterpreterEffect.TimerStarted;
 import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
 import dev.playground.run.core.domain.model.RunFact.RunClosed;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
@@ -235,6 +236,66 @@ class ProcessRunEffectsTest {
 
     assertTrue(waiting.project(ofMilestone, bySystem(EVENT)).isEmpty());
     assertTrue(waiting.project(unknown, bySystem(EVENT)).isEmpty());
+  }
+
+  @Test
+  void aTimerWaitsForTheClockWithoutATask() {
+    Instant due = Instant.parse("2026-12-10T13:00:00Z");
+
+    Change<ProcessRun> started = activeRun().project(
+        new TimerStarted(TOKEN_2, "n-wait", "Esperar", due), bySystem(EVENT));
+
+    assertEquals(List.of(new Activation(TOKEN_2, "n-wait", "Esperar",
+        Activation.Waiting.TIME, Optional.empty(), Optional.empty(),
+        Optional.of(due))), started.state().activations());
+    assertEquals(List.of(new RunFact.TimerStarted(occurrence("system", EVENT),
+        "token-2", "n-wait", "Esperar", due)), started.facts());
+    assertEquals("run.timer-started.v1", started.facts().get(0).type());
+  }
+
+  @Test
+  void startingTheSameTimerAgainOrAfterTheEndChangesNothing() {
+    TimerStarted timer = new TimerStarted(TOKEN_2, "n-wait", "Esperar", NOW);
+    ProcessRun waiting = activeRun().project(timer, bySystem(EVENT)).state();
+    ProcessRun closed = activeRun().project(new Finished(DONE),
+        bySystem(EVENT)).state();
+
+    assertTrue(waiting.project(timer, bySystem("evt-again")).isEmpty());
+    assertTrue(closed.project(timer, bySystem("evt-late")).isEmpty());
+  }
+
+  @Test
+  void theTimerThatElapsesEndsAsTheDecisionOfItsActivation() {
+    ProcessRun waiting = activeRun().project(
+        new TimerStarted(TOKEN_2, "n-wait", "Esperar", NOW), bySystem(EVENT))
+        .state();
+
+    Change<ProcessRun> elapsed = waiting.project(new DecisionTaken(
+        Optional.of(TOKEN_2), "n-wait", "Esperar", List.of()),
+        bySystem("r-1/expired-token-2"));
+
+    assertTrue(elapsed.state().activations().isEmpty());
+    assertEquals(List.of(new StepDecided(
+        occurrence("system", "r-1/expired-token-2"), Optional.of("token-2"),
+        "n-wait", "Esperar", List.of())), elapsed.facts());
+  }
+
+  @Test
+  void aTimerThatLeavesBeforeElapsingIsWithdrawnWithoutTellingTheTask() {
+    ProcessRun waiting = activeRun().project(
+        new TimerStarted(TOKEN_2, "n-wait", "Esperar", NOW), bySystem(EVENT))
+        .state();
+
+    Change<ProcessRun> withdrawn = waiting.project(
+        new StepWithdrawn(TOKEN_2, "n-wait", "Esperar",
+            StepWithdrawn.Reason.INTERRUPTED),
+        bySystem("evt-raised"));
+
+    assertTrue(withdrawn.state().activations().isEmpty());
+    assertEquals(List.of(new RunFact.TimerWithdrawn(
+        occurrence("system", "evt-raised"), "token-2", "interrupted")),
+        withdrawn.facts());
+    assertEquals("run.timer-withdrawn.v1", withdrawn.facts().get(0).type());
   }
 
   @Test

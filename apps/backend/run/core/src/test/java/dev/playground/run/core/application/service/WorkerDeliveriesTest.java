@@ -195,7 +195,7 @@ class WorkerDeliveriesTest {
   void findsTheEarlierDeliveryBeyondTheFirstPageOfTheTimeline() {
     runs.put(WORKSPACE, closedRun());
     recordFact("f-decided", "run.step-decided.v1", "evt-decided");
-    for (int index = 0; index < DeliverDecision.TIMELINE_PAGE; index++) {
+    for (int index = 0; index < HandledDeliveries.PAGE; index++) {
       recordFact("f-" + index, "task.dispatched.v1", "evt-other");
     }
 
@@ -207,7 +207,7 @@ class WorkerDeliveriesTest {
   @Test
   void aLateDecisionOnARunWithALongTimelineIsRejectedOnce() {
     runs.put(WORKSPACE, closedRun());
-    for (int index = 0; index <= DeliverDecision.TIMELINE_PAGE; index++) {
+    for (int index = 0; index <= HandledDeliveries.PAGE; index++) {
       recordFact("f-" + index, "task.dispatched.v1", "evt-other");
     }
 

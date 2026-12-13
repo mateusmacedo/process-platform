@@ -21,12 +21,14 @@ import java.util.Set;
  * mostra (o número vem como o texto dele), a marca da caixa ou, no campo de
  * lista, a lista dos textos dos itens. O campo sem valor calculado fica de
  * fora. {@code item} é o item do "para cada" que a tarefa conclui, e falta
- * nas demais etapas (ADR 0041).
+ * nas demais etapas (ADR 0041). {@code description} é o texto que explica a
+ * tarefa, como o que desfazer na tarefa de compensação (ADR 0043), e falta
+ * nas demais.
  */
 public record TaskForm(StepKind kind, Resolution resolution,
     List<Option> choices, List<ExceptionOption> exceptions,
     List<FormField> fields, Map<String, Object> initialValues,
-    Optional<Item> item) {
+    Optional<Item> item, Optional<String> description) {
 
   /**
    * Os tipos de nó que abrem etapa para uma pessoa.
@@ -34,7 +36,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * <p>
    * NOTE: a atividade automática, o envio de mensagem, o temporizador e a
    * espera por evento também são resolvidos por uma pessoa até existir a
-   * execução real deles (entregas 06 e 07).
+   * execução real deles (entregas 06 e 07). A compensação é a tarefa que
+   * desfaz uma etapa concluída da execução cancelada (ADR 0043).
    */
   public enum StepKind {
     TASK("task"),
@@ -47,7 +50,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
     SEND_MESSAGE("send-message"),
     TIMER("timer"),
     WAIT_EVENT("wait-event"),
-    FOR_EACH("for-each");
+    FOR_EACH("for-each"),
+    COMPENSATION("compensation");
 
     private final String value;
 
@@ -197,6 +201,15 @@ public record TaskForm(StepKind kind, Resolution resolution,
     }
     initialValues = initialsOf(fields, initialValues);
     Objects.requireNonNull(item, "item");
+    description = Texts.optional(description);
+  }
+
+  /** O formulário sem descrição. */
+  public TaskForm(StepKind kind, Resolution resolution, List<Option> choices,
+      List<ExceptionOption> exceptions, List<FormField> fields,
+      Map<String, Object> initialValues, Optional<Item> item) {
+    this(kind, resolution, choices, exceptions, fields, initialValues, item,
+        Optional.empty());
   }
 
   /** O formulário de uma etapa que não é item de um "para cada". */

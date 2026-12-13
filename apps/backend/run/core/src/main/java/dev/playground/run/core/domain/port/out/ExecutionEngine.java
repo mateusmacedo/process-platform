@@ -1,5 +1,6 @@
 package dev.playground.run.core.domain.port.out;
 
+import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Decision;
 import dev.playground.run.core.domain.model.DecisionVerdict;
@@ -7,6 +8,10 @@ import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.Resolution;
+import dev.playground.run.core.domain.model.ResolutionVerdict;
+import dev.playground.run.core.domain.model.Signal;
+import dev.playground.run.core.domain.model.SignalVerdict;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -23,7 +28,15 @@ import io.smallrye.mutiny.Uni;
  * como identificador, que o motor deduplica, e emite a aceitação ou a recusa
  * com o motivo. {@code confirmMilestone} entrega a resposta do {@code board}
  * ao marco, com {@code delivery} como identificador, que o motor usa para
- * descartar a mesma resposta entregue de novo. {@code describe} emite o estado da execução no motor, para o
+ * descartar a mesma resposta entregue de novo. {@code signal} entrega o sinal
+ * à espera por evento com o identificador do sinal, que o motor deduplica, e
+ * {@code delivery}, a mensagem que o trouxe, como causa do que ele mudar, e
+ * emite a entrega ou a recusa com o motivo. {@code resolve} entrega a
+ * resolução de um incidente com {@code delivery} como identificador, que o
+ * motor deduplica, e emite a aceitação ou a recusa com o motivo.
+ * {@code expireCapacityWait} entrega o vencimento da espera por vaga de um
+ * marco, com {@code delivery} como identificador, que o motor usa para
+ * descartar o mesmo vencimento entregue de novo. {@code describe} emite o estado da execução no motor, para o
  * reconciliador.
  */
 public interface ExecutionEngine {
@@ -40,6 +53,15 @@ public interface ExecutionEngine {
       IdempotencyKey delivery);
 
   Uni<Void> confirmMilestone(ProcessRun run, MilestoneResult result,
+      IdempotencyKey delivery);
+
+  Uni<SignalVerdict> signal(ProcessRun run, Signal signal,
+      IdempotencyKey delivery);
+
+  Uni<ResolutionVerdict> resolve(ProcessRun run, Resolution resolution,
+      IdempotencyKey delivery);
+
+  Uni<Void> expireCapacityWait(ProcessRun run, CapacityExpiry expiry,
       IdempotencyKey delivery);
 
   Uni<EngineState> describe(ProcessRun run);

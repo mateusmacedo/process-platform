@@ -7,14 +7,12 @@ import dev.playground.run.core.domain.model.DecisionVerdict.Accepted;
 import dev.playground.run.core.domain.model.DecisionVerdict.Rejected;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunId;
-import dev.playground.run.core.domain.model.TimelineEntry;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
 import java.time.Clock;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -34,13 +32,9 @@ import java.util.Objects;
  * NOTE: a mesma decisão entregue de novo depois do encerramento não grava
  * recusa: a entrega que já deixou um fato causado por ela na linha do tempo
  * (a etapa decidida, quando o motor a aplicou, ou a recusa já gravada) não
- * deixa outro. A linha do tempo, e não o recibo, que vence em 24 horas,
- * vale também para a entrega que volta da fila de falhas dias depois.
+ * deixa outro ({@link HandledDeliveries}).
  */
 public final class DeliverDecision {
-
-  /** Fatos lidos por página na busca da entrega já aplicada. */
-  static final int TIMELINE_PAGE = 100;
 
   public record Command(WorkspaceId workspace, RunId run, Decision decision,
       CommandContext context) {
@@ -83,37 +77,13 @@ public final class DeliverDecision {
 
   private Uni<DecisionVerdict> onClosedRun(Command command) {
     DecisionVerdict closed = new Rejected(Rejected.Reason.RUN_CLOSED);
-    return handledBefore(command, null)
+    return HandledDeliveries
+        .before(timeline, command.workspace(), command.run(),
+            command.context().key())
         .call(handled -> Boolean.TRUE.equals(handled)
             ? Uni.createFrom().voidItem()
             : recorded(closed, command))
         .replaceWith(closed);
-  }
-
-  /** A entrega já deixou um fato causado por ela, de qualquer página. */
-  private Uni<Boolean> handledBefore(Command command, String cursor) {
-    RunTimeline.Listing page = new RunTimeline.Listing(command.run(), cursor,
-        TIMELINE_PAGE);
-    String delivery = command.context().key().value();
-    return timeline.list(command.workspace(), page).flatMap(results -> {
-      if (causedBy(results.entries(), delivery)) {
-        return Uni.createFrom().item(true);
-      }
-      if (results.nextCursor() == null) {
-        return Uni.createFrom().item(false);
-      }
-      return handledBefore(command, results.nextCursor());
-    });
-  }
-
-  private static boolean causedBy(List<TimelineEntry> entries,
-      String delivery) {
-    for (TimelineEntry entry : entries) {
-      if (entry.causationId().equals(delivery)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private Uni<?> recorded(DecisionVerdict verdict, Command command) {

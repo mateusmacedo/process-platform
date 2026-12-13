@@ -1,24 +1,43 @@
 package dev.playground.run.core.domain.model;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Uma etapa em curso da execução, à espera de uma pessoa (a tarefa) ou do
- * movimento do cartão para a coluna de um marco.
+ * Uma etapa em curso da execução, à espera de uma pessoa (a tarefa), do
+ * movimento do cartão para a coluna de um marco, do relógio (o temporizador),
+ * de um sinal (a espera por evento, ADR 0043), da resolução de um
+ * incidente (ADR 0043) ou de uma execução filha (ADR 0043).
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa no desenho e {@code stepName} o
- * nome dela na tela; {@code milestone} só existe na espera de marco, e
- * {@code item}, na tarefa de um item de um "para cada" (ADR 0041).
+ * nome dela na tela; {@code milestone} só existe na espera de marco,
+ * {@code item}, na tarefa de um item de um "para cada" (ADR 0041), e
+ * {@code dueAt}, o instante em que vence, na espera por tempo e na espera por
+ * sinal com prazo. {@code eventName}, o evento aguardado, e
+ * {@code signalReceivedAt}, o instante em que a API registrou o último sinal
+ * para ela, só existem na espera por sinal; o evento falta quando o desenho
+ * não o define, e então qualquer evento serve. {@code incident} só existe
+ * na etapa parada num incidente, e {@code childRun}, a execução filha, só na
+ * etapa que a espera. {@code compensationOf}, o endereço da etapa concluída
+ * que a tarefa desfaz, só existe na tarefa de compensação da execução
+ * cancelada (ADR 0043), que espera uma pessoa e tem o mesmo {@code step}.
  */
 public record Activation(ActivationId id, String step, String stepName,
     Waiting waiting, Optional<String> milestone,
-    Optional<TaskForm.Item> item) {
+    Optional<TaskForm.Item> item, Optional<Instant> dueAt,
+    Optional<String> eventName, Optional<Instant> signalReceivedAt,
+    Optional<IncidentId> incident, Optional<RunId> childRun,
+    Optional<String> compensationOf) {
 
   public enum Waiting {
     PERSON,
-    MILESTONE
+    MILESTONE,
+    TIME,
+    SIGNAL,
+    INCIDENT,
+    CHILD
   }
 
   public Activation {
@@ -36,6 +55,78 @@ public record Activation(ActivationId id, String step, String stepName,
       throw new IllegalArgumentException(
           "só a tarefa de uma pessoa tem item: " + id.value());
     }
+    Objects.requireNonNull(dueAt, "dueAt");
+    if (!dueAtFits(waiting, dueAt)) {
+      throw new IllegalArgumentException(
+          "só a espera por tempo, sempre, e a por sinal, com prazo, têm"
+              + " vencimento: " + id.value());
+    }
+    eventName = Texts.optional(eventName);
+    Objects.requireNonNull(signalReceivedAt, "signalReceivedAt");
+    boolean signalled = eventName.isPresent() || signalReceivedAt.isPresent();
+    if (signalled && waiting != Waiting.SIGNAL) {
+      throw new IllegalArgumentException(
+          "só a espera por sinal tem evento e sinal recebido: " + id.value());
+    }
+    Objects.requireNonNull(incident, "incident");
+    if (incident.isPresent() != (waiting == Waiting.INCIDENT)) {
+      throw new IllegalArgumentException(
+          "só a etapa parada num incidente tem incidente: " + id.value());
+    }
+    Objects.requireNonNull(childRun, "childRun");
+    if (childRun.isPresent() != (waiting == Waiting.CHILD)) {
+      throw new IllegalArgumentException(
+          "só a etapa que espera a filha tem execução filha: " + id.value());
+    }
+    compensationOf = Texts.optional(compensationOf);
+    if (compensationOf.isPresent() && waiting != Waiting.PERSON) {
+      throw new IllegalArgumentException(
+          "só a tarefa de uma pessoa desfaz uma etapa: " + id.value());
+    }
+  }
+
+  /** A etapa em curso que não é compensação. */
+  public Activation(ActivationId id, String step, String stepName,
+      Waiting waiting, Optional<String> milestone,
+      Optional<TaskForm.Item> item, Optional<Instant> dueAt,
+      Optional<String> eventName, Optional<Instant> signalReceivedAt,
+      Optional<IncidentId> incident, Optional<RunId> childRun) {
+    this(id, step, stepName, waiting, milestone, item, dueAt, eventName,
+        signalReceivedAt, incident, childRun, Optional.empty());
+  }
+
+  /** A etapa em curso que não espera execução filha. */
+  public Activation(ActivationId id, String step, String stepName,
+      Waiting waiting, Optional<String> milestone,
+      Optional<TaskForm.Item> item, Optional<Instant> dueAt,
+      Optional<String> eventName, Optional<Instant> signalReceivedAt,
+      Optional<IncidentId> incident) {
+    this(id, step, stepName, waiting, milestone, item, dueAt, eventName,
+        signalReceivedAt, incident, Optional.empty());
+  }
+
+  /** A etapa em curso que não está parada num incidente. */
+  public Activation(ActivationId id, String step, String stepName,
+      Waiting waiting, Optional<String> milestone,
+      Optional<TaskForm.Item> item, Optional<Instant> dueAt,
+      Optional<String> eventName, Optional<Instant> signalReceivedAt) {
+    this(id, step, stepName, waiting, milestone, item, dueAt, eventName,
+        signalReceivedAt, Optional.empty());
+  }
+
+  /** A etapa em curso que não espera sinal. */
+  public Activation(ActivationId id, String step, String stepName,
+      Waiting waiting, Optional<String> milestone,
+      Optional<TaskForm.Item> item, Optional<Instant> dueAt) {
+    this(id, step, stepName, waiting, milestone, item, dueAt,
+        Optional.empty(), Optional.empty());
+  }
+
+  /** A etapa em curso de uma pessoa ou de um marco, sem vencimento próprio. */
+  public Activation(ActivationId id, String step, String stepName,
+      Waiting waiting, Optional<String> milestone,
+      Optional<TaskForm.Item> item) {
+    this(id, step, stepName, waiting, milestone, item, Optional.empty());
   }
 
   /** A etapa em curso que não é item de um "para cada". */
@@ -56,7 +147,80 @@ public record Activation(ActivationId id, String step, String stepName,
         Optional.of(milestone));
   }
 
+  static Activation ofTime(ActivationId id, String step, String stepName,
+      Instant dueAt) {
+    return new Activation(id, step, stepName, Waiting.TIME, Optional.empty(),
+        Optional.empty(), Optional.of(dueAt));
+  }
+
+  static Activation ofSignal(ActivationId id, String step, String stepName,
+      Optional<String> eventName, Optional<Instant> dueAt) {
+    return new Activation(id, step, stepName, Waiting.SIGNAL,
+        Optional.empty(), Optional.empty(), dueAt, eventName,
+        Optional.empty());
+  }
+
+  /** A etapa parada no incidente, com o mesmo id da ativação que parou. */
+  static Activation ofIncident(ActivationId id, String step, String stepName,
+      IncidentId incident) {
+    return new Activation(id, step, stepName, Waiting.INCIDENT,
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.of(incident));
+  }
+
+  /** A etapa que espera a execução filha, com o id dela (ADR 0043). */
+  static Activation ofChild(ActivationId id, String step, String stepName,
+      RunId childRun) {
+    return new Activation(id, step, stepName, Waiting.CHILD,
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.of(childRun));
+  }
+
+  /**
+   * A tarefa que desfaz a etapa concluída do endereço dado (ADR 0043), no
+   * mesmo endereço.
+   */
+  static Activation ofCompensation(ActivationId id, String compensationOf,
+      String stepName) {
+    return new Activation(id, compensationOf, stepName, Waiting.PERSON,
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.of(compensationOf));
+  }
+
+  /** A tarefa de compensação (ADR 0043). */
+  boolean isCompensation() {
+    return compensationOf.isPresent();
+  }
+
   boolean awaits(String milestoneKey) {
     return milestone.filter(milestoneKey::equals).isPresent();
+  }
+
+  /**
+   * Espera um sinal com esse evento: o aguardado ou, sem evento no desenho,
+   * qualquer um.
+   */
+  boolean awaitsSignal(String event) {
+    if (waiting != Waiting.SIGNAL) {
+      return false;
+    }
+    return eventName.map(event::equals).orElse(true);
+  }
+
+  /** A mesma espera, com o sinal que a API registrou no instante dado. */
+  Activation signalled(Instant at) {
+    return new Activation(id, step, stepName, waiting, milestone, item,
+        dueAt, eventName, Optional.of(at), incident, childRun,
+        compensationOf);
+  }
+
+  private static boolean dueAtFits(Waiting waiting, Optional<Instant> dueAt) {
+    return switch (waiting) {
+      case TIME -> dueAt.isPresent();
+      case SIGNAL -> true;
+      case PERSON, MILESTONE, INCIDENT, CHILD -> dueAt.isEmpty();
+    };
   }
 }

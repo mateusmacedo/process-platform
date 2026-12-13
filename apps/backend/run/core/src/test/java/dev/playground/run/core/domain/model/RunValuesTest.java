@@ -18,6 +18,7 @@ import dev.playground.run.core.domain.model.TaskForm.ItemType;
 import dev.playground.run.core.domain.model.TaskForm.Option;
 import dev.playground.run.core.domain.model.TaskForm.Resolution;
 import dev.playground.run.core.domain.model.TaskForm.StepKind;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +108,55 @@ class RunValuesTest {
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(TOKEN_1, "n-1", "Etapa",
             Activation.Waiting.MILESTONE, Optional.empty()));
+  }
+
+  @Test
+  void onlyTheTimeWaitAndTheSignalWaitWithADeadlineHaveADueDate() {
+    Optional<Instant> due = Optional.of(Instant.parse("2026-12-10T13:00:00Z"));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new Activation(TOKEN_1, "n-1", "Etapa",
+            Activation.Waiting.PERSON, Optional.empty(), Optional.empty(),
+            due));
+    assertThrows(IllegalArgumentException.class,
+        () -> new Activation(TOKEN_1, "n-1", "Etapa",
+            Activation.Waiting.MILESTONE, Optional.of("approved"),
+            Optional.empty(), due));
+    assertThrows(IllegalArgumentException.class,
+        () -> new Activation(TOKEN_1, "n-1", "Etapa",
+            Activation.Waiting.TIME, Optional.empty()));
+    assertEquals(due, new Activation(TOKEN_1, "n-1", "Etapa",
+        Activation.Waiting.TIME, Optional.empty(), Optional.empty(), due)
+        .dueAt());
+    assertEquals(due, new Activation(TOKEN_1, "n-1", "Etapa",
+        Activation.Waiting.SIGNAL, Optional.empty(), Optional.empty(), due)
+        .dueAt());
+    assertEquals(Optional.empty(), new Activation(TOKEN_1, "n-1", "Etapa",
+        Activation.Waiting.SIGNAL, Optional.empty()).dueAt());
+  }
+
+  @Test
+  void onlyASignalWaitHasAnEventAndAReceivedSignal() {
+    Optional<String> event = Optional.of("pagamento-confirmado");
+    Optional<Instant> received = Optional
+        .of(Instant.parse("2026-12-10T12:30:00Z"));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new Activation(TOKEN_1, "n-1", "Etapa",
+            Activation.Waiting.PERSON, Optional.empty(), Optional.empty(),
+            Optional.empty(), event, Optional.empty()));
+    assertThrows(IllegalArgumentException.class,
+        () -> new Activation(TOKEN_1, "n-1", "Etapa",
+            Activation.Waiting.PERSON, Optional.empty(), Optional.empty(),
+            Optional.empty(), Optional.empty(), received));
+    Activation signal = new Activation(TOKEN_1, "n-1", "Etapa",
+        Activation.Waiting.SIGNAL, Optional.empty(), Optional.empty(),
+        Optional.empty(), event, received);
+    assertEquals(event, signal.eventName());
+    assertEquals(received, signal.signalReceivedAt());
+    assertEquals(Optional.empty(), new Activation(TOKEN_1, "n-1", "Etapa",
+        Activation.Waiting.SIGNAL, Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.of("  "), Optional.empty()).eventName());
   }
 
   @Test
