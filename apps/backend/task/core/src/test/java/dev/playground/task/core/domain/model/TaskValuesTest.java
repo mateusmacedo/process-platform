@@ -176,6 +176,8 @@ class TaskValuesTest {
     assertEquals("subprocess", TaskForm.StepKind.SUBPROCESS.value());
     assertEquals("complete", TaskForm.Resolution.COMPLETE.value());
     assertEquals("checkbox", TaskForm.FieldType.CHECKBOX.value());
+    assertEquals("list", TaskForm.FieldType.LIST.value());
+    assertEquals("number", TaskForm.ItemType.NUMBER.value());
   }
 
   @Test

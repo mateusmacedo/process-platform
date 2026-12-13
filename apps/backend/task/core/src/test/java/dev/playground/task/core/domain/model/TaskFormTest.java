@@ -14,9 +14,11 @@ import dev.playground.task.core.TaskError;
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.TaskForm.FieldType;
 import dev.playground.task.core.domain.model.TaskForm.FormField;
+import dev.playground.task.core.domain.model.TaskForm.ItemType;
 import dev.playground.task.core.domain.model.TaskForm.Option;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +91,68 @@ class TaskFormTest {
         () -> new FormField("f-1", "Campo", FieldType.DATE, false, options));
     assertEquals(options, new FormField("f-1", "Campo", FieldType.CHOICE,
         false, options).options());
+  }
+
+  @Test
+  void aRequiredListNeedsAtLeastOneItem() {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(new FormField("f-items", "Itens",
+            FieldType.LIST, true, List.of(), Optional.of(ItemType.TEXT))),
+        Map.of());
+
+    assertEquals("Preencha o campo Itens.",
+        refusal(form, complete(Map.of("f-items", List.of()))));
+    form.check(complete(Map.of("f-items", List.of("a", 2))));
+  }
+
+  @Test
+  void onlyAListFieldHasTheTypeOfItsItems() {
+    Optional<ItemType> dates = Optional.of(ItemType.DATE);
+
+    assertEquals(dates, new FormField("f-1", "Datas", FieldType.LIST, false,
+        List.of(), dates).itemType());
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Datas", FieldType.LIST, false, List.of()));
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Data", FieldType.DATE, false, List.of(),
+            dates));
+  }
+
+  @Test
+  void theItemOfAForEachHasAPositionAndATextOrNumberValue() {
+    TaskForm.Item item = new TaskForm.Item(2, 1500.5);
+    TaskForm form = new TaskForm(StepKind.FOR_EACH, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(), Map.of(), Optional.of(item));
+
+    assertEquals(Optional.of(item), form.item());
+    assertEquals(Optional.empty(), simpleForm().item());
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskForm.Item(-1, "a"));
+    List<String> listValue = List.of("a");
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskForm.Item(0, listValue));
+    assertEquals("for-each", StepKind.FOR_EACH.value());
+  }
+
+  @Test
+  void theInitialValueOfAListIsAListOfTexts() {
+    List<FormField> fields = List.of(new FormField("f-items", "Itens",
+        FieldType.LIST, false, List.of(), Optional.of(ItemType.NUMBER)));
+    List<String> tooMany = Collections
+        .nCopies(TaskForm.MAX_LIST_ITEMS + 1, "1");
+
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(), fields,
+        Map.of("f-items", List.of("1500", "2.5")));
+
+    assertEquals(Map.of("f-items", List.of("1500", "2.5")),
+        form.initialValues());
+    for (Object refused : List.of(List.of(), List.of(1500), tooMany)) {
+      Map<String, Object> initials = Map.of("f-items", refused);
+      assertThrows(IllegalArgumentException.class,
+          () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+              List.of(), fields, initials));
+    }
   }
 
   @Test
