@@ -6,6 +6,7 @@ export type BlockKind =
   | 'human-task'
   | 'approval'
   | 'automated-task'
+  | 'for-each'
   | 'send-message'
   | 'wait-event'
   | 'timer'
@@ -15,6 +16,7 @@ export type BlockKind =
   | 'inclusive-join'
   | 'parallel-split'
   | 'parallel-join'
+  | 'loop'
   | 'exception'
   | 'subprocess'
   | 'end'
@@ -157,6 +159,12 @@ export type BlockData = {
   readonly dataOutputs?: readonly DataMapping[];
   /** Marco do quadro: nome que o quadro vinculado liga a uma coluna, para mover o card quando a execução chega aqui. */
   readonly milestone?: string;
+  /** Quantas passagens o Laço deixa repetir antes de sair pelo limite: um inteiro de 1 a 100, que a validação confere. */
+  readonly maxPasses?: number;
+  /** A lista que o "para cada" percorre: o caminho `etapas.<bloco>.<campo>` de um campo de lista de uma etapa anterior. */
+  readonly source?: string;
+  /** Quantos itens o "para cada" deixa abertos ao mesmo tempo: um inteiro de 1 a 10, que a validação confere. */
+  readonly maxConcurrency?: number;
 };
 
 /** Dados próprios da conexão; o rótulo de um ramo vem do ramo, não daqui. */
@@ -203,9 +211,16 @@ export type InputLimit = 'none' | 'one' | 'many';
 
 /**
  * Como o bloco sai: sem saída, por uma saída única, por um ponto por ramo, pelos desfechos de uma espera (evento
- * recebido e, com prazo, prazo expirado) ou pelos pareceres de uma aprovação (aprovado e rejeitado).
+ * recebido e, com prazo, prazo expirado), pelos pareceres de uma aprovação (aprovado e rejeitado) ou pelas passagens
+ * de um Laço (repetir e limite atingido).
  */
-export type OutputMode = 'none' | 'single' | 'branches' | 'events' | 'verdicts';
+export type OutputMode =
+  | 'none'
+  | 'single'
+  | 'branches'
+  | 'events'
+  | 'verdicts'
+  | 'passes';
 
 export type BlockCategory = 'events' | 'activities' | 'gateways' | 'notes';
 
@@ -260,6 +275,14 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
     kind: 'automated-task',
     label: 'Tarefa automatizada',
     hint: 'Operação executada por um sistema.',
+    category: 'activities',
+    input: 'one',
+    output: 'single',
+  },
+  'for-each': {
+    kind: 'for-each',
+    label: 'Para cada',
+    hint: 'Abre uma atividade para cada item de uma lista, com um teto de itens ao mesmo tempo.',
     category: 'activities',
     input: 'one',
     output: 'single',
@@ -336,6 +359,14 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
     input: 'many',
     output: 'single',
   },
+  loop: {
+    kind: 'loop',
+    label: 'Laço',
+    hint: 'Repete um trecho até um máximo de passagens; depois, segue pelo limite.',
+    category: 'gateways',
+    input: 'many',
+    output: 'passes',
+  },
   exception: {
     kind: 'exception',
     label: 'Evento de exceção',
@@ -394,6 +425,7 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
   SPEC_BY_KIND['human-task'],
   SPEC_BY_KIND.approval,
   SPEC_BY_KIND['automated-task'],
+  SPEC_BY_KIND['for-each'],
   SPEC_BY_KIND['send-message'],
   SPEC_BY_KIND.subprocess,
   SPEC_BY_KIND.decision,
@@ -402,6 +434,7 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
   SPEC_BY_KIND['inclusive-join'],
   SPEC_BY_KIND['parallel-split'],
   SPEC_BY_KIND['parallel-join'],
+  SPEC_BY_KIND.loop,
   SPEC_BY_KIND.annotation,
 ];
 
@@ -442,6 +475,7 @@ export function acceptsExceptions(kind: BlockKind): boolean {
 const STEP_FIELD_KINDS: ReadonlySet<BlockKind> = new Set([
   'task',
   'automated-task',
+  'for-each',
   'send-message',
 ]);
 

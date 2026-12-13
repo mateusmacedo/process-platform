@@ -1,4 +1,9 @@
-import type { DataValue, StepValues } from '@/shared/process/fields';
+import type {
+  ResultItem,
+  StepValue,
+  StepValues,
+} from '@/shared/process/fields';
+import type { DataItem } from '@/shared/process/item-values';
 import { isFilledText, isRecord } from '@/shared/process/stored-values';
 
 /**
@@ -16,21 +21,29 @@ export interface RunStepData {
 /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */
 export type RunProcessData = ReadonlyMap<string, RunStepData>;
 
-function isDataValue(value: unknown): value is DataValue {
-  return (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  );
+function isDataItem(value: unknown): value is DataItem {
+  return typeof value === 'string' || typeof value === 'number';
+}
+
+/** Um item de lista: o de uma lista de valores ou, no resultado do "para cada", também a marca e o item sem valor. */
+function isResultItem(value: unknown): value is ResultItem {
+  return isDataItem(value) || typeof value === 'boolean' || value === null;
+}
+
+function isStepValue(value: unknown): value is StepValue {
+  if (Array.isArray(value)) {
+    return value.every(isResultItem);
+  }
+  return isDataItem(value) || typeof value === 'boolean';
 }
 
 function valuesOf(value: unknown): StepValues {
-  const values: Record<string, DataValue> = {};
+  const values: Record<string, StepValue> = {};
   if (!isRecord(value)) {
     return values;
   }
   for (const [key, stored] of Object.entries(value)) {
-    if (isDataValue(stored)) {
+    if (isStepValue(stored)) {
       values[key] = stored;
     }
   }
@@ -56,7 +69,8 @@ function toStepData(value: unknown): RunStepData | null {
 /**
  * Lê os dados do processo que o `run` devolve na execução (`data`), na forma do `data` da simulação. `null` quando o
  * campo falta (a execução gravada antes dele, ou antes do primeiro passo do workflow); a etapa fora do formato e o
- * valor que não é texto, número nem marca ficam de fora.
+ * valor que não é texto, número, marca nem lista de textos e números (no resultado do "para cada", também de marcas e
+ * de `null`) ficam de fora.
  */
 export function toRunProcessData(value: unknown): RunProcessData | null {
   if (!isRecord(value)) {

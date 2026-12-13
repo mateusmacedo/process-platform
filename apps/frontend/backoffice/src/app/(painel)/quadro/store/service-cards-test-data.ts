@@ -28,6 +28,7 @@ export function cardData(overrides: Partial<CardData> = {}): CardData {
     runId: null,
     startPending: false,
     delegatedTaskId: null,
+    capacityWait: null,
     revision: 1,
     ...overrides,
   };

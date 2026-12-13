@@ -19,6 +19,10 @@ export const EXPIRED_HANDLE = 'expired';
 export const APPROVED_HANDLE = 'approved';
 /** Id da saída de Aprovação quando a pessoa rejeita. */
 export const REJECTED_HANDLE = 'rejected';
+/** Id da saída do Laço enquanto as passagens não passaram do máximo. */
+export const REPEAT_HANDLE = 'next';
+/** Id da saída do Laço na chegada depois do máximo de passagens. */
+export const EXHAUSTED_HANDLE = 'exhausted';
 
 /** O que a passagem por uma saída significa, para o rótulo da conexão. */
 export type TransitionMeaning =
@@ -29,7 +33,9 @@ export type TransitionMeaning =
   | 'expired'
   | 'approved'
   | 'rejected'
-  | 'exception';
+  | 'exception'
+  | 'repeat'
+  | 'exhausted';
 
 export interface OutputPort {
   readonly id: string;
@@ -91,6 +97,12 @@ const VERDICT_PORTS: readonly OutputPort[] = [
   { id: REJECTED_HANDLE, meaning: 'rejected', label: 'Rejeitado' },
 ];
 
+/** As duas saídas fixas do Laço; a de repetir vem primeiro, e é por ela que segue o bloco inserido numa conexão. */
+const PASS_PORTS: readonly OutputPort[] = [
+  { id: REPEAT_HANDLE, meaning: 'repeat', label: 'Repetir' },
+  { id: EXHAUSTED_HANDLE, meaning: 'exhausted', label: 'Limite atingido' },
+];
+
 function singlePort(node: PortNode): OutputPort {
   if (kindOf(node) !== 'exception') {
     return { id: OUTPUT_HANDLE, meaning: 'next' };
@@ -116,6 +128,9 @@ function modePorts(node: PortNode): readonly OutputPort[] {
   }
   if (output === 'verdicts') {
     return VERDICT_PORTS;
+  }
+  if (output === 'passes') {
+    return PASS_PORTS;
   }
   return [];
 }
@@ -179,4 +194,6 @@ export const TRANSITION_TEXT: Readonly<Record<TransitionMeaning, string>> = {
   approved: 'Aprovação',
   rejected: 'Rejeição',
   exception: 'Exceção',
+  repeat: 'Repetição',
+  exhausted: 'Limite do laço',
 };

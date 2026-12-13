@@ -323,3 +323,60 @@ describe('sanitizeBlockData: responsável', () => {
     });
   });
 });
+
+describe('sanitizeBlockData: máximo de passagens do Laço', () => {
+  it('mantém o número, mesmo fora de 1 a 100, para a validação apontar', () => {
+    expect(
+      sanitizeBlockData({
+        label: 'Laço',
+        raw: { label: 'Laço', maxPasses: 3 },
+      }),
+    ).toEqual({ data: { label: 'Laço', maxPasses: 3 }, adjusted: 0 });
+    expect(
+      sanitizeBlockData({
+        label: 'Laço',
+        raw: { label: 'Laço', maxPasses: 250 },
+      }).data.maxPasses,
+    ).toBe(250);
+  });
+
+  it('tira o máximo em texto, que o processo recusaria, e conta o ajuste', () => {
+    expect(
+      sanitizeBlockData({
+        label: 'Laço',
+        raw: { label: 'Laço', maxPasses: '3' },
+      }),
+    ).toEqual({ data: { label: 'Laço' }, adjusted: 1 });
+  });
+});
+
+describe('sanitizeBlockData: lista e teto do "para cada"', () => {
+  it('mantém a lista de origem e o teto, mesmo fora de 1 a 10, para a validação apontar', () => {
+    expect(
+      sanitizeBlockData({
+        label: 'Conferir',
+        raw: {
+          label: 'Conferir',
+          source: 'etapas.pedido.itens',
+          maxConcurrency: 12,
+        },
+      }),
+    ).toEqual({
+      data: {
+        label: 'Conferir',
+        source: 'etapas.pedido.itens',
+        maxConcurrency: 12,
+      },
+      adjusted: 0,
+    });
+  });
+
+  it('tira o teto em texto e a lista que não é texto, e conta os ajustes', () => {
+    expect(
+      sanitizeBlockData({
+        label: 'Conferir',
+        raw: { label: 'Conferir', source: 3, maxConcurrency: '2' },
+      }),
+    ).toEqual({ data: { label: 'Conferir' }, adjusted: 2 });
+  });
+});

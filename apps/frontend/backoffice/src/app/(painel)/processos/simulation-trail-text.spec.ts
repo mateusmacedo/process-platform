@@ -35,6 +35,29 @@ describe('trailLines', () => {
     expect(line.text).toBe(`Pedido: etapa aberta, ${text}.`);
   });
 
+  it('diz a passagem pelo Laço, a saída seguida e o limite atingido', () => {
+    const passed = {
+      type: 'loop-passed',
+      step: 'again',
+      name: 'De novo?',
+      pass: 2,
+      maxPasses: 3,
+      exhausted: false,
+    } as const;
+
+    expect(lineOf(passed).text).toBe(
+      'De novo?: passagem 2 de 3, segue por Repetir.',
+    );
+    expect(lineOf({ ...passed, pass: 4, exhausted: true }).text).toBe(
+      'De novo?: limite atingido depois de 3 passagens, segue por Limite atingido.',
+    );
+    expect(
+      lineOf({ ...passed, pass: 2, maxPasses: 1, exhausted: true }).text,
+    ).toBe(
+      'De novo?: limite atingido depois de 1 passagem, segue por Limite atingido.',
+    );
+  });
+
   it('mostra quem concluiu a etapa, os valores e a observação', () => {
     const line = lineOf({
       type: 'step-resolved',

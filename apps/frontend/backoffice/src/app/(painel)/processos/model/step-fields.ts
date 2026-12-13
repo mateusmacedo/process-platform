@@ -5,13 +5,17 @@ import {
   type StepField,
 } from '@/shared/process/fields';
 import {
+  LIST_ITEM_TYPES,
+  type ListItemType,
+} from '@/shared/process/item-values';
+import {
   isFilledText,
   isRecord,
   knownOption,
   type UnknownRecord,
 } from '@/shared/process/stored-values';
 
-import type { Graph, GraphEdge, GraphNode } from './blocks';
+import type { BlockKind, Graph, GraphEdge, GraphNode } from './blocks';
 import { updateBlockData } from './editing';
 import type { Option } from './fields';
 import { suggestedName } from './names';
@@ -23,8 +27,39 @@ export const FIELD_TYPE_OPTIONS: readonly Option<FieldType>[] = [
   { value: 'number', label: 'Número' },
   { value: 'date', label: 'Data' },
   { value: 'choice', label: 'Lista de opções' },
+  { value: 'list', label: 'Lista de valores' },
   { value: 'checkbox', label: 'Caixa de marcação' },
 ];
+
+export interface FieldTypeOptionsParams {
+  readonly kind: BlockKind;
+  /** O tipo que o campo já tem, que continua na lista para aparecer. */
+  readonly current: FieldType;
+}
+
+/**
+ * Os tipos que o campo de um bloco pode ter. O resultado de cada item do "para cada" não pode ser uma lista, que daria
+ * lista de listas (ADR 0041); o campo de lista que já está no documento mantém a opção, e a validação o aponta.
+ */
+export function fieldTypeOptions({
+  kind,
+  current,
+}: FieldTypeOptionsParams): readonly Option<FieldType>[] {
+  if (kind !== 'for-each' || current === 'list') {
+    return FIELD_TYPE_OPTIONS;
+  }
+  return FIELD_TYPE_OPTIONS.filter((option) => option.value !== 'list');
+}
+
+/** Tipos dos itens de uma lista de valores, com o nome que a tela mostra. */
+export const ITEM_TYPE_OPTIONS: readonly Option<ListItemType>[] = [
+  { value: 'text', label: 'Texto' },
+  { value: 'number', label: 'Número' },
+  { value: 'date', label: 'Data' },
+];
+
+/** O tipo dos itens com que a lista de valores nasce. */
+const DEFAULT_ITEM_TYPE: ListItemType = 'text';
 
 /** Chave e valor inicial como estão no rascunho, mesmo ainda errados: é a validação que os aponta. */
 function optionalData(
@@ -47,10 +82,31 @@ function textsOf(value: unknown): string[] {
   return value.filter((item) => typeof item === 'string');
 }
 
+interface TypeDataParams {
+  readonly type: FieldType;
+  /** O campo como está no rascunho. */
+  readonly value: UnknownRecord;
+}
+
+/** O que só um tipo de campo tem: as opções da lista e o tipo dos itens da lista de valores, quando conhecido. */
+function typeData({ type, value }: TypeDataParams): Partial<StepField> {
+  if (type === 'choice') {
+    return { options: textsOf(value.options) };
+  }
+  if (type !== 'list') {
+    return {};
+  }
+  const itemType = knownOption({
+    value: value.itemType,
+    options: LIST_ITEM_TYPES,
+  });
+  return itemType === undefined ? {} : { itemType };
+}
+
 /**
- * Campo lido de um rascunho. Aceita o campo ainda incompleto (sem nome, lista sem opções), porque o rascunho guarda o
- * trabalho pela metade e é a validação que aponta o que falta; só sai o que não dá para editar: sem id ou de tipo
- * desconhecido.
+ * Campo lido de um rascunho. Aceita o campo ainda incompleto (sem nome, lista sem opções, lista de valores sem o tipo
+ * dos itens), porque o rascunho guarda o trabalho pela metade e é a validação que aponta o que falta; só sai o que não
+ * dá para editar: sem id ou de tipo desconhecido.
  */
 function toStepField(value: unknown): StepField | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
@@ -60,16 +116,14 @@ function toStepField(value: unknown): StepField | null {
   if (typeof value.label !== 'string' || type === undefined) {
     return null;
   }
-  const field: StepField = {
+  return {
     id: value.id,
     label: value.label,
     type,
     required: value.required === true,
     ...optionalData(value),
+    ...typeData({ type, value }),
   };
-  return type === 'choice'
-    ? { ...field, options: textsOf(value.options) }
-    : field;
 }
 
 /** Campos legíveis de uma lista salva, sem id repetido (fica o primeiro). */
@@ -149,7 +203,8 @@ interface PatchedFieldParams {
 }
 
 /**
- * Só a lista de opções tem opções: trocar o tipo cria a lista vazia ou tira as opções que sobraram.
+ * Só a lista de opções tem opções, e só a lista de valores tem o tipo dos itens: trocar o tipo cria a lista vazia ou o
+ * tipo dos itens padrão (texto), ou tira o que sobrou do tipo anterior.
  *
  * NOTE: a chave e o valor inicial apagados saem do campo, em vez de ficarem como texto vazio.
  */
@@ -166,6 +221,9 @@ function patchedField({ field, patch }: PatchedFieldParams): StepField {
   }
   if (changed.initial) {
     base = { ...base, initial: changed.initial };
+  }
+  if (changed.type === 'list') {
+    return { ...base, itemType: changed.itemType ?? DEFAULT_ITEM_TYPE };
   }
   return changed.type === 'choice'
     ? { ...base, options: changed.options ?? [] }

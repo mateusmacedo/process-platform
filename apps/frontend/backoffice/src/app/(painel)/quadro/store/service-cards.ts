@@ -48,6 +48,7 @@ export function cardFromService(card: CardData): BoardCard {
     attachmentCount: card.attachmentCount,
     run: runOf(card),
     delegatedTaskId: card.delegatedTaskId ?? undefined,
+    capacityWait: card.capacityWait ?? undefined,
   };
 }
 

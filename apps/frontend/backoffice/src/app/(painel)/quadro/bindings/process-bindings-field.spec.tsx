@@ -121,6 +121,7 @@ describe('ProcessBindingsField', () => {
         milestones: [{ milestone: 'Em análise', columnId: 'done' }],
         guardedColumnIds: ['done'],
         manualColumnChangesDuringRun: 'blocked',
+        onAutomatedMoveAtCapacity: 'wait',
       }),
     ]);
     const list = screen.getByRole('list');
@@ -130,6 +131,35 @@ describe('ProcessBindingsField', () => {
     expect(
       within(list).getByText(
         'Começa quando uma pessoa põe um cartão do tipo Contrato em Em andamento.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('propõe esperar a vaga no vínculo novo e ativa a opção de passar do limite', async () => {
+    const { bindings } = renderField();
+    await startNewBinding();
+    const atCapacity = screen.getByLabelText<HTMLSelectElement>(
+      'Quando a coluna do marco estiver cheia',
+    );
+
+    expect(atCapacity.value).toBe('wait');
+    expect(
+      within(atCapacity).getByRole('option', { name: 'Esperar uma vaga' }),
+    ).toBeTruthy();
+    fireEvent.change(atCapacity, { target: { value: 'exceed' } });
+    fireEvent.change(
+      screen.getByLabelText('Marco Em análise: coluna de destino'),
+      { target: { value: 'done' } },
+    );
+    activate();
+
+    expect(
+      await screen.findByText(/Vínculo ativado na versão 1\./),
+    ).toBeTruthy();
+    expect(bindings.activations[0]?.onAutomatedMoveAtCapacity).toBe('exceed');
+    expect(
+      within(screen.getByRole('list')).getByText(
+        'Quando a coluna do marco estiver cheia: passar do limite.',
       ),
     ).toBeTruthy();
   });
@@ -239,6 +269,7 @@ describe('ProcessBindingsField', () => {
       bindingKey: 'revisao-de-contrato',
       revision: 4,
       milestones: [{ milestone: 'Em análise', columnId: 'doing' }],
+      onAutomatedMoveAtCapacity: 'exceed',
     });
   });
 

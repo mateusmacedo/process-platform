@@ -136,6 +136,22 @@ $process-run-mark-colors: (
   transform: translateY(-60%);
 }
 
+// O andamento do Laço vai por baixo do bloco, para não cobrir o selo da marca.
+.react-flow__node > .process-run-progress {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--cui-border-color);
+  border-radius: var(--cui-border-radius-pill);
+  background: var(--cui-body-bg);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translate(-50%, 60%);
+}
+
 // O Evento de exceção é um círculo pequeno: o selo vai centralizado acima dele.
 .react-flow__node.process-run-node--raised > .process-run-badge {
   right: auto;

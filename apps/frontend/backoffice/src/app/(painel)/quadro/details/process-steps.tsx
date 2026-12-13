@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
 import type { TaskData } from '@/shared/api/task-contract';
+import { collectionItemText } from '@/shared/process/collection-item';
 import { ReassignDialog } from '@/shared/process/reassign-dialog';
 import { TaskDecisionDialog } from '@/shared/process/task-decision-dialog';
 import type { TaskViewer } from '@/shared/process/task-handling';
@@ -35,6 +36,11 @@ export interface ProcessStepsProps {
   readonly onChanged: (text: string) => void;
   /** O quadro criou o card filho que executa a etapa. */
   readonly onDelegated: (childId: string) => void;
+}
+
+/** Cada item do "para cada" tem tarefa própria na mesma etapa; o marco, sem tarefa, é um por etapa. */
+function activationKey(activation: RunActivation): string {
+  return activation.taskId ?? activation.step;
 }
 
 function milestoneText(activation: RunActivation): string {
@@ -196,8 +202,16 @@ export function ProcessSteps({
     <div className="d-grid gap-2">
       <ul className="list-unstyled mb-0 d-grid gap-2">
         {run.activations.map((activation) => (
-          <li key={activation.step} className="border rounded p-2 small">
+          <li
+            key={activationKey(activation)}
+            className="border rounded p-2 small"
+          >
             <p className="fw-semibold mb-1">{activation.stepName}</p>
+            {activation.item === undefined ? null : (
+              <p className="text-body-secondary mb-1">
+                {collectionItemText(activation.item)}
+              </p>
+            )}
             {activation.waiting === 'milestone' ? (
               <p className="text-body-secondary mb-0">
                 {milestoneText(activation)}

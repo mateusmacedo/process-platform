@@ -1,4 +1,5 @@
 import {
+  isCount,
   isFilledText,
   isRecord,
   knownOption,
@@ -10,6 +11,7 @@ import type {
   DecisionTakenEffect,
   ExceptionRaisedEffect,
   FilledEntry,
+  LoopPassedEffect,
   MilestoneReachedEffect,
   NodeProblemEffect,
   PathEndedEffect,
@@ -200,6 +202,21 @@ function toMilestone(value: UnknownRecord): MilestoneReachedEffect | null {
   };
 }
 
+function toLoopPassed(value: UnknownRecord): LoopPassedEffect | null {
+  const { step, pass, maxPasses } = value;
+  if (!isFilledText(step) || !isCount(pass) || !isCount(maxPasses)) {
+    return null;
+  }
+  return {
+    type: 'loop-passed',
+    step,
+    name: nameOf(value, step),
+    pass,
+    maxPasses,
+    exhausted: value.exhausted === true,
+  };
+}
+
 function toPathEnded(value: UnknownRecord): PathEndedEffect | null {
   const { step } = value;
   const outcome = toOutcome(value.outcome);
@@ -240,6 +257,7 @@ const EFFECT_READERS: Readonly<Record<string, EffectReader>> = {
   'subprocess-entered': toSubprocessEntered,
   'subprocess-finished': toSubprocessFinished,
   'milestone-reached': toMilestone,
+  'loop-passed': toLoopPassed,
   'path-ended': toPathEnded,
   'process-finished': toProcessFinished,
   'node-problem': toNodeProblem,

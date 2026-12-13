@@ -21,6 +21,7 @@ import { BlockFields } from './block-fields';
 import { BranchEditor, type RuleSupport } from './branch-editor';
 import type { DataPick } from './condition-builder';
 import { DataMappingsEditor } from './data-mappings-editor';
+import { ForEachFields } from './for-each-fields';
 import { IssueList } from './issue-list';
 import type { PanelCommands } from './panel-commands';
 import { SelectionActions } from './selection-actions';
@@ -38,8 +39,9 @@ export interface BlockPropertiesProps {
 }
 
 /**
- * Propriedades do bloco selecionado: tipo, título, campos do tipo, campos a preencher, entradas e saídas de dados,
- * ramos, os dados que as expressões dele podem ler, ações, problemas, duplicar e excluir.
+ * Propriedades do bloco selecionado: tipo, título, campos do tipo, a lista e o teto do "para cada", campos a
+ * preencher, entradas e saídas de dados, ramos, os dados que as expressões dele podem ler, ações, problemas, duplicar
+ * e excluir.
  *
  * NOTE: `pinKeys` fixa as chaves que uma expressão passou a citar: a sugerida pelo nome vira a escrita, e renomear o
  * bloco ou o campo depois não quebra a expressão.
@@ -134,6 +136,16 @@ export function BlockProperties({
         lanes={lanes}
         commands={commands}
       />
+      {kind === 'for-each' ? (
+        <ForEachFields
+          node={node}
+          graph={graph}
+          steps={available}
+          issues={issues}
+          update={(patch) => commands.updateBlock({ nodeId: node.id, patch })}
+          onPick={pinKeys}
+        />
+      ) : null}
       {hasStepFields(kind) ? (
         <StepFieldsEditor node={node} issues={issues} commands={commands} />
       ) : null}

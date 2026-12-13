@@ -7,10 +7,10 @@ import { isDataKey } from '@/shared/process/data-keys';
 import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
 import { CheckField } from '@/shared/ui/check-field';
 
-import { kindOf } from '../model/blocks';
+import { type BlockKind, kindOf } from '../model/blocks';
 import { fieldLabel } from '../model/conversion';
 import type { ProcessIssue } from '../model/issues';
-import { FIELD_TYPE_OPTIONS, type StepFieldPatch } from '../model/step-fields';
+import { fieldTypeOptions, type StepFieldPatch } from '../model/step-fields';
 import {
   type FieldNameProblem,
   type StepFieldProblems,
@@ -19,6 +19,7 @@ import {
 import type { ProcessNode } from '../process-graph';
 import { KEY_FORMAT_HELP } from './data-fields';
 import { ExpressionInput, itemIssue } from './expression-input';
+import { fieldRuleIssue, ItemTypeSelect } from './item-type-select';
 import type { StepFieldCommands } from './panel-commands';
 
 const NAME_PROBLEM_TEXT: Readonly<Record<FieldNameProblem, string>> = {
@@ -36,8 +37,12 @@ const KEY_ISSUE_CODES: readonly string[] = [
   'field-key-repeated',
 ];
 
+/** O campo de lista no resultado do "para cada", que a validação do `process` recusa. */
+const LIST_IN_FOR_EACH = 'for-each-list-field';
+
 interface StepFieldRowProps {
   readonly nodeId: string;
+  readonly kind: BlockKind;
   readonly problems: StepFieldProblems;
   /** Chave pela qual as expressões leem o campo: a escrita ou a sugerida pelo nome. */
   readonly currentKey: string;
@@ -47,6 +52,7 @@ interface StepFieldRowProps {
 
 function StepFieldRow({
   nodeId,
+  kind,
   problems,
   currentKey,
   issues,
@@ -69,6 +75,13 @@ function StepFieldRow({
     nodeId,
     itemId: field.id,
   });
+  const typeIssue = fieldRuleIssue({
+    issues,
+    code: LIST_IN_FOR_EACH,
+    nodeId,
+    fieldId: field.id,
+  });
+  const typeOptions = fieldTypeOptions({ kind, current: field.type });
   const nameProblem =
     problems.name === null ? undefined : NAME_PROBLEM_TEXT[problems.name];
   const update = (patch: StepFieldPatch) =>
@@ -100,9 +113,11 @@ function StepFieldRow({
         size="sm"
         className="mt-1"
         aria-label={`Tipo do campo ${name}`}
+        invalid={typeIssue !== undefined}
+        feedbackInvalid={typeIssue?.message}
         value={field.type}
         onChange={(event) => {
-          const chosen = FIELD_TYPE_OPTIONS.find(
+          const chosen = typeOptions.find(
             (option) => option.value === event.target.value,
           );
           if (chosen) {
@@ -110,7 +125,7 @@ function StepFieldRow({
           }
         }}
       >
-        {FIELD_TYPE_OPTIONS.map((option) => (
+        {typeOptions.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
@@ -130,6 +145,15 @@ function StepFieldRow({
           onChange={(event) =>
             update({ options: event.target.value.split(OPTION_SEPARATOR) })
           }
+        />
+      ) : null}
+      {field.type === 'list' ? (
+        <ItemTypeSelect
+          name={name}
+          nodeId={nodeId}
+          field={field}
+          issues={issues}
+          onChange={update}
         />
       ) : null}
       <CheckField
@@ -171,8 +195,9 @@ export interface StepFieldsEditorProps {
 }
 
 /**
- * Campos que a pessoa preenche ao resolver a etapa: nome, tipo, obrigatoriedade, opções da lista, a chave pela qual
- * as expressões leem o valor e a expressão do valor inicial, além de criar e remover.
+ * Campos que a pessoa preenche ao resolver a etapa: nome, tipo, obrigatoriedade, opções da lista, o tipo dos itens da
+ * lista de valores, a chave pela qual as expressões leem o valor e a expressão do valor inicial, além de criar e
+ * remover.
  */
 export function StepFieldsEditor({
   node,
@@ -196,6 +221,7 @@ export function StepFieldsEditor({
             <StepFieldRow
               key={item.field.id}
               nodeId={node.id}
+              kind={kindOf(node)}
               problems={item}
               currentKey={keys.get(item.field.id) ?? ''}
               issues={issues}

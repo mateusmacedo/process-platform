@@ -209,6 +209,31 @@ describe('SimulationStep', () => {
     expect(screen.queryByRole('button', { name: 'Concluir' })).toBeNull();
   });
 
+  it('mostra o item do "para cada" no nome da ficha e informa o resultado pela ficha dele', () => {
+    const onAct = renderStep(
+      openStep({
+        token: 't-2',
+        step: 'conferir',
+        kind: 'for-each',
+        name: 'Conferir volume',
+        waiting: 'activity',
+        item: { index: 1, value: 'Caixa B' },
+      }),
+    );
+
+    expect(
+      screen.getByRole('region', { name: 'Conferir volume Item 2: Caixa B' }),
+    ).toBeTruthy();
+    fireEvent.click(button('Informar o resultado'));
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'activity-result',
+      step: 'conferir',
+      token: 't-2',
+      values: {},
+    });
+  });
+
   it('recebe a mensagem e vence o prazo da espera que tem prazo', () => {
     const onAct = renderStep(
       openStep({

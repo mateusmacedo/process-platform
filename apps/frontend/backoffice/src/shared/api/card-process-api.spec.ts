@@ -1,5 +1,5 @@
 import { apiResponse, clientAnswering } from './api-test-kit';
-import { boardErrorMessage } from './board-errors';
+import { BOARD_ERROR_MESSAGES, boardErrorMessage } from './board-errors';
 import { createCardProcessApi } from './card-process-api';
 
 const CARD_BODY = {
@@ -95,6 +95,60 @@ describe('createCardProcessApi', () => {
 
     expect(!result.ok && boardErrorMessage(result.error)).toBe(
       'A coluna é protegida pelo processo vinculado: o cartão só entra nela levado pelo processo. O que dá para fazer: decidir a etapa no painel do cartão; cancelar o processo no painel do cartão.',
+    );
+  });
+
+  it('tenta de novo a espera vencida e lê o cartão com a espera de volta à fila', async () => {
+    const wait = {
+      columnId: 'col-2',
+      milestone: 'Em análise',
+      runId: 'run-1',
+      since: '2026-12-12T10:00:00Z',
+      deadline: '2026-12-13T10:00:00Z',
+      state: 'waiting',
+    };
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ status: 200, body: { ...CARD_BODY, capacityWait: wait } }),
+    );
+
+    const result = await createCardProcessApi(client).retryCapacityWait({
+      workspaceId: 'w-1',
+      cardId: 'c-1',
+      idempotencyKey: 'key-4',
+      revision: 4,
+    });
+
+    const sent = lastSent();
+    expect(sent).toMatchObject({
+      method: 'POST',
+      url: '/panel-api/v1/workspaces/w-1/cards/c-1/capacity-retries',
+    });
+    expect(sent.headers['idempotency-key']).toBe('key-4');
+    expect(sent.headers['if-match']).toBe('"4"');
+    expect(result).toMatchObject({ ok: true, value: { capacityWait: wait } });
+  });
+
+  it('diz que a espera não venceu no 409 capacity_wait_not_expired', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        status: 409,
+        body: {
+          error: {
+            code: 'capacity_wait_not_expired',
+            message: 'Sem espera vencida',
+          },
+        },
+      }),
+    );
+
+    const result = await createCardProcessApi(client).retryCapacityWait({
+      workspaceId: 'w-1',
+      cardId: 'c-1',
+      idempotencyKey: 'key-5',
+    });
+
+    expect(!result.ok && boardErrorMessage(result.error)).toBe(
+      BOARD_ERROR_MESSAGES.capacity_wait_not_expired,
     );
   });
 });

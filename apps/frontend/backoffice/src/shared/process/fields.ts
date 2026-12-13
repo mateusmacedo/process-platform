@@ -1,5 +1,12 @@
 import { isDataKey } from './data-keys';
 import {
+  type DataItem,
+  LIST_ITEM_TYPES,
+  type ListItemType,
+  readItem,
+  readListLines,
+} from './item-values';
+import {
   isFilledText,
   isRecord,
   keepValid,
@@ -7,11 +14,26 @@ import {
   optionalText,
 } from './stored-values';
 
-/** Valor que um campo guarda: texto (a data vai como `AAAA-MM-DD`), número ou caixa marcada. */
-export type DataValue = string | number | boolean;
+/**
+ * Valor que um campo guarda: texto (a data vai como `AAAA-MM-DD`), número, caixa marcada ou, no campo de lista, os
+ * itens na ordem da tela.
+ */
+export type DataValue = string | number | boolean | readonly DataItem[];
 
-/** Valores pela chave. O que não tem valor fica ausente, nunca `null`. */
-export type StepValues = Readonly<Record<string, DataValue>>;
+/** Uma posição do resultado do "para cada": o valor do campo naquele item, ou `null` no item que ficou sem ele. */
+export type ResultItem = DataItem | boolean | null;
+
+/** O que uma etapa deixou num dado: o valor de um campo ou, no "para cada", a lista dos valores do campo em cada item. */
+export type StepValue = DataValue | readonly ResultItem[];
+
+/**
+ * Valores pela chave. O que não tem valor fica ausente, nunca `null`; só a posição de um item do "para cada" pode ser
+ * `null`, para as posições continuarem alinhadas com a lista de origem (ADR 0041).
+ */
+export type StepValues = Readonly<Record<string, StepValue>>;
+
+/** Valores de um formulário pela chave do campo: o que a pessoa preenche nunca tem a posição vazia do "para cada". */
+export type DataValues = Readonly<Record<string, DataValue>>;
 
 export type FieldType =
   | 'text'
@@ -19,9 +41,10 @@ export type FieldType =
   | 'number'
   | 'date'
   | 'choice'
-  | 'checkbox';
+  | 'checkbox'
+  | 'list';
 
-/** Tipos de campo, na ordem em que a tela os oferece. */
+/** Tipos de campo que o painel conhece. */
 export const FIELD_TYPES: readonly FieldType[] = [
   'text',
   'long-text',
@@ -29,6 +52,7 @@ export const FIELD_TYPES: readonly FieldType[] = [
   'date',
   'choice',
   'checkbox',
+  'list',
 ];
 
 /** Campo que a pessoa preenche ao resolver uma etapa. */
@@ -39,6 +63,8 @@ export interface StepField {
   readonly required: boolean;
   /** Opções da lista; só o tipo `choice` tem. */
   readonly options?: readonly string[];
+  /** Tipo dos itens; só o tipo `list` tem. */
+  readonly itemType?: ListItemType;
   /** Nome do campo nas expressões (`etapas.<etapa>.<chave>`); sem ele, vale o id. */
   readonly key?: string;
   /** Expressão que calcula o valor com que o campo começa; a pessoa pode alterar. */
@@ -50,8 +76,11 @@ export function fieldKey(field: StepField): string {
   return field.key ?? field.id;
 }
 
-/** Valores preenchidos, pelo id do campo: o texto digitado ou a marca da caixa. */
-export type FieldValues = Readonly<Record<string, string | boolean>>;
+/** O que a pessoa preencheu num campo: o texto digitado, a marca da caixa ou as linhas da lista. */
+export type FieldInputValue = string | boolean | readonly string[];
+
+/** Valores preenchidos, pelo id do campo. */
+export type FieldValues = Readonly<Record<string, FieldInputValue>>;
 
 /** Valor aceito, como fica no histórico: o rótulo do campo e o texto pronto para leitura. */
 export interface FieldEntry {
@@ -69,7 +98,7 @@ export interface AcceptedValues {
   /** Só os campos preenchidos, na ordem dos campos da etapa. */
   readonly entries: readonly FieldEntry[];
   /** Os mesmos valores com o tipo do campo, pela chave dele: é o que as etapas seguintes leem. */
-  readonly data: StepValues;
+  readonly data: DataValues;
 }
 
 export interface RefusedValues {
@@ -108,27 +137,9 @@ function filled(params: FilledParams): Reading {
   return { state: 'filled', text: params.text, data: params.data };
 }
 
-const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** Data `AAAA-MM-DD` que existe no calendário, no formato `DD/MM/AAAA`; `undefined` quando não é uma. */
-function calendarDate(text: string): string | undefined {
-  const match = DATE_ONLY.exec(text);
-  if (!match) {
-    return undefined;
-  }
-  const date = new Date(`${text}T00:00:00Z`);
-  const exists =
-    !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
-  if (!exists) {
-    return undefined;
-  }
-  const [, year, month, day] = match;
-  return `${day}/${month}/${year}`;
-}
-
 interface FieldValue {
   readonly field: StepField;
-  readonly value: string | boolean | undefined;
+  readonly value: FieldInputValue | undefined;
 }
 
 // NOTE: a caixa obrigatória só vale marcada; desmarcada, conta como sem valor.
@@ -151,29 +162,53 @@ interface FieldText {
   readonly text: string;
 }
 
-// NOTE: nos dados a data segue como `AAAA-MM-DD`, que compara certo como texto.
 function readText(params: FieldText): Reading {
   const { field, text } = params;
-  if (field.type === 'number') {
-    const amount = Number(text);
-    return Number.isFinite(amount) ? filled({ text, data: amount }) : INVALID;
-  }
-  if (field.type === 'date') {
-    const date = calendarDate(text);
-    return date === undefined ? INVALID : filled({ text: date, data: text });
-  }
   if (field.type === 'choice') {
     const options = field.options ?? [];
     const listed = options.some((option) => option.trim() === text);
     return listed ? filled({ text, data: text }) : INVALID;
   }
-  return filled({ text, data: text });
+  const type =
+    field.type === 'number' || field.type === 'date' ? field.type : 'text';
+  const item = readItem({ type, text });
+  return item === undefined ? INVALID : filled(item);
+}
+
+/** As linhas da lista; o texto avulso vale como uma linha só, e o que não é texto fica de fora. */
+function linesOf(value: FieldInputValue): readonly string[] | null {
+  if (typeof value === 'string') {
+    return [value];
+  }
+  if (typeof value === 'boolean') {
+    return null;
+  }
+  return value;
+}
+
+function readList(params: FieldValue): Reading {
+  const { field, value } = params;
+  if (value === undefined) {
+    return EMPTY;
+  }
+  const lines = linesOf(value);
+  if (lines === null || field.itemType === undefined) {
+    return INVALID;
+  }
+  const reading = readListLines({ itemType: field.itemType, lines });
+  if (reading.state === 'filled') {
+    return filled({ text: reading.text, data: reading.data });
+  }
+  return reading.state === 'empty' ? EMPTY : INVALID;
 }
 
 function readValue(params: FieldValue): Reading {
   const { field, value } = params;
   if (field.type === 'checkbox') {
     return readCheckbox(params);
+  }
+  if (field.type === 'list') {
+    return readList(params);
   }
   if (value === undefined) {
     return EMPTY;
@@ -187,8 +222,9 @@ function readValue(params: FieldValue): Reading {
 
 /**
  * Confere os valores preenchidos contra os campos da etapa. Aceita quando todo obrigatório tem valor e nenhum valor
- * foge do tipo: número finito, data `AAAA-MM-DD` do calendário, opção da lista, caixa marcada quando obrigatória.
- * Valor de campo que a etapa não tem é ignorado.
+ * foge do tipo: número finito, data `AAAA-MM-DD` do calendário, opção da lista, caixa marcada quando obrigatória e,
+ * na lista de valores, até 100 itens do tipo dela (a linha em branco não vai). Valor de campo que a etapa não tem é
+ * ignorado.
  *
  * WHY: `hasOwn` evita ler `constructor` e afins do protótipo quando o id do campo coincide com eles.
  */
@@ -228,7 +264,10 @@ function toOptions(value: unknown): string[] | undefined {
   return options ? [...new Set(options)] : undefined;
 }
 
-// WHY: lista sem opção nunca recebe valor; obrigatória, travaria a etapa para sempre.
+/**
+ * WHY: lista sem opção nunca recebe valor, e obrigatória travaria a etapa para sempre; a lista de valores sem o tipo
+ * dos itens sai, como o `run` a descarta.
+ */
 function toField(value: unknown): StepField | null {
   if (
     !isRecord(value) ||
@@ -249,6 +288,13 @@ function toField(value: unknown): StepField | null {
     key: isDataKey(value.key) ? value.key : undefined,
     initial: optionalText(value.initial)?.trim(),
   };
+  if (type === 'list') {
+    const itemType = knownOption({
+      value: value.itemType,
+      options: LIST_ITEM_TYPES,
+    });
+    return itemType === undefined ? null : { ...field, itemType };
+  }
   if (type !== 'choice') {
     return field;
   }
@@ -257,8 +303,8 @@ function toField(value: unknown): StepField | null {
 }
 
 /**
- * Campos de uma etapa lidos do armazenamento. O campo ilegível, a lista sem opção e o id repetido (fica o primeiro)
- * saem, sem derrubar os outros; `undefined` quando não sobra nenhum. A chave repetida sai do segundo campo, que
+ * Campos de uma etapa lidos do armazenamento. O campo ilegível, a lista sem opção, a lista de valores sem o tipo dos
+ * itens e o id repetido (fica o primeiro) saem, sem derrubar os outros; `undefined` quando não sobra nenhum. A chave repetida sai do segundo campo, que
  * passa a valer pelo id: dois campos com o mesmo nome gravariam um por cima do outro nos dados da execução.
  */
 export function parseFields(value: unknown): StepField[] | undefined {

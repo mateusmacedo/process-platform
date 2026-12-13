@@ -82,6 +82,7 @@ export function RunSituation({
         documentText={documentText}
         states={marks.states}
         takenExits={marks.takenExits}
+        progress={marks.progress}
         details={marks.details}
       />
     </div>

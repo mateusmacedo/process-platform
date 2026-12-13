@@ -22,6 +22,24 @@ export interface CardRunRef {
   readonly startPending: boolean;
 }
 
+/** A espera aguarda a vaga na fila da coluna (`waiting`) ou o prazo venceu sem vaga (`expired`). */
+export type CardCapacityWaitState = 'waiting' | 'expired';
+
+/**
+ * A espera do card por vaga na coluna do marco, cheia pelo limite rígido, como o `board` a guarda; a ocupação e o
+ * limite vêm das colunas que a tela tem.
+ */
+export interface CardCapacityWait {
+  readonly columnId: string;
+  readonly milestone: string;
+  readonly runId: string;
+  /** Chegada à fila da coluna (ISO 8601). */
+  readonly since: string;
+  /** Prazo da espera (ISO 8601). */
+  readonly deadline: string;
+  readonly state: CardCapacityWaitState;
+}
+
 /** Filhos diretos do card e quantos deles estão na coluna de conclusão, como o serviço conta. */
 export interface ChildCount {
   readonly total: number;
@@ -55,6 +73,8 @@ export interface BoardCard {
   readonly blockedBy?: readonly string[];
   /** A tarefa de outro card que este card filho executa, no formato `<runId>.<activationId>`. */
   readonly delegatedTaskId?: string;
+  /** A espera por vaga na coluna do marco que o processo pediu. */
+  readonly capacityWait?: CardCapacityWait;
   readonly relations?: readonly CardRelation[];
   /** Valores dos campos do tipo do card, pelo nome do campo; o campo sem valor fica de fora. */
   readonly fields?: Readonly<Record<string, CardFieldValue>>;
@@ -79,8 +99,9 @@ export interface BoardLane {
   /** Máximo de cards esperado na coluna (o limite de WIP); sem `wipStrict`, passar dele só gera destaque. */
   readonly wipLimit?: number;
   /**
-   * Com o limite, a coluna cheia recusa a entrada de card movido por pessoa. Regras do quadro e processo continuam
-   * movendo, e o histórico do card registra a entrada acima do limite.
+   * Com o limite, a coluna cheia recusa a entrada de card movido por pessoa e pelas regras do quadro. O marco do
+   * processo segue a opção do vínculo: espera a vaga, ou entra acima do limite e o histórico do card registra a
+   * entrada.
    */
   readonly wipStrict?: boolean;
   /** Fora da tela até alguém mostrar de novo; os cards continuam no quadro. */

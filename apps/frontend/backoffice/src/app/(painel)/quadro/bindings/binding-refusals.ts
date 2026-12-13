@@ -6,6 +6,8 @@ export interface BindingRefusals {
   readonly trigger?: string;
   readonly cardType?: string;
   readonly processVersion?: string;
+  /** O que o marco faz com a coluna cheia. */
+  readonly atCapacity?: string;
   /** Pelo nome do marco. */
   readonly milestones: Readonly<Record<string, string>>;
   /** Pelo id da coluna protegida. */
@@ -25,19 +27,21 @@ const GUARDED_FIELD = /^guardedColumnIds\[(\d+)\]$/;
 
 /** Qual campo da tela recebe o motivo de cada nome de campo do corpo. */
 const SIMPLE_FIELDS: Readonly<
-  Record<string, 'trigger' | 'cardType' | 'processVersion'>
+  Record<string, 'trigger' | 'cardType' | 'processVersion' | 'atCapacity'>
 > = {
   triggerColumnId: 'trigger',
   cardTypeMatch: 'cardType',
   cardTypeId: 'cardType',
   processId: 'processVersion',
   processVersion: 'processVersion',
+  onAutomatedMoveAtCapacity: 'atCapacity',
 };
 
 interface Collected {
   trigger?: string;
   cardType?: string;
   processVersion?: string;
+  atCapacity?: string;
   readonly milestones: Record<string, string>;
   readonly guarded: Record<string, string>;
   readonly other: string[];
@@ -79,7 +83,8 @@ export interface RefusalsParams {
 
 /**
  * Lê os campos do `422 binding_invalid` (`triggerColumnId`, `cardTypeId`, `processVersion`, `milestones[i].milestone`,
- * `milestones[i].columnId`, `guardedColumnIds[i]`, `bindingKey`) e põe cada motivo no campo da tela.
+ * `milestones[i].columnId`, `onAutomatedMoveAtCapacity`, `guardedColumnIds[i]`, `bindingKey`) e põe cada motivo no
+ * campo da tela.
  */
 export function refusalsOf(params: RefusalsParams): BindingRefusals {
   const { fields, activation } = params;

@@ -29,7 +29,8 @@ export type BoardErrorCode =
   | 'board_unavailable'
   | 'binding_invalid'
   | 'process_unavailable'
-  | 'column_in_use';
+  | 'column_in_use'
+  | 'capacity_wait_not_expired';
 
 const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
@@ -82,6 +83,8 @@ export const BOARD_ERROR_MESSAGES: Readonly<Record<BoardErrorCode, string>> = {
     'O serviço de processos não respondeu a tempo, e nada foi gravado. Tente de novo em instantes.',
   column_in_use:
     'A coluna é usada por um vínculo de processo do quadro. Mude o vínculo antes de remover a coluna.',
+  capacity_wait_not_expired:
+    'A espera por vaga deste cartão não está vencida: ela já voltou à fila ou o cartão já entrou na coluna. A tela já mostra a situação atual.',
 };
 
 function isBoardErrorCode(code: string): code is BoardErrorCode {

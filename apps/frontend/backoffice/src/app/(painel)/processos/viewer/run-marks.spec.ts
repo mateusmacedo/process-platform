@@ -4,8 +4,10 @@ import type { Graph, GraphEdge, GraphNode } from '../model/blocks';
 import { block, decisionBranches, link } from '../model/test-graph';
 import {
   type LevelRun,
+  levelProgress,
   levelScope,
   nodeMarks,
+  progressText,
   takenEdgeIds,
 } from './run-marks';
 
@@ -243,5 +245,46 @@ describe('takenEdgeIds', () => {
     });
 
     expect(takenEdgeIds(level).size).toBe(0);
+  });
+});
+
+describe('levelProgress', () => {
+  it('dá o andamento de cada Laço do nível pelo id do bloco, no endereço do subprocesso aberto', () => {
+    const graph: Graph = {
+      nodes: [block({ id: 'again', type: 'loop' }), block({ id: 'fix' })],
+      edges: [],
+    };
+    const progress = new Map([
+      ['sub/again', { done: 1, total: 4 }],
+      ['again', { done: 9, total: 9 }],
+    ]);
+
+    expect(levelProgress({ graph, scope: 'sub', progress })).toEqual(
+      new Map([['again', { done: 1, total: 4 }]]),
+    );
+    expect(levelProgress({ graph, progress }).get('again')).toEqual({
+      done: 9,
+      total: 9,
+    });
+  });
+});
+
+describe('progressText', () => {
+  it('diz as passagens contadas e o máximo, no singular com o máximo de um', () => {
+    expect(
+      progressText({ progress: { done: 2, total: 3 }, unit: 'passes' }),
+    ).toBe('2 de 3 passagens');
+    expect(
+      progressText({ progress: { done: 0, total: 1 }, unit: 'passes' }),
+    ).toBe('0 de 1 passagem');
+  });
+
+  it('diz os itens concluídos e o total do "para cada", no singular com um item só', () => {
+    expect(
+      progressText({ progress: { done: 2, total: 5 }, unit: 'items' }),
+    ).toBe('2 de 5 itens');
+    expect(
+      progressText({ progress: { done: 0, total: 1 }, unit: 'items' }),
+    ).toBe('0 de 1 item');
   });
 });

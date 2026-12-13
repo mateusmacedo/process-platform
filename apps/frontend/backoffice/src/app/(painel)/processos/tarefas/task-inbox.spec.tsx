@@ -50,6 +50,25 @@ describe('TaskInbox', () => {
     expect(screen.queryByLabelText('Quadro')).toBeNull();
   });
 
+  it('mostra o item do "para cada" sob o nome da etapa e na janela da decisão', async () => {
+    renderInbox({
+      tasks: fakeTaskApi([
+        fakeTask({
+          stepName: 'Conferir volume',
+          nodeKind: 'for-each',
+          item: { index: 1, value: 'Caixa B' },
+        }),
+      ]),
+    });
+
+    expect(await screen.findByText('1 tarefa aberta')).toBeTruthy();
+    const item = row(/Conferir volume/);
+    expect(within(item).getByText('Item 2: Caixa B')).toBeTruthy();
+    expect(item.textContent).toContain('Para cada');
+    const dialog = await openDecision('Conferir volume');
+    expect(within(dialog).getByText('Item 2: Caixa B')).toBeTruthy();
+  });
+
   it('diz de onde as tarefas vêm quando não há nenhuma para a pessoa', async () => {
     renderInbox({ tasks: fakeTaskApi() });
 

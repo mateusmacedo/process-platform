@@ -72,6 +72,16 @@ export function stepKeys(graph: Graph): ReadonlyMap<string, string> {
   return keys;
 }
 
+interface FieldDataTypeParams {
+  readonly node: GraphNode;
+  readonly type: FieldType;
+}
+
+/** O "para cada" deixa, por campo do resultado, a lista dos valores do campo em cada item (ADR 0041). */
+function fieldDataType({ node, type }: FieldDataTypeParams): OfferedType {
+  return kindOf(node) === 'for-each' ? 'list' : type;
+}
+
 function fieldData(node: GraphNode): OfferedData[] {
   const fields = node.data.fields ?? [];
   const keys = fieldKeys(fields);
@@ -84,7 +94,7 @@ function fieldData(node: GraphNode): OfferedData[] {
       data.push({
         key,
         label: stepFieldName({ field, position }),
-        type: field.type,
+        type: fieldDataType({ node, type: field.type }),
         fieldId: field.id,
       });
     }

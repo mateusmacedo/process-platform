@@ -1,6 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import { exitKey, type StepState } from '@/shared/process/step-marks';
+import {
+  exitKey,
+  type StepProgress,
+  type StepState,
+} from '@/shared/process/step-marks';
 
 import type { GraphNode } from '../model/blocks';
 import {
@@ -70,6 +74,7 @@ interface ViewerParams {
   readonly documentText?: string;
   readonly states?: Readonly<Record<string, StepState>>;
   readonly taken?: readonly string[];
+  readonly progress?: Readonly<Record<string, StepProgress>>;
 }
 
 function viewer(params: ViewerParams = {}) {
@@ -79,6 +84,11 @@ function viewer(params: ViewerParams = {}) {
       documentText={documentText}
       states={new Map(Object.entries(states))}
       takenExits={new Set(taken)}
+      progress={
+        params.progress === undefined
+          ? undefined
+          : new Map(Object.entries(params.progress))
+      }
     />
   );
 }
@@ -116,6 +126,60 @@ describe('ProcessRunViewer', () => {
 
     const review = await findBlock('Etapa: Analisar, etapa atual');
     expect(within(review).getByText('Etapa atual')).toBeTruthy();
+  });
+
+  it('mostra no Laço o andamento da contagem, e nada sem o andamento', async () => {
+    const looped = drawingText({
+      nodes: [
+        block({ id: 'fix', type: 'task', data: { label: 'Corrigir' } }),
+        block({ id: 'again', type: 'loop', data: { label: 'De novo?' } }),
+      ],
+    });
+    const { unmount } = render(
+      viewer({
+        documentText: looped,
+        states: { fix: 'active', again: 'done' },
+        progress: { again: { done: 2, total: 3 } },
+      }),
+    );
+
+    expect(await screen.findByText('2 de 3 passagens')).toBeTruthy();
+    expect(
+      screen.getByText('Andamento do laço:', { exact: false }),
+    ).toBeTruthy();
+    unmount();
+
+    render(
+      viewer({
+        documentText: looped,
+        states: { fix: 'active', again: 'done' },
+      }),
+    );
+    expect(await findBlock('Etapa: Corrigir, etapa atual')).toBeTruthy();
+    expect(screen.queryByText('2 de 3 passagens')).toBeNull();
+  });
+
+  it('mostra no "para cada" o andamento em itens', async () => {
+    render(
+      viewer({
+        documentText: drawingText({
+          nodes: [
+            block({
+              id: 'check',
+              type: 'for-each',
+              data: { label: 'Conferir' },
+            }),
+          ],
+        }),
+        states: { check: 'active' },
+        progress: { check: { done: 2, total: 5 } },
+      }),
+    );
+
+    expect(await screen.findByText('2 de 5 itens')).toBeTruthy();
+    expect(
+      screen.getByText('Andamento dos itens:', { exact: false }),
+    ).toBeTruthy();
   });
 
   it('marca o Evento de exceção por onde a execução desviou', async () => {

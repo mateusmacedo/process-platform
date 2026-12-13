@@ -3,7 +3,12 @@ import type {
   RunStepData,
 } from '@/shared/api/run-data-contract';
 import { fieldKeys } from '@/shared/process/field-keys';
-import type { DataValue, StepField, StepValues } from '@/shared/process/fields';
+import type {
+  ResultItem,
+  StepField,
+  StepValue,
+  StepValues,
+} from '@/shared/process/fields';
 import type { DataEntry } from '@/shared/process/step-marks';
 
 import type { VersionStep } from './version-steps';
@@ -19,25 +24,69 @@ export interface StepDataView {
 const UNNAMED_STEP = 'Etapa sem nome';
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ITEM_SEPARATOR = ', ';
+const CHECKED_TEXT = 'Sim';
+const UNCHECKED_TEXT = 'Não';
+/** A posição de um item do "para cada" que ficou sem o valor do campo. */
+const NO_VALUE_TEXT = '—';
+
+interface ItemTextParams {
+  readonly item: ResultItem;
+  /** O item é uma data, guardada como `AAAA-MM-DD`. */
+  readonly date: boolean;
+}
+
+/** Um valor como a pessoa lê: a marca vira "Sim" ou "Não", a data, `DD/MM/AAAA`, e o item sem valor, um travessão. */
+function itemText({ item, date }: ItemTextParams): string {
+  if (item === null) {
+    return NO_VALUE_TEXT;
+  }
+  if (typeof item === 'boolean') {
+    return item ? CHECKED_TEXT : UNCHECKED_TEXT;
+  }
+  const text = String(item);
+  const parts = date ? DATE_ONLY.exec(text) : null;
+  if (parts === null) {
+    return text;
+  }
+  const [, year, month, day] = parts;
+  return `${day}/${month}/${year}`;
+}
+
+/** Os itens são datas: os da lista de valores de datas ou, no resultado do "para cada", os de um campo de data. */
+function holdsDates(field: StepField | undefined): boolean {
+  if (field === undefined) {
+    return false;
+  }
+  return (
+    field.type === 'date' ||
+    (field.type === 'list' && field.itemType === 'date')
+  );
+}
 
 interface ValueTextParams {
-  readonly value: DataValue;
+  readonly value: StepValue;
   /** Campo que produziu o valor; a saída de subprocesso e a entrada não têm. */
   readonly field?: StepField;
 }
 
-/** O valor como a pessoa lê: a caixa vira "Sim" ou "Não" e a data, `DD/MM/AAAA`. */
+/**
+ * O valor como a pessoa lê: a caixa vira "Sim" ou "Não", a data, `DD/MM/AAAA`, e a lista (a de valores ou o resultado
+ * do "para cada"), os itens separados por vírgula, como a trilha da simulação mostra.
+ */
 function valueText({ value, field }: ValueTextParams): string {
   if (typeof value === 'boolean') {
-    return value ? 'Sim' : 'Não';
+    return itemText({ item: value, date: false });
   }
-  const text = String(value);
-  const date = field?.type === 'date' ? DATE_ONLY.exec(text) : null;
-  if (date === null) {
-    return text;
+  if (typeof value === 'string' || typeof value === 'number') {
+    return itemText({ item: value, date: field?.type === 'date' });
   }
-  const [, year, month, day] = date;
-  return `${day}/${month}/${year}`;
+  const date = holdsDates(field);
+  const texts: string[] = [];
+  for (const item of value) {
+    texts.push(itemText({ item, date }));
+  }
+  return texts.join(ITEM_SEPARATOR);
 }
 
 interface ValuesParams {

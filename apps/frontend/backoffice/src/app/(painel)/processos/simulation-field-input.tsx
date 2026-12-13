@@ -1,12 +1,13 @@
 import { CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
-import type { StepField } from '@/shared/process/fields';
+import type { FieldInputValue, StepField } from '@/shared/process/fields';
+import { ListFieldInput, listLines } from '@/shared/process/list-field-input';
 import { CheckField } from '@/shared/ui/check-field';
 
 export interface FieldInputProps {
   readonly field: StepField;
   readonly id: string;
-  readonly value: string | boolean | undefined;
-  readonly onChange: (value: string | boolean) => void;
+  readonly value: FieldInputValue | undefined;
+  readonly onChange: (value: FieldInputValue) => void;
 }
 
 /** O campo da etapa no tipo dele, para a simulação preencher como a pessoa preencheria no card. */
@@ -36,6 +37,15 @@ export function FieldInput({
           rows={2}
           value={text}
           onChange={(event) => onChange(event.target.value)}
+        />
+      );
+    case 'list':
+      return (
+        <ListFieldInput
+          label={label}
+          itemType={field.itemType ?? 'text'}
+          initial={listLines(value)}
+          onChange={onChange}
         />
       );
     case 'choice':

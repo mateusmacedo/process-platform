@@ -51,6 +51,23 @@ describe('timelineText', () => {
     );
   });
 
+  it('diz em palavras o motivo da recusa que o quadro grava pelo código', () => {
+    const refused = (reason: string) =>
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.milestone-settled.v1',
+          body: { milestone: 'Em análise', result: 'refused', reason },
+        }),
+      );
+
+    expect(refused('milestone_superseded')).toBe(
+      'Marco "Em análise" recusado pelo quadro: outro marco do mesmo processo tomou o lugar do pedido',
+    );
+    expect(refused('card_archived')).toBe(
+      'Marco "Em análise" recusado pelo quadro: o cartão foi arquivado',
+    );
+  });
+
   it('diz como a execução acabou', () => {
     const closed = (body: Record<string, unknown>) =>
       timelineText(fakeTimelineEntry({ type: 'run.closed.v1', body }));

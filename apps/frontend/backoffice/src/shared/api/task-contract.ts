@@ -1,4 +1,10 @@
+import type { CollectionItem } from '@/shared/process/collection-item';
 import type { FieldValues } from '@/shared/process/fields';
+import {
+  type DataItem,
+  LIST_ITEM_TYPES,
+  type ListItemType,
+} from '@/shared/process/item-values';
 import {
   isFilledText,
   isPositiveInteger,
@@ -9,6 +15,7 @@ import {
 import { listOf } from './access-contract';
 import type { Page } from './board-contract';
 import { toPage } from './board-contract-readers';
+import { toCollectionItem } from './collection-item-contract';
 import { toFieldValues } from './field-values-contract';
 
 /**
@@ -76,7 +83,8 @@ export type TaskFieldType =
   | 'number'
   | 'date'
   | 'choice'
-  | 'checkbox';
+  | 'checkbox'
+  | 'list';
 
 const TASK_FIELD_TYPES: readonly TaskFieldType[] = [
   'text',
@@ -85,6 +93,7 @@ const TASK_FIELD_TYPES: readonly TaskFieldType[] = [
   'date',
   'choice',
   'checkbox',
+  'list',
 ];
 
 /** Um caminho que a etapa oferece. */
@@ -106,10 +115,12 @@ export interface TaskField {
   readonly required: boolean;
   /** Opções da lista; só o tipo `choice` tem. */
   readonly options?: readonly string[];
+  /** Tipo dos itens; só o tipo `list` tem. */
+  readonly itemType?: ListItemType;
 }
 
-/** Valor de um campo na decisão: texto, número, caixa marcada ou nada. */
-export type TaskValue = string | number | boolean | null;
+/** Valor de um campo na decisão: texto, número, caixa marcada, nada ou os itens da lista de valores. */
+export type TaskValue = string | number | boolean | null | readonly DataItem[];
 
 export interface TaskDecisionData {
   readonly action: DecisionAction;
@@ -154,6 +165,8 @@ export interface TaskData {
   readonly claim: TaskClaim | null;
   /** Até quando a tarefa espera a decisão (ISO 8601); `null` sem prazo. */
   readonly dueAt: string | null;
+  /** O item do "para cada" que a tarefa resolve; sem ele, a tarefa não é de um item. */
+  readonly item?: CollectionItem;
 }
 
 /**
@@ -188,12 +201,34 @@ function toOptionText(value: unknown): string | null {
   return isFilledText(value) ? value : null;
 }
 
+interface ItemTypeParams {
+  readonly type: TaskFieldType;
+  /** O `itemType` como veio do contrato. */
+  readonly value: unknown;
+}
+
+/** O tipo dos itens da lista de valores; o campo de outro tipo não tem, e a lista sem tipo conhecido fica fora do contrato. */
+function itemTypeOf({
+  type,
+  value,
+}: ItemTypeParams): Pick<TaskField, 'itemType'> | null {
+  if (type !== 'list') {
+    return {};
+  }
+  const itemType = knownOption({ value, options: LIST_ITEM_TYPES });
+  return itemType === undefined ? null : { itemType };
+}
+
 function toField(value: unknown): TaskField | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
     return null;
   }
   const type = knownOption({ value: value.type, options: TASK_FIELD_TYPES });
   if (type === undefined) {
+    return null;
+  }
+  const items = itemTypeOf({ type, value: value.itemType });
+  if (items === null) {
     return null;
   }
   const options = listOf(value.options ?? [], toOptionText);
@@ -203,10 +238,18 @@ function toField(value: unknown): TaskField | null {
     type,
     required: value.required === true,
     ...(type === 'choice' ? { options: options ?? [] } : {}),
+    ...items,
   };
 }
 
+function isDataItem(value: unknown): value is DataItem {
+  return typeof value === 'string' || typeof value === 'number';
+}
+
 function toValue(value: unknown): TaskValue | undefined {
+  if (Array.isArray(value)) {
+    return value.every(isDataItem) ? value : undefined;
+  }
   const known =
     value === null ||
     typeof value === 'string' ||
@@ -358,6 +401,7 @@ export function toTask(value: unknown): TaskData | null {
     assignee: toAssignee(value.assignee),
     claim: toClaim(value.claim),
     dueAt: textOrNull(value.dueAt),
+    item: toCollectionItem(value.item) ?? undefined,
   };
 }
 

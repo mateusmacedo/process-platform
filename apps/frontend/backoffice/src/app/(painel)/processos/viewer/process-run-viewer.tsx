@@ -6,7 +6,11 @@ import { CButton } from '@coreui/react';
 import type { NodeChangeset } from '@xyflow/react';
 import { useMemo, useState } from 'react';
 
-import { type StepStates, stepRefOf } from '@/shared/process/step-marks';
+import {
+  type StepProgress,
+  type StepStates,
+  stepRefOf,
+} from '@/shared/process/step-marks';
 import type { LaneResize } from '../lanes-layer';
 import { autoLayout } from '../model/auto-layout';
 import type { Graph } from '../model/blocks';
@@ -26,7 +30,12 @@ import {
 import { SubprocessBreadcrumb } from '../subprocess-breadcrumb';
 import { type FocusRequest, RunCanvas } from './run-canvas';
 import { RunLegend } from './run-legend';
-import { levelScope, nodeMarks, takenEdgeIds } from './run-marks';
+import {
+  levelProgress,
+  levelScope,
+  nodeMarks,
+  takenEdgeIds,
+} from './run-marks';
 import { RunStepPanel } from './run-step-panel';
 import {
   blockInfoOf,
@@ -38,6 +47,7 @@ import {
 const EMPTY_GRAPH: Graph = { nodes: [], edges: [] };
 const NO_LANES: readonly Lane[] = [];
 const NO_DETAILS: ReadonlyMap<string, StepDetails> = new Map();
+const NO_PROGRESS: ReadonlyMap<string, StepProgress> = new Map();
 
 /** Como um nível está nesta tela: os blocos com a posição e a seleção de quem olha, e as raias na largura deles. */
 interface Arrangement {
@@ -112,6 +122,7 @@ function RunLevels({
   document,
   states,
   takenExits,
+  progress = NO_PROGRESS,
   details,
 }: Readonly<RunLevelsProps>) {
   const [openPath, setOpenPath] = useState<ProcessPath>([]);
@@ -136,8 +147,12 @@ function RunLevels({
       states,
       takenExits,
     };
-    return { nodes: nodeMarks(levelRun), takenEdges: takenEdgeIds(levelRun) };
-  }, [level, path, states, takenExits]);
+    return {
+      nodes: nodeMarks(levelRun),
+      takenEdges: takenEdgeIds(levelRun),
+      progress: levelProgress({ ...levelRun, progress }),
+    };
+  }, [level, path, states, takenExits, progress]);
   const displays = useMemo(() => edgeDisplays(level), [level]);
   const touched = useMemo(() => touchedSteps(details), [details]);
 
@@ -353,6 +368,7 @@ export function ProcessRunViewer({
   documentText,
   states,
   takenExits,
+  progress,
   details = NO_DETAILS,
 }: Readonly<ProcessRunViewerProps>) {
   const reading = useMemo(() => parseDocument(documentText), [documentText]);
@@ -372,6 +388,7 @@ export function ProcessRunViewer({
       document={reading.document}
       states={states}
       takenExits={takenExits}
+      progress={progress}
       details={details}
     />
   );

@@ -190,4 +190,45 @@ describe('comentários, anexos e histórico do serviço simulado', () => {
       value: { parentId: 'k-a', delegatedTaskId: 'run-1.a-1' },
     });
   });
+
+  it('põe de volta na fila só a espera por vaga vencida, com prazo novo', async () => {
+    const expiredWait = {
+      columnId: 'todo',
+      milestone: 'Em análise',
+      runId: 'run-k-w',
+      since: '2026-11-30T12:00:00.000Z',
+      deadline: '2026-12-01T12:00:00.000Z',
+      state: 'expired' as const,
+    };
+    const { service, key, onCard } = setupFake(
+      boardWithTodo([
+        { id: 'k-w', title: 'Esperando', capacityWait: expiredWait },
+        { id: 'k-n', title: 'Sem espera' },
+      ]),
+    );
+
+    const retried = await service.cards.retryCapacityWait({
+      ...onCard('k-w'),
+      ...key(),
+    });
+    const again = await service.cards.retryCapacityWait({
+      ...onCard('k-w'),
+      ...key(),
+    });
+    const withoutWait = await service.cards.retryCapacityWait({
+      ...onCard('k-n'),
+      ...key(),
+    });
+
+    const wait = retried.ok ? retried.value.capacityWait : null;
+    expect(wait).toMatchObject({ milestone: 'Em análise', state: 'waiting' });
+    expect(Date.parse(wait?.deadline ?? '')).toBeGreaterThan(
+      Date.parse(wait?.since ?? ''),
+    );
+    expect(failureOf(again)).toMatchObject({
+      status: 409,
+      problem: { type: 'capacity_wait_not_expired' },
+    });
+    expect(failureOf(withoutWait)).toMatchObject({ status: 409 });
+  });
 });

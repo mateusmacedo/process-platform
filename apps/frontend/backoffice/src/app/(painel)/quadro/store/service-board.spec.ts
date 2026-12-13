@@ -76,6 +76,7 @@ function card({ id, columnId = 'a' }: CardParams): CardData {
     runId: null,
     startPending: false,
     delegatedTaskId: null,
+    capacityWait: null,
     revision: 1,
   };
 }

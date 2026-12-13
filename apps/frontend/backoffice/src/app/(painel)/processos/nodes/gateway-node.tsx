@@ -7,7 +7,7 @@ import type { ProcessNode } from '../process-graph';
 import { BlockPorts } from './block-node';
 import { blockClassName, IssueMarker } from './issue-marker';
 
-/** Símbolo de cada desvio, como na notação BPMN: × exclusivo, ○ inclusivo e + paralelo. */
+/** Símbolo de cada desvio, como na notação BPMN: × exclusivo, ○ inclusivo, + paralelo e ↻ o Laço. */
 const SYMBOL: Readonly<Partial<Record<BlockKind, string>>> = {
   decision: '×',
   merge: '×',
@@ -15,6 +15,7 @@ const SYMBOL: Readonly<Partial<Record<BlockKind, string>>> = {
   'inclusive-join': '○',
   'parallel-split': '+',
   'parallel-join': '+',
+  loop: '↻',
 };
 
 const JOINS = new Set<BlockKind>(['merge', 'inclusive-join', 'parallel-join']);

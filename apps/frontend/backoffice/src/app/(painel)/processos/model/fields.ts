@@ -30,6 +30,40 @@ export const MAX_DURATION_AMOUNT = 999;
 
 export const DEFAULT_DURATION: Duration = { amount: 1, unit: 'hours' };
 
+/** O menor máximo de passagens de um Laço, como o processo aceita (ADR 0041). */
+export const MIN_PASSES = 1;
+/** O maior máximo de passagens de um Laço, como o processo aceita (ADR 0041). */
+export const MAX_PASSES = 100;
+/** O máximo de passagens com que o Laço novo nasce. */
+export const DEFAULT_MAX_PASSES = 3;
+
+/** O máximo de passagens que o processo aceita: um inteiro de 1 a 100. */
+export function isPassCount(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= MIN_PASSES &&
+    value <= MAX_PASSES
+  );
+}
+
+/** O menor teto de itens abertos ao mesmo tempo de um "para cada", como o processo aceita (ADR 0041). */
+export const MIN_CONCURRENCY = 1;
+/** O maior teto de itens abertos ao mesmo tempo de um "para cada", como o processo aceita (ADR 0041). */
+export const MAX_CONCURRENCY = 10;
+/** O teto com que o "para cada" novo nasce: um item por vez, o mesmo que o rascunho simulado usa com o teto inválido. */
+export const DEFAULT_CONCURRENCY = 1;
+
+/** O teto de itens ao mesmo tempo que o processo aceita: um inteiro de 1 a 10. */
+export function isConcurrency(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= MIN_CONCURRENCY &&
+    value <= MAX_CONCURRENCY
+  );
+}
+
 export const CHANNELS: readonly Option<MessageChannel>[] = [
   { value: 'email', label: 'E-mail' },
   { value: 'sms', label: 'SMS' },

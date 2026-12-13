@@ -12,7 +12,7 @@ import {
 } from './blocks';
 
 describe('catálogo de blocos', () => {
-  it('lista os dezoito blocos na ordem da biblioteca', () => {
+  it('lista os vinte blocos na ordem da biblioteca', () => {
     expect(BLOCK_SPECS.map((spec) => spec.label)).toEqual([
       'Início',
       'Aguardar evento',
@@ -23,6 +23,7 @@ describe('catálogo de blocos', () => {
       'Tarefa humana',
       'Aprovação',
       'Tarefa automatizada',
+      'Para cada',
       'Enviar mensagem',
       'Subprocesso',
       'Decisão exclusiva',
@@ -31,6 +32,7 @@ describe('catálogo de blocos', () => {
       'Junção inclusiva',
       'Abertura paralela',
       'Sincronização paralela',
+      'Laço',
       'Anotação',
     ]);
   });
@@ -79,9 +81,19 @@ describe('catálogo de blocos', () => {
       output: 'single',
     });
     expect(specOf('end')).toMatchObject({ input: 'many', output: 'none' });
+    expect(specOf('loop')).toMatchObject({
+      category: 'gateways',
+      input: 'many',
+      output: 'passes',
+    });
     expect(specOf('annotation')).toMatchObject({
       input: 'none',
       output: 'none',
+    });
+    expect(specOf('for-each')).toMatchObject({
+      category: 'activities',
+      input: 'one',
+      output: 'single',
     });
   });
 
@@ -90,6 +102,7 @@ describe('catálogo de blocos', () => {
     expect(hasBranches('merge')).toBe(false);
     expect(acceptsExceptions('automated-task')).toBe(true);
     expect(acceptsExceptions('task')).toBe(false);
+    expect(acceptsExceptions('for-each')).toBe(false);
   });
 
   it('trata a Aprovação como a Tarefa humana: tem papel, aceita exceção e tem campos', () => {
@@ -105,6 +118,7 @@ describe('catálogo de blocos', () => {
 
   it('dá campos do resultado às atividades que registram o que voltou, e não ao bloco de passagem', () => {
     expect(hasStepFields('automated-task')).toBe(true);
+    expect(hasStepFields('for-each')).toBe(true);
     expect(hasStepFields('send-message')).toBe(true);
     expect(hasStepFields('timer')).toBe(false);
     expect(hasStepFields('decision')).toBe(false);

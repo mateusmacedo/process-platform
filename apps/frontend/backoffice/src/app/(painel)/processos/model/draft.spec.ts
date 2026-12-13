@@ -118,6 +118,14 @@ describe('ciclo salvar e reabrir das atividades feitas por uma pessoa', () => {
       required: false,
       options: ['Loja', 'Site'],
     },
+    {
+      id: 'items',
+      label: 'Itens',
+      type: 'list',
+      itemType: 'number',
+      required: false,
+      initial: 'etapas.pedido.itens',
+    },
   ] as const;
 
   const people: ProcessDocument = {
@@ -150,6 +158,7 @@ describe('ciclo salvar e reabrir das atividades feitas por uma pessoa', () => {
                 required: false,
                 options: [],
               },
+              { id: 'untyped', label: 'Datas', type: 'list', required: false },
             ],
           },
         }),
@@ -181,13 +190,14 @@ describe('ciclo salvar e reabrir das atividades feitas por uma pessoa', () => {
     });
   });
 
-  it('devolve iguais os campos a preencher, inclusive o que ficou pela metade', () => {
+  it('devolve iguais os campos a preencher, inclusive o que ficou pela metade e a lista de valores com e sem o tipo dos itens', () => {
     const reopened = parseDocument(serializeDocument(people));
     const [review, , approval] = reopened?.document.graph.nodes ?? [];
 
     expect(review?.data.fields).toEqual(fields);
     expect(approval?.data.fields).toEqual([
       { id: 'draft', label: '', type: 'choice', required: false, options: [] },
+      { id: 'untyped', label: 'Datas', type: 'list', required: false },
     ]);
   });
 });
@@ -306,5 +316,41 @@ describe('parseDocument em estruturas quebradas', () => {
       ),
     ).toBeNull();
     expect(parseDocument(documentWith('grafo'))).toBeNull();
+  });
+});
+
+describe('ciclo salvar e reabrir do Laço', () => {
+  const looped: ProcessDocument = {
+    version: 2,
+    lanes: [],
+    graph: {
+      nodes: [
+        block({ id: 'fix', type: 'human-task', data: { label: 'Corrigir' } }),
+        block({
+          id: 'again',
+          type: 'loop',
+          data: { label: 'De novo?', maxPasses: 3 },
+        }),
+        block({ id: 'stop', type: 'end', data: { outcome: 'rejected' } }),
+      ],
+      edges: [
+        link({ source: 'fix', target: 'again' }),
+        link({ source: 'again', target: 'fix', sourceHandle: 'next' }),
+        link({ source: 'again', target: 'stop', sourceHandle: 'exhausted' }),
+      ],
+    },
+  };
+
+  it('devolve igual o máximo de passagens e as ligações Repetir e Limite atingido', () => {
+    const reopened = parseDocument(serializeDocument(looped));
+
+    expect(reopened?.document.graph.nodes[1]).toMatchObject({
+      type: 'loop',
+      data: { label: 'De novo?', maxPasses: 3 },
+    });
+    expect(
+      reopened?.document.graph.edges.map((edge) => edge.sourceHandle),
+    ).toEqual(['out', 'next', 'exhausted']);
+    expect(reopened?.adjusted).toBe(0);
   });
 });

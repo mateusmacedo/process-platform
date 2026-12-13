@@ -93,6 +93,7 @@ export function cardOf({ board, card }: CardOnBoardParams): CardData {
     runId: card.runId,
     startPending: card.startPending,
     delegatedTaskId: card.delegatedTaskId,
+    capacityWait: card.capacityWait,
     revision: card.revision,
   };
 }

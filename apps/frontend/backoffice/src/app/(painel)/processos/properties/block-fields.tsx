@@ -22,13 +22,15 @@ import {
   TextField,
   type Update,
 } from './field-controls';
+import { MaxPassesField } from './max-passes-field';
 import { MilestoneField } from './milestone-field';
 import type { PanelCommands } from './panel-commands';
 import { OptionalDuration } from './time-inputs';
 
 /**
  * Campos que o painel desenha à parte: os ramos no editor de ramos, os campos a preencher e as entradas e saídas de
- * dados nos editores deles, e o canvas interno pela navegação.
+ * dados nos editores deles, a lista e o teto do "para cada", que dependem das etapas anteriores, e o canvas interno
+ * pela navegação.
  */
 const SEPARATE_FIELDS = new Set<BlockField>([
   'branches',
@@ -37,6 +39,8 @@ const SEPARATE_FIELDS = new Set<BlockField>([
   'fields',
   'dataInputs',
   'dataOutputs',
+  'source',
+  'maxConcurrency',
 ]);
 
 /** Campos que são de fato texto: nomes de sistema, operação, destinatário, evento e objetivo. */
@@ -175,6 +179,8 @@ function FieldControl(props: Readonly<FieldProps>) {
       return <AutomaticField {...props} />;
     case 'milestone':
       return <MilestoneField {...props} />;
+    case 'maxPasses':
+      return <MaxPassesField {...props} />;
     default:
       return TEXT_FIELDS.has(field) || TEXTAREA_FIELDS.has(field) ? (
         <TextField {...props} />

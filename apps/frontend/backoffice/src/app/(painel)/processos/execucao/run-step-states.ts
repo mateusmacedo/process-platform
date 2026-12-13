@@ -1,4 +1,5 @@
 import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
+import type { CollectionItem } from '@/shared/process/collection-item';
 import {
   exitKey,
   type RunEvent,
@@ -50,6 +51,8 @@ interface MarksDraft {
   readonly takenExits: Set<string>;
   readonly names: Map<string, string>;
   readonly events: Map<string, RunEvent[]>;
+  /** Os itens do "para cada" em curso, pelo endereço da etapa, um por ativação. */
+  readonly items: Map<string, CollectionItem[]>;
 }
 
 function addDecided(draft: MarksDraft, entry: TimelineEntry) {
@@ -106,6 +109,7 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
       state: draft.states.get(stepRef),
       entries: [],
       events: draft.events.get(stepRef) ?? [],
+      openItems: draft.items.get(stepRef),
     });
   }
   return details;
@@ -113,9 +117,10 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
 
 /**
  * O que o diagrama marca, lido do `run`: com `stepStates`, como a simulação (etapas atravessadas sozinhas, espera
- * numa junção, em curso, resolvidas e saídas percorridas); sem ele (execução antiga), a etapa do fato
- * `run.step-decided.v1` fica concluída, com as saídas dela. A etapa em curso (`activations`) fica ativa, e o painel
- * do bloco mostra os registros de resolução de cada etapa tocada.
+ * numa junção, em curso, resolvidas, saídas percorridas e o andamento dos Laços e dos "para cada"); sem ele (execução
+ * antiga), a etapa do fato `run.step-decided.v1` fica concluída, com as saídas dela. A etapa em curso (`activations`)
+ * fica ativa, com os itens do "para cada" em curso, e o painel do bloco mostra os registros de resolução de cada etapa
+ * tocada.
  */
 export function runMarks({ run, timeline, steps }: RunMarksParams): RunMarks {
   const draft: MarksDraft = {
@@ -123,6 +128,7 @@ export function runMarks({ run, timeline, steps }: RunMarksParams): RunMarks {
     takenExits: new Set(),
     names: new Map(),
     events: new Map(),
+    items: new Map(),
   };
   const oldestFirst = [...timeline].reverse();
   for (const entry of oldestFirst) {
@@ -136,11 +142,17 @@ export function runMarks({ run, timeline, steps }: RunMarksParams): RunMarks {
   for (const activation of run.activations) {
     draft.states.set(activation.step, 'active');
     draft.names.set(activation.step, activation.stepName);
+    if (activation.item !== undefined) {
+      const items = draft.items.get(activation.step) ?? [];
+      items.push(activation.item);
+      draft.items.set(activation.step, items);
+    }
   }
   nameMarkedSteps({ draft, steps });
   return {
     states: draft.states,
     takenExits: draft.takenExits,
+    progress: run.stepStates?.progress,
     details: detailsOf(draft),
   };
 }

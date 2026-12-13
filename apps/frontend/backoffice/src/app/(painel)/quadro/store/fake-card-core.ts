@@ -51,6 +51,7 @@ export function blankCard({ world, draft }: BlankCardParams): FakeCard {
     runId: null,
     startPending: false,
     delegatedTaskId: null,
+    capacityWait: null,
     comments: [],
     attachments: [],
     revision: 1,

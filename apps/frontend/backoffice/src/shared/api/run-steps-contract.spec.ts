@@ -17,6 +17,29 @@ describe('toRunStepStates', () => {
     expect(steps?.takenExits).toEqual(new Set(['start:out', 'split:a']));
   });
 
+  it('lê o andamento dos Laços e deixa de fora o fora do formato, sem derrubar o resto', () => {
+    const steps = toRunStepStates({
+      states: { again: 'done' },
+      progress: {
+        again: { done: 2, total: 3 },
+        'sub/back': { done: 0, total: 5 },
+        torto: { done: 'dois', total: 3 },
+        ' ': { done: 1, total: 2 },
+      },
+    });
+
+    expect(steps?.progress).toEqual(
+      new Map([
+        ['again', { done: 2, total: 3 }],
+        ['sub/back', { done: 0, total: 5 }],
+      ]),
+    );
+  });
+
+  it('fica sem andamento na execução gravada antes do campo', () => {
+    expect(toRunStepStates({ states: {} })?.progress).toEqual(new Map());
+  });
+
   it('aceita a execução sem saída percorrida', () => {
     expect(toRunStepStates({ states: {} })?.takenExits.size).toBe(0);
   });

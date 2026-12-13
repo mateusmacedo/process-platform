@@ -24,6 +24,7 @@ function binding(overrides: Partial<BindingData> = {}): BindingData {
     milestones: [{ milestone: 'Em análise', columnId: 'doing' }],
     guardedColumnIds: ['done'],
     manualColumnChangesDuringRun: 'blocked',
+    onAutomatedMoveAtCapacity: 'exceed',
     activatedBy: 'person-1',
     activatedAt: '2026-12-10T12:00:00Z',
     ...overrides,
@@ -55,7 +56,7 @@ describe('bindingKeyFor', () => {
 });
 
 describe('draftOfBinding e activationOf', () => {
-  it('leva o vínculo em uso de volta à mesma ativação, com a versão lida no If-Match', () => {
+  it('leva o vínculo em uso de volta à mesma ativação, com a versão lida no If-Match e a opção da coluna cheia mantida', () => {
     const draft = draftOfBinding(binding());
 
     const activation = activationOf({
@@ -78,6 +79,7 @@ describe('draftOfBinding e activationOf', () => {
       milestones: [{ milestone: 'Em análise', columnId: 'doing' }],
       guardedColumnIds: ['done'],
       manualColumnChangesDuringRun: 'blocked',
+      onAutomatedMoveAtCapacity: 'exceed',
     });
   });
 
@@ -123,7 +125,7 @@ describe('draftOfBinding e activationOf', () => {
     ).toMatchObject({ cardTypeMatch: 'default' });
   });
 
-  it('não envia o marco que a versão não tem, o que ficou sem coluna nem a coluna de início protegida', () => {
+  it('não envia o marco que a versão não tem, o que ficou sem coluna nem a coluna de início protegida; o vínculo novo espera a vaga', () => {
     const draft = {
       ...newBindingDraft({
         startColumnIds: ['todo', 'doing'],
@@ -149,6 +151,7 @@ describe('draftOfBinding e activationOf', () => {
       milestones: [],
       guardedColumnIds: ['done'],
       manualColumnChangesDuringRun: 'allowed',
+      onAutomatedMoveAtCapacity: 'wait',
     });
   });
 });

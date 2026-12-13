@@ -296,4 +296,73 @@ export const FACT_CASES: readonly FactCase[] = [
     {},
     'Etiquetas alteradas.',
   ],
+  [
+    'espera por vaga começada',
+    'card.capacity-wait-started.v1',
+    {
+      runId: 'r-1',
+      milestone: 'Entrega',
+      columnId: 'done',
+      deadline: '2026-12-13T10:00:00Z',
+    },
+    'Passou a esperar vaga em Concluído para o marco "Entrega".',
+  ],
+  [
+    'outro marco na espera por vaga já aberta',
+    'card.capacity-wait-joined.v1',
+    { runId: 'r-1', milestone: 'Conferência', columnId: 'done' },
+    'O marco "Conferência" entrou na espera por vaga já aberta em Concluído.',
+  ],
+  [
+    'espera por vaga vencida',
+    'card.capacity-wait-expired.v1',
+    { runId: 'r-1', milestone: 'Entrega', columnId: 'done' },
+    'A vaga em Concluído não abriu no prazo do marco "Entrega".',
+  ],
+  [
+    'espera por vaga de volta à fila',
+    'card.capacity-wait-retried.v1',
+    { runId: 'r-1', milestone: 'Entrega', columnId: 'c-9' },
+    'A espera por vaga em uma coluna removida voltou à fila, com prazo novo.',
+  ],
+  [
+    'espera por vaga terminada com a entrada',
+    'card.capacity-wait-ended.v1',
+    { milestone: 'Entrega', columnId: 'done', outcome: 'admitted' },
+    'Entrou em Concluído pelo marco "Entrega", quando a vaga abriu.',
+  ],
+  [
+    'espera por vaga terminada com o fim do processo',
+    'card.capacity-wait-ended.v1',
+    { milestone: 'Entrega', columnId: 'done', outcome: 'run_closed' },
+    'A espera por vaga em Concluído acabou com o fim do processo.',
+  ],
+  [
+    'espera por vaga trocada por outro marco',
+    'card.capacity-wait-ended.v1',
+    { milestone: 'Entrega', columnId: 'done', outcome: 'superseded' },
+    'A espera por vaga em Concluído foi trocada por outro marco do processo.',
+  ],
+  [
+    'espera por vaga terminada por uma recusa do quadro',
+    'card.capacity-wait-ended.v1',
+    { milestone: 'Entrega', columnId: 'done', outcome: 'column_locked' },
+    'A espera por vaga em Concluído acabou: a coluna do marco está travada.',
+  ],
+  [
+    'espera por vaga terminada por outro marco',
+    'card.capacity-wait-ended.v1',
+    {
+      milestone: 'Entrega',
+      columnId: 'done',
+      outcome: 'milestone_superseded',
+    },
+    'A espera por vaga em Concluído acabou: outro marco do mesmo processo tomou o lugar do pedido.',
+  ],
+  [
+    'espera por vaga terminada sem desfecho conhecido',
+    'card.capacity-wait-ended.v1',
+    { milestone: 'Entrega', columnId: 'done', outcome: 'outro' },
+    'A espera por vaga em Concluído acabou.',
+  ],
 ];

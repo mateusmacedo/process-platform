@@ -1,7 +1,7 @@
 import type { SimulationResult } from '@/shared/api/process-simulation-contract';
 
 import { simulationStepDetails } from './simulation-step-details';
-import { resultOf } from './simulation-test-kit';
+import { openStep, resultOf } from './simulation-test-kit';
 import type { DocumentStep } from './viewer/document-steps';
 
 /** O desenho start > a > b > end, como o diagrama o lê. */
@@ -93,6 +93,26 @@ describe('simulationStepDetails', () => {
     expect(unreached?.state).toBeUndefined();
   });
 
+  it('traz os itens do "para cada" das fichas abertas na etapa delas', () => {
+    const item = { step: 'b', kind: 'for-each', waiting: 'activity' as const };
+    const details = simulationStepDetails({
+      steps: LINEAR,
+      result: resultOf({
+        open: [
+          openStep({ ...item, token: 't1', item: { index: 0, value: 'A' } }),
+          openStep({ ...item, token: 't2', item: { index: 1, value: 'B' } }),
+          openStep({ token: 't3', step: 'a' }),
+        ],
+      }),
+    });
+
+    expect(details.get('b')?.openItems).toEqual([
+      { index: 0, value: 'A' },
+      { index: 1, value: 'B' },
+    ]);
+    expect(details.get('a')?.openItems).toBeUndefined();
+  });
+
   it('diz o caminho de uma decisão, com a regra do caminho padrão', () => {
     const result = resultOf({
       trail: [
@@ -114,6 +134,37 @@ describe('simulationStepDetails', () => {
     ]);
     expect(decided?.events).toMatchObject([
       { kind: 'choice', detail: 'Sim (caminho padrão)' },
+    ]);
+  });
+
+  it('registra cada passagem pelo Laço, com o limite atingido', () => {
+    const result = resultOf({
+      trail: [
+        {
+          type: 'loop-passed',
+          step: 'a',
+          name: 'a',
+          pass: 1,
+          maxPasses: 2,
+          exhausted: false,
+        },
+        {
+          type: 'loop-passed',
+          step: 'a',
+          name: 'a',
+          pass: 3,
+          maxPasses: 2,
+          exhausted: true,
+        },
+      ],
+      states: new Map([['a', 'done']]),
+    });
+
+    const loop = simulationStepDetails({ steps: LINEAR, result }).get('a');
+
+    expect(loop?.events).toMatchObject([
+      { kind: 'loop', detail: 'passagem 1 de 2' },
+      { kind: 'loop', detail: 'limite atingido depois de 2 passagens' },
     ]);
   });
 

@@ -12,8 +12,16 @@ describe('toFieldValues', () => {
     expect(toFieldValues({ 'f-total': 1500 })).toEqual({ 'f-total': '1500' });
   });
 
-  it('deixa de fora o valor que não é texto, número nem marca', () => {
-    expect(toFieldValues({ 'f-list': ['a'], 'f-none': null })).toEqual({});
+  it('lê a lista de valores como as linhas de texto dela, com o número como texto', () => {
+    expect(toFieldValues({ 'f-list': ['a', 2.5] })).toEqual({
+      'f-list': ['a', '2.5'],
+    });
+  });
+
+  it('deixa de fora o valor que não é texto, número, marca nem lista deles', () => {
+    expect(
+      toFieldValues({ 'f-list': ['a', true], 'f-none': null, 'f-obj': {} }),
+    ).toEqual({});
   });
 
   it('devolve vazio sem o campo ou fora do formato', () => {

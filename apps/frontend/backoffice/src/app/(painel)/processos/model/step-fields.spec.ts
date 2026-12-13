@@ -4,6 +4,7 @@ import type { Graph } from './blocks';
 import {
   addStepField,
   FIELD_TYPE_OPTIONS,
+  fieldTypeOptions,
   readStepFields,
   removeStepField,
   updateStepField,
@@ -49,11 +50,46 @@ describe('FIELD_TYPE_OPTIONS', () => {
       'number',
       'date',
       'choice',
+      'list',
       'checkbox',
     ]);
     expect(FIELD_TYPE_OPTIONS.every((option) => option.label !== '')).toBe(
       true,
     );
+  });
+
+  it('chama a lista de valores de um jeito que não se confunde com a lista de opções', () => {
+    const labels = new Map(
+      FIELD_TYPE_OPTIONS.map((option) => [option.value, option.label]),
+    );
+
+    expect(labels.get('choice')).toBe('Lista de opções');
+    expect(labels.get('list')).toBe('Lista de valores');
+  });
+});
+
+describe('fieldTypeOptions', () => {
+  it('oferece todos os tipos fora do "para cada"', () => {
+    expect(fieldTypeOptions({ kind: 'automated-task', current: 'text' })).toBe(
+      FIELD_TYPE_OPTIONS,
+    );
+  });
+
+  it('tira a lista de valores do resultado do "para cada"', () => {
+    const values = fieldTypeOptions({ kind: 'for-each', current: 'text' }).map(
+      (option) => option.value,
+    );
+
+    expect(values).not.toContain('list');
+    expect(values).toContain('number');
+  });
+
+  it('mantém a lista de valores no campo do "para cada" que já é lista, para o valor aparecer', () => {
+    const values = fieldTypeOptions({ kind: 'for-each', current: 'list' }).map(
+      (option) => option.value,
+    );
+
+    expect(values).toContain('list');
   });
 });
 
@@ -85,6 +121,20 @@ describe('readStepFields', () => {
         options: ['x', 'y'],
       },
       { id: 'c', label: 'C', type: 'choice', required: false, options: [] },
+    ]);
+  });
+
+  it('mantém a lista de valores com o tipo dos itens, e a que ainda está sem ele', () => {
+    const items = [
+      { id: 'a', label: 'A', type: 'list', itemType: 'date', required: true },
+      { id: 'b', label: 'B', type: 'list', itemType: 'cor' },
+      { id: 'c', label: 'C', type: 'text', itemType: 'date' },
+    ];
+
+    expect(readStepFields(items)).toEqual([
+      { id: 'a', label: 'A', type: 'list', itemType: 'date', required: true },
+      { id: 'b', label: 'B', type: 'list', required: false },
+      { id: 'c', label: 'C', type: 'text', required: false },
     ]);
   });
 
@@ -201,6 +251,42 @@ describe('updateStepField', () => {
       id: 'origin',
       label: 'Origem',
       type: 'text',
+      required: false,
+    });
+  });
+
+  it('dá o tipo dos itens Texto ao virar lista de valores, troca o tipo e o tira ao deixar de ser', () => {
+    const asList = updateStepField({
+      graph,
+      nodeId: 'step',
+      fieldId: 'origin',
+      patch: { type: 'list' },
+    });
+    const asDates = updateStepField({
+      graph: asList,
+      nodeId: 'step',
+      fieldId: 'origin',
+      patch: { itemType: 'date' },
+    });
+    const asNumber = updateStepField({
+      graph: asDates,
+      nodeId: 'step',
+      fieldId: 'origin',
+      patch: { type: 'number' },
+    });
+
+    expect(fieldsOf(asList, 'step')?.[1]).toEqual({
+      id: 'origin',
+      label: 'Origem',
+      type: 'list',
+      required: false,
+      itemType: 'text',
+    });
+    expect(fieldsOf(asDates, 'step')?.[1]?.itemType).toBe('date');
+    expect(fieldsOf(asNumber, 'step')?.[1]).toEqual({
+      id: 'origin',
+      label: 'Origem',
+      type: 'number',
       required: false,
     });
   });

@@ -129,6 +129,31 @@ describe('createRunApi', () => {
     });
   });
 
+  it('lê o item do "para cada" de cada etapa em curso', async () => {
+    const item = {
+      taskId: 'run-1.a-2',
+      step: 'conferir',
+      stepName: 'Conferir',
+      waiting: 'person',
+      milestone: null,
+      item: { index: 0, value: 12.5 },
+    };
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        body: { ...RUN_BODY, activations: [...RUN_BODY.activations, item] },
+      }),
+    );
+
+    const result = await createRunApi(client).viewRun({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+    });
+
+    const activations = result.ok ? result.value.activations : [];
+    expect(activations[0]?.item).toBeUndefined();
+    expect(activations[1]?.item).toEqual({ index: 0, value: 12.5 });
+  });
+
   it('lê a execução sem o estado de cada etapa nem os dados, como antes deles', async () => {
     const { client } = clientAnswering(() => apiResponse({ body: RUN_BODY }));
 

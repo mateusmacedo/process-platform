@@ -61,6 +61,7 @@ describe('createProcessApi: simulação', () => {
         open: [],
         states: new Map([['start', 'done']]),
         takenExits: new Set(['start:out']),
+        progress: new Map(),
         issues: [],
       },
     });

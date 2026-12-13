@@ -1,5 +1,6 @@
 import type {
   DecisionTakenEffect,
+  OpenStep,
   SimulationEffect,
   SimulationResult,
   StepResolvedEffect,
@@ -7,10 +8,11 @@ import type {
   SubprocessFinishedEffect,
   TakenExit,
 } from '@/shared/api/process-simulation-contract';
+import type { CollectionItem } from '@/shared/process/collection-item';
 import type { DataEntry, RunEvent } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
-import { shown } from './simulation-trail-text';
+import { loopPassDetail, shown } from './simulation-trail-text';
 import type { DocumentStep } from './viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from './viewer/step-details';
 
@@ -61,6 +63,8 @@ function eventOf(effect: StepEffect): RunEvent | null {
       };
     case 'milestone-reached':
       return { ...base, kind: 'milestone', detail: effect.milestone };
+    case 'loop-passed':
+      return { ...base, kind: 'loop', detail: loopPassDetail(effect) };
     case 'path-ended':
       return { ...base, kind: 'path-ended', detail: effect.outcome.label };
     case 'node-problem':
@@ -158,6 +162,19 @@ function entriesOf(params: Readonly<EntriesParams>): DataEntry[] {
   return entries;
 }
 
+/** Os itens do "para cada" que as fichas abertas resolvem, pelo endereço da etapa. */
+function openItemsOf(open: readonly OpenStep[]): Map<string, CollectionItem[]> {
+  const items = new Map<string, CollectionItem[]>();
+  for (const token of open) {
+    if (token.item !== undefined) {
+      const stepItems = items.get(token.step) ?? [];
+      stepItems.push(token.item);
+      items.set(token.step, stepItems);
+    }
+  }
+  return items;
+}
+
 export interface SimulationStepDetailsParams {
   /** As etapas do desenho que foi simulado: de onde vêm os endereços e os nomes delas. */
   readonly steps: readonly DocumentStep[];
@@ -166,14 +183,15 @@ export interface SimulationStepDetailsParams {
 
 /**
  * Os detalhes de cada etapa do roteiro, inclusive as de dentro dos subprocessos, lidos da resposta do serviço: o
- * estado de `states`, e os dados e os registros da trilha. É o que o painel do visualizador mostra, o mesmo de uma
- * execução.
+ * estado de `states`, os dados e os registros da trilha e os itens do "para cada" abertos. É o que o painel do
+ * visualizador mostra, o mesmo de uma execução.
  */
 export function simulationStepDetails(
   params: Readonly<SimulationStepDetailsParams>,
 ): ReadonlyMap<string, StepDetails> {
   const { steps, result } = params;
   const traces = tracesOf(result.trail);
+  const items = openItemsOf(result.open);
   const details = new Map<string, StepDetails>();
   for (const step of steps) {
     const { stepRef } = step;
@@ -184,6 +202,7 @@ export function simulationStepDetails(
       state: result.states.get(stepRef),
       entries: entriesOf({ step, trace }),
       events: trace.events,
+      openItems: items.get(stepRef),
     });
   }
   return details;

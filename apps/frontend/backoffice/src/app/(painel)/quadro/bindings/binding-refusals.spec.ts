@@ -19,6 +19,7 @@ const ACTIVATION: BindingActivation = {
   ],
   guardedColumnIds: ['review', 'gone'],
   manualColumnChangesDuringRun: 'allowed',
+  onAutomatedMoveAtCapacity: 'wait',
 };
 
 describe('refusalsOf', () => {
@@ -32,6 +33,7 @@ describe('refusalsOf', () => {
         { name: 'milestones[1].columnId', message: 'A coluna do marco sumiu.' },
         { name: 'guardedColumnIds[1]', message: 'A coluna sumiu.' },
         { name: 'bindingKey', message: 'Chave recusada.' },
+        { name: 'onAutomatedMoveAtCapacity', message: 'Opção inválida.' },
       ],
     });
 
@@ -39,6 +41,7 @@ describe('refusalsOf', () => {
       trigger: 'Não pode ser a de conclusão.',
       cardType: 'O tipo precisa ser do catálogo.',
       processVersion: 'A versão 3 foi desativada.',
+      atCapacity: 'Opção inválida.',
       milestones: { Aprovado: 'A coluna do marco sumiu.' },
       guarded: { gone: 'A coluna sumiu.' },
       other: ['Chave recusada.'],

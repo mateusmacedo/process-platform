@@ -163,6 +163,35 @@ describe('toCard: arquivamento', () => {
   });
 });
 
+describe('toCard: espera por vaga', () => {
+  const WAIT = {
+    columnId: 'c-2',
+    milestone: 'Em análise',
+    runId: 'r-1',
+    since: '2026-12-12T10:00:00Z',
+    deadline: '2026-12-13T10:00:00Z',
+    state: 'expired',
+  };
+
+  it('lê a espera por vaga na coluna do marco', () => {
+    expect(
+      toCard({ id: 'k-1', columnId: 'c-1', capacityWait: WAIT })?.capacityWait,
+    ).toEqual(WAIT);
+  });
+
+  it.each([
+    ['ausente, no cartão de antes da espera', undefined],
+    ['nula', null],
+    ['sem o prazo', { ...WAIT, deadline: undefined }],
+    ['com um estado que o painel não conhece', { ...WAIT, state: 'parked' }],
+  ])('lê a espera %s como cartão sem espera', (_caso, capacityWait) => {
+    const card = toCard({ id: 'k-1', columnId: 'c-1', capacityWait });
+
+    expect(card).not.toBeNull();
+    expect(card?.capacityWait).toBeNull();
+  });
+});
+
 describe('toLabel', () => {
   it('lê a etiqueta com a cor do contrato', () => {
     expect(toLabel({ id: 'l-1', name: 'Urgente', color: 'danger' })).toEqual({

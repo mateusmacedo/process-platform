@@ -3,18 +3,40 @@ import type { ComponentProps } from 'react';
 
 import { nodeTypes } from '../nodes/node-types';
 import { RunMarkBadge } from './run-mark-badge';
-import { useNodeMark } from './run-marks-context';
+import { type ProgressUnit, progressText } from './run-marks';
+import { useNodeMark, useNodeProgress } from './run-marks-context';
 
 type NodeComponent = NodeTypes[string];
 
-/** O bloco do editor com o selo da marca da execução por cima, quando a execução já o alcançou. */
+/** O nome do andamento para o leitor de tela, pela unidade que ele conta. */
+const PROGRESS_NAME: Readonly<Record<ProgressUnit, string>> = {
+  passes: 'Andamento do laço: ',
+  items: 'Andamento dos itens: ',
+};
+
+function unitOf(kind: string): ProgressUnit {
+  return kind === 'for-each' ? 'items' : 'passes';
+}
+
+/**
+ * O bloco do editor com o selo da marca da execução por cima, quando a execução já o alcançou, e, no Laço e no "para
+ * cada" com andamento em curso, o andamento por baixo, na unidade do tipo do bloco.
+ */
 function withRunMark(Component: NodeComponent): NodeComponent {
   function MarkedNode(props: ComponentProps<NodeComponent>) {
     const mark = useNodeMark(props.id);
+    const progress = useNodeProgress(props.id);
+    const unit = unitOf(props.type);
     return (
       <>
         <Component {...props} />
         {mark === undefined ? null : <RunMarkBadge mark={mark} />}
+        {progress === undefined ? null : (
+          <span className="process-run-progress">
+            <span className="visually-hidden">{PROGRESS_NAME[unit]}</span>
+            {progressText({ progress, unit })}
+          </span>
+        )}
       </>
     );
   }

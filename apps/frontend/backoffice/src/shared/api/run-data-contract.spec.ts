@@ -30,9 +30,35 @@ describe('toRunProcessData', () => {
     });
   });
 
+  it('lê a lista de valores de textos e números', () => {
+    const data = toRunProcessData({
+      order: { values: { itens: ['a', 2], datas: ['2026-12-01'] } },
+    });
+
+    expect(data?.get('order')?.values).toEqual({
+      itens: ['a', 2],
+      datas: ['2026-12-01'],
+    });
+  });
+
+  it('lê o resultado do "para cada": a lista com marcas e com o item sem valor', () => {
+    const data = toRunProcessData({
+      check: { values: { peso: [10, null, 7], ok: [true, false, null] } },
+    });
+
+    expect(data?.get('check')?.values).toEqual({
+      peso: [10, null, 7],
+      ok: [true, false, null],
+    });
+  });
+
   it('deixa de fora a etapa e o valor fora do formato', () => {
     const data = toRunProcessData({
-      order: { values: { lista: ['a'], valor: 1 }, exit: '', note: 3 },
+      order: {
+        values: { lista: [['a']], objetos: [{}], objeto: {}, valor: 1 },
+        exit: '',
+        note: 3,
+      },
       ' ': { values: {} },
       broken: 'texto',
     });

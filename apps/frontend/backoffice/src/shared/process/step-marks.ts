@@ -39,7 +39,16 @@ export function exitKey(params: ExitKeyParams): string {
 /** Estado de uma etapa no diagrama: em curso, esperando os outros caminhos numa junção, ou já concluída. */
 export type StepState = 'active' | 'waiting' | 'done';
 
-/** O que o diagrama marca: o estado de cada etapa alcançada e as saídas percorridas. */
+/** O andamento de um Laço (as passagens contadas e o máximo) ou de um "para cada" (os itens concluídos e o total). */
+export interface StepProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
+/**
+ * O que o diagrama marca: o estado de cada etapa alcançada, as saídas percorridas e o andamento dos Laços e dos "para
+ * cada".
+ */
 export interface StepStates {
   /**
    * Estado de cada etapa por onde a execução passou, pelo endereço (`stepRefOf`); etapa sem estado ainda não foi
@@ -48,6 +57,11 @@ export interface StepStates {
   readonly states: ReadonlyMap<string, StepState>;
   /** Saídas e exceções já percorridas, pela chave de `exitKey`, para destacar as conexões do diagrama. */
   readonly takenExits: ReadonlySet<string>;
+  /**
+   * Andamento de cada Laço com contagem em curso e de cada "para cada" com itens, pelo endereço; o Laço que zerou não
+   * aparece, e a execução gravada antes do campo não tem nenhum.
+   */
+  readonly progress?: ReadonlyMap<string, StepProgress>;
 }
 
 export type RunEventKind =
@@ -63,7 +77,8 @@ export type RunEventKind =
   | 'rule'
   | 'paused'
   | 'resumed'
-  | 'milestone';
+  | 'milestone'
+  | 'loop';
 
 /** Um registro do que aconteceu numa etapa, como o painel do diagrama o mostra. */
 export interface RunEvent {

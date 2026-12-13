@@ -25,6 +25,20 @@ export const MANUAL_COLUMN_CHANGES: readonly ManualColumnChanges[] = [
   'blocked',
 ];
 
+/**
+ * O que o marco faz com a coluna de destino cheia pelo limite rígido: esperar a vaga (`wait`) ou passar do limite
+ * (`exceed`).
+ */
+export type AutomatedMoveAtCapacity = 'wait' | 'exceed';
+
+export const AUTOMATED_MOVES_AT_CAPACITY: readonly AutomatedMoveAtCapacity[] = [
+  'wait',
+  'exceed',
+];
+
+/** WHY: o vínculo gravado antes da opção existir não a traz, e o `board` o lê como `exceed`, o comportamento de antes. */
+const UNSET_MOVE_AT_CAPACITY: AutomatedMoveAtCapacity = 'exceed';
+
 /** O gatilho do vínculo: o cartão que uma pessoa põe na coluna, com o filtro de tipo. */
 export interface BindingTrigger {
   readonly columnId: string;
@@ -50,6 +64,7 @@ export interface BindingData {
   readonly milestones: readonly MilestoneColumn[];
   readonly guardedColumnIds: readonly string[];
   readonly manualColumnChangesDuringRun: ManualColumnChanges;
+  readonly onAutomatedMoveAtCapacity: AutomatedMoveAtCapacity;
   readonly activatedBy: string;
   /** Quando a versão em uso foi ativada (ISO 8601). */
   readonly activatedAt: string;
@@ -119,6 +134,14 @@ function identityOf(value: UnknownRecord): BindingIdentity | null {
   return { bindingKey, version, processId, processVersion };
 }
 
+/** A opção da coluna cheia; ausente vale `exceed`, e um valor que o painel não conhece deixa o vínculo de fora. */
+function moveAtCapacityOf(value: unknown): AutomatedMoveAtCapacity | undefined {
+  if (value === undefined || value === null) {
+    return UNSET_MOVE_AT_CAPACITY;
+  }
+  return knownOption({ value, options: AUTOMATED_MOVES_AT_CAPACITY });
+}
+
 /** Lê um vínculo do contrato do `board`; `null` quando ele sai do formato. */
 export function toBinding(value: unknown): BindingData | null {
   if (!isRecord(value)) {
@@ -131,11 +154,13 @@ export function toBinding(value: unknown): BindingData | null {
     value: value.manualColumnChangesDuringRun,
     options: MANUAL_COLUMN_CHANGES,
   });
+  const atCapacity = moveAtCapacityOf(value.onAutomatedMoveAtCapacity);
   if (
     identity === null ||
     trigger === null ||
     lists === null ||
-    manual === undefined
+    manual === undefined ||
+    atCapacity === undefined
   ) {
     return null;
   }
@@ -144,6 +169,7 @@ export function toBinding(value: unknown): BindingData | null {
     trigger,
     ...lists,
     manualColumnChangesDuringRun: manual,
+    onAutomatedMoveAtCapacity: atCapacity,
     activatedBy: isFilledText(value.activatedBy) ? value.activatedBy : '',
     activatedAt: isFilledText(value.activatedAt) ? value.activatedAt : '',
   };

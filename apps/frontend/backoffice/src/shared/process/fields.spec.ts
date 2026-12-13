@@ -247,6 +247,53 @@ describe('validateValues', () => {
   });
 });
 
+describe('validateValues: lista de valores', () => {
+  const ITEMS = {
+    id: 'itens',
+    label: 'Itens',
+    type: 'list' as const,
+    itemType: 'number' as const,
+    required: true,
+  };
+
+  it('aceita as linhas no tipo dos itens, sem as em branco, e guarda a lista pela chave', () => {
+    const check = validateValues({
+      fields: [{ ...ITEMS, key: 'quantidades' }],
+      values: { itens: ['10', '', ' 2.5 '] },
+    });
+
+    expect(check).toEqual({
+      ok: true,
+      entries: [{ label: 'Itens', value: '10, 2.5' }],
+      data: { quantidades: [10, 2.5] },
+    });
+  });
+
+  it('conta a lista sem linha preenchida como sem valor, e recusa o item fora do tipo', () => {
+    const empty = validateValues({ fields: [ITEMS], values: { itens: [''] } });
+    const wrong = validateValues({
+      fields: [ITEMS],
+      values: { itens: ['1', 'dois'] },
+    });
+    const flag = validateValues({ fields: [ITEMS], values: { itens: true } });
+
+    expect(empty).toEqual({ ok: false, missing: ['Itens'], invalid: [] });
+    expect(wrong).toEqual({ ok: false, missing: [], invalid: ['Itens'] });
+    expect(flag).toEqual({ ok: false, missing: [], invalid: ['Itens'] });
+  });
+
+  it('lê o texto avulso como uma linha, e recusa a lista sem o tipo dos itens', () => {
+    const single = validateValues({ fields: [ITEMS], values: { itens: '7' } });
+    const untyped = validateValues({
+      fields: [{ ...ITEMS, itemType: undefined }],
+      values: { itens: ['7'] },
+    });
+
+    expect(single).toMatchObject({ ok: true, data: { itens: [7] } });
+    expect(untyped).toEqual({ ok: false, missing: [], invalid: ['Itens'] });
+  });
+});
+
 describe('parseFields', () => {
   it('lê a chave e a expressão do valor inicial, e descarta a chave fora do formato', () => {
     const fields = parseFields([
@@ -329,6 +376,26 @@ describe('parseFields', () => {
     ]);
     expect(fields).toEqual([
       { id: 'a', label: 'Texto', type: 'text', required: false },
+    ]);
+  });
+
+  it('lê a lista de valores com o tipo dos itens, e descarta a lista sem tipo conhecido', () => {
+    const fields = parseFields([
+      { id: 'a', label: 'Datas', type: 'list', itemType: 'date' },
+      { id: 'b', label: 'Sem tipo', type: 'list' },
+      { id: 'c', label: 'Tipo estranho', type: 'list', itemType: 'cor' },
+      { id: 'd', label: 'Texto', type: 'text', itemType: 'date' },
+    ]);
+
+    expect(fields).toEqual([
+      {
+        id: 'a',
+        label: 'Datas',
+        type: 'list',
+        itemType: 'date',
+        required: false,
+      },
+      { id: 'd', label: 'Texto', type: 'text', required: false },
     ]);
   });
 

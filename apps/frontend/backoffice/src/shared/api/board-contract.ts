@@ -89,6 +89,22 @@ export interface ChildrenCount {
   readonly done: number;
 }
 
+/** A espera aguarda a vaga na fila da coluna (`waiting`) ou o prazo venceu sem vaga (`expired`). */
+export type CapacityWaitState = 'waiting' | 'expired';
+
+/**
+ * A espera por vaga do cartão na coluna do marco, cheia pelo limite rígido: o marco, a execução que o pediu, a
+ * chegada à fila e o prazo (ISO 8601).
+ */
+export interface CapacityWaitData {
+  readonly columnId: string;
+  readonly milestone: string;
+  readonly runId: string;
+  readonly since: string;
+  readonly deadline: string;
+  readonly state: CapacityWaitState;
+}
+
 export interface CardData {
   readonly id: string;
   readonly boardId: string;
@@ -117,6 +133,8 @@ export interface CardData {
   readonly startPending: boolean;
   /** A tarefa de outro cartão que este cartão filho executa, no formato `<runId>.<activationId>`. */
   readonly delegatedTaskId: string | null;
+  /** A espera por vaga na coluna do marco; `null` sem espera. */
+  readonly capacityWait: CapacityWaitData | null;
   readonly revision: number;
 }
 

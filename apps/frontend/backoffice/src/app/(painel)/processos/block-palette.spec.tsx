@@ -15,11 +15,12 @@ function renderWith(catalog: BlockCatalog, onAdd = vi.fn()) {
 }
 
 describe('BlockPalette', () => {
-  it('lista os dezoito blocos e insere pelo botão', () => {
+  it('lista os vinte blocos e insere pelo botão', () => {
     const onAdd = vi.fn();
     render(<BlockPalette onAdd={onAdd} />);
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(18);
+    expect(screen.getAllByRole('listitem')).toHaveLength(20);
+    expect(screen.getByRole('button', { name: 'Inserir Laço' })).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Inserir Decisão exclusiva' }),
     );

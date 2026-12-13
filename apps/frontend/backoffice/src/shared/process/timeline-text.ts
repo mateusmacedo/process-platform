@@ -1,4 +1,5 @@
 import type { TimelineEntry } from '@/shared/api/run-contract';
+import { milestoneRefusalText } from './milestone-refusals';
 import { isFilledText, isRecord } from './stored-values';
 
 function textOf(value: unknown): string {
@@ -33,9 +34,10 @@ function settledText(entry: TimelineEntry): string {
   if (entry.body.result === 'applied') {
     return `Marco "${milestone}" aplicado: o cartão mudou de coluna`;
   }
+  const reason = textOf(entry.body.reason);
   return withReason(
     `Marco "${milestone}" recusado pelo quadro`,
-    entry.body.reason,
+    milestoneRefusalText(reason) ?? reason,
   );
 }
 

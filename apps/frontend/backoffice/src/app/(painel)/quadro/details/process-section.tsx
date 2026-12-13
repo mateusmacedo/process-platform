@@ -15,7 +15,8 @@ import {
   type CardProcessScope,
   useCardProcessScope,
 } from '../card-process-scope';
-import type { BoardCard } from '../model/board';
+import type { BoardCard, BoardLane } from '../model/board';
+import { CapacityRetry } from './capacity-retry';
 import { runSituation } from './card-run-situation';
 import { ProcessDataSection } from './process-data-section';
 import { ProcessSituation } from './process-situation';
@@ -34,6 +35,8 @@ export interface ProcessSectionProps {
   >;
   readonly onOpenCard: (cardId: string) => void;
   readonly onAnnounce?: Announce;
+  /** As colunas do quadro, que dão o nome, a ocupação e o limite da coluna em que o card espera vaga. */
+  readonly lanes?: readonly BoardLane[];
 }
 
 const NO_ACTIVATIONS: readonly RunActivation[] = [];
@@ -49,6 +52,7 @@ function LoadedProcess({
   commands,
   onOpenCard,
   onAnnounce,
+  lanes,
   scope,
   reading,
 }: Readonly<LoadedProcessProps>) {
@@ -66,7 +70,12 @@ function LoadedProcess({
     latest: reading.timeline[0],
     canDecide: permissions.decide,
     respondsToStep: respondsToAStep({ run, readings, viewer }),
+    capacityWait: card.capacityWait,
+    lanes,
+    canRetryWait: permissions.updateBoard,
   });
+  const canRetryWait =
+    situation.kind === 'capacity-expired' && permissions.updateBoard;
   const inProgress = run !== null && run.lifecycle !== 'closed';
   const canStart =
     card.run === undefined &&
@@ -82,6 +91,14 @@ function LoadedProcess({
   return (
     <div className="d-grid gap-2">
       <ProcessSituation situation={situation} run={run} />
+      {canRetryWait ? (
+        <CapacityRetry
+          cardId={card.id}
+          workspaceId={workspaceId}
+          reread={commands.rereadCard}
+          onRetried={(text) => onAnnounce?.(text)}
+        />
+      ) : null}
       {run && inProgress ? (
         <ProcessSteps
           run={run}
@@ -167,8 +184,9 @@ function ProcessReading(props: Readonly<ProcessReadingProps>) {
 
 /**
  * Seção "Processo" do painel do card, lida do serviço `run`: a situação (com a causa, a última mudança e a próxima
- * ação), as etapas em curso com decidir e delegar, os pedidos de pausar, retomar e cancelar, o início à mão, os dados
- * do processo e a linha do tempo. Quando a execução lida começou ou terminou sem o card saber, pede ao quadro a
+ * ação, e a espera por vaga na coluna do marco que o `board` guarda no card, com "Tentar de novo" quando vence), as
+ * etapas em curso com decidir e delegar, os pedidos de pausar, retomar e cancelar, o início à mão, os dados do processo
+ * e a linha do tempo. Quando a execução lida começou ou terminou sem o card saber, pede ao quadro a
  * releitura dele. Cada ação aparece só para quem tem a permissão dela; a autorização de verdade é do servidor.
  */
 export function ProcessSection(props: Readonly<ProcessSectionProps>) {
