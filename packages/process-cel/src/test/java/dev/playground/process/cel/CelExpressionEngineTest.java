@@ -51,6 +51,12 @@ class CelExpressionEngineTest {
   }
 
   @Test
+  void returnsTheNumbersInsideListsAsDecimals() {
+    assertEquals(List.of(List.of(1.0, 8.0), List.of()),
+        valueOf("[[int(1.5), size(etapas.pedido.nome)], []]"));
+  }
+
+  @Test
   void returnsAGroupOfDataAsIs() {
     assertEquals(ORDER, valueOf("etapas.pedido"));
   }

@@ -27,7 +27,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * Roda os casos de conformidade do dialeto, os mesmos que o Vitest roda contra
  * o adaptador do painel. O arquivo vem de {@code packages/contracts}, copiado
- * para o classpath de teste pelo {@code build.gradle}.
+ * para o classpath de teste pelo {@code build.gradle}. Uma lista do arquivo
+ * vira {@link List}, como o interpretador guarda o campo de lista.
  */
 class CelExpressionEngineConformanceTest {
 
@@ -80,7 +81,13 @@ class CelExpressionEngineConformanceTest {
   }
 
   private static void assertValue(JsonNode expected, Object actual) {
-    if (expected.isNumber()) {
+    if (expected.isArray()) {
+      List<?> items = assertInstanceOf(List.class, actual);
+      assertEquals(expected.size(), items.size());
+      for (int index = 0; index < items.size(); index++) {
+        assertValue(expected.get(index), items.get(index));
+      }
+    } else if (expected.isNumber()) {
       Double number = assertInstanceOf(Double.class, actual);
       assertEquals(expected.doubleValue(), number, 0.0);
     } else if (expected.isBoolean()) {
@@ -124,6 +131,11 @@ class CelExpressionEngineConformanceTest {
   }
 
   private static Object valueOf(JsonNode value) {
+    if (value.isArray()) {
+      List<Object> items = new ArrayList<>();
+      value.forEach(item -> items.add(valueOf(item)));
+      return items;
+    }
     if (value.isNumber()) {
       return value.doubleValue();
     }

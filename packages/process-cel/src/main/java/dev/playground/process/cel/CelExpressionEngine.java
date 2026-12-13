@@ -13,13 +13,15 @@ import dev.cel.parser.CelStandardMacro;
 import dev.cel.runtime.CelRuntime;
 import dev.cel.runtime.CelRuntimeFactory;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Adaptador do {@link ExpressionEngine} com a biblioteca CEL do Java
  * ({@code dev.cel:cel}), no dialeto do ADR 0019: os grupos {@code etapas} e
- * {@code entrada}, cada inteiro escrito tratado como decimal e a data como
- * texto.
+ * {@code entrada}, cada inteiro escrito e cada tamanho tratados como decimal,
+ * a data como texto e a lista de um campo de lista como lista (ADR 0041).
  *
  * <p>
  * WHY: a versão é a 0.13.1 porque a 0.14 e a 0.15 falham na carga com
@@ -68,8 +70,9 @@ public class CelExpressionEngine implements ExpressionEngine {
 
   private static Evaluation run(CelAbstractSyntaxTree parsed, Scope scope) {
     try {
-      CelAbstractSyntaxTree checked = COMPILER
-          .check(DecimalLiterals.of(parsed)).getAst();
+      CelAbstractSyntaxTree decimal = DecimalSizes
+          .of(DecimalLiterals.of(parsed));
+      CelAbstractSyntaxTree checked = COMPILER.check(decimal).getAst();
       Object result = RUNTIME.createProgram(checked)
           .eval(variables(scope));
       return new Evaluated(plain(result));
@@ -91,9 +94,20 @@ public class CelExpressionEngine implements ExpressionEngine {
     return failure.getErrors().get(0).getSourceLocation().getColumn() + 1;
   }
 
+  /**
+   * NOTE: o número sai como {@code double} também dentro de uma lista, como
+   * o tamanho de cada texto em {@code nomes.map(n, size(n))}.
+   */
   private static Object plain(Object result) {
     if (result instanceof Number number) {
       return number.doubleValue();
+    }
+    if (result instanceof List<?> items) {
+      List<Object> plainItems = new ArrayList<>();
+      for (Object item : items) {
+        plainItems.add(plain(item));
+      }
+      return plainItems;
     }
     return result;
   }
