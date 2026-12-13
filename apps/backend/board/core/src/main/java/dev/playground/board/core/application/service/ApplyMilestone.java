@@ -56,7 +56,9 @@ import java.util.Set;
  * encerramento dela, então ninguém espera a resposta), o marco que a versão
  * fixada não conhece, que não tem coluna para o {@code columnId} da resposta,
  * e o pedido que o cartão já espera. Com uma espera aberta, o pedido da mesma
- * coluna entra nela e responde com ela; o de outra coluna a substitui, e cada
+ * coluna entra nela e responde com ela; com a espera vencida da mesma
+ * execução, o pedido a recoloca no fim da fila, com prazo novo, e entra nela;
+ * o de outra coluna a substitui, e cada
  * pedido dela responde recusado com {@code milestone_superseded} (ou
  * aplicado, quando o cartão já está na coluna dela), antes do pedido novo.
  */
@@ -242,10 +244,31 @@ public final class ApplyMilestone {
       return save(reading, answered, Optional.empty(), context)
           .replaceWith(Handling.applied(ALREADY_IN));
     }
+    if (expiredWaitOfTheRun(reading)) {
+      return requeued(reading, context, by);
+    }
     Change<Card> waiting = CardCapacityWaits.join(card, reading.request(),
         by);
     return save(reading, waiting, Optional.empty(), context)
         .replaceWith(Handling.applied("joined the wait for a slot"));
+  }
+
+  private static boolean expiredWaitOfTheRun(Reading reading) {
+    RunId run = reading.command().run();
+    return reading.card().capacityWait()
+        .filter(wait -> wait.isExpiredOf(run)).isPresent();
+  }
+
+  /**
+   * O pedido da execução da espera vencida a recoloca no fim da fila, com
+   * prazo novo, e entra nela: é o {@code retry} do incidente (ADR 0043).
+   */
+  private Uni<Handling> requeued(Reading reading, CommandContext context,
+      Authorship by) {
+    Change<Card> requeued = CardCapacityWaits.requeueWith(reading.card(),
+        reading.request(), waitTimeout, by);
+    return save(reading, requeued, Optional.empty(), context)
+        .replaceWith(Handling.applied("requeued the expired wait for a slot"));
   }
 
   /**

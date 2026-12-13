@@ -51,8 +51,8 @@ public final class CardCapacityWaits {
   }
 
   /**
-   * O pedido da mesma coluna entra na espera, aberta ou vencida, depois dos
-   * anteriores, sem mudar a chegada nem o prazo.
+   * O pedido da mesma coluna entra na espera, depois dos anteriores, sem mudar
+   * a chegada, o prazo nem o estado dela.
    */
   public static Change<Card> join(Card card, CardMilestones.Request request,
       Authorship by) {
@@ -60,6 +60,17 @@ public final class CardCapacityWaits {
     return Change.of(card.withCapacityWait(Optional.of(wait.joined(request))),
         new CapacityWaitJoined(by.occurrence(card.id().value()),
             wait.run().value(), request.milestone(), wait.column().value()));
+  }
+
+  /**
+   * O pedido novo da execução da espera vencida, para a coluna dela: a espera
+   * volta ao fim da fila com o prazo contado de novo, como na nova tentativa
+   * ({@link #retry}), e o pedido entra nela ({@link #join}).
+   */
+  public static Change<Card> requeueWith(Card card,
+      CardMilestones.Request request, Duration timeout, Authorship by) {
+    return retry(card, timeout, by)
+        .andThen(requeued -> join(requeued, request, by));
   }
 
   /** O cartão com a espera vencida, fora da fila. */

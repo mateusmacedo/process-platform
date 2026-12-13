@@ -28,6 +28,7 @@ import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardCapacityWaits;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitEnded;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitJoined;
+import dev.playground.board.core.domain.model.CardFact.CapacityWaitRetried;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitStarted;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.MilestoneApplied;
@@ -40,6 +41,7 @@ import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WipLimit;
 import dev.playground.board.core.domain.port.out.CapacityWaits;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,11 +51,15 @@ import org.junit.jupiter.api.Test;
 class ApplyMilestoneCapacityTest {
 
   private static final CardId CONTRACT = new CardId("card-1");
+  private static final Instant LONG_AGO = NOW.minus(TIMEOUT.plusHours(1));
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final ApplyMilestone applyMilestone = new ApplyMilestone(
       purchases.boards, purchases.columns, purchases.cards, purchases.bindings,
       purchases.waits, TIMEOUT, CLOCK);
+  private final AdmitCapacityWaits admitCapacityWaits = new AdmitCapacityWaits(
+      purchases.boards, purchases.columns, purchases.cards, purchases.waits,
+      CLOCK);
 
   @BeforeEach
   void storeTheRunningContract() {
@@ -84,6 +90,18 @@ class ApplyMilestoneCapacityTest {
 
   private List<DomainFact> facts() {
     return purchases.log.facts();
+  }
+
+  /** O cartão com a espera vencida pelo pedido {@code request}, fora da fila. */
+  private Card expiredWaitBy(String request) {
+    Card waiting = CapacitySamples.waiting(purchases, "card-1", 1, LONG_AGO,
+        request);
+    await(purchases.waits.drop(WORKSPACE, ID,
+        waiting.capacityWait().orElseThrow()));
+    Card expired = CardCapacityWaits.expire(waiting,
+        new Authorship(WORKSPACE, Actor.system(), NOW)).state();
+    purchases.cards.put(WORKSPACE, expired);
+    return expired;
   }
 
   private static CapacityWait waitFor(String milestone,
@@ -303,20 +321,91 @@ class ApplyMilestoneCapacityTest {
   }
 
   @Test
-  void aRequestForTheColumnOfAnExpiredWaitJoinsItOutOfTheQueue() {
+  void aRequestOfTheRunForTheColumnOfAnExpiredWaitPutsItBackInTheQueue() {
     strict(purchases, DOING, 1, 1);
-    apply("evt-1", REVIEWING);
-    CapacityWait open = contract().capacityWait().orElseThrow();
-    purchases.cards.put(WORKSPACE, CardCapacityWaits.expire(contract(),
-        new Authorship(WORKSPACE, Actor.system(), NOW)).state());
-    await(purchases.waits.drop(WORKSPACE, ID, open));
+    expiredWaitBy("evt-a");
+
+    Handling handling = apply("evt-2", REVIEWING);
+
+    assertEquals(Handling.applied("requeued the expired wait for a slot"),
+        handling);
+    CapacityWait wait = contract().capacityWait().orElseThrow();
+    assertEquals(CapacityWait.State.WAITING, wait.state());
+    assertEquals(NOW, wait.since());
+    assertEquals(NOW.plus(TIMEOUT), wait.deadline());
+    assertEquals(List.of(request(REVIEWING, "evt-a", "correlation-card-1"),
+        request(REVIEWING, "evt-2", "correlation-run")), wait.requests());
+    assertEquals(TODO, contract().column());
+    assertEquals(List.of(new CapacityWaits.Queued(WORKSPACE, ID, wait)),
+        purchases.waits.queued());
+    assertEquals(List.of(
+        new CapacityWaitRetried(bySystem("card-1"), "run-card-1", REVIEWING,
+            "c-doing", NOW.plus(TIMEOUT).toString()),
+        new CapacityWaitJoined(bySystem("card-1"), "run-card-1", REVIEWING,
+            "c-doing")),
+        facts());
+  }
+
+  @Test
+  void admitsTheRequeuedWaitWhenASlotOpensAndAnswersTheNewRequest() {
+    strict(purchases, DOING, 1, 1);
+    expiredWaitBy("evt-a");
+    apply("evt-2", REVIEWING);
+    strict(purchases, DOING, 1, 0);
+
+    Handling admitted = await(admitCapacityWaits.execute(
+        AdmitCapacityWaits.Command.inBoard(WORKSPACE, ID, DOING)));
+
+    assertEquals(Handling.applied("admitted=1 settled=0 dropped=0"),
+        admitted);
+    assertEquals(DOING, contract().column());
+    assertEquals(Optional.empty(), contract().capacityWait());
+    assertTrue(purchases.waits.queued().isEmpty());
+    List<DomainFact> answered = factsAfter(2);
+    assertTrue(answered.get(0) instanceof CardMoved);
+    assertEquals(List.of(
+        new CapacityWaitEnded(bySystem("card-1"), "run-card-1", REVIEWING,
+            "c-doing", CardCapacityWaits.ADMITTED),
+        new MilestoneApplied(
+            answering("card-1", "evt-a", "correlation-card-1"), "run-card-1",
+            "card-1", REVIEWING, "applied", "c-doing"),
+        new MilestoneApplied(answering("card-1", "evt-2", "correlation-run"),
+            "run-card-1", "card-1", REVIEWING, "applied", "c-doing")),
+        answered.subList(1, answered.size()));
+  }
+
+  @Test
+  void ignoresTheRepeatedRequestThatPutTheExpiredWaitBackInTheQueue() {
+    strict(purchases, DOING, 1, 1);
+    expiredWaitBy("evt-a");
+    apply("evt-2", REVIEWING);
+
+    Handling repeated = apply("evt-2", REVIEWING);
+
+    assertEquals(Handling.ignored("already waiting for a slot"), repeated);
+    assertEquals(2, facts().size());
+    assertEquals(2, contract().capacityWait().orElseThrow().requests().size());
+    assertEquals(1, purchases.waits.queued().size());
+  }
+
+  @Test
+  void aRequestForTheColumnOfAnExpiredWaitOfAnotherRunOnlyJoinsIt() {
+    strict(purchases, DOING, 1, 1);
+    CapacityWait other = new CapacityWait(DOING, REVIEWING,
+        new RunId("run-other"), CONTRACT, new IdempotencyKey("evt-a"),
+        "correlation-other", LONG_AGO, NOW.minusSeconds(3600),
+        CapacityWait.State.EXPIRED);
+    purchases.cards.put(WORKSPACE, withWait(contract(), other));
 
     Handling handling = apply("evt-2", REVIEWING);
 
     assertEquals(Handling.applied("joined the wait for a slot"), handling);
     CapacityWait wait = contract().capacityWait().orElseThrow();
     assertTrue(wait.isExpired());
+    assertEquals(LONG_AGO, wait.since());
     assertEquals(2, wait.requests().size());
+    assertEquals(List.of(new CapacityWaitJoined(bySystem("card-1"),
+        "run-other", REVIEWING, "c-doing")), facts());
     assertTrue(purchases.waits.queued().isEmpty());
   }
 
@@ -357,12 +446,21 @@ class ApplyMilestoneCapacityTest {
   }
 
   private static Card movedTo(Card card, ColumnId column) {
+    return rebuilt(card, column, card.capacityWait());
+  }
+
+  private static Card withWait(Card card, CapacityWait wait) {
+    return rebuilt(card, card.column(), Optional.of(wait));
+  }
+
+  private static Card rebuilt(Card card, ColumnId column,
+      Optional<CapacityWait> wait) {
     return new Card(card.id(), card.board(), column, card.number(),
         card.position(), card.title(), card.description(), card.type(),
         card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.blockers(), card.relations(),
         card.children(), card.attachments(), card.archival(), card.revision(),
-        card.run(), card.delegation(), card.capacityWait());
+        card.run(), card.delegation(), wait);
   }
 
   @Test

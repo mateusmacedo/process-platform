@@ -125,6 +125,59 @@ class CapacityWaitTest {
   }
 
   @Test
+  void requeuesTheExpiredWaitWithTheNewRequestAtTheEndOfTheQueue() {
+    Card expired = CardCapacityWaits.expire(waiting(), BY_SYSTEM).state();
+    Instant later = AT.plus(Duration.ofHours(30));
+    Authorship bySystemLater = new Authorship(new WorkspaceId("w-1"),
+        Actor.system(), later);
+    Occurrence occurredLater = new Occurrence("w-1", "card-1", "system",
+        later.toString());
+
+    Change<Card> requeued = CardCapacityWaits.requeueWith(expired, SECOND,
+        DAY, bySystemLater);
+
+    CapacityWait wait = requeued.state().capacityWait().orElseThrow();
+    assertTrue(wait.isWaiting());
+    assertEquals(later, wait.since());
+    assertEquals(later.plus(DAY), wait.deadline());
+    assertEquals(List.of(new CardMilestones.Request("Em análise",
+        new IdempotencyKey("evt-1"), "correlation-1"), SECOND),
+        wait.requests());
+    assertEquals(List.of(
+        new CapacityWaitRetried(occurredLater, "run-1", "Em análise",
+            "c-doing", later.plus(DAY).toString()),
+        new CapacityWaitJoined(occurredLater, "run-1", "Conferido",
+            "c-doing")),
+        requeued.facts());
+  }
+
+  @Test
+  void refusesToRequeueAWaitThatHasNotExpired() {
+    Card stillWaiting = waiting();
+    Card withoutWait = card();
+
+    BoardError inTheQueue = assertThrows(BoardError.class,
+        () -> CardCapacityWaits.requeueWith(stillWaiting, SECOND, DAY,
+            BY_SYSTEM));
+    BoardError none = assertThrows(BoardError.class,
+        () -> CardCapacityWaits.requeueWith(withoutWait, SECOND, DAY,
+            BY_SYSTEM));
+
+    assertEquals(BoardError.Code.CAPACITY_WAIT_NOT_EXPIRED, inTheQueue.code());
+    assertEquals(BoardError.Code.CAPACITY_WAIT_NOT_EXPIRED, none.code());
+  }
+
+  @Test
+  void isExpiredOnlyForTheRunThatOpenedTheWait() {
+    CapacityWait inTheQueue = waiting().capacityWait().orElseThrow();
+    CapacityWait expired = inTheQueue.expired();
+
+    assertTrue(expired.isExpiredOf(new RunId("run-1")));
+    assertFalse(expired.isExpiredOf(new RunId("run-2")));
+    assertFalse(inTheQueue.isExpiredOf(new RunId("run-1")));
+  }
+
+  @Test
   void endsTheWaitWithTheOutcome() {
     Change<Card> ended = CardCapacityWaits.end(waiting(),
         CardCapacityWaits.ADMITTED, BY_SYSTEM);
