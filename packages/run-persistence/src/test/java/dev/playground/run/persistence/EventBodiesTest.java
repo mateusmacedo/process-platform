@@ -26,6 +26,7 @@ import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
 import dev.playground.run.core.domain.model.TaskForm.FieldType;
 import dev.playground.run.core.domain.model.TaskForm.FormField;
+import dev.playground.run.core.domain.model.TaskForm.ItemType;
 import dev.playground.run.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.run.core.domain.model.TaskForm.Option;
 import dev.playground.run.core.domain.model.TaskForm.Resolution;
@@ -97,6 +98,43 @@ class EventBodiesTest {
         new TaskDispatched(BY_SYSTEM, "r-1.token-1", "token-1", "c-1", "b-1",
             "p-buy", 2, "approve", "Aprovar", form, Optional.empty(),
             Optional.empty()));
+  }
+
+  @Test
+  void writesTheListFieldWithTheTypeOfItsItemsAndItsInitialTexts()
+      throws JsonProcessingException {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(new FormField("f-items", "Itens", FieldType.LIST, true,
+            List.of(), Optional.of(ItemType.NUMBER))),
+        Map.of("f-items", List.of("1500", "2.5")));
+
+    JsonNode body = JSON.readTree(EventBodies.of(new TaskDispatched(BY_SYSTEM,
+        "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "count",
+        "Contar", form, Optional.empty(), Optional.empty())));
+
+    assertEquals(JSON.readTree("{\"id\":\"f-items\",\"label\":\"Itens\","
+        + "\"type\":\"list\",\"required\":true,\"itemType\":\"number\"}"),
+        body.at("/fields/0"));
+    assertEquals(JSON.readTree("{\"f-items\":[\"1500\",\"2.5\"]}"),
+        body.get("initialValues"));
+  }
+
+  @Test
+  void writesTheItemOfTheTaskOfAForEach() throws JsonProcessingException {
+    for (Object value : List.of("Gráfica Sul", 2.5)) {
+      TaskForm form = new TaskForm(StepKind.FOR_EACH, Resolution.COMPLETE,
+          List.of(), List.of(), List.of(), Map.of(),
+          Optional.of(new TaskForm.Item(1, value)));
+
+      JsonNode body = JSON.readTree(EventBodies.of(new TaskDispatched(
+          BY_SYSTEM, "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2,
+          "quote", "Cotar", form, Optional.empty(), Optional.empty())));
+
+      assertEquals("for-each", body.get("nodeKind").asText());
+      assertEquals(1, body.at("/item/index").asInt());
+      assertEquals(JSON.valueToTree(value), body.at("/item/value"));
+    }
   }
 
   @Test

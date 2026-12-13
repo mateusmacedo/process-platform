@@ -5,8 +5,14 @@ import static dev.playground.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.run.core.domain.model.Activation;
+import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.StepStates;
+import dev.playground.run.core.domain.model.TaskForm;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -108,6 +114,44 @@ class RunItemTest {
         + "\"note\":\"Sem pressa\",\"inputs\":{}},\"sub\":{\"values\":{},"
         + "\"exit\":null,\"note\":null,\"inputs\":{\"valor\":500.0}}}}",
         item.get("steps").s());
+  }
+
+  @Test
+  void readsBackTheItemOfTheTaskOfAForEach() {
+    ProcessRun active = RunSamples.activeRun();
+    Activation quoting = new Activation(new ActivationId("token-9"), "quote",
+        "Cotar", Activation.Waiting.PERSON, Optional.empty(),
+        Optional.of(new TaskForm.Item(1, "Gráfica Sul")));
+    List<Activation> activations = new ArrayList<>(active.activations());
+    activations.add(quoting);
+    ProcessRun withItem = new ProcessRun(active.id(), active.workspace(),
+        active.card(), active.board(), active.process(), active.processName(),
+        active.binding(), active.milestones(), active.trigger(),
+        active.cardAssignee(), active.startedBy(), active.startedAt(),
+        active.lifecycle(), activations, active.steps(), active.pending(),
+        active.closing(), active.revision());
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE, withItem,
+        STORED);
+
+    assertTrue(item.get("activations").s().contains(
+        "\"item\":{\"index\":1,\"value\":\"Gráfica Sul\"}"));
+    assertFalse(item.get("activations").s().contains("\"item\":null"));
+    assertEquals(quoting, RunItem.toRun(item).activations().get(2));
+  }
+
+  @Test
+  void readsBackTheProgressOfTheLoopsInCourse() {
+    ProcessRun active = RunSamples.activeRun();
+    StepStates steps = active.steps().orElseThrow();
+    StepStates looping = new StepStates(steps.states(), steps.takenExits(),
+        steps.data(), Map.of("loop", new StepStates.Progress(2, 3)));
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE,
+        active.markSteps(looping), STORED);
+
+    assertTrue(item.get("steps").s()
+        .endsWith(",\"progress\":{\"loop\":{\"done\":2,\"total\":3}}}"));
+    assertEquals(looping, RunItem.toRun(item).steps().orElseThrow());
   }
 
   @Test

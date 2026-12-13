@@ -1,5 +1,6 @@
 package dev.playground.run.persistence;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.playground.run.core.domain.model.Activation;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Closing;
@@ -7,6 +8,7 @@ import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.Intervention;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.StepStates;
+import dev.playground.run.core.domain.model.TaskForm;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,16 +23,33 @@ import java.util.Optional;
  *
  * <p>
  * NOTE: o estado das etapas gravado antes dos dados do processo não tem
- * {@code data}, e a leitura o devolve sem dados.
+ * {@code data}, e a leitura o devolve sem dados; o gravado antes do Laço não
+ * tem {@code progress}, e a leitura o devolve sem andamento.
  */
 final class RunParts {
 
+  /**
+   * NOTE: {@code item} só existe na tarefa de um item de um "para cada" e
+   * sai do JSON nas demais.
+   */
   record ActivationEntry(String id, String step, String stepName,
-      String waiting, String milestone) {
+      String waiting, String milestone,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ItemEntry item) {
   }
 
+  record ItemEntry(int index, Object value) {
+  }
+
+  /**
+   * WHY: sem Laço em curso, o andamento sai do JSON, e o item da execução
+   * sem Laço fica igual ao gravado antes dele.
+   */
   record StepStatesEntry(Map<String, String> states,
-      List<String> takenExits, Map<String, StepDataEntry> data) {
+      List<String> takenExits, Map<String, StepDataEntry> data,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, ProgressEntry> progress) {
+  }
+
+  record ProgressEntry(int done, int total) {
   }
 
   record StepDataEntry(Map<String, Object> values, String exit, String note,
@@ -53,8 +72,10 @@ final class RunParts {
     for (Activation activation : activations) {
       entries.add(new ActivationEntry(activation.id().value(),
           activation.step(), activation.stepName(),
-          activation.waiting().name(),
-          activation.milestone().orElse(null)));
+          activation.waiting().name(), activation.milestone().orElse(null),
+          activation.item()
+              .map(item -> new ItemEntry(item.index(), item.value()))
+              .orElse(null)));
     }
     return JsonText.write(entries);
   }
@@ -68,7 +89,9 @@ final class RunParts {
           entry.waiting());
       activations.add(new Activation(new ActivationId(entry.id()),
           entry.step(), entry.stepName(), waiting,
-          Optional.ofNullable(entry.milestone())));
+          Optional.ofNullable(entry.milestone()),
+          Optional.ofNullable(entry.item())
+              .map(item -> new TaskForm.Item(item.index(), item.value()))));
     }
     return activations;
   }
@@ -87,8 +110,11 @@ final class RunParts {
           stepData.exit().orElse(null), stepData.note().orElse(null),
           stepData.inputs()));
     }
+    Map<String, ProgressEntry> progress = new LinkedHashMap<>();
+    steps.progress().forEach((step, counted) -> progress.put(step,
+        new ProgressEntry(counted.done(), counted.total())));
     return JsonText.write(
-        new StepStatesEntry(states, steps.takenExits(), data));
+        new StepStatesEntry(states, steps.takenExits(), data, progress));
   }
 
   static StepStates steps(String json) {
@@ -98,7 +124,19 @@ final class RunParts {
       states.put(stored.getKey(), RunTable.stored(StepStates.State.values(),
           StepStates.State::value, stored.getValue()));
     }
-    return new StepStates(states, entry.takenExits(), dataOf(entry.data()));
+    return new StepStates(states, entry.takenExits(), dataOf(entry.data()),
+        progressOf(entry.progress()));
+  }
+
+  private static Map<String, StepStates.Progress> progressOf(
+      Map<String, ProgressEntry> stored) {
+    Map<String, StepStates.Progress> progress = new LinkedHashMap<>();
+    if (stored == null) {
+      return progress;
+    }
+    stored.forEach((step, counted) -> progress.put(step,
+        new StepStates.Progress(counted.done(), counted.total())));
+    return progress;
   }
 
   private static Map<String, StepStates.StepData> dataOf(
