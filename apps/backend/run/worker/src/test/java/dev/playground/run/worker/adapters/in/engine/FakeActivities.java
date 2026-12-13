@@ -2,6 +2,11 @@ package dev.playground.run.worker.adapters.in.engine;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import io.temporal.activity.Activity;
+import io.temporal.activity.ActivityExecutionContext;
+import io.temporal.activity.ActivityInfo;
+import io.temporal.client.ActivityCompletionClient;
+import io.temporal.client.ActivityNotExistsException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
@@ -10,16 +15,21 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import org.jboss.logging.Logger;
 
 /**
  * As atividades do workflow em memória: devolvem os documentos dados e
- * guardam, na ordem, o que o workflow mandou projetar.
+ * guardam, na ordem, o que o workflow mandou projetar. O teste só recebe o
+ * que uma atividade registrou depois de ela concluir no servidor
+ * ({@link #concludeBeforeTheTestSees}).
  */
 public final class FakeActivities implements RunActivities {
 
   private static final long WAIT_SECONDS = 10;
+  private static final Logger LOG = Logger.getLogger(FakeActivities.class);
 
   private final VersionDocuments documents;
+  private final ActivityCompletionClient completions;
   private final List<VersionRequest> loads = new CopyOnWriteArrayList<>();
   private final BlockingQueue<Projection> projections = new LinkedBlockingQueue<>();
   private final BlockingQueue<EngineResult> results = new LinkedBlockingQueue<>();
@@ -37,8 +47,10 @@ public final class FakeActivities implements RunActivities {
   private volatile CountDownLatch projectionGate = new CountDownLatch(0);
   private volatile CountDownLatch projectionHeld = new CountDownLatch(0);
 
-  FakeActivities(VersionDocuments documents) {
+  FakeActivities(VersionDocuments documents,
+      ActivityCompletionClient completions) {
     this.documents = documents;
+    this.completions = completions;
   }
 
   @Override
@@ -73,9 +85,9 @@ public final class FakeActivities implements RunActivities {
   }
 
   @Override
-  public void recordChild(ChildRecord record) {
-    children.add(record);
-    calls.add(record);
+  public void recordChild(ChildRecord child) {
+    children.add(child);
+    calls.add(child);
   }
 
   public List<ChildRecord> children() {
@@ -150,17 +162,47 @@ public final class FakeActivities implements RunActivities {
   public void project(Projection projection) {
     projectionHeld.countDown();
     awaitGate(projectionGate);
+    calls.add(projection);
+    concludeBeforeTheTestSees();
     projections.add(projection);
     queueOf(projectionsByRun, projection.runId()).add(projection);
-    calls.add(projection);
   }
 
   @Override
   public void applyResult(EngineResult result) {
     awaitGate(resultGate);
+    calls.add(result);
+    concludeBeforeTheTestSees();
     results.add(result);
     queueOf(resultsByRun, result.runId()).add(result);
-    calls.add(result);
+  }
+
+  /**
+   * Conclui a atividade em curso no servidor antes de o teste receber o que
+   * ela registrou, como se a projeção só fosse vista depois de o motor
+   * registrar a conclusão.
+   *
+   * <p>
+   * WHY: o teste age assim que recebe o item (cancela, pausa, sinaliza). Com
+   * a atividade ainda aberta, o cancelamento do workflow pede o cancelamento
+   * dela; se ela conclui durante essa tarefa, o servidor real aceita (o evento
+   * da conclusão fica no buffer), mas o servidor em memória do Temporal recusa
+   * a tarefa com {@code ACTIVITY_UNKNOWN} e o workflow para, o que sob carga
+   * fazia os testes falharem por tempo. A atividade que já não existe (o
+   * workflow encerrou enquanto ela rodava) não tem o que concluir, e o item
+   * segue para o teste como antes.
+   */
+  private void concludeBeforeTheTestSees() {
+    ActivityExecutionContext context = Activity.getExecutionContext();
+    context.doNotCompleteOnReturn();
+    try {
+      completions.complete(context.getTaskToken(), null);
+    } catch (ActivityNotExistsException closed) {
+      ActivityInfo info = context.getInfo();
+      LOG.infof("Atividade sem conclusão: o workflow já encerrou; o item segue"
+          + " para o teste workflow=%s atividade=%s", info.getWorkflowId(),
+          info.getActivityType());
+    }
   }
 
   /**
@@ -173,16 +215,19 @@ public final class FakeActivities implements RunActivities {
 
   @Override
   public void rejectDecision(Rejection rejection) {
+    concludeBeforeTheTestSees();
     rejections.add(rejection);
   }
 
   @Override
   public void rejectSignal(SignalRejection rejection) {
+    concludeBeforeTheTestSees();
     signalRejections.add(rejection);
   }
 
   @Override
   public void rejectResolution(ResolutionRejection rejection) {
+    concludeBeforeTheTestSees();
     resolutionRejections.add(rejection);
   }
 

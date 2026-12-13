@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Graph;
@@ -289,7 +290,10 @@ class InterpreterWorkflowIncidentsTest {
       assertEquals(new AssigneeView("role", "r-backup"), again.assignee());
       Duration between = Duration.between(Instant.parse(h.dueAt()),
           Instant.parse(again.dueAt()));
-      assertEquals(Duration.ofHours(2).toMinutes(), between.toMinutes(), 1);
+      long driftMinutes = Math
+          .abs(between.toMinutes() - Duration.ofHours(2).toMinutes());
+      assertTrue(driftMinutes <= 1,
+          () -> "o prazo novo fica a " + between + " do anterior");
       assertEquals(2, reassigned.effects().size());
     }
   }

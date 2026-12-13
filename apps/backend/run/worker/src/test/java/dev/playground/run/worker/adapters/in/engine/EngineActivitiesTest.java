@@ -109,11 +109,11 @@ class EngineActivitiesTest {
   void recordsTheChildRunWithTheMotherAndTheNameOfTheCalledProcess() {
     ProcessRun mother = started();
     publish("p-pay", 3, around(node("pagar", NodeKind.TASK)));
-    ChildRecord record = new ChildRecord("w-1", "r-1", "token-4",
+    ChildRecord recorded = new ChildRecord("w-1", "r-1", "token-4",
         "r-1.token-4", "p-pay", 3, "r-1.token-4/recorded", "corr-1");
 
-    activities.recordChild(record);
-    activities.recordChild(record);
+    activities.recordChild(recorded);
+    activities.recordChild(recorded);
 
     ProcessRun child = runs.get(WORKSPACE, new RunId("r-1.token-4"));
     assertEquals(Optional.of(new ParentRun(RUN,
