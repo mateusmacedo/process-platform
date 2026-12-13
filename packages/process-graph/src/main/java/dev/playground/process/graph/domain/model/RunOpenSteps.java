@@ -77,7 +77,19 @@ public final class RunOpenSteps {
         step.boundaries(), step.fields(), initial, step.role(),
         step.assignee(),
         new RunOpenStep.Times(step.dueIn(), step.deadline(), step.duration(),
-            step.until()));
+            step.until()),
+        itemOf(state, place.ref(), token.id()));
+  }
+
+  /** O item do "para cada" que a ficha conclui, ou {@code null}. */
+  private static RunOpenStep.Item itemOf(RunState state, String ref,
+      String tokenId) {
+    RunCollection collection = state.collections().get(ref);
+    Integer index = collection == null ? null : collection.indexOf(tokenId);
+    if (index == null) {
+      return null;
+    }
+    return new RunOpenStep.Item(index, collection.items().get(index));
   }
 
   private static List<RunOpenStep.Choice> choicesOf(RunStep step,
@@ -106,8 +118,9 @@ public final class RunOpenSteps {
       if (field.initial() == null) {
         continue;
       }
-      RunExpressions.Computed result = RunExpressions.value(expressions,
-          field.initial(), scope);
+      RunExpressions.Computed result = field.isList()
+          ? RunExpressions.items(expressions, field.initial(), scope)
+          : RunExpressions.value(expressions, field.initial(), scope);
       Object value = result.ok() ? formValue(field, result.value()) : null;
       if (value != null) {
         values.put(field.id(), value);
@@ -121,23 +134,58 @@ public final class RunOpenSteps {
     if (RunFieldValues.CHECKBOX.equals(field.type())) {
       return value instanceof Boolean ? value : null;
     }
+    if (field.isList()) {
+      List<String> texts = listValue(field, (List<?>) value);
+      return texts.isEmpty() ? null : texts;
+    }
     if (value instanceof Boolean) {
       return null;
     }
+    return textValue(field.type(), field.options(), value);
+  }
+
+  /**
+   * A lista como a tela a espera: o texto de cada item, como no campo
+   * simples. A lista vazia, a que passa do limite e a que tem um item fora do
+   * tipo ficam de fora inteiras: voltam vazias.
+   *
+   * <p>
+   * NOTE: o campo de lista chega do {@link RunCompiler} sempre com um tipo de
+   * item conhecido.
+   */
+  private static List<String> listValue(StepField field, List<?> items) {
+    if (items.isEmpty() || items.size() > StepField.MAX_ITEMS) {
+      return List.of();
+    }
+    List<String> texts = new ArrayList<>();
+    for (Object item : items) {
+      String text = textValue(field.itemType(), null, item);
+      if (text == null) {
+        return List.of();
+      }
+      texts.add(text);
+    }
+    return List.copyOf(texts);
+  }
+
+  /** O texto de um número ou de um texto que o tipo aceita, ou {@code null}. */
+  private static String textValue(String type, List<String> options,
+      Object value) {
     String text = value instanceof Double number
         ? RunNumbers.text(number)
         : Names.trim((String) value);
     if (text.isEmpty()) {
       return null;
     }
-    return accepts(field, text) ? text : null;
+    return accepts(type, options, text) ? text : null;
   }
 
-  private static boolean accepts(StepField field, String text) {
-    return switch (field.type()) {
+  private static boolean accepts(String type, List<String> options,
+      String text) {
+    return switch (type) {
       case RunFieldValues.NUMBER -> RunFieldValues.isNumber(text);
       case RunFieldValues.DATE -> RunFieldValues.isDateText(text);
-      case StepField.CHOICE -> field.options().contains(text);
+      case StepField.CHOICE -> options.contains(text);
       default -> true;
     };
   }

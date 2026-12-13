@@ -6,6 +6,7 @@ import static dev.playground.process.graph.domain.model.RunGraphs.plan;
 import static dev.playground.process.graph.domain.model.RunGraphs.task;
 import static dev.playground.process.graph.domain.model.RunGraphs.timeout;
 import static dev.playground.process.graph.domain.model.TestGraphs.around;
+import static dev.playground.process.graph.domain.model.TestGraphs.end;
 import static dev.playground.process.graph.domain.model.TestGraphs.graph;
 import static dev.playground.process.graph.domain.model.TestGraphs.link;
 import static dev.playground.process.graph.domain.model.TestGraphs.node;
@@ -39,6 +40,20 @@ class RunCompilerTest {
     assertEquals("Nome", fields.get(0).label());
     assertEquals(List.of("Sim", "Não"), fields.get(1).options());
     assertEquals("x", fields.get(1).initial());
+  }
+
+  @Test
+  void keepsTheListsWithAKnownItemType() {
+    Node form = RunGraphs.withFields(task("t"), RunGraphs.list("a", "number"),
+        RunGraphs.list("b", "color"), RunGraphs.field("c", StepField.LIST),
+        StepField.of("d", "Nome", "text").withItemType("number"));
+
+    List<StepField> fields = step(around(form), "t").fields();
+
+    assertEquals(List.of("a", "d"),
+        fields.stream().map(StepField::id).toList());
+    assertEquals("number", fields.get(0).itemType());
+    assertNull(fields.get(1).itemType());
   }
 
   @Test
@@ -200,6 +215,63 @@ class RunCompilerTest {
 
     assertEquals("Seguir", next.name());
     assertEquals("Ramo", branch.name());
+    assertEquals("Limite atingido", new RunStep.Exit("exhausted",
+        PortMeaning.EXHAUSTED, null, null, null).name());
+  }
+
+  @Test
+  void aForEachLeavesOutTheListFieldsOfItsResult() {
+    Node each = RunGraphs.withFields(node("fe", NodeKind.FOR_EACH),
+        RunGraphs.field("nota", "number"), RunGraphs.list("tags", "text"));
+    Node form = RunGraphs.withFields(task("t"),
+        RunGraphs.list("tags", "text"));
+
+    assertEquals(List.of("nota"), step(around(each), "fe").fields().stream()
+        .map(StepField::id).toList());
+    assertEquals(List.of("tags"), step(around(form), "t").fields().stream()
+        .map(StepField::id).toList());
+  }
+
+  @Test
+  void findsTheLoopsInsideTheCycleOfEachLoop() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.loop("o", 2), task("a"),
+            RunGraphs.loop("i", 2), task("b"), choice("db"), choice("da"),
+            end("e"), RunGraphs.loop("solto", 1), RunGraphs.loop("fora", 1)),
+        List.of(link("s", "o"), link("o", Ports.NEXT, "a"), link("a", "i"),
+            link("i", Ports.NEXT, "b"), link("b", "db"),
+            link("db", "again", "i"), link("db", "done", "da"),
+            link("da", "again", "o"), link("da", "done", "solto"),
+            link("solto", Ports.NEXT, "e"), link("fora", Ports.NEXT, "o")));
+
+    assertEquals(List.of("i"), step(drawing, "o").innerLoops());
+    assertEquals(List.of(), step(drawing, "i").innerLoops());
+    assertEquals(List.of(), step(drawing, "solto").innerLoops());
+    assertEquals(List.of(), step(drawing, "fora").innerLoops());
+    assertEquals(2, step(drawing, "o").maxPasses());
+  }
+
+  @Test
+  void ofTwoLoopsInTheSameCycleOnlyTheFirstContainsTheOther() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.loop("x", 2),
+            RunGraphs.loop("y", 2), task("t"), choice("d"), end("e"),
+            RunGraphs.loop("self", 2)),
+        List.of(link("s", "x"), link("x", Ports.NEXT, "y"),
+            link("y", Ports.NEXT, "t"), link("t", "d"),
+            link("d", "again", "x"), link("d", "done", "self"),
+            link("self", Ports.NEXT, "self"),
+            link("self", Ports.EXHAUSTED, "e")));
+
+    assertEquals(List.of("y"), step(drawing, "x").innerLoops());
+    assertEquals(List.of(), step(drawing, "y").innerLoops());
+    assertEquals(List.of(), step(drawing, "self").innerLoops());
+    assertNull(step(drawing, "x").exit("out"));
+  }
+
+  private static Node choice(String id) {
+    return RunGraphs.gateway(id, NodeKind.DECISION,
+        RunGraphs.branch("again", null), RunGraphs.branch("done", null));
   }
 
   private static RunStep step(Graph drawing, String id) {

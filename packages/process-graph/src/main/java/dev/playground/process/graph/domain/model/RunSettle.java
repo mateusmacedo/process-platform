@@ -80,12 +80,44 @@ final class RunSettle {
       flow.rest(place, RunToken.State.WAITING);
       return;
     }
+    if (step.isLoop()) {
+      passLoop(flow, place);
+      return;
+    }
+    if (step.isForEach()) {
+      RunCollections.start(flow, place);
+      return;
+    }
     RunStep.Resolution resolution = step.resolution();
     if (resolution == null) {
       passThrough(flow, place);
       return;
     }
     stopAt(flow, place, resolution);
+  }
+
+  /**
+   * Conta a passagem pelo Laço e segue por "Repetir" até o máximo; na
+   * passagem seguinte, segue por "Limite atingido" e o contador volta a zero.
+   * Em qualquer passagem, os Laços dentro do ciclo dele também voltam a zero
+   * (ADR 0041).
+   */
+  private static void passLoop(RunFlow flow, RunPlace place) {
+    RunStep step = place.step();
+    int pass = flow.passes(place.ref()) + 1;
+    boolean exhausted = pass > step.maxPasses();
+    for (String inner : step.innerLoops()) {
+      flow.resetPasses(RunRefs.of(place.scope(), inner));
+    }
+    if (exhausted) {
+      flow.resetPasses(place.ref());
+    } else {
+      flow.countPasses(place.ref(), pass);
+    }
+    flow.addEffect(new RunEffect.LoopPassed(place.ref(), step.name(), pass,
+        step.maxPasses(), exhausted));
+    String exitId = exhausted ? Ports.EXHAUSTED : Ports.NEXT;
+    flow.depart(place, step.exit(exitId));
   }
 
   private static void enter(RunFlow flow, RunPlace place, RunPlace entry) {

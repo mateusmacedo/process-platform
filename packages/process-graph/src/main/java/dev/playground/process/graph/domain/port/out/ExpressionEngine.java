@@ -13,9 +13,11 @@ import java.util.Objects;
  * NOTE: os valores que uma expressão enxerga são {@link Double} (qualquer
  * número, inclusive o inteiro escrito na expressão), {@link Boolean} e
  * {@link String} (texto e data no formato {@code AAAA-MM-DD}, que compara
- * como texto). O que não dá para calcular ou conferir volta como valor, nunca
- * como exceção, com o motivo seguro para exibir. Não faz I/O e não lê
- * relógio: é determinística.
+ * como texto), e a lista de um campo de lista é uma {@link List} desses
+ * números ou textos (ADR 0041), que a expressão percorre com {@code size()},
+ * {@code in} e as macros. O que não dá para calcular ou conferir volta como
+ * valor, nunca como exceção, com o motivo seguro para exibir. Não faz I/O e
+ * não lê relógio: é determinística.
  */
 public interface ExpressionEngine {
 

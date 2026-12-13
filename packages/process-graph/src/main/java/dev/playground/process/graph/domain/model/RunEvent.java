@@ -15,8 +15,9 @@ import java.util.Objects;
  * NOTE: {@code step} é o endereço da etapa ({@code <subprocesso>/<nó>});
  * {@code token} é o id da ficha que a resposta viu e pode faltar: sem ele,
  * vale a ficha mais antiga parada na etapa; com ele, a ficha precisa ainda
- * estar ali. {@code values} são os valores pelo id do campo: texto, número
- * ou, na caixa de marcação, verdadeiro ou falso. {@code note} pode faltar.
+ * estar ali. {@code values} são os valores pelo id do campo: texto, número,
+ * na caixa de marcação verdadeiro ou falso e, no campo de lista, a lista dos
+ * itens. {@code note} pode faltar.
  */
 public sealed interface RunEvent {
 

@@ -11,8 +11,11 @@ import java.util.Objects;
  *
  * <p>
  * NOTE: {@code values} são os campos pela chave ou, no subprocesso, as
- * saídas declaradas, com {@link Double}, {@link Boolean} ou {@link String};
- * o campo sem valor fica ausente. {@code exit} é o nome da saída seguida,
+ * saídas declaradas, com {@link Double}, {@link Boolean} ou {@link String},
+ * ou, no campo de lista, uma {@link java.util.List} de {@link Double} ou de
+ * {@link String} (ADR 0041); o campo sem valor fica ausente. No "para cada",
+ * cada campo é a lista dos valores dos itens, com {@code null} na posição do
+ * item sem valor. {@code exit} é o nome da saída seguida,
  * {@code note} a observação de quem agiu (os dois podem faltar), e
  * {@code inputs} as entradas que o subprocesso recebeu ao começar.
  */

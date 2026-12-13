@@ -33,6 +33,9 @@ final class RunActions {
       return refused(check.refusal());
     }
     String cleanNote = cleanText(note);
+    if (RunCollections.isItem(target)) {
+      return RunCollections.completeItem(target, check, cleanNote, by);
+    }
     RunEffect effect = new RunEffect.StepResolved(target.place().ref(),
         step.name(), by, List.of(), check.entries(), cleanNote);
     List<RunStep.Way> ways = new ArrayList<>();

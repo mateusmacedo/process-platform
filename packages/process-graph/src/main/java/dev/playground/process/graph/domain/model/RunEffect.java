@@ -117,6 +117,15 @@ public sealed interface RunEffect {
   }
 
   /**
+   * A ficha passou por um Laço: {@code pass} é a passagem contada, de 1 em
+   * diante; até {@code maxPasses} ela segue por "Repetir", e na seguinte
+   * ({@code exhausted}) segue por "Limite atingido" e o contador volta a zero.
+   */
+  record LoopPassed(String step, String name, int pass, int maxPasses,
+      boolean exhausted) implements RunEffect {
+  }
+
+  /**
    * Um problema na etapa que não parou a execução, como uma entrada de
    * subprocesso que não pôde ser calculada.
    */

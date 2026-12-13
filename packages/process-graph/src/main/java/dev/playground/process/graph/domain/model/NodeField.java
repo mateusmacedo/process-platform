@@ -70,7 +70,12 @@ public enum NodeField {
   DATA_OUTPUTS("dataOutputs", FieldType.DATA_MAPPINGS, "Dados de saída",
       "dados de saída"),
   MILESTONE("milestone", FieldType.TEXT, "Marco do quadro",
-      "marco do quadro");
+      "marco do quadro"),
+  MAX_PASSES("maxPasses", FieldType.NUMBER, "Máximo de passagens",
+      "máximo de passagens"),
+  SOURCE("source", FieldType.TEXT, "Lista de origem", "lista de origem"),
+  MAX_CONCURRENCY("maxConcurrency", FieldType.NUMBER,
+      "Itens ao mesmo tempo", "itens ao mesmo tempo");
 
   private final String jsonName;
   private final FieldType type;

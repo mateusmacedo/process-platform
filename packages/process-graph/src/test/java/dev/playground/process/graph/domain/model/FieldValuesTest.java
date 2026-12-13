@@ -149,6 +149,9 @@ class FieldValuesTest {
     assertEquals("events", NodeCategory.EVENTS.value());
     assertEquals("many", InputLimit.MANY.value());
     assertEquals("verdicts", OutputMode.VERDICTS.value());
+    assertEquals("passes", OutputMode.PASSES.value());
+    assertEquals("exhausted", PortMeaning.EXHAUSTED.value());
+    assertEquals("number", FieldType.NUMBER.value());
     assertEquals("exception", PortMeaning.EXCEPTION.value());
     assertEquals("expected", Requirement.EXPECTED.value());
     assertEquals("step-fields", FieldType.STEP_FIELDS.value());
@@ -180,12 +183,14 @@ class FieldValuesTest {
 
   @Test
   void everyNodeKindHasItsWrittenNameAndLabel() {
-    assertEquals(18, NodeKind.values().length);
+    assertEquals(20, NodeKind.values().length);
+    assertEquals("Para cada", NodeKind.FOR_EACH.label());
     assertEquals(NodeKind.HUMAN_TASK, NodeKind.fromValue("human-task").get());
     assertEquals("Tarefa humana", NodeKind.HUMAN_TASK.label());
-    assertTrue(NodeKind.fromValue("loop").isEmpty());
+    assertEquals("Laço", NodeKind.LOOP.label());
+    assertTrue(NodeKind.fromValue("mystery").isEmpty());
     assertEquals(NodeKind.TASK, NodeKind.of(null));
-    assertEquals(NodeKind.TASK, NodeKind.of("loop"));
+    assertEquals(NodeKind.TASK, NodeKind.of("mystery"));
     assertEquals(Arrays.asList(NodeKind.values()).size(),
         NodeTypes.all().size());
   }

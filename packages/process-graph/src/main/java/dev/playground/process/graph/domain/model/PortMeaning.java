@@ -9,6 +9,7 @@ public enum PortMeaning {
   EXPIRED("expired"),
   APPROVED("approved"),
   REJECTED("rejected"),
+  EXHAUSTED("exhausted"),
   EXCEPTION("exception");
 
   private final String value;

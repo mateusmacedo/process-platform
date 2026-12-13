@@ -52,7 +52,8 @@ final class RunCompiler {
         steps.add(stepOf(level, node, keys.get(node.id())));
       }
     }
-    return new RunLevel(start.id(), steps);
+    return new RunLevel(start.id(),
+        RunLoops.withInnerLoops(start.id(), steps));
   }
 
   private static Node firstStart(Graph graph) {
@@ -84,7 +85,7 @@ final class RunCompiler {
         fieldsOf(node),
         subprocess ? mappingsOf(node.data().dataInputs()) : List.of(),
         subprocess ? mappingsOf(node.data().dataOutputs()) : List.of(),
-        subprocess ? innerOf(level, node) : null);
+        subprocess ? innerOf(level, node) : null, List.of());
   }
 
   /** O papel do nó ou, sem ele, o nome da raia em que o nó está. */
@@ -167,6 +168,10 @@ final class RunCompiler {
   /**
    * Os campos que dá para preencher, com a chave de cada um: nome sem
    * espaço nas pontas e lista só com as opções escritas, sem repetir id.
+   *
+   * <p>
+   * NOTE: no "para cada", o campo de lista fica de fora, porque o resultado
+   * de cada campo já é uma lista, e não há lista de listas (ADR 0041).
    */
   private static List<StepField> fieldsOf(Node node) {
     if (!node.type().hasStepFields()) {
@@ -178,7 +183,8 @@ final class RunCompiler {
     List<StepField> fields = new ArrayList<>();
     for (StepField field : drawn) {
       StepField readable = readable(field, keys.get(field.id()));
-      if (readable != null && ids.add(readable.id())) {
+      boolean nested = node.kind() == NodeKind.FOR_EACH && field.isList();
+      if (readable != null && !nested && ids.add(readable.id())) {
         fields.add(readable);
       }
     }
@@ -198,8 +204,12 @@ final class RunCompiler {
         return null;
       }
     }
+    if (field.lacksItemType()) {
+      return null;
+    }
+    String itemType = field.isList() ? field.itemType() : null;
     return new StepField(field.id(), label, field.type(), field.required(),
-        options, key, RunStep.filled(field.initial()));
+        options, key, RunStep.filled(field.initial()), itemType);
   }
 
   private static List<String> optionsOf(List<String> written) {

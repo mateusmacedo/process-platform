@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class NodeTypesTest {
 
   @Test
-  void listsTheEighteenKindsInTheOrderOfTheEditorLibrary() {
+  void listsTheTwentyKindsInTheOrderOfTheEditorLibrary() {
     List<String> order = new ArrayList<>();
     for (NodeType type : NodeTypes.all()) {
       order.add(type.kind().value());
@@ -23,7 +23,8 @@ class NodeTypesTest {
     assertEquals(List.of("start", "wait-event", "timer", "exception", "end",
         "task", "human-task", "approval", "automated-task", "send-message",
         "subprocess", "decision", "merge", "inclusive-split",
-        "inclusive-join", "parallel-split", "parallel-join", "annotation"),
+        "inclusive-join", "parallel-split", "parallel-join", "loop",
+        "for-each", "annotation"),
         order);
   }
 
@@ -34,6 +35,8 @@ class NodeTypesTest {
     assertType(NodeKind.WAIT_EVENT, InputLimit.ONE, OutputMode.EVENTS);
     assertType(NodeKind.DECISION, InputLimit.ONE, OutputMode.BRANCHES);
     assertType(NodeKind.MERGE, InputLimit.MANY, OutputMode.SINGLE);
+    assertType(NodeKind.LOOP, InputLimit.MANY, OutputMode.PASSES);
+    assertType(NodeKind.FOR_EACH, InputLimit.ONE, OutputMode.SINGLE);
     assertType(NodeKind.EXCEPTION, InputLimit.NONE, OutputMode.SINGLE);
     assertType(NodeKind.END, InputLimit.MANY, OutputMode.NONE);
     assertType(NodeKind.ANNOTATION, InputLimit.NONE, OutputMode.NONE);
@@ -66,6 +69,14 @@ class NodeTypesTest {
         NodeField.OUTCOME_LABEL));
     assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.SUBPROCESS,
         NodeField.CALLED));
+    assertEquals(Requirement.REQUIRED, requirementOf(NodeKind.LOOP,
+        NodeField.MAX_PASSES));
+    assertEquals(Requirement.REQUIRED, requirementOf(NodeKind.FOR_EACH,
+        NodeField.SOURCE));
+    assertEquals(Requirement.REQUIRED, requirementOf(NodeKind.FOR_EACH,
+        NodeField.MAX_CONCURRENCY));
+    assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.FOR_EACH,
+        NodeField.FIELDS));
   }
 
   @Test
@@ -103,7 +114,9 @@ class NodeTypesTest {
     assertEquals(PortMeaning.EXCEPTION, NodeTypes.of(NodeKind.EXCEPTION)
         .outputPorts().get(0).meaning());
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
-    assertEquals(2, NodeTypes.VERSION);
+    assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
+        .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
+    assertEquals(3, NodeTypes.VERSION);
   }
 
   @Test
@@ -138,6 +151,11 @@ class NodeTypesTest {
     assertEquals(List.of(), Ports.outputsOf(node("e", NodeKind.END)));
     assertEquals(List.of(new OutputPort("out", PortMeaning.NEXT, null)),
         Ports.outputsOf(node("t", NodeKind.TASK)));
+    assertEquals(List.of(new OutputPort(Ports.NEXT, PortMeaning.NEXT,
+        "Repetir"),
+        new OutputPort(Ports.EXHAUSTED, PortMeaning.EXHAUSTED,
+            "Limite atingido")),
+        Ports.outputsOf(node("l", NodeKind.LOOP)));
   }
 
   @Test

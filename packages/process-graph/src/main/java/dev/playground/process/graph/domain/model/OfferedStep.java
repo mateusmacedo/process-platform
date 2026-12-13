@@ -63,6 +63,22 @@ public record OfferedStep(String nodeId, String key, String name,
     return keys;
   }
 
+  /**
+   * As chaves dos campos de lista do nó, que um "para cada" pode ler como
+   * fonte (ADR 0041).
+   */
+  public static List<String> listKeys(Node node) {
+    List<StepField> fields = node.data().fields();
+    Map<String, String> keys = fieldKeys(fields);
+    List<String> lists = new ArrayList<>();
+    for (StepField field : fields) {
+      if (field.isList()) {
+        lists.add(keys.get(field.id()));
+      }
+    }
+    return lists;
+  }
+
   /** A chave de cada campo, pelo id do campo, com as do motor reservadas. */
   static Map<String, String> fieldKeys(List<StepField> fields) {
     Map<String, String> keys = new LinkedHashMap<>();

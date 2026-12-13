@@ -12,6 +12,11 @@ import java.util.regex.Pattern;
  * os campos dela como o {@code validateValues} do painel
  * ({@code fields.ts}): cada campo obrigatório com valor e nenhum valor fora
  * do tipo. Valor de campo que a etapa não tem é ignorado.
+ *
+ * <p>
+ * NOTE: o valor da lista é uma lista de até {@link StepField#MAX_ITEMS}
+ * itens, cada um pela regra do tipo do item; a lista vazia conta como sem
+ * valor, e um item fora do tipo recusa a lista inteira (ADR 0041).
  */
 final class RunFieldValues {
 
@@ -20,6 +25,7 @@ final class RunFieldValues {
   static final String DATE = "date";
 
   private static final String CHECKED_TEXT = "Sim";
+  private static final String ITEM_SEPARATOR = ", ";
   private static final String UNCHECKED_TEXT = "Não";
   private static final Pattern DATE_ONLY = Pattern
       .compile("^(\\d{4})-(\\d{2})-(\\d{2})$");
@@ -117,6 +123,9 @@ final class RunFieldValues {
     if (!present) {
       return Reading.EMPTY;
     }
+    if (field.isList()) {
+      return readList(field, value);
+    }
     if (value instanceof Number number && NUMBER.equals(field.type())) {
       return readNumber(number.doubleValue());
     }
@@ -124,7 +133,49 @@ final class RunFieldValues {
       return Reading.INVALID;
     }
     String text = Names.trim(written);
-    return text.isEmpty() ? Reading.EMPTY : readText(field, text);
+    return text.isEmpty()
+        ? Reading.EMPTY
+        : readText(field.type(), field.options(), text);
+  }
+
+  /**
+   * NOTE: na trilha, os itens aparecem juntos, separados por vírgula, cada um
+   * como o campo simples do mesmo tipo aparece.
+   */
+  private static Reading readList(StepField field, Object value) {
+    if (field.lacksItemType() || !(value instanceof List<?> items)) {
+      return Reading.INVALID;
+    }
+    if (items.isEmpty()) {
+      return Reading.EMPTY;
+    }
+    if (items.size() > StepField.MAX_ITEMS) {
+      return Reading.INVALID;
+    }
+    List<String> shown = new ArrayList<>();
+    List<Object> data = new ArrayList<>();
+    for (Object item : items) {
+      Reading reading = readItem(field.itemType(), item);
+      if (reading.state() != Reading.State.FILLED) {
+        return Reading.INVALID;
+      }
+      shown.add(reading.text());
+      data.add(reading.data());
+    }
+    return Reading.filled(String.join(ITEM_SEPARATOR, shown),
+        List.copyOf(data));
+  }
+
+  /** Um item da lista: sem valor, o item em branco é recusado. */
+  private static Reading readItem(String itemType, Object item) {
+    if (item instanceof Number number && NUMBER.equals(itemType)) {
+      return readNumber(number.doubleValue());
+    }
+    if (!(item instanceof String written)) {
+      return Reading.INVALID;
+    }
+    String text = Names.trim(written);
+    return text.isEmpty() ? Reading.INVALID : readText(itemType, null, text);
   }
 
   /**
@@ -158,19 +209,19 @@ final class RunFieldValues {
    * NOTE: nos dados a data segue como {@code AAAA-MM-DD}, que compara certo
    * como texto; na trilha, como {@code DD/MM/AAAA}.
    */
-  private static Reading readText(StepField field, String text) {
-    if (NUMBER.equals(field.type())) {
+  private static Reading readText(String type, List<String> options,
+      String text) {
+    if (NUMBER.equals(type)) {
       return isNumber(text)
           ? Reading.filled(text, Double.parseDouble(text))
           : Reading.INVALID;
     }
-    if (DATE.equals(field.type())) {
+    if (DATE.equals(type)) {
       String shown = calendarDate(text);
       return shown == null ? Reading.INVALID : Reading.filled(shown, text);
     }
-    if (StepField.CHOICE.equals(field.type())) {
-      boolean listed = field.options() != null
-          && field.options().contains(text);
+    if (StepField.CHOICE.equals(type)) {
+      boolean listed = options != null && options.contains(text);
       return listed ? Reading.filled(text, text) : Reading.INVALID;
     }
     return Reading.filled(text, text);

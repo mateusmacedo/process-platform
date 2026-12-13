@@ -19,6 +19,7 @@ public enum FieldType {
   NODE_REFERENCE("node-reference", String.class, null),
   BRANCH_REFERENCE("branch-reference", String.class, null),
   BOOLEAN("boolean", Boolean.class, null),
+  NUMBER("number", Double.class, null),
   DURATION("duration", Duration.class, null),
   SCHEDULE("schedule", Schedule.class, null),
   BRANCHES("branches", List.class, Branch.class),

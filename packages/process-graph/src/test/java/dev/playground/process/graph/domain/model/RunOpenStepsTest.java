@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -111,6 +112,40 @@ class RunOpenStepsTest {
 
     assertEquals(Map.of("n", "1500", "d", "2026-12-08", "c", "B", "b", true,
         "t", "olá"), open.get(0).initialValues());
+  }
+
+  @Test
+  void computesTheListsTheFieldsStartWith() {
+    Node form = withFields(task("t"),
+        RunGraphs.list("n", "number").withInitial("numbers"),
+        RunGraphs.list("d", "date").withInitial("dates"),
+        RunGraphs.list("t", "text").withInitial("texts"),
+        RunGraphs.list("e", "text").withInitial("empty"),
+        RunGraphs.list("o", "date").withInitial("texts"),
+        RunGraphs.list("m", "text").withInitial("mixed"),
+        RunGraphs.list("l", "text").withInitial("long"),
+        RunGraphs.list("s", "text").withInitial("single"),
+        RunGraphs.list("b", "text").withInitial("blanks"),
+        RunGraphs.list("i", "text").withInitial("nested"),
+        RunGraphs.field("x", "text").withInitial("texts"));
+    ScriptedExpressions expressions = new ScriptedExpressions()
+        .returning("numbers", List.of(1500.0, 2.5))
+        .returning("dates", List.of("2026-12-08"))
+        .returning("texts", List.of(" a ", "b"))
+        .returning("empty", List.of())
+        .returning("mixed", List.of("a", true))
+        .returning("long",
+            Collections.nCopies(StepField.MAX_ITEMS + 1, "a"))
+        .returning("single", "a").returning("blanks", List.of("a", " "))
+        .returning("nested", List.of(List.of("a")));
+    RunDriver run = RunDriver.started(around(form), expressions);
+
+    List<RunOpenStep> open = RunOpenSteps.of(run.plan(), run.state(),
+        expressions);
+
+    assertEquals(Map.of("n", List.of("1500", "2.5"), "d",
+        List.of("2026-12-08"), "t", List.of("a", "b")),
+        open.get(0).initialValues());
   }
 
   @Test

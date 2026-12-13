@@ -8,18 +8,23 @@ import java.util.Objects;
 
 /**
  * O estado de uma execução entre dois acontecimentos, imutável: as fichas
- * paradas, as saídas já percorridas, o que cada etapa produziu, o desfecho e
- * o último marco do quadro alcançado.
+ * paradas, as saídas já percorridas, o que cada etapa produziu, o desfecho,
+ * o último marco do quadro alcançado e as passagens contadas em cada Laço.
  *
  * <p>
  * NOTE: {@code takenExits} guarda as chaves {@code <endereço>:<saída>} sem
  * repetição, na ordem em que foram percorridas pela primeira vez;
  * {@code data} guarda os dados pelo endereço da etapa. {@code outcome} só
  * existe na execução concluída, e {@code milestone} pode faltar.
+ * {@code passes} guarda, pelo endereço do Laço, as passagens contadas desde
+ * a última vez que o contador dele voltou a zero; o Laço zerado fica fora
+ * (ADR 0041). {@code collections} guarda, pelo endereço do "para cada", os
+ * itens dele enquanto há item por terminar.
  */
 public record RunState(Status status, List<RunToken> tokens, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,
-    RunStep.Outcome outcome, Milestone milestone) {
+    RunStep.Outcome outcome, Milestone milestone,
+    Map<String, Integer> passes, Map<String, RunCollection> collections) {
 
   public enum Status {
     RUNNING,
@@ -45,6 +50,26 @@ public record RunState(Status status, List<RunToken> tokens, int nextToken,
     tokens = List.copyOf(tokens);
     takenExits = List.copyOf(takenExits);
     data = Collections.unmodifiableMap(new LinkedHashMap<>(data));
+    passes = Collections.unmodifiableMap(new LinkedHashMap<>(passes));
+    collections = Collections
+        .unmodifiableMap(new LinkedHashMap<>(collections));
+  }
+
+  /** O estado sem nenhum "para cada" em curso. */
+  public RunState(Status status, List<RunToken> tokens, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      RunStep.Outcome outcome, Milestone milestone,
+      Map<String, Integer> passes) {
+    this(status, tokens, nextToken, takenExits, data, outcome, milestone,
+        passes, Map.of());
+  }
+
+  /** O estado sem nenhum Laço contado. */
+  public RunState(Status status, List<RunToken> tokens, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      RunStep.Outcome outcome, Milestone milestone) {
+    this(status, tokens, nextToken, takenExits, data, outcome, milestone,
+        Map.of());
   }
 
   /** A execução antes do início: sem ficha, sem dado. */
