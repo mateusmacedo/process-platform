@@ -550,7 +550,8 @@ expect_facts() {
 
 # A tarefa como ela está agora, no corpo da última resposta.
 read_task() {
-  call 200 GET "${tasks_url}/$1"
+  local task_ref="$1"
+  call 200 GET "${tasks_url}/${task_ref}"
 }
 
 # Cria o processo com o documento, publica a versão 1 (semântica 2) e deixa o id em published_process_id.
@@ -705,7 +706,9 @@ send_signal() {
 }
 
 expect_error_code() {
-  [[ "$(jq -r .error.code "${body}")" == "$1" ]] || fail "$2: a recusa veio com $(jq -c .error "${body}"), e devia ser $1"
+  local expected_code="$1" refusal="$2"
+  [[ "$(jq -r .error.code "${body}")" == "${expected_code}" ]] ||
+    fail "${refusal}: a recusa veio com $(jq -c .error "${body}"), e devia ser ${expected_code}"
 }
 
 timer_run=""
