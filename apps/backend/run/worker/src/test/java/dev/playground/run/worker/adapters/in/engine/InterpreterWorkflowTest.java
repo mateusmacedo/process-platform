@@ -870,10 +870,6 @@ class InterpreterWorkflowTest {
     }
   }
 
-  /**
-   * Tarefa humana {@code h} com prazo de 1 h: a saída leva a {@code done} e o
-   * prazo expirado a {@code late}, as duas tarefas antes do Fim.
-   */
   /** O Início, o temporizador de 1 hora, a etapa seguinte e o Fim. */
   private static Graph timerFlow() {
     Node timer = node("tm", NodeKind.TIMER).with(NodeField.DURATION,
@@ -998,6 +994,10 @@ class InterpreterWorkflowTest {
     }
   }
 
+  /**
+   * Tarefa humana {@code h} com prazo de 1 h: a saída leva a {@code done} e o
+   * prazo expirado a {@code late}, as duas tarefas antes do Fim.
+   */
   private static Graph expiringFlow() {
     Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
         RunGraphs.hours(1));

@@ -1,23 +1,18 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.CancelPropagation;
 import dev.playground.process.graph.domain.model.ExpiryPolicy;
-import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.InterpreterResult;
 import dev.playground.process.graph.domain.model.RunEffect;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunOpenStep;
-import dev.playground.process.graph.domain.model.RunOpenSteps;
-import dev.playground.process.graph.domain.model.RunOutputs;
 import dev.playground.process.graph.domain.model.RunState;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.process.graph.domain.model.SubprocessCalls;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Incident;
 import dev.playground.run.core.domain.model.ResolutionKind;
@@ -232,6 +227,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final String COMPENSATION_PREFIX = "compensation-";
   private static final String COMPENSATING = "/compensating";
   static final String BEING_CANCELLED = "A execução está sendo cancelada.";
+  private static final String NOT_STARTED = "A execução ainda não começou.";
+  private static final String ALREADY_CLOSED = "A execução já foi encerrada.";
 
   // WHY: a atividade tenta de novo sem limite (o motor é a verdade, e a
   // projeção só falta enquanto o DynamoDB ou o process estiverem fora), com a
@@ -246,8 +243,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunActivities activities = Workflow
       .newActivityStub(RunActivities.class, ACTIVITY_OPTIONS);
-  private final ExpressionEngine expressions = new CelExpressionEngine();
-  private final Interpreter interpreter = new Interpreter(expressions);
+  private final RunInterpreter interpreter = new RunInterpreter();
   private final Deque<Pending> queue = new ArrayDeque<>();
   private final List<MilestoneAnswer> answers = new ArrayList<>();
   private final Set<String> answered = new HashSet<>();
@@ -256,7 +252,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Set<String> signalled = new HashSet<>();
   private final List<SignalInput> held = new ArrayList<>();
   private final List<Gated> gate = new ArrayList<>();
-  private final Map<String, OpenIncident> incidents = new LinkedHashMap<>();
+  private final Map<String, OpenIncident> openIncidents = new LinkedHashMap<>();
   private final Set<String> resolving = new HashSet<>();
   private final Map<String, AssigneeView> reassigned = new HashMap<>();
   private final Set<String> expiries = new HashSet<>();
@@ -422,11 +418,10 @@ public class InterpreterWorkflow implements RunWorkflow {
       return;
     }
     if (state == null) {
-      throw refusal(Decisions.STEP_ALREADY_RESOLVED,
-          "A execução ainda não começou.");
+      throw refusal(Decisions.STEP_ALREADY_RESOLVED, NOT_STARTED);
     }
     if (state.status() != RunState.Status.RUNNING) {
-      throw refusal(Decisions.RUN_CLOSED, "A execução já foi encerrada.");
+      throw refusal(Decisions.RUN_CLOSED, ALREADY_CLOSED);
     }
     if (paused) {
       throw refusal(Decisions.RUN_PAUSED, "A execução está pausada.");
@@ -474,11 +469,10 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void validateSignal(SignalInput signal) {
     if (state == null) {
-      throw refusal(SignalInput.ACTIVATION_NOT_WAITING,
-          "A execução ainda não começou.");
+      throw refusal(SignalInput.ACTIVATION_NOT_WAITING, NOT_STARTED);
     }
     if (state.status() != RunState.Status.RUNNING) {
-      throw refusal(SignalInput.RUN_CLOSED, "A execução já foi encerrada.");
+      throw refusal(SignalInput.RUN_CLOSED, ALREADY_CLOSED);
     }
     if (!awaitsSignal(signal)) {
       throw refusal(SignalInput.ACTIVATION_NOT_WAITING,
@@ -500,17 +494,15 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void validateResolveIncident(ResolutionInput resolution) {
     if (state == null) {
-      throw refusal(ResolutionInput.INCIDENT_RESOLVED,
-          "A execução ainda não começou.");
+      throw refusal(ResolutionInput.INCIDENT_RESOLVED, NOT_STARTED);
     }
     if (!isRunning() && !closingParked()) {
-      throw refusal(ResolutionInput.RUN_CLOSED,
-          "A execução já foi encerrada.");
+      throw refusal(ResolutionInput.RUN_CLOSED, ALREADY_CLOSED);
     }
     if (paused) {
       throw refusal(ResolutionInput.RUN_PAUSED, "A execução está pausada.");
     }
-    OpenIncident open = incidents.get(resolution.incidentId());
+    OpenIncident open = openIncidents.get(resolution.incidentId());
     if (open == null || resolving.contains(resolution.incidentId())) {
       throw refusal(ResolutionInput.INCIDENT_RESOLVED,
           "O incidente não está aberto.");
@@ -603,7 +595,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     return new RunView(completed ? RunView.COMPLETED : RunView.RUNNING,
         paused, outcome == null ? null : outcome.kind(),
         outcome == null ? null : outcome.label(), null, dataOf(state),
-        openSteps(), RunOutputs.offeredBy(plan, state));
+        openSteps(), RunInterpreter.offeredBy(plan, state));
   }
 
   /** Os valores que cada etapa gravou, pela chave dela. */
@@ -774,7 +766,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private void openTaskIncident(RunOpenStep step) {
     dispatched.remove(step.token());
     String id = INCIDENT_PREFIX + (++incidentCount);
-    incidents.put(id,
+    openIncidents.put(id,
         new OpenIncident(id, Incident.Cause.TASK_EXPIRED, step, null));
     List<EffectView> views = new ArrayList<>();
     views.add(expired(step));
@@ -851,8 +843,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     List<EffectView> views = new ArrayList<>();
     for (Parked stopped : waiting) {
       String id = INCIDENT_PREFIX + (++incidentCount);
-      incidents.put(id, new OpenIncident(id, Incident.Cause.CAPACITY_EXPIRED,
-          null, stopped));
+      openIncidents.put(id,
+          new OpenIncident(id, Incident.Cause.CAPACITY_EXPIRED,
+              null, stopped));
       views.add(new EffectView.IncidentOpened(stopped.activation(), id,
           stopped.step(), stopped.stepName(), EffectViews.CAPACITY_EXPIRED,
           stopped.milestone(), null));
@@ -862,7 +855,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   private boolean inIncident(Parked waiting) {
-    for (OpenIncident open : incidents.values()) {
+    for (OpenIncident open : openIncidents.values()) {
       if (waiting.equals(open.parked())) {
         return true;
       }
@@ -876,7 +869,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void resolve(ResolutionInput resolution) {
     resolving.remove(resolution.incidentId());
-    OpenIncident open = incidents.remove(resolution.incidentId());
+    OpenIncident open = openIncidents.remove(resolution.incidentId());
     if (open == null) {
       rejectResolution(resolution, ResolutionInput.INCIDENT_RESOLVED, null);
       return;
@@ -898,7 +891,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     InterpreterResult result = interpreter.apply(plan, state,
         eventOf(step, resolution));
     if (result instanceof InterpreterResult.Refused(var refused)) {
-      incidents.put(open.id(), open);
+      openIncidents.put(open.id(), open);
       rejectResolution(resolution, ResolutionInput.INVALID_RESOLUTION,
           refused.message());
       return;
@@ -1615,7 +1608,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private void openChildIncident(OpenChild child, EffectView closed,
       String cause) {
     String id = INCIDENT_PREFIX + (++incidentCount);
-    incidents.put(id, new OpenIncident(id, Incident.Cause.CHILD_FAILED,
+    openIncidents.put(id, new OpenIncident(id, Incident.Cause.CHILD_FAILED,
         child.step(), null));
     project(List.of(closed, EffectViews.childIncident(child.step(), id)),
         cause, StepStatesView.of(plan, state));
@@ -1654,10 +1647,10 @@ public class InterpreterWorkflow implements RunWorkflow {
     List<EffectView> closed = new ArrayList<>();
     for (OpenChild child : children.values()) {
       if (child.policy() == CancelPropagation.CANCEL) {
-        RuntimeException failure = child.result().getFailure();
-        RunView view = failure == null ? child.result().get() : null;
+        RuntimeException childFailure = child.result().getFailure();
+        RunView view = childFailure == null ? child.result().get() : null;
         closed.add(new EffectView.ChildClosed(child.activation(),
-            child.childRunId(), closingOf(view, failure)));
+            child.childRunId(), closingOf(view, childFailure)));
       }
     }
     children.clear();
@@ -1753,39 +1746,14 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private List<EffectView> closedSteps(InterpreterResult.Accepted accepted,
       DecisionInput decision) {
-    Set<String> alive = new HashSet<>();
-    for (RunToken token : accepted.state().tokens()) {
-      alive.add(token.id());
-    }
+    Set<String> alive = aliveTokens(accepted.state());
     boolean ending = accepted.state().status() != RunState.Status.RUNNING;
     List<EffectView> closed = new ArrayList<>();
     List<String> gone = new ArrayList<>();
     for (Dispatched sent : dispatched.values()) {
-      RunOpenStep step = sent.step();
-      if (alive.contains(step.token())) {
-        continue;
-      }
-      gone.add(step.token());
-      String name = EffectViews.nameOr(step.name(), step.step());
-      String withdrawal = withdrawalOf(step, accepted.effects());
-      boolean decided = decision != null
-          && step.token().equals(decision.activationId());
-      boolean expired = EXPIRED.equals(withdrawal);
-      RunEffect.StepResolved resolved = sent.kind() == Wait.SIGNAL
-          ? resolutionOf(step, accepted.effects())
-          : null;
-      if (resolved != null) {
-        closed.add(new EffectView.DecisionTaken(step.token(), step.step(),
-            name, exitIds(resolved.exits())));
-      } else if (sent.kind() == Wait.TIMER && expired) {
-        closed.add(new EffectView.DecisionTaken(step.token(), step.step(),
-            name, List.of()));
-      } else if (!expired && (decided || ending)) {
-        closed.add(new EffectView.DecisionTaken(step.token(), step.step(),
-            name, decided ? takenBy(decision) : List.of()));
-      } else {
-        closed.add(new EffectView.StepWithdrawn(step.token(), step.step(),
-            name, withdrawal));
+      if (!alive.contains(sent.step().token())) {
+        gone.add(sent.step().token());
+        closed.add(closedView(sent, accepted.effects(), decision, ending));
       }
     }
     for (String token : gone) {
@@ -1796,6 +1764,47 @@ public class InterpreterWorkflow implements RunWorkflow {
     return closed;
   }
 
+  private static Set<String> aliveTokens(RunState state) {
+    Set<String> alive = new HashSet<>();
+    for (RunToken token : state.tokens()) {
+      alive.add(token.id());
+    }
+    return alive;
+  }
+
+  /**
+   * O que a etapa despachada que o passo resolveu vira na projeção: a espera
+   * por sinal resolvida e o temporizador vencido, como a decisão da própria
+   * ativação; a etapa da decisão (ou a de qualquer etapa no passo que encerra
+   * a execução), como a decisão tomada; as demais, como retiradas.
+   */
+  private static EffectView closedView(Dispatched sent,
+      List<RunEffect> effects, DecisionInput decision, boolean ending) {
+    RunOpenStep step = sent.step();
+    String name = EffectViews.nameOr(step.name(), step.step());
+    String withdrawal = withdrawalOf(step, effects);
+    boolean decided = decision != null
+        && step.token().equals(decision.activationId());
+    boolean expired = EXPIRED.equals(withdrawal);
+    RunEffect.StepResolved resolved = sent.kind() == Wait.SIGNAL
+        ? resolutionOf(step, effects)
+        : null;
+    if (resolved != null) {
+      return new EffectView.DecisionTaken(step.token(), step.step(), name,
+          exitIds(resolved.exits()));
+    }
+    if (sent.kind() == Wait.TIMER && expired) {
+      return new EffectView.DecisionTaken(step.token(), step.step(), name,
+          List.of());
+    }
+    if (!expired && (decided || ending)) {
+      return new EffectView.DecisionTaken(step.token(), step.step(), name,
+          decided ? takenBy(decision) : List.of());
+    }
+    return new EffectView.StepWithdrawn(step.token(), step.step(), name,
+        withdrawal);
+  }
+
   /**
    * Os incidentes de tarefa cuja ficha o passo tirou da etapa, sem resolução:
    * saem do workflow e, a não ser no passo que encerra a execução (em que o
@@ -1804,11 +1813,11 @@ public class InterpreterWorkflow implements RunWorkflow {
   private List<EffectView> withdrawnIncidents(Set<String> alive,
       boolean ending, List<RunEffect> effects) {
     List<EffectView> withdrawn = new ArrayList<>();
-    for (OpenIncident open : List.copyOf(incidents.values())) {
+    for (OpenIncident open : List.copyOf(openIncidents.values())) {
       if (open.step() == null || alive.contains(open.step().token())) {
         continue;
       }
-      incidents.remove(open.id());
+      openIncidents.remove(open.id());
       if (!ending) {
         withdrawn.add(new EffectView.IncidentWithdrawn(open.step().token(),
             open.id(), withdrawalOf(effects)));
@@ -1877,7 +1886,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   private Map<String, RunOpenStep> openByToken() {
     Map<String, RunOpenStep> open = new LinkedHashMap<>();
-    for (RunOpenStep step : RunOpenSteps.of(plan, state, expressions)) {
+    for (RunOpenStep step : interpreter.openSteps(plan, state)) {
       if (step.resolution() != null) {
         open.put(step.token(), step);
       }
@@ -1887,7 +1896,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   private List<String> openSteps() {
     List<String> steps = new ArrayList<>();
-    for (RunOpenStep step : RunOpenSteps.of(plan, state, expressions)) {
+    for (RunOpenStep step : interpreter.openSteps(plan, state)) {
       if (step.resolution() != null) {
         steps.add(step.step());
       }

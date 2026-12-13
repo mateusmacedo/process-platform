@@ -26,6 +26,7 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.SignalWaitStarted
 import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.playground.run.worker.adapters.in.engine.EffectView.StepWithdrawn;
 import io.temporal.client.WorkflowFailedException;
+import io.temporal.client.WorkflowStub;
 import io.temporal.client.WorkflowUpdateException;
 import io.temporal.failure.ApplicationFailure;
 import java.time.Duration;
@@ -405,9 +406,10 @@ class InterpreterWorkflowPauseTest {
       rig.stub("r-1").cancel();
       EngineResult cancelled = rig.activities().nextResult();
 
+      WorkflowStub run = rig.stub("r-1");
       assertEquals(EngineResult.CANCELLED, cancelled.closingCause());
       assertThrows(WorkflowFailedException.class,
-          () -> rig.stub("r-1").getResult(RunView.class));
+          () -> run.getResult(RunView.class));
       assertTrue(rig.activities().noProjectionWaiting());
     }
   }

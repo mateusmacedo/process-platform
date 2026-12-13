@@ -14,6 +14,7 @@ import dev.playground.run.worker.adapters.out.engine.TemporalSettings;
 import dev.playground.run.worker.adapters.out.engine.VersioningSettings;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
+import io.temporal.client.ActivityCompletionClient;
 import io.temporal.client.WorkflowOptions;
 import io.temporal.common.VersioningBehavior;
 import io.temporal.common.WorkerDeploymentVersion;
@@ -48,7 +49,7 @@ class EngineWorkerTest {
       Optional.empty());
 
   private static final RunActivities ACTIVITIES = new FakeActivities(
-      VersionDocuments.missing());
+      VersionDocuments.missing(), mock(ActivityCompletionClient.class));
   private static final ReconcilerActivities RECONCILER = new FakeReconciler();
 
   private TestWorkflowEnvironment environment;

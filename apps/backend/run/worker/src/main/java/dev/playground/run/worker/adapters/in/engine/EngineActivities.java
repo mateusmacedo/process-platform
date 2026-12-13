@@ -190,16 +190,16 @@ public class EngineActivities implements RunActivities {
   }
 
   @Override
-  public void recordChild(ChildRecord record) {
-    WorkspaceId workspace = new WorkspaceId(record.workspaceId());
+  public void recordChild(ChildRecord child) {
+    WorkspaceId workspace = new WorkspaceId(child.workspaceId());
     ChildStart start = new ChildStart(workspace,
-        new RunId(record.childRunId()),
-        new ParentRun(new RunId(record.parentRunId()),
-            new ActivationId(record.parentActivationId())),
-        new ProcessRef(record.processId(), record.processVersion()));
+        new RunId(child.childRunId()),
+        new ParentRun(new RunId(child.parentRunId()),
+            new ActivationId(child.parentActivationId())),
+        new ProcessRef(child.processId(), child.processVersion()));
     recordChildRun
         .execute(new RecordChildRun.Command(start,
-            context(record.key(), record.correlationId(), record)))
+            context(child.key(), child.correlationId(), child)))
         .await().atMost(CALL_TIMEOUT);
   }
 

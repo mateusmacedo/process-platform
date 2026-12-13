@@ -23,5 +23,5 @@ public interface RunActivities {
 
   void rejectResolution(ResolutionRejection rejection);
 
-  void recordChild(ChildRecord record);
+  void recordChild(ChildRecord child);
 }

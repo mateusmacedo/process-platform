@@ -37,7 +37,8 @@ public final class WorkflowRig implements AutoCloseable {
     environment = TestWorkflowEnvironment.newInstance();
     environment.registerSearchAttribute("workspaceId",
         IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD);
-    activities = new FakeActivities(documents);
+    activities = new FakeActivities(documents,
+        environment.getWorkflowClient().newActivityCompletionClient());
     Worker worker = environment.newWorker(QUEUE);
     if (pauseGates) {
       worker.registerWorkflowImplementationTypes(InterpreterWorkflow.class);
