@@ -113,6 +113,7 @@ class RunValuesTest {
   @Test
   void onlyTheTimeWaitAndTheSignalWaitWithADeadlineHaveADueDate() {
     Optional<Instant> due = Optional.of(Instant.parse("2026-12-10T13:00:00Z"));
+    Optional<String> milestone = Optional.of("approved");
 
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(TOKEN_1, "n-1", "Etapa",
@@ -120,8 +121,7 @@ class RunValuesTest {
             due));
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(TOKEN_1, "n-1", "Etapa",
-            Activation.Waiting.MILESTONE, Optional.of("approved"),
-            Optional.empty(), due));
+            Activation.Waiting.MILESTONE, milestone, Optional.empty(), due));
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(TOKEN_1, "n-1", "Etapa",
             Activation.Waiting.TIME, Optional.empty()));

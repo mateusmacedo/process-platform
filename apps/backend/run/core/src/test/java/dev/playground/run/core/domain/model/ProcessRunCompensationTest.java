@@ -133,10 +133,11 @@ class ProcessRunCompensationTest {
     Optional<String> blank = Optional.of(" ");
     ActivationId id = new ActivationId("token-9");
     Optional<String> none = Optional.empty();
+    Optional<String> milestone = Optional.of("m");
 
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(id, "s", "S", Activation.Waiting.MILESTONE,
-            Optional.of("m"), Optional.empty(), Optional.empty(), none,
+            milestone, Optional.empty(), Optional.empty(), none,
             Optional.empty(), Optional.empty(), Optional.empty(), undone));
     assertFalse(new Activation(id, "s", "S", Activation.Waiting.PERSON,
         Optional.empty(), Optional.empty(), Optional.empty(), none,

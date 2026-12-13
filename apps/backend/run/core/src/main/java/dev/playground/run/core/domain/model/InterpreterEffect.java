@@ -35,7 +35,7 @@ public sealed interface InterpreterEffect {
       requireStep(step, stepName);
       Objects.requireNonNull(form, "form");
       Objects.requireNonNull(assignee, "assignee");
-      Objects.requireNonNull(dueAt, "dueAt");
+      requireDueAt(dueAt);
     }
   }
 
@@ -49,7 +49,7 @@ public sealed interface InterpreterEffect {
     public TimerStarted {
       requireActivation(activation);
       requireStep(step, stepName);
-      Objects.requireNonNull(dueAt, "dueAt");
+      requireDueAt(dueAt);
     }
   }
 
@@ -68,7 +68,7 @@ public sealed interface InterpreterEffect {
       requireActivation(activation);
       requireStep(step, stepName);
       eventName = Texts.optional(eventName);
-      Objects.requireNonNull(dueAt, "dueAt");
+      requireDueAt(dueAt);
     }
   }
 
@@ -147,7 +147,7 @@ public sealed interface InterpreterEffect {
         InterpreterEffect {
 
     public IncidentOpened {
-      Objects.requireNonNull(incident, "incident");
+      requireIncident(incident);
       requireActivation(activation);
       requireStep(step, stepName);
       Objects.requireNonNull(cause, "cause");
@@ -161,7 +161,7 @@ public sealed interface InterpreterEffect {
       ResolutionKind kind) implements InterpreterEffect {
 
     public IncidentResolved {
-      Objects.requireNonNull(incident, "incident");
+      requireIncident(incident);
       requireActivation(activation);
       Objects.requireNonNull(kind, "kind");
     }
@@ -175,7 +175,7 @@ public sealed interface InterpreterEffect {
       StepWithdrawn.Reason reason) implements InterpreterEffect {
 
     public IncidentWithdrawn {
-      Objects.requireNonNull(incident, "incident");
+      requireIncident(incident);
       requireActivation(activation);
       Objects.requireNonNull(reason, "reason");
     }
@@ -253,6 +253,14 @@ public sealed interface InterpreterEffect {
 
   private static void requireActivation(Object activation) {
     Objects.requireNonNull(activation, "activation");
+  }
+
+  private static void requireDueAt(Object dueAt) {
+    Objects.requireNonNull(dueAt, "dueAt");
+  }
+
+  private static void requireIncident(IncidentId incident) {
+    Objects.requireNonNull(incident, "incident");
   }
 
   /** Toda etapa projetada tem o endereço no desenho e o nome na tela. */

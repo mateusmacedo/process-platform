@@ -149,9 +149,10 @@ class ProcessRunSignalsTest {
   @Test
   void refusesASignalWithoutAnEvent() {
     ProcessRun open = waiting();
+    Authorship ana = byAna("k-1");
 
     assertThrows(IllegalArgumentException.class,
-        () -> open.requestSignal(TOKEN_2, " ", byAna("k-1")));
+        () -> open.requestSignal(TOKEN_2, " ", ana));
   }
 
   @Test

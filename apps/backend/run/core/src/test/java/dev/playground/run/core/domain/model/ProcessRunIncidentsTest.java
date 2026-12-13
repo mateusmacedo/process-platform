@@ -346,14 +346,18 @@ class ProcessRunIncidentsTest {
 
   @Test
   void aReceiptNeedsARecordedResolution() {
+    ProcessRun run = withApprovalIncident();
+
     assertThrows(IllegalStateException.class,
-        () -> withApprovalIncident().resolutionReceipt(INCIDENT));
+        () -> run.resolutionReceipt(INCIDENT));
   }
 
   @Test
   void theIncidentKeepsItsRules() {
     IncidentResolution resolution = IncidentResolution.of(
         request(ResolutionKind.RETRY, Optional.empty()), byAna("k"));
+    Optional<IncidentResolution> recorded = Optional.of(resolution);
+    Optional<IncidentId> incident = Optional.of(INCIDENT);
 
     assertThrows(IllegalArgumentException.class,
         () -> new Incident(INCIDENT, TOKEN_1, "n", "N",
@@ -362,11 +366,11 @@ class ProcessRunIncidentsTest {
     assertThrows(IllegalArgumentException.class,
         () -> new Incident(INCIDENT, TOKEN_1, "n", "N",
             Incident.Cause.TASK_EXPIRED, Incident.State.OPEN, NOW,
-            Optional.empty(), Optional.empty(), Optional.of(resolution)));
+            Optional.empty(), Optional.empty(), recorded));
     assertThrows(IllegalArgumentException.class,
         () -> new Activation(TOKEN_1, "n", "N", Activation.Waiting.PERSON,
             Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty(), Optional.of(INCIDENT)));
+            Optional.empty(), Optional.empty(), incident));
     assertEquals(Optional.of(ResolutionKind.SKIP),
         ResolutionKind.fromValue("skip"));
     assertEquals(Optional.empty(), ResolutionKind.fromValue("other"));
