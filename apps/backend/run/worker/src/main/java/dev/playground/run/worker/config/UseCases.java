@@ -3,11 +3,17 @@ package dev.playground.run.worker.config;
 import dev.playground.run.core.application.service.ApplyEngineResult;
 import dev.playground.run.core.application.service.ConfirmMilestone;
 import dev.playground.run.core.application.service.DeliverDecision;
+import dev.playground.run.core.application.service.DeliverResolution;
+import dev.playground.run.core.application.service.DeliverSignal;
 import dev.playground.run.core.application.service.ForwardIntervention;
 import dev.playground.run.core.application.service.ProjectRunEffects;
 import dev.playground.run.core.application.service.ReconcileRun;
+import dev.playground.run.core.application.service.RecordChildRun;
 import dev.playground.run.core.application.service.RecordRunStart;
 import dev.playground.run.core.application.service.RejectDecision;
+import dev.playground.run.core.application.service.RejectResolution;
+import dev.playground.run.core.application.service.ReportCapacityExpiry;
+import dev.playground.run.core.application.service.RejectSignal;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.core.domain.port.out.ProcessVersions;
 import dev.playground.run.core.domain.port.out.RunTimeline;
@@ -50,6 +56,13 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
+  RecordChildRun recordChildRun(Runs runs, ProcessVersions versions,
+      Clock clock) {
+    return new RecordChildRun(runs, versions, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
   DeliverDecision deliverDecision(Runs runs, RunTimeline timeline,
       ExecutionEngine engine, Clock clock) {
     return new DeliverDecision(runs, timeline, engine, clock);
@@ -57,8 +70,29 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
+  DeliverSignal deliverSignal(Runs runs, RunTimeline timeline,
+      ExecutionEngine engine, Clock clock) {
+    return new DeliverSignal(runs, timeline, engine, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeliverResolution deliverResolution(Runs runs, RunTimeline timeline,
+      ExecutionEngine engine, Clock clock) {
+    return new DeliverResolution(runs, timeline, engine, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
   ConfirmMilestone confirmMilestone(Runs runs, ExecutionEngine engine) {
     return new ConfirmMilestone(runs, engine);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReportCapacityExpiry reportCapacityExpiry(Runs runs,
+      ExecutionEngine engine) {
+    return new ReportCapacityExpiry(runs, engine);
   }
 
   @Produces
@@ -77,6 +111,18 @@ public class UseCases {
   @ApplicationScoped
   RejectDecision rejectDecision(Runs runs, Clock clock) {
     return new RejectDecision(runs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RejectSignal rejectSignal(Runs runs, Clock clock) {
+    return new RejectSignal(runs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RejectResolution rejectResolution(Runs runs, Clock clock) {
+    return new RejectResolution(runs, clock);
   }
 
   @Produces

@@ -8,12 +8,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.run.core.application.service.ConfirmMilestone;
 import dev.playground.run.core.application.service.DeliverDecision;
+import dev.playground.run.core.application.service.DeliverResolution;
+import dev.playground.run.core.application.service.DeliverSignal;
 import dev.playground.run.core.application.service.FakeExecutionEngine;
 import dev.playground.run.core.application.service.ForwardIntervention;
 import dev.playground.run.core.application.service.InMemoryProcessVersions;
 import dev.playground.run.core.application.service.InMemoryRunTimeline;
 import dev.playground.run.core.application.service.InMemoryRuns;
 import dev.playground.run.core.application.service.RecordRunStart;
+import dev.playground.run.core.application.service.ReportCapacityExpiry;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
@@ -193,6 +196,29 @@ class InboxRoutesForRunTest {
   }
 
   @Test
+  void deliversTheSignalToTheEngineWithItsIdAndTheEventAsTheCause() {
+    Authorship bySystem = new Authorship(WORKSPACE, Actor.system(),
+        new IdempotencyKey("evt-wait"), CLOCK.instant());
+    runs.put(WORKSPACE, waitingRun()
+        .project(new InterpreterEffect.SignalWaitStarted(
+            new ActivationId("token-3"), "w", "Esperar", Optional.of("pago"),
+            Optional.empty()), bySystem)
+        .state());
+    SignalRequestedRoute route = new SignalRequestedRoute(
+        new DeliverSignal(runs, new InMemoryRunTimeline(), engine, CLOCK));
+    ObjectNode body = JSON.createObjectNode().put("runId", "r-1")
+        .put("activationId", "token-3").put("eventName", "pago")
+        .put("signalId", "k-signal");
+
+    route.deliver(message(route.type(), "evt-s", "p-bruno", body)).await()
+        .atMost(WAIT);
+
+    assertEquals("run.signal-requested.v1", route.type());
+    assertEquals(List.of("signal r-1 token-3 pago k-signal evt-s"),
+        engine.calls());
+  }
+
+  @Test
   void refusesADecisionWithAnUnknownActionOrValue() {
     TaskDecidedRoute route = new TaskDecidedRoute(
         new DeliverDecision(runs, new InMemoryRunTimeline(), engine,
@@ -258,5 +284,60 @@ class InboxRoutesForRunTest {
         "run.resume-requested.v1"),
         List.of(cancel.type(), pause.type(), resume.type()));
     assertEquals(List.of("cancel r-1"), engine.calls());
+  }
+
+  @Test
+  void deliversTheResolutionOfAnIncidentToTheEngineWithTheEventAsItsId() {
+    runs.put(WORKSPACE, waitingRun());
+    IncidentResolutionRequestedRoute route = new IncidentResolutionRequestedRoute(
+        new DeliverResolution(runs, new InMemoryRunTimeline(), engine,
+            CLOCK));
+    ObjectNode body = JSON.createObjectNode().put("runId", "r-1")
+        .put("incidentId", "incident-1").put("activationId", "token-2")
+        .put("kind", "reassign").put("note", "trocar");
+    body.putObject("values");
+    body.putObject("assignee").put("kind", "role").put("id", "r-1");
+
+    route.deliver(message(route.type(), "evt-r", "p-ana", body)).await()
+        .atMost(WAIT);
+
+    assertEquals("run.incident-resolution-requested.v1", route.type());
+    assertEquals(List.of("resolve r-1 incident-1 reassign evt-r"),
+        engine.calls());
+  }
+
+  @Test
+  void refusesAResolutionWithAnUnknownKindOrAssignee() {
+    IncidentResolutionRequestedRoute route = new IncidentResolutionRequestedRoute(
+        new DeliverResolution(runs, new InMemoryRunTimeline(), engine,
+            CLOCK));
+    ObjectNode unknown = JSON.createObjectNode().put("runId", "r-1")
+        .put("incidentId", "incident-1").put("activationId", "token-2")
+        .put("kind", "maybe");
+    ObjectNode badAssignee = unknown.deepCopy().put("kind", "reassign");
+    badAssignee.putObject("assignee").put("kind", "group").put("id", "g");
+    ObjectNode assigneeAsText = unknown.deepCopy().put("kind", "reassign")
+        .put("assignee", "r-1");
+
+    for (ObjectNode body : List.of(unknown, badAssignee, assigneeAsText)) {
+      assertThrows(MalformedMessage.class, () -> route
+          .deliver(message(route.type(), "evt-x", "p-ana", body)));
+    }
+  }
+
+  @Test
+  void takesTheExpiryOfTheCapacityWaitToTheMilestoneTheRunStillAwaits() {
+    runs.put(WORKSPACE, waitingRun());
+    CapacityWaitExpiredRoute route = new CapacityWaitExpiredRoute(
+        new ReportCapacityExpiry(runs, engine));
+    ObjectNode body = JSON.createObjectNode().put("runId", "r-1")
+        .put("milestone", "Em análise").put("columnId", "col-1");
+
+    route.deliver(message(route.type(), "evt-e", "system", body)).await()
+        .atMost(WAIT);
+
+    assertEquals("card.capacity-wait-expired.v1", route.type());
+    assertEquals(List.of("capacity-expired r-1 Em análise evt-e"),
+        engine.calls());
   }
 }

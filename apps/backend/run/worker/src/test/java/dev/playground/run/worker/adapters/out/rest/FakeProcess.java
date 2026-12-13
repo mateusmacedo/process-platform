@@ -27,9 +27,16 @@ public final class FakeProcess implements ProcessClient {
     versions.put(keyOf(workspaceId, processId, version.number()), version);
   }
 
+  /** A versão publicada antes da semântica, sem o atributo. */
   public static VersionDocument version(int number, boolean active,
       JsonNode document) {
-    return new VersionDocument(number, active, "Compras", document);
+    return new VersionDocument(number, active, "Compras", document, null);
+  }
+
+  public static VersionDocument version(int number, boolean active,
+      JsonNode document, int semantics) {
+    return new VersionDocument(number, active, "Compras", document,
+        semantics);
   }
 
   public void goDown() {

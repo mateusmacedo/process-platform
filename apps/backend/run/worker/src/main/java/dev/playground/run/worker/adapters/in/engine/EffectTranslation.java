@@ -3,9 +3,14 @@ package dev.playground.run.worker.adapters.in.engine;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.EngineState;
+import dev.playground.run.core.domain.model.Incident;
+import dev.playground.run.core.domain.model.IncidentId;
 import dev.playground.run.core.domain.model.InterpreterEffect;
 import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.Outcome;
+import dev.playground.run.core.domain.model.ProcessRef;
+import dev.playground.run.core.domain.model.ResolutionKind;
+import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StepStates;
 import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
@@ -83,6 +88,13 @@ final class EffectTranslation {
         new InterpreterEffect.StepOpened(new ActivationId(activation), step,
             stepName, formOf(form), assigneeOf(assignee),
             Optional.ofNullable(dueAt).map(Instant::parse));
+      case EffectView.TimerStarted(var activation, var step, var stepName, var dueAt) ->
+        new InterpreterEffect.TimerStarted(new ActivationId(activation), step,
+            stepName, Instant.parse(dueAt));
+      case EffectView.SignalWaitStarted(var activation, var step, var stepName, var eventName, var dueAt) ->
+        new InterpreterEffect.SignalWaitStarted(new ActivationId(activation),
+            step, stepName, Optional.ofNullable(eventName),
+            Optional.ofNullable(dueAt).map(Instant::parse));
       case EffectView.DecisionTaken(var activation, var step, var stepName, var exits) ->
         new InterpreterEffect.DecisionTaken(
             Optional.ofNullable(activation).map(ActivationId::new), step,
@@ -101,6 +113,35 @@ final class EffectTranslation {
             step, stepName,
             byValue(InterpreterEffect.StepWithdrawn.Reason.values(),
                 InterpreterEffect.StepWithdrawn.Reason::value, reason));
+      case EffectView.IncidentOpened(var activation, var incident, var step, var stepName, var cause, var milestone, var form) ->
+        new InterpreterEffect.IncidentOpened(new IncidentId(incident),
+            new ActivationId(activation), step, stepName,
+            byValue(Incident.Cause.values(), Incident.Cause::value, cause),
+            Optional.ofNullable(milestone),
+            Optional.ofNullable(form).map(EffectTranslation::formOf));
+      case EffectView.IncidentResolved(var activation, var incident, var kind) ->
+        new InterpreterEffect.IncidentResolved(new IncidentId(incident),
+            new ActivationId(activation),
+            byValue(ResolutionKind.values(), ResolutionKind::value, kind));
+      case EffectView.IncidentWithdrawn(var activation, var incident, var reason) ->
+        new InterpreterEffect.IncidentWithdrawn(new IncidentId(incident),
+            new ActivationId(activation),
+            byValue(InterpreterEffect.StepWithdrawn.Reason.values(),
+                InterpreterEffect.StepWithdrawn.Reason::value, reason));
+      case EffectView.ChildStarted(var activation, var step, var stepName, var childRunId, var processId, var processVersion) ->
+        new InterpreterEffect.ChildStarted(new ActivationId(activation), step,
+            stepName, new RunId(childRunId),
+            new ProcessRef(processId, processVersion));
+      case EffectView.ChildClosed(var activation, var childRunId, var cause) ->
+        new InterpreterEffect.ChildClosed(new ActivationId(activation),
+            new RunId(childRunId), byValue(Closing.Cause.values(),
+                Closing.Cause::value, cause));
+      case EffectView.CompensationStarted(var activation, var compensationOf, var stepName, var form, var assignee) ->
+        new InterpreterEffect.CompensationStarted(new ActivationId(activation),
+            compensationOf, stepName, formOf(form), assigneeOf(assignee));
+      case EffectView.CompensationCompleted(var activation, var compensationOf) ->
+        new InterpreterEffect.CompensationCompleted(
+            new ActivationId(activation), compensationOf);
       case EffectView.Finished(var outcomeKind, var outcomeLabel) ->
         new InterpreterEffect.Finished(new Outcome(byValue(
             Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),
@@ -134,7 +175,8 @@ final class EffectTranslation {
             form.resolution()),
         choices, exceptions, fields, form.initialValues(),
         Optional.ofNullable(form.item())
-            .map(item -> new TaskForm.Item(item.index(), item.value())));
+            .map(item -> new TaskForm.Item(item.index(), item.value())),
+        Optional.ofNullable(form.description()));
   }
 
   private static Optional<TaskForm.ItemType> itemTypeOf(FieldView field) {

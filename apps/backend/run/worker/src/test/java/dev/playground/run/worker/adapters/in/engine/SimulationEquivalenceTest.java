@@ -26,6 +26,7 @@ import dev.playground.process.graph.domain.model.PublishedGraphs;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunGraphs;
 import dev.playground.process.graph.domain.model.RunOpenStep;
+import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.model.VersionRef;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -294,7 +295,7 @@ class SimulationEquivalenceTest {
       events.add(answer.event());
     }
     SimulationResult simulated = SIMULATION.run(drawing, Map.of(), events,
-        published);
+        published, Semantics.FIRST);
     assertEquals(answers.size(), simulated.applied(),
         "a simulação recusou uma resposta: " + simulated.issues());
 
@@ -368,7 +369,7 @@ class SimulationEquivalenceTest {
           .ifPresent(graph -> called.add(new VersionDocuments.CalledVersion(
               process, 1, WorkflowRig.document(graph))));
     }
-    return new VersionDocuments(WorkflowRig.document(drawing), called);
+    return new VersionDocuments(WorkflowRig.document(drawing), called, null);
   }
 
   private static String statusOf(SimulationResult simulated) {

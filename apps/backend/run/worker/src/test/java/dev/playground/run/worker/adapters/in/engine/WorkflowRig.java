@@ -2,6 +2,7 @@ package dev.playground.run.worker.adapters.in.engine;
 
 import dev.playground.process.document.GraphDocument;
 import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Semantics;
 import io.temporal.api.enums.v1.IndexedValueType;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowOptions;
@@ -29,18 +30,50 @@ public final class WorkflowRig implements AutoCloseable {
   private final FakeActivities activities;
 
   public WorkflowRig(VersionDocuments documents) {
+    this(documents, true);
+  }
+
+  private WorkflowRig(VersionDocuments documents, boolean pauseGates) {
     environment = TestWorkflowEnvironment.newInstance();
     environment.registerSearchAttribute("workspaceId",
         IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD);
     activities = new FakeActivities(documents);
     Worker worker = environment.newWorker(QUEUE);
-    worker.registerWorkflowImplementationTypes(InterpreterWorkflow.class);
+    if (pauseGates) {
+      worker.registerWorkflowImplementationTypes(InterpreterWorkflow.class);
+    } else {
+      worker.registerWorkflowImplementationFactory(RunWorkflow.class,
+          PauseBeforeGates::new);
+    }
     worker.registerActivitiesImplementations(activities);
     environment.start();
   }
 
+  /** A versão publicada antes da semântica, que segue a primeira. */
   public static WorkflowRig of(Graph graph) {
-    return new WorkflowRig(new VersionDocuments(document(graph), List.of()));
+    return new WorkflowRig(
+        new VersionDocuments(document(graph), List.of(), null));
+  }
+
+  public static WorkflowRig of(Graph graph, Semantics semantics) {
+    return new WorkflowRig(new VersionDocuments(document(graph), List.of(),
+        semantics.number()));
+  }
+
+  /**
+   * O workflow como no histórico gravado antes do {@code pause-gates}, em que
+   * o marcador falta: a pausa informada no pedido, nada vencendo nela e o
+   * sinal retido até a retomada.
+   */
+  public static WorkflowRig beforePauseGates(Graph graph) {
+    return new WorkflowRig(
+        new VersionDocuments(document(graph), List.of(), null), false);
+  }
+
+  public static WorkflowRig beforePauseGates(Graph graph,
+      Semantics semantics) {
+    return new WorkflowRig(new VersionDocuments(document(graph), List.of(),
+        semantics.number()), false);
   }
 
   public static String document(Graph graph) {
@@ -55,7 +88,7 @@ public final class WorkflowRig implements AutoCloseable {
   public static RunInput input(String runId, List<String> milestones,
       String cardAssignee) {
     return new RunInput(WORKSPACE, runId, "p-buy", 2, milestones, CAUSE,
-        CORRELATION, cardAssignee);
+        CORRELATION, cardAssignee, null);
   }
 
   /** Começa o workflow e devolve o stub tipado, para update, sinal e consulta. */
@@ -112,5 +145,14 @@ public final class WorkflowRig implements AutoCloseable {
   @Override
   public void close() {
     environment.close();
+  }
+
+  /** O workflow que responde como o replay de um histórico sem o marcador. */
+  private static final class PauseBeforeGates extends InterpreterWorkflow {
+
+    @Override
+    boolean pauseGatesOn() {
+      return false;
+    }
   }
 }

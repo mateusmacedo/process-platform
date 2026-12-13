@@ -7,6 +7,8 @@ import dev.playground.process.document.InvalidDocument;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.PublishedGraphs;
 import dev.playground.process.graph.domain.model.RunLevel;
+import dev.playground.process.graph.domain.model.Semantics;
+import dev.playground.process.graph.domain.model.SubprocessCalls;
 import dev.playground.process.graph.domain.model.VersionRef;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,14 +25,34 @@ final class RunDocuments {
   private RunDocuments() {
   }
 
-  /** O plano da versão, com as versões chamadas por subprocesso. */
-  static RunLevel planOf(VersionDocuments documents) {
+  /**
+   * O plano da versão, com as versões chamadas por subprocesso, na semântica
+   * com que ela foi publicada; com {@code childRuns}, o subprocesso que chama
+   * uma versão publicada espera a execução filha (ADR 0043).
+   */
+  static RunLevel planOf(VersionDocuments documents, boolean childRuns) {
     Map<VersionRef, Graph> called = new LinkedHashMap<>();
     for (VersionDocuments.CalledVersion version : documents.called()) {
       called.put(new VersionRef(version.processId(), version.version()),
           graphOf(version.document()));
     }
-    return RunLevel.of(graphOf(documents.main()), PublishedGraphs.of(called));
+    Graph main = graphOf(documents.main());
+    Semantics semantics = Semantics.of(documents.semantics());
+    PublishedGraphs published = PublishedGraphs.of(called);
+    return childRuns
+        ? RunLevel.withChildRuns(main, published, semantics)
+        : RunLevel.of(main, published, semantics);
+  }
+
+  /**
+   * A versão pode iniciar execução filha: é de uma semântica que a tem e o
+   * desenho chama alguma versão publicada (ADR 0043).
+   */
+  static boolean mayRunChildren(VersionDocuments documents) {
+    boolean semantics = Semantics.of(documents.semantics())
+        .subprocessRunsAsChild();
+    return semantics
+        && !SubprocessCalls.calledIn(graphOf(documents.main())).isEmpty();
   }
 
   /** O grafo do documento; o documento quebrado recusa com a mensagem. */

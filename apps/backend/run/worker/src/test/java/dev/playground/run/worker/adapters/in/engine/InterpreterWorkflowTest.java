@@ -29,6 +29,7 @@ import dev.playground.process.graph.domain.model.RunGraphs;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunToken;
+import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.run.worker.adapters.in.engine.EffectView.DecisionTaken;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.MilestoneReached;
@@ -512,10 +513,11 @@ class InterpreterWorkflowTest {
     }
   }
 
+  /** No histórico gravado antes do {@code pause-gates}. */
   @Test
   void anAnswerThatArrivesWhilePausedIsAppliedRightAway() {
     Node marked = task("t").with(NodeField.MILESTONE, MILESTONE);
-    try (WorkflowRig rig = WorkflowRig.of(around(marked))) {
+    try (WorkflowRig rig = WorkflowRig.beforePauseGates(around(marked))) {
       RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
       rig.activities().nextProjection();
       workflow.pause();
@@ -636,7 +638,8 @@ class InterpreterWorkflowTest {
     VersionDocuments documents = new VersionDocuments(
         WorkflowRig.document(main),
         List.of(new VersionDocuments.CalledVersion("p-sub", 1,
-            WorkflowRig.document(around(task("it"))))));
+            WorkflowRig.document(around(task("it"))))),
+        null);
     try (WorkflowRig rig = new WorkflowRig(documents)) {
       rig.start("r-1", List.of());
 
@@ -650,7 +653,7 @@ class InterpreterWorkflowTest {
   void closesWithFailureWhenTheVersionIsMissingOrUnreadable() {
     try (WorkflowRig missing = new WorkflowRig(VersionDocuments.missing());
         WorkflowRig broken = new WorkflowRig(
-            new VersionDocuments("{", List.of()));
+            new VersionDocuments("{", List.of(), null));
         WorkflowRig startless = WorkflowRig
             .of(graph(List.of(task("t")), List.of()))) {
       missing.start("r-1", List.of());
@@ -871,6 +874,130 @@ class InterpreterWorkflowTest {
    * Tarefa humana {@code h} com prazo de 1 h: a saída leva a {@code done} e o
    * prazo expirado a {@code late}, as duas tarefas antes do Fim.
    */
+  /** O Início, o temporizador de 1 hora, a etapa seguinte e o Fim. */
+  private static Graph timerFlow() {
+    Node timer = node("tm", NodeKind.TIMER).with(NodeField.DURATION,
+        RunGraphs.hours(1));
+    return graph(List.of(node("s", NodeKind.START), timer, task("after"),
+        end("e")),
+        List.of(link("s", "tm"), link("tm", "after"), link("after", "e")));
+  }
+
+  private static Node timerUntil(String id, String until) {
+    return node(id, NodeKind.TIMER).with(NodeField.TIMER_MODE, "until")
+        .with(NodeField.UNTIL, until);
+  }
+
+  /**
+   * NOTE: o histórico deste cenário é o {@code real-timers} do
+   * {@link RecordedHistoriesReplayTest}.
+   */
+  @Test
+  void theTimerOfTheCurrentSemanticsWaitsForTheClockWithoutATask() {
+    try (WorkflowRig rig = WorkflowRig.of(timerFlow(), Semantics.CURRENT)) {
+      Instant before = Instant
+          .ofEpochMilli(rig.environment().currentTimeMillis());
+      RunWorkflow workflow = rig.start("r-timer", List.of());
+      Projection first = rig.activities().nextProjection();
+      Instant after = Instant
+          .ofEpochMilli(rig.environment().currentTimeMillis());
+
+      EffectView.TimerStarted timer = assertInstanceOf(
+          EffectView.TimerStarted.class, first.effects().get(0));
+      assertEquals(1, first.effects().size());
+      assertEquals("tm", timer.step());
+      assertEquals("tm", timer.stepName());
+      Instant due = Instant.parse(timer.dueAt());
+      assertFalse(due.isBefore(before.plus(Duration.ofHours(1))));
+      assertFalse(due.isAfter(after.plus(Duration.ofHours(1))));
+
+      rig.environment().sleep(Duration.ofHours(2));
+      Projection elapsed = rig.activities().nextProjection();
+
+      assertEquals("r-timer/expired-" + timer.activation(), elapsed.cause());
+      assertEquals(new DecisionTaken(timer.activation(), "tm", "tm",
+          List.of()), elapsed.effects().get(0));
+      StepOpened next = assertInstanceOf(StepOpened.class,
+          elapsed.effects().get(1));
+      assertEquals("after", next.step());
+      workflow.decide(complete("e-1", next.activation(), "after"));
+      RunView done = rig.stub("r-timer").getResult(RunView.class);
+      assertEquals(RunView.COMPLETED, done.status());
+      rig.recordHistory("r-timer", "real-timers");
+    }
+  }
+
+  @Test
+  void aTimerUntilADateElapsesAtTheInstantOfItsOffsetOrInUtc() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START),
+            timerUntil("a", "2026-01-05T10:00-03:00"),
+            timerUntil("b", "2026-01-05T10:00"), end("e")),
+        List.of(link("s", "a"), link("a", "b"), link("b", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing, Semantics.CURRENT)) {
+      rig.start("r-1", List.of());
+
+      EffectView.TimerStarted first = assertInstanceOf(
+          EffectView.TimerStarted.class,
+          rig.activities().nextProjection().effects().get(0));
+      Projection afterFirst = rig.activities().nextProjection();
+
+      assertEquals("2026-01-05T13:00:00Z", first.dueAt());
+      assertEquals(new DecisionTaken(first.activation(), "a", "a", List.of()),
+          afterFirst.effects().get(0));
+      assertEquals("2026-01-05T10:00:00Z", assertInstanceOf(
+          EffectView.TimerStarted.class, afterFirst.effects().get(1))
+          .dueAt());
+    }
+  }
+
+  @Test
+  void aTimerInsideASubprocessThatIsInterruptedIsWithdrawn() {
+    Graph inner = graph(List.of(node("is", NodeKind.START),
+        node("tm", NodeKind.TIMER).with(NodeField.DURATION,
+            RunGraphs.hours(1)),
+        end("ie")), List.of(link("is", "tm"), link("tm", "ie")));
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.subprocess("sp", inner),
+            RunGraphs.exception("x", "sp"), task("after"), end("e")),
+        List.of(link("s", "sp"), link("sp", "e"), link("x", "after"),
+            link("after", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      EffectView.TimerStarted inside = assertInstanceOf(
+          EffectView.TimerStarted.class,
+          rig.activities().nextProjection().effects().get(0));
+
+      workflow.decide(new DecisionInput("e-1", "r-1.sp", null, "sp",
+          DecisionInput.RAISE, List.of(), Map.of(), null, "x"));
+      Projection next = rig.activities().nextProjection();
+
+      assertEquals("sp/tm", inside.step());
+      assertEquals(new EffectView.StepWithdrawn(inside.activation(), "sp/tm",
+          "tm", InterpreterWorkflow.INTERRUPTED), next.effects().get(0));
+      assertEquals("after", assertInstanceOf(StepOpened.class,
+          next.effects().get(1)).step());
+    }
+  }
+
+  @Test
+  void theTimerOfTheFirstSemanticsStillOpensATaskForAPerson() {
+    try (WorkflowRig rig = WorkflowRig.of(timerFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened timer = firstOpened(rig.activities().nextProjection());
+
+      assertEquals("tm", timer.step());
+      assertEquals("timer", timer.form().kind());
+      assertNull(timer.dueAt());
+      workflow.decide(complete("e-1", timer.activation(), "tm"));
+      Projection next = rig.activities().nextProjection();
+      assertEquals(new DecisionTaken(timer.activation(), "tm", "tm",
+          List.of()), next.effects().get(0));
+      assertEquals("after", assertInstanceOf(StepOpened.class,
+          next.effects().get(1)).step());
+    }
+  }
+
   private static Graph expiringFlow() {
     Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN,
         RunGraphs.hours(1));
@@ -919,9 +1046,10 @@ class InterpreterWorkflowTest {
     }
   }
 
+  /** No histórico gravado antes do {@code pause-gates}. */
   @Test
   void theDueDateRunsDuringThePauseAndTheStepExpiresOnResume() {
-    try (WorkflowRig rig = WorkflowRig.of(expiringFlow())) {
+    try (WorkflowRig rig = WorkflowRig.beforePauseGates(expiringFlow())) {
       RunWorkflow workflow = rig.start("r-1", List.of());
       StepOpened opened = firstOpened(rig.activities().nextProjection());
       workflow.pause();
@@ -939,9 +1067,10 @@ class InterpreterWorkflowTest {
     }
   }
 
+  /** No histórico gravado antes do {@code pause-gates}. */
   @Test
   void aDecisionAlreadyAcceptedWinsOverTheDueDateThatPassedWithIt() {
-    try (WorkflowRig rig = WorkflowRig.of(expiringFlow())) {
+    try (WorkflowRig rig = WorkflowRig.beforePauseGates(expiringFlow())) {
       RunWorkflow workflow = rig.start("r-1", List.of());
       StepOpened opened = firstOpened(rig.activities().nextProjection());
       workflow.pause();
