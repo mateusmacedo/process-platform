@@ -20,12 +20,15 @@ import java.util.Set;
  * e vale como tarefa simples. Como os prazos, o responsável que a validação
  * aponta como inválido fica de fora ({@link #assignee()}).
  * {@code innerLoops} são os ids dos Laços do mesmo nível que ficam dentro do
- * ciclo deste Laço, e é vazio nas demais etapas.
+ * ciclo deste Laço, e é vazio nas demais etapas. {@code child} é a versão
+ * publicada que o subprocesso executa como execução filha (ADR 0043), sem
+ * canvas interno, e falta ({@code null}) nas demais etapas e no subprocesso
+ * que roda embutido.
  */
 public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<Boundary> boundaries, List<StepField> fields,
     List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
-    List<String> innerLoops) {
+    List<String> innerLoops, CalledProcess child) {
 
   /** Como uma etapa que pede ação é resolvida. */
   public enum Resolution {
@@ -40,7 +43,8 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     PERSON,
     ACTIVITY,
     MESSAGE,
-    TIME
+    TIME,
+    CHILD
   }
 
   private static final Set<NodeKind> COMPLETE_KINDS = Set.of(NodeKind.TASK,
@@ -52,6 +56,10 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE, NodeKind.FOR_EACH);
   private static final Set<NodeKind> ATTENDED_KINDS = Set
       .of(NodeKind.HUMAN_TASK, NodeKind.APPROVAL);
+  private static final Set<NodeKind> COMPENSATED_KINDS = Set.of(
+      NodeKind.HUMAN_TASK, NodeKind.APPROVAL, NodeKind.AUTOMATED_TASK,
+      NodeKind.SEND_MESSAGE);
+  private static final String OUTPUT_FIELD_TYPE = "text";
 
   public RunStep {
     Objects.requireNonNull(node, "node");
@@ -65,7 +73,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   RunStep withInnerLoops(List<String> loops) {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
-        dataOutputs, inner, loops);
+        dataOutputs, inner, loops, child);
   }
 
   public String id() {
@@ -97,6 +105,9 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     if (CHOOSE_KINDS.contains(kind())) {
       return Resolution.CHOOSE;
     }
+    if (runsAsChild()) {
+      return Resolution.COMPLETE;
+    }
     if (kind() == NodeKind.SUBPROCESS && inner == null) {
       return Resolution.COMPLETE;
     }
@@ -114,7 +125,37 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     if (kind() == NodeKind.WAIT_EVENT) {
       return Waiting.MESSAGE;
     }
+    if (runsAsChild()) {
+      return Waiting.CHILD;
+    }
     return kind() == NodeKind.TIMER ? Waiting.TIME : Waiting.PERSON;
+  }
+
+  /** O subprocesso executa a versão chamada como execução filha. */
+  public boolean runsAsChild() {
+    return child != null;
+  }
+
+  /** O que a mãe cancelada faz com a filha ({@link CancelPropagation}). */
+  public CancelPropagation cancelPropagation() {
+    return CancelPropagation.of(node.data());
+  }
+
+  /**
+   * Os campos do formulário da etapa: os desenhados ou, na etapa da filha, um
+   * campo de texto por saída declarada, para concluir com os valores das
+   * saídas na resolução de um incidente (ADR 0043).
+   */
+  public List<StepField> formFields() {
+    if (!runsAsChild()) {
+      return fields;
+    }
+    List<StepField> outputs = new ArrayList<>();
+    for (Mapping output : dataOutputs) {
+      outputs.add(new StepField(output.key(), output.key(),
+          OUTPUT_FIELD_TYPE, false, null, output.key(), null, null));
+    }
+    return outputs;
   }
 
   public boolean isActivity() {
@@ -244,6 +285,17 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     return filled(node.data().text(NodeField.MILESTONE));
   }
 
+  /**
+   * O evento que a espera por evento aguarda, ou {@code null} nas demais
+   * etapas e quando o desenho não o define.
+   */
+  public String eventName() {
+    if (kind() != NodeKind.WAIT_EVENT) {
+      return null;
+    }
+    return filled(node.data().text(NodeField.EVENT_NAME));
+  }
+
   /** Prazo da espera por evento; sem ele, o prazo expirado não existe. */
   public Duration deadline() {
     return kind() == NodeKind.WAIT_EVENT ? valid(NodeField.DEADLINE) : null;
@@ -256,10 +308,21 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   /**
    * A etapa tem prazo válido que, vencido, a leva pela saída do prazo
-   * expirado: o da espera por evento ou o de atendimento.
+   * expirado: o da espera por evento ou o de atendimento com essa política.
    */
   public boolean expiresByDeadline() {
-    return deadline() != null || dueIn() != null;
+    return deadline() != null
+        || dueIn() != null && expiryPolicy() == ExpiryPolicy.EXPIRED_PATH;
+  }
+
+  /**
+   * O que acontece no vencimento do prazo de atendimento ({@link #dueIn()});
+   * fora da tarefa humana e da aprovação, a saída do prazo expirado.
+   */
+  public ExpiryPolicy expiryPolicy() {
+    return isAttended()
+        ? ExpiryPolicy.of(node.data())
+        : ExpiryPolicy.EXPIRED_PATH;
   }
 
   /**
@@ -267,14 +330,57 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * válido: sem ele, a tarefa é de qualquer pessoa que possa decidi-la.
    */
   public StepAssignee assignee() {
-    Assignee written = node.data().assignee();
-    if (!isAttended() || written == null) {
-      return null;
-    }
-    return written.interpreted();
+    return interpretedAssignee(NodeField.ASSIGNEE);
   }
 
-  private boolean isAttended() {
+  /**
+   * O responsável da etapa reaberta pela política de reatribuição, ou
+   * {@code null} sem um válido.
+   */
+  public StepAssignee expiryAssignee() {
+    return interpretedAssignee(NodeField.EXPIRY_ASSIGNEE);
+  }
+
+  /**
+   * O que desfazer se a execução for cancelada depois de a etapa concluir
+   * (ADR 0043), ou {@code null} quando ela não compensa: só a tarefa humana,
+   * a aprovação, a tarefa automatizada e o envio de mensagem compensam, com
+   * o texto preenchido.
+   */
+  public String compensation() {
+    if (!COMPENSATED_KINDS.contains(kind())) {
+      return null;
+    }
+    return filled(node.data().text(NodeField.COMPENSATION));
+  }
+
+  /**
+   * Quem desfaz a etapa, ou {@code null} sem um válido: sem ele, vale o
+   * responsável do cartão.
+   */
+  public StepAssignee compensationAssignee() {
+    Object written = node.data().get(NodeField.COMPENSATION_ASSIGNEE);
+    if (!COMPENSATED_KINDS.contains(kind())
+        || !(written instanceof Assignee assignee)) {
+      return null;
+    }
+    return assignee.interpreted();
+  }
+
+  private StepAssignee interpretedAssignee(NodeField field) {
+    Object written = node.data().get(field);
+    if (!isAttended() || !(written instanceof Assignee assignee)) {
+      return null;
+    }
+    return assignee.interpreted();
+  }
+
+  /**
+   * A tarefa humana e a aprovação: a etapa de uma pessoa com prazo de
+   * atendimento, que pode reabrir como ativação nova ou seguir sem os
+   * valores pela resolução de um incidente.
+   */
+  public boolean isAttended() {
     return ATTENDED_KINDS.contains(kind());
   }
 
@@ -286,13 +392,17 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     return valid(NodeField.DURATION);
   }
 
-  /** Data e horário locais {@code AAAA-MM-DDTHH:MM} do temporizador. */
+  /**
+   * A data e o horário do temporizador, {@code AAAA-MM-DDTHH:MM} ou, gravados
+   * com o fuso do navegador, {@code AAAA-MM-DDTHH:MM±HH:MM}
+   * ({@link CalendarText#momentOf}).
+   */
   public String until() {
     if (kind() != NodeKind.TIMER || !waitsUntilDate()) {
       return null;
     }
     String until = node.data().text(NodeField.UNTIL);
-    return CalendarText.isDateTime(until) ? until : null;
+    return CalendarText.isMoment(until) ? until : null;
   }
 
   private boolean waitsUntilDate() {

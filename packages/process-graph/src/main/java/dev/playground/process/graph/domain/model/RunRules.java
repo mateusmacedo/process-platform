@@ -114,6 +114,27 @@ public final class RunRules {
         mapped.problems());
   }
 
+  /**
+   * Registra o fim da execução filha e calcula as saídas com o que as
+   * expressões dela leem ({@code offered}, pela chave do bloco), como as do
+   * subprocesso embutido com os dados de dentro (ADR 0043); as entradas que
+   * a etapa recebeu ficam com ela.
+   */
+  static void leaveChild(RunFlow flow, RunPlace place,
+      Map<String, Map<String, Object>> offered) {
+    RunStep step = place.step();
+    Mapped mapped = mapValues(flow, step.dataOutputs(),
+        new Scope(offered, Map.of()));
+    RunStepData before = flow.data().get(place.ref());
+    Map<String, Object> inputs = before == null ? Map.of() : before.inputs();
+    flow.keep(place.ref(),
+        new RunStepData(mapped.values(), null, null, inputs));
+    flow.addEffect(new RunEffect.SubprocessFinished(place.ref(), step.name(),
+        mapped.values()));
+    notice(flow, place, OUTPUTS_NOT_EVALUATED, "Saídas não calculadas.",
+        mapped.problems());
+  }
+
   private static MetExits metExits(RunFlow flow, RunPlace place) {
     RunStep step = place.step();
     Scope scope = RunExpressions.scopeOf(place.level(), place.scope(),

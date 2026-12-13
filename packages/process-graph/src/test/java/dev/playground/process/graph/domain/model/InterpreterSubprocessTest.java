@@ -168,7 +168,8 @@ class InterpreterSubprocessTest {
     PublishedGraphs published = PublishedGraphs
         .of(Map.of(CALLED.ref(), around(task("it"))));
 
-    RunLevel plan = RunLevel.of(around(call), published);
+    RunLevel plan = RunLevel.of(around(call), published,
+        Semantics.CURRENT);
     InterpreterResult result = new Interpreter(new ScriptedExpressions())
         .start(plan);
 
@@ -184,7 +185,8 @@ class InterpreterSubprocessTest {
     PublishedGraphs published = PublishedGraphs
         .of(Map.of(CALLED.ref(), around(call)));
 
-    RunLevel plan = RunLevel.of(around(call), published);
+    RunLevel plan = RunLevel.of(around(call), published,
+        Semantics.CURRENT);
     InterpreterResult result = new Interpreter(new ScriptedExpressions())
         .start(plan);
 

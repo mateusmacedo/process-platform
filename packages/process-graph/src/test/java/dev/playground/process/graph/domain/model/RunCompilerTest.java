@@ -132,16 +132,20 @@ class RunCompilerTest {
         .with(NodeField.UNTIL, "2026-12-31T18:00");
     Node badDate = node("c", NodeKind.TIMER).with(NodeField.TIMER_MODE,
         "until").with(NodeField.UNTIL, "amanhã");
+    Node withOffset = node("o", NodeKind.TIMER)
+        .with(NodeField.TIMER_MODE, "until")
+        .with(NodeField.UNTIL, "2026-12-31T18:00-03:00");
     Node attended = node("d", NodeKind.APPROVAL).with(NodeField.DUE_IN,
         hours(4));
     Graph drawing = graph(List.of(node("s", NodeKind.START), byDuration,
-        byDate, badDate, attended), List.of());
+        byDate, badDate, withOffset, attended), List.of());
 
     assertEquals(hours(3), step(drawing, "a").duration());
     assertNull(step(drawing, "a").until());
     assertEquals("2026-12-31T18:00", step(drawing, "b").until());
     assertNull(step(drawing, "b").duration());
     assertNull(step(drawing, "c").until());
+    assertEquals("2026-12-31T18:00-03:00", step(drawing, "o").until());
     assertEquals(hours(4), step(drawing, "d").dueIn());
     assertNull(step(drawing, "a").dueIn());
     assertNull(step(drawing, "a").deadline());
@@ -186,6 +190,22 @@ class RunCompilerTest {
   }
 
   @Test
+  void tellsTheEventThatTheWaitAwaits() {
+    Node named = node("w", NodeKind.WAIT_EVENT).with(NodeField.EVENT_NAME,
+        "  pagamento-confirmado ");
+    Node unnamed = node("u", NodeKind.WAIT_EVENT).with(NodeField.EVENT_NAME,
+        "   ");
+    Node other = node("t", NodeKind.TASK).with(NodeField.EVENT_NAME,
+        "pagamento-confirmado");
+    Graph drawing = graph(List.of(node("s", NodeKind.START), named, unnamed,
+        other), List.of());
+
+    assertEquals("pagamento-confirmado", step(drawing, "w").eventName());
+    assertNull(step(drawing, "u").eventName());
+    assertNull(step(drawing, "t").eventName());
+  }
+
+  @Test
   void tellsWhatEachKindWaitsFor() {
     Graph drawing = graph(Arrays.asList(node("s", NodeKind.START),
         node("a", NodeKind.APPROVAL), node("m", NodeKind.MERGE),
@@ -203,7 +223,20 @@ class RunCompilerTest {
 
   @Test
   void aDrawingWithoutStartHasNothingToRun() {
-    assertSame(RunLevel.EMPTY, plan(graph(List.of(task("t")), List.of())));
+    assertEquals(RunLevel.empty(Semantics.CURRENT),
+        plan(graph(List.of(task("t")), List.of())));
+  }
+
+  @Test
+  void theCanvasOfASubprocessRunsInTheSemanticsOfTheLevelOutside() {
+    Graph drawing = around(RunGraphs.subprocess("p", around(task("t"))));
+
+    RunLevel plan = RunLevel.of(drawing, PublishedGraphs.none(),
+        Semantics.FIRST);
+
+    assertEquals(Semantics.FIRST, plan.semantics());
+    assertEquals(Semantics.FIRST, plan.step("p").orElseThrow().inner()
+        .semantics());
   }
 
   @Test

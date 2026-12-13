@@ -20,6 +20,12 @@ import java.util.Set;
  * de fora sem derrubar o resto: campo sem nome, sem tipo conhecido ou lista
  * sem opção; entrada ou saída de subprocesso sem chave válida ou sem
  * expressão; prazo inválido.
+ *
+ * <p>
+ * NOTE: com as execuções filhas ligadas ({@code childRuns}, só pelo workflow
+ * do {@code run}, ADR 0043), o subprocesso que chama uma versão publicada
+ * vira a etapa que espera a execução filha, sem canvas interno; a simulação
+ * compila sem elas e percorre a versão chamada por dentro.
  */
 final class RunCompiler {
 
@@ -30,13 +36,16 @@ final class RunCompiler {
 
   /** O nível de um canvas, com as raias do documento e a profundidade. */
   private record Level(Graph graph, List<Lane> lanes,
-      PublishedGraphs published, int depth) {
+      PublishedGraphs published, int depth, Semantics semantics,
+      boolean childRuns) {
   }
 
-  static RunLevel compile(Graph graph, PublishedGraphs published) {
-    Level root = new Level(graph, graph.lanes(), published, 0);
+  static RunLevel compile(Graph graph, PublishedGraphs published,
+      Semantics semantics, boolean childRuns) {
+    Level root = new Level(graph, graph.lanes(), published, 0, semantics,
+        childRuns);
     RunLevel level = compileLevel(root);
-    return level == null ? RunLevel.EMPTY : level;
+    return level == null ? RunLevel.empty(semantics) : level;
   }
 
   /** O nível pronto, ou {@code null} sem Início, sem por onde começar. */
@@ -53,7 +62,7 @@ final class RunCompiler {
       }
     }
     return new RunLevel(start.id(),
-        RunLoops.withInnerLoops(start.id(), steps));
+        RunLoops.withInnerLoops(start.id(), steps), level.semantics());
   }
 
   private static Node firstStart(Graph graph) {
@@ -80,12 +89,22 @@ final class RunCompiler {
 
   private static RunStep stepOf(Level level, Node node, String key) {
     boolean subprocess = node.kind() == NodeKind.SUBPROCESS;
+    CalledProcess child = subprocess ? childOf(level, node) : null;
+    boolean embedded = subprocess && child == null;
     return new RunStep(node, key, roleOf(level, node),
         exitsOf(level.graph(), node), boundariesOf(level.graph(), node),
         fieldsOf(node),
         subprocess ? mappingsOf(node.data().dataInputs()) : List.of(),
         subprocess ? mappingsOf(node.data().dataOutputs()) : List.of(),
-        subprocess ? innerOf(level, node) : null, List.of());
+        embedded ? innerOf(level, node) : null, List.of(), child);
+  }
+
+  /**
+   * A versão que o subprocesso executa como execução filha, ou {@code null}
+   * quando ele roda embutido: sem as filhas ligadas ou sem versão chamada.
+   */
+  private static CalledProcess childOf(Level level, Node node) {
+    return level.childRuns() ? node.data().called() : null;
   }
 
   /** O papel do nó ou, sem ele, o nome da raia em que o nó está. */
@@ -252,7 +271,7 @@ final class RunCompiler {
       return null;
     }
     return compileLevel(new Level(process, level.lanes(), level.published(),
-        level.depth() + 1));
+        level.depth() + 1, level.semantics(), level.childRuns()));
   }
 
   /**

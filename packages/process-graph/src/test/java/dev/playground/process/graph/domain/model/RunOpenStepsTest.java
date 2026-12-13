@@ -74,6 +74,24 @@ class RunOpenStepsTest {
   }
 
   @Test
+  void carriesTheEventThatTheWaitAwaits() {
+    Node wait = node("w", NodeKind.WAIT_EVENT)
+        .with(NodeField.EVENT_NAME, "pagamento-confirmado")
+        .with(NodeField.DEADLINE, RunGraphs.hours(2));
+    Graph drawing = graph(List.of(node("s", NodeKind.START), wait, end("e")),
+        List.of(link("s", "w"), link("w", Ports.RECEIVED, "e"),
+            link("w", Ports.EXPIRED, "e")));
+    RunDriver run = RunDriver.started(drawing);
+
+    RunOpenStep open = RunOpenSteps
+        .of(run.plan(), run.state(), EXPRESSIONS).get(0);
+
+    assertEquals("pagamento-confirmado", open.eventName());
+    assertEquals(RunStep.Waiting.MESSAGE, open.waiting());
+    assertEquals(RunGraphs.hours(2), open.times().deadline());
+  }
+
+  @Test
   void theStepBuiltWithoutTheAssigneeHasNone() {
     RunOpenStep open = new RunOpenStep("token-1", "t", NodeKind.TASK, "t",
         List.of(), RunToken.State.PENDING, RunStep.Waiting.PERSON,

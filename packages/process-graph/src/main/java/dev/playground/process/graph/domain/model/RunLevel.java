@@ -1,6 +1,7 @@
 package dev.playground.process.graph.domain.model;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -9,25 +10,51 @@ import java.util.Optional;
  * o Início por onde a execução começa.
  *
  * <p>
- * NOTE: {@code startId} é {@code null} só em {@link #EMPTY}, o nível de um
- * desenho sem Início, que não tem por onde começar.
+ * NOTE: {@code startId} é {@code null} só no nível de um desenho sem Início
+ * ({@link #empty}), que não tem por onde começar. {@code semantics} é a da
+ * versão executada, e o canvas interno de um subprocesso tem a do nível de
+ * fora (ADR 0043).
  */
-public record RunLevel(String startId, List<RunStep> steps) {
-
-  /** O desenho sem Início: nenhuma etapa, porque não há o que executar. */
-  public static final RunLevel EMPTY = new RunLevel(null, List.of());
+public record RunLevel(String startId, List<RunStep> steps,
+    Semantics semantics) {
 
   public RunLevel {
     steps = List.copyOf(steps);
+    Objects.requireNonNull(semantics, "semantics");
+  }
+
+  /** O desenho sem Início: nenhuma etapa, porque não há o que executar. */
+  public static RunLevel empty(Semantics semantics) {
+    return new RunLevel(null, List.of(), semantics);
   }
 
   /**
-   * O processo principal do desenho pronto para executar; o subprocesso que
-   * chama uma versão publicada sem trazer a cópia do desenho dela usa a de
-   * {@code published}.
+   * O processo principal do desenho pronto para executar na semântica dada;
+   * o subprocesso que chama uma versão publicada sem trazer a cópia do
+   * desenho dela usa a de {@code published}.
    */
-  public static RunLevel of(Graph graph, PublishedGraphs published) {
-    return RunCompiler.compile(graph, published);
+  public static RunLevel of(Graph graph, PublishedGraphs published,
+      Semantics semantics) {
+    return RunCompiler.compile(graph, published, semantics, false);
+  }
+
+  /**
+   * O processo principal pronto para o workflow, com o subprocesso que chama
+   * uma versão publicada executado como execução filha (ADR 0043): a etapa
+   * espera a filha, sem canvas interno.
+   */
+  public static RunLevel withChildRuns(Graph graph, PublishedGraphs published,
+      Semantics semantics) {
+    return RunCompiler.compile(graph, published, semantics, true);
+  }
+
+  /**
+   * A etapa do endereço ({@code <subprocesso>/<nó>}), também dentro de um
+   * canvas interno, ou vazio quando ele não leva a uma.
+   */
+  public Optional<RunStep> stepAt(String ref) {
+    RunPlace place = RunPlace.locate(this, ref);
+    return place == null ? Optional.empty() : Optional.of(place.step());
   }
 
   /** A primeira etapa com o id, como o motor do navegador acha a etapa. */

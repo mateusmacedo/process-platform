@@ -90,6 +90,47 @@ public sealed interface RunEvent {
   }
 
   /**
+   * A etapa de uma pessoa reabre como ativação nova, com outra ficha, na
+   * resolução de um incidente ou na reatribuição pelo vencimento (ADR 0043).
+   */
+  record Reopen(String step, String token) implements RunEvent {
+
+    public Reopen {
+      Objects.requireNonNull(step, "step");
+    }
+  }
+
+  /**
+   * A etapa de uma pessoa segue sem os valores, pela primeira saída ou pela
+   * escolhida, na resolução de um incidente (ADR 0043).
+   */
+  record Skip(String step, String token, List<String> exits, String note)
+      implements
+        RunEvent {
+
+    public Skip {
+      Objects.requireNonNull(step, "step");
+      exits = List.copyOf(exits);
+    }
+  }
+
+  /**
+   * A execução filha da etapa terminou (ADR 0043): {@code offered} é o que as
+   * expressões dela leem, pela chave do bloco ({@code etapas.<chave>.<dado>}),
+   * de onde saem as saídas declaradas no subprocesso.
+   */
+  record ChildFinished(String step, String token,
+      Map<String, Map<String, Object>> offered) implements RunEvent {
+
+    public ChildFinished {
+      Objects.requireNonNull(step, "step");
+      offered = offered == null
+          ? Map.of()
+          : Collections.unmodifiableMap(new LinkedHashMap<>(offered));
+    }
+  }
+
+  /**
    * WHY: o valor nulo fica no mapa, porque é um valor recusado pelo campo, e
    * não um campo sem valor.
    */

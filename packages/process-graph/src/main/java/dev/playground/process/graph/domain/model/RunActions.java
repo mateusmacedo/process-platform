@@ -28,7 +28,8 @@ final class RunActions {
       return refused(refusal);
     }
     RunStep step = target.step();
-    RunFieldValues.Check check = RunFieldValues.check(step.fields(), values);
+    RunFieldValues.Check check = RunFieldValues.check(step.formFields(),
+        values);
     if (!check.ok()) {
       return refused(check.refusal());
     }
@@ -40,8 +41,35 @@ final class RunActions {
         step.name(), by, List.of(), check.entries(), cleanNote);
     List<RunStep.Way> ways = new ArrayList<>();
     ways.add(step.firstExit());
-    return moveOn(target, effect, ways, true,
-        RunStepData.of(check.data(), null, cleanNote));
+    return moveOn(target, effect, ways, true, new RunStepData(check.data(),
+        null, cleanNote, inputsOf(target)));
+  }
+
+  /**
+   * A execução filha da etapa terminou (ADR 0043): as saídas declaradas são
+   * calculadas com o que as expressões da filha leem, e a etapa segue pela
+   * primeira saída.
+   */
+  static InterpreterResult childFinished(RunTarget target,
+      Map<String, Map<String, Object>> offered) {
+    boolean pending = target.token().state() == RunToken.State.PENDING;
+    if (!pending || !target.step().runsAsChild()) {
+      return refused(RunRefusal.NOT_ACTIONABLE);
+    }
+    RunFlow flow = RunFlow.open(target.plan(), target.state(),
+        target.expressions());
+    RunPlace place = target.place();
+    String finished = target.token().id();
+    flow.removeTokens(item -> item.id().equals(finished));
+    RunRules.leaveChild(flow, place, offered);
+    flow.depart(place, place.step().firstExit());
+    return RunSettle.conclude(flow);
+  }
+
+  /** As entradas que o subprocesso recebeu ao começar, que a etapa mantém. */
+  private static Map<String, Object> inputsOf(RunTarget target) {
+    RunStepData before = target.state().data().get(target.place().ref());
+    return before == null ? Map.of() : before.inputs();
   }
 
   /**
@@ -91,13 +119,86 @@ final class RunActions {
   }
 
   /**
+   * Reabre a etapa de uma pessoa como ativação nova (ADR 0043): a ficha sai e
+   * outra para na mesma etapa, com id novo, sem passar de novo pelo marco e
+   * sem mudar os dados.
+   */
+  static InterpreterResult reopen(RunTarget target) {
+    RunRefusal refusal = attendedRefusal(target);
+    if (refusal != null) {
+      return refused(refusal);
+    }
+    RunFlow flow = RunFlow.open(target.plan(), target.state(),
+        target.expressions());
+    String reopened = target.token().id();
+    flow.removeTokens(item -> item.id().equals(reopened));
+    flow.open(target.place());
+    return RunSettle.conclude(flow);
+  }
+
+  /**
+   * Segue a etapa de uma pessoa sem os valores (ADR 0043): pela primeira
+   * saída, na que conclui, ou pela escolhida, na que escolhe; os campos não
+   * são conferidos, e a etapa fica sem dados preenchidos.
+   */
+  static InterpreterResult skip(RunTarget target, List<String> exitIds,
+      String note) {
+    RunRefusal refusal = attendedRefusal(target);
+    if (refusal != null) {
+      return refused(refusal);
+    }
+    RunStep step = target.step();
+    String cleanNote = cleanText(note);
+    if (step.resolution() == RunStep.Resolution.COMPLETE) {
+      return skipToFirstExit(target, exitIds, cleanNote);
+    }
+    RunRefusal exitRefusal = exitIdsRefusal(step, exitIds);
+    if (exitRefusal != null) {
+      return refused(exitRefusal);
+    }
+    return follow(target, chosenOf(step, exitIds), List.of(), Map.of(),
+        cleanNote, RunEffect.ResolvedBy.PERSON);
+  }
+
+  private static InterpreterResult skipToFirstExit(RunTarget target,
+      List<String> exitIds, String note) {
+    if (!exitIds.isEmpty()) {
+      return refused(RunRefusal.NOTHING_TO_CHOOSE);
+    }
+    RunStep step = target.step();
+    RunEffect effect = new RunEffect.StepResolved(target.place().ref(),
+        step.name(), RunEffect.ResolvedBy.PERSON, List.of(), List.of(), note);
+    List<RunStep.Way> ways = new ArrayList<>();
+    ways.add(step.firstExit());
+    return moveOn(target, effect, ways, true,
+        new RunStepData(Map.of(), null, note, inputsOf(target)));
+  }
+
+  /**
+   * Só a ficha pendente da tarefa humana, da aprovação ou da etapa que espera
+   * a execução filha, fora de um "para cada", reabre ou segue sem os valores.
+   */
+  private static RunRefusal attendedRefusal(RunTarget target) {
+    boolean pending = target.token().state() == RunToken.State.PENDING;
+    RunStep step = target.step();
+    boolean reopens = step.isAttended() || step.runsAsChild();
+    if (!pending || !reopens || RunCollections.isItem(target)) {
+      return RunRefusal.NOT_ACTIONABLE;
+    }
+    return null;
+  }
+
+  /**
    * Aciona uma exceção presa à etapa ativa ou ao subprocesso em andamento:
    * se interrompe, a ficha (e as de dentro do subprocesso) sai; se não, ela
-   * fica e um caminho a mais se abre.
+   * fica e um caminho a mais se abre. A etapa que espera a execução filha
+   * não aciona exceção: ela segue pelo fim da filha ou pela resolução do
+   * incidente (ADR 0043).
    */
   static InterpreterResult raise(RunTarget target, String boundaryId,
       String note) {
-    if (target.token().state() == RunToken.State.WAITING) {
+    boolean waiting = target.token().state() == RunToken.State.WAITING;
+    if (waiting || target.step().runsAsChild()) {
       return refused(RunRefusal.NOT_ACTIONABLE);
     }
     RunStep step = target.step();

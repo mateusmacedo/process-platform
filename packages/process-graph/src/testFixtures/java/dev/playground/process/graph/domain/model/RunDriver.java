@@ -19,15 +19,29 @@ public final class RunDriver {
   private RunState state;
   private List<RunEffect> effects;
 
-  private RunDriver(Graph graph, ExpressionEngine expressions) {
+  private RunDriver(RunLevel plan, ExpressionEngine expressions) {
     this.interpreter = new Interpreter(expressions);
-    this.plan = RunGraphs.plan(graph);
+    this.plan = plan;
     InterpreterResult started = interpreter.start(plan);
     accept(started);
   }
 
+  private RunDriver(Graph graph, ExpressionEngine expressions) {
+    this(RunGraphs.plan(graph), expressions);
+  }
+
   public static RunDriver started(Graph graph) {
     return new RunDriver(graph, new ScriptedExpressions());
+  }
+
+  /**
+   * A execução como o workflow a compila, com o subprocesso que chama uma
+   * versão publicada executado como execução filha.
+   */
+  public static RunDriver startedWithChildRuns(Graph graph,
+      ExpressionEngine expressions) {
+    return new RunDriver(RunLevel.withChildRuns(graph, PublishedGraphs.none(),
+        Semantics.CURRENT), expressions);
   }
 
   public static RunDriver started(Graph graph, ExpressionEngine expressions) {

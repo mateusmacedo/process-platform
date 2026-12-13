@@ -90,11 +90,21 @@ public final class Ports {
     List<OutputPort> ports = new ArrayList<>();
     for (PortSpec spec : node.type().outputPorts()) {
       NodeField field = spec.presentWith();
-      if (field != null && node.data().has(field)) {
+      if (field != null && node.data().has(field)
+          && !replacedByExpiryPolicy(node, field)) {
         ports.add(new OutputPort(spec.id(), spec.meaning(), spec.label()));
       }
     }
     return ports;
+  }
+
+  /**
+   * WHY: com a política de abrir incidente ou de reatribuir, o prazo de
+   * atendimento vencido não segue por saída nenhuma (ADR 0043).
+   */
+  private static boolean replacedByExpiryPolicy(Node node, NodeField field) {
+    return field == NodeField.DUE_IN
+        && ExpiryPolicy.of(node.data()) != ExpiryPolicy.EXPIRED_PATH;
   }
 
   /** Repetir vem primeiro; o limite atingido, depois. */

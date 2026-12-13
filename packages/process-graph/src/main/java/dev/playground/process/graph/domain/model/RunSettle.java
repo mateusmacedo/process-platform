@@ -88,6 +88,10 @@ final class RunSettle {
       RunCollections.start(flow, place);
       return;
     }
+    if (step.runsAsChild()) {
+      awaitChild(flow, place);
+      return;
+    }
     RunStep.Resolution resolution = step.resolution();
     if (resolution == null) {
       passThrough(flow, place);
@@ -118,6 +122,16 @@ final class RunSettle {
         step.maxPasses(), exhausted));
     String exitId = exhausted ? Ports.EXHAUSTED : Ports.NEXT;
     flow.depart(place, step.exit(exitId));
+  }
+
+  /**
+   * O subprocesso que executa a versão chamada como execução filha: calcula
+   * as entradas com os dados de fora, como o embutido, e a ficha para na
+   * etapa até a filha terminar (ADR 0043).
+   */
+  private static void awaitChild(RunFlow flow, RunPlace place) {
+    RunRules.enterWithInputs(flow, place);
+    flow.open(place);
   }
 
   private static void enter(RunFlow flow, RunPlace place, RunPlace entry) {

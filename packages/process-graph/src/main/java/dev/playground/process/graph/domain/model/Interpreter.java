@@ -65,6 +65,11 @@ public final class Interpreter {
           deadline.exception());
       case RunEvent.MessageReceived message -> RunSignals
           .messageReceived(target);
+      case RunEvent.Reopen reopen -> RunActions.reopen(target);
+      case RunEvent.Skip skip -> RunActions.skip(target, skip.exits(),
+          skip.note());
+      case RunEvent.ChildFinished finished -> RunActions.childFinished(target,
+          finished.offered());
     };
   }
 
