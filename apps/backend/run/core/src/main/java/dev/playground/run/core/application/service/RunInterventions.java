@@ -4,6 +4,7 @@ import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.Change;
 import dev.playground.run.core.domain.model.CommandContext;
+import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.port.out.Grants;
@@ -14,9 +15,10 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 
 /**
- * O caminho comum dos pedidos de intervenção da API: confere a permissão
- * {@code executions:manage} no workspace, lê a execução, aplica o pedido com a
- * pessoa como autora e grava, com o fato que leva o pedido ao worker.
+ * O caminho comum dos pedidos de controle da API (cancelar, pausar, retomar e
+ * sinalizar): confere a permissão {@code executions:manage} no workspace, lê a
+ * execução, aplica o pedido com a pessoa como autora e grava, com o fato que
+ * leva o pedido ao worker.
  */
 final class RunInterventions {
 
@@ -32,11 +34,15 @@ final class RunInterventions {
 
   Uni<ProcessRun> apply(InterventionRequest request,
       BiFunction<ProcessRun, Authorship, Change<ProcessRun>> intervention) {
-    RunTarget target = request.target();
+    return apply(request.target(), request.request(), intervention);
+  }
+
+  Uni<ProcessRun> apply(RunTarget target, CommandRequest request,
+      BiFunction<ProcessRun, Authorship, Change<ProcessRun>> intervention) {
     return grants.in(target.workspace()).flatMap(granted -> {
       granted.require(RunPermission.MANAGE);
       Actor actor = Actor.of(granted.person());
-      CommandContext context = request.request().by(actor);
+      CommandContext context = request.by(actor);
       return RunWrites.retrying(() -> RunLookup
           .require(runs, target.workspace(), target.run())
           .flatMap(run -> RunWrites.save(runs, target.workspace(),

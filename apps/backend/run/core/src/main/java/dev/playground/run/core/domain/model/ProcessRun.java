@@ -5,12 +5,21 @@ import dev.playground.run.core.domain.model.DecisionVerdict.Rejected;
 import dev.playground.run.core.domain.model.EngineState.Closed;
 import dev.playground.run.core.domain.model.EngineState.Paused;
 import dev.playground.run.core.domain.model.EngineState.Running;
+import dev.playground.run.core.domain.model.InterpreterEffect.ChildClosed;
+import dev.playground.run.core.domain.model.InterpreterEffect.ChildStarted;
+import dev.playground.run.core.domain.model.InterpreterEffect.CompensationCompleted;
+import dev.playground.run.core.domain.model.InterpreterEffect.CompensationStarted;
 import dev.playground.run.core.domain.model.InterpreterEffect.DecisionTaken;
 import dev.playground.run.core.domain.model.InterpreterEffect.Finished;
+import dev.playground.run.core.domain.model.InterpreterEffect.IncidentOpened;
+import dev.playground.run.core.domain.model.InterpreterEffect.IncidentResolved;
+import dev.playground.run.core.domain.model.InterpreterEffect.IncidentWithdrawn;
 import dev.playground.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.playground.run.core.domain.model.InterpreterEffect.MilestoneSettled;
+import dev.playground.run.core.domain.model.InterpreterEffect.SignalWaitStarted;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepOpened;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepWithdrawn;
+import dev.playground.run.core.domain.model.InterpreterEffect.TimerStarted;
 import dev.playground.run.core.domain.model.Intervention.Kind;
 import dev.playground.run.core.domain.model.RunFact.CancellationRequested;
 import dev.playground.run.core.domain.model.RunFact.DecisionRejected;
@@ -21,6 +30,8 @@ import dev.playground.run.core.domain.model.RunFact.RunClosed;
 import dev.playground.run.core.domain.model.RunFact.RunPaused;
 import dev.playground.run.core.domain.model.RunFact.RunResumed;
 import dev.playground.run.core.domain.model.RunFact.RunStarted;
+import dev.playground.run.core.domain.model.RunFact.SignalRejected;
+import dev.playground.run.core.domain.model.RunFact.SignalRequested;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
 import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
 import dev.playground.run.core.domain.model.RunFact.TaskWithdrawn;
@@ -52,15 +63,21 @@ import java.util.Optional;
  * pedido de uma pessoa que o ciclo de vida não comporta. O efeito repetido, ou
  * que chega depois do encerramento, não muda nada, para a atividade não
  * tentar de novo sem fim; o reconciliador do worker corrige a divergência.
+ *
+ * <p>
+ * NOTE: {@code parent} só existe na execução filha (ADR 0043), que herda da
+ * mãe o cartão, o quadro e o vínculo só para leitura e delegação, sem
+ * reservar o cartão; pausar e retomar valem na mãe.
  */
 public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     BoardId board, ProcessRef process, Optional<String> processName,
     BindingRef binding, List<String> milestones, Trigger trigger,
     Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
     Lifecycle lifecycle,
-    List<Activation> activations, Optional<StepStates> steps,
+    List<Activation> activations, List<Incident> incidents,
+    Optional<StepStates> steps,
     Optional<Intervention> pending, Optional<Closing> closing,
-    Revision revision) {
+    Revision revision, Optional<ParentRun> parent) {
 
   private static final String VERSION_MISSING = "A versão publicada do"
       + " processo não foi encontrada.";
@@ -72,6 +89,21 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       + " cancelada.";
   private static final String ALREADY_PAUSED = "A execução já está pausada.";
   private static final String NOT_PAUSED = "A execução não está pausada.";
+  private static final String NOT_WAITING = "A etapa não espera esse sinal.";
+  private static final String PAUSED = "A execução está pausada.";
+  private static final String NO_INCIDENT = "O incidente não foi encontrado.";
+  private static final String NOT_OPEN = "O incidente já foi resolvido.";
+  private static final String NOT_ALLOWED = "O incidente não aceita essa"
+      + " resolução.";
+  private static final String EXIT_NEEDED = "Escolha a saída da etapa.";
+  private static final String NO_EXIT = "Essa resolução não escolhe saída.";
+  private static final String UNKNOWN_EXIT = "A etapa não tem essa saída.";
+  private static final String NO_VALUES = "Só a confirmação leva valores.";
+  private static final String NO_ASSIGNEE = "Só a reatribuição leva"
+      + " responsável.";
+  private static final String IS_CHILD = "Esta é uma execução filha: pausar e"
+      + " retomar valem na execução mãe.";
+  private static final String UNDO_PREFIX = "Desfazer: ";
 
   public ProcessRun {
     Objects.requireNonNull(id, "id");
@@ -88,10 +120,12 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Objects.requireNonNull(startedAt, "startedAt");
     Objects.requireNonNull(lifecycle, "lifecycle");
     activations = List.copyOf(activations);
+    incidents = List.copyOf(incidents);
     Objects.requireNonNull(steps, "steps");
     Objects.requireNonNull(pending, "pending");
     Objects.requireNonNull(closing, "closing");
     Objects.requireNonNull(revision, "revision");
+    Objects.requireNonNull(parent, "parent");
     if (closing.isPresent() != (lifecycle == Lifecycle.CLOSED)) {
       throw new IllegalArgumentException(
           "só a execução encerrada tem encerramento: " + id.value());
@@ -101,6 +135,34 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       throw new IllegalArgumentException(
           "o pedido pendente não cabe no ciclo de vida: " + id.value());
     }
+  }
+
+  /** A execução que não é filha de outra. */
+  public ProcessRun(RunId id, WorkspaceId workspace, CardId card,
+      BoardId board, ProcessRef process, Optional<String> processName,
+      BindingRef binding, List<String> milestones, Trigger trigger,
+      Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
+      Lifecycle lifecycle, List<Activation> activations,
+      List<Incident> incidents, Optional<StepStates> steps,
+      Optional<Intervention> pending, Optional<Closing> closing,
+      Revision revision) {
+    this(id, workspace, card, board, process, processName, binding,
+        milestones, trigger, cardAssignee, startedBy, startedAt, lifecycle,
+        activations, incidents, steps, pending, closing, revision,
+        Optional.empty());
+  }
+
+  /** A execução sem incidente, na forma de antes dos incidentes. */
+  public ProcessRun(RunId id, WorkspaceId workspace, CardId card,
+      BoardId board, ProcessRef process, Optional<String> processName,
+      BindingRef binding, List<String> milestones, Trigger trigger,
+      Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
+      Lifecycle lifecycle, List<Activation> activations,
+      Optional<StepStates> steps, Optional<Intervention> pending,
+      Optional<Closing> closing, Revision revision) {
+    this(id, workspace, card, board, process, processName, binding,
+        milestones, trigger, cardAssignee, startedBy, startedAt, lifecycle,
+        activations, List.of(), steps, pending, closing, revision);
   }
 
   /**
@@ -115,8 +177,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         version.map(PublishedVersion::processName), request.binding(),
         request.milestones(), request.trigger(), request.cardAssignee(),
         by.actor(), by.at(),
-        Lifecycle.ACTIVE, List.of(), Optional.empty(), Optional.empty(),
-        Optional.empty(), Revision.unsaved());
+        Lifecycle.ACTIVE, List.of(), List.of(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Revision.unsaved());
     RunStarted started = new RunStarted(by.occurrence(run.id.value()),
         run.card.value(), run.board.value(), run.process.processId(),
         run.process.version(), run.binding.key(), run.binding.version(),
@@ -128,6 +190,33 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     }
     return recorded.andThen(state -> state.close(Closing.Cause.FAILED,
         Optional.empty(), refusal, by.bySystem()));
+  }
+
+  /**
+   * Registra a execução filha que a etapa de subprocesso da mãe inicia
+   * (ADR 0043): herda o cartão, o quadro, o vínculo, o responsável do cartão
+   * e o gatilho da mãe, sem marcos ligados a coluna (a filha não pede
+   * movimento ao {@code board}), e nasce ativa; a versão que falta faz a
+   * filha falhar no motor, e não aqui.
+   */
+  public static Change<ProcessRun> startChild(ChildStart start,
+      ProcessRun mother, Optional<String> processName, Authorship by) {
+    ProcessRun run = new ProcessRun(start.run(), start.workspace(),
+        mother.card(), mother.board(), start.process(), processName,
+        mother.binding(), List.of(), mother.trigger(), mother.cardAssignee(),
+        by.actor(), by.at(), Lifecycle.ACTIVE, List.of(), List.of(),
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Revision.unsaved(), Optional.of(start.parent()));
+    RunStarted started = new RunStarted(by.occurrence(run.id.value()),
+        run.card.value(), run.board.value(), run.process.processId(),
+        run.process.version(), run.binding.key(), run.binding.version(),
+        run.trigger.value());
+    return Change.of(run, started);
+  }
+
+  /** A execução é filha de outra (ADR 0043). */
+  public boolean isChild() {
+    return parent.isPresent();
   }
 
   private static Optional<String> startRefusal(
@@ -145,10 +234,20 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   public Change<ProcessRun> project(InterpreterEffect effect, Authorship by) {
     return switch (effect) {
       case StepOpened opened -> openStep(opened, by);
+      case TimerStarted started -> startTimer(started, by);
+      case SignalWaitStarted started -> awaitSignal(started, by);
       case DecisionTaken taken -> takeDecision(taken, by);
       case MilestoneReached reached -> reachMilestone(reached, by);
       case MilestoneSettled settled -> settleMilestone(settled, by);
       case StepWithdrawn withdrawn -> withdrawStep(withdrawn, by);
+      case IncidentOpened opened -> openIncident(opened, by);
+      case IncidentResolved resolved -> applyResolution(resolved, by);
+      case IncidentWithdrawn withdrawn -> withdrawIncident(withdrawn, by);
+      case ChildStarted started -> awaitChild(started, by);
+      case ChildClosed closed -> closeChild(closed, by);
+      case CompensationStarted started -> startCompensation(started, by);
+      case CompensationCompleted completed -> completeCompensation(completed,
+          by);
       case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
           Optional.of(outcome), Optional.empty(), by);
     };
@@ -168,7 +267,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle,
-        activations, Optional.of(kept), pending, closing, revision);
+        activations, incidents, Optional.of(kept), pending, closing,
+        revision, parent);
   }
 
   /**
@@ -199,9 +299,13 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         new CancellationRequested(occurrence(by), request.reason()));
   }
 
-  /** Pede a pausa; a execução segue ativa até o motor pausar. */
+  /**
+   * Pede a pausa; a execução segue ativa até o motor pausar. A filha não
+   * pausa sozinha: a pausa vale na mãe, e as filhas acompanham.
+   */
   public Change<ProcessRun> requestPause(Optional<String> reason,
       Authorship by) {
+    requireNotChild();
     requireNotClosing();
     if (lifecycle == Lifecycle.PAUSED) {
       throw RunError.runPaused(ALREADY_PAUSED);
@@ -214,9 +318,13 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         new PauseRequested(occurrence(by), request.reason()));
   }
 
-  /** Pede a retomada; a execução segue pausada até o motor retomar. */
+  /**
+   * Pede a retomada; a execução segue pausada até o motor retomar. A filha
+   * não retoma sozinha, como na pausa.
+   */
   public Change<ProcessRun> requestResumption(Optional<String> reason,
       Authorship by) {
+    requireNotChild();
     requireNotClosing();
     if (lifecycle == Lifecycle.ACTIVE) {
       throw RunError.runNotPaused(NOT_PAUSED);
@@ -227,6 +335,125 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Intervention request = Intervention.of(Kind.RESUME, reason, by);
     return Change.of(with(lifecycle, Optional.of(request)),
         new ResumeRequested(occurrence(by), request.reason()));
+  }
+
+  /**
+   * Registra o sinal para a espera por evento, que segue ao worker; a pausada
+   * também o aceita (o motor o aplica e retém o que ele abriria). Recusa com
+   * {@code run_closed} a execução encerrada ou em cancelamento e com
+   * {@code activation_not_waiting} a ativação que não existe, não espera
+   * sinal ou espera outro evento.
+   */
+  public Change<ProcessRun> requestSignal(ActivationId activationId,
+      String eventName, Authorship by) {
+    Texts.require(eventName, "o evento do sinal");
+    requireNotClosing();
+    Activation waiting = activation(activationId)
+        .filter(found -> found.awaitsSignal(eventName))
+        .orElseThrow(() -> RunError.activationNotWaiting(NOT_WAITING));
+    SignalRequested requested = new SignalRequested(occurrence(by),
+        activationId.value(), eventName, by.cause().value());
+    return Change.of(withActivations(replacing(waiting.signalled(by.at()))),
+        requested);
+  }
+
+  /**
+   * O recibo do sinal que esta execução registrou para a ativação: o instante
+   * é o do último sinal registrado para ela, que, na execução que o pedido
+   * gravou, é o dele.
+   */
+  public SignalReceipt signalReceipt(ActivationId activationId,
+      String eventName) {
+    Instant receivedAt = activation(activationId)
+        .flatMap(Activation::signalReceivedAt)
+        .orElseThrow(() -> new IllegalStateException(
+            "a ativação não tem sinal registrado: " + activationId.value()));
+    return new SignalReceipt(activationId, eventName, receivedAt);
+  }
+
+  /** Registra que o motor recusou o sinal, com o motivo. */
+  public Change<ProcessRun> rejectSignal(Signal signal,
+      SignalVerdict.Rejected rejected, Authorship by) {
+    return Change.of(this, new SignalRejected(occurrence(by),
+        signal.activation().value(), signal.eventName(), signal.id().value(),
+        rejected.reason().value()));
+  }
+
+  /**
+   * Registra a resolução que uma pessoa pediu para um incidente aberto, que
+   * segue ao worker ({@code run.incident-resolution-requested.v1}); o
+   * incidente fica resolvido até o motor aplicar ou recusar. Recusa com
+   * {@code run_closed} a execução encerrada ou em cancelamento, com
+   * {@code run_paused} a pausada ou com a pausa pedida (resolver é decisão de
+   * pessoa), com {@code not_found} o incidente que não existe, com
+   * {@code incident_resolved} o que não está aberto, com
+   * {@code resolution_not_allowed} a resolução que a origem dele não aceita e
+   * com {@code invalid_input} a saída e os campos que não cabem nela.
+   */
+  public Change<ProcessRun> requestResolution(IncidentId incidentId,
+      ResolutionRequest request, Authorship by) {
+    requireNotClosing();
+    if (lifecycle == Lifecycle.PAUSED || awaits(Kind.PAUSE)) {
+      throw RunError.runPaused(PAUSED);
+    }
+    Incident found = incident(incidentId)
+        .orElseThrow(() -> RunError.notFound(NO_INCIDENT));
+    if (!found.isOpen()) {
+      throw RunError.incidentResolved(NOT_OPEN);
+    }
+    if (!found.allowedResolutions().contains(request.kind())) {
+      throw RunError.resolutionNotAllowed(NOT_ALLOWED);
+    }
+    requireFits(found, request);
+    RunFact.IncidentResolutionRequested requested = new RunFact.IncidentResolutionRequested(
+        occurrence(by), incidentId.value(), found.activation().value(),
+        request.kind().value(), request.exit(), request.values(),
+        request.assignee(), request.note());
+    Incident resolved = found
+        .resolvedWith(IncidentResolution.of(request, by));
+    return Change.of(withIncidents(activations, replacing(resolved)),
+        requested);
+  }
+
+  /**
+   * O recibo da resolução que esta execução registrou para o incidente, com
+   * o instante do pedido.
+   */
+  public ResolutionReceipt resolutionReceipt(IncidentId incidentId) {
+    IncidentResolution resolution = incident(incidentId)
+        .flatMap(Incident::resolution)
+        .orElseThrow(() -> new IllegalStateException(
+            "o incidente não tem resolução registrada: "
+                + incidentId.value()));
+    return new ResolutionReceipt(incidentId, resolution.kind(),
+        resolution.at());
+  }
+
+  /**
+   * Registra que o motor recusou a resolução, com o motivo; o incidente
+   * resolvido volta a ficar aberto, a não ser na execução encerrada.
+   */
+  public Change<ProcessRun> rejectResolution(IncidentId incidentId,
+      ResolutionVerdict.Rejected rejected, Authorship by) {
+    RunFact fact = new RunFact.IncidentResolutionRejected(occurrence(by),
+        incidentId.value(), rejected.reason().value(), rejected.message());
+    Optional<Incident> resolved = incident(incidentId)
+        .filter(found -> found.state() == Incident.State.RESOLVED);
+    if (isClosed() || resolved.isEmpty()) {
+      return Change.of(this, fact);
+    }
+    return Change.of(
+        withIncidents(activations, replacing(resolved.get().reopened())),
+        fact);
+  }
+
+  public Optional<Incident> incident(IncidentId incidentId) {
+    for (Incident incident : incidents) {
+      if (incident.id().equals(incidentId)) {
+        return Optional.of(incident);
+      }
+    }
+    return Optional.empty();
   }
 
   /**
@@ -281,6 +508,41 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return Change.of(withActivations(adding(waiting)), dispatched);
   }
 
+  /**
+   * O temporizador espera o relógio, sem tarefa: a ativação guarda o
+   * vencimento para a tela, e o fato fica na linha do tempo.
+   */
+  private Change<ProcessRun> startTimer(TimerStarted started,
+      Authorship by) {
+    if (isClosed() || activation(started.activation()).isPresent()) {
+      return Change.none(this);
+    }
+    Activation waiting = Activation.ofTime(started.activation(),
+        started.step(), started.stepName(), started.dueAt());
+    RunFact.TimerStarted fact = new RunFact.TimerStarted(occurrence(by),
+        started.activation().value(), started.step(), started.stepName(),
+        started.dueAt());
+    return Change.of(withActivations(adding(waiting)), fact);
+  }
+
+  /**
+   * A espera por evento espera o sinal, sem tarefa: a ativação guarda o
+   * evento aguardado e o vencimento, e o fato fica na linha do tempo.
+   */
+  private Change<ProcessRun> awaitSignal(SignalWaitStarted started,
+      Authorship by) {
+    if (isClosed() || activation(started.activation()).isPresent()) {
+      return Change.none(this);
+    }
+    Activation waiting = Activation.ofSignal(started.activation(),
+        started.step(), started.stepName(), started.eventName(),
+        started.dueAt());
+    RunFact.SignalWaitStarted fact = new RunFact.SignalWaitStarted(
+        occurrence(by), started.activation().value(), started.step(),
+        started.stepName(), started.eventName(), started.dueAt());
+    return Change.of(withActivations(adding(waiting)), fact);
+  }
+
   private Change<ProcessRun> takeDecision(DecisionTaken taken,
       Authorship by) {
     if (isClosed()) {
@@ -328,21 +590,242 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   }
 
   /**
-   * Tira a etapa da pessoa que saiu sem a decisão dela e avisa o
-   * {@code task}, que supera a tarefa ({@code task.withdrawn.v1}).
+   * Tira a etapa que saiu sem a decisão: a da pessoa avisa o {@code task},
+   * que supera a tarefa ({@code task.withdrawn.v1}); o temporizador e a
+   * espera por sinal, que não têm tarefa, só ficam na linha do tempo.
    */
   private Change<ProcessRun> withdrawStep(StepWithdrawn withdrawn,
       Authorship by) {
-    boolean waitsForPerson = activation(withdrawn.activation())
-        .filter(found -> found.waiting() == Activation.Waiting.PERSON)
-        .isPresent();
-    if (isClosed() || !waitsForPerson) {
+    Optional<Activation> found = activation(withdrawn.activation())
+        .filter(waiting -> waiting.waiting() != Activation.Waiting.MILESTONE
+            && waiting.waiting() != Activation.Waiting.INCIDENT);
+    if (isClosed() || found.isEmpty()) {
       return Change.none(this);
     }
-    TaskWithdrawn fact = new TaskWithdrawn(occurrence(by),
-        TaskId.of(id, withdrawn.activation()).value(),
-        withdrawn.activation().value(), withdrawn.reason().value());
+    RunFact fact = withdrawal(found.get(), withdrawn.reason().value(), by);
     return Change.of(withActivations(without(withdrawn.activation())), fact);
+  }
+
+  private RunFact withdrawal(Activation waiting, String reason,
+      Authorship by) {
+    String activationId = waiting.id().value();
+    return switch (waiting.waiting()) {
+      case TIME -> new RunFact.TimerWithdrawn(occurrence(by), activationId,
+          reason);
+      case SIGNAL -> new RunFact.SignalWaitWithdrawn(occurrence(by),
+          activationId, reason);
+      case CHILD -> new RunFact.ChildWithdrawn(occurrence(by), activationId,
+          waiting.childRun().map(RunId::value).orElseThrow(), reason);
+      case PERSON, MILESTONE, INCIDENT -> new TaskWithdrawn(occurrence(by),
+          TaskId.of(id, waiting.id()).value(), activationId, reason);
+    };
+  }
+
+  /**
+   * A etapa passa a esperar a execução filha que iniciou, na mesma ativação,
+   * e o fato fica na linha do tempo.
+   */
+  private Change<ProcessRun> awaitChild(ChildStarted started,
+      Authorship by) {
+    if (isClosed() || activation(started.activation()).isPresent()) {
+      return Change.none(this);
+    }
+    Activation waiting = Activation.ofChild(started.activation(),
+        started.step(), started.stepName(), started.child());
+    RunFact.ChildStarted fact = new RunFact.ChildStarted(occurrence(by),
+        started.activation().value(), started.step(), started.stepName(),
+        started.child().value(), started.process().processId(),
+        started.process().version());
+    return Change.of(withActivations(adding(waiting)), fact);
+  }
+
+  /** A filha fechou: a ativação deixa de esperá-la, com a causa do fim. */
+  private Change<ProcessRun> closeChild(ChildClosed closed, Authorship by) {
+    Optional<Activation> found = activation(closed.activation())
+        .filter(waiting -> waiting.waiting() == Activation.Waiting.CHILD);
+    if (isClosed() || found.isEmpty()) {
+      return Change.none(this);
+    }
+    RunFact.ChildClosed fact = new RunFact.ChildClosed(occurrence(by),
+        closed.activation().value(), closed.child().value(),
+        closed.cause().value());
+    return Change.of(withActivations(without(closed.activation())), fact);
+  }
+
+  /**
+   * A execução cancelada abre a tarefa que desfaz uma etapa concluída
+   * (ADR 0043), com o nome "Desfazer: <etapa>", no endereço da etapa; a
+   * execução que ainda não estava em cancelamento (a filha cancelada junto
+   * com a mãe, que o motor cancela sem pedido à API) passa a estar, porque é
+   * esse estado que libera a decisão da compensação.
+   */
+  private Change<ProcessRun> startCompensation(CompensationStarted started,
+      Authorship by) {
+    if (isClosed() || activation(started.activation()).isPresent()) {
+      return Change.none(this);
+    }
+    String taskName = UNDO_PREFIX + started.stepName();
+    Activation undoing = Activation.ofCompensation(started.activation(),
+        started.compensationOf(), taskName);
+    RunFact.CompensationStarted fact = new RunFact.CompensationStarted(
+        occurrence(by), started.activation().value(),
+        started.compensationOf(), started.stepName());
+    TaskDispatched dispatched = new TaskDispatched(occurrence(by),
+        TaskId.of(id, started.activation()).value(),
+        started.activation().value(), card.value(), board.value(),
+        process.processId(), process.version(), started.compensationOf(),
+        taskName, started.form(), started.assignee(), Optional.empty());
+    ProcessRun cancelling = lifecycle == Lifecycle.CANCELLING
+        ? this
+        : with(Lifecycle.CANCELLING, Optional.empty());
+    return new Change<>(cancelling.withActivations(
+        cancelling.adding(undoing)), List.<RunFact>of(fact, dispatched));
+  }
+
+  /** A tarefa de compensação foi concluída: a ativação sai da execução. */
+  private Change<ProcessRun> completeCompensation(
+      CompensationCompleted completed, Authorship by) {
+    Optional<Activation> found = activation(completed.activation())
+        .filter(Activation::isCompensation);
+    if (isClosed() || found.isEmpty()) {
+      return Change.none(this);
+    }
+    RunFact.CompensationCompleted fact = new RunFact.CompensationCompleted(
+        occurrence(by), completed.activation().value(),
+        completed.compensationOf());
+    return Change.of(withActivations(without(completed.activation())), fact);
+  }
+
+  /**
+   * A etapa para no incidente na mesma ativação, que passa a esperar a
+   * resolução; a ativação que já tinha saído (a tarefa vencida) volta como
+   * incidente.
+   */
+  private Change<ProcessRun> openIncident(IncidentOpened opened,
+      Authorship by) {
+    if (isClosed() || incident(opened.incident()).isPresent()) {
+      return Change.none(this);
+    }
+    Activation stopped = Activation.ofIncident(opened.activation(),
+        opened.step(), opened.stepName(), opened.incident());
+    List<Activation> next = activation(opened.activation()).isPresent()
+        ? replacing(stopped)
+        : adding(stopped);
+    Incident incident = Incident.opened(opened.incident(),
+        opened.activation(), opened.step(), opened.stepName(),
+        opened.cause(), opened.milestone(), opened.form(), by.at());
+    List<Incident> nextIncidents = new ArrayList<>(incidents);
+    nextIncidents.add(incident);
+    RunFact.IncidentOpened fact = new RunFact.IncidentOpened(occurrence(by),
+        opened.incident().value(), opened.activation().value(),
+        opened.step(), opened.stepName(), opened.cause().value(),
+        opened.milestone());
+    return Change.of(withIncidents(next, nextIncidents), fact);
+  }
+
+  /**
+   * O motor aplicou a resolução: o incidente e a ativação parada saem da
+   * execução, e o item do incidente guarda a resolução pedida.
+   */
+  private Change<ProcessRun> applyResolution(IncidentResolved resolved,
+      Authorship by) {
+    if (isClosed() || incident(resolved.incident()).isEmpty()) {
+      return Change.none(this);
+    }
+    RunFact.IncidentResolved fact = new RunFact.IncidentResolved(
+        occurrence(by), resolved.incident().value(),
+        resolved.activation().value(), resolved.kind().value());
+    return Change.of(withIncidents(withoutStopped(resolved.activation()),
+        withoutIncident(resolved.incident())), fact);
+  }
+
+  /**
+   * A etapa do incidente saiu por outro caminho: o incidente fecha, também
+   * com a resolução a caminho do motor, que o motor vai recusar.
+   */
+  private Change<ProcessRun> withdrawIncident(IncidentWithdrawn withdrawn,
+      Authorship by) {
+    Optional<Incident> found = incident(withdrawn.incident());
+    if (isClosed() || found.isEmpty()) {
+      return Change.none(this);
+    }
+    RunFact.IncidentWithdrawn fact = new RunFact.IncidentWithdrawn(
+        occurrence(by), withdrawn.incident().value(),
+        withdrawn.activation().value(), withdrawn.reason().value());
+    return Change.of(withIncidents(withoutStopped(withdrawn.activation()),
+        replacing(found.get().withdrawn())), fact);
+  }
+
+  /**
+   * A saída e os campos do pedido cabem na resolução e na etapa: o
+   * {@code skip} e o {@code confirm} da etapa que escolhe pedem uma das
+   * saídas dela, e as demais resoluções não escolhem saída; só o
+   * {@code confirm} leva valores, e só o {@code reassign}, responsável.
+   */
+  private static void requireFits(Incident incident,
+      ResolutionRequest request) {
+    ResolutionKind kind = request.kind();
+    List<String> choices = choicesOf(incident);
+    boolean chooses = kind.followsAnExit() && !choices.isEmpty();
+    if (chooses && request.exit().isEmpty()) {
+      throw RunError.invalidInput(EXIT_NEEDED);
+    }
+    if (chooses && !choices.contains(request.exit().get())) {
+      throw RunError.invalidInput(UNKNOWN_EXIT);
+    }
+    if (!chooses && request.exit().isPresent()) {
+      throw RunError.invalidInput(NO_EXIT);
+    }
+    if (kind != ResolutionKind.CONFIRM && !request.values().isEmpty()) {
+      throw RunError.invalidInput(NO_VALUES);
+    }
+    if (kind != ResolutionKind.REASSIGN && request.assignee().isPresent()) {
+      throw RunError.invalidInput(NO_ASSIGNEE);
+    }
+  }
+
+  /** As saídas da etapa que escolhe; vazio na que conclui e no marco. */
+  private static List<String> choicesOf(Incident incident) {
+    List<String> ids = new ArrayList<>();
+    Optional<TaskForm> form = incident.form()
+        .filter(found -> found.resolution() == TaskForm.Resolution.CHOOSE);
+    form.ifPresent(found -> found.choices()
+        .forEach(choice -> ids.add(choice.id())));
+    return ids;
+  }
+
+  private List<Incident> closedIncidents() {
+    List<Incident> closed = new ArrayList<>();
+    for (Incident incident : incidents) {
+      closed.add(incident.closed());
+    }
+    return closed;
+  }
+
+  private List<Incident> replacing(Incident changed) {
+    List<Incident> next = new ArrayList<>();
+    for (Incident incident : incidents) {
+      next.add(incident.id().equals(changed.id()) ? changed : incident);
+    }
+    return next;
+  }
+
+  private List<Incident> withoutIncident(IncidentId incidentId) {
+    List<Incident> next = new ArrayList<>();
+    for (Incident incident : incidents) {
+      if (!incident.id().equals(incidentId)) {
+        next.add(incident);
+      }
+    }
+    return next;
+  }
+
+  /** As etapas em curso sem a ativação parada no incidente. */
+  private List<Activation> withoutStopped(ActivationId activationId) {
+    boolean stopped = activation(activationId)
+        .filter(found -> found.waiting() == Activation.Waiting.INCIDENT)
+        .isPresent();
+    return stopped ? without(activationId) : activations;
   }
 
   private Change<ProcessRun> paused(Authorship by) {
@@ -383,11 +866,18 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     ProcessRun run = new ProcessRun(id, workspace, card, board, process,
         processName, binding, milestones, trigger, cardAssignee, startedBy,
         startedAt,
-        Lifecycle.CLOSED, List.of(), steps.map(StepStates::settled),
-        Optional.empty(), Optional.of(closed), revision);
+        Lifecycle.CLOSED, List.of(), closedIncidents(),
+        steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
+        revision, parent);
     RunClosed fact = new RunClosed(occurrence(author), card.value(),
         board.value(), cause.value(), outcome, closed.reason());
     return Change.of(run, fact);
+  }
+
+  private void requireNotChild() {
+    if (isChild()) {
+      throw RunError.runIsChild(IS_CHILD);
+    }
   }
 
   private void requireNotClosing() {
@@ -421,20 +911,35 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   private ProcessRun with(Lifecycle next, Optional<Intervention> request) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt, next,
-        activations,
-        steps, request, closing, revision);
+        activations, incidents, steps, request, closing, revision, parent);
   }
 
   private ProcessRun withActivations(List<Activation> next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
-        lifecycle, next,
-        steps, pending, closing, revision);
+        lifecycle, next, incidents, steps, pending, closing, revision,
+        parent);
+  }
+
+  private ProcessRun withIncidents(List<Activation> nextActivations,
+      List<Incident> nextIncidents) {
+    return new ProcessRun(id, workspace, card, board, process, processName,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
+        lifecycle, nextActivations, nextIncidents, steps, pending, closing,
+        revision, parent);
   }
 
   private List<Activation> adding(Activation activation) {
     List<Activation> next = new ArrayList<>(activations);
     next.add(activation);
+    return next;
+  }
+
+  private List<Activation> replacing(Activation changed) {
+    List<Activation> next = new ArrayList<>();
+    for (Activation activation : activations) {
+      next.add(activation.id().equals(changed.id()) ? changed : activation);
+    }
     return next;
   }
 

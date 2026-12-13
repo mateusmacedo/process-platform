@@ -7,8 +7,12 @@ import java.util.Objects;
  * mensagem é segura para exibir a quem chama. {@code conflict} é a gravação
  * recusada porque a execução mudou desde a leitura; os pedidos que o estado
  * da execução não comporta têm código próprio ({@code run_closed},
- * {@code run_paused}, {@code run_not_paused}), e a chave de idempotência
- * usada antes num pedido diferente, {@code idempotency_key_reused}.
+ * {@code run_paused}, {@code run_not_paused}, no sinal para uma etapa que
+ * não o espera, {@code activation_not_waiting}, e, no incidente que já não
+ * está aberto, {@code incident_resolved}), a resolução que o incidente não
+ * aceita, {@code resolution_not_allowed}, a pausa e a retomada pedidas numa
+ * execução filha, {@code run_is_child}, e a chave de idempotência usada
+ * antes num pedido diferente, {@code idempotency_key_reused}.
  */
 public final class RunError extends RuntimeException {
 
@@ -20,6 +24,10 @@ public final class RunError extends RuntimeException {
     RUN_CLOSED("run_closed"),
     RUN_PAUSED("run_paused"),
     RUN_NOT_PAUSED("run_not_paused"),
+    ACTIVATION_NOT_WAITING("activation_not_waiting"),
+    INCIDENT_RESOLVED("incident_resolved"),
+    RESOLUTION_NOT_ALLOWED("resolution_not_allowed"),
+    RUN_IS_CHILD("run_is_child"),
     IDEMPOTENCY_KEY_REUSED("idempotency_key_reused");
 
     private final String value;
@@ -66,6 +74,22 @@ public final class RunError extends RuntimeException {
 
   public static RunError runNotPaused(String message) {
     return new RunError(Code.RUN_NOT_PAUSED, message);
+  }
+
+  public static RunError activationNotWaiting(String message) {
+    return new RunError(Code.ACTIVATION_NOT_WAITING, message);
+  }
+
+  public static RunError incidentResolved(String message) {
+    return new RunError(Code.INCIDENT_RESOLVED, message);
+  }
+
+  public static RunError resolutionNotAllowed(String message) {
+    return new RunError(Code.RESOLUTION_NOT_ALLOWED, message);
+  }
+
+  public static RunError runIsChild(String message) {
+    return new RunError(Code.RUN_IS_CHILD, message);
   }
 
   public static RunError idempotencyKeyReused(String message) {

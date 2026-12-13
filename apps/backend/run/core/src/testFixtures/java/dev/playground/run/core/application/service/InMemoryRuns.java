@@ -41,6 +41,11 @@ public class InMemoryRuns implements Runs {
     return of(workspace).get(id);
   }
 
+  /** As execuções guardadas do workspace, na ordem em que entraram. */
+  public List<ProcessRun> all(WorkspaceId workspace) {
+    return List.copyOf(of(workspace).values());
+  }
+
   /** Esquece as execuções, os fatos e os contextos guardados. */
   public void clear() {
     stored.clear();
@@ -114,6 +119,27 @@ public class InMemoryRuns implements Runs {
     });
   }
 
+  @Override
+  public Uni<Results> children(WorkspaceId workspace, RunId parent,
+      String cursor, int limit) {
+    return Uni.createFrom().item(() -> {
+      List<ProcessRun> matching = new ArrayList<>();
+      for (ProcessRun run : of(workspace).values()) {
+        boolean child = run.parent()
+            .filter(mother -> mother.run().equals(parent)).isPresent();
+        if (child) {
+          matching.add(run);
+        }
+      }
+      matching.sort(Comparator.comparing(ProcessRun::startedAt)
+          .thenComparing(run -> run.id().value()));
+      int from = start(cursor, matching.size());
+      int to = Math.min(from + limit, matching.size());
+      String next = to < matching.size() ? Integer.toString(to) : null;
+      return new Results(matching.subList(from, to), next);
+    });
+  }
+
   private static Predicate<ProcessRun> inState(Listing listing) {
     if (listing.state().isEmpty()) {
       return run -> true;
@@ -174,9 +200,8 @@ public class InMemoryRuns implements Runs {
     return new ProcessRun(run.id(), run.workspace(), run.card(), run.board(),
         run.process(), run.processName(), run.binding(), run.milestones(),
         run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
-        run.lifecycle(),
-        run.activations(), run.steps(), run.pending(), run.closing(),
-        run.revision().next());
+        run.lifecycle(), run.activations(), run.incidents(), run.steps(),
+        run.pending(), run.closing(), run.revision().next(), run.parent());
   }
 
   private Map<RunId, ProcessRun> of(WorkspaceId workspace) {

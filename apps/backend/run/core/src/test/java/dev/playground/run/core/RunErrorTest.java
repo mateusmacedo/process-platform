@@ -24,6 +24,13 @@ class RunErrorTest {
     assertEquals("run_paused", RunError.runPaused("x").code().value());
     assertEquals("run_not_paused",
         RunError.runNotPaused("x").code().value());
+    assertEquals("activation_not_waiting",
+        RunError.activationNotWaiting("x").code().value());
+    assertEquals("incident_resolved",
+        RunError.incidentResolved("x").code().value());
+    assertEquals("resolution_not_allowed",
+        RunError.resolutionNotAllowed("x").code().value());
+    assertEquals("run_is_child", RunError.runIsChild("x").code().value());
     assertEquals("idempotency_key_reused",
         RunError.idempotencyKeyReused("x").code().value());
   }

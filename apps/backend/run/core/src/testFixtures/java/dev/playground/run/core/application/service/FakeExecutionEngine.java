@@ -1,5 +1,6 @@
 package dev.playground.run.core.application.service;
 
+import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Decision;
 import dev.playground.run.core.domain.model.DecisionVerdict;
@@ -7,6 +8,10 @@ import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.Resolution;
+import dev.playground.run.core.domain.model.ResolutionVerdict;
+import dev.playground.run.core.domain.model.Signal;
+import dev.playground.run.core.domain.model.SignalVerdict;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
@@ -22,6 +27,8 @@ public class FakeExecutionEngine implements ExecutionEngine {
 
   private final List<String> calls = new ArrayList<>();
   private DecisionVerdict verdict = new DecisionVerdict.Accepted();
+  private SignalVerdict signalVerdict = new SignalVerdict.Accepted();
+  private ResolutionVerdict resolutionVerdict = new ResolutionVerdict.Accepted();
   private EngineState state = new EngineState.Running();
   private boolean knowsTheRun = true;
 
@@ -31,6 +38,14 @@ public class FakeExecutionEngine implements ExecutionEngine {
 
   public void answer(DecisionVerdict next) {
     verdict = Objects.requireNonNull(next, "next");
+  }
+
+  public void answerSignals(SignalVerdict next) {
+    signalVerdict = Objects.requireNonNull(next, "next");
+  }
+
+  public void answerResolutions(ResolutionVerdict next) {
+    resolutionVerdict = Objects.requireNonNull(next, "next");
   }
 
   public void describeAs(EngineState next) {
@@ -75,6 +90,31 @@ public class FakeExecutionEngine implements ExecutionEngine {
       IdempotencyKey delivery) {
     return called("milestone " + run.id().value() + " " + result.milestone()
         + " " + result.result().value() + " " + delivery.value());
+  }
+
+  @Override
+  public Uni<SignalVerdict> signal(ProcessRun run, Signal signal,
+      IdempotencyKey delivery) {
+    return called("signal " + run.id().value() + " "
+        + signal.activation().value() + " " + signal.eventName() + " "
+        + signal.id().value() + " " + delivery.value())
+        .replaceWith(signalVerdict);
+  }
+
+  @Override
+  public Uni<ResolutionVerdict> resolve(ProcessRun run, Resolution resolution,
+      IdempotencyKey delivery) {
+    return called("resolve " + run.id().value() + " "
+        + resolution.incident().value() + " "
+        + resolution.request().kind().value() + " " + delivery.value())
+        .replaceWith(resolutionVerdict);
+  }
+
+  @Override
+  public Uni<Void> expireCapacityWait(ProcessRun run, CapacityExpiry expiry,
+      IdempotencyKey delivery) {
+    return called("capacity-expired " + run.id().value() + " "
+        + expiry.milestone() + " " + delivery.value());
   }
 
   @Override

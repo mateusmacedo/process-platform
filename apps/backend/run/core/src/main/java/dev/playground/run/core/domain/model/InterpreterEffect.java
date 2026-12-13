@@ -7,8 +7,11 @@ import java.util.Optional;
 
 /**
  * O que o workflow manda projetar depois de um passo do interpretador, já na
- * língua da execução: a etapa aberta para uma pessoa, a decisão tomada, a
- * etapa que saiu sem decisão, o marco alcançado, o marco resolvido e o fim.
+ * língua da execução: a etapa aberta para uma pessoa, o temporizador que
+ * passou a esperar o relógio, a espera por evento que passou a esperar um
+ * sinal, a decisão tomada, a etapa que saiu sem decisão, o marco alcançado,
+ * o marco resolvido, o incidente aberto, resolvido ou retirado, a execução
+ * filha iniciada e fechada, a compensação aberta e concluída e o fim.
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa no desenho e {@code stepName} o
@@ -32,6 +35,39 @@ public sealed interface InterpreterEffect {
       requireStep(step, stepName);
       Objects.requireNonNull(form, "form");
       Objects.requireNonNull(assignee, "assignee");
+      Objects.requireNonNull(dueAt, "dueAt");
+    }
+  }
+
+  /**
+   * O temporizador passou a esperar o relógio, sem tarefa, até {@code dueAt}
+   * (ADR 0043); o vencimento chega como a decisão da ativação dele.
+   */
+  record TimerStarted(ActivationId activation, String step, String stepName,
+      Instant dueAt) implements InterpreterEffect {
+
+    public TimerStarted {
+      requireActivation(activation);
+      requireStep(step, stepName);
+      Objects.requireNonNull(dueAt, "dueAt");
+    }
+  }
+
+  /**
+   * A espera por evento passou a esperar um sinal, sem tarefa (ADR 0043), com
+   * o evento aguardado, que falta quando o desenho não o define, e o instante
+   * em que vence, que falta sem prazo; a entrega e o vencimento chegam como a
+   * decisão da ativação dela.
+   */
+  record SignalWaitStarted(ActivationId activation, String step,
+      String stepName, Optional<String> eventName, Optional<Instant> dueAt)
+      implements
+        InterpreterEffect {
+
+    public SignalWaitStarted {
+      requireActivation(activation);
+      requireStep(step, stepName);
+      eventName = Texts.optional(eventName);
       Objects.requireNonNull(dueAt, "dueAt");
     }
   }
@@ -68,9 +104,10 @@ public sealed interface InterpreterEffect {
   }
 
   /**
-   * A etapa de uma pessoa saiu sem a decisão dela: uma exceção interruptiva
-   * ou o prazo de uma exceção a interrompeu, o caminho dela terminou ou o
-   * prazo da própria tarefa venceu.
+   * A etapa de uma pessoa, o temporizador ou a espera por sinal saiu sem a
+   * decisão dela: uma
+   * exceção interruptiva ou o prazo de uma exceção a interrompeu, o caminho
+   * dela terminou ou o prazo da própria tarefa venceu.
    */
   record StepWithdrawn(ActivationId activation, String step, String stepName,
       Reason reason) implements InterpreterEffect {
@@ -95,6 +132,114 @@ public sealed interface InterpreterEffect {
       requireActivation(activation);
       requireStep(step, stepName);
       Objects.requireNonNull(reason, "reason");
+    }
+  }
+
+  /**
+   * A etapa parou e espera uma pessoa resolver (ADR 0043), na mesma
+   * ativação: a tarefa vencida, com o formulário dela, ou a espera por vaga
+   * vencida, com o marco.
+   */
+  record IncidentOpened(IncidentId incident, ActivationId activation,
+      String step, String stepName, Incident.Cause cause,
+      Optional<String> milestone, Optional<TaskForm> form)
+      implements
+        InterpreterEffect {
+
+    public IncidentOpened {
+      Objects.requireNonNull(incident, "incident");
+      requireActivation(activation);
+      requireStep(step, stepName);
+      Objects.requireNonNull(cause, "cause");
+      milestone = Texts.optional(milestone);
+      Objects.requireNonNull(form, "form");
+    }
+  }
+
+  /** O motor aplicou a resolução do incidente, que sai da execução. */
+  record IncidentResolved(IncidentId incident, ActivationId activation,
+      ResolutionKind kind) implements InterpreterEffect {
+
+    public IncidentResolved {
+      Objects.requireNonNull(incident, "incident");
+      requireActivation(activation);
+      Objects.requireNonNull(kind, "kind");
+    }
+  }
+
+  /**
+   * A etapa do incidente aberto saiu por outro caminho, sem resolução:
+   * interrompida ou com o caminho terminado.
+   */
+  record IncidentWithdrawn(IncidentId incident, ActivationId activation,
+      StepWithdrawn.Reason reason) implements InterpreterEffect {
+
+    public IncidentWithdrawn {
+      Objects.requireNonNull(incident, "incident");
+      requireActivation(activation);
+      Objects.requireNonNull(reason, "reason");
+    }
+  }
+
+  /**
+   * A etapa de subprocesso iniciou a execução filha da versão chamada
+   * (ADR 0043) e passa a esperá-la, na mesma ativação.
+   */
+  record ChildStarted(ActivationId activation, String step, String stepName,
+      RunId child, ProcessRef process) implements InterpreterEffect {
+
+    public ChildStarted {
+      requireActivation(activation);
+      requireStep(step, stepName);
+      Objects.requireNonNull(child, "child");
+      Objects.requireNonNull(process, "process");
+    }
+  }
+
+  /**
+   * A execução filha que a etapa esperava fechou, concluída, cancelada ou
+   * com falha (ADR 0043); a ativação deixa de esperá-la.
+   */
+  record ChildClosed(ActivationId activation, RunId child,
+      Closing.Cause cause) implements InterpreterEffect {
+
+    public ChildClosed {
+      requireActivation(activation);
+      Objects.requireNonNull(child, "child");
+      Objects.requireNonNull(cause, "cause");
+    }
+  }
+
+  /**
+   * A execução cancelada abriu a tarefa que desfaz uma etapa concluída
+   * (ADR 0043): o endereço e o nome da etapa original, o formulário da
+   * tarefa (só concluir, com o que desfazer como descrição) e quem desfaz, já
+   * resolvido, que falta quando a tarefa é de qualquer membro.
+   */
+  record CompensationStarted(ActivationId activation, String compensationOf,
+      String stepName, TaskForm form, Optional<TaskAssignee> assignee)
+      implements
+        InterpreterEffect {
+
+    public CompensationStarted {
+      requireActivation(activation);
+      requireStep(compensationOf, stepName);
+      Objects.requireNonNull(form, "form");
+      Objects.requireNonNull(assignee, "assignee");
+    }
+  }
+
+  /**
+   * A tarefa de compensação foi concluída por uma pessoa (ADR 0043); a
+   * ativação sai da execução.
+   */
+  record CompensationCompleted(ActivationId activation, String compensationOf)
+      implements
+        InterpreterEffect {
+
+    public CompensationCompleted {
+      requireActivation(activation);
+      Texts.require(compensationOf, "a etapa desfeita");
     }
   }
 
