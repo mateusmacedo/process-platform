@@ -104,7 +104,7 @@ public record Column(ColumnId id, BoardId board, String name,
     Column limited = new Column(id, board, name, position, Optional.of(limit),
         hidden, locked, occupancy, cardsEnd, revision);
     return Change.of(limited, new WipLimitSet(by.occurrence(id.value()),
-        limit.max(), limit.strict()));
+        board.value(), limit.max(), limit.strict()));
   }
 
   public Change<Column> removeLimit(Authorship by) {
@@ -114,7 +114,7 @@ public record Column(ColumnId id, BoardId board, String name,
     Column unlimited = new Column(id, board, name, position, Optional.empty(),
         hidden, locked, occupancy, cardsEnd, revision);
     return Change.of(unlimited,
-        new WipLimitRemoved(by.occurrence(id.value())));
+        new WipLimitRemoved(by.occurrence(id.value()), board.value()));
   }
 
   /**
@@ -185,8 +185,9 @@ public record Column(ColumnId id, BoardId board, String name,
   /**
    * Recebe o cartão que o marco de uma execução traz, acima de qualquer
    * limite, como o painel faz: a coluna travada recusa, e a cheia o recebe e
-   * avisa que passou do limite. WHY: a espera por vaga no marco é da entrega
-   * 05; até lá, o processo não fica parado na coluna cheia.
+   * avisa que passou do limite. Vale para o vínculo que passa do limite na
+   * coluna cheia ({@link AutomatedMoveAtCapacity#EXCEED}); o que espera a vaga
+   * entra por {@link #admit()}.
    */
   public Admission admitBeyondLimit() {
     requireUnlocked();
@@ -197,6 +198,20 @@ public record Column(ColumnId id, BoardId board, String name,
     Column admitted = new Column(id, board, name, position, wip, hidden, locked,
         Math.addExact(occupancy, 1), cardsEnd, revision);
     return new Admission(admitted, full);
+  }
+
+  /**
+   * Diz se o limite rígido deixa entrar mais um cartão: a coluna sem limite
+   * ou com o flexível sempre deixa.
+   */
+  public boolean hasRoomUnderStrictLimit() {
+    return wip.filter(WipLimit::strict)
+        .map(limit -> !limit.isFull(occupancy)).orElse(true);
+  }
+
+  /** Diz se a coluna tem limite rígido, o único que faz o marco esperar. */
+  public boolean hasStrictLimit() {
+    return wip.filter(WipLimit::strict).isPresent();
   }
 
   /** Solta um cartão que saiu para outra coluna ou foi arquivado. */

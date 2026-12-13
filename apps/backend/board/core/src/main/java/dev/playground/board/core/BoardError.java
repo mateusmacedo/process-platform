@@ -40,7 +40,8 @@ public final class BoardError extends RuntimeException {
     TASK_CLOSED("task_closed"),
     TASK_DELEGATED("task_delegated"),
     RUN_PAUSED("run_paused"),
-    TASK_UNAVAILABLE("task_unavailable");
+    TASK_UNAVAILABLE("task_unavailable"),
+    CAPACITY_WAIT_NOT_EXPIRED("capacity_wait_not_expired");
 
     private final String value;
 
@@ -159,6 +160,10 @@ public final class BoardError extends RuntimeException {
   public static BoardError bindingInvalid(String message,
       List<FieldRefusal> fields) {
     return new BoardError(Code.BINDING_INVALID, message, Map.of(), fields);
+  }
+
+  public static BoardError capacityWaitNotExpired(String message) {
+    return new BoardError(Code.CAPACITY_WAIT_NOT_EXPIRED, message);
   }
 
   public static BoardError cardHasActiveRun(String message) {

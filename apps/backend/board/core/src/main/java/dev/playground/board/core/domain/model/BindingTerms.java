@@ -11,17 +11,19 @@ import java.util.Set;
 /**
  * O que uma versão do vínculo diz: o gatilho, a versão publicada do processo,
  * os marcos que movem o cartão (o que fica fora da lista não move), as
- * colunas protegidas e a mudança manual de coluna durante a execução. Uma
+ * colunas protegidas, a mudança manual de coluna durante a execução e o que
+ * o marco faz na coluna cheia ({@link AutomatedMoveAtCapacity}). Uma
  * execução principal por cartão é regra do cartão ({@link CardRunning}).
  */
 public record BindingTerms(BindingTrigger trigger, ProcessVersionRef process,
     List<MilestoneColumn> milestones, List<ColumnId> guarded,
-    ManualColumnChanges manualChanges) {
+    ManualColumnChanges manualChanges, AutomatedMoveAtCapacity atCapacity) {
 
   public BindingTerms {
     Objects.requireNonNull(trigger, "trigger");
     Objects.requireNonNull(process, "process");
     Objects.requireNonNull(manualChanges, "manualChanges");
+    Objects.requireNonNull(atCapacity, "atCapacity");
     milestones = List.copyOf(milestones);
     guarded = List.copyOf(guarded);
     if (repeatsMilestone(milestones)) {
@@ -32,6 +34,19 @@ public record BindingTerms(BindingTrigger trigger, ProcessVersionRef process,
       throw BoardError.invalidInput(
           "Cada coluna aparece uma vez só nas colunas protegidas do vínculo");
     }
+  }
+
+  /** Os termos que passam do limite na coluna cheia, como antes da opção. */
+  public BindingTerms(BindingTrigger trigger, ProcessVersionRef process,
+      List<MilestoneColumn> milestones, List<ColumnId> guarded,
+      ManualColumnChanges manualChanges) {
+    this(trigger, process, milestones, guarded, manualChanges,
+        AutomatedMoveAtCapacity.EXCEED);
+  }
+
+  /** Diz se o marco espera a vaga da coluna cheia pelo limite rígido. */
+  public boolean waitsAtCapacity() {
+    return atCapacity == AutomatedMoveAtCapacity.WAIT;
   }
 
   /** As chaves dos marcos que o vínculo liga a uma coluna, na ordem dele. */

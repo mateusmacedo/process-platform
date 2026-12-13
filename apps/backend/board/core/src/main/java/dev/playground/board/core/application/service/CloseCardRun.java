@@ -5,7 +5,9 @@ import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardRule;
+import dev.playground.board.core.domain.model.CapacityWait;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardCapacityWaits;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardRunning;
 import dev.playground.board.core.domain.model.Change;
@@ -15,6 +17,7 @@ import dev.playground.board.core.domain.model.RunCause;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CapacityWaits;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import io.smallrye.mutiny.Uni;
@@ -30,7 +33,8 @@ import java.util.Set;
  * execução concluída (qualquer desfecho, como o painel), leva o cartão para o
  * fim da coluna de conclusão na mesma transação, como política: com as
  * barreiras, a coluna travada e o limite. A recusa do movimento não segura a
- * reserva, que é liberada sozinha.
+ * reserva, que é liberada sozinha. A espera por vaga da execução, aberta ou
+ * vencida, acaba junto, sem resposta, e sai da fila da coluna (ADR 0042).
  */
 public final class CloseCardRun {
 
@@ -55,13 +59,15 @@ public final class CloseCardRun {
 
   private final Boards boards;
   private final Cards cards;
+  private final CapacityWaits waits;
   private final CardMoving moving;
   private final Clock clock;
 
   public CloseCardRun(Boards boards, Columns columns, Cards cards,
-      Clock clock) {
+      CapacityWaits waits, Clock clock) {
     this.boards = Objects.requireNonNull(boards, "boards");
     this.cards = Objects.requireNonNull(cards, "cards");
+    this.waits = Objects.requireNonNull(waits, "waits");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.moving = new CardMoving(columns, cards, clock);
   }
@@ -81,34 +87,53 @@ public final class CloseCardRun {
       if (card == null) {
         return ignored("card not found");
       }
-      Change<Card> released = CardRunning.release(card, command.run(),
-          command.cause(), by);
-      if (released.isEmpty()) {
-        return ignored("run does not hold the card");
+      if (!CardRunning.release(card, command.run(), command.cause(), by)
+          .isEmpty()) {
+        Change<Card> released = waitEnded(card, command.run(), by)
+            .andThen(ended -> CardRunning.release(ended, command.run(),
+                command.cause(), by));
+        return boards.find(workspace, card.board())
+            .flatMap(board -> closed(workspace, board, card, released,
+                command, context));
       }
-      return boards.find(workspace, card.board())
-          .flatMap(board -> closed(workspace, board, released, command,
-              context));
+      return ignored("run does not hold the card");
     });
   }
 
-  private Uni<Handling> closed(WorkspaceId workspace, Board board,
+  /** O cartão sem a espera por vaga da execução encerrada, quando há. */
+  private static Change<Card> waitEnded(Card card, RunId run,
+      Authorship by) {
+    boolean waitsForRun = card.capacityWait()
+        .filter(wait -> wait.run().equals(run)).isPresent();
+    if (!waitsForRun) {
+      return Change.none(card);
+    }
+    return CardCapacityWaits.end(card, CardCapacityWaits.RUN_CLOSED, by);
+  }
+
+  private Uni<Handling> closed(WorkspaceId workspace, Board board, Card read,
       Change<Card> released, Command command, CommandContext context) {
     Optional<ColumnId> done = endColumn(board, released.state(),
         command.cause());
+    Optional<CapacityWait> left = read.capacityWait();
     if (done.isEmpty()) {
-      return releasedOnly(workspace, released, context, "released");
+      return releasedOnly(workspace, released, left, context, "released");
     }
     CardMoving.Request toDone = new CardMoving.Request(workspace, board,
         released.state(), done.get(), Optional.empty());
+    CardMoving.Writer writer = left.isEmpty()
+        ? cards::move
+        : (where, move, moveContext) -> waits.move(where, move, left,
+            moveContext);
     return moving
         .move(toDone, context,
             (move, by) -> move
-                .andThen(card -> new Change<>(card, released.facts())))
+                .andThen(card -> new Change<>(card, released.facts())),
+            writer)
         .replaceWith(Handling.applied("released and moved to done"))
         .onFailure(CloseCardRun::isRefusal)
-        .recoverWithUni(failure -> releasedOnly(workspace, released, context,
-            "released; move refused with "
+        .recoverWithUni(failure -> releasedOnly(workspace, released, left,
+            context, "released; move refused with "
                 + ((BoardError) failure).code().value()));
   }
 
@@ -128,9 +153,12 @@ public final class CloseCardRun {
   }
 
   private Uni<Handling> releasedOnly(WorkspaceId workspace,
-      Change<Card> released, CommandContext context, String detail) {
-    return WriteAttempts.stale(cards.save(workspace, released, context))
-        .replaceWith(Handling.applied(detail));
+      Change<Card> released, Optional<CapacityWait> left,
+      CommandContext context, String detail) {
+    Uni<Card> write = left.isEmpty()
+        ? cards.save(workspace, released, context)
+        : waits.save(workspace, released, left, Optional.empty(), context);
+    return WriteAttempts.stale(write).replaceWith(Handling.applied(detail));
   }
 
   private static Uni<Handling> ignored(String reason) {

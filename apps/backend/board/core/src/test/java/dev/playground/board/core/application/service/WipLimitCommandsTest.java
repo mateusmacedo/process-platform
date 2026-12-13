@@ -51,7 +51,8 @@ class WipLimitCommandsTest {
 
     assertEquals(Optional.of(THREE), limited.wip());
     assertEquals(SAVED.next(), limited.revision());
-    assertEquals(List.of(new WipLimitSet(occurrence("c-doing"), 3, true)),
+    assertEquals(
+        List.of(new WipLimitSet(occurrence("c-doing"), ID.value(), 3, true)),
         purchases.log.facts());
   }
 
@@ -63,7 +64,8 @@ class WipLimitCommandsTest {
         .execute(columnTarget(DOING, Optional.of(SAVED))));
 
     assertEquals(Optional.empty(), unlimited.wip());
-    assertEquals(List.of(new WipLimitRemoved(occurrence("c-doing"))),
+    assertEquals(
+        List.of(new WipLimitRemoved(occurrence("c-doing"), ID.value())),
         purchases.log.facts());
   }
 

@@ -505,4 +505,69 @@ public sealed interface CardFact extends DomainFact {
       return MILESTONE_APPLIED;
     }
   }
+
+  /**
+   * O cartão passou a esperar vaga na coluna do marco que a execução pediu,
+   * cheia pelo limite rígido, até o prazo {@code deadline} (ADR 0042).
+   */
+  record CapacityWaitStarted(Occurrence occurrence, String runId,
+      String milestone, String columnId, String deadline)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.capacity-wait-started.v1";
+    }
+  }
+
+  /**
+   * Outro pedido da execução para a mesma coluna entrou na espera aberta, e
+   * a resposta dele sai com a dos pedidos anteriores.
+   */
+  record CapacityWaitJoined(Occurrence occurrence, String runId,
+      String milestone, String columnId) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.capacity-wait-joined.v1";
+    }
+  }
+
+  /** O prazo da espera venceu, e ela saiu da fila da coluna. */
+  record CapacityWaitExpired(Occurrence occurrence, String runId,
+      String milestone, String columnId) implements CardFact {
+
+    @Override
+    public String type() {
+      return "card.capacity-wait-expired.v1";
+    }
+  }
+
+  /** A espera vencida voltou ao fim da fila, com o prazo novo. */
+  record CapacityWaitRetried(Occurrence occurrence, String runId,
+      String milestone, String columnId, String deadline)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.capacity-wait-retried.v1";
+    }
+  }
+
+  /**
+   * A espera acabou: {@code admitted}, {@code run_closed}, {@code superseded}
+   * ou o código da regra que recusou a entrada (como {@code column_removed}).
+   */
+  record CapacityWaitEnded(Occurrence occurrence, String runId,
+      String milestone, String columnId, String outcome)
+      implements
+        CardFact {
+
+    @Override
+    public String type() {
+      return "card.capacity-wait-ended.v1";
+    }
+  }
 }
