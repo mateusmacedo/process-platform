@@ -1,5 +1,5 @@
 {
-  "description": "Casos de conformidade do dialeto CEL das expressões do processo (ADR 0019). Cada implementação (o adaptador do painel, em TypeScript, e o do serviço process, em Java) roda todos e precisa chegar ao mesmo resultado. Em evaluate, result.ok diz se a expressão foi calculada, value traz o resultado (todo número é decimal) e message, quando existe, é o texto em PT-BR que as duas implementações produzem igual. Em check, result.ok diz se a escrita confere e references traz os caminhos dos dados lidos, sem repetição e na ordem em que aparecem.",
+  "description": "Casos de conformidade do dialeto CEL das expressões do processo (ADR 0019). Cada implementação (o adaptador do painel, em TypeScript, e o do serviço process, em Java) roda todos e precisa chegar ao mesmo resultado. Os dados podem ser listas de números ou de textos (ADR 0041), e a lista vazia fica ausente. Em evaluate, result.ok diz se a expressão foi calculada, value traz o resultado (todo número é decimal, inclusive o tamanho e cada número de uma lista) e message, quando existe, é o texto em PT-BR que as duas implementações produzem igual. Em check, result.ok diz se a escrita confere e references traz os caminhos dos dados lidos, sem repetição e na ordem em que aparecem.",
   "scope": {
     "etapas": {
       "pedido": {
@@ -10,7 +10,12 @@
         "prazo": "2026-12-10",
         "categoria": "equipamento"
       },
-      "aprovacao": { "saida": "Aprovado", "parecer": "ok" }
+      "aprovacao": { "saida": "Aprovado", "parecer": "ok" },
+      "compras": {
+        "itens": [10, 20, 30],
+        "fornecedores": ["Papelaria Central", "Gráfica Sul"],
+        "entregas": ["2026-12-01", "2026-12-20"]
+      }
     },
     "entrada": { "limite": 1000 }
   },
@@ -229,6 +234,99 @@
       "name": "recusa um parêntese solto",
       "expression": ")",
       "result": { "ok": false }
+    },
+    {
+      "name": "conta os itens de uma lista",
+      "expression": "size(etapas.compras.itens)",
+      "result": { "ok": true, "value": 3 }
+    },
+    {
+      "name": "compara o tamanho de uma lista com um número escrito",
+      "expression": "size(etapas.compras.itens) > 2",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "iguala o tamanho de uma lista a um número escrito",
+      "expression": "etapas.compras.fornecedores.size() == 2",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "devolve uma lista de dados como está",
+      "expression": "etapas.compras.fornecedores",
+      "result": { "ok": true, "value": ["Papelaria Central", "Gráfica Sul"] }
+    },
+    {
+      "name": "procura um número escrito numa lista de dados",
+      "expression": "20 in etapas.compras.itens",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "procura um texto numa lista de dados",
+      "expression": "\"Gráfica Sul\" in etapas.compras.fornecedores",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "confere que todos os itens passam na comparação",
+      "expression": "etapas.compras.itens.all(i, i >= 10)",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "confere que algum item passa na comparação",
+      "expression": "etapas.compras.itens.exists(i, i > 25)",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "confere que só um item passa na comparação, o que não acontece",
+      "expression": "etapas.compras.itens.exists_one(i, i > 15)",
+      "result": { "ok": true, "value": false }
+    },
+    {
+      "name": "compara cada data de uma lista como texto",
+      "expression": "etapas.compras.entregas.all(d, d >= \"2026-12-01\")",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "compara cada item com um dado de outra etapa",
+      "expression": "etapas.compras.itens.exists(i, i * 50 == etapas.pedido.valor)",
+      "result": { "ok": true, "value": true }
+    },
+    {
+      "name": "transforma cada item de uma lista",
+      "expression": "etapas.compras.itens.map(i, i * 2)",
+      "result": { "ok": true, "value": [20, 40, 60] }
+    },
+    {
+      "name": "filtra os itens de uma lista",
+      "expression": "etapas.compras.itens.filter(i, i > 15)",
+      "result": { "ok": true, "value": [20, 30] }
+    },
+    {
+      "name": "conta os itens filtrados",
+      "expression": "etapas.compras.itens.filter(i, i > 15).size()",
+      "result": { "ok": true, "value": 2 }
+    },
+    {
+      "name": "devolve o tamanho de cada texto de uma lista como número",
+      "expression": "etapas.compras.fornecedores.map(f, size(f))",
+      "result": { "ok": true, "value": [17, 11] }
+    },
+    {
+      "name": "confere uma lista vazia, que fica ausente, sem falhar",
+      "expression": "has(etapas.compras.observacoes)",
+      "result": { "ok": true, "value": false }
+    },
+    {
+      "name": "explica a lista vazia, que fica ausente",
+      "expression": "size(etapas.compras.observacoes) > 0",
+      "result": {
+        "ok": false,
+        "message": "O dado \"observacoes\" não existe ou ainda não foi preenchido."
+      }
+    },
+    {
+      "name": "recusa o acesso por posição, que não faz parte do dialeto",
+      "expression": "etapas.compras.itens[0] > 5",
+      "result": { "ok": false }
     }
   ],
   "check": [
@@ -298,6 +396,33 @@
       "result": {
         "ok": true,
         "references": [["etapas", "pedido", "categoria"], ["entrada", "outra"]]
+      }
+    },
+    {
+      "name": "lista o dado lido dentro de uma macro e não a variável dela",
+      "expression": "etapas.compras.itens.exists(i, i > entrada.limite)",
+      "result": {
+        "ok": true,
+        "references": [["etapas", "compras", "itens"], ["entrada", "limite"]]
+      }
+    },
+    {
+      "name": "lista os dados de macros encadeadas",
+      "expression": "etapas.compras.itens.map(i, i * etapas.pedido.quantidade).filter(t, t > 50)",
+      "result": {
+        "ok": true,
+        "references": [
+          ["etapas", "compras", "itens"],
+          ["etapas", "pedido", "quantidade"]
+        ]
+      }
+    },
+    {
+      "name": "lista a lista contada pelo size",
+      "expression": "size(etapas.compras.fornecedores) > 1",
+      "result": {
+        "ok": true,
+        "references": [["etapas", "compras", "fornecedores"]]
       }
     },
     {

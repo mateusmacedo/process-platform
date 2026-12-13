@@ -133,7 +133,7 @@
           "minLength": 1
         },
         "nodeKind": {
-          "description": "Tipo do nó da etapa que uma pessoa resolve nesta versão: além dos que esperam uma pessoa, a atividade automática, a mensagem, o temporizador e a espera por evento, que uma pessoa conclui ou escolhe até existir a execução real deles; só o inclusive-split aceita escolher mais de uma saída.",
+          "description": "Tipo do nó da etapa que uma pessoa resolve nesta versão: além dos que esperam uma pessoa, a atividade automática, a mensagem, o temporizador, a espera por evento e cada item do para cada (for-each), que uma pessoa conclui ou escolhe até existir a execução real deles; só o inclusive-split aceita escolher mais de uma saída.",
           "enum": [
             "task",
             "human-task",
@@ -144,7 +144,8 @@
             "automated-task",
             "send-message",
             "timer",
-            "wait-event"
+            "wait-event",
+            "for-each"
           ]
         },
         "resolution": {
@@ -222,7 +223,8 @@
                   "number",
                   "date",
                   "choice",
-                  "checkbox"
+                  "checkbox",
+                  "list"
                 ]
               },
               "required": {
@@ -230,17 +232,35 @@
                 "type": "boolean"
               },
               "options": {
-                "description": "Opções da lista; só existe no tipo choice.",
+                "description": "Opções da lista de opções; só existe no tipo choice.",
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
+              },
+              "itemType": {
+                "description": "Tipo dos itens do campo de lista (ADR 0041); obrigatório no tipo list.",
+                "enum": ["text", "number", "date"]
+              }
+            },
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "list"
+                }
+              },
+              "required": ["type"]
+            },
+            "then": {
+              "required": ["itemType"],
+              "properties": {
+                "itemType": {}
               }
             }
           }
         },
         "initialValues": {
-          "description": "Valores com que os campos começam, calculados pelo interpretador pelas expressões de valor inicial do desenho, pelo id do campo: o texto que o campo mostra (o número vem como o texto dele) ou verdadeiro e falso na caixa de marcação. O campo sem valor calculado fica de fora, e a pessoa pode alterar qualquer valor. Opcional: sem ele, o formulário começa vazio.",
+          "description": "Valores com que os campos começam, calculados pelo interpretador pelas expressões de valor inicial do desenho, pelo id do campo: o texto que o campo mostra (o número vem como o texto dele), verdadeiro e falso na caixa de marcação ou, no campo de lista, a lista dos textos dos itens. O campo sem valor calculado fica de fora, e a pessoa pode alterar qualquer valor. Opcional: sem ele, o formulário começa vazio.",
           "type": "object",
           "additionalProperties": {
             "anyOf": [
@@ -249,6 +269,15 @@
               },
               {
                 "type": "boolean"
+              },
+              {
+                "description": "Textos dos itens de um campo de lista, na ordem.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "string"
+                }
               }
             ]
           }
@@ -266,6 +295,30 @@
               "description": "ID interno da pessoa ou ID do papel.",
               "type": "string",
               "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "item": {
+          "description": "Item do para cada (ADR 0041) que a tarefa conclui: a posição na lista da fonte, a partir de zero, e o valor. Opcional: só a tarefa de um item de um for-each o tem.",
+          "type": "object",
+          "required": ["index", "value"],
+          "properties": {
+            "index": {
+              "description": "Posição do item na lista da fonte, a partir de zero.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {
+              "description": "Valor do item: texto ou número, como o campo de lista da fonte.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
             }
           },
           "additionalProperties": false
