@@ -29,6 +29,13 @@ interface DecisionPartProps {
   readonly form: TaskDecisionForm;
 }
 
+/** O título da janela: a tarefa de compensação já se chama "Desfazer: <etapa>", e as outras são "Decidir: <etapa>". */
+function titleOf(task: TaskData): string {
+  return task.nodeKind === 'compensation'
+    ? task.stepName
+    : `Decidir: ${task.stepName}`;
+}
+
 function resolveText(task: TaskData): string {
   return task.resolution === 'complete'
     ? 'Concluir a etapa'
@@ -38,6 +45,9 @@ function resolveText(task: TaskData): string {
 function confirmLabelOf({ task, form }: DecisionPartProps): string {
   if (form.mode === 'raise') {
     return 'Acionar exceção';
+  }
+  if (task.nodeKind === 'compensation') {
+    return 'Concluir compensação';
   }
   return task.resolution === 'complete'
     ? 'Concluir etapa'
@@ -186,7 +196,7 @@ function DecisionModal({
   return (
     <ConfirmModal
       visible
-      title={`Decidir: ${task.stepName}`}
+      title={titleOf(task)}
       confirmLabel={confirmLabelOf({ task, form })}
       busy={form.busy}
       onConfirm={confirm}
@@ -197,6 +207,9 @@ function DecisionModal({
           {taskKindText(task.nodeKind)}, na versão {task.processVersion} do
           processo.
         </p>
+        {task.description === undefined ? null : (
+          <p className="small mb-0">{task.description}</p>
+        )}
         {task.item === undefined ? null : (
           <p className="small fw-semibold mb-0">
             {collectionItemText(task.item)}

@@ -140,3 +140,78 @@ describe('SimulationRun', () => {
     ).toBeTruthy();
   });
 });
+
+describe('SimulationRun: prazo de atendimento da tarefa humana', () => {
+  const DUE = { amount: 2, unit: 'days' } as const;
+
+  function timedDocument(
+    data: ProcessDocument['graph']['nodes'][number]['data'],
+  ) {
+    return serializeDocument({
+      version: DOCUMENT_VERSION,
+      lanes: [],
+      graph: {
+        nodes: [
+          block({ id: 'start', type: 'start', data: { label: 'Início' } }),
+          block({ id: 'fill', type: 'human-task', data }),
+          block({ id: 'ok', type: 'end', data: { label: 'Fim' } }),
+        ],
+        edges: [
+          link({ source: 'start', target: 'fill' }),
+          link({ source: 'fill', target: 'ok' }),
+        ],
+      },
+    });
+  }
+
+  function renderTimed(documentText: string) {
+    render(
+      <SimulationRun
+        documentText={documentText}
+        result={resultOf({
+          open: [
+            openStep({
+              token: 't-fill',
+              step: 'fill',
+              kind: 'human-task',
+              name: 'Preencher',
+              times: {
+                dueIn: DUE,
+                deadline: null,
+                duration: null,
+                until: null,
+              },
+            }),
+          ],
+          states: new Map([
+            ['start', 'done'],
+            ['fill', 'active'],
+          ]),
+        })}
+        busy={false}
+        onAct={vi.fn()}
+      />,
+    );
+  }
+
+  it('oferece o prazo vencido quando o vencimento segue pela saída "Prazo expirado", escrita ou padrão', async () => {
+    renderTimed(timedDocument({ label: 'Preencher', dueIn: DUE }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Prazo vencido' }),
+    ).toBeTruthy();
+  });
+
+  it.each(['open-incident', 'reassign'] as const)(
+    'não oferece o prazo vencido com a política %s, que a simulação não faz',
+    async (onExpiry) => {
+      renderTimed(timedDocument({ label: 'Preencher', dueIn: DUE, onExpiry }));
+
+      await screen.findByRole('button', { name: 'Concluir' });
+
+      expect(
+        screen.queryByRole('button', { name: 'Prazo vencido' }),
+      ).toBeNull();
+    },
+  );
+});

@@ -11,8 +11,10 @@ import { ConfirmModal } from '@/shared/ui/confirm-modal';
 type InterventionKind = 'cancel' | 'pause' | 'resume';
 
 const DONE_TEXT: Readonly<Record<InterventionKind, string>> = {
-  cancel: 'Cancelamento pedido. O processo encerra em instantes.',
-  pause: 'Pausa pedida. As etapas param de aceitar decisão em instantes.',
+  cancel:
+    'Cancelamento pedido. O processo encerra quando as etapas a desfazer, se houver, terminarem.',
+  pause:
+    'Pausa pedida. A execução fica pausada quando as etapas em curso chegarem a um ponto seguro; até lá, as etapas não aceitam decisão.',
   resume: 'Retomada pedida. As etapas voltam a aceitar decisão em instantes.',
 };
 
@@ -26,6 +28,31 @@ function sendOf(
   return kind === 'pause' ? api.pauseRun : api.resumeRun;
 }
 
+interface PauseToggleProps {
+  readonly paused: boolean;
+  readonly disabled: boolean;
+  readonly onToggle: () => void;
+}
+
+/** "Retomar processo" quando a execução está pausada, e "Pausar processo" nos outros casos. */
+function PauseToggle({
+  paused,
+  disabled,
+  onToggle,
+}: Readonly<PauseToggleProps>) {
+  return (
+    <CButton
+      size="sm"
+      color="secondary"
+      variant="outline"
+      disabled={disabled}
+      onClick={onToggle}
+    >
+      {paused ? 'Retomar processo' : 'Pausar processo'}
+    </CButton>
+  );
+}
+
 export interface RunControlsProps {
   readonly run: RunData;
   readonly workspaceId: string;
@@ -35,7 +62,8 @@ export interface RunControlsProps {
 
 /**
  * Pausar, retomar e cancelar a execução pelo serviço `run`, para quem tem `executions:manage`. O cancelamento pede
- * confirmação e aceita um motivo; cada pedido leva a chave da intenção, repetida se a pessoa tentar de novo.
+ * confirmação e aceita um motivo; cada pedido leva a chave da intenção, repetida se a pessoa tentar de novo. Numa
+ * execução filha, pausar e retomar não aparecem (são da mãe) e o cancelamento avisa que vira intervenção na mãe.
  */
 export function RunControls({
   run,
@@ -74,29 +102,16 @@ export function RunControls({
 
   const pending = run.pending !== null;
   const paused = run.lifecycle === 'paused';
+  const child = run.parentRunId !== null;
   return (
     <div className="d-grid gap-2">
       <div className="d-flex flex-wrap gap-2">
-        {paused ? (
-          <CButton
-            size="sm"
-            color="secondary"
-            variant="outline"
+        {child ? null : (
+          <PauseToggle
+            paused={paused}
             disabled={busy || pending}
-            onClick={() => void intervene('resume')}
-          >
-            Retomar processo
-          </CButton>
-        ) : (
-          <CButton
-            size="sm"
-            color="secondary"
-            variant="outline"
-            disabled={busy || pending}
-            onClick={() => void intervene('pause')}
-          >
-            Pausar processo
-          </CButton>
+            onToggle={() => void intervene(paused ? 'resume' : 'pause')}
+          />
         )}
         <CButton
           size="sm"
@@ -112,6 +127,12 @@ export function RunControls({
           Cancelar processo
         </CButton>
       </div>
+      {child ? (
+        <p className="small text-body-secondary mb-0">
+          Esta é uma execução filha: pausar e retomar valem na execução mãe, e
+          as filhas acompanham. Cancelar vale e abre uma intervenção na mãe.
+        </p>
+      ) : null}
       {problem && !cancelling ? (
         <p role="alert" className="small text-danger mb-0">
           {problem}
@@ -133,6 +154,18 @@ export function RunControls({
             pessoa ficam sem decisão. A linha do tempo da execução continua
             disponível.
           </p>
+          <p className="mb-0">
+            As etapas já concluídas que têm compensação abrem, da última para a
+            primeira, uma tarefa para desfazê-las, e a execução só fecha como
+            cancelada quando a última terminar.
+          </p>
+          {child ? (
+            <p className="mb-0">
+              Como esta é uma execução filha, o cancelamento abre uma
+              intervenção na execução mãe, e uma pessoa decide lá o que fazer
+              com a etapa.
+            </p>
+          ) : null}
           <CFormTextarea
             id={reasonId}
             label="Motivo (opcional)"

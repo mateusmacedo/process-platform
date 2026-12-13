@@ -7,7 +7,7 @@ import type {
 import { SimulationStep } from './simulation-step';
 import { simulationStepDetails } from './simulation-step-details';
 import { SimulationTrail } from './simulation-trail';
-import { documentSteps } from './viewer/document-steps';
+import { type DocumentStep, documentSteps } from './viewer/document-steps';
 import { ProcessRunViewer } from './viewer/process-run-viewer';
 
 function statusText(result: SimulationResult): string {
@@ -17,6 +17,17 @@ function statusText(result: SimulationResult): string {
       : 'Fim do processo.';
   }
   return 'Simulação em andamento: aja nas etapas ao lado.';
+}
+
+interface ExpiryParams {
+  readonly steps: readonly DocumentStep[];
+  readonly step: string;
+}
+
+/** O prazo de atendimento da etapa vence pela saída "Prazo expirado" (a política ausente vale `expired-path`). */
+function expiresByExit({ steps, step }: ExpiryParams): boolean {
+  const policy = steps.find((item) => item.stepRef === step)?.onExpiry;
+  return policy === undefined || policy === 'expired-path';
 }
 
 export interface SimulationRunProps {
@@ -75,6 +86,7 @@ export function SimulationRun({
                 open={step}
                 busy={busy}
                 onAct={onAct}
+                expiresByExit={expiresByExit({ steps, step: step.step })}
               />
             ))}
           </ul>

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { failed } from '@/shared/api/api-result';
 import { fakeRun, fakeRunApi } from '@/shared/api/run-api-fake';
+import { fakeChildRun } from '@/shared/api/run-child-fake';
 
 import { testBoard, testCard } from '../board-reads-test-kit';
 import { RunList } from './run-list';
@@ -100,5 +101,22 @@ describe('RunList', () => {
     expect(
       screen.queryByRole('button', { name: 'Carregar mais execuções' }),
     ).toBeNull();
+  });
+
+  it('marca a execução filha com o link da execução mãe, e só ela', async () => {
+    const runs = fakeRunApi([ACTIVE, fakeChildRun()]);
+    renderRunScreen({ runs, children: <RunList /> });
+
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row');
+    const mother = within(rows[1] as HTMLElement);
+    const child = within(rows[2] as HTMLElement);
+
+    expect(mother.queryByText(/Filha da/)).toBeNull();
+    expect(child.getByText(/Filha da/)).toBeTruthy();
+    const parent = child.getByRole('link', {
+      name: 'Ver a execução mãe de Cobrança, versão 1',
+    });
+    expect(parent.getAttribute('href')).toBe('/processos/execucao?run=run-1');
   });
 });

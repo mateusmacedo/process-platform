@@ -10,6 +10,14 @@ describe('routeTitles', () => {
     ]);
   });
 
+  it('põe as intervenções dentro de Processos na trilha', () => {
+    expect(breadcrumbs('/processos/intervencoes', routeTitles)).toEqual([
+      { label: 'Início', href: '/' },
+      { label: 'Processos', href: '/processos' },
+      { label: 'Intervenções', href: '/processos/intervencoes' },
+    ]);
+  });
+
   it('deixa o editor de processos como o passo Processos', () => {
     expect(breadcrumbs('/processos', routeTitles)).toEqual([
       { label: 'Início', href: '/' },

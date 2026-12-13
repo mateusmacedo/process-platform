@@ -1,5 +1,9 @@
 import { nodeDetail } from './node-details';
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('nodeDetail', () => {
   it('mostra o campo principal de cada tipo', () => {
     expect(
@@ -32,6 +36,21 @@ describe('nodeDetail', () => {
     expect(
       nodeDetail({ type: 'task', data: { label: 'A', description: 'Texto' } }),
     ).toBe('Texto');
+  });
+
+  it('mostra a data do temporizador no fuso do navegador, mesmo gravada com outro deslocamento', () => {
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(180);
+
+    expect(
+      nodeDetail({
+        type: 'timer',
+        data: {
+          label: 'A',
+          timerMode: 'until',
+          until: '2026-12-01T12:00+00:00',
+        },
+      }),
+    ).toBe('Até 01/12/2026 às 09:00');
   });
 
   it('fica vazio quando o campo não foi preenchido', () => {

@@ -32,6 +32,17 @@ describe('formatos de tempo', () => {
     expect(isDateTime('2026-12-01')).toBe(false);
   });
 
+  it('aceita o horário com o deslocamento do fuso e recusa o que não é deslocamento', () => {
+    expect(isDateTime('2026-12-01T09:00-03:00')).toBe(true);
+    expect(isDateTime('2026-12-01T09:00+05:30')).toBe(true);
+    expect(isDateTime('2026-12-01T09:00Z')).toBe(true);
+    expect(isDateTime('2026-12-01T09:00-3')).toBe(false);
+    expect(isDateTime('2026-12-01T09:00+24:00')).toBe(false);
+    expect(isDateTime('2026-12-01T09:00:30')).toBe(false);
+    expect(isDateTime('2026-02-30T09:00-03:00')).toBe(false);
+    expect(isDateTime('2026-12-01T25:00-03:00')).toBe(false);
+  });
+
   it('exige no agendamento o dia que a recorrência usa', () => {
     expect(isSchedule({ recurrence: 'daily', time: '09:00' })).toBe(true);
     expect(isSchedule({ recurrence: 'once', time: '09:00' })).toBe(false);
@@ -79,6 +90,20 @@ describe('outcomeText', () => {
       'Arquivado',
     );
     expect(outcomeText({})).toBe('');
+  });
+});
+
+describe('formatDateTime com deslocamento', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('escreve a data e o horário no fuso do navegador', () => {
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(180);
+
+    expect(formatDateTime('2026-12-01T12:00+00:00')).toBe(
+      '01/12/2026 às 09:00',
+    );
   });
 });
 

@@ -138,6 +138,24 @@ describe('allowsRoute', () => {
     ).toBe(true);
   });
 
+  it('abre as intervenções só a quem tem executions:read ou administra a plataforma', () => {
+    expect(
+      allows({
+        pathname: '/processos/intervencoes',
+        permissions: ['executions:read'],
+      }),
+    ).toBe(true);
+    expect(
+      allows({
+        pathname: '/processos/intervencoes',
+        permissions: ['tasks:read'],
+      }),
+    ).toBe(false);
+    expect(
+      allows({ pathname: '/processos/intervencoes', platformAdmin: true }),
+    ).toBe(true);
+  });
+
   it('abre o quadro a quem tem boards:read, também abaixo da rota', () => {
     expect(allows({ pathname: '/quadro', permissions: ['boards:read'] })).toBe(
       true,

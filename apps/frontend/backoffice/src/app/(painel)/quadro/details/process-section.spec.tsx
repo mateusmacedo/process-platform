@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { failed } from '@/shared/api/api-result';
-import { fakeRun, fakeRunApi, runRefusal } from '@/shared/api/run-api-fake';
+import { fakeRun, fakeRunApi } from '@/shared/api/run-api-fake';
+import { runRefusal } from '@/shared/api/run-api-fake-rules';
 
 import type { BoardCard } from '../model/board';
 import { ProcessSection } from './process-section';
@@ -134,7 +135,7 @@ describe('ProcessSection', () => {
 
     await waitFor(() =>
       expect(onAnnounce).toHaveBeenCalledWith(
-        'Pausa pedida. As etapas param de aceitar decisão em instantes.',
+        'Pausa pedida. A execução fica pausada quando as etapas em curso chegarem a um ponto seguro; até lá, as etapas não aceitam decisão.',
       ),
     );
     expect(runs.interventions).toMatchObject([

@@ -1,11 +1,17 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import { sessionAllows } from '@/core/session/session-permissions';
+import { incidentActivations } from '@/shared/process/incident-wait';
 import { RunControls } from '@/shared/process/run-controls';
+import { INCIDENTS_HREF } from '@/shared/process/run-links';
+import { SignalRegistration } from '@/shared/process/signal-registration';
 import { timelineText } from '@/shared/process/timeline-text';
+import { useRunChildren } from '@/shared/process/use-run-children';
+import { useRunIncidents } from '@/shared/process/use-run-incidents';
 
 import { documentSteps } from '../viewer/document-steps';
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
@@ -33,7 +39,9 @@ export interface RunSituationProps {
 /**
  * A situação de uma execução sobre o desenho da versão dela: o processo, a situação, a última mudança, os pedidos de
  * pausar, retomar e cancelar (para quem tem `executions:manage`) e o diagrama, com o registro de cada etapa tocada no
- * painel do bloco selecionado.
+ * painel do bloco selecionado, onde a etapa que espera um sinal oferece o registro dele (também com `executions:manage`)
+ * e a que parou num incidente diz a causa e leva à tela das intervenções; a que espera uma execução filha diz o estado
+ * dela e leva ao diagrama dela.
  */
 export function RunSituation({
   view,
@@ -43,10 +51,14 @@ export function RunSituation({
   const { run, documentText, timeline } = view;
   const session = useOptionalSession();
   const canManage = sessionAllows({ session, permission: 'executions:manage' });
+  const acceptsSignal =
+    canManage && (run.lifecycle === 'active' || run.lifecycle === 'paused');
   const steps = useMemo(() => documentSteps(documentText), [documentText]);
+  const incidents = useRunIncidents({ workspaceId, run });
+  const children = useRunChildren({ workspaceId, run });
   const marks = useMemo(
-    () => runMarks({ run, timeline, steps }),
-    [run, timeline, steps],
+    () => runMarks({ run, timeline, steps, incidents, children }),
+    [run, timeline, steps, incidents, children],
   );
   const latest = timeline[0];
   return (
@@ -57,6 +69,9 @@ export function RunSituation({
           Versão {run.processVersion}
         </span>
         <span className="badge border text-body">{runStatusText(run)}</span>
+        {run.parentRunId === null ? null : (
+          <span className="badge text-bg-info">Execução filha</span>
+        )}
       </div>
       <p className="small text-body-secondary mb-2">
         Iniciada em {momentText(run.startedAt)}
@@ -69,6 +84,12 @@ export function RunSituation({
           : ''}
         {run.closing?.reason ? ` ${run.closing.reason}` : ''}
       </p>
+      {incidentActivations(run).length > 0 ? (
+        <p role="status" className="small text-danger mb-2">
+          Há etapas paradas que esperam uma pessoa resolver.{' '}
+          <Link href={INCIDENTS_HREF}>Abrir as intervenções</Link>
+        </p>
+      ) : null}
       {canManage && run.lifecycle !== 'closed' ? (
         <div className="mb-2">
           <RunControls
@@ -78,13 +99,20 @@ export function RunSituation({
           />
         </div>
       ) : null}
-      <ProcessRunViewer
-        documentText={documentText}
-        states={marks.states}
-        takenExits={marks.takenExits}
-        progress={marks.progress}
-        details={marks.details}
-      />
+      <SignalRegistration
+        workspaceId={workspaceId}
+        runId={run.runId}
+        enabled={acceptsSignal}
+        onDone={onChanged}
+      >
+        <ProcessRunViewer
+          documentText={documentText}
+          states={marks.states}
+          takenExits={marks.takenExits}
+          progress={marks.progress}
+          details={marks.details}
+        />
+      </SignalRegistration>
     </div>
   );
 }

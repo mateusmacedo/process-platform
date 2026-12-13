@@ -6,7 +6,7 @@ import {
   useWorkspaceDirectory,
 } from '@/shared/process/workspace-directory';
 import type { Assignee, AssigneeKind, BlockData } from '../model/blocks';
-import { FIELD_LABEL } from '../model/conversion';
+import { type BlockField, FIELD_LABEL } from '../model/conversion';
 import type { ChoiceOption, FieldProps } from './field-controls';
 
 /** A forma no seletor: as que o documento grava e "qualquer membro", que é a falta do responsável. */
@@ -65,12 +65,57 @@ const CHOSEN_TEXT: Readonly<Record<ChosenKind, ChosenText>> = {
 const UNAVAILABLE_HELP =
   'Os papéis e as pessoas vêm do espaço de trabalho ativo.';
 
+/** Os campos do bloco que guardam um responsável: o da tarefa, o da reatribuição no vencimento e o da compensação. */
+type AssigneeKey = 'assignee' | 'expiryAssignee' | 'compensationAssignee';
+
+function assigneeKeyOf(field: BlockField): AssigneeKey {
+  if (field === 'expiryAssignee' || field === 'compensationAssignee') {
+    return field;
+  }
+  return 'assignee';
+}
+
+/**
+ * A forma que vale quando o campo está ausente: "qualquer membro" no responsável da tarefa e da reatribuição, e o
+ * responsável do cartão na compensação.
+ */
+function absentModeOf(key: AssigneeKey): AssigneeMode {
+  return key === 'compensationAssignee' ? 'card-assignee' : ANYONE;
+}
+
+/** As formas que o campo oferece; a compensação não tem "qualquer membro", porque a falta já vale o responsável do cartão. */
+function modesOf(key: AssigneeKey): readonly ChoiceOption<AssigneeMode>[] {
+  return key === 'compensationAssignee'
+    ? MODES.filter((option) => option.value !== ANYONE)
+    : MODES;
+}
+
+const COMPENSATION_CARD_HELP =
+  'A tarefa de desfazer vai para a pessoa responsável pelo cartão quando o processo é cancelado.';
+
+interface ModeChoiceParams {
+  readonly key: AssigneeKey;
+  readonly mode: AssigneeMode;
+}
+
+function helpOf({ key, mode }: ModeChoiceParams): string {
+  if (key === 'compensationAssignee' && mode === 'card-assignee') {
+    return COMPENSATION_CARD_HELP;
+  }
+  return MODE_HELP[mode];
+}
+
+/** O responsável de uma forma recém-escolhida: sem a escolha da anterior, e nenhum para a forma que vale na falta. */
+function assigneeOf({ key, mode }: ModeChoiceParams): Assignee | undefined {
+  if (mode === ANYONE || mode === absentModeOf(key)) {
+    return undefined;
+  }
+  return { kind: mode };
+}
+
 /** Trocar a forma apaga a escolha da anterior; "qualquer membro" tira o responsável. */
 export function assigneePatch(mode: AssigneeMode): Partial<BlockData> {
-  if (mode === ANYONE) {
-    return { assignee: undefined };
-  }
-  return { assignee: { kind: mode } };
+  return { assignee: assigneeOf({ key: 'assignee', mode }) };
 }
 
 function chosenKindOf(assignee: Assignee | undefined): ChosenKind | null {
@@ -180,29 +225,32 @@ function isMode(value: string): value is AssigneeMode {
 
 /**
  * Quem responde pela tarefa humana ou pela aprovação: qualquer membro com a permissão, um papel ou uma pessoa do
- * workspace ativo, pelo id, ou o responsável do cartão. O papel em texto (e a raia) continua só descritivo.
+ * workspace ativo, pelo id, ou o responsável do cartão. O papel em texto (e a raia) continua só descritivo. O mesmo
+ * controle escolhe o responsável da reatribuição no vencimento (`expiryAssignee`) e o de quem desfaz a etapa no
+ * cancelamento (`compensationAssignee`, que sem escolha vale o responsável do cartão).
  */
-export function AssigneeField({ node, update }: Readonly<FieldProps>) {
+export function AssigneeField({ field, node, update }: Readonly<FieldProps>) {
   const id = useId();
-  const { assignee } = node.data;
-  const mode: AssigneeMode = assignee?.kind ?? ANYONE;
+  const key = assigneeKeyOf(field);
+  const assignee = node.data[key];
+  const mode: AssigneeMode = assignee?.kind ?? absentModeOf(key);
   const chosenKind = chosenKindOf(assignee);
   return (
     <>
       <div className="mb-3">
         <CFormSelect
           id={id}
-          label={FIELD_LABEL.assignee}
+          label={FIELD_LABEL[key]}
           value={mode}
-          text={MODE_HELP[mode]}
+          text={helpOf({ key, mode })}
           onChange={(event) => {
             const chosen = event.target.value;
             if (isMode(chosen)) {
-              update(assigneePatch(chosen));
+              update({ [key]: assigneeOf({ key, mode: chosen }) });
             }
           }}
         >
-          {MODES.map((option) => (
+          {modesOf(key).map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -215,7 +263,7 @@ export function AssigneeField({ node, update }: Readonly<FieldProps>) {
           kind={chosenKind}
           id={assignee?.id}
           onChoose={(chosenId) =>
-            update({ assignee: { kind: chosenKind, id: chosenId } })
+            update({ [key]: { kind: chosenKind, id: chosenId } })
           }
         />
       )}

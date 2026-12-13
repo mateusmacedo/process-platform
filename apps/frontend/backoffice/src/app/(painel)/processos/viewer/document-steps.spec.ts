@@ -47,4 +47,31 @@ describe('documentSteps', () => {
   it('devolve a lista vazia quando o texto não é um desenho', () => {
     expect(documentSteps('não é json')).toEqual([]);
   });
+
+  it('leva a política de vencimento da tarefa, que a simulação consulta', () => {
+    const text = serializeDocument({
+      version: DOCUMENT_VERSION,
+      lanes: [],
+      graph: {
+        nodes: [
+          block({
+            id: 'fill',
+            type: 'human-task',
+            data: {
+              label: 'Preencher',
+              dueIn: { amount: 1, unit: 'days' },
+              onExpiry: 'open-incident',
+            },
+          }),
+          block({ id: 'plain', type: 'task', data: { label: 'Simples' } }),
+        ],
+        edges: [],
+      },
+    });
+
+    const [fill, plain] = documentSteps(text);
+
+    expect(fill?.onExpiry).toBe('open-incident');
+    expect(plain?.onExpiry).toBeUndefined();
+  });
 });

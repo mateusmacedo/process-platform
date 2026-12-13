@@ -2,16 +2,43 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 
 import { useIsClient } from '@/shared/hooks/use-is-client';
-import { RUN_PARAM, RUNS_HREF } from '@/shared/process/run-links';
+import {
+  RUN_PARAM,
+  RUNS_HREF,
+  runDiagramHref,
+} from '@/shared/process/run-links';
 import { LoadingState } from '@/shared/ui/states';
 
 import { RunDiagram } from './run-diagram';
 import { RunList } from './run-list';
 
 const LIST_TITLE = 'Execuções';
+
+interface RunHeaderProps {
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  /** A execução mãe, quando a mostrada é uma filha; sem ela, só o link da lista. */
+  readonly parentRunId: string | null;
+}
+
+/** O título da execução, com o link da execução mãe (quando é filha) e o da lista. */
+function RunHeader({ headingRef, parentRunId }: Readonly<RunHeaderProps>) {
+  return (
+    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      <h1 ref={headingRef} tabIndex={-1} className="h4 mb-0">
+        Execução do processo
+      </h1>
+      <span className="d-flex flex-wrap gap-3">
+        {parentRunId === null ? null : (
+          <Link href={runDiagramHref(parentRunId)}>Execução mãe</Link>
+        )}
+        <Link href={RUNS_HREF}>Todas as execuções</Link>
+      </span>
+    </div>
+  );
+}
 
 /**
  * A lista ou o diagrama, conforme o endereço de agora; acompanha a troca do endereço sem recarregar a página.
@@ -45,21 +72,19 @@ function RunsByAddress() {
     );
   }
   return (
-    <>
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-        <h1 ref={headingRef} tabIndex={-1} className="h4 mb-0">
-          Execução do processo
-        </h1>
-        <Link href={RUNS_HREF}>Todas as execuções</Link>
-      </div>
-      <RunDiagram key={runId} runId={runId} />
-    </>
+    <RunDiagram
+      key={runId}
+      runId={runId}
+      renderHeader={(parentRunId) => (
+        <RunHeader headingRef={headingRef} parentRunId={parentRunId} />
+      )}
+    />
   );
 }
 
 /**
  * Página das execuções. Sem a execução no endereço (`?run=`), que é como o menu a abre, mostra a lista das execuções do
- * workspace; com ela, o diagrama daquela execução e o link de volta para a lista.
+ * workspace; com ela, o diagrama daquela execução, o link de volta para a lista e, quando ela é filha, o da execução mãe.
  *
  * WHY: o servidor não conhece o endereço completo, e ler o endereço na renderização dele tiraria a rota do build
  * estático. Por isso a primeira renderização é só o carregamento, e o endereço é lido no navegador.

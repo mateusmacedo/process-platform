@@ -7,11 +7,13 @@ import type {
   BlockData,
   Branch,
   CalledProcess,
+  CancelPropagation,
   DataMapping,
   Duration,
   DurationUnit,
   EndOutcome,
   ExceptionTrigger,
+  ExpiryPolicy,
   MessageChannel,
   Schedule,
   StartTrigger,
@@ -130,6 +132,18 @@ function isTimerMode(value: unknown): value is TimerMode {
  */
 function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isExpiryPolicy(value: unknown): value is ExpiryPolicy {
+  return (
+    value === 'expired-path' ||
+    value === 'open-incident' ||
+    value === 'reassign'
+  );
+}
+
+function isCancelPropagation(value: unknown): value is CancelPropagation {
+  return value === 'cancel' || value === 'let-finish';
 }
 
 function isExceptionTrigger(value: unknown): value is ExceptionTrigger {
@@ -383,6 +397,12 @@ export function sanitizeBlockData({
     expectedResult: take(readText(raw.expectedResult)),
     milestone: take(readText(raw.milestone)),
     dueIn: take(readDuration(raw.dueIn)),
+    onExpiry: take(
+      readChecked({ value: raw.onExpiry, isValid: isExpiryPolicy }),
+    ),
+    expiryAssignee: take(readAssignee(raw.expiryAssignee)),
+    compensation: take(readText(raw.compensation)),
+    compensationAssignee: take(readAssignee(raw.compensationAssignee)),
     system: take(readText(raw.system)),
     operation: take(readText(raw.operation)),
     inputs: take(readText(raw.inputs)),
@@ -405,6 +425,12 @@ export function sanitizeBlockData({
     interrupting: take(readBoolean(raw.interrupting)),
     goal: take(readText(raw.goal)),
     called: take(readCalled(raw.called)),
+    cancelPropagation: take(
+      readChecked({
+        value: raw.cancelPropagation,
+        isValid: isCancelPropagation,
+      }),
+    ),
     outcome: take(outcome.outcome),
     outcomeLabel: take(outcome.outcomeLabel),
     fields: take(readFields(raw.fields)),

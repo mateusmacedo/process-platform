@@ -79,6 +79,12 @@ export const navItems: readonly NavItem[] = [
         href: '/processos/tarefas',
         permission: 'tasks:read',
       },
+      {
+        kind: 'link',
+        name: 'Intervenções',
+        href: '/processos/intervencoes',
+        permission: 'executions:read',
+      },
     ],
   },
   {

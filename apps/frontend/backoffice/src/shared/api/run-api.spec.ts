@@ -18,6 +18,7 @@ const RUN_BODY = {
   lifecycle: 'active',
   activations: [
     {
+      activationId: 'token-1',
       taskId: 'run-1.a-1',
       step: 'sub/aprovar',
       stepName: 'Aprovar',
@@ -154,6 +155,182 @@ describe('createRunApi', () => {
     expect(activations[1]?.item).toEqual({ index: 0, value: 12.5 });
   });
 
+  it('lê a etapa de temporizador sem tarefa, com o vencimento', async () => {
+    const timer = {
+      taskId: null,
+      step: 'esperar',
+      stepName: 'Esperar a resposta',
+      waiting: 'time',
+      milestone: null,
+      dueAt: '2026-12-11T09:00:00-03:00',
+    };
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { ...RUN_BODY, activations: [timer] } }),
+    );
+
+    const result = await createRunApi(client).viewRun({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        activations: [
+          {
+            taskId: null,
+            waiting: 'time',
+            dueAt: '2026-12-11T09:00:00-03:00',
+          },
+        ],
+      },
+    });
+  });
+
+  it.each(['person', 'milestone', 'time', 'signal', 'incident', 'child'])(
+    'lê a etapa que espera %s',
+    async (waiting) => {
+      const activation = { ...RUN_BODY.activations[0], waiting };
+      const { client } = clientAnswering(() =>
+        apiResponse({ body: { ...RUN_BODY, activations: [activation] } }),
+      );
+
+      const result = await createRunApi(client).viewRun({
+        workspaceId: 'w-1',
+        runId: 'run-1',
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        value: { activations: [{ waiting }] },
+      });
+    },
+  );
+
+  it('lê a ativação e o evento da etapa que espera um sinal, com o prazo do nó', async () => {
+    const signal = {
+      activationId: 'token-3',
+      taskId: null,
+      step: 'aguardar',
+      stepName: 'Aguardar o pagamento',
+      waiting: 'signal',
+      milestone: null,
+      eventName: 'pagamento-confirmado',
+      dueAt: '2026-12-12T09:00:00Z',
+    };
+    const withoutEvent = {
+      ...signal,
+      activationId: 'token-4',
+      eventName: null,
+    };
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        body: { ...RUN_BODY, activations: [signal, withoutEvent] },
+      }),
+    );
+
+    const result = await createRunApi(client).viewRun({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+    });
+
+    const activations = result.ok ? result.value.activations : [];
+    expect(activations[0]).toMatchObject({
+      activationId: 'token-3',
+      waiting: 'signal',
+      eventName: 'pagamento-confirmado',
+      dueAt: '2026-12-12T09:00:00Z',
+    });
+    expect(activations[1]?.activationId).toBe('token-4');
+    expect(activations[1]?.eventName).toBeUndefined();
+  });
+
+  it('lê como vazio o identificador da ativação que o serviço não enviou', async () => {
+    const withoutId = { ...RUN_BODY.activations[0], activationId: undefined };
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { ...RUN_BODY, activations: [withoutId] } }),
+    );
+
+    const result = await createRunApi(client).viewRun({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { activations: [{ activationId: '' }] },
+    });
+  });
+
+  it('lê o vencimento e a tarefa nulos das esperas de pessoa e de marco', async () => {
+    const person = { ...RUN_BODY.activations[0], dueAt: null };
+    const milestone = {
+      taskId: null,
+      step: 'marco',
+      stepName: 'Em análise',
+      waiting: 'milestone',
+      milestone: 'Em análise',
+      dueAt: null,
+    };
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        body: { ...RUN_BODY, activations: [person, milestone] },
+      }),
+    );
+
+    const result = await createRunApi(client).viewRun({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        activations: [
+          { waiting: 'person', taskId: 'run-1.a-1' },
+          { waiting: 'milestone', taskId: null },
+        ],
+      },
+    });
+    const activations = result.ok ? result.value.activations : [];
+    expect(activations[0]?.dueAt).toBeUndefined();
+    expect(activations[1]?.dueAt).toBeUndefined();
+  });
+
+  it('lê a etapa sem vencimento e deixa de fora o vencimento ilegível', async () => {
+    const withoutDueAt = RUN_BODY.activations[0];
+    const unreadable = { ...withoutDueAt, step: 'outra', dueAt: 'amanhã' };
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        body: { ...RUN_BODY, activations: [withoutDueAt, unreadable] },
+      }),
+    );
+
+    const result = await createRunApi(client).viewRun({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+    });
+
+    const activations = result.ok ? result.value.activations : [];
+    expect(activations).toHaveLength(2);
+    expect(activations[0]?.dueAt).toBeUndefined();
+    expect(activations[1]?.dueAt).toBeUndefined();
+  });
+
+  it('recusa a etapa que espera algo fora da lista', async () => {
+    const activation = { ...RUN_BODY.activations[0], waiting: 'webhook' };
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { ...RUN_BODY, activations: [activation] } }),
+    );
+
+    const result = await createRunApi(client).viewRun({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+    });
+
+    expect(result.ok).toBe(false);
+  });
+
   it('lê a execução sem o estado de cada etapa nem os dados, como antes deles', async () => {
     const { client } = clientAnswering(() => apiResponse({ body: RUN_BODY }));
 
@@ -260,6 +437,80 @@ describe('createRunApi', () => {
     });
     expect(lastSent().url).toBe(
       '/panel-api/v1/workspaces/w-1/runs/run-1/resumptions',
+    );
+  });
+
+  it('registra o sinal com a chave da intenção e lê o recibo', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({
+        status: 202,
+        body: {
+          activationId: 'token-3',
+          eventName: 'pagamento-confirmado',
+          receivedAt: '2026-12-10T12:00:00Z',
+        },
+      }),
+    );
+
+    const result = await createRunApi(client).sendSignal({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+      idempotencyKey: 'key-1',
+      activationId: 'token-3',
+      eventName: 'pagamento-confirmado',
+    });
+
+    const sent = lastSent();
+    expect(sent).toMatchObject({
+      method: 'POST',
+      url: '/panel-api/v1/workspaces/w-1/runs/run-1/signals',
+      body: { activationId: 'token-3', eventName: 'pagamento-confirmado' },
+    });
+    expect(sent.headers['idempotency-key']).toBe('key-1');
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        activationId: 'token-3',
+        eventName: 'pagamento-confirmado',
+        receivedAt: '2026-12-10T12:00:00Z',
+      },
+    });
+  });
+
+  it('recusa o recibo do sinal fora do contrato', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({ status: 202, body: { activationId: 'token-3' } }),
+    );
+
+    const result = await createRunApi(client).sendSignal({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+      idempotencyKey: 'key-1',
+      activationId: 'token-3',
+      eventName: 'pagamento-confirmado',
+    });
+
+    expect(result.ok).toBe(false);
+  });
+
+  it('traduz a recusa do sinal quando a etapa não espera mais o evento', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        status: 409,
+        body: { error: { code: 'activation_not_waiting', message: 'x' } },
+      }),
+    );
+
+    const result = await createRunApi(client).sendSignal({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+      idempotencyKey: 'key-1',
+      activationId: 'token-3',
+      eventName: 'pagamento-confirmado',
+    });
+
+    expect(!result.ok && runErrorMessage(result.error)).toBe(
+      'A etapa não espera mais este evento. Atualize a tela para ver a situação atual.',
     );
   });
 

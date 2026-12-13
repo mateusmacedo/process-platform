@@ -1,15 +1,25 @@
-import type { RunData } from '@/shared/api/run-contract';
+import Link from 'next/link';
 
-import type { RunSituation, RunSituationKind } from './card-run-situation';
-import { ProcessMoment } from './process-moment';
+import type { RunData } from '@/shared/api/run-contract';
+import { ChildLinkAnchor } from '@/shared/process/child-wait';
+import { ProcessMoment } from '@/shared/process/process-moment';
+import { INCIDENTS_HREF } from '@/shared/process/run-links';
+import type { RunSituation, RunSituationKind } from './run-situation-model';
 
 const SITUATION_STYLE: Readonly<Record<RunSituationKind, string>> = {
   saved: 'border-secondary-subtle',
   'start-pending': 'border-info',
   'waiting-decision': 'border-primary',
   running: 'border-secondary-subtle',
+  'waiting-signal': 'border-info',
+  'waiting-timer': 'border-info',
+  incident: 'border-danger',
+  'waiting-child': 'border-info',
+  'pause-requested': 'border-warning',
+  'resume-requested': 'border-warning',
   paused: 'border-warning',
   cancelling: 'border-warning',
+  compensating: 'border-warning',
   failed: 'border-danger',
   ended: 'border-secondary-subtle',
   'capacity-waiting': 'border-info',
@@ -29,14 +39,26 @@ export interface ProcessSituationProps {
 
 /**
  * A situação do processo do card em quatro linhas: o que é, a causa, a última mudança e a próxima ação; na espera por
- * vaga, também a chegada à fila e o prazo.
+ * vaga, também a chegada à fila e o prazo, na espera por temporizador, o vencimento, na espera por sinal, o prazo e, na
+
+ * etapa que precisa de intervenção, o link para a tela das intervenções e, na que espera uma execução filha, o link
+ * para cada filha.
  */
 export function ProcessSituation({
   situation,
   run,
 }: Readonly<ProcessSituationProps>) {
-  const { title, cause, lastChange, nextAction, kind, capacityWait } =
-    situation;
+  const {
+    title,
+    cause,
+    lastChange,
+    nextAction,
+    kind,
+    capacityWait,
+    timerDueAt,
+    signalDueAt,
+    childLinks,
+  } = situation;
   return (
     <div
       className={`border-start border-3 ps-2 small ${SITUATION_STYLE[kind]}`}
@@ -67,6 +89,22 @@ export function ProcessSituation({
             </div>
           </>
         ) : null}
+        {timerDueAt ? (
+          <div>
+            <dt className="d-inline">Vence em: </dt>
+            <dd className="d-inline">
+              <ProcessMoment at={timerDueAt} />
+            </dd>
+          </div>
+        ) : null}
+        {signalDueAt ? (
+          <div>
+            <dt className="d-inline">Prazo do sinal: </dt>
+            <dd className="d-inline">
+              <ProcessMoment at={signalDueAt} />
+            </dd>
+          </div>
+        ) : null}
         {lastChange ? (
           <div>
             <dt className="d-inline">Última mudança: </dt>
@@ -81,6 +119,16 @@ export function ProcessSituation({
           <dd className="d-inline">{nextAction}</dd>
         </div>
       </dl>
+      {childLinks?.map((child) => (
+        <div key={child.runId}>
+          <ChildLinkAnchor child={child} several={childLinks.length > 1} />
+        </div>
+      ))}
+      {kind === 'incident' ? (
+        <Link href={INCIDENTS_HREF} className="d-inline-block mt-1">
+          Abrir as intervenções
+        </Link>
+      ) : null}
     </div>
   );
 }

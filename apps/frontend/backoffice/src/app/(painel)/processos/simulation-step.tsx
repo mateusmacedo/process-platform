@@ -15,6 +15,11 @@ export interface SimulationStepProps {
   /** Há um pedido a caminho; as ações esperam. */
   readonly busy: boolean;
   readonly onAct: (answer: SimulationAnswer) => void;
+  /**
+   * O prazo de atendimento da etapa de uma pessoa vence pela saída "Prazo expirado"; é falso quando o desenho manda
+   * abrir uma intervenção ou reatribuir, que a simulação não faz e recusa. Sem ele, vale verdadeiro.
+   */
+  readonly expiresByExit?: boolean;
 }
 
 interface StepActionsProps extends SimulationStepProps {
@@ -79,21 +84,25 @@ function PersonActions({
 
 /**
  * O tempo vence a etapa: o temporizador, a espera com prazo e a etapa de uma pessoa com prazo de atendimento (a tarefa
- * humana e a aprovação, que seguem pela saída "Prazo expirado").
+ * humana e a aprovação, que seguem pela saída "Prazo expirado", a não ser que o desenho abra intervenção ou reatribua).
  */
-function deadlineApplies(open: OpenStep): boolean {
+function deadlineApplies(props: Readonly<SimulationStepProps>): boolean {
+  const { open, expiresByExit = true } = props;
   if (open.waiting === 'time') {
     return true;
   }
   if (open.waiting === 'message') {
     return open.times.deadline !== null;
   }
-  return open.waiting === 'person' && open.times.dueIn !== null;
+  return (
+    open.waiting === 'person' && open.times.dueIn !== null && expiresByExit
+  );
 }
 
 /** "Prazo vencido": a simulação segue como se o tempo da etapa tivesse acabado. */
-function DeadlineAction({ open, busy, onAct }: Readonly<SimulationStepProps>) {
-  if (!deadlineApplies(open)) {
+function DeadlineAction(props: Readonly<SimulationStepProps>) {
+  const { open, busy, onAct } = props;
+  if (!deadlineApplies(props)) {
     return null;
   }
   return (
@@ -160,7 +169,12 @@ function StepActions(props: Readonly<StepActionsProps>) {
     <div className="d-flex flex-wrap gap-2">
       {open.waiting === 'person' ? <PersonActions {...props} /> : null}
       {open.waiting === 'person' ? null : <SignalActions {...props} />}
-      <DeadlineAction open={open} busy={busy} onAct={onAct} />
+      <DeadlineAction
+        open={open}
+        busy={busy}
+        onAct={onAct}
+        expiresByExit={props.expiresByExit}
+      />
       {open.exceptions.map((exception) => (
         <CButton
           key={exception.id}
@@ -245,6 +259,7 @@ export function SimulationStep({
   open,
   busy,
   onAct,
+  expiresByExit,
 }: Readonly<SimulationStepProps>) {
   const id = useId();
   const [values, setValues] = useState<FieldValues>(open.initialValues);
@@ -264,7 +279,7 @@ export function SimulationStep({
     );
   }
 
-  const actions = { open, busy, onAct, values, note };
+  const actions = { open, busy, onAct, expiresByExit, values, note };
   return (
     <li>
       <section

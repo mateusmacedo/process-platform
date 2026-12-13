@@ -9,3 +9,6 @@ export function runDiagramHref(runId: string): string {
   const query = new URLSearchParams({ [RUN_PARAM]: runId });
   return `${RUNS_HREF}?${query.toString()}`;
 }
+
+/** A tela "Intervenções": as etapas que pararam e esperam uma pessoa resolver. */
+export const INCIDENTS_HREF = '/processos/intervencoes';

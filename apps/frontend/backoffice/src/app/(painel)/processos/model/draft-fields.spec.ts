@@ -91,6 +91,46 @@ describe('sanitizeBlockData', () => {
   });
 });
 
+describe('sanitizeBlockData: data do temporizador', () => {
+  it('mantém a data com o deslocamento, que o editor grava', () => {
+    const result = sanitizeBlockData({
+      label: 'Esperar',
+      raw: {
+        label: 'Esperar',
+        timerMode: 'until',
+        until: '2026-12-01T09:00-03:00',
+      },
+    });
+
+    expect(result.adjusted).toBe(0);
+    expect(result.data).toMatchObject({ until: '2026-12-01T09:00-03:00' });
+  });
+
+  it('mantém sem deslocamento a data de um rascunho antigo: ela ganha o deslocamento quando a pessoa a altera', () => {
+    const result = sanitizeBlockData({
+      label: 'Esperar',
+      raw: { label: 'Esperar', timerMode: 'until', until: '2026-12-01T09:00' },
+    });
+
+    expect(result.adjusted).toBe(0);
+    expect(result.data).toMatchObject({ until: '2026-12-01T09:00' });
+  });
+
+  it('tira a data com o deslocamento fora do formato', () => {
+    const result = sanitizeBlockData({
+      label: 'Esperar',
+      raw: {
+        label: 'Esperar',
+        timerMode: 'until',
+        until: '2026-12-01T09:00-3',
+      },
+    });
+
+    expect(result.data).not.toHaveProperty('until');
+    expect(result.adjusted).toBe(1);
+  });
+});
+
 describe('sanitizeBlockData nos tipos errados', () => {
   it('tira texto que não é texto, chave que não é booleana e listas quebradas', () => {
     const result = sanitizeBlockData({
@@ -320,6 +360,146 @@ describe('sanitizeBlockData: responsável', () => {
     expect(assigneeOf('Diretoria')).toEqual({
       data: { label: 'X' },
       adjusted: 1,
+    });
+  });
+});
+
+describe('sanitizeBlockData: vencimento da tarefa', () => {
+  function expiryOf(raw: Record<string, unknown>) {
+    return sanitizeBlockData({ label: 'X', raw: { label: 'X', ...raw } });
+  }
+
+  it.each(['expired-path', 'open-incident', 'reassign'])(
+    'mantém a política %s sem contar ajuste',
+    (onExpiry) => {
+      expect(expiryOf({ onExpiry })).toEqual({
+        data: { label: 'X', onExpiry },
+        adjusted: 0,
+      });
+    },
+  );
+
+  it('tira a política desconhecida ou fora do formato e conta o ajuste', () => {
+    expect(expiryOf({ onExpiry: 'ignore' })).toEqual({
+      data: { label: 'X' },
+      adjusted: 1,
+    });
+    expect(expiryOf({ onExpiry: 3 }).adjusted).toBe(1);
+    expect(expiryOf({ onExpiry: '' })).toEqual({
+      data: { label: 'X' },
+      adjusted: 1,
+    });
+  });
+
+  it('lê o responsável da reatribuição pela mesma regra do responsável da tarefa', () => {
+    expect(
+      expiryOf({
+        onExpiry: 'reassign',
+        expiryAssignee: { kind: 'role', id: 'r-1' },
+      }),
+    ).toEqual({
+      data: {
+        label: 'X',
+        onExpiry: 'reassign',
+        expiryAssignee: { kind: 'role', id: 'r-1' },
+      },
+      adjusted: 0,
+    });
+    expect(expiryOf({ expiryAssignee: { kind: 'person', id: ' ' } })).toEqual({
+      data: { label: 'X', expiryAssignee: { kind: 'person' } },
+      adjusted: 1,
+    });
+    expect(expiryOf({ expiryAssignee: { kind: 'group' } })).toEqual({
+      data: { label: 'X' },
+      adjusted: 1,
+    });
+  });
+
+  it('deixa o rascunho antigo, sem os campos novos, como estava', () => {
+    expect(expiryOf({ dueIn: { amount: 2, unit: 'days' } })).toEqual({
+      data: { label: 'X', dueIn: { amount: 2, unit: 'days' } },
+      adjusted: 0,
+    });
+  });
+});
+
+describe('sanitizeBlockData: compensação', () => {
+  function compensationOf(raw: Record<string, unknown>) {
+    return sanitizeBlockData({ label: 'X', raw: { label: 'X', ...raw } });
+  }
+
+  it('mantém o texto da compensação e o responsável, pela mesma regra do responsável da tarefa', () => {
+    expect(
+      compensationOf({
+        compensation: 'Cancelar a reserva.',
+        compensationAssignee: { kind: 'role', id: 'r-1' },
+      }),
+    ).toEqual({
+      data: {
+        label: 'X',
+        compensation: 'Cancelar a reserva.',
+        compensationAssignee: { kind: 'role', id: 'r-1' },
+      },
+      adjusted: 0,
+    });
+    expect(
+      compensationOf({ compensationAssignee: { kind: 'card-assignee' } }).data
+        .compensationAssignee,
+    ).toEqual({ kind: 'card-assignee' });
+  });
+
+  it('tira o texto que não é texto e o responsável de forma desconhecida, contando o ajuste', () => {
+    expect(compensationOf({ compensation: 3 })).toEqual({
+      data: { label: 'X' },
+      adjusted: 1,
+    });
+    expect(compensationOf({ compensationAssignee: { kind: 'group' } })).toEqual(
+      {
+        data: { label: 'X' },
+        adjusted: 1,
+      },
+    );
+    expect(
+      compensationOf({ compensationAssignee: { kind: 'person', id: ' ' } }),
+    ).toEqual({
+      data: { label: 'X', compensationAssignee: { kind: 'person' } },
+      adjusted: 1,
+    });
+  });
+
+  it('deixa o rascunho antigo, sem os campos, como estava', () => {
+    expect(compensationOf({})).toEqual({ data: { label: 'X' }, adjusted: 0 });
+  });
+});
+
+describe('sanitizeBlockData: propagação do cancelamento', () => {
+  function propagationOf(value: unknown) {
+    return sanitizeBlockData({
+      label: 'X',
+      raw: { label: 'X', cancelPropagation: value },
+    });
+  }
+
+  it.each(['cancel', 'let-finish'])('mantém %s sem contar ajuste', (value) => {
+    expect(propagationOf(value)).toEqual({
+      data: { label: 'X', cancelPropagation: value },
+      adjusted: 0,
+    });
+  });
+
+  it('tira o valor desconhecido ou fora do formato e conta o ajuste', () => {
+    expect(propagationOf('abandon')).toEqual({
+      data: { label: 'X' },
+      adjusted: 1,
+    });
+    expect(propagationOf(true).adjusted).toBe(1);
+    expect(propagationOf('')).toEqual({ data: { label: 'X' }, adjusted: 1 });
+  });
+
+  it('deixa o rascunho antigo, sem o campo, como estava', () => {
+    expect(sanitizeBlockData({ label: 'X', raw: { label: 'X' } })).toEqual({
+      data: { label: 'X' },
+      adjusted: 0,
     });
   });
 });

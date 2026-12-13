@@ -1,0 +1,220 @@
+'use client';
+
+import { CFormSelect, CFormTextarea } from '@coreui/react';
+import { useId } from 'react';
+
+import {
+  type IncidentData,
+  type IncidentResolutionKind,
+  incidentKeyOf,
+  type ResolutionReceipt,
+} from '@/shared/api/run-incident-contract';
+import { AssigneeFields } from '@/shared/process/assignee-fields';
+import {
+  INCIDENT_CAUSE_TEXT,
+  RESOLUTION_LABEL,
+  resolutionHelp,
+} from '@/shared/process/incident-text';
+import { TaskFieldInput } from '@/shared/process/task-field-input';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+
+import {
+  type IncidentResolutionForm,
+  useIncidentResolution,
+} from './use-incident-resolution';
+
+const NONE = '';
+
+const CONFIRM_LABEL: Readonly<Record<IncidentResolutionKind, string>> = {
+  retry: 'Repetir etapa',
+  skip: 'Pular etapa',
+  confirm: 'Confirmar resultado',
+  reassign: 'Reatribuir',
+};
+
+interface ResolutionPartProps {
+  readonly incident: IncidentData;
+  readonly form: IncidentResolutionForm;
+}
+
+function KindChoice({ incident, form }: Readonly<ResolutionPartProps>) {
+  const id = useId();
+  const { kind } = form;
+  return (
+    <CFormSelect
+      id={id}
+      size="sm"
+      label="O que fazer"
+      value={kind ?? NONE}
+      text={
+        kind === null
+          ? undefined
+          : resolutionHelp({ kind, cause: incident.cause })
+      }
+      onChange={(event) => {
+        const chosen = incident.allowedResolutions.find(
+          (option) => option === event.target.value,
+        );
+        if (chosen !== undefined) {
+          form.setKind(chosen);
+        }
+      }}
+    >
+      {incident.allowedResolutions.map((option) => (
+        <option key={option} value={option}>
+          {RESOLUTION_LABEL[option]}
+        </option>
+      ))}
+    </CFormSelect>
+  );
+}
+
+function ExitChoice({ incident, form }: Readonly<ResolutionPartProps>) {
+  const id = useId();
+  if (incident.choices.length === 0) {
+    return null;
+  }
+  return (
+    <CFormSelect
+      id={id}
+      size="sm"
+      label="Caminho"
+      value={form.exit}
+      onChange={(event) => form.setExit(event.target.value)}
+    >
+      <option value={NONE}>Selecione</option>
+      {incident.choices.map((choice) => (
+        <option key={choice.id} value={choice.id}>
+          {choice.name}
+        </option>
+      ))}
+    </CFormSelect>
+  );
+}
+
+function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
+  if (incident.fields.length === 0) {
+    return (
+      <>
+        <p className="small text-body-secondary mb-0">
+          A etapa não pede valores: ela conclui sem dados.
+        </p>
+        <ExitChoice incident={incident} form={form} />
+      </>
+    );
+  }
+  return (
+    <>
+      {incident.fields.map((field) => (
+        <TaskFieldInput
+          key={field.id}
+          field={field}
+          value={
+            Object.hasOwn(form.values, field.id)
+              ? form.values[field.id]
+              : undefined
+          }
+          onChange={(value) => form.setValue({ fieldId: field.id, value })}
+        />
+      ))}
+      <ExitChoice incident={incident} form={form} />
+    </>
+  );
+}
+
+function KindFields({ incident, form }: Readonly<ResolutionPartProps>) {
+  if (form.kind === 'skip') {
+    return <ExitChoice incident={incident} form={form} />;
+  }
+  if (form.kind === 'confirm') {
+    return <ConfirmFields incident={incident} form={form} />;
+  }
+  if (form.kind === 'reassign') {
+    return <AssigneeFields draft={form.assignee} onChange={form.setAssignee} />;
+  }
+  return null;
+}
+
+export interface IncidentResolutionDialogProps {
+  /** O incidente a resolver; `null` com a janela fechada. */
+  readonly incident: IncidentData | null;
+  readonly workspaceId: string;
+  readonly onClose: () => void;
+  /** O serviço aceitou a resolução, e o processo a aplica depois. */
+  readonly onResolved: (receipt: ResolutionReceipt) => void;
+}
+
+interface ResolutionModalProps
+  extends Omit<IncidentResolutionDialogProps, 'incident'> {
+  readonly incident: IncidentData;
+}
+
+function ResolutionModal({
+  incident,
+  workspaceId,
+  onClose,
+  onResolved,
+}: Readonly<ResolutionModalProps>) {
+  const noteId = useId();
+  const form = useIncidentResolution({ incident, workspaceId });
+
+  async function confirm() {
+    const receipt = await form.submit();
+    if (receipt) {
+      onResolved(receipt);
+    }
+  }
+
+  return (
+    <ConfirmModal
+      visible
+      title={`Resolver: ${incident.stepName}`}
+      confirmLabel={form.kind === null ? 'Resolver' : CONFIRM_LABEL[form.kind]}
+      busy={form.busy}
+      confirmDisabled={form.kind === null}
+      onConfirm={confirm}
+      onCancel={onClose}
+    >
+      <div className="d-grid gap-2">
+        <p className="small text-body-secondary mb-0">
+          {INCIDENT_CAUSE_TEXT[incident.cause]}
+        </p>
+        <KindChoice incident={incident} form={form} />
+        <KindFields incident={incident} form={form} />
+        <CFormTextarea
+          id={noteId}
+          label="Observação"
+          rows={2}
+          value={form.note}
+          onChange={(event) => form.setNote(event.target.value)}
+        />
+        {form.problem ? (
+          <p role="alert" className="small text-danger mb-0">
+            {form.problem}
+          </p>
+        ) : null}
+      </div>
+    </ConfirmModal>
+  );
+}
+
+/**
+ * A janela de resolver um incidente: repetir a etapa, pulá-la (pelo caminho escolhido, quando ela tem escolhas),
+ * confirmar o resultado (com os campos da etapa) ou reatribuir a tarefa. Só oferece as resoluções que o serviço
+ * permite para o incidente.
+ */
+export function IncidentResolutionDialog(
+  props: Readonly<IncidentResolutionDialogProps>,
+) {
+  const { incident } = props;
+  if (incident === null) {
+    return null;
+  }
+  return (
+    <ResolutionModal
+      key={incidentKeyOf(incident)}
+      {...props}
+      incident={incident}
+    />
+  );
+}

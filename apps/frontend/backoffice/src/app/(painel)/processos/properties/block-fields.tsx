@@ -16,6 +16,11 @@ import { AssigneeField } from './assignee-field';
 import { AutomaticField, KeyField } from './data-fields';
 import { EVENT_FIELDS, EventField } from './event-fields';
 import {
+  dueInPatch,
+  ExpiryAssigneeField,
+  ExpiryPolicyField,
+} from './expiry-fields';
+import {
   Choice,
   type FieldProps,
   TEXTAREA_FIELDS,
@@ -146,9 +151,15 @@ function FieldControl(props: Readonly<FieldProps>) {
           toggleLabel="Tem prazo de atendimento (abre a saída Prazo expirado)"
           label={FIELD_LABEL.dueIn}
           value={data.dueIn}
-          onChange={(dueIn) => update({ dueIn })}
+          onChange={(dueIn) => update(dueInPatch(dueIn))}
         />
       );
+    case 'compensationAssignee':
+      return data.compensation?.trim() ? <AssigneeField {...props} /> : null;
+    case 'onExpiry':
+      return <ExpiryPolicyField {...props} />;
+    case 'expiryAssignee':
+      return <ExpiryAssigneeField {...props} />;
     case 'channel':
       return (
         <Choice

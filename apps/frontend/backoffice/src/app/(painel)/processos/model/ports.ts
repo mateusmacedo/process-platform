@@ -82,10 +82,17 @@ const DUE_FIELD: Readonly<Partial<Record<BlockKind, 'deadline' | 'dueIn'>>> = {
   approval: 'dueIn',
 };
 
-/** A saída "Prazo expirado", que só existe com o prazo do tipo preenchido; vem depois das saídas do modo de saída. */
+/**
+ * A saída "Prazo expirado", que só existe com o prazo do tipo preenchido e, na tarefa humana e na aprovação, com a
+ * política de vencimento que segue por ela (a ausente vale `expired-path`); vem depois das saídas do modo de saída.
+ */
 function duePorts(node: PortNode): OutputPort[] {
   const field = DUE_FIELD[kindOf(node)];
   if (field === undefined || node.data[field] === undefined) {
+    return [];
+  }
+  const policy = node.data.onExpiry ?? 'expired-path';
+  if (field === 'dueIn' && policy !== 'expired-path') {
     return [];
   }
   return [EXPIRED_PORT];

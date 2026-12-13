@@ -172,3 +172,77 @@ describe('TaskDecisionDialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('TaskDecisionDialog: compensação', () => {
+  const COMPENSATION = fakeTask({
+    taskId: 'run-1.a-9',
+    stepName: 'Desfazer: Revisar contrato',
+    nodeKind: 'compensation',
+    description: 'Cancelar a reserva no sistema de compras.',
+  });
+
+  async function renderCompensation(task: TaskData) {
+    const tasks = fakeTaskApi([task]);
+    const onDecided = vi.fn();
+    render(
+      <PanelApiProvider value={{ tasks } as unknown as PanelApi}>
+        <TaskDecisionDialog
+          task={task}
+          workspaceId="w-1"
+          onClose={vi.fn()}
+          onDecided={onDecided}
+        />
+      </PanelApiProvider>,
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: task.stepName,
+    });
+    return { tasks, onDecided, dialog };
+  }
+
+  it('chama a janela pelo nome da tarefa, diz o tipo e mostra a descrição', async () => {
+    const { dialog } = await renderCompensation(COMPENSATION);
+
+    expect(within(dialog).getByText(/Compensação, na versão 1/)).toBeTruthy();
+    expect(
+      within(dialog).getByText('Cancelar a reserva no sistema de compras.'),
+    ).toBeTruthy();
+  });
+
+  it('conclui a compensação sem campos, só com a observação', async () => {
+    const { tasks, onDecided, dialog } = await renderCompensation(COMPENSATION);
+
+    fireEvent.change(within(dialog).getByLabelText('Observação'), {
+      target: { value: 'Reserva cancelada.' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Concluir compensação' }),
+    );
+
+    await vi.waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
+    expect(tasks.decisions).toMatchObject([
+      { taskId: 'run-1.a-9', action: 'complete', note: 'Reserva cancelada.' },
+    ]);
+  });
+
+  it('a tarefa sem descrição não mostra o parágrafo', async () => {
+    const { dialog } = await renderCompensation({
+      ...COMPENSATION,
+      description: undefined,
+    });
+
+    expect(
+      within(dialog).queryByText('Cancelar a reserva no sistema de compras.'),
+    ).toBeNull();
+  });
+
+  it('a tarefa comum segue com o título "Decidir:" e o botão de antes', async () => {
+    const { dialog } = await renderDialog(
+      fakeTask({ stepName: 'Revisar', nodeKind: 'human-task' }),
+    );
+
+    expect(
+      within(dialog).getByRole('button', { name: 'Concluir etapa' }),
+    ).toBeTruthy();
+  });
+});

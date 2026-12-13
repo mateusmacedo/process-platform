@@ -1,6 +1,11 @@
 import { stepRefOf } from '@/shared/process/step-marks';
 
-import { type BlockKind, type InnerProcess, kindOf } from '../model/blocks';
+import {
+  type BlockKind,
+  type ExpiryPolicy,
+  type InnerProcess,
+  kindOf,
+} from '../model/blocks';
 import { parseDocument } from '../model/draft';
 
 /** Uma etapa do desenho, pelo que o painel do diagrama precisa: o endereço, o nome escrito e o tipo do bloco. */
@@ -8,6 +13,8 @@ export interface DocumentStep {
   readonly stepRef: string;
   readonly label: string;
   readonly kind: BlockKind;
+  /** O que a tarefa humana ou a aprovação faz quando o prazo vence; sem ele, o desenho não escolheu (vale `expired-path`). */
+  readonly onExpiry?: ExpiryPolicy;
 }
 
 /** WHY: anotação não é etapa, e a exceção é presa a uma etapa; nenhuma das duas tem estado no diagrama. */
@@ -26,7 +33,12 @@ function collect({ graph, scope, steps }: CollectParams) {
       continue;
     }
     const stepRef = stepRefOf({ scope, id: node.id });
-    steps.push({ stepRef, label: node.data.label, kind });
+    steps.push({
+      stepRef,
+      label: node.data.label,
+      kind,
+      onExpiry: node.data.onExpiry,
+    });
     const inner = node.data.process;
     if (kind === 'subprocess' && inner !== undefined) {
       collect({ graph: inner, scope: stepRef, steps });

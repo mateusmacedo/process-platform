@@ -74,8 +74,12 @@ export function createCommandBoardStore(
       if (runner.sending() || queue.entries().length > 0) {
         return null;
       }
-      const failure = await reads.readBoard();
-      return failure === null ? board.snapshot().board : null;
+      const details = await reads.readLayout();
+      if (details === null) {
+        return null;
+      }
+      await reads.rereadColumns(details.columns.map((column) => column.id));
+      return board.snapshot().board;
     },
     flush: runner.flush,
     readings: createBoardReadings({

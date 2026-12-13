@@ -167,6 +167,8 @@ export interface TaskData {
   readonly dueAt: string | null;
   /** O item do "para cada" que a tarefa resolve; sem ele, a tarefa não é de um item. */
   readonly item?: CollectionItem;
+  /** O texto que explica a tarefa, como o que desfazer numa tarefa de compensação; sem ele, a tarefa não tem descrição. */
+  readonly description?: string;
 }
 
 /**
@@ -179,7 +181,8 @@ export interface DecisionReceipt {
   readonly decision: TaskDecisionData;
 }
 
-function toOption(value: unknown): TaskOption | null {
+/** Lê um caminho da etapa; `null` quando sai do formato. */
+export function toOption(value: unknown): TaskOption | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
     return null;
   }
@@ -219,7 +222,8 @@ function itemTypeOf({
   return itemType === undefined ? null : { itemType };
 }
 
-function toField(value: unknown): TaskField | null {
+/** Lê um campo da tarefa; `null` quando sai do formato. */
+export function toField(value: unknown): TaskField | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
     return null;
   }
@@ -402,6 +406,7 @@ export function toTask(value: unknown): TaskData | null {
     claim: toClaim(value.claim),
     dueAt: textOrNull(value.dueAt),
     item: toCollectionItem(value.item) ?? undefined,
+    description: textOrNull(value.description) ?? undefined,
   };
 }
 

@@ -1,4 +1,6 @@
 import type { CollectionItem } from '@/shared/process/collection-item';
+import type { IncidentWait } from '@/shared/process/incident-wait';
+import type { SignalWait } from '@/shared/process/signal-wait';
 import {
   type DataEntry,
   type RunEvent,
@@ -15,6 +17,19 @@ import type { LevelMarks } from './run-marks-context';
 /** Nome da etapa que ficou sem título. */
 export const UNNAMED_STEP = 'Etapa sem nome';
 
+/** A execução filha que a etapa de subprocesso espera: o caminho até ela e o estado dela, quando a tela já o leu. */
+export interface StepChild {
+  readonly childRunId?: string;
+  /** O estado da filha em uma frase curta; sem ele, a tela ainda não leu a filha. */
+  readonly stateText?: string;
+}
+
+/** A tarefa de compensação em curso que desfaz a etapa: o nome dela, como a tela o mostra. */
+export interface StepCompensation {
+  readonly activationId: string;
+  readonly name: string;
+}
+
 /** O que a execução tem a dizer sobre uma etapa do roteiro. */
 export interface StepDetails {
   readonly stepRef: string;
@@ -27,6 +42,16 @@ export interface StepDetails {
   readonly events: readonly RunEvent[];
   /** Os itens do "para cada" em curso na etapa, um por ativação; sem eles, nenhum. */
   readonly openItems?: readonly CollectionItem[];
+  /** Os vencimentos (ISO 8601) dos temporizadores em curso na etapa, do mais próximo ao mais distante, sem repetir. */
+  readonly timerDueAts?: readonly string[];
+  /** As esperas por sinal em curso na etapa, na ordem das ativações; sem elas, nenhuma. */
+  readonly signalWaits?: readonly SignalWait[];
+  /** As esperas por intervenção em curso na etapa, com o incidente quando a tela já o leu; sem elas, nenhuma. */
+  readonly incidentWaits?: readonly IncidentWait[];
+  /** As filhas que a etapa de subprocesso espera, uma por ativação; sem elas, nenhuma. */
+  readonly childWaits?: readonly StepChild[];
+  /** As compensações em curso que desfazem esta etapa concluída, na ordem das ativações; sem elas, nenhuma. */
+  readonly compensations?: readonly StepCompensation[];
 }
 
 /** As etapas que a execução já tocou: as que têm estado, dado ou registro. São as do índice do painel. */

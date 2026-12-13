@@ -33,7 +33,7 @@ describe('navItems', () => {
     expect(quadro(buildNav(navItems, new Set(), true))).toBe(true);
   });
 
-  it('agrupa as rotas de processos em "Processos", marcado como beta, com o editor, as execuções e as tarefas como filhos', () => {
+  it('agrupa as rotas de processos em "Processos", marcado como beta, com o editor, as execuções, as tarefas e as intervenções como filhos', () => {
     const processes = navItems.find(
       (item) => item.kind === 'group' && item.name === 'Processos',
     );
@@ -53,6 +53,12 @@ describe('navItems', () => {
           name: 'Minhas tarefas',
           href: '/processos/tarefas',
           permission: 'tasks:read',
+        },
+        {
+          kind: 'link',
+          name: 'Intervenções',
+          href: '/processos/intervencoes',
+          permission: 'executions:read',
         },
       ],
     });
@@ -79,7 +85,11 @@ describe('navItems', () => {
     );
 
     expect(group).toMatchObject({
-      items: [{ name: 'Execuções' }, { name: 'Minhas tarefas' }],
+      items: [
+        { name: 'Execuções' },
+        { name: 'Minhas tarefas' },
+        { name: 'Intervenções' },
+      ],
     });
   });
 
@@ -92,6 +102,19 @@ describe('navItems', () => {
     expect(runs(buildNav(navItems, new Set(['executions:read'])))).toBe(true);
     expect(runs(buildNav(navItems, new Set(['tasks:read'])))).toBe(false);
     expect(runs(buildNav(navItems, new Set(), true))).toBe(true);
+  });
+
+  it('mostra as intervenções só a quem tem executions:read ou administra a plataforma', () => {
+    const incidents = (nav: NavItem[]) =>
+      nav
+        .flatMap((item) => (item.kind === 'group' ? item.items : []))
+        .some((link) => link.href === '/processos/intervencoes');
+
+    expect(incidents(buildNav(navItems, new Set(['executions:read'])))).toBe(
+      true,
+    );
+    expect(incidents(buildNav(navItems, new Set(['tasks:read'])))).toBe(false);
+    expect(incidents(buildNav(navItems, new Set(), true))).toBe(true);
   });
 
   it('mostra as tarefas só a quem tem tasks:read ou administra a plataforma', () => {
