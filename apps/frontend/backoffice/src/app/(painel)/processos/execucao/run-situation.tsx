@@ -85,10 +85,10 @@ export function RunSituation({
         {run.closing?.reason ? ` ${run.closing.reason}` : ''}
       </p>
       {incidentActivations(run).length > 0 ? (
-        <p role="status" className="small text-danger mb-2">
+        <output className="d-block small text-danger mb-2">
           Há etapas paradas que esperam uma pessoa resolver.{' '}
           <Link href={INCIDENTS_HREF}>Abrir as intervenções</Link>
-        </p>
+        </output>
       ) : null}
       {canManage && run.lifecycle !== 'closed' ? (
         <div className="mb-2">
