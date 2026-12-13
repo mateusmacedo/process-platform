@@ -41,6 +41,7 @@ import dev.playground.board.core.domain.port.out.ProcessVersions;
 import dev.playground.board.persistence.CommandRecords;
 import dev.playground.board.persistence.DynamoBindings;
 import dev.playground.board.persistence.DynamoBoards;
+import dev.playground.board.persistence.DynamoCapacityWaits;
 import dev.playground.board.persistence.DynamoCardTypes;
 import dev.playground.board.persistence.DynamoCards;
 import dev.playground.board.persistence.DynamoColumns;
@@ -120,6 +121,8 @@ class FlociCommandsTest {
       table, records);
   private final DynamoBindings bindings = new DynamoBindings(enhanced, table,
       records);
+  private final DynamoCapacityWaits waits = new DynamoCapacityWaits(dynamo,
+      enhanced, table, records);
   private final WorkspaceId workspace = new WorkspaceId(
       "w-floci-" + UUID.randomUUID());
   private final Grants grants = requested -> Uni.createFrom()
@@ -130,8 +133,9 @@ class FlociCommandsTest {
       .item(new PublishedVersion(ref, true, Set.of("Em análise")));
   private final CommandsHandler handler = new CommandsHandler(JSON,
       new InboxCommands(
-          new ApplyMilestone(boards, columns, cards, bindings, clock),
-          new CloseCardRun(boards, columns, cards, clock),
+          new ApplyMilestone(boards, columns, cards, bindings, waits,
+              Duration.ofHours(24), clock),
+          new CloseCardRun(boards, columns, cards, waits, clock),
           new ReleaseDelegatedSteps(cards, clock),
           new FinishDelegatedCard(boards, columns, cards, clock)));
 
