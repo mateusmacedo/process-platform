@@ -9,7 +9,7 @@ O serviço `process` recebeu as definições de processo: rascunho com revisão,
 
 O motor é o Temporal, com um workflow interpretador genérico que lê o grafo publicado e o executa; o produto não gera uma definição por processo, e o worker do interpretador mora no `run` ([ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)). Três perguntas ficavam abertas:
 
-- **Onde mora a semântica da simulação.** Um simulador separado do interpretador cria duas semânticas para os 18 tipos de nó, que podem divergir.
+- **Onde mora a semântica da simulação.** Um simulador separado do interpretador cria duas semânticas para os tipos de nó, que podem divergir.
 - **O que é publicar.** Sem compilação para o motor, a operação assíncrona que esperava a criação de uma máquina de estado não tem mais o que esperar.
 - **Como o rascunho guarda as revisões.** O editor salva o grafo inteiro, e dois editores podem salvar ao mesmo tempo.
 

@@ -77,3 +77,5 @@ Definição do mantenedor (02/12/2026): um ADR reflete a decisão **em vigor** e
 | [0038](./0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md)       | Relação entre cartões gravada nas duas pontas numa transação   | Aceito                                                      |
 | [0039](./0039-modelagem-simulacao-e-publicacao-de-processos.md)              | Modelagem, simulação e publicação de processos no `process`    | Aceito                                                      |
 | [0040](./0040-topologia-de-mensagens-da-execucao.md)                         | Topologia de mensagens da execução de processos                | Aceito                                                      |
+| [0041](./0041-listas-laco-declarado-e-para-cada.md)                          | Listas, laço declarado e "para cada" nos processos             | Aceito                                                      |
+| [0042](./0042-espera-por-vaga-na-coluna.md)                                  | Espera por vaga na coluna do marco                             | Aceito                                                      |
