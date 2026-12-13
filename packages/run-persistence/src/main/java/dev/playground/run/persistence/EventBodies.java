@@ -5,7 +5,17 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunFact.CancellationRequested;
+import dev.playground.run.core.domain.model.RunFact.ChildClosed;
+import dev.playground.run.core.domain.model.RunFact.ChildStarted;
+import dev.playground.run.core.domain.model.RunFact.ChildWithdrawn;
+import dev.playground.run.core.domain.model.RunFact.CompensationCompleted;
+import dev.playground.run.core.domain.model.RunFact.CompensationStarted;
 import dev.playground.run.core.domain.model.RunFact.DecisionRejected;
+import dev.playground.run.core.domain.model.RunFact.IncidentOpened;
+import dev.playground.run.core.domain.model.RunFact.IncidentResolutionRejected;
+import dev.playground.run.core.domain.model.RunFact.IncidentResolutionRequested;
+import dev.playground.run.core.domain.model.RunFact.IncidentResolved;
+import dev.playground.run.core.domain.model.RunFact.IncidentWithdrawn;
 import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
 import dev.playground.run.core.domain.model.RunFact.MilestoneSettled;
 import dev.playground.run.core.domain.model.RunFact.PauseRequested;
@@ -14,9 +24,15 @@ import dev.playground.run.core.domain.model.RunFact.RunClosed;
 import dev.playground.run.core.domain.model.RunFact.RunPaused;
 import dev.playground.run.core.domain.model.RunFact.RunResumed;
 import dev.playground.run.core.domain.model.RunFact.RunStarted;
+import dev.playground.run.core.domain.model.RunFact.SignalRejected;
+import dev.playground.run.core.domain.model.RunFact.SignalRequested;
+import dev.playground.run.core.domain.model.RunFact.SignalWaitStarted;
+import dev.playground.run.core.domain.model.RunFact.SignalWaitWithdrawn;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
 import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
 import dev.playground.run.core.domain.model.RunFact.TaskWithdrawn;
+import dev.playground.run.core.domain.model.RunFact.TimerStarted;
+import dev.playground.run.core.domain.model.RunFact.TimerWithdrawn;
 import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
 import java.util.List;
@@ -42,6 +58,13 @@ final class EventBodies {
   private static final String STEP_NAME = "stepName";
   private static final String MILESTONE = "milestone";
   private static final String REASON = "reason";
+  private static final String DUE_AT = "dueAt";
+  private static final String EVENT_NAME = "eventName";
+  private static final String SIGNAL = "signalId";
+  private static final String INCIDENT = "incidentId";
+  private static final String KIND = "kind";
+  private static final String CHILD = "childRunId";
+  private static final String COMPENSATION_OF = "compensationOf";
 
   private EventBodies() {
   }
@@ -50,6 +73,25 @@ final class EventBodies {
     ObjectNode body = switch (fact) {
       case RunStarted started -> started(started);
       case TaskDispatched dispatched -> dispatched(dispatched);
+      case TimerStarted started -> run(started)
+          .put(ACTIVATION, started.activationId()).put(STEP, started.step())
+          .put(STEP_NAME, started.stepName())
+          .put(DUE_AT, started.dueAt().toString());
+      case TimerWithdrawn withdrawn -> run(withdrawn)
+          .put(ACTIVATION, withdrawn.activationId())
+          .put(REASON, withdrawn.reason());
+      case SignalWaitStarted started -> signalWait(started);
+      case SignalWaitWithdrawn withdrawn -> run(withdrawn)
+          .put(ACTIVATION, withdrawn.activationId())
+          .put(REASON, withdrawn.reason());
+      case SignalRequested requested -> run(requested)
+          .put(ACTIVATION, requested.activationId())
+          .put(EVENT_NAME, requested.eventName())
+          .put(SIGNAL, requested.signalId());
+      case SignalRejected rejected -> run(rejected)
+          .put(ACTIVATION, rejected.activationId())
+          .put(EVENT_NAME, rejected.eventName())
+          .put(SIGNAL, rejected.signalId()).put(REASON, rejected.reason());
       case StepDecided decided -> decided(decided);
       case MilestoneRequested requested -> run(requested)
           .put(CARD, requested.cardId()).put(BOARD, requested.boardId())
@@ -72,6 +114,40 @@ final class EventBodies {
           .put(TASK, withdrawn.taskId())
           .put(ACTIVATION, withdrawn.activationId())
           .put(REASON, withdrawn.reason());
+      case IncidentOpened opened -> incidentOpened(opened);
+      case IncidentResolutionRequested requested -> resolutionRequested(
+          requested);
+      case IncidentResolutionRejected rejected -> message(run(rejected)
+          .put(INCIDENT, rejected.incidentId())
+          .put(REASON, rejected.reason()), rejected.message());
+      case IncidentResolved resolved -> run(resolved)
+          .put(INCIDENT, resolved.incidentId())
+          .put(ACTIVATION, resolved.activationId())
+          .put(KIND, resolved.kind());
+      case IncidentWithdrawn withdrawn -> run(withdrawn)
+          .put(INCIDENT, withdrawn.incidentId())
+          .put(ACTIVATION, withdrawn.activationId())
+          .put(REASON, withdrawn.reason());
+      case ChildStarted started -> run(started)
+          .put(ACTIVATION, started.activationId()).put(STEP, started.step())
+          .put(STEP_NAME, started.stepName())
+          .put(CHILD, started.childRunId())
+          .put(PROCESS, started.processId())
+          .put(PROCESS_VERSION, started.processVersion());
+      case ChildClosed closed -> run(closed)
+          .put(ACTIVATION, closed.activationId())
+          .put(CHILD, closed.childRunId()).put("cause", closed.cause());
+      case ChildWithdrawn withdrawn -> run(withdrawn)
+          .put(ACTIVATION, withdrawn.activationId())
+          .put(CHILD, withdrawn.childRunId())
+          .put(REASON, withdrawn.reason());
+      case CompensationStarted started -> run(started)
+          .put(ACTIVATION, started.activationId())
+          .put(COMPENSATION_OF, started.compensationOf())
+          .put(STEP_NAME, started.stepName());
+      case CompensationCompleted completed -> run(completed)
+          .put(ACTIVATION, completed.activationId())
+          .put(COMPENSATION_OF, completed.compensationOf());
     };
     return JsonText.write(body);
   }
@@ -79,6 +155,44 @@ final class EventBodies {
   /** O corpo com a execução, o campo que cada evento do serviço leva. */
   private static ObjectNode run(RunFact fact) {
     return JsonText.object().put(RUN, fact.occurrence().aggregateId());
+  }
+
+  private static ObjectNode signalWait(SignalWaitStarted started) {
+    ObjectNode body = run(started).put(ACTIVATION, started.activationId())
+        .put(STEP, started.step()).put(STEP_NAME, started.stepName());
+    started.eventName().ifPresent(event -> body.put(EVENT_NAME, event));
+    started.dueAt().ifPresent(due -> body.put(DUE_AT, due.toString()));
+    return body;
+  }
+
+  private static ObjectNode incidentOpened(IncidentOpened opened) {
+    ObjectNode body = run(opened).put(INCIDENT, opened.incidentId())
+        .put(ACTIVATION, opened.activationId()).put(STEP, opened.step())
+        .put(STEP_NAME, opened.stepName()).put("cause", opened.cause());
+    opened.milestone().ifPresent(key -> body.put(MILESTONE, key));
+    return body;
+  }
+
+  /**
+   * O pedido de resolução, que é também o comando ao worker: os valores vão
+   * como chegaram (texto, número, marca, nulo ou lista), e o responsável da
+   * reatribuição falta na de qualquer membro.
+   */
+  private static ObjectNode resolutionRequested(
+      IncidentResolutionRequested requested) {
+    ObjectNode body = run(requested).put(INCIDENT, requested.incidentId())
+        .put(ACTIVATION, requested.activationId())
+        .put(KIND, requested.kind());
+    requested.exit().ifPresent(exit -> body.put("exit", exit));
+    body.set("values", JsonText.tree(requested.values()));
+    requested.assignee().ifPresent(assignee -> assignee(body, assignee));
+    requested.note().ifPresent(note -> body.put("note", note));
+    return body;
+  }
+
+  private static ObjectNode message(ObjectNode body, Optional<String> text) {
+    text.ifPresent(found -> body.put("message", found));
+    return body;
   }
 
   private static ObjectNode started(RunStarted started) {
@@ -115,9 +229,10 @@ final class EventBodies {
     }
     initials(body.putObject("initialValues"), form.initialValues());
     form.item().ifPresent(item -> item(body.putObject("item"), item));
+    form.description().ifPresent(text -> body.put("description", text));
     dispatched.assignee().ifPresent(assignee -> assignee(body, assignee));
     dispatched.dueAt()
-        .ifPresent(dueAt -> body.put("dueAt", dueAt.toString()));
+        .ifPresent(dueAt -> body.put(DUE_AT, dueAt.toString()));
     return body;
   }
 

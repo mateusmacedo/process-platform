@@ -5,9 +5,15 @@ import dev.playground.run.core.domain.model.Activation;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.Incident;
+import dev.playground.run.core.domain.model.IncidentId;
+import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.IncidentResolution;
 import dev.playground.run.core.domain.model.Intervention;
+import dev.playground.run.core.domain.model.ResolutionKind;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.StepStates;
+import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -18,8 +24,9 @@ import java.util.Optional;
 
 /**
  * As partes aninhadas da execução, gravadas como texto JSON no item dela: as
- * etapas em curso, o estado e os dados de cada etapa, o pedido de intervenção
- * pendente e o encerramento. Os opcionais vazios ficam nulos no JSON.
+ * etapas em curso, os incidentes, o estado e os dados de cada etapa, o pedido
+ * de intervenção pendente e o encerramento. Os opcionais vazios ficam nulos
+ * no JSON.
  *
  * <p>
  * NOTE: o estado das etapas gravado antes dos dados do processo não tem
@@ -29,12 +36,62 @@ import java.util.Optional;
 final class RunParts {
 
   /**
-   * NOTE: {@code item} só existe na tarefa de um item de um "para cada" e
-   * sai do JSON nas demais.
+   * NOTE: {@code item} só existe na tarefa de um item de um "para cada";
+   * {@code dueAt}, na espera por tempo e na espera por sinal com prazo; e
+   * {@code eventName} e {@code signalReceivedAt}, na espera por sinal; e
+   * {@code incidentId}, na etapa parada num incidente; e
+   * {@code childRunId}, na etapa que espera a execução filha; e
+   * {@code compensationOf}, na tarefa de compensação. Todos saem do JSON
+   * quando faltam, e a ativação gravada antes deles é lida sem eles.
    */
   record ActivationEntry(String id, String step, String stepName,
       String waiting, String milestone,
-      @JsonInclude(JsonInclude.Include.NON_NULL) ItemEntry item) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) ItemEntry item,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String dueAt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String eventName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String signalReceivedAt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String incidentId,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String childRunId,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String compensationOf) {
+  }
+
+  /**
+   * NOTE: {@code milestone} só existe na espera por vaga vencida,
+   * {@code form}, no incidente de uma tarefa, e {@code resolution}, no
+   * incidente resolvido.
+   */
+  record IncidentEntry(String id, String activationId, String step,
+      String stepName, String cause, String state, String openedAt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String milestone,
+      @JsonInclude(JsonInclude.Include.NON_NULL) FormEntry form,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ResolutionEntry resolution) {
+  }
+
+  record FormEntry(String kind, String resolution, List<OptionEntry> choices,
+      List<ExceptionEntry> exceptions, List<FieldEntry> fields,
+      Map<String, Object> initialValues,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ItemEntry item,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String description) {
+  }
+
+  record OptionEntry(String id, String name) {
+  }
+
+  record ExceptionEntry(String id, String name, boolean interrupting) {
+  }
+
+  record FieldEntry(String id, String label, String type, boolean required,
+      List<String> options,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String itemType) {
+  }
+
+  /** NOTE: sem {@code assignee}, a reatribuição é para qualquer membro. */
+  record ResolutionEntry(String kind, String exit, Map<String, Object> values,
+      AssigneeEntry assignee, String note, String by, String request,
+      String at) {
+  }
+
+  record AssigneeEntry(String kind, String id) {
   }
 
   record ItemEntry(int index, Object value) {
@@ -75,7 +132,14 @@ final class RunParts {
           activation.waiting().name(), activation.milestone().orElse(null),
           activation.item()
               .map(item -> new ItemEntry(item.index(), item.value()))
-              .orElse(null)));
+              .orElse(null),
+          activation.dueAt().map(Instant::toString).orElse(null),
+          activation.eventName().orElse(null),
+          activation.signalReceivedAt().map(Instant::toString)
+              .orElse(null),
+          activation.incident().map(IncidentId::value).orElse(null),
+          activation.childRun().map(RunId::value).orElse(null),
+          activation.compensationOf().orElse(null)));
     }
     return JsonText.write(entries);
   }
@@ -91,9 +155,142 @@ final class RunParts {
           entry.step(), entry.stepName(), waiting,
           Optional.ofNullable(entry.milestone()),
           Optional.ofNullable(entry.item())
-              .map(item -> new TaskForm.Item(item.index(), item.value()))));
+              .map(item -> new TaskForm.Item(item.index(), item.value())),
+          Optional.ofNullable(entry.dueAt()).map(Instant::parse),
+          Optional.ofNullable(entry.eventName()),
+          Optional.ofNullable(entry.signalReceivedAt()).map(Instant::parse),
+          Optional.ofNullable(entry.incidentId()).map(IncidentId::new),
+          Optional.ofNullable(entry.childRunId()).map(RunId::new),
+          Optional.ofNullable(entry.compensationOf())));
     }
     return activations;
+  }
+
+  static String incidents(List<Incident> incidents) {
+    List<IncidentEntry> entries = new ArrayList<>();
+    for (Incident incident : incidents) {
+      entries.add(incidentEntry(incident));
+    }
+    return JsonText.write(entries);
+  }
+
+  static List<Incident> incidents(String json) {
+    List<Incident> incidents = new ArrayList<>();
+    for (IncidentEntry entry : JsonText.read(json, IncidentEntry[].class)) {
+      incidents.add(incidentOf(entry));
+    }
+    return incidents;
+  }
+
+  static String incident(Incident incident) {
+    return JsonText.write(incidentEntry(incident));
+  }
+
+  static Incident incident(String json) {
+    return incidentOf(JsonText.read(json, IncidentEntry.class));
+  }
+
+  private static IncidentEntry incidentEntry(Incident incident) {
+    return new IncidentEntry(incident.id().value(),
+        incident.activation().value(), incident.step(), incident.stepName(),
+        incident.cause().value(), incident.state().value(),
+        incident.openedAt().toString(), incident.milestone().orElse(null),
+        incident.form().map(RunParts::formEntry).orElse(null),
+        incident.resolution().map(RunParts::resolutionEntry).orElse(null));
+  }
+
+  private static Incident incidentOf(IncidentEntry entry) {
+    return new Incident(new IncidentId(entry.id()),
+        new ActivationId(entry.activationId()), entry.step(),
+        entry.stepName(),
+        RunTable.stored(Incident.Cause.values(), Incident.Cause::value,
+            entry.cause()),
+        RunTable.stored(Incident.State.values(), Incident.State::value,
+            entry.state()),
+        Instant.parse(entry.openedAt()),
+        Optional.ofNullable(entry.milestone()),
+        Optional.ofNullable(entry.form()).map(RunParts::formOf),
+        Optional.ofNullable(entry.resolution()).map(RunParts::resolutionOf));
+  }
+
+  private static FormEntry formEntry(TaskForm form) {
+    List<OptionEntry> choices = new ArrayList<>();
+    for (TaskForm.Option option : form.choices()) {
+      choices.add(new OptionEntry(option.id(), option.name()));
+    }
+    List<ExceptionEntry> exceptions = new ArrayList<>();
+    for (TaskForm.ExceptionOption exception : form.exceptions()) {
+      exceptions.add(new ExceptionEntry(exception.id(), exception.name(),
+          exception.interrupting()));
+    }
+    List<FieldEntry> fields = new ArrayList<>();
+    for (TaskForm.FormField field : form.fields()) {
+      fields.add(new FieldEntry(field.id(), field.label(),
+          field.type().value(), field.required(), field.options(),
+          field.itemType().map(TaskForm.ItemType::value).orElse(null)));
+    }
+    return new FormEntry(form.kind().value(), form.resolution().value(),
+        choices, exceptions, fields, form.initialValues(),
+        form.item().map(item -> new ItemEntry(item.index(), item.value()))
+            .orElse(null),
+        form.description().orElse(null));
+  }
+
+  private static TaskForm formOf(FormEntry entry) {
+    List<TaskForm.Option> choices = new ArrayList<>();
+    for (OptionEntry option : entry.choices()) {
+      choices.add(new TaskForm.Option(option.id(), option.name()));
+    }
+    List<TaskForm.ExceptionOption> exceptions = new ArrayList<>();
+    for (ExceptionEntry exception : entry.exceptions()) {
+      exceptions.add(new TaskForm.ExceptionOption(exception.id(),
+          exception.name(), exception.interrupting()));
+    }
+    List<TaskForm.FormField> fields = new ArrayList<>();
+    for (FieldEntry field : entry.fields()) {
+      fields.add(new TaskForm.FormField(field.id(), field.label(),
+          RunTable.stored(TaskForm.FieldType.values(),
+              TaskForm.FieldType::value, field.type()),
+          field.required(), field.options(),
+          Optional.ofNullable(field.itemType())
+              .map(itemType -> RunTable.stored(TaskForm.ItemType.values(),
+                  TaskForm.ItemType::value, itemType))));
+    }
+    return new TaskForm(
+        RunTable.stored(TaskForm.StepKind.values(), TaskForm.StepKind::value,
+            entry.kind()),
+        RunTable.stored(TaskForm.Resolution.values(),
+            TaskForm.Resolution::value, entry.resolution()),
+        choices, exceptions, fields, entry.initialValues(),
+        Optional.ofNullable(entry.item())
+            .map(item -> new TaskForm.Item(item.index(), item.value())),
+        Optional.ofNullable(entry.description()));
+  }
+
+  private static ResolutionEntry resolutionEntry(
+      IncidentResolution resolution) {
+    return new ResolutionEntry(resolution.kind().value(),
+        resolution.exit().orElse(null), resolution.values(),
+        resolution.assignee()
+            .map(assignee -> new AssigneeEntry(assignee.kind().value(),
+                assignee.id()))
+            .orElse(null),
+        resolution.note().orElse(null), resolution.by().value(),
+        resolution.request().value(), resolution.at().toString());
+  }
+
+  private static IncidentResolution resolutionOf(ResolutionEntry entry) {
+    return new IncidentResolution(
+        RunTable.stored(ResolutionKind.values(), ResolutionKind::value,
+            entry.kind()),
+        Optional.ofNullable(entry.exit()), entry.values(),
+        Optional.ofNullable(entry.assignee())
+            .map(assignee -> new TaskAssignee(
+                RunTable.stored(TaskAssignee.Kind.values(),
+                    TaskAssignee.Kind::value, assignee.kind()),
+                assignee.id())),
+        Optional.ofNullable(entry.note()), RunTable.actor(entry.by()),
+        new IdempotencyKey(entry.request()), Instant.parse(entry.at()));
   }
 
   static String steps(StepStates steps) {

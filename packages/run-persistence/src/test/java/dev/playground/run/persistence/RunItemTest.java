@@ -12,6 +12,7 @@ import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.StepStates;
 import dev.playground.run.core.domain.model.TaskForm;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -138,6 +139,86 @@ class RunItemTest {
         "\"item\":{\"index\":1,\"value\":\"Gráfica Sul\"}"));
     assertFalse(item.get("activations").s().contains("\"item\":null"));
     assertEquals(quoting, RunItem.toRun(item).activations().get(2));
+  }
+
+  @Test
+  void readsBackTheDueDateOfATimerAndLeavesItOutOfTheOtherSteps() {
+    ProcessRun active = RunSamples.activeRun();
+    Activation waiting = new Activation(new ActivationId("token-9"), "wait",
+        "Esperar", Activation.Waiting.TIME, Optional.empty(),
+        Optional.empty(), Optional.of(Instant.parse("2026-12-11T12:00:00Z")));
+    List<Activation> activations = new ArrayList<>(active.activations());
+    activations.add(waiting);
+    ProcessRun withTimer = new ProcessRun(active.id(), active.workspace(),
+        active.card(), active.board(), active.process(), active.processName(),
+        active.binding(), active.milestones(), active.trigger(),
+        active.cardAssignee(), active.startedBy(), active.startedAt(),
+        active.lifecycle(), activations, active.steps(), active.pending(),
+        active.closing(), active.revision());
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE, withTimer,
+        STORED);
+
+    String stored = item.get("activations").s();
+    assertTrue(stored.contains("\"waiting\":\"TIME\""));
+    assertTrue(stored.contains("\"dueAt\":\"2026-12-11T12:00:00Z\""));
+    assertFalse(stored.contains("\"dueAt\":null"));
+    assertEquals(waiting, RunItem.toRun(item).activations().get(2));
+  }
+
+  @Test
+  void readsBackTheSignalWaitWithItsEventAndTheReceivedSignal() {
+    ProcessRun active = RunSamples.activeRun();
+    Activation waiting = new Activation(new ActivationId("token-9"), "wait",
+        "Esperar", Activation.Waiting.SIGNAL, Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.of("pago"),
+        Optional.of(Instant.parse("2026-12-11T09:30:00Z")));
+    List<Activation> activations = new ArrayList<>(active.activations());
+    activations.add(waiting);
+    ProcessRun withSignal = new ProcessRun(active.id(), active.workspace(),
+        active.card(), active.board(), active.process(), active.processName(),
+        active.binding(), active.milestones(), active.trigger(),
+        active.cardAssignee(), active.startedBy(), active.startedAt(),
+        active.lifecycle(), activations, active.steps(), active.pending(),
+        active.closing(), active.revision());
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE, withSignal,
+        STORED);
+
+    String stored = item.get("activations").s();
+    assertTrue(stored.contains("\"waiting\":\"SIGNAL\""));
+    assertTrue(stored.contains("\"eventName\":\"pago\""));
+    assertTrue(
+        stored.contains("\"signalReceivedAt\":\"2026-12-11T09:30:00Z\""));
+    assertFalse(stored.contains("\"eventName\":null"));
+    assertFalse(stored.contains("\"signalReceivedAt\":null"));
+    assertEquals(waiting, RunItem.toRun(item).activations().get(2));
+  }
+
+  @Test
+  void readsBackTheCompensationTaskWithTheStepItUndoes() {
+    ProcessRun active = RunSamples.activeRun();
+    Activation undoing = new Activation(new ActivationId("compensation-1"),
+        "pagar", "Desfazer: Pagar", Activation.Waiting.PERSON,
+        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.of("pagar"));
+    List<Activation> activations = new ArrayList<>(active.activations());
+    activations.add(undoing);
+    ProcessRun withCompensation = new ProcessRun(active.id(),
+        active.workspace(), active.card(), active.board(), active.process(),
+        active.processName(), active.binding(), active.milestones(),
+        active.trigger(), active.cardAssignee(), active.startedBy(),
+        active.startedAt(), active.lifecycle(), activations, active.steps(),
+        active.pending(), active.closing(), active.revision());
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE,
+        withCompensation, STORED);
+
+    String stored = item.get("activations").s();
+    assertTrue(stored.contains("\"compensationOf\":\"pagar\""));
+    assertFalse(stored.contains("\"compensationOf\":null"));
+    assertEquals(undoing, RunItem.toRun(item).activations().get(2));
   }
 
   @Test

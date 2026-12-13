@@ -28,7 +28,10 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * índice esparso {@code gsi3} lista a outbox pendente, sob
  * {@code WS#<ws>#OUTBOX} e ordenada por {@code <gravadoEm>#<eventId>}. A
  * linha do tempo fica na partição da execução, um registro por fato em
- * {@code TIMELINE#<revisão>#<posição>}.
+ * {@code TIMELINE#<revisão>#<posição>}, como cada incidente, em
+ * {@code INCIDENT#<incidentId>}; o índice esparso {@code gsi4} lista os
+ * incidentes abertos, sob {@code WS#<ws>#INCIDENTS#open} e ordenados por
+ * {@code <abertoEm>#<runId>#<incidentId>} (ADR 0043).
  */
 final class RunTable {
 
@@ -37,6 +40,7 @@ final class RunTable {
   static final String RUN_SORT_KEY = "RUN";
   static final String RUN_PREFIX = "RUN#";
   static final String TIMELINE_PREFIX = "TIMELINE#";
+  static final String INCIDENT_PREFIX = "INCIDENT#";
   static final String SEPARATOR = "#";
 
   /**
@@ -60,6 +64,10 @@ final class RunTable {
 
   static String runsOfCard(WorkspaceId workspace, CardId card) {
     return "WS#" + workspace.value() + "#CARD#" + card.value() + "#RUNS";
+  }
+
+  static String openIncidents(WorkspaceId workspace) {
+    return "WS#" + workspace.value() + "#INCIDENTS#open";
   }
 
   static String receipt(WorkspaceId workspace, Actor actor,

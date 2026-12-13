@@ -108,9 +108,8 @@ final class RunSamples {
     return new ProcessRun(run.id(), run.workspace(), run.card(), run.board(),
         run.process(), run.processName(), run.binding(), run.milestones(),
         run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
-        run.lifecycle(),
-        run.activations(), run.steps(), run.pending(), run.closing(),
-        revision);
+        run.lifecycle(), run.activations(), run.incidents(), run.steps(),
+        run.pending(), run.closing(), revision, run.parent());
   }
 
   static CommandContext context(Actor actor, String key) {

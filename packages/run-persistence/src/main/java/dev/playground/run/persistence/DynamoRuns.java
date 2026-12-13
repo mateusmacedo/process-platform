@@ -17,10 +17,14 @@ import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
 /**
  * NOTE: a projeção das execuções na tabela do serviço. Toda gravação passa
- * pelo {@link CommandRecords}, que junta à transação o recibo e a outbox.
+ * pelo {@link CommandRecords}, que junta à transação o recibo e a outbox; a
+ * gravação junta também os itens dos incidentes que a mudança alcança
+ * ({@link IncidentItems}) e, na execução filha, o item dela na partição da
+ * mãe ({@link ChildItems}).
  */
 @ApplicationScoped
 public class DynamoRuns implements Runs {
@@ -72,6 +76,27 @@ public class DynamoRuns implements Runs {
         });
   }
 
+  /**
+   * NOTE: as filhas saem dos itens delas na partição da mãe
+   * ({@link ChildItems}), lidos na ordem da chave, com leitura forte.
+   */
+  @Override
+  public Uni<Results> children(WorkspaceId workspace, RunId parent,
+      String cursor, int limit) {
+    ChildListing reading = new ChildListing(RunTable.run(workspace, parent));
+    return Uni.createFrom()
+        .deferred(() -> Uni.createFrom().completionStage(
+            dynamo.query(reading.query(table, limit, cursor))))
+        .map(response -> {
+          List<ProcessRun> found = new ArrayList<>();
+          for (Map<String, AttributeValue> item : response.items()) {
+            found.add(RunItem.toRun(item));
+          }
+          return new Results(found,
+              reading.cursorAfter(response.lastEvaluatedKey()));
+        });
+  }
+
   /** Grava a execução, que ainda não pode existir. */
   @Override
   public Uni<ProcessRun> create(WorkspaceId workspace,
@@ -79,7 +104,12 @@ public class DynamoRuns implements Runs {
     ProcessRun run = creation.state();
     Revision stored = run.revision().next();
     Map<String, AttributeValue> image = RunItem.of(workspace, run, stored);
-    return records.commit(List.of(TransactionActions.putIfAbsent(table, image)),
+    List<TransactWriteItem> aggregate = new ArrayList<>();
+    aggregate.add(TransactionActions.putIfAbsent(table, image));
+    aggregate.addAll(
+        IncidentItems.writes(table, workspace, run, creation.facts()));
+    aggregate.addAll(ChildItems.writes(table, workspace, run, image));
+    return records.commit(aggregate,
         new CommandRecords.Written(workspace, run.id(), context,
             creation.facts(), stored, Outcome.CREATED, image),
         () -> RunError.conflict(EXISTS));
@@ -92,9 +122,13 @@ public class DynamoRuns implements Runs {
     ProcessRun run = change.state();
     Revision stored = run.revision().next();
     Map<String, AttributeValue> image = RunItem.of(workspace, run, stored);
-    return records.commit(
-        List.of(TransactionActions.putOverRevision(table, image,
-            run.revision().value())),
+    List<TransactWriteItem> aggregate = new ArrayList<>();
+    aggregate.add(TransactionActions.putOverRevision(table, image,
+        run.revision().value()));
+    aggregate.addAll(
+        IncidentItems.writes(table, workspace, run, change.facts()));
+    aggregate.addAll(ChildItems.writes(table, workspace, run, image));
+    return records.commit(aggregate,
         new CommandRecords.Written(workspace, run.id(), context,
             change.facts(), stored, Outcome.CHANGED, image),
         () -> RunError.conflict(CHANGED));

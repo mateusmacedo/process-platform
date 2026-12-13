@@ -1,6 +1,7 @@
 package dev.playground.run.persistence;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -18,6 +19,10 @@ final class JsonText {
 
   static ObjectNode object() {
     return JSON.createObjectNode();
+  }
+
+  static JsonNode tree(Object value) {
+    return JSON.valueToTree(value);
   }
 
   static String write(Object value) {

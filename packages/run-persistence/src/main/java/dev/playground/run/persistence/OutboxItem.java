@@ -26,11 +26,13 @@ final class OutboxItem {
   /**
    * NOTE: os comandos internos da API do {@code run} para o worker passam
    * pelo barramento sem esquema no {@code contracts} (ADR 0040, relatório da
-   * 03, E2); os outros fatos sem esquema ficam só na outbox.
+   * 03, E2, e ADR 0043, o sinal e a resolução de incidente); os outros fatos
+   * sem esquema ficam só na outbox.
    */
   private static final Messages MESSAGES = Messages.withSchemasAndCommands(
       Set.of("run.cancel-requested.v1", "run.pause-requested.v1",
-          "run.resume-requested.v1"));
+          "run.resume-requested.v1", "run.signal-requested.v1",
+          "run.incident-resolution-requested.v1"));
 
   private OutboxItem() {
   }
