@@ -12,6 +12,7 @@ import dev.playground.process.graph.domain.model.SubprocessCalls;
 import dev.playground.process.graph.domain.model.VersionRef;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
  * Lê os documentos que a atividade carregou no plano da execução, com a lib
@@ -20,9 +21,26 @@ import java.util.Map;
  */
 final class RunDocuments {
 
+  static final String VERSION_MISSING = "A versão publicada do processo não"
+      + " foi encontrada.";
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private RunDocuments() {
+  }
+
+  /**
+   * O plano da execução, dos documentos que a atividade carregou; sem a
+   * versão, recusa como a versão ilegível. O marcador da execução filha
+   * ({@code childRunsOn}) só é consultado quando a versão pode ter filha,
+   * para o histórico sem ela não ganhar o marcador.
+   */
+  static RunLevel planOfRun(VersionDocuments documents,
+      BooleanSupplier childRunsOn) {
+    if (documents.main() == null) {
+      throw new InvalidVersion(VERSION_MISSING);
+    }
+    return planOf(documents,
+        mayRunChildren(documents) && childRunsOn.getAsBoolean());
   }
 
   /**

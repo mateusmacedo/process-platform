@@ -223,7 +223,7 @@ class InterpreterWorkflowChildrenTest {
       EngineResult childClosed = rig.activities().nextResultOf(CHILD);
 
       assertEquals("failed", childClosed.closingCause());
-      assertEquals(InterpreterWorkflow.VERSION_MISSING, childClosed.reason());
+      assertEquals(RunDocuments.VERSION_MISSING, childClosed.reason());
       assertEquals("token-1", incident.activation());
       assertEquals("incident-1", incident.incident());
       assertEquals(EffectViews.CHILD_FAILED, incident.cause());

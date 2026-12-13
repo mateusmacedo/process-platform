@@ -663,7 +663,7 @@ class InterpreterWorkflowTest {
       EngineResult gone = missing.activities().nextResult();
       assertEquals(EngineResult.CLOSED, gone.state());
       assertEquals(EngineResult.FAILED, gone.closingCause());
-      assertEquals(InterpreterWorkflow.VERSION_MISSING, gone.reason());
+      assertEquals(RunDocuments.VERSION_MISSING, gone.reason());
       assertEquals("r-1/failed", gone.key());
       assertEquals("O documento da versão não é JSON.",
           broken.activities().nextResult().reason());
@@ -671,7 +671,7 @@ class InterpreterWorkflowTest {
           startless.activities().nextResult().reason());
       RunView failed = missing.stub("r-1").getResult(RunView.class);
       assertEquals(RunView.FAILED, failed.status());
-      assertEquals(InterpreterWorkflow.VERSION_MISSING, failed.reason());
+      assertEquals(RunDocuments.VERSION_MISSING, failed.reason());
     }
   }
 
