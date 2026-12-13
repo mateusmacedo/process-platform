@@ -12,7 +12,6 @@ import dev.playground.board.core.domain.model.CardTreeCopy;
 import dev.playground.board.core.domain.model.CardTreeShift;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Change;
-import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.RelationChange;
@@ -155,19 +154,7 @@ public class DynamoCards implements Cards {
     Card card = move.card().state();
     Revision cardStored = card.revision().next();
     Map<String, AttributeValue> image = image(workspace, card, cardStored);
-    List<TransactWriteItem> writes = new ArrayList<>();
-    writes.add(actions.over(image, card));
-    for (Column column : move.columns()) {
-      writes.add(actions.columnOverRevision(workspace, column));
-    }
-    for (Card neighbor : move.shifted()) {
-      writes.add(actions.overRevision(workspace, neighbor));
-    }
-    move.parent().ifPresent(
-        parent -> writes.add(actions.overRevision(workspace, parent)));
-    for (Card guard : move.guards()) {
-      writes.add(actions.unchanged(workspace, guard));
-    }
+    List<TransactWriteItem> writes = actions.moved(workspace, move, image);
     int moved = writes.size();
     return records
         .commit(writes,

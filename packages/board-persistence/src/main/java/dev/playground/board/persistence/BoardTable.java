@@ -42,7 +42,11 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * apaga inteira, e o histórico
  * e os comentários do cartão na partição dele, em
  * {@code ACTIVITY#<instante>#<eventId>} e
- * {@code COMMENT#<criadoEm>#<commentId>}.
+ * {@code COMMENT#<criadoEm>#<commentId>}. A fila de espera por vaga de uma
+ * coluna fica na partição do quadro, em
+ * {@code WAIT#<columnId>#<chegada>#<cardId>} ({@link WaitItem}), e o índice
+ * {@code gsi2} a lista para o reconciliador, sob
+ * {@code WS#<ws>#CAPACITYWAITS}, ao lado dos quadros do workspace.
  */
 final class BoardTable {
 
@@ -62,8 +66,11 @@ final class BoardTable {
   static final String BINDING_PREFIX = "BINDING#";
   static final String BINDING_VERSION_PREFIX = "BINDINGVERSION#";
   static final String DELEGATION_SORT_KEY = "DELEGATION";
+  static final String WAIT_PREFIX = "WAIT#";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
+  static final Expression PRESENT = Expression.builder()
+      .expression("attribute_exists(pk)").build();
 
   /**
    * WHY: as chaves do histórico e dos comentários ordenam como texto; com
@@ -101,6 +108,28 @@ final class BoardTable {
   static String bindingVersion(BindingKey key, int version) {
     return BINDING_VERSION_PREFIX + key.value() + "#"
         + String.format(Locale.ROOT, "%010d", version);
+  }
+
+  /** O começo das chaves da fila de espera da coluna. */
+  static String waitsIn(ColumnId column) {
+    return WAIT_PREFIX + column.value() + "#";
+  }
+
+  /**
+   * WHY: a chegada em largura fixa ordena a fila como texto, a mais antiga
+   * primeiro; o id do cartão desempata e deixa a chave única.
+   */
+  static String wait(ColumnId column, Instant since, CardId card) {
+    return waitsIn(column) + sortable(since) + "#" + card.value();
+  }
+
+  static String capacityWaits(WorkspaceId workspace) {
+    return "WS#" + workspace.value() + "#CAPACITYWAITS";
+  }
+
+  /** A espera no índice {@code gsi2}, pela chegada. */
+  static String waitByArrival(Instant since, CardId card) {
+    return WAIT_PREFIX + sortable(since) + "#" + card.value();
   }
 
   static String delegation(WorkspaceId workspace, TaskId task) {

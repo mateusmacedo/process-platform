@@ -10,6 +10,7 @@ import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.CardTypeMatch;
+import dev.playground.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.ManualColumnChanges;
 import dev.playground.board.core.domain.model.MilestoneColumn;
@@ -29,7 +30,8 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * {@code BINDINGVERSION#<chave>#<versão>}. {@code revision} é o número da
  * versão, e os marcos vão em texto JSON, que guarda a ordem deles.
  * {@code inactive} só existe, verdadeiro, na versão que a remoção gravou; o
- * item sem ele é de uma versão em uso.
+ * item sem ele é de uma versão em uso. {@code onAutomatedMoveAtCapacity}
+ * ausente, nas versões gravadas antes da opção, vale {@code exceed}.
  */
 @DynamoDbBean
 public class BindingItem {
@@ -54,6 +56,7 @@ public class BindingItem {
   private String milestones;
   private List<String> guardedColumnIds;
   private String manualColumnChanges;
+  private String onAutomatedMoveAtCapacity;
   private String activatedBy;
   private String activatedAt;
   private Boolean inactive;
@@ -92,6 +95,7 @@ public class BindingItem {
         ? null
         : terms.guarded().stream().map(ColumnId::value).toList();
     item.manualColumnChanges = terms.manualChanges().value();
+    item.onAutomatedMoveAtCapacity = terms.atCapacity().value();
     item.activatedBy = binding.activatedBy();
     item.activatedAt = binding.activatedAt().toString();
     item.inactive = binding.active() ? null : Boolean.TRUE;
@@ -112,7 +116,10 @@ public class BindingItem {
         new BindingTrigger(new ColumnId(triggerColumnId), match),
         new ProcessVersionRef(processId, processVersion),
         readMilestones(milestones), guarded,
-        ManualColumnChanges.of(manualColumnChanges));
+        ManualColumnChanges.of(manualColumnChanges),
+        onAutomatedMoveAtCapacity == null
+            ? AutomatedMoveAtCapacity.EXCEED
+            : AutomatedMoveAtCapacity.of(onAutomatedMoveAtCapacity));
     return new BoardBindingVersion(new BoardId(boardId),
         new BindingKey(bindingKey), Math.toIntExact(revision), terms,
         activatedBy, Instant.parse(activatedAt),
@@ -251,6 +258,14 @@ public class BindingItem {
 
   public void setManualColumnChanges(String manualColumnChanges) {
     this.manualColumnChanges = manualColumnChanges;
+  }
+
+  public String getOnAutomatedMoveAtCapacity() {
+    return onAutomatedMoveAtCapacity;
+  }
+
+  public void setOnAutomatedMoveAtCapacity(String onAutomatedMoveAtCapacity) {
+    this.onAutomatedMoveAtCapacity = onAutomatedMoveAtCapacity;
   }
 
   public String getActivatedBy() {

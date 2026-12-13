@@ -5,12 +5,15 @@ import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardMove;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.outbox.TransactionActions;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
@@ -69,6 +72,37 @@ final class CardActions {
         COLUMN_SCHEMA.itemToMap(
             ColumnItem.of(workspace, column, column.revision().next()), true),
         BoardTable.revisionIs(column.revision().value()));
+  }
+
+  /** A coluna conferida na revisão lida, sem gravação. */
+  TransactWriteItem columnUnchanged(WorkspaceId workspace, Column column) {
+    return BoardTable.check(table,
+        BoardTable.keyOf(BoardTable.board(workspace, column.board()),
+            BoardTable.column(column.id())),
+        BoardTable.revisionIs(column.revision().value()));
+  }
+
+  /**
+   * As ações do movimento: o cartão, as colunas que mudaram, os vizinhos
+   * reposicionados e o pai, cada um inteiro e sobre a revisão lida, e os
+   * bloqueadores conferidos, sem gravação.
+   */
+  List<TransactWriteItem> moved(WorkspaceId workspace, CardMove move,
+      Map<String, AttributeValue> image) {
+    List<TransactWriteItem> writes = new ArrayList<>();
+    writes.add(over(image, move.card().state()));
+    for (Column column : move.columns()) {
+      writes.add(columnOverRevision(workspace, column));
+    }
+    for (Card neighbor : move.shifted()) {
+      writes.add(overRevision(workspace, neighbor));
+    }
+    move.parent()
+        .ifPresent(parent -> writes.add(overRevision(workspace, parent)));
+    for (Card guard : move.guards()) {
+      writes.add(unchanged(workspace, guard));
+    }
+    return writes;
   }
 
   /** O cartão conferido na revisão lida, sem gravação. */
@@ -172,6 +206,6 @@ final class CardActions {
         card.fields(), card.labels(), card.due(), card.checklist(),
         card.assignee(), card.parent(), card.blockers(), card.relations(),
         card.children(), card.attachments(), card.archival(), stored,
-        card.run(), card.delegation());
+        card.run(), card.delegation(), card.capacityWait());
   }
 }
