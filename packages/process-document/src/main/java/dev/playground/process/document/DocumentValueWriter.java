@@ -31,6 +31,7 @@ final class DocumentValueWriter {
     return switch (value) {
       case String text -> DocumentWriter.JSON.textNode(text);
       case Boolean flag -> DocumentWriter.JSON.booleanNode(flag);
+      case Double amount -> number(amount);
       case Duration duration -> duration(duration, source);
       case Schedule schedule -> schedule(schedule, source);
       case CalledProcess called -> called(called, source);
@@ -124,6 +125,7 @@ final class DocumentValueWriter {
     }
     DocumentWriter.putOrRemove(written, "key", field.key());
     DocumentWriter.putOrRemove(written, "initial", field.initial());
+    DocumentWriter.putOrRemove(written, "itemType", field.itemType());
     return written;
   }
 
