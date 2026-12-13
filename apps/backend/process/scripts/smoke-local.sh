@@ -243,6 +243,10 @@ expect "com as permissões lidas do access, a lista responde 200" "$(call_proces
 expect "a lista do workspace novo vem vazia" "$(jq -c .items "${body}")" "[]"
 expect "o catálogo de nós responde 200" "$(call_process GET "/v1/workspaces/${workspace_id}/node-types")" 200
 expect "o catálogo traz os ${expected_node_types} tipos de nó" "$(field '.items | length')" "${expected_node_types}"
+expect "o catálogo traz o vencimento e a compensação da tarefa humana" \
+  "$(field '[.items[] | select(.kind == "human-task") | .fields[].name] | contains(["onExpiry", "expiryAssignee", "compensation"])')" true
+expect "o catálogo traz a propagação do cancelamento no subprocesso" \
+  "$(field '[.items[] | select(.kind == "subprocess") | .fields[].name] | index("cancelPropagation") != null')" true
 
 expect "criar o processo com o documento válido responde 201" \
   "$(send_process_json POST "${processes_path}" "$(create_body Admissão "${valid_document}")")" 201
@@ -316,6 +320,7 @@ expect "publicar com Idempotency-Key e If-Match responde 201" \
   "$(call_process POST "${process_path}/versions" -H "Idempotency-Key: smoke-${run_id}-publish" -H "If-Match: \"${second_revision}\"")" 201
 expect "a versão publicada é a 1" "$(field .number)" 1
 expect "a versão nasce ativa" "$(field .active)" true
+expect "a versão nasce com a semântica 2" "$(field .semantics)" 2
 expect "a versão vem da revisão publicada" "$(field .sourceRevision)" "${second_revision}"
 expect "a versão volta com o endereço no Location" "$(header_value location)" "${process_path}/versions/1"
 expect "repetir a mesma chave responde 201" \

@@ -40,6 +40,12 @@ final class Attributes {
     return Long.parseLong(item.get(name).n());
   }
 
+  /** O número do atributo, ou {@code null} quando o item não o tem. */
+  static Long optionalNumber(Map<String, AttributeValue> item, String name) {
+    AttributeValue value = item.get(name);
+    return value == null ? null : Long.valueOf(value.n());
+  }
+
   static boolean flag(Map<String, AttributeValue> item, String name) {
     return item.get(name).bool();
   }

@@ -294,6 +294,18 @@
           "requirement": "optional"
         },
         {
+          "name": "onExpiry",
+          "type": "choice",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "expiryAssignee",
+          "type": "assignee",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
           "name": "milestone",
           "type": "text",
           "required": false,
@@ -302,6 +314,18 @@
         {
           "name": "fields",
           "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "compensation",
+          "type": "long-text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "compensationAssignee",
+          "type": "assignee",
           "required": false,
           "requirement": "optional"
         }
@@ -367,6 +391,18 @@
           "requirement": "optional"
         },
         {
+          "name": "onExpiry",
+          "type": "choice",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "expiryAssignee",
+          "type": "assignee",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
           "name": "milestone",
           "type": "text",
           "required": false,
@@ -375,6 +411,18 @@
         {
           "name": "fields",
           "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "compensation",
+          "type": "long-text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "compensationAssignee",
+          "type": "assignee",
           "required": false,
           "requirement": "optional"
         }
@@ -442,6 +490,18 @@
           "type": "step-fields",
           "required": false,
           "requirement": "optional"
+        },
+        {
+          "name": "compensation",
+          "type": "long-text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "compensationAssignee",
+          "type": "assignee",
+          "required": false,
+          "requirement": "optional"
         }
       ]
     },
@@ -499,6 +559,18 @@
         {
           "name": "fields",
           "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "compensation",
+          "type": "long-text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "compensationAssignee",
+          "type": "assignee",
           "required": false,
           "requirement": "optional"
         }
@@ -570,6 +642,12 @@
         {
           "name": "called",
           "type": "called-process",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "cancelPropagation",
+          "type": "choice",
           "required": false,
           "requirement": "optional"
         },
