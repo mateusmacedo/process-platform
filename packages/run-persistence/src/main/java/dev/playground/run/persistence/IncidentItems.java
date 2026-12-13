@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
 /**
@@ -64,9 +63,8 @@ final class IncidentItems {
     List<TransactWriteItem> writes = new ArrayList<>();
     for (Incident incident : run.incidents()) {
       if (closing || cited.contains(incident.id().value())) {
-        writes.add(TransactWriteItem.builder().put(Put.builder()
-            .tableName(table).item(of(workspace, run, incident)).build())
-            .build());
+        writes.add(TransactWriteItem.builder().put(put -> put.tableName(table)
+            .item(of(workspace, run, incident))).build());
       }
     }
     return writes;

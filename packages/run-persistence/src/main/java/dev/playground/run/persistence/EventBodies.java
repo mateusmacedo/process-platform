@@ -65,6 +65,7 @@ final class EventBodies {
   private static final String KIND = "kind";
   private static final String CHILD = "childRunId";
   private static final String COMPENSATION_OF = "compensationOf";
+  private static final String CAUSE = "cause";
 
   private EventBodies() {
   }
@@ -136,7 +137,7 @@ final class EventBodies {
           .put(PROCESS_VERSION, started.processVersion());
       case ChildClosed closed -> run(closed)
           .put(ACTIVATION, closed.activationId())
-          .put(CHILD, closed.childRunId()).put("cause", closed.cause());
+          .put(CHILD, closed.childRunId()).put(CAUSE, closed.cause());
       case ChildWithdrawn withdrawn -> run(withdrawn)
           .put(ACTIVATION, withdrawn.activationId())
           .put(CHILD, withdrawn.childRunId())
@@ -168,7 +169,7 @@ final class EventBodies {
   private static ObjectNode incidentOpened(IncidentOpened opened) {
     ObjectNode body = run(opened).put(INCIDENT, opened.incidentId())
         .put(ACTIVATION, opened.activationId()).put(STEP, opened.step())
-        .put(STEP_NAME, opened.stepName()).put("cause", opened.cause());
+        .put(STEP_NAME, opened.stepName()).put(CAUSE, opened.cause());
     opened.milestone().ifPresent(key -> body.put(MILESTONE, key));
     return body;
   }
@@ -299,7 +300,7 @@ final class EventBodies {
 
   private static ObjectNode closed(RunClosed closed) {
     ObjectNode body = run(closed).put(CARD, closed.cardId())
-        .put(BOARD, closed.boardId()).put("cause", closed.cause());
+        .put(BOARD, closed.boardId()).put(CAUSE, closed.cause());
     Optional<Outcome> outcome = closed.outcome();
     outcome.ifPresent(found -> body.putObject("outcome")
         .put("kind", found.kind().value()).put("label", found.label()));
