@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.task.core.application.service.ApplyDecisionRejection;
 import dev.playground.task.core.application.service.BlockRunTasks;
@@ -304,6 +305,50 @@ class CommandsHandlerTest {
 
     assertEquals(Map.of("f-note", "Sem pendências", "f-kind", "Compra"),
         tasks.get(WORKSPACE, TASK).form().initialValues());
+  }
+
+  @Test
+  void readsTheListFieldWithTheTypeOfItsItemsAndItsInitialTexts()
+      throws IOException {
+    ObjectNode body = dispatched("token-1");
+    ((ArrayNode) body.get("fields")).addObject().put("id", "f-items")
+        .put("label", "Itens").put("type", "list").put("required", true)
+        .put("itemType", "number");
+    body.putObject("initialValues").putArray("f-items").add("1500")
+        .add("2.5");
+
+    failedIn(batch(ofTheRun("task.dispatched.v1", "evt-1", 3, body)));
+
+    TaskForm form = tasks.get(WORKSPACE, TASK).form();
+    assertEquals(Optional.of(TaskForm.ItemType.NUMBER),
+        form.fields().get(2).itemType());
+    assertEquals(Optional.empty(), form.fields().get(0).itemType());
+    assertEquals(Map.of("f-items", List.of("1500", "2.5")),
+        form.initialValues());
+  }
+
+  @Test
+  void readsTheItemOfTheTaskOfAForEach() throws IOException {
+    ObjectNode body = dispatched("token-1");
+    body.putObject("item").put("index", 1).put("value", "Gráfica Sul");
+    ObjectNode numbered = dispatched("token-2");
+    numbered.putObject("item").put("index", 0).put("value", 2.5);
+
+    failedIn(batch(ofTheRun("task.dispatched.v1", "evt-1", 3, body)));
+
+    assertEquals(Optional.of(new TaskForm.Item(1, "Gráfica Sul")),
+        tasks.get(WORKSPACE, TASK).form().item());
+    assertEquals(Optional.empty(), dispatchedItemOf(dispatched("token-3")));
+    assertEquals(2.5, ((Number) dispatchedItemOf(numbered).orElseThrow()
+        .value()).doubleValue());
+  }
+
+  private Optional<TaskForm.Item> dispatchedItemOf(ObjectNode body)
+      throws IOException {
+    String taskId = body.get("taskId").asText();
+    failedIn(batch(ofTheRun("task.dispatched.v1", "evt-" + taskId, 3,
+        body)));
+    return tasks.get(WORKSPACE, new TaskId(taskId)).form().item();
   }
 
   @Test

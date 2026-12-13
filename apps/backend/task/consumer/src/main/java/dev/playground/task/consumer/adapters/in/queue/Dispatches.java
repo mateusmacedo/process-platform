@@ -14,6 +14,7 @@ import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.FieldType;
 import dev.playground.task.core.domain.model.TaskForm.FormField;
+import dev.playground.task.core.domain.model.TaskForm.ItemType;
 import dev.playground.task.core.domain.model.TaskForm.Option;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
@@ -86,18 +87,29 @@ final class Dispatches {
         MessageValues.named(Resolution.values(), Resolution::value,
             MessageValues.text(body, "resolution")),
         options(body.path("choices")), exceptions(body.path("exceptions")),
-        fields(body.path("fields")), initials(body.path("initialValues")));
+        fields(body.path("fields")), initials(body.path("initialValues")),
+        itemOf(body.path("item")));
   }
 
-  /** O valor inicial é texto ou marca, como o esquema aceita. */
+  /**
+   * O valor inicial é texto, marca ou lista de textos, como o esquema aceita.
+   */
   private static Map<String, Object> initials(JsonNode listed) {
     Map<String, Object> initials = new LinkedHashMap<>();
     for (Map.Entry<String, JsonNode> entry : listed.properties()) {
-      JsonNode value = entry.getValue();
-      initials.put(entry.getKey(),
-          value.isBoolean() ? value.booleanValue() : value.asText());
+      initials.put(entry.getKey(), initialOf(entry.getValue()));
     }
     return initials;
+  }
+
+  private static Object initialOf(JsonNode value) {
+    if (value.isBoolean()) {
+      return value.booleanValue();
+    }
+    if (value.isArray()) {
+      return choicesOf(value);
+    }
+    return value.asText();
   }
 
   /** NOTE: a exceção sem {@code interrupting} é interruptiva, como no desenho. */
@@ -128,9 +140,28 @@ final class Dispatches {
           MessageValues.named(FieldType.values(), FieldType::value,
               MessageValues.text(field, "type")),
           field.path("required").asBoolean(false),
-          choicesOf(field.path("options"))));
+          choicesOf(field.path("options")), itemTypeOf(field)));
     }
     return fields;
+  }
+
+  /** O item do "para cada"; sem ele, a tarefa não é de um item. */
+  private static Optional<TaskForm.Item> itemOf(JsonNode item) {
+    if (item.isMissingNode() || item.isNull()) {
+      return Optional.empty();
+    }
+    JsonNode value = item.path("value");
+    Object read = value.isNumber() ? value.numberValue() : value.asText();
+    return Optional.of(new TaskForm.Item(
+        Math.toIntExact(MessageValues.whole(item, "index")), read));
+  }
+
+  private static Optional<ItemType> itemTypeOf(JsonNode field) {
+    if (!field.hasNonNull("itemType")) {
+      return Optional.empty();
+    }
+    return Optional.of(MessageValues.named(ItemType.values(),
+        ItemType::value, MessageValues.text(field, "itemType")));
   }
 
   private static List<String> choicesOf(JsonNode listed) {
