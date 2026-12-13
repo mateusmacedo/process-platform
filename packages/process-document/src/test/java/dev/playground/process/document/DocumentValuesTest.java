@@ -100,6 +100,56 @@ class DocumentValuesTest {
   }
 
   @Test
+  void readsAndWritesBackThePolicyOfTheExpiryAndTheAssigneeOfTheReassignment()
+      throws Exception {
+    JsonNode document = documentWith("""
+        {"id":"a","type":"human-task","data":{"label":"A",
+         "dueIn":{"amount":8,"unit":"hours"},"onExpiry":"reassign",
+         "expiryAssignee":{"kind":"role","id":"r-2"}}}""");
+
+    GraphDocument read = GraphDocument.read(document);
+
+    Node human = read.graph().nodes().get(0);
+    assertEquals("reassign", human.data().text(NodeField.ON_EXPIRY));
+    assertEquals(new Assignee("role", "r-2"),
+        human.data().get(NodeField.EXPIRY_ASSIGNEE));
+    assertEquals(document, read.toJson(read.graph()));
+  }
+
+  @Test
+  void readsAndWritesBackWhatToUndoAndWhoUndoesIt() throws Exception {
+    JsonNode document = documentWith("""
+        {"id":"a","type":"send-message","data":{"label":"A",
+         "compensation":"Avisar o cliente do cancelamento",
+         "compensationAssignee":{"kind":"person","id":"p-2"}}}""");
+
+    GraphDocument read = GraphDocument.read(document);
+
+    Node message = read.graph().nodes().get(0);
+    assertEquals("Avisar o cliente do cancelamento",
+        message.data().text(NodeField.COMPENSATION));
+    assertEquals(new Assignee("person", "p-2"),
+        message.data().get(NodeField.COMPENSATION_ASSIGNEE));
+    assertEquals(document, read.toJson(read.graph()));
+  }
+
+  @Test
+  void readsAndWritesBackTheCancelPropagationOfACalledSubprocess()
+      throws Exception {
+    JsonNode document = documentWith("""
+        {"id":"a","type":"subprocess","data":{"label":"A",
+         "called":{"definitionId":"p-2","name":"Compra","version":3},
+         "cancelPropagation":"let-finish"}}""");
+
+    GraphDocument read = GraphDocument.read(document);
+
+    Node subprocess = read.graph().nodes().get(0);
+    assertEquals("let-finish",
+        subprocess.data().text(NodeField.CANCEL_PROPAGATION));
+    assertEquals(document, read.toJson(read.graph()));
+  }
+
+  @Test
   void writesTheChangedAssigneeOverTheOriginalOne() throws Exception {
     JsonNode document = documentWith("""
         {"id":"a","type":"human-task","data":{"label":"A",
