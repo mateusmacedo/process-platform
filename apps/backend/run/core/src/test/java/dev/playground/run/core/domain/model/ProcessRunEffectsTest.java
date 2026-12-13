@@ -24,6 +24,7 @@ import dev.playground.run.core.domain.model.RunFact.StepDecided;
 import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +54,24 @@ class ProcessRunEffectsTest {
         "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "n-approve",
         "Aprovar compra", approvalForm(), Optional.empty(),
         Optional.empty())), opened.facts());
+  }
+
+  @Test
+  void theTaskOfAnItemOfAForEachCarriesTheItemToTheActivation() {
+    TaskForm.Item item = new TaskForm.Item(1, "Gráfica Sul");
+    TaskForm form = new TaskForm(TaskForm.StepKind.FOR_EACH,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(), List.of(),
+        Map.of(), Optional.of(item));
+    StepOpened opened = new StepOpened(TOKEN_1, "n-quote", "Cotar", form,
+        Optional.empty(), Optional.empty());
+
+    Change<ProcessRun> projected = activeRun().project(opened,
+        bySystem(EVENT));
+
+    assertEquals(Optional.of(item),
+        projected.state().activations().get(0).item());
+    assertEquals(Optional.of(item),
+        ((TaskDispatched) projected.facts().get(0)).form().item());
   }
 
   @Test

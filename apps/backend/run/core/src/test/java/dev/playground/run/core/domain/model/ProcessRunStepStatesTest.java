@@ -5,6 +5,7 @@ import static dev.playground.run.core.RunSamples.bySystem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,32 @@ class ProcessRunStepStatesTest {
   }
 
   @Test
+  void closingDropsTheProgressOfTheLoopsInCourse() {
+    StepStates looping = new StepStates(inCourse().states(), TAKEN, DATA,
+        Map.of("n-loop", new StepStates.Progress(2, 3)));
+
+    ProcessRun ended = closed(activeRun().markSteps(looping));
+
+    assertEquals(Map.of("n-loop", new StepStates.Progress(2, 3)),
+        looping.progress());
+    assertEquals(Optional.of(resolvedOnly()), ended.steps());
+  }
+
+  @Test
+  void refusesAProgressWithoutTheStepOrBelowZero() {
+    Map<String, StepStates.Progress> blank = Map.of(" ",
+        new StepStates.Progress(1, 2));
+    Map<String, StepStates.State> none = Map.of();
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates(none, List.of(), Map.of(), blank));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.Progress(-1, 2));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.Progress(1, -2));
+  }
+
+  @Test
   void closingARunWithoutTheStateOfItsStepsKeepsItAbsent() {
     assertEquals(Optional.empty(), closed(activeRun()).steps());
   }
@@ -109,19 +136,28 @@ class ProcessRunStepStatesTest {
   }
 
   @Test
-  void theDataOfAStepIsTextNumberOrAMark() {
+  void theDataOfAStepIsTextNumberMarkOrAListOfThem() {
     StepStates.StepData data = new StepStates.StepData(
-        Map.of("nome", "Ana", "valor", 500.0, "ok", true), Optional.of("Sim"),
-        Optional.empty(), Map.of("pedido", 1));
-    Map<String, Object> listValue = Map.of("lista", List.of("a"));
+        Map.of("nome", "Ana", "valor", 500.0, "ok", true, "itens",
+            List.of("a", 2.0), "conferidos", Arrays.asList(true, null)),
+        Optional.of("Sim"), Optional.empty(), Map.of("pedido", 1));
+    Map<String, Object> listOfGroups = Map.of("lista",
+        List.of(Map.of("a", 1)));
+    Map<String, Object> nestedList = Map.of("lista", List.of(List.of("a")));
+    Map<String, Object> group = Map.of("grupo", Map.of("a", 1));
     Map<String, Object> blankInput = Map.of(" ", "a");
     Map<String, Object> none = Map.of();
     Optional<String> absent = Optional.empty();
 
-    assertEquals(Map.of("nome", "Ana", "valor", 500.0, "ok", true),
+    assertEquals(Map.of("nome", "Ana", "valor", 500.0, "ok", true, "itens",
+        List.of("a", 2.0), "conferidos", Arrays.asList(true, null)),
         data.values());
     assertThrows(IllegalArgumentException.class,
-        () -> new StepStates.StepData(listValue, absent, absent, none));
+        () -> new StepStates.StepData(listOfGroups, absent, absent, none));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.StepData(nestedList, absent, absent, none));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.StepData(group, absent, absent, none));
     assertThrows(IllegalArgumentException.class,
         () -> new StepStates.StepData(none, absent, absent, blankInput));
   }

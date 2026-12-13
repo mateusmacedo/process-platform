@@ -9,10 +9,12 @@ import java.util.Optional;
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa no desenho e {@code stepName} o
- * nome dela na tela; {@code milestone} só existe na espera de marco.
+ * nome dela na tela; {@code milestone} só existe na espera de marco, e
+ * {@code item}, na tarefa de um item de um "para cada" (ADR 0041).
  */
 public record Activation(ActivationId id, String step, String stepName,
-    Waiting waiting, Optional<String> milestone) {
+    Waiting waiting, Optional<String> milestone,
+    Optional<TaskForm.Item> item) {
 
   public enum Waiting {
     PERSON,
@@ -29,10 +31,23 @@ public record Activation(ActivationId id, String step, String stepName,
       throw new IllegalArgumentException(
           "só a espera de marco tem marco: " + id.value());
     }
+    Objects.requireNonNull(item, "item");
+    if (item.isPresent() && waiting != Waiting.PERSON) {
+      throw new IllegalArgumentException(
+          "só a tarefa de uma pessoa tem item: " + id.value());
+    }
   }
 
-  static Activation ofPerson(ActivationId id, String step, String stepName) {
-    return new Activation(id, step, stepName, Waiting.PERSON, Optional.empty());
+  /** A etapa em curso que não é item de um "para cada". */
+  public Activation(ActivationId id, String step, String stepName,
+      Waiting waiting, Optional<String> milestone) {
+    this(id, step, stepName, waiting, milestone, Optional.empty());
+  }
+
+  static Activation ofPerson(ActivationId id, String step, String stepName,
+      Optional<TaskForm.Item> item) {
+    return new Activation(id, step, stepName, Waiting.PERSON, Optional.empty(),
+        item);
   }
 
   static Activation ofMilestone(ActivationId id, String step, String stepName,
