@@ -36,6 +36,17 @@ class ErrorMapperTest {
         Arguments.of((Function<String, RunError>) RunError::runNotPaused,
             409, "run_not_paused"),
         Arguments.of(
+            (Function<String, RunError>) RunError::activationNotWaiting, 409,
+            "activation_not_waiting"),
+        Arguments.of(
+            (Function<String, RunError>) RunError::incidentResolved, 409,
+            "incident_resolved"),
+        Arguments.of(
+            (Function<String, RunError>) RunError::resolutionNotAllowed, 422,
+            "resolution_not_allowed"),
+        Arguments.of((Function<String, RunError>) RunError::runIsChild, 409,
+            "run_is_child"),
+        Arguments.of(
             (Function<String, RunError>) RunError::idempotencyKeyReused, 409,
             "idempotency_key_reused"));
   }

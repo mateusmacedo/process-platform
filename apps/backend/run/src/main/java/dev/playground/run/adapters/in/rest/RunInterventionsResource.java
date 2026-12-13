@@ -99,7 +99,8 @@ public class RunInterventionsResource {
 
   @APIResponse(responseCode = "409",
       description = "A execução está encerrada ou em cancelamento"
-          + " (run_closed), já está pausada (run_paused), a chave de"
+          + " (run_closed), já está pausada (run_paused), é uma execução"
+          + " filha, que pausa com a mãe (run_is_child), a chave de"
           + " idempotência foi usada em outro pedido (idempotency_key_reused)"
           + " ou outro pedido mudava a execução ao mesmo tempo (conflict)",
       content = @Content(
@@ -119,7 +120,8 @@ public class RunInterventionsResource {
 
   @APIResponse(responseCode = "409",
       description = "A execução está encerrada ou em cancelamento"
-          + " (run_closed), não está pausada (run_not_paused), a chave de"
+          + " (run_closed), não está pausada (run_not_paused), é uma execução"
+          + " filha, que retoma com a mãe (run_is_child), a chave de"
           + " idempotência foi usada em outro pedido (idempotency_key_reused)"
           + " ou outro pedido mudava a execução ao mesmo tempo (conflict)",
       content = @Content(

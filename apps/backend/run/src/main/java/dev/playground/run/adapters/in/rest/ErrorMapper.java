@@ -16,6 +16,7 @@ public class ErrorMapper {
   private static final int FORBIDDEN = 403;
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
+  private static final int UNPROCESSABLE = 422;
 
   @ServerExceptionMapper
   public Response domain(RunError error, HttpHeaders headers) {
@@ -29,8 +30,10 @@ public class ErrorMapper {
       case FORBIDDEN -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT, RUN_CLOSED, RUN_PAUSED, RUN_NOT_PAUSED,
+          ACTIVATION_NOT_WAITING, INCIDENT_RESOLVED, RUN_IS_CHILD,
           IDEMPOTENCY_KEY_REUSED ->
         CONFLICT;
+      case RESOLUTION_NOT_ALLOWED -> UNPROCESSABLE;
     };
   }
 }

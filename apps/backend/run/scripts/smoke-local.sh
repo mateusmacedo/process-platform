@@ -2,7 +2,12 @@
 # Smoke test do run já implantado no Floci (`pnpm nx deploy run`): o
 # health sem token; a lista do workspace sem token, com token adulterado e de
 # quem não é membro; e a lista vazia de um workspace novo, com o access token
-# de uma pessoa descartável. Na saída, apaga a pessoa e o workspace.
+# de uma pessoa descartável. Confere também as rotas do controle da execução
+# (incidentes abertos do workspace, filhas, sinal e resolução de incidente): a
+# recusa sem token e de quem não é membro, a lista vazia e a recusa da execução
+# que não existe. O que precisa de uma execução viva (sinal repetido, ativação
+# que não espera, pausa, filha) é do `smoke-journey.sh`. Na saída, apaga a
+# pessoa e o workspace.
 set -euo pipefail
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -95,6 +100,32 @@ access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh
 readonly access_token
 readonly bearer="Authorization: Bearer ${access_token}"
 readonly foreign_list="${api_url}/v1/workspaces/smoke-workspace/${resource}"
+readonly signal_json='{"activationId":"activation-1","eventName":"pagamento-confirmado"}'
+readonly resolution_json='{"kind":"skip"}'
+
+post_json() {
+  local url="$1" key="$2" json="$3"
+  shift 3
+  request "${url}" -X POST -H 'Content-Type: application/json' -H "Idempotency-Key: smoke-${key}" --data "${json}" "$@"
+}
+
+# Cada rota do controle da execução de um workspace responde o mesmo status; os
+# argumentos que sobram (o cabeçalho de autorização) vão em todos os pedidos.
+expect_control_routes() {
+  local workspace="$1" expected="$2" label="$3"
+  shift 3
+  local base="${api_url}/v1/workspaces/${workspace}"
+  local run_path="${base}/runs/smoke-run"
+  expect "${label}, os incidentes abertos respondem ${expected}" \
+    "$(status_of "$(request "${base}/incidents?state=open" "$@")")" "${expected}"
+  expect "${label}, as filhas respondem ${expected}" \
+    "$(status_of "$(request "${run_path}/children" "$@")")" "${expected}"
+  expect "${label}, o sinal responde ${expected}" \
+    "$(status_of "$(post_json "${run_path}/signals" signal "${signal_json}" "$@")")" "${expected}"
+  expect "${label}, a resolução de incidente responde ${expected}" \
+    "$(status_of "$(post_json "${run_path}/incidents/incident-1/resolutions" resolution "${resolution_json}" "$@")")" \
+    "${expected}"
+}
 
 expect "o health responde 200 sem token" "$(status_of "$(request "${api_url}/health")")" 200
 expect "sem token, a lista responde 401" "$(status_of "$(request "${foreign_list}")")" 401
@@ -104,6 +135,8 @@ expect "com token adulterado, a lista responde 401" \
 response="$(request "${foreign_list}" -H "${bearer}")"
 expect "sem ser membro do workspace, a lista responde 403" "$(status_of "${response}")" 403
 expect "a recusa diz forbidden" "$(body_of "${response}" | jq -r .error.code)" forbidden
+expect_control_routes smoke-workspace 401 "sem token"
+expect_control_routes smoke-workspace 403 "sem ser membro do workspace" -H "${bearer}"
 
 response="$(request "${access_url}/me" -H "${bearer}")"
 person_id="$(body_of "${response}" | jq -r .id)"
@@ -120,5 +153,22 @@ expect "o access põe a pessoa no workspace como Administrador" "$(status_of "${
 response="$(request "${api_url}/v1/workspaces/${workspace_id}/${resource}" -H "${bearer}")"
 expect "no workspace dela, a lista responde 200" "$(status_of "${response}")" 200
 expect "a lista do workspace novo vem vazia" "$(body_of "${response}" | jq -c .items)" "[]"
+
+workspace_base="${api_url}/v1/workspaces/${workspace_id}"
+response="$(request "${workspace_base}/incidents?state=open" -H "${bearer}")"
+expect "no workspace dela, os incidentes abertos respondem 200" "$(status_of "${response}")" 200
+expect "os incidentes abertos do workspace novo vêm vazios" "$(body_of "${response}" | jq -c .items)" "[]"
+expect "estado de incidente desconhecido responde 400" \
+  "$(status_of "$(request "${workspace_base}/incidents?state=closed" -H "${bearer}")")" 400
+expect "as filhas de uma execução que não existe respondem 404" \
+  "$(status_of "$(request "${workspace_base}/runs/smoke-run/children" -H "${bearer}")")" 404
+expect "o sinal para uma execução que não existe responde 404" \
+  "$(status_of "$(post_json "${workspace_base}/runs/smoke-run/signals" signal "${signal_json}" -H "${bearer}")")" 404
+expect "a resolução de incidente de uma execução que não existe responde 404" \
+  "$(status_of "$(post_json "${workspace_base}/runs/smoke-run/incidents/incident-1/resolutions" resolution \
+    "${resolution_json}" -H "${bearer}")")" 404
+expect "o sinal sem a Idempotency-Key responde 400" \
+  "$(status_of "$(request "${workspace_base}/runs/smoke-run/signals" -X POST -H 'Content-Type: application/json' \
+    --data "${signal_json}" -H "${bearer}")")" 400
 
 exit "${failed}"

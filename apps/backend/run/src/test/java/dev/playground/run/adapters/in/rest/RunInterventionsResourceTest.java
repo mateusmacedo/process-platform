@@ -5,13 +5,18 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
+import dev.playground.run.core.domain.model.ChildStart;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.ParentRun;
+import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunFact;
+import dev.playground.run.core.domain.model.RunId;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
@@ -82,6 +87,28 @@ class RunInterventionsResourceTest extends ResourceTestBase {
         .body("pending.reason", nullValue());
 
     assertEquals("run.pause-requested.v1", runs.facts().get(0).type());
+  }
+
+  /** A execução "r-1" como filha de "r-0". */
+  private void storeChild() {
+    ProcessRun mother = store("r-0", "c-1", 0);
+    ActivationId origin = new ActivationId("token-1");
+    runs.put(WORKSPACE, ProcessRun.startChild(
+        new ChildStart(WORKSPACE, new RunId("r-1"),
+            new ParentRun(mother.id(), origin), new ProcessRef("p-pay", 3)),
+        mother, Optional.empty(), bySystem("rec-1")).state());
+  }
+
+  @Test
+  void pausingOrResumingAChildIsRefusedButCancellingIsAccepted() {
+    storeChild();
+
+    post("/pauses", "k-1", "{}").then().statusCode(409)
+        .body("error.code", is("run_is_child"));
+    post("/resumptions", "k-2", "{}").then().statusCode(409)
+        .body("error.code", is("run_is_child"));
+    post("/cancellations", "k-3", "{}").then().statusCode(202)
+        .body("lifecycle", is("cancelling"));
   }
 
   @Test

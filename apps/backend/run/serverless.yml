@@ -52,7 +52,7 @@ custom:
 # deploy falha se eles ainda não estiverem no SSM.
 # NOTE: a projeção grava com TransactWriteItems só de Put com condição (a
 # permissão vale por ação da transação), lê a execução e o recibo com GetItem
-# e as listas e a linha do tempo com Query.
+# e as listas, a linha do tempo e os incidentes abertos (`gsi4`) com Query.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -81,6 +81,7 @@ provider:
             - ${ssm:${self:custom.ssm}/run/table/arn}
             - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi1
             - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi2
+            - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi4
 
 package:
   individually: true
@@ -105,6 +106,9 @@ functions:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/timeline
           method: get
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/children
+          method: get
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/cancellations
           method: post
       - httpApi:
@@ -113,6 +117,15 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/resumptions
           method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/signals
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/incidents/{incidentId}/resolutions
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/incidents
+          method: get
       - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/runs
           method: get
