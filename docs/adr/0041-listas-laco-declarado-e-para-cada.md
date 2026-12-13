@@ -43,5 +43,5 @@ Alternativas que ficaram de fora:
   - Desenhos com ciclo sem Laço deixam de publicar até receberem o bloco. Os dados locais podem ser recriados, e as fixtures de teste com ciclo mudam junto com a regra.
   - O tipo de campo está repetido em enums do `process-graph`, do `run` e do `task`, em dois esquemas de evento, no OpenAPI do `task` e no painel. Um tipo novo muda todos esses lugares de uma vez.
   - A projeção da execução reenvia todo o `data` a cada passo e grava `steps` e `activations` no mesmo item do DynamoDB (400 KB). Os tetos de 100 itens por lista e de 10 itens abertos mantêm o "para cada" longe do limite de 2 MB por payload e de 2.000 ações pendentes do Temporal.
-  - O catálogo de nós passa à versão 3, com 20 tipos; os testes que conferem a cobertura dos tipos e os históricos gravados para o replay crescem junto.
+  - O catálogo de nós passa à versão 3, com 20 tipos (a versão 4 vem com os campos de vencimento da tarefa e os demais do [ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)); os testes que conferem a cobertura dos tipos e os históricos gravados para o replay crescem junto.
 - **Gatilho de revisão**: os workers da entrega 07 passarem a concluir a atividade de cada item; a necessidade de um corpo com várias etapas por item; ou uma lista que passe de 100 itens.
