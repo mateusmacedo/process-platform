@@ -1,0 +1,59 @@
+import { expect } from '@playwright/test';
+
+import {
+  isBoardCall,
+  isProcessCall,
+  isRunCall,
+  isTaskCall,
+  type PanelCall,
+} from './support/panel-api-routes';
+import { test } from './support/session-test';
+
+const ORIGIN = 'http://127.0.0.1:3000';
+const WORKSPACE_PREFIX = '/panel-api/v1/workspaces/ws-e2e';
+
+type CallRow = readonly [method: string, path: string];
+
+const RUN_CALLS: readonly CallRow[] = [
+  ['GET', '/runs'],
+  ['GET', '/runs/run-1'],
+  ['GET', '/runs/run-1/timeline'],
+  ['GET', '/runs/run-1/children'],
+  ['POST', '/runs/run-1/pauses'],
+  ['POST', '/runs/run-1/signals'],
+  ['GET', '/incidents?state=open'],
+  ['POST', '/runs/run-1/incidents/incident-1/resolutions'],
+  ['GET', '/cards/card-1/runs'],
+];
+
+const BOARD_CALLS: readonly CallRow[] = [
+  ['POST', '/cards/card-1/runs'],
+  ['GET', '/cards/card-1'],
+  ['GET', '/boards/board-1'],
+];
+
+function panelCall([method, path]: CallRow): PanelCall {
+  return { method, url: new URL(`${ORIGIN}${WORKSPACE_PREFIX}${path}`) };
+}
+
+test.describe('simulação: de quem é cada chamada do painel', () => {
+  for (const row of RUN_CALLS) {
+    test(`${row[0]} ${row[1]} é do run, e só dele`, () => {
+      const call = panelCall(row);
+
+      expect(isRunCall(call)).toBe(true);
+      expect(isBoardCall(call)).toBe(false);
+      expect(isProcessCall(call)).toBe(false);
+      expect(isTaskCall(call)).toBe(false);
+    });
+  }
+
+  for (const row of BOARD_CALLS) {
+    test(`${row[0]} ${row[1]} é do board`, () => {
+      const call = panelCall(row);
+
+      expect(isBoardCall(call)).toBe(true);
+      expect(isRunCall(call)).toBe(false);
+    });
+  }
+});

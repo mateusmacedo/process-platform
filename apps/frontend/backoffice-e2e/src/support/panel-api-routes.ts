@@ -1,7 +1,7 @@
 const PANEL_API_PREFIX = '/panel-api';
 const WORKSPACE_API = /^\/panel-api\/v1\/workspaces\/[^/]+\//;
 const PROCESS_AREA = /^(processes(\/|$)|node-types$)/;
-const RUN_AREA = /^runs(\/|$)/;
+const RUN_AREA = /^(runs(\/|$)|incidents$)/;
 const CARD_RUNS = /^cards\/[^/]+\/runs$/;
 const TASK_AREA = /^(tasks(\/|$)|me\/tasks$)/;
 const READ_METHOD = 'GET';
@@ -29,8 +29,8 @@ export function isProcessCall({ url }: PanelCall): boolean {
 }
 
 /**
- * As chamadas do painel ao serviço `run`: as execuções do workspace e a leitura das execuções de um card. O `POST` do
- * mesmo caminho do card é o início à mão, do `board`, como no BFF.
+ * As chamadas do painel ao serviço `run`: as execuções do workspace, os incidentes abertos dele (`incidents`) e a
+ * leitura das execuções de um card. O `POST` do mesmo caminho do card é o início à mão, do `board`, como no BFF.
  */
 export function isRunCall({ url, method }: PanelCall): boolean {
   const area = workspaceAreaOf(url);

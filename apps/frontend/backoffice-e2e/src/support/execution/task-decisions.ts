@@ -1,11 +1,13 @@
 import { finishDelegatedChild } from '../board-service/run-reactions';
 import { ServiceRefusal } from '../service-refusal';
+import { completeCompensation, keepCompensable } from './cancellation';
 import { keepItemResult } from './collections';
 import type {
   DecisionAction,
   DecisionRecord,
   FieldRecord,
   JsonObject,
+  RunRecord,
   TaskRecord,
 } from './records';
 import { resolveStep } from './run-flow';
@@ -164,6 +166,25 @@ function requireDecidable(check: DecisionCheck, by?: TaskCaller): void {
   }
 }
 
+interface RunDecision {
+  readonly run: RunRecord;
+  readonly task: TaskRecord;
+}
+
+/**
+ * Com a execução em cancelamento, o motor só aceita a decisão da compensação aberta; a de qualquer outra tarefa sai
+ * `run_closed` ("A execução está sendo cancelada.").
+ */
+function requireRunDecides({ run, task }: RunDecision): void {
+  if (run.lifecycle === 'cancelling' && task.nodeKind !== 'compensation') {
+    throw new ServiceRefusal({
+      status: CONFLICT,
+      code: 'run_closed',
+      message: 'A execução está sendo cancelada.',
+    });
+  }
+}
+
 function exitsOf(asked: DecisionAsked): readonly string[] {
   if (asked.action === 'complete') {
     return [COMPLETED_EXIT];
@@ -221,6 +242,7 @@ export function decideTask({
 }: DecideParams): DecisionReceipt {
   const task = world.task(taskId);
   requireDecidable({ task, asked }, by);
+  requireRunDecides({ run: world.run(task.runId), task });
   const decidedBy = by?.personId ?? world.actor;
   const decidedAt = new Date().toISOString();
   const decision: DecisionRecord = {
@@ -250,13 +272,21 @@ export function decideTask({
     resolved: asked.action !== 'raise',
   });
   const run = world.run(decided.runId);
+  if (decided.nodeKind === 'compensation') {
+    completeCompensation({ world, run, task: decided });
+    return { taskId, state: 'decided', decision, delivery: 'pending' };
+  }
   const withData =
     decided.item === undefined
       ? keepDecidedData({ world, run, task: decided, asked })
       : keepItemResult({ world, run, task: decided, values: asked.values });
+  const concluded =
+    asked.action === 'raise'
+      ? withData
+      : keepCompensable({ world, run: withData, task: decided });
   resolveStep({
     world,
-    run: withData,
+    run: concluded,
     task: decided,
     exits: exitsOf(asked),
   });

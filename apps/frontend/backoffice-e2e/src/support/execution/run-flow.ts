@@ -1,5 +1,7 @@
 import type { RunReservation } from '../board-service/execution-port';
 import { applyMilestone, closeCardRun } from '../board-service/run-reactions';
+import { settleParent } from './child-closing';
+import { openChild } from './child-opening';
 import { openCollection, settleItem } from './collections';
 import type {
   ActivationRecord,
@@ -17,6 +19,7 @@ import {
   type RunAt,
   type StepOpening,
 } from './task-opening';
+import { openWait } from './wait-opening';
 import type { ExecutionWorld } from './world';
 
 /** O rótulo de cada desfecho, como o `run` o devolve no fim que não declara um. */
@@ -96,9 +99,19 @@ function stopProgress(
   return progress;
 }
 
-/** As etapas em curso que a etapa do roteiro abre: a tarefa, os itens do "para cada" ou o marco que espera vaga. */
+/**
+ * As etapas em curso que a etapa do roteiro abre: a tarefa, os itens do "para cada", o marco, a espera sem pessoa ou a
+ * execução filha.
+ */
 function openStep(opening: StepOpening): readonly ActivationRecord[] {
   const { world, run, scripted } = opening;
+  const { wait } = scripted;
+  if (wait?.kind === 'child') {
+    return [openChild(opening)];
+  }
+  if (wait !== undefined) {
+    return [openWait({ ...opening, wait })];
+  }
   if (scripted.items !== undefined) {
     return openCollection(opening);
   }
@@ -114,7 +127,7 @@ function openStep(opening: StepOpening): readonly ActivationRecord[] {
   return waiting === null ? [] : [waiting];
 }
 
-interface StopEntry extends RunAt {
+export interface StopEntry extends RunAt {
   readonly stop: number;
 }
 
@@ -123,7 +136,7 @@ function stopsOf({ world, run }: RunAt): readonly ScriptStop[] {
 }
 
 /** Abre a parada do roteiro: as tarefas e os marcos dela; sem parada, a execução termina pelo fim do desenho. */
-function enterStop({ world, run, stop }: StopEntry): void {
+export function enterStop({ world, run, stop }: StopEntry): void {
   const stops = stopsOf({ world, run });
   const entries = stops[stop];
   if (entries === undefined) {
@@ -145,6 +158,11 @@ function enterStop({ world, run, stop }: StopEntry): void {
     activations,
     progress: stopProgress(entries),
   });
+  for (const activation of activations) {
+    if (activation.childRunId !== undefined) {
+      enterStop({ world, run: world.run(activation.childRunId), stop: 0 });
+    }
+  }
   if (activations.length === 0) {
     enterStop({ world, run: entered, stop: stop + 1 });
   }
@@ -233,6 +251,7 @@ export function closeRun(closing: RunClosing): void {
     },
   });
   closeOpenTasks({ world, run: closed });
+  world.closeIncidentsOf(closed.runId);
   world.record({
     run: closed,
     type: 'run.closed.v1',
@@ -250,6 +269,7 @@ export function closeRun(closing: RunClosing): void {
     runId: closed.runId,
     completed: cause === 'completed',
   });
+  settleParent({ world, child: closed, enterStop });
 }
 
 export interface StepResolution extends RunAt {

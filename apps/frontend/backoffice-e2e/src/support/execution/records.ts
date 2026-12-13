@@ -5,7 +5,13 @@ export type JsonObject = Readonly<Record<string, unknown>>;
 
 export type RunLifecycle = 'active' | 'paused' | 'cancelling' | 'closed';
 
-export type RunWaiting = 'person' | 'milestone';
+export type RunWaiting =
+  | 'person'
+  | 'milestone'
+  | 'time'
+  | 'signal'
+  | 'incident'
+  | 'child';
 
 /** Um item do "para cada": a posição dele na lista de origem, a partir de zero, e o valor. */
 export interface ItemRecord {
@@ -13,7 +19,10 @@ export interface ItemRecord {
   readonly value: DataItem;
 }
 
-/** Uma etapa em curso da execução: a que espera uma pessoa tem a tarefa; a que espera um marco, o nome dele. */
+/**
+ * Uma etapa em curso da execução: a que espera uma pessoa tem a tarefa; a que espera um marco, o nome dele; a que espera
+ * o tempo (`time`) ou um sinal (`signal`) não tem tarefa.
+ */
 export interface ActivationRecord {
   readonly activationId: string;
   readonly taskId: string | null;
@@ -24,6 +33,26 @@ export interface ActivationRecord {
   readonly milestone: string | null;
   /** O item do "para cada" que a etapa resolve; sem ele, a etapa não é de um item. */
   readonly item?: ItemRecord;
+  /** O instante em que o temporizador vence, ou em que a espera por sinal expira; sem ele, a espera não tem prazo. */
+  readonly dueAt?: string;
+  /** O evento que a espera por sinal aguarda, lido do bloco; sem ele, o bloco não define o evento. */
+  readonly eventName?: string;
+  /** O incidente em que a etapa parou, só em `incident`: a ativação mantém o id e perde a tarefa. */
+  readonly incidentId?: string;
+  /** A execução filha que a etapa espera terminar, só em `child`. */
+  readonly childRunId?: string;
+  /** O endereço da etapa concluída que a tarefa desfaz, só na ativação de compensação (`compensation-<n>`). */
+  readonly compensationOf?: string;
+}
+
+/** Uma etapa concluída que tem o que desfazer se o processo for cancelado, na ordem em que concluiu. */
+export interface CompensableStep {
+  readonly step: string;
+  readonly stepName: string;
+  /** O que desfazer: o texto `compensation` do bloco, que vira a descrição da tarefa de compensação. */
+  readonly description: string;
+  /** Quem desfaz; `null` vale o responsável do cartão. */
+  readonly assignee: AssigneeRecord | null;
 }
 
 export type InterventionKind = 'cancel' | 'pause' | 'resume';
@@ -122,6 +151,12 @@ export interface RunRecord {
   /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */
   readonly data: Readonly<Record<string, StepDataRecord>>;
   readonly stop: number;
+  /** A execução mãe, só na filha: ela herda o cartão e o vínculo da mãe, e o id dela é `<mãe>.<ativação>`. */
+  readonly parentRunId?: string;
+  /** A ativação da mãe que espera esta filha, só na filha. */
+  readonly parentActivationId?: string;
+  /** As etapas concluídas com o que desfazer, na ordem em que concluíram; no cancelamento, saem da última para a primeira. */
+  readonly compensable?: readonly CompensableStep[];
   /** O andamento dos Laços que o roteiro deu na parada em curso, pelo endereço do Laço; sem ele, nenhum. */
   readonly progress?: Readonly<Record<string, ProgressRecord>>;
   /** Os "para cada" em curso, pelo endereço da etapa; sem ele, nenhum. */
@@ -226,6 +261,46 @@ export interface TaskRecord extends StepFormRecord {
   readonly claim: ClaimRecord | null;
   /** O instante em que a tarefa vence; `null` sem prazo. */
   readonly dueAt: string | null;
+  /** O que a tarefa pede em texto, como o "o que desfazer" da compensação; sem ele, a tarefa não tem descrição. */
+  readonly description?: string;
   /** O item do "para cada" que a tarefa resolve; sem ele, a tarefa não é de um item. */
   readonly item?: ItemRecord;
+}
+
+export type IncidentCause =
+  | 'task-expired'
+  | 'capacity-expired'
+  | 'child-failed';
+
+export type IncidentState = 'open' | 'resolved' | 'closed';
+
+export type ResolutionKind = 'retry' | 'skip' | 'confirm' | 'reassign';
+
+/**
+ * A etapa que parou e espera uma pessoa resolver, como o `run` a guarda: de onde veio, e o formulário da tarefa
+ * vencida (`resolution`, `choices`, `fields` e `initialValues`), que o incidente de marco não tem.
+ */
+export interface IncidentRecord {
+  readonly incidentId: string;
+  readonly runId: string;
+  /** A ativação que parou; no `run`, ela vira a ativação `incident` com este incidente. */
+  readonly activationId: string;
+  readonly step: string;
+  readonly stepName: string;
+  readonly cause: IncidentCause;
+  readonly state: IncidentState;
+  readonly openedAt: string;
+  /** O marco que esperava vaga, só em `capacity-expired`. */
+  readonly milestone: string | null;
+  /** A tarefa vencida, que o `retry` e o `reassign` reabrem; `null` no incidente de marco. */
+  readonly taskId: string | null;
+  readonly resolution: 'complete' | 'choose' | null;
+  readonly choices: readonly OptionRecord[];
+  readonly fields: readonly FieldRecord[];
+  readonly initialValues: Readonly<Record<string, InitialValue>>;
+  readonly cardId: string;
+  readonly boardId: string;
+  readonly processId: string;
+  readonly processVersion: number;
+  readonly processName: string | null;
 }

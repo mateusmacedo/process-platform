@@ -15,9 +15,22 @@ export interface ScriptStepData {
   readonly inputs?: Readonly<Record<string, DataValue>>;
 }
 
+/**
+ * A espera que não é de pessoa nem de marco, como a semântica 2 a abre: sem tarefa. O temporizador (`time`) vence no
+ * instante dado, quando o teste chama `runs.elapse`; a espera por sinal (`signal`) segue quando o painel registra o
+ * evento do bloco, e o prazo dela é opcional; a execução filha (`child`) é a do subprocesso que chama uma versão
+ * publicada (`called` do bloco): ela corre pelo roteiro do processo chamado, e a mãe segue quando ela termina.
+ */
+export type ScriptWait =
+  | { readonly kind: 'time'; readonly dueAt: string }
+  | { readonly kind: 'signal'; readonly dueAt?: string }
+  | { readonly kind: 'child' };
+
 /** Uma etapa em que a execução para: o endereço do bloco no desenho e, na espera de um marco, o nome do marco. */
 export interface ScriptStep {
   readonly step: string;
+  /** Com ela, a etapa é um temporizador ou uma espera por sinal, e não uma tarefa de pessoa. */
+  readonly wait?: ScriptWait;
   /** Com ele, a etapa espera o `board` levar o card ao marco, e não uma pessoa. */
   readonly milestone?: string;
   /**
