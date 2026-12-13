@@ -223,7 +223,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
-  private final Incidents incidents = new Incidents();
+  private final Incidents openIncidents = new Incidents();
   private final Deque<Pending> queue = new ArrayDeque<>();
   private final List<MilestoneAnswer> answers = new ArrayList<>();
   private final Set<String> answered = new HashSet<>();
@@ -462,15 +462,15 @@ public class InterpreterWorkflow implements RunWorkflow {
       throw refusal(ResolutionInput.RUN_PAUSED, "A execução está pausada.");
     }
     String id = resolution.incidentId();
-    if (!incidents.awaitsResolution(id)) {
+    if (!openIncidents.awaitsResolution(id)) {
       throw refusal(ResolutionInput.INCIDENT_RESOLVED,
           "O incidente não está aberto.");
     }
-    if (!incidents.allows(id, resolution.kind())) {
+    if (!openIncidents.allows(id, resolution.kind())) {
       throw refusal(ResolutionInput.INVALID_RESOLUTION,
           "O incidente não aceita essa resolução.");
     }
-    RunOpenStep step = incidents.stepOf(id);
+    RunOpenStep step = openIncidents.stepOf(id);
     if (step == null) {
       return;
     }
@@ -483,7 +483,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void resolveIncident(ResolutionInput resolution) {
-    incidents.resolutionQueued(resolution.incidentId());
+    openIncidents.resolutionQueued(resolution.incidentId());
     queue.addLast(new Resolving(resolution));
   }
 
@@ -717,7 +717,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void openTaskIncident(RunOpenStep step) {
     dispatched.remove(step.token());
-    String id = incidents.openOnStep(Incident.Cause.TASK_EXPIRED, step);
+    String id = openIncidents.openOnStep(Incident.Cause.TASK_EXPIRED, step);
     List<EffectView> views = new ArrayList<>();
     views.add(expired(step));
     views.add(EffectViews.taskIncident(step, id));
@@ -742,7 +742,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       return;
     }
     dispatched.remove(step.token());
-    incidents.reassignByPolicy(reopenedToken(accepted), step,
+    openIncidents.reassignByPolicy(reopenedToken(accepted), step,
         stepOf(step).map(RunStep::expiryAssignee).orElse(null),
         input.cardAssignee());
     state = accepted.state();
@@ -774,7 +774,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     List<Parked> waiting = new ArrayList<>();
     for (Parked candidate : parked) {
       if (candidate.milestone().equals(expiry.milestone())
-          && !incidents.holds(candidate)) {
+          && !openIncidents.holds(candidate)) {
         waiting.add(candidate);
       }
     }
@@ -786,7 +786,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     List<EffectView> views = new ArrayList<>();
     for (Parked stopped : waiting) {
-      String id = incidents.openOnMilestone(stopped);
+      String id = openIncidents.openOnMilestone(stopped);
       views.add(new EffectView.IncidentOpened(stopped.activation(), id,
           stopped.step(), stopped.stepName(), EffectViews.CAPACITY_EXPIRED,
           stopped.milestone(), null));
@@ -801,14 +801,14 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void resolve(ResolutionInput resolution) {
     String id = resolution.incidentId();
-    incidents.resolutionArrived(id);
-    Parked stopped = incidents.parkedOf(id);
+    openIncidents.resolutionArrived(id);
+    Parked stopped = openIncidents.parkedOf(id);
     if (stopped != null) {
-      incidents.close(id);
+      openIncidents.close(id);
       resolveMilestone(id, stopped, resolution);
       return;
     }
-    RunOpenStep step = incidents.stepOf(id);
+    RunOpenStep step = openIncidents.stepOf(id);
     if (step == null) {
       calls.rejectResolution(resolution, ResolutionInput.INCIDENT_RESOLVED,
           null);
@@ -827,15 +827,15 @@ public class InterpreterWorkflow implements RunWorkflow {
     InterpreterResult result = interpreter.apply(plan, state,
         Incidents.eventOf(step, resolution));
     if (result instanceof InterpreterResult.Refused(var refused)) {
-      incidents.reopen(id);
+      openIncidents.reopen(id);
       calls.rejectResolution(resolution, ResolutionInput.INVALID_RESOLUTION,
           refused.message());
       return;
     }
-    incidents.close(id);
+    openIncidents.close(id);
     InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) result;
     if (ResolutionInput.REASSIGN.equals(resolution.kind())) {
-      incidents.reassignByResolution(reopenedToken(accepted), resolution);
+      openIncidents.reassignByResolution(reopenedToken(accepted), resolution);
     }
     if (ResolutionInput.CONFIRM.equals(resolution.kind())) {
       remember(step.step());
@@ -937,7 +937,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private boolean atSafePoint() {
     for (Parked waiting : parked) {
-      if (!incidents.holds(waiting)) {
+      if (!openIncidents.holds(waiting)) {
         return false;
       }
     }
@@ -1270,7 +1270,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   /** A espera mais antiga do marco que ainda espera o {@code board}. */
   private Parked oldestParked(String milestone) {
     for (Parked waiting : parked) {
-      if (waiting.milestone().equals(milestone) && !incidents.holds(waiting)) {
+      if (waiting.milestone().equals(milestone)
+          && !openIncidents.holds(waiting)) {
         return waiting;
       }
     }
@@ -1387,8 +1388,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     Instant dueAt = EffectViews.dueAt(now(), step.times().dueIn());
     dispatched.put(step.token(), new Dispatched(step, dueAt, Wait.TASK));
-    if (incidents.isReassigned(step.token())) {
-      return EffectViews.reopened(step, incidents.takeAssignee(step.token()),
+    if (openIncidents.isReassigned(step.token())) {
+      return EffectViews.reopened(step,
+          openIncidents.takeAssignee(step.token()),
           dueAt);
     }
     return EffectViews.opened(step, input.cardAssignee(), dueAt);
@@ -1487,7 +1489,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   /** O incidente da filha que falhou ou foi cancelada (ADR 0043). */
   private void openChildIncident(OpenChild child, EffectView closed,
       String cause) {
-    String id = incidents.openOnStep(Incident.Cause.CHILD_FAILED,
+    String id = openIncidents.openOnStep(Incident.Cause.CHILD_FAILED,
         child.step());
     project(List.of(closed, EffectViews.childIncident(child.step(), id)),
         cause);
@@ -1637,7 +1639,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     for (String token : gone) {
       dispatched.remove(token);
     }
-    closed.addAll(incidents.withdrawn(alive, ending,
+    closed.addAll(openIncidents.withdrawn(alive, ending,
         withdrawalOf(accepted.effects())));
     closed.addAll(withdrawnChildren(alive, ending, accepted.effects()));
     return closed;
