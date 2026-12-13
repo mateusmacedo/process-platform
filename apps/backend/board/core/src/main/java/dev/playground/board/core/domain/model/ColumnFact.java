@@ -37,9 +37,12 @@ public sealed interface ColumnFact extends DomainFact {
     }
   }
 
-  record WipLimitSet(Occurrence occurrence, int max, boolean strict)
-      implements
-        ColumnFact {
+  /**
+   * NOTE: {@code boardId} leva o quadro da coluna, para a vaga que o limite
+   * abre achar a fila de esperas dela (ADR 0042).
+   */
+  record WipLimitSet(Occurrence occurrence, String boardId, int max,
+      boolean strict) implements ColumnFact {
 
     @Override
     public String type() {
@@ -47,7 +50,10 @@ public sealed interface ColumnFact extends DomainFact {
     }
   }
 
-  record WipLimitRemoved(Occurrence occurrence) implements ColumnFact {
+  /** NOTE: {@code boardId}, como no {@link WipLimitSet}. */
+  record WipLimitRemoved(Occurrence occurrence, String boardId)
+      implements
+        ColumnFact {
 
     @Override
     public String type() {

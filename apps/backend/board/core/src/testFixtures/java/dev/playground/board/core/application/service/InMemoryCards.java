@@ -42,6 +42,8 @@ public class InMemoryCards implements Cards {
   private final Map<WorkspaceId, Map<CardId, Card>> stored = new LinkedHashMap<>();
   private Runnable interference = () -> {
   };
+  private Runnable findInterference = () -> {
+  };
   private int creations;
   private Runnable moveInterference = () -> {
   };
@@ -103,9 +105,17 @@ public class InMemoryCards implements Cards {
     return moves;
   }
 
+  /** Outro pedido que grava logo antes de cada leitura de cartão. */
+  public void interfereWithFinds(Runnable change) {
+    findInterference = change;
+  }
+
   @Override
   public Uni<Card> find(WorkspaceId workspace, CardId id) {
-    return Uni.createFrom().item(() -> of(workspace).get(id));
+    return Uni.createFrom().item(() -> {
+      findInterference.run();
+      return of(workspace).get(id);
+    });
   }
 
   @Override
@@ -537,7 +547,7 @@ public class InMemoryCards implements Cards {
         card.assignee(), card.parent(), card.blockers(), card.relations(),
         card.children(),
         card.attachments(), card.archival(), card.revision().next(), card.run(),
-        card.delegation());
+        card.delegation(), card.capacityWait());
   }
 
   private static Column revised(Column column) {

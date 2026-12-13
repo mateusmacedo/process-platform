@@ -10,18 +10,26 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.BoardRule;
+import dev.playground.board.core.domain.model.CapacityWait;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardCapacityWaits;
+import dev.playground.board.core.domain.model.CardFact.CapacityWaitEnded;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.RunReleased;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardMilestones;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.DomainFact;
+import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Occurrence;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.RunCause;
 import dev.playground.board.core.domain.model.RunId;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +43,7 @@ class CloseCardRunTest {
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final CloseCardRun closeCardRun = new CloseCardRun(purchases.boards,
-      purchases.columns, purchases.cards, CLOCK);
+      purchases.columns, purchases.cards, purchases.waits, CLOCK);
 
   @BeforeEach
   void storeTheRunningContract() {
@@ -155,5 +163,62 @@ class CloseCardRunTest {
 
     assertEquals(Handling.applied("released"),
         close("run-1", RunCause.COMPLETED));
+  }
+
+  /** O contrato esperando vaga em "Feito", com a espera na fila. */
+  private CapacityWait waitingForDone() {
+    Card waiting = CardCapacityWaits.start(contract(),
+        new CardMilestones.Target(new RunId("run-1"), "Aprovado", DONE),
+        new IdempotencyKey("evt-0"), "correlation-run", Duration.ofHours(24),
+        new Authorship(WORKSPACE, Actor.system(), NOW)).state();
+    purchases.cards.put(WORKSPACE, waiting);
+    CapacityWait wait = waiting.capacityWait().orElseThrow();
+    purchases.waits.put(WORKSPACE, ID, wait);
+    return wait;
+  }
+
+  private static CapacityWaitEnded runClosed() {
+    return new CapacityWaitEnded(new Occurrence(WORKSPACE.value(), "card-1",
+        "system", NOW.toString()), "run-1", "Aprovado", "c-done",
+        CardCapacityWaits.RUN_CLOSED);
+  }
+
+  @Test
+  void endsTheWaitOfTheClosedRunAndTakesItOutOfTheQueue() {
+    waitingForDone();
+
+    Handling handling = close("run-1", RunCause.CANCELLED);
+
+    assertEquals(Handling.applied("released"), handling);
+    assertEquals(Optional.empty(), contract().capacityWait());
+    assertEquals(Optional.empty(), contract().run());
+    assertEquals(List.of(runClosed(), released("cancelled")), facts());
+    assertTrue(purchases.waits.queued().isEmpty());
+  }
+
+  @Test
+  void endsTheWaitWhenTheEndOfTheProcessMovesTheCard() {
+    purchases.storeRules(BoardRule.PROCESS_END_MOVES_CARD);
+    waitingForDone();
+
+    close("run-1", RunCause.COMPLETED);
+
+    assertEquals(DONE, contract().column());
+    assertEquals(Optional.empty(), contract().capacityWait());
+    assertTrue(facts().contains(runClosed()));
+    assertTrue(purchases.waits.queued().isEmpty());
+  }
+
+  @Test
+  void clearsTheExpiredWaitThatIsNoLongerQueued() {
+    CapacityWait wait = waitingForDone();
+    await(purchases.waits.drop(WORKSPACE, ID, wait));
+    purchases.cards.put(WORKSPACE, CardCapacityWaits.expire(contract(),
+        new Authorship(WORKSPACE, Actor.system(), NOW)).state());
+
+    close("run-1", RunCause.FAILED);
+
+    assertEquals(Optional.empty(), contract().capacityWait());
+    assertEquals(List.of(runClosed(), released("failed")), facts());
   }
 }

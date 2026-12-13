@@ -78,7 +78,7 @@ class FactsTest {
         new BoardRuleDisabled(AT, "CHILD_INHERITS"), new BoardDeleted(AT),
         new ColumnAdded(AT, "b-1", "Fazendo", "a0"),
         new ColumnRenamed(AT, "Feito"), new ColumnRepositioned(AT, "a1"),
-        new WipLimitSet(AT, 3, true), new WipLimitRemoved(AT),
+        new WipLimitSet(AT, "b-1", 3, true), new WipLimitRemoved(AT, "b-1"),
         new ColumnHidden(AT), new ColumnShown(AT), new ColumnLocked(AT),
         new ColumnUnlocked(AT), new ColumnRemoved(AT),
         new CardCreated(AT, "b-1", "c-todo", 1, "Comprar"),

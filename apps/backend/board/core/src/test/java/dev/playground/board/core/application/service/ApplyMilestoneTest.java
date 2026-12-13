@@ -19,6 +19,7 @@ import dev.playground.board.core.domain.model.CardFact.MilestoneApplied;
 import dev.playground.board.core.domain.model.CardFact.MilestoneRefused;
 import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.Causation;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
@@ -27,6 +28,7 @@ import dev.playground.board.core.domain.model.Occurrence;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WipLimit;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +47,7 @@ class ApplyMilestoneTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final ApplyMilestone applyMilestone = new ApplyMilestone(
       purchases.boards, purchases.columns, purchases.cards, purchases.bindings,
-      CLOCK);
+      purchases.waits, Duration.ofHours(24), CLOCK);
 
   @BeforeEach
   void storeTheRunningContract() {
@@ -77,6 +79,11 @@ class ApplyMilestoneTest {
         NOW.toString());
   }
 
+  /** A ocorrência da resposta, com a causa e a correlação do pedido. */
+  private static Occurrence answering() {
+    return bySystem().causedBy(new Causation("evt-1", "correlation-run"));
+  }
+
   @Test
   void movesTheCardToTheMilestoneColumnAndAnswersApplied() {
     Handling handling = apply("run-1", "Em análise");
@@ -84,7 +91,7 @@ class ApplyMilestoneTest {
     assertEquals(Handling.Kind.APPLIED, handling.kind());
     assertEquals(DOING, contract().column());
     assertTrue(facts().get(0) instanceof CardMoved);
-    assertEquals(new MilestoneApplied(bySystem(), "run-1", "card-1",
+    assertEquals(new MilestoneApplied(answering(), "run-1", "card-1",
         "Em análise", "applied", "c-doing"), facts().get(1));
   }
 
@@ -117,7 +124,7 @@ class ApplyMilestoneTest {
     Handling handling = apply("run-1", "Em análise");
 
     assertEquals("already in the column", handling.detail());
-    assertEquals(List.of(new MilestoneApplied(bySystem(), "run-1", "card-1",
+    assertEquals(List.of(new MilestoneApplied(answering(), "run-1", "card-1",
         "Em análise", "applied", "c-doing")), facts());
   }
 
@@ -126,7 +133,7 @@ class ApplyMilestoneTest {
     Handling handling = apply("run-1", "Arquivo morto");
 
     assertEquals(Handling.refused("column_removed"), handling);
-    assertEquals(List.of(new MilestoneRefused(bySystem(), "run-1", "card-1",
+    assertEquals(List.of(new MilestoneRefused(answering(), "run-1", "card-1",
         "Arquivo morto", "refused", "c-gone", "column_removed")), facts());
     assertEquals(TODO, contract().column());
   }

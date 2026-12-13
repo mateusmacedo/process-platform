@@ -70,6 +70,14 @@ final class CardMoving {
     }
   }
 
+  /** Quem grava o movimento: a porta dos cartões ou a das filas de espera. */
+  @FunctionalInterface
+  interface Writer {
+
+    Uni<Card> write(WorkspaceId workspace, CardMove move,
+        CommandContext context);
+  }
+
   /** O pedido com todas as colunas do quadro. */
   private record Reading(Request request, BoardColumns columns) {
 
@@ -119,6 +127,15 @@ final class CardMoving {
    */
   Uni<CardView> move(Request request, CommandContext context,
       BiFunction<CardMove, Authorship, CardMove> addition) {
+    return move(request, context, addition, cards::move);
+  }
+
+  /**
+   * O movimento gravado por {@code writer}, como a admissão da espera por
+   * vaga, que tira a espera da fila da coluna na mesma transação.
+   */
+  Uni<CardView> move(Request request, CommandContext context,
+      BiFunction<CardMove, Authorship, CardMove> addition, Writer writer) {
     Authorship by = new Authorship(request.workspace(), context.actor(),
         clock.instant());
     return columns.of(request.workspace(), request.board().id())
@@ -128,7 +145,7 @@ final class CardMoving {
                 .flatMap(move -> counted(reading, move))
                 .map(move -> move.guardedBy(guards))
                 .map(move -> addition.apply(move, by)))
-            .flatMap(move -> save(reading, move, context))
+            .flatMap(move -> save(reading, move, context, writer))
             .map(card -> CardView.of(card, reading.board())));
   }
 
@@ -225,12 +242,13 @@ final class CardMoving {
             by, reading.admission()));
   }
 
-  private Uni<Card> save(Reading reading, CardMove move,
-      CommandContext context) {
+  private static Uni<Card> save(Reading reading, CardMove move,
+      CommandContext context, Writer writer) {
     if (move.isEmpty()) {
       return Uni.createFrom().item(reading.card());
     }
-    return WriteAttempts.stale(cards.move(reading.workspace(), move, context));
+    return WriteAttempts
+        .stale(writer.write(reading.workspace(), move, context));
   }
 
   private static Card requireNeighbor(Card next, Card moving, Column target) {

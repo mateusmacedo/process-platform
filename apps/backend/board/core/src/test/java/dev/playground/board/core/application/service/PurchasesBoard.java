@@ -70,6 +70,8 @@ final class PurchasesBoard {
   final FixedGrants grants = new FixedGrants();
   final InMemoryBindings bindings = new InMemoryBindings(log);
   final InMemoryTasks tasks = new InMemoryTasks();
+  final InMemoryCapacityWaits waits = new InMemoryCapacityWaits(cards,
+      columns);
 
   PurchasesBoard() {
     boards.put(stored(0));

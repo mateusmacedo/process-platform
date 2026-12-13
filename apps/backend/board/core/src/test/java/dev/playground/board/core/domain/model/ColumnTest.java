@@ -120,9 +120,11 @@ class ColumnTest {
     Change<Column> removed = set.state().removeLimit(BY);
 
     assertEquals(Optional.of(new WipLimit(3, true)), set.state().wip());
-    assertEquals(List.of(new WipLimitSet(AT_DOING, 3, true)), set.facts());
+    assertEquals(List.of(new WipLimitSet(AT_DOING, "b-1", 3, true)),
+        set.facts());
     assertEquals(Optional.empty(), removed.state().wip());
-    assertEquals(List.of(new WipLimitRemoved(AT_DOING)), removed.facts());
+    assertEquals(List.of(new WipLimitRemoved(AT_DOING, "b-1")),
+        removed.facts());
   }
 
   @Test
@@ -132,7 +134,7 @@ class ColumnTest {
     assertSame(column, column.limitTo(new WipLimit(3, true), BY).state());
     assertTrue(column.limitTo(new WipLimit(3, true), BY).isEmpty());
     assertTrue(doing().removeLimit(BY).isEmpty());
-    assertEquals(List.of(new WipLimitSet(AT_DOING, 3, false)),
+    assertEquals(List.of(new WipLimitSet(AT_DOING, "b-1", 3, false)),
         column.limitTo(new WipLimit(3, false), BY).facts());
   }
 

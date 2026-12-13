@@ -28,7 +28,8 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Optional<CardId> parent, List<CardId> blockers, List<CardId> relations,
     ChildCounts children, int attachments, Optional<Archival> archival,
     Revision revision, Optional<RunReservation> run,
-    Optional<StepDelegation> delegation) {
+    Optional<StepDelegation> delegation,
+    Optional<CapacityWait> capacityWait) {
 
   public static final int TITLE_MAX_LENGTH = 200;
   public static final int DESCRIPTION_MAX_LENGTH = 10_000;
@@ -51,6 +52,7 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     Objects.requireNonNull(revision, "revision");
     Objects.requireNonNull(run, "run");
     Objects.requireNonNull(delegation, "delegation");
+    Objects.requireNonNull(capacityWait, "capacityWait");
     labels = List.copyOf(labels);
     blockers = List.copyOf(blockers);
     relations = List.copyOf(relations);
@@ -92,6 +94,28 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
           "o cartão não repete relação nem se relaciona consigo: "
               + id.value());
     }
+    if (capacityWait.filter(wait -> !wait.card().equals(id)).isPresent()) {
+      throw new IllegalArgumentException(
+          "a espera por vaga é de outro cartão: " + id.value());
+    }
+  }
+
+  /**
+   * O cartão que não espera vaga na coluna de um marco: qualquer cartão fora
+   * de uma espera ({@link CardCapacityWaits}).
+   */
+  public Card(CardId id, BoardId board, ColumnId column, long number,
+      Position position, String title, String description,
+      Optional<CardTypeId> type, CardFieldValues fields, List<LabelId> labels,
+      Optional<CardDue> due, Checklist checklist, Optional<PersonId> assignee,
+      Optional<CardId> parent, List<CardId> blockers, List<CardId> relations,
+      ChildCounts children, int attachments, Optional<Archival> archival,
+      Revision revision, Optional<RunReservation> run,
+      Optional<StepDelegation> delegation) {
+    this(id, board, column, number, position, title, description, type,
+        fields, labels, due, checklist, assignee, parent, blockers, relations,
+        children, attachments, archival, revision, run, delegation,
+        Optional.empty());
   }
 
   /**
@@ -332,74 +356,90 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     return new Card(id, board, newColumn, number, newPosition, title,
         description, type, fields, labels, due, checklist, assignee, parent,
         blockers, relations, children, attachments, archival, revision, run,
-        delegation);
+        delegation, capacityWait);
   }
 
   Card withType(Optional<CardTypeId> newType, CardFieldValues values) {
     return new Card(id, board, column, number, position, title, description,
         newType, values, labels, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, run, delegation);
+        relations, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   Card withLabels(List<LabelId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, changed, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, run, delegation);
+        relations, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   Card withDue(Optional<CardDue> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, changed, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, run, delegation);
+        relations, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   Card withChecklist(Checklist changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, changed, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, run, delegation);
+        relations, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   Card withAssignee(Optional<PersonId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, changed, parent, blockers,
-        relations, children, attachments, archival, revision, run, delegation);
+        relations, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   Card withParent(Optional<CardId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, changed, blockers,
-        relations, children, attachments, archival, revision, run, delegation);
+        relations, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   Card withBlockers(List<CardId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, changed,
-        relations, children, attachments, archival, revision, run, delegation);
+        relations, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   Card withRelations(List<CardId> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        changed, children, attachments, archival, revision, run, delegation);
+        changed, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   Card withArchival(Optional<Archival> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, changed, revision, run, delegation);
+        relations, children, attachments, changed, revision, run, delegation,
+        capacityWait);
   }
 
   Card withRun(Optional<RunReservation> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
         relations, children, attachments, archival, revision, changed,
-        delegation);
+        delegation, capacityWait);
   }
 
   Card withDelegation(Optional<StepDelegation> changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
         relations, children, attachments, archival, revision, run,
+        changed, capacityWait);
+  }
+
+  Card withCapacityWait(Optional<CapacityWait> changed) {
+    return new Card(id, board, column, number, position, title, description,
+        type, fields, labels, due, checklist, assignee, parent, blockers,
+        relations, children, attachments, archival, revision, run, delegation,
         changed);
   }
 
@@ -407,25 +447,28 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     return new Card(id, board, column, number, position, changed,
         description, type, fields, labels, due, checklist, assignee, parent,
         blockers, relations, children, attachments, archival, revision, run,
-        delegation);
+        delegation, capacityWait);
   }
 
   private Card withDescription(String changed) {
     return new Card(id, board, column, number, position, title, changed,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, children, attachments, archival, revision, run, delegation);
+        relations, children, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   private Card withChildren(ChildCounts changed) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, changed, attachments, archival, revision, run, delegation);
+        relations, changed, attachments, archival, revision, run, delegation,
+        capacityWait);
   }
 
   private Card withAttachments(int count) {
     return new Card(id, board, column, number, position, title, description,
         type, fields, labels, due, checklist, assignee, parent, blockers,
-        relations, children, count, archival, revision, run, delegation);
+        relations, children, count, archival, revision, run, delegation,
+        capacityWait);
   }
 
   private void requireOwn(Attachment attachment) {

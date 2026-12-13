@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
@@ -37,6 +38,14 @@ public final class BindingSamples {
       MilestoneColumn... milestones) {
     return new BindingTerms(trigger, PROCESS, List.of(milestones), List.of(),
         ManualColumnChanges.ALLOWED);
+  }
+
+  /** O vínculo cujo marco espera a vaga da coluna cheia (ADR 0042). */
+  public static BindingTerms waiting(ColumnId trigger,
+      MilestoneColumn... milestones) {
+    return new BindingTerms(new BindingTrigger(trigger, CardTypeMatch.any()),
+        PROCESS, List.of(milestones), List.of(), ManualColumnChanges.ALLOWED,
+        AutomatedMoveAtCapacity.WAIT);
   }
 
   public static BoardBindingVersion version(BoardId board, BindingKey key,
