@@ -108,8 +108,8 @@ describe('contratos do projeto', () => {
     const report = checkContracts(readContractSources(PROJECT_ROOT));
 
     expect(report.problems).toEqual([]);
-    expect(report.schemas).toBe(13);
-    expect(report.examples).toBe(165);
+    expect(report.schemas).toBe(14);
+    expect(report.examples).toBe(175);
   });
 
   it('mantém o mesmo envelope em todos os esquemas', () => {
@@ -288,6 +288,7 @@ describe('readContractSources', () => {
     const read = readContractSources(PROJECT_ROOT);
 
     expect(read.schemas.map((schema) => schema.path)).toEqual([
+      'schemas/card.capacity-wait-expired.v1.json',
       'schemas/card.created.v1.json',
       'schemas/card.milestone-applied.v1.json',
       'schemas/card.milestone-requested.v1.json',
@@ -303,7 +304,7 @@ describe('readContractSources', () => {
       'schemas/task.withdrawn.v1.json',
     ]);
     expect(read.examples[0]?.path).toBe(
-      'examples/card.created.v1/invalid/body-as-text.json',
+      'examples/card.capacity-wait-expired.v1/invalid/body-as-text.json',
     );
   });
 
@@ -323,7 +324,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 13 esquemas e 165 exemplos conferidos',
+      'ok: 14 esquemas e 175 exemplos conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:card.capacity-wait-expired.v1",
+  "title": "card.capacity-wait-expired.v1",
+  "description": "Evento do board para o run: o prazo da espera por vaga na coluna do marco venceu, e a espera saiu da fila. O run abre um incidente no marco que esperava a vaga.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento, que o consumidor registra para descartar a repetição.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "card.capacity-wait-expired.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace do cartão e da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Identificador do cartão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão do cartão depois do vencimento da espera.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "system: o vencimento é do reconciliador das esperas, e não de uma pessoa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o pedido do reconciliador que venceu a espera.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "board"
+    },
+    "occurredAt": {
+      "description": "Instante em que o board venceu a espera, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "body": {
+      "description": "A espera vencida: a execução que pediu o marco, o marco e a coluna cheia.",
+      "type": "object",
+      "required": ["runId", "milestone", "columnId"],
+      "properties": {
+        "runId": {
+          "description": "Execução que pediu o marco e esperava a vaga.",
+          "type": "string",
+          "minLength": 1
+        },
+        "milestone": {
+          "description": "Chave do marco pedido, a mesma do card.milestone-requested.v1.",
+          "type": "string",
+          "minLength": 1
+        },
+        "columnId": {
+          "description": "Coluna do marco, cheia pelo limite rígido, em que a espera estava.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
