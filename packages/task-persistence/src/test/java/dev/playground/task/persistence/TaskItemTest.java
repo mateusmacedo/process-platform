@@ -202,6 +202,22 @@ class TaskItemTest {
   }
 
   @Test
+  void readsBackWhatToUndoOfACompensationTaskAndLeavesItOutOfTheOthers() {
+    HumanTask open = TaskSamples.openTask();
+    TaskForm form = new TaskForm(StepKind.COMPENSATION, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(), Map.of(), Optional.empty(),
+        Optional.of("Estornar o pagamento"));
+    HumanTask task = new HumanTask(open.id(), open.workspace(), open.run(),
+        open.activation(), open.card(), open.board(), open.process(),
+        open.step(), open.stepName(), form, TaskState.OPEN, open.runPause(),
+        Optional.empty(), open.openedAt(), open.revision(), Optional.empty());
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+    assertFalse(TaskItem.of(WORKSPACE, open, STORED).get("form").s()
+        .contains("description"));
+  }
+
+  @Test
   void leavesTheRefusalOutOfATaskWithoutIt() {
     assertFalse(TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED)
         .containsKey("rejection"));
