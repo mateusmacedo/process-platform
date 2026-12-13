@@ -1,16 +1,17 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.Semantics;
 import java.time.Instant;
 import java.util.Objects;
 
 /**
  * O que a lista de versões mostra de cada uma, sem o grafo: o número, o resumo
- * do grafo, a revisão do rascunho que a originou, quem publicou, quando e se
- * está ativa.
+ * do grafo, a revisão do rascunho que a originou, quem publicou, quando, se
+ * está ativa e a semântica de execução com que foi publicada.
  */
 public record VersionSummary(int number, GraphHash hash,
     DraftRevisionId sourceRevision, PersonId author, Instant publishedAt,
-    VersionState state) {
+    VersionState state, Semantics semantics) {
 
   public VersionSummary {
     Objects.requireNonNull(hash, "hash");
@@ -18,6 +19,7 @@ public record VersionSummary(int number, GraphHash hash,
     Objects.requireNonNull(author, "author");
     Objects.requireNonNull(publishedAt, "publishedAt");
     Objects.requireNonNull(state, "state");
+    Objects.requireNonNull(semantics, "semantics");
     if (number < 1) {
       throw new IllegalArgumentException("a versão começa em 1: " + number);
     }

@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Semantics;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -170,6 +171,7 @@ class ProcessDefinitionTest {
     assertEquals(GraphHash.of(GRAPH), version.hash());
     assertEquals(1, version.sourceRevision());
     assertTrue(version.isActive());
+    assertEquals(Semantics.CURRENT, version.semantics());
   }
 
   @Test
@@ -222,7 +224,7 @@ class ProcessDefinitionTest {
     ProcessDefinition.DraftSaved saved = create("Pedido").saveDraft(0,
         new DraftRevisionId("r1"), GRAPH, AUTHOR, AT);
     ProcessVersion stray = new ProcessVersion(4, GRAPH, GraphHash.of(GRAPH),
-        1, AUTHOR, AT, VersionState.ACTIVE);
+        1, AUTHOR, AT, VersionState.ACTIVE, Semantics.CURRENT);
     ProcessDefinition definition = saved.definition();
     DraftRevision revision = saved.revision();
     Graph otherGraph = Graph.empty();
@@ -238,13 +240,14 @@ class ProcessDefinitionTest {
   @Test
   void deactivatesAVersionKeepingItReadable() {
     ProcessVersion version = new ProcessVersion(1, GRAPH, GraphHash.of(GRAPH),
-        1, AUTHOR, AT, VersionState.ACTIVE);
+        1, AUTHOR, AT, VersionState.ACTIVE, Semantics.FIRST);
 
     ProcessVersion deactivated = version.deactivate();
 
     assertFalse(deactivated.isActive());
     assertEquals(VersionState.DEACTIVATED, deactivated.state());
     assertEquals(GRAPH, deactivated.graph());
+    assertEquals(Semantics.FIRST, deactivated.semantics());
   }
 
   @Test
@@ -254,9 +257,9 @@ class ProcessDefinitionTest {
     Revision unsaved = Revision.unsaved();
 
     assertThrows(IllegalArgumentException.class, () -> new ProcessVersion(0,
-        GRAPH, hash, 1, AUTHOR, AT, VersionState.ACTIVE));
+        GRAPH, hash, 1, AUTHOR, AT, VersionState.ACTIVE, Semantics.CURRENT));
     assertThrows(IllegalArgumentException.class, () -> new ProcessVersion(1,
-        GRAPH, hash, 0, AUTHOR, AT, VersionState.ACTIVE));
+        GRAPH, hash, 0, AUTHOR, AT, VersionState.ACTIVE, Semantics.CURRENT));
     assertThrows(IllegalArgumentException.class,
         () -> new DraftRevision(revisionId, 0, AUTHOR, AT, hash));
     assertThrows(IllegalArgumentException.class, () -> new ProcessDefinition(

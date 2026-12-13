@@ -10,6 +10,7 @@ import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.core.domain.port.out.Versions;
 import dev.playground.process.graph.domain.model.RunEvent;
+import dev.playground.process.graph.domain.model.Semantics;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,8 @@ import java.util.Objects;
  *
  * <p>
  * NOTE: o processo precisa existir no workspace, mas o desenho simulado é o
- * do pedido, e não o do rascunho. A simulação recusa por dentro (resposta
+ * do pedido, e não o do rascunho, na semântica corrente, a que a próxima
+ * publicação grava. A simulação recusa por dentro (resposta
  * que não serve, desenho que não começa) devolvendo o resultado com os
  * problemas; só a permissão e o processo falham o {@code Uni}.
  */
@@ -62,6 +64,7 @@ public final class SimulateProcess {
         .flatMap(found -> CalledVersions.ofAllLevels(versions,
             command.workspace(), command.document().graph()))
         .map(published -> simulation.run(command.document().graph(),
-            command.input(), command.answers(), published));
+            command.input(), command.answers(), published,
+            Semantics.CURRENT));
   }
 }

@@ -54,6 +54,105 @@ class FieldRulesTest {
     assertEquals(Severity.ERROR, invalid.severity());
   }
 
+  @ParameterizedTest
+  @CsvSource({"HUMAN_TASK", "APPROVAL"})
+  void asksTheReassignmentForItsAssignee(NodeKind kind) {
+    Node reassigns = node("h", kind).with(NodeField.ON_EXPIRY, "reassign");
+
+    ValidationIssue missing = issue(FieldRules.formatIssues(reassigns),
+        "missing-expiry-assignee:h");
+
+    assertEquals("h: indique o responsável da reatribuição.",
+        missing.message());
+    assertEquals("expiryAssignee", missing.field());
+    assertEquals(Severity.ERROR, missing.severity());
+    assertEquals(List.of(), FieldRules.formatIssues(reassigns.with(
+        NodeField.EXPIRY_ASSIGNEE, new Assignee("card-assignee", null))));
+  }
+
+  @Test
+  void flagsAnUnknownPolicyAndAnAssigneeOfTheReassignmentOutOfTheShapes() {
+    Node human = node("h", NodeKind.HUMAN_TASK)
+        .with(NodeField.ON_EXPIRY, "wait")
+        .with(NodeField.EXPIRY_ASSIGNEE, new Assignee("role", " "));
+
+    List<ValidationIssue> issues = FieldRules.formatIssues(human);
+
+    assertEquals(List.of("invalid-on-expiry:h", "invalid-expiry-assignee:h"),
+        keys(issues));
+    assertEquals("h: política de vencimento inválida.",
+        issues.get(0).message());
+    assertEquals("onExpiry", issues.get(0).field());
+    assertEquals("h: responsável na reatribuição inválido.",
+        issues.get(1).message());
+  }
+
+  @Test
+  void flagsAnUnknownCancelPropagationOfASubprocessOnly() {
+    Node subprocess = node("sp", NodeKind.SUBPROCESS)
+        .with(NodeField.CANCEL_PROPAGATION, "wait");
+    Node task = node("t", NodeKind.TASK)
+        .with(NodeField.CANCEL_PROPAGATION, "wait");
+
+    List<ValidationIssue> issues = FieldRules.formatIssues(subprocess);
+
+    assertEquals(List.of("invalid-cancel-propagation:sp"), keys(issues));
+    assertEquals("sp: propagação do cancelamento inválida.",
+        issues.get(0).message());
+    assertEquals("cancelPropagation", issues.get(0).field());
+    assertEquals(List.of(), FieldRules.formatIssues(task));
+    assertEquals(List.of(), FieldRules.formatIssues(subprocess
+        .with(NodeField.CANCEL_PROPAGATION, "let-finish")));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"HUMAN_TASK", "APPROVAL", "AUTOMATED_TASK", "SEND_MESSAGE"})
+  void flagsAnUndoTooLongAndAnUndoerOutOfTheShapes(NodeKind kind) {
+    Node step = node("h", kind)
+        .with(NodeField.COMPENSATION, "a".repeat(501))
+        .with(NodeField.COMPENSATION_ASSIGNEE, new Assignee("team", "t-1"));
+
+    List<ValidationIssue> issues = FieldRules.formatIssues(step);
+
+    assertEquals(List.of("compensation-too-long:h",
+        "invalid-compensation-assignee:h"), keys(issues));
+    assertEquals("h: o que desfazer passa de 500 caracteres.",
+        issues.get(0).message());
+    assertEquals("compensation", issues.get(0).field());
+    assertEquals("h: responsável da compensação inválido.",
+        issues.get(1).message());
+    assertEquals("compensationAssignee", issues.get(1).field());
+  }
+
+  @Test
+  void acceptsAnUndoUpToTheLimitAnUndoerWithoutTextAndIgnoresOtherKinds() {
+    Node human = node("h", NodeKind.HUMAN_TASK)
+        .with(NodeField.COMPENSATION, " " + "a".repeat(500) + " ")
+        .with(NodeField.COMPENSATION_ASSIGNEE,
+            new Assignee("card-assignee", null));
+    Node undoerOnly = node("h", NodeKind.APPROVAL)
+        .with(NodeField.COMPENSATION_ASSIGNEE, new Assignee("role", "r-1"));
+    Node task = node("t", NodeKind.TASK)
+        .with(NodeField.COMPENSATION, "a".repeat(501))
+        .with(NodeField.COMPENSATION_ASSIGNEE, new Assignee("team", "t-1"));
+
+    assertEquals(List.of(), FieldRules.formatIssues(human));
+    assertEquals(List.of(), FieldRules.formatIssues(undoerOnly));
+    assertEquals(List.of(), FieldRules.formatIssues(task));
+  }
+
+  @Test
+  void acceptsThePoliciesThatDoNotReassignWithoutAssigneeAndIgnoresOtherKinds() {
+    Node opens = node("h", NodeKind.APPROVAL).with(NodeField.ON_EXPIRY,
+        "open-incident");
+    Node task = node("t", NodeKind.TASK).with(NodeField.ON_EXPIRY, "wait");
+
+    assertEquals(List.of(), FieldRules.formatIssues(opens));
+    assertEquals(List.of(), FieldRules.formatIssues(opens
+        .with(NodeField.ON_EXPIRY, "expired-path")));
+    assertEquals(List.of(), FieldRules.formatIssues(task));
+  }
+
   @Test
   void acceptsARoleAPersonAndTheCardAssignee() {
     Node human = node("h", NodeKind.HUMAN_TASK);
@@ -103,8 +202,27 @@ class FieldRulesTest {
     assertEquals("t: indique a data e o horário.",
         FieldRules.formatIssues(timer.with(NodeField.UNTIL,
             "2026-02-31T10:00")).get(0).message());
+    assertEquals("t: indique a data e o horário.",
+        FieldRules.formatIssues(timer.with(NodeField.UNTIL,
+            "2026-12-08T10:00+19:00")).get(0).message());
     assertEquals(List.of(), FieldRules.formatIssues(
-        timer.with(NodeField.UNTIL, "2026-12-08T10:00")));
+        timer.with(NodeField.UNTIL, "2026-12-08T10:00-03:00")));
+  }
+
+  @Test
+  void warnsThatATimerDateWithoutTheOffsetCountsAsUtc() {
+    Node timer = node("t", NodeKind.TIMER).with(NodeField.TIMER_MODE, "until")
+        .with(NodeField.UNTIL, "2026-12-08T10:00");
+
+    List<ValidationIssue> issues = FieldRules.formatIssues(timer);
+
+    assertEquals(1, issues.size());
+    ValidationIssue warning = issues.get(0);
+    assertEquals("until-without-offset:t", warning.key());
+    assertEquals(Severity.WARNING, warning.severity());
+    assertEquals("until", warning.field());
+    assertEquals("t: a data não tem o fuso e vale como horário UTC; abra o"
+        + " rascunho e salve de novo para gravar o fuso.", warning.message());
   }
 
   @Test

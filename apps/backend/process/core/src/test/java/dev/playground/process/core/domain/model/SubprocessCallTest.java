@@ -89,6 +89,36 @@ class SubprocessCallTest {
   }
 
   @Test
+  void flagsTheSubprocessThatTakesTheDrawingPastFiveLevels() {
+    Node deep = node("p", NodeKind.SUBPROCESS).with(NodeField.PROCESS,
+        nested(5));
+    Node limit = node("q", NodeKind.SUBPROCESS).with(NodeField.PROCESS,
+        nested(4));
+    Node task = node("t", NodeKind.TASK).with(NodeField.PROCESS, nested(5));
+    Node empty = node("e", NodeKind.SUBPROCESS);
+
+    List<ValidationIssue> issues = CallRules.depthIssues(Graph.of(
+        List.of(deep, limit, task, empty), List.of()));
+
+    assertEquals(List.of("call-too-deep:p"), keys(issues));
+    assertEquals("p: com ele, o desenho passa de 5 níveis de subprocesso.",
+        issues.get(0).message());
+    assertEquals("process", issues.get(0).field());
+  }
+
+  @Test
+  void theValidationFlagsTheDepthOfTheOwnDrawingOnceAtTheRoot() {
+    Node deep = node("p", NodeKind.SUBPROCESS).with(NodeField.PROCESS,
+        nested(5));
+
+    List<ValidationIssue> issues = new GraphValidator(new FakeExpressions())
+        .validate(around(deep));
+
+    assertEquals(1, keys(issues).stream()
+        .filter("call-too-deep:p"::equals).count());
+  }
+
+  @Test
   void acceptsACallToAReadableVersion() {
     Node call = node("p", NodeKind.SUBPROCESS).with(NodeField.CALLED,
         CALLED);

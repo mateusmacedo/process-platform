@@ -18,6 +18,6 @@ public record StoredVersion(ProcessVersion version,
   public VersionSummary summary() {
     return new VersionSummary(version.number(), version.hash(),
         sourceRevision, version.author(), version.publishedAt(),
-        version.state());
+        version.state(), version.semantics());
   }
 }
