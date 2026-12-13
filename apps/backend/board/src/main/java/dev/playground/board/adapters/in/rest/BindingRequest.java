@@ -1,5 +1,6 @@
 package dev.playground.board.adapters.in.rest;
 
+import dev.playground.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
 import dev.playground.board.core.domain.model.CardTypeId;
@@ -22,7 +23,9 @@ import java.util.Optional;
  * A versão nova do vínculo. Sem {@code cardTypeMatch}, vale para qualquer
  * tipo de cartão ({@code any}); {@code catalog} pede o {@code cardTypeId}.
  * Sem {@code manualColumnChangesDuringRun}, a pessoa muda a coluna durante a
- * execução ({@code allowed}); marcos e colunas protegidas ausentes são vazios.
+ * execução ({@code allowed}); sem {@code onAutomatedMoveAtCapacity}, o marco
+ * passa do limite rígido da coluna cheia ({@code exceed}); marcos e colunas
+ * protegidas ausentes são vazios.
  */
 public record BindingRequest(@NotBlank String triggerColumnId,
     @Pattern(regexp = "any|default|catalog") String cardTypeMatch,
@@ -31,7 +34,8 @@ public record BindingRequest(@NotBlank String triggerColumnId,
     @NotNull @Min(1) Integer processVersion,
     @Size(max = MAX_ITEMS) List<@NotNull @Valid MilestoneRequest> milestones,
     @Size(max = MAX_ITEMS) List<@NotBlank String> guardedColumnIds,
-    @Pattern(regexp = "allowed|blocked") String manualColumnChangesDuringRun) {
+    @Pattern(regexp = "allowed|blocked") String manualColumnChangesDuringRun,
+    @Pattern(regexp = "wait|exceed") String onAutomatedMoveAtCapacity) {
 
   static final int MAX_ID = 128;
   static final int MAX_ITEMS = 100;
@@ -51,7 +55,10 @@ public record BindingRequest(@NotBlank String triggerColumnId,
         new ProcessVersionRef(processId, processVersion), milestoneColumns(),
         guarded(),
         ManualColumnChanges.of(Optional.ofNullable(manualColumnChangesDuringRun)
-            .orElse(ManualColumnChanges.ALLOWED.value())));
+            .orElse(ManualColumnChanges.ALLOWED.value())),
+        AutomatedMoveAtCapacity
+            .of(Optional.ofNullable(onAutomatedMoveAtCapacity)
+                .orElse(AutomatedMoveAtCapacity.EXCEED.value())));
   }
 
   private List<MilestoneColumn> milestoneColumns() {

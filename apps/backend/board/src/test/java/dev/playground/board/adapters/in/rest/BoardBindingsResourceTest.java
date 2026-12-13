@@ -21,6 +21,7 @@ import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
 import dev.playground.board.adapters.out.rest.ProcessClient;
 import dev.playground.board.core.application.service.BindingSamples;
+import dev.playground.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardLabels;
@@ -178,9 +179,29 @@ class BoardBindingsResourceTest {
         .body("milestones[0].columnId", is("c-doing"))
         .body("guardedColumnIds", contains("c-doing"))
         .body("manualColumnChangesDuringRun", is("blocked"))
+        .body("onAutomatedMoveAtCapacity", is("exceed"))
         .body("activatedBy", is("p-ana"));
     verify(process).version(anyString(), anyString(), anyString(), anyInt());
     assertEquals(1, bindings.versions().size());
+  }
+
+  @Test
+  void keepsTheVersionThatWaitsForTheSlotOfTheFullColumn() throws Exception {
+    grantInLegal("boards:update");
+    publishReviewing();
+
+    given().contentType(ContentType.JSON)
+        .body(ACTIVATION.replace("\"blocked\"}",
+            "\"blocked\", \"onAutomatedMoveAtCapacity\": \"wait\"}"))
+        .when().put(REVIEW).then().statusCode(200)
+        .body("onAutomatedMoveAtCapacity", is("wait"));
+    given().contentType(ContentType.JSON)
+        .body(ACTIVATION.replace("\"blocked\"}",
+            "\"blocked\", \"onAutomatedMoveAtCapacity\": \"queue\"}"))
+        .when().put(REVIEW).then().statusCode(400);
+
+    assertEquals(AutomatedMoveAtCapacity.WAIT,
+        bindings.versions().get(0).terms().atCapacity());
   }
 
   @Test

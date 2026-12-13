@@ -2,6 +2,7 @@ package dev.playground.board.adapters.in.rest;
 
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Archival;
+import dev.playground.board.core.domain.model.CapacityWait;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardDue;
 import dev.playground.board.core.domain.model.CardId;
@@ -36,8 +37,9 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * gravou o pedido de início, que o {@code run} ainda vai atender.
  * {@code delegatedTaskId} é a tarefa do processo de outro cartão que este
  * cartão filho executa, por delegação, ou {@code null}; arquivado, o cartão
- * perde o elo. {@code revision} é a mesma do {@code ETag} que o cartão devolve ao ser
- * lido, criado ou alterado.
+ * perde o elo. {@code capacityWait} é a espera do cartão por vaga na coluna
+ * de um marco (ADR 0042), ou {@code null}. {@code revision} é a mesma do
+ * {@code ETag} que o cartão devolve ao ser lido, criado ou alterado.
  */
 public record CardResponse(String id, String boardId, String columnId,
     long number, String code, String title, String description,
@@ -51,7 +53,9 @@ public record CardResponse(String id, String boardId, String columnId,
     List<String> relatedCardIds, ChildrenResponse children,
     @Schema(nullable = true) ArchivedResponse archived,
     @Schema(nullable = true) String runId, boolean startPending,
-    @Schema(nullable = true) String delegatedTaskId, long revision) {
+    @Schema(nullable = true) String delegatedTaskId,
+    @Schema(nullable = true) CapacityWaitResponse capacityWait,
+    long revision) {
 
   /**
    * Os filhos diretos do cartão: todos e os que estão na coluna de conclusão
@@ -69,6 +73,23 @@ public record CardResponse(String id, String boardId, String columnId,
     static ArchivedResponse of(Archival archival) {
       return new ArchivedResponse(archival.at().toString(),
           archival.root().value());
+    }
+  }
+
+  /**
+   * A espera por vaga: a coluna e o marco, a execução que o pediu, a
+   * chegada na fila e o prazo, em ISO-8601, e o estado ({@code waiting} na
+   * fila; {@code expired}, fora dela, até a nova tentativa).
+   */
+  public record CapacityWaitResponse(String columnId, String milestone,
+      String runId, String since, String deadline,
+      @Schema(enumeration = {
+          "waiting", "expired"}) String state) {
+
+    static CapacityWaitResponse of(CapacityWait wait) {
+      return new CapacityWaitResponse(wait.column().value(), wait.milestone(),
+          wait.run().value(), wait.since().toString(),
+          wait.deadline().toString(), wait.state().value());
     }
   }
 
@@ -116,6 +137,7 @@ public record CardResponse(String id, String boardId, String columnId,
         card.run().map(run -> run.run().value()).orElse(null), startPending,
         card.delegation().map(delegation -> delegation.task().value())
             .orElse(null),
+        card.capacityWait().map(CapacityWaitResponse::of).orElse(null),
         card.revision().value());
   }
 }

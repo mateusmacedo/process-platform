@@ -263,6 +263,12 @@ expect "o cartão guarda o responsável" "$(jq -r .assigneeId "${body}")" "${per
 expect "pôr como responsável quem não participa do workspace responde 400" \
   "$(send_board_json PUT "${cards_path}/${child_id}/assignee" assignee-outsider '{"personId":"smoke-nao-membro"}')" 400
 expect "a recusa do responsável é entrada inválida" "$(jq -r .error.code "${body}")" invalid_input
+expect "ver o cartão filho responde 200" "$(call_board GET "${cards_path}/${child_id}")" 200
+expect "o cartão sem processo não tem espera por vaga" "$(jq -r .capacityWait "${body}")" null
+expect "tentar de novo a espera de um cartão sem espera vencida responde 409" \
+  "$(send_board POST "${cards_path}/${child_id}/capacity-retries" capacity-retry)" 409
+expect "a recusa da nova tentativa é capacity_wait_not_expired" "$(jq -r .error.code "${body}")" \
+  capacity_wait_not_expired
 
 head -c "${attachment_bytes}" /dev/urandom >"${upload}"
 jq -n --rawfile content <(base64 -w 0 "${upload}") \

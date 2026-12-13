@@ -56,6 +56,11 @@ class S3AttachmentFilesTest {
   private record Config(String tableName, String attachmentsBucket)
       implements
         BoardConfig {
+
+    @Override
+    public Duration capacityWaitTimeout() {
+      return Duration.ofHours(24);
+    }
   }
 
   private static <T> T await(Uni<T> pending) {

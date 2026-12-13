@@ -142,6 +142,9 @@ components:
         manualColumnChangesDuringRun:
           type: string
           pattern: allowed|blocked
+        onAutomatedMoveAtCapacity:
+          type: string
+          pattern: wait|exceed
     BindingResponse:
       type: object
       properties:
@@ -166,6 +169,8 @@ components:
           items:
             type: string
         manualColumnChangesDuringRun:
+          type: string
+        onAutomatedMoveAtCapacity:
           type: string
         activatedBy:
           type: string
@@ -323,6 +328,24 @@ components:
           type:
           - string
           - "null"
+    CapacityWaitResponse:
+      type: object
+      properties:
+        columnId:
+          type: string
+        milestone:
+          type: string
+        runId:
+          type: string
+        since:
+          type: string
+        deadline:
+          type: string
+        state:
+          type: string
+          enum:
+          - waiting
+          - expired
     CardActivityResponse:
       type: object
       properties:
@@ -502,6 +525,10 @@ components:
           type:
           - string
           - "null"
+        capacityWait:
+          anyOf:
+          - $ref: "#/components/schemas/CapacityWaitResponse"
+          - type: "null"
         revision:
           type: integer
           format: int64
@@ -4364,6 +4391,87 @@ paths:
       summary: Add
       tags:
       - Card Blockers Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/cards/{cardId}/capacity-retries:
+    post:
+      tags:
+      - Cards Resource
+      parameters:
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Cartão não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O cartão com a espera de volta à fila (capacityWait.state\
+            \ waiting) e o prazo novo, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O cartão não tem espera por vaga vencida (capacity_wait_not_expired),\
+            \ está arquivado, disputa com outro pedido ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O cartão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Retry
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/checklist:
