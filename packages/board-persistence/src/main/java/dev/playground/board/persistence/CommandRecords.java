@@ -1,5 +1,6 @@
 package dev.playground.board.persistence;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -7,6 +8,7 @@ import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardActivity;
 import dev.playground.board.core.domain.model.CardFact;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.Causation;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.Occurrence;
@@ -42,7 +44,8 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * 0037). Depois dos itens do agregado vêm o recibo da chave de idempotência,
  * com a condição de ainda não existir, um evento de outbox por fato e, para o
  * fato de cartão, um item de histórico com o mesmo {@code eventId}, a mesma
- * correlação e a mesma causa. Quando a condição do recibo é a que falha,
+ * correlação e a mesma causa: as do fato, quando ele as traz, ou as do
+ * comando. Quando a condição do recibo é a que falha,
  * outro pedido com a mesma chave gravou
  * antes: o mesmo pedido recebe o recibo dele, e um pedido diferente,
  * {@code idempotency_key_reused}.
@@ -58,7 +61,8 @@ public class CommandRecords {
       + " usada em outro pedido.";
   private static final String DISPUTED = "Outro pedido mudava os mesmos dados"
       + " ao mesmo tempo. Recarregue e tente de novo.";
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final ObjectMapper JSON = new ObjectMapper()
+      .addMixIn(Occurrence.class, OutsideTheBody.class);
   private static final TableSchema<ActivityItem> ACTIVITY_SCHEMA = TableSchema
       .fromBean(ActivityItem.class);
 
@@ -194,16 +198,17 @@ public class CommandRecords {
    * {@code system}), na forma de item da lib {@code outbox}. A causa do
    * comando de uma pessoa é a chave de idempotência; o comando de uma política
    * usa como chave o {@code eventId} do fato que a acionou, que vira a causa
-   * do mesmo jeito.
+   * do mesmo jeito; a resposta a um pedido de marco leva a causa e a
+   * correlação do próprio pedido ({@link #causationOf}).
    */
   private static Map<String, AttributeValue> outbox(Written written,
       DomainFact fact, String eventId, Instant now) {
     Occurrence occurrence = fact.occurrence();
-    CommandContext context = written.context();
+    Causation causation = causationOf(written, fact);
     OutboxEvent event = new OutboxEvent(eventId, fact.type(),
         occurrence.workspaceId(), occurrence.aggregateId(),
         written.versionOf(fact).value(), occurrence.actor(),
-        context.correlationId(), context.idempotencyKey().value(), ORIGIN,
+        causation.correlationId(), causation.causationId(), ORIGIN,
         occurrence.occurredAt(), body(fact));
     return OutboxItem.of(written.workspace().value(), event, now,
         now.plus(OUTBOX_LIFETIME), MESSAGES);
@@ -212,22 +217,28 @@ public class CommandRecords {
   private static Map<String, AttributeValue> activity(Written written,
       DomainFact fact, String eventId) {
     Occurrence occurrence = fact.occurrence();
-    CommandContext context = written.context();
+    Causation causation = causationOf(written, fact);
     CardActivity entry = new CardActivity(eventId, fact.type(),
         occurrence.actor(), Instant.parse(occurrence.occurredAt()),
-        context.correlationId(),
-        Optional.of(context.idempotencyKey().value()), body(fact));
+        causation.correlationId(), Optional.of(causation.causationId()),
+        body(fact));
     return ACTIVITY_SCHEMA.itemToMap(ActivityItem.of(written.workspace(),
         new CardId(occurrence.aggregateId()), entry), true);
   }
 
   /**
-   * Os campos do fato sem a ocorrência, que o envelope já leva, e sem os campos
-   * opcionais vazios (nulos), que o esquema da mensagem não aceita.
+   * A causa e a correlação do fato: as que ele traz, quando sai numa
+   * transação aberta por outro pedido, ou as do comando.
    */
+  private static Causation causationOf(Written written, DomainFact fact) {
+    CommandContext context = written.context();
+    return fact.occurrence().causation().orElseGet(
+        () -> new Causation(context.causationId(), context.correlationId()));
+  }
+
+  /** Os campos do fato sem os opcionais vazios, que o esquema não aceita. */
   static String body(DomainFact fact) {
     ObjectNode fields = JSON.valueToTree(fact);
-    fields.remove("occurrence");
     List<String> absent = new ArrayList<>();
     for (Map.Entry<String, JsonNode> field : fields.properties()) {
       if (field.getValue().isNull()) {
@@ -236,6 +247,15 @@ public class CommandRecords {
     }
     fields.remove(absent);
     return fields.toString();
+  }
+
+  /**
+   * WHY: a ocorrência vai no envelope, e não no corpo; ignorá-la no mapeador
+   * também evita serializar o {@code Optional} da causa, que o Jackson sem o
+   * módulo jdk8 recusa.
+   */
+  @JsonIgnoreType
+  private abstract static class OutsideTheBody {
   }
 
 }

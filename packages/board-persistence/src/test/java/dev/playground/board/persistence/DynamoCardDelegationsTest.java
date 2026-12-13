@@ -19,6 +19,7 @@ import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardDelegating;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMilestones;
+import dev.playground.board.core.domain.model.Causation;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.ProcessTask;
@@ -41,6 +42,8 @@ class DynamoCardDelegationsTest {
   private static final TaskId TASK = new TaskId("run-1.token-3");
   private static final CardId OWNER = new CardId("card-0");
   private static final ObjectMapper JSON = new ObjectMapper();
+  private static final Causation REQUEST = new Causation("evt-1",
+      "correlation-run");
 
   private final MockedDynamo dynamo = new MockedDynamo();
   private final DynamoCards cards = new DynamoCards(dynamo.enhanced,
@@ -143,11 +146,13 @@ class DynamoCardDelegationsTest {
         + "\"milestone\":\"Aprovado\",\"result\":\"applied\","
         + "\"columnId\":\"c-done\"}"), JSON.readTree(
             CommandRecords.body(
-                CardMilestones.applied(coffee(), target, BY).facts().get(0))));
+                CardMilestones.applied(coffee(), target, REQUEST, BY).facts()
+                    .get(0))));
     assertEquals(JSON.readTree("{\"runId\":\"run-1\",\"cardId\":\"card-1\","
         + "\"milestone\":\"Aprovado\",\"result\":\"refused\","
         + "\"columnId\":\"c-done\",\"reason\":\"column_locked\"}"),
         JSON.readTree(CommandRecords.body(CardMilestones
-            .refused(coffee(), target, "column_locked", BY).facts().get(0))));
+            .refused(coffee(), target, "column_locked", REQUEST, BY).facts()
+            .get(0))));
   }
 }

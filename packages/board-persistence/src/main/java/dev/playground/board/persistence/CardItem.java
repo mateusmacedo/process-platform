@@ -48,7 +48,9 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * em {@code runId} e, no texto JSON, em {@code runReservation} ({@link RunJson});
  * os dois ficam fora do item quando o cartão não tem execução. A etapa
  * delegada que o cartão filho executa vai em {@code delegatedTaskId},
- * {@code delegatedOwnerId} e {@code delegatedRunId}, fora do item sem ela.
+ * {@code delegatedOwnerId} e {@code delegatedRunId}, fora do item sem ela. A
+ * espera por vaga na coluna de um marco vai em {@code capacityWait}, no texto
+ * JSON ({@link WaitJson}), fora do item sem ela.
  */
 @DynamoDbBean
 public class CardItem {
@@ -84,6 +86,7 @@ public class CardItem {
   private String delegatedTaskId;
   private String delegatedOwnerId;
   private String delegatedRunId;
+  private String capacityWait;
 
   static CardItem of(WorkspaceId workspace, Card card, Revision stored) {
     CardItem item = new CardItem();
@@ -133,6 +136,7 @@ public class CardItem {
     item.runId = card.run().map(run -> run.run().value()).orElse(null);
     item.runReservation = card.run().map(RunJson::write).orElse(null);
     card.delegation().ifPresent(item::delegate);
+    item.capacityWait = card.capacityWait().map(WaitJson::write).orElse(null);
     return item;
   }
 
@@ -169,7 +173,8 @@ public class CardItem {
         cardIdsOf(relatedTo), childCountsOf(children),
         attachments == null ? 0 : attachments,
         archivalOf(archivedAt, archivedWith), new Revision(revision),
-        RunJson.read(runId, runReservation), delegationOf());
+        RunJson.read(runId, runReservation), delegationOf(),
+        WaitJson.read(capacityWait));
   }
 
   private Optional<StepDelegation> delegationOf() {
@@ -478,5 +483,13 @@ public class CardItem {
 
   public void setRunReservation(String runReservation) {
     this.runReservation = runReservation;
+  }
+
+  public String getCapacityWait() {
+    return capacityWait;
+  }
+
+  public void setCapacityWait(String capacityWait) {
+    this.capacityWait = capacityWait;
   }
 }
