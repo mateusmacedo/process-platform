@@ -3,7 +3,9 @@ package dev.playground.process.core.domain.model;
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalendarText;
+import dev.playground.process.graph.domain.model.ConcurrentItems;
 import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.LoopPasses;
 import dev.playground.process.graph.domain.model.Names;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
@@ -108,8 +110,37 @@ final class FieldRules {
       case TIMER -> timerModeIssues(node);
       case EXCEPTION -> exceptionModeIssues(node);
       case END -> endModeIssues(node);
+      case LOOP -> loopIssues(node);
+      case FOR_EACH -> forEachIssues(node);
       default -> List.of();
     };
+  }
+
+  /** O máximo de passagens do Laço é um inteiro de 1 a 100 (ADR 0041). */
+  private static List<ValidationIssue> loopIssues(Node node) {
+    if (LoopPasses.isValid(node.data().number(NodeField.MAX_PASSES))) {
+      return List.of();
+    }
+    return List.of(ValidationIssue
+        .ofNode("invalid-max-passes", node.id(),
+            node.name() + ": o máximo de passagens precisa ser um número"
+                + " inteiro de " + LoopPasses.MIN + " a " + LoopPasses.MAX
+                + ".")
+        .about(NodeField.MAX_PASSES));
+  }
+
+  /** O teto de itens abertos do "para cada" é um inteiro de 1 a 10. */
+  private static List<ValidationIssue> forEachIssues(Node node) {
+    Double written = node.data().number(NodeField.MAX_CONCURRENCY);
+    if (ConcurrentItems.isValid(written)) {
+      return List.of();
+    }
+    return List.of(ValidationIssue
+        .ofNode("invalid-max-concurrency", node.id(),
+            node.name() + ": o número de itens ao mesmo tempo precisa ser um"
+                + " número inteiro de " + ConcurrentItems.MIN + " a "
+                + ConcurrentItems.MAX + ".")
+        .about(NodeField.MAX_CONCURRENCY));
   }
 
   private static List<ValidationIssue> startModeIssues(Node node) {

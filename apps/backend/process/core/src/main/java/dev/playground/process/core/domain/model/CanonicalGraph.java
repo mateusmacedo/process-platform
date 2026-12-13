@@ -105,6 +105,7 @@ public final class CanonicalGraph {
     return switch (value) {
       case String text -> string(text);
       case Boolean flag -> flag.toString();
+      case Double amount -> number(amount);
       case Duration duration -> duration(duration);
       case Schedule schedule -> schedule(schedule);
       case CalledProcess called -> called(called);
@@ -184,6 +185,7 @@ public final class CanonicalGraph {
     Map<String, String> members = new TreeMap<>();
     members.put("id", string(field.id()));
     putText(members, "initial", field.initial());
+    putText(members, "itemType", field.itemType());
     putText(members, "key", field.key());
     members.put(LABEL, string(field.label()));
     if (field.options() != null) {

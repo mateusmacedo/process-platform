@@ -68,6 +68,7 @@ public final class GraphValidator {
     issues.addAll(innerIssues(flowNodes, published));
     issues.addAll(PairRules.of(level));
     issues.addAll(ParallelJumpRule.of(level));
+    issues.addAll(UndeclaredLoopRule.of(level));
     issues.addAll(edgeIssues(level));
     issues.addAll(dataRules.of(level, owner));
     issues.addAll(CallRules.of(level, published));

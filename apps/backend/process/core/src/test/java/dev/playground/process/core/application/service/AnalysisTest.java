@@ -145,7 +145,7 @@ class AnalysisTest {
         new ListNodeTypes(scenario.grants)
             .execute(new ListNodeTypes.Command(WS)));
 
-    assertEquals(18, types.size());
+    assertEquals(20, types.size());
   }
 
   @Test

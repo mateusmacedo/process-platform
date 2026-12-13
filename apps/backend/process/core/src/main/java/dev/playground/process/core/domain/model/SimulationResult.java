@@ -2,6 +2,7 @@ package dev.playground.process.core.domain.model;
 
 import dev.playground.process.graph.domain.model.RunEffect;
 import dev.playground.process.graph.domain.model.RunOpenStep;
+import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunStepData;
 import dev.playground.process.graph.domain.model.RunStepStates;
@@ -15,7 +16,7 @@ import java.util.Objects;
  * Onde a simulação parou: a trilha (os efeitos em ordem, com a regra que
  * escolheu cada saída), as etapas abertas que pedem ação, o estado de cada
  * etapa e as saídas percorridas para o diagrama, os dados produzidos, o
- * desfecho e os problemas por nó.
+ * andamento de cada Laço em curso, o desfecho e os problemas por nó.
  *
  * <p>
  * NOTE: {@code applied} conta as respostas aceitas; a primeira recusada
@@ -25,7 +26,8 @@ import java.util.Objects;
 public record SimulationResult(Status status, RunStep.Outcome outcome,
     List<RunEffect> trail, List<RunOpenStep> open,
     Map<String, RunStepStates.State> states, List<String> takenExits,
-    Map<String, RunStepData> data, int applied, List<Issue> issues) {
+    Map<String, RunStepData> data, Map<String, RunProgress> progress,
+    int applied, List<Issue> issues) {
 
   public enum Status {
     /** O desenho não pôde começar; o motivo está nos problemas. */
@@ -55,12 +57,14 @@ public record SimulationResult(Status status, RunStep.Outcome outcome,
     states = Collections.unmodifiableMap(new LinkedHashMap<>(states));
     takenExits = List.copyOf(takenExits);
     data = Collections.unmodifiableMap(new LinkedHashMap<>(data));
+    progress = Collections.unmodifiableMap(new LinkedHashMap<>(progress));
     issues = List.copyOf(issues);
   }
 
   static SimulationResult notStarted(Issue issue) {
     return new SimulationResult(Status.NOT_STARTED, null, List.of(),
-        List.of(), Map.of(), List.of(), Map.of(), 0, List.of(issue));
+        List.of(), Map.of(), List.of(), Map.of(), Map.of(), 0,
+        List.of(issue));
   }
 
   public boolean finished() {

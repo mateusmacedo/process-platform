@@ -3,6 +3,7 @@ package dev.playground.process.core.domain.model;
 import dev.playground.process.graph.domain.model.Names;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.StepField;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -11,9 +12,11 @@ import java.util.Set;
 
 /**
  * Campos a preencher precisam de nome, de nomes distintos no nó (o nome é o
- * que a pessoa lê ao resolver a etapa) e, quando são lista, de ao menos uma
- * opção ({@code validation-step-fields.ts}). Tipo de nó sem campos fica de
- * fora.
+ * que a pessoa lê ao resolver a etapa), quando são lista de opções, de ao
+ * menos uma opção ({@code validation-step-fields.ts}) e, quando são lista, do
+ * tipo dos itens: texto, número ou data (ADR 0041). No "para cada", o campo
+ * não pode ser lista, porque o resultado de cada campo já é a lista dos
+ * itens. Tipo de nó sem campos fica de fora.
  */
 final class StepFieldRules {
 
@@ -44,6 +47,16 @@ final class StepFieldRules {
       if (field.lacksOptions()) {
         issues.add(fieldIssue("field-without-options", node, field,
             name + ": a lista \"" + fieldName + "\" não tem opções."));
+      }
+      if (node.kind() == NodeKind.FOR_EACH && field.isList()) {
+        issues.add(fieldIssue("for-each-list-field", node, field,
+            name + ": o resultado de cada item não pode ser uma lista (\""
+                + fieldName + "\")."));
+      }
+      if (field.lacksItemType()) {
+        issues.add(fieldIssue("invalid-list-item-type", node, field,
+            name + ": a lista \"" + fieldName
+                + "\" precisa do tipo dos itens: texto, número ou data."));
       }
     }
     return issues;
