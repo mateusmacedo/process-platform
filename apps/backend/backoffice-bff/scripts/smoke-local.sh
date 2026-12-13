@@ -283,7 +283,7 @@ expect "o process responde a lista de processos pelo BFF" "$(call_panel GET "${p
 expect "a lista de processos do workspace novo vem vazia" "$(jq -c .items "${work_dir}/body")" "[]"
 expect "o process responde o catálogo de nós pelo BFF" \
   "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/node-types")" 200
-expect "o catálogo traz os 18 tipos de nó" "$(jq -r '.items | length' "${work_dir}/body")" 18
+expect "o catálogo traz os 20 tipos de nó" "$(jq -r '.items | length' "${work_dir}/body")" 20
 expect "criar o processo pelo BFF responde 201" \
   "$(write_panel_json POST "${processes_url}" process \
     "$(jq -cn --argjson document "${process_document}" '{name: "Processo smoke", document: $document}')")" 201
