@@ -9,12 +9,14 @@ import dev.playground.board.core.application.service.ListCardActivity;
 import dev.playground.board.core.application.service.ListCards;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.RestoreCard;
+import dev.playground.board.core.application.service.RetryCapacityWait;
 import dev.playground.board.core.application.service.RunStarts;
 import dev.playground.board.core.application.service.ViewCard;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CapacityWaits;
 import dev.playground.board.core.domain.port.out.CardActivities;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 import dev.playground.board.core.domain.port.out.CardTypes;
@@ -27,8 +29,8 @@ import jakarta.enterprise.inject.Produces;
 import java.time.Clock;
 
 /**
- * Os casos de uso do cartão: lista, criação, edição, movimento, arquivo, cópia
- * e histórico.
+ * Os casos de uso do cartão: lista, criação, edição, movimento, arquivo, cópia,
+ * histórico e a nova tentativa da espera por vaga.
  */
 @ApplicationScoped
 public class CardUseCases {
@@ -88,6 +90,14 @@ public class CardUseCases {
       Bindings bindings, Clock clock) {
     return new CopyCard(grants, boards, columns, cards, bindings,
         () -> new CardId(Ids.newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RetryCapacityWait retryCapacityWait(Grants grants, Boards boards,
+      Cards cards, CapacityWaits waits, BoardConfig config, Clock clock) {
+    return new RetryCapacityWait(grants, boards, cards, waits,
+        config.capacityWaitTimeout(), clock);
   }
 
   @Produces

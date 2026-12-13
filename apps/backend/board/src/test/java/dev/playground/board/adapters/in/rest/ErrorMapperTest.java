@@ -74,7 +74,10 @@ class ErrorMapperTest {
             409, "run_paused"),
         Arguments.of(
             (Function<String, BoardError>) BoardError::taskUnavailable, 503,
-            "task_unavailable"));
+            "task_unavailable"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::capacityWaitNotExpired,
+            409, "capacity_wait_not_expired"));
   }
 
   @Test

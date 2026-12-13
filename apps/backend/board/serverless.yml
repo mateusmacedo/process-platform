@@ -333,6 +333,9 @@ functions:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/runs
           method: post
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/cards/{cardId}/capacity-retries
+          method: post
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/delegations
           method: post
 

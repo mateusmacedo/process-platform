@@ -23,7 +23,7 @@ public class FlociProfile implements QuarkusTestProfile {
   private static final String FAKES = "InMemoryBoards,InMemoryColumns,"
       + "InMemoryCardTypes,InMemoryCards,InMemoryReceipts,InMemoryComments,"
       + "InMemoryAttachments,InMemoryAttachmentFiles,"
-      + "InMemoryCardActivities,InMemoryBindings";
+      + "InMemoryCardActivities,InMemoryBindings,InMemoryCapacityWaits";
 
   @Override
   public Map<String, String> getConfigOverrides() {
