@@ -71,9 +71,10 @@ module "process_table" {
 
 # NOTE: dados do serviço run (ADR 0030 e ADR 0040): a projeção da execução, a
 # idempotência e a outbox numa tabela só. O `gsi1` lista as execuções do
-# workspace por estado, o `gsi2`, as execuções do cartão, e o `gsi3`, a outbox
-# pendente. O stream alimenta o publicador da outbox, e o TTL limpa a
-# idempotência e a outbox (ADR 0032).
+# workspace por estado, o `gsi2`, as execuções do cartão, o `gsi3`, a outbox
+# pendente, e o `gsi4`, os incidentes abertos do workspace (ADR 0043). O
+# stream alimenta o publicador da outbox, e o TTL limpa a idempotência e a
+# outbox (ADR 0032).
 module "run_table" {
   source = "../../../modules/dynamodb-table"
 
@@ -85,6 +86,7 @@ module "run_table" {
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
     { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
+    { name = "gsi4", hash_key = "gsi4pk", range_key = "gsi4sk" },
   ]
 }
 
@@ -138,20 +140,23 @@ locals {
   inbox_services                       = ["run", "task", "board"]
 
   message_destinations = {
-    "run.start-requested.v1"       = ["run"]
-    "run.cancel-requested.v1"      = ["run"]
-    "run.pause-requested.v1"       = ["run"]
-    "run.resume-requested.v1"      = ["run"]
-    "card.milestone-applied.v1"    = ["run"]
-    "task.decided.v1"              = ["run", "board"]
-    "task.completion-requested.v1" = ["task"]
-    "task.dispatched.v1"           = ["task"]
-    "run.decision-rejected.v1"     = ["task"]
-    "task.withdrawn.v1"            = ["task"]
-    "run.paused.v1"                = ["task"]
-    "run.resumed.v1"               = ["task"]
-    "run.closed.v1"                = ["task", "board"]
-    "card.milestone-requested.v1"  = ["board"]
+    "run.start-requested.v1"               = ["run"]
+    "run.cancel-requested.v1"              = ["run"]
+    "run.pause-requested.v1"               = ["run"]
+    "run.resume-requested.v1"              = ["run"]
+    "run.signal-requested.v1"              = ["run"]
+    "run.incident-resolution-requested.v1" = ["run"]
+    "card.milestone-applied.v1"            = ["run"]
+    "card.capacity-wait-expired.v1"        = ["run"]
+    "task.decided.v1"                      = ["run", "board"]
+    "task.completion-requested.v1"         = ["task"]
+    "task.dispatched.v1"                   = ["task"]
+    "run.decision-rejected.v1"             = ["task"]
+    "task.withdrawn.v1"                    = ["task"]
+    "run.paused.v1"                        = ["task"]
+    "run.resumed.v1"                       = ["task"]
+    "run.closed.v1"                        = ["task", "board"]
+    "card.milestone-requested.v1"          = ["board"]
   }
 
   inbox_queue_arns = {
