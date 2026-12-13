@@ -4,11 +4,13 @@ Relatório pedido pelo mantenedor em 12/12/2026, às 01:23 (os horários com "~"
 
 ## Decididas pelo mantenedor nesta sessão
 
-| Quando      | Questão                       | Escolha                                                                                                                                 |
-| ----------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 12/12 01:23 | Como conduzir a entrega 04    | "Seguir até finalizar a entrega adotando os caminhos recomendados", registrando tudo neste arquivo                                      |
-| 12/12 01:23 | Pendências que bloqueiam a 04 | Decididas pela recomendação (a delegação acima), cada uma com a entrada própria abaixo                                                  |
-| 12/12 05:31 | Commit, push e PR da entrega  | Commit, push e PR (a recomendação): commits agrupados por projeto, em Conventional Commits, e o PR pelo `pr-create.mjs` com `Closes #7` |
+| Quando      | Questão                                                               | Escolha                                                                                                                                 |
+| ----------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 12/12 01:23 | Como conduzir a entrega 04                                            | "Seguir até finalizar a entrega adotando os caminhos recomendados", registrando tudo neste arquivo                                      |
+| 12/12 01:23 | Pendências que bloqueiam a 04                                         | Decididas pela recomendação (a delegação acima), cada uma com a entrada própria abaixo                                                  |
+| 12/12 05:31 | Commit, push e PR da entrega                                          | Commit, push e PR (a recomendação): commits agrupados por projeto, em Conventional Commits, e o PR pelo `pr-create.mjs` com `Closes #7` |
+| 12/12 10:28 | Os dois achados do SonarCloud e o relatório depois do merge do PR #34 | Ficam sem commit e entram no commit da próxima branch (entrega 05)                                                                      |
+| 12/12 10:29 | Fechamento da 04 (milestone, status update, README, branch local)     | Fazer agora (a recomendação); o que fica sem commit entra no commit da branch da 05                                                     |
 
 ## Pendências do programa resolvidas pela recomendação
 
@@ -1483,3 +1485,43 @@ Registradas às 03:48, na conferência do relatório contra a sessão, e não no
 
 - **Exemplo inválido de data no contrato (04.5)**. Opções: 1) retirar o exemplo `due-at-not-a-date.json` do `task.dispatched.v1`, porque a conferência dos contratos roda com `validateFormats: false` (`packages/contracts/src/check-contracts.ts:35`) e o aceitaria: ganha a conferência coerente com a configuração; perde a prova de formato no contrato (o consumidor recusa a data inválida, decisão F10). 2) ligar a validação de formato no Ajv: perde, porque muda a conferência de todos os esquemas fora do escopo da entrega. Escolhida: 1.
 - **Estado `expired` no `board` (04.7)**. Opções: 1) acrescentar `EXPIRED` ao `TaskState` do `board` (`board/core/.../TaskState.java`), que lê o estado da tarefa no `task` para a delegação: ganha a leitura da tarefa vencida sem cair em "estado desconhecido"; perde nada. 2) deixar o `board` sem o estado: perde, porque `TaskState.of("expired")` voltaria vazio. Escolhida: 1, com o teste de leitura do valor (`ExecutionModelTest`).
+
+### PR #34 (12/12 10:13): checks que falharam sem relação com o código do PR
+
+- **Questão**: no PR [#34](https://github.com/mateusmacedo/process-platform/pull/34), o "Checks" (run 48953232784) parou no `nx sync:check`, com o `@nx/gradle` passando de 10 minutos no `createNodes` (a terceira vez, depois do "E2E" e do "PR rules" do PR #32 em 11/12; o PR não muda arquivo de build e o cache do Gradle foi restaurado), e a "Análise" (run 48953232765) parou antes do SonarCloud, com 1 de 130 testes do `run-worker` falhando (`TemporalExecutionEngineTest.confirmsTheMilestoneOnceAndIgnoresAClosedWorkflow`, linha 237, a espera de 10 s pela atividade do cancelamento, logo depois de um `ACTIVITY_UNKNOWN` do servidor de teste do Temporal); o teste passou nas três rodadas locais da entrega, e o caminho dele não usa o temporizador novo.
+- **Decidido pelo mantenedor** às 10:13: rodar de novo só os jobs que falharam (a recomendação), para ter o resultado do SonarCloud e ver se o teste falha de novo; se falhar, a causa é investigada no teste.
+- **Fonte**: logs dos jobs 150565140938 e 150565140697; `git diff main..HEAD` sem arquivo de build.
+
+### PR #34 (12/12 10:28): a nova rodada e os dois achados do SonarCloud
+
+- **Resultado da nova rodada**: todos os checks do PR passaram ("Checks" em 13 min, "Análise" em 11 min, com o teste do `run-worker` passando); o quality gate do SonarCloud no PR ficou `OK` (cobertura do código novo 98,0%, duplicação 0,2%), com dois achados abertos de severidade MINOR.
+- **Achados**: `typescript:S7765` em `processos/model/draft-fields.ts:257` (`.some()` para conferir a presença de um valor) e `typescript:S7503` em `processos/tarefas/task-inbox-test-kit.tsx:127` (função `async` sem `await`).
+- **Opções**: 1) corrigir os dois na causa: `.includes()` sobre a lista das formas, depois de conferir que o valor é texto; e o falso devolvendo `Promise.resolve(...)` sem `async`, como `quadro/service-board-commands-test-kit.ts:72` já faz: ganha o PR sem achado, como a rule `github-tracking` exige antes do merge; perde nada. 2) deixar para depois: perde, porque a rule proíbe deixar achado como pendência no PR.
+- **Escolhida**: 1.
+- **Por quê**: rules `github-tracking` e `ci-quality` (achado corrigido na causa, sem suprimir).
+- **Validação**: 4 specs do painel (56 testes) sem falha; `biome check` dos dois arquivos limpo; `tsc` só com o erro anterior de `use-bff-session.spec.tsx:55`.
+- **Fonte**: `search_sonar_issues_in_projects` e `get_project_quality_gate_status` do PR 34 às 10:28.
+
+### Fechamento (12/12 10:30): a #33 aberta na milestone 04
+
+- **Questão**: a milestone "04 Tarefas humanas" tem a #7 e o PR #34 fechados e a [#33](https://github.com/mateusmacedo/process-platform/issues/33) aberta (achados do SonarCloud do PR #32, trabalho transversal aberto durante a 04).
+- **Opções**: 1) levar a #33 para a milestone "05 Paralelismo, capacidade e coleções" e fechar a 04: ganha a 04 fechada com tudo dela fechado, e a #33 na entrega em curso, como a rule manda para o trabalho transversal; perde nada. 2) fechar a 04 com a #33 aberta: perde a milestone coerente (fechada com issue aberta). 3) deixar a 04 aberta até a #33 fechar: perde a regra "a milestone fecha quando a issue da entrega fecha".
+- **Escolhida**: 1.
+- **Por quê**: rule `github-tracking` ("Trabalho transversal entra na milestone da entrega em andamento"; "A milestone fecha quando a issue da entrega fecha").
+- **Fonte**: `gh issue list --milestone '04 Tarefas humanas' --state open` às 10:30.
+
+### Fechamento (12/12 10:30): status update e cronograma
+
+- **Questão**: a 04 fechou em 12/12, dois dias antes do fim previsto (14/12), e a rule pede um status update a cada entrega fechada.
+- **Opções**: 1) `ON_TRACK`, de 2026-12-01 a 2026-12-31, mantendo o cronograma das próximas entregas: ganha o critério de 11/12 (antecipar é decisão do mantenedor); perde o ganho de dois dias no cronograma. 2) antecipar a 05 e as seguintes: perde, porque é mudança de cronograma que o mantenedor decide.
+- **Escolhida**: 1.
+- **Por quê**: o mesmo critério do fechamento da 03 (relatório da 03, "status update").
+- **Fonte**: `plans/backend/README.md` (cronograma); corpo em `/tmp/claude-1000/s/325280143504/scratchpad/status-update-04.md`.
+
+### Fechamento (12/12 10:30): resultado
+
+- Branch local `feat/GH-7-human-tasks` apagada (era `c5c79247`; os 21 commits estão na `main`, `git cherry` só com `-`); `main` local atualizada em `b317869d`, com as alterações pendentes levadas pelo stash.
+- Milestone "04 Tarefas humanas" fechada (2 fechados, 0 abertos), depois de a #33 passar para a 05.
+- Status update publicado no Project 6: `ON_TRACK`, de 2026-12-01 a 2026-12-31.
+- `plans/backend/README.md`: 04 `concluída` na tabela, "12/12 (concluída)" no cronograma e a linha de 12/12 no Registro.
+- Sem commit, para a próxima branch (decisão do mantenedor): as duas correções do SonarCloud, este relatório e o README do programa. O fechamento da 03 continua na worktree da #33.

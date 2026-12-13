@@ -1,71 +1,82 @@
 # 05. Paralelismo, capacidade e coleções
 
-Estado: não iniciada | Depende de: 03 | Itens do levantamento: 4, 6
+Estado: concluída (commit e PR aguardam o mantenedor) | Depende de: 03 | Itens do levantamento: 4, 6 | Issue: [#8](https://github.com/mateusmacedo/process-platform/issues/8) | Relatório: [decisões da 05](./05-relatorio-de-decisoes.md)
 
 ## Objetivo
 
-Fechar a entrega 2 da proposta (seção 9): os dois ramos do exemplo rodam, a revisão abre uma vez depois de ambos, a coluna cheia faz o cartão mostrar "aguardando vaga", a vaga liberada faz o processo avançar uma vez, e a disputa pela última vaga respeita o limite. Trazer também a iteração por coleção ("para cada", com teto de concorrência) e o laço declarado com limite de iterações e saída por esgotamento. O paralelo em si já executa desde a 03 (paridade, P07); aqui ele é aceito junto da capacidade.
+Fechar a entrega 2 da proposta: os dois ramos do exemplo rodam, a revisão abre uma vez depois de ambos, a coluna cheia faz o cartão mostrar "aguardando vaga", a vaga liberada faz o processo avançar uma vez, e a disputa pela última vaga respeita o limite. Trazer também o tipo de dado lista, a iteração por coleção ("para cada", com teto de concorrência) e o laço declarado, com limite de passagens e saída por esgotamento. O paralelo em si já executa desde a 03 (paridade dos 18 tipos, P07); aqui ele é aceito junto da capacidade, com a espera do marco deixando de travar os outros ramos.
+
+Plano realinhado em 12/12/2026 (05.1) aos serviços `board`, `process`, `run` e `task` e ao Temporal: o texto anterior falava do serviço único `workflow` e do Step Functions (`Map`, `Choice`). A proposta citada como fonte não existe no repositório; o plano segue o que os planos transcrevem dela (relatório da 05).
 
 ## Estado atual (com evidência: caminho de arquivo)
 
-- WIP rígido só barra movimento de pessoa; na 03, o marco pedido pelo processo ignora o WIP rígido (lacuna declarada no plano 03). Não existem "aguardando vaga", retentativa ao liberar vaga, reconciliador nem espera com prazo (item 4).
-- Contador atômico e `409 column_wip_limit` para movimento de pessoa: feitos na 01.
-- Iteração: não existe "para cada" nem campo de lista; retrabalho só por ligação de volta, com teto de 1000 passos no motor do navegador (item 6; `shared/process/engine*.ts`, retirado na 03, e o equivalente compilado na 02).
-- Tipos de dado das etapas: número, sim ou não e texto, data como texto (ADR 0019); não há lista.
-- `Parallel` e `Map` com `MaxConcurrency` provados no Floci na 00.4.
+- **Marco e WIP**: o marco pedido pelo processo move o cartão com `WipAdmission.BEYOND_LIMIT` e ignora o WIP rígido (`apps/backend/board/core/.../application/service/ApplyMilestone.java:163`; `Column.admitBeyondLimit()` cita a 05). A ocupação é o campo `occupancy` no item da coluna, com condição de revisão (3 tentativas, depois `409 conflict`; `WriteAttempts.java`). As políticas `FollowDoneChildren`, `CloseCardRun` e `FinishDelegatedCard` recusam no limite. Não existem espera por vaga, retentativa, reconciliador nem prazo.
+- **Vínculo**: `PUT /v1/workspaces/{workspaceId}/boards/{boardId}/bindings/{bindingKey}` substitui a versão inteira; campos em `BindingTerms`, `BindingRequest` e no OpenAPI do `board`; não há `onAutomatedMoveAtCapacity`.
+- **Eventos do `board`**: a função `stream` do `board-consumer` já lê o stream da tabela (`OutboxFacts`: `card.moved.v1` com origem diferente do destino e `card.archived.v1`), e a `sweep` roda a cada minuto. `card.moved.v1` não tem regra no barramento.
+- **Workflow do `run`**: `InterpreterWorkflow` espera a resposta do marco (sinal `milestoneAnswered`, casado pela chave do marco) dentro do laço principal, sem prazo: durante a espera, decisões, pausa e vencimentos dos outros ramos ficam parados (`apps/backend/run/worker/.../engine/InterpreterWorkflow.java:353-380, 527-545`). Nenhum histórico gravado para o replay tem marco.
+- **Interpretador**: `packages/process-graph` (`Interpreter`, `RunSettle`, `RunJoins`), puro, usado pela simulação do `process` e pelo workflow do `run` (ADR 0039). Paralelo são várias fichas no estado. O teto `RunSettle.AUTOMATIC_STEP_LIMIT = 1000` é de passos automáticos por avanço; laço com etapa humana não tem limite.
+- **Validação**: `GraphValidator` (`process-core`) aceita ligação de volta se o ciclo alcança um Fim (só `no-exit` e `loops-back`); `validation-parity/demo-4-v1.json` e 3 fixtures têm ciclo.
+- **Catálogo**: `NodeTypes.java` com 18 tipos, `VERSION = 2`; o golden `apps/backend/process/src/test/resources/node-types.json`; o esqueleto do e2e em `apps/frontend/backoffice-e2e/src/support/process-service/node-types.json`.
+- **Tipos de dado**: só número, sim ou não e texto (data como texto), ADR 0019; valores `Double|Boolean|String` (`RunStepData`); `task.decided.v1` recusa lista (`examples/.../invalid/values-as-list.json`). O tipo de campo está repetido em `StepField`, nos `TaskForm` do `run` e do `task`, em `task.dispatched.v1`, no OpenAPI do `task` e em 5 arquivos do painel.
+- **Painel**: a face do cartão só conhece `card.run { runId, startPending }` (`process-badge.tsx`); o estado detalhado mora em `card-run-situation.ts`; os leitores de contrato rejeitam valor desconhecido (`run-contract.ts`, `run-steps-contract.ts`, `binding-contract.ts`) e o editor descarta campo e tipo que não conhece (`draft-fields.ts`, `draft.ts`, `step-fields.ts`). Não há motor nem aviso de "acima do limite" para movimento automático no painel.
 
 ## Escopo
 
 ### Backend (serviço, contexto, porta, adaptador, rotas /v1 com códigos de erro)
 
-- Contexto `board`: `CapacityWait` (cartão, marco, coluna, `runId`, `activationId`, prazo), criada na mesma transação em que o `ApplyMilestone` encontra a coluna cheia, com `onAutomatedMoveAtCapacity: "wait"` no vínculo (proposta, seção 3). A ativação fica "aguardando capacidade" e o token do marco só é confirmado quando o movimento entra.
-- Retentativa: a saída de um cartão da coluna (evento `card.moved.v1` lido do stream) tenta a espera mais antiga daquela coluna, com condição, uma por vaga. Reconciliador agendado recupera avisos perdidos. Prazo vencido: falha visível no cartão com ação de tentar de novo (a intervenção definida chega na 06).
-- Contexto `process`: tipo de nó "para cada" (fonte: um campo de lista; teto de concorrência; atividade por item; resultados por chave), compilado em `Map` com `MaxConcurrency`, uma `activationId` por item; laço declarado (origem, destino, limite de iterações, saída por esgotamento), compilado com contador na entrada do estado e `Choice`. O simulador e a validação acompanham.
-- Rotas: nenhuma nova. `GET /v1/runs/{id}` passa a mostrar ativações aguardando capacidade e as iterações; `PUT /v1/boards/{id}/bindings/{key}` aceita `onAutomatedMoveAtCapacity`.
-- Erros novos: `422` em `issues` para laço sem limite, "para cada" sem fonte de lista ou teto acima do máximo.
+- **`board`, espera por vaga**: opção `onAutomatedMoveAtCapacity` (`wait` ou `exceed`; ausente vale `exceed`) no vínculo. Com `wait` e a coluna de destino cheia pelo limite rígido, o `ApplyMilestone` cria a espera na mesma transação: item da espera na partição do quadro, ordenado pela chegada, e o resumo `capacityWait` no cartão (coluna, marco, execução, `eventId` do pedido, desde quando, prazo, estado `waiting` ou `expired`). A resposta ao `run` (`card.milestone-applied.v1`) só sai quando o cartão entra na coluna.
+- **Admissão**: a saída de um cartão da coluna (`card.moved.v1`, `card.archived.v1`, inclusive de descendente) e o aumento ou a remoção do limite (`column.wip-limit-set.v1`, `column.wip-limit-removed.v1`), lidos pela função `stream` do `board-consumer`, tentam a espera mais antiga da coluna, uma por vaga, com a condição de revisão da coluna; a disputa não trava o lote. O reconciliador agendado (`rate(1 minute)`) tenta as esperas com vaga e vence as de prazo passado (prazo pela configuração do serviço, 24 horas por padrão).
+- **Prazo vencido**: a espera sai da fila e o cartão mostra a falha; `POST /v1/workspaces/{workspaceId}/cards/{cardId}/capacity-retries` (`boards:update`, `Idempotency-Key`) põe a espera de novo no fim da fila com prazo novo. Erros: `409 capacity_wait_not_expired` (não há espera vencida), `404 not_found` (o código que o serviço já usa para cartão ausente).
+- **Fim da espera sem vaga**: `run.closed.v1` desfaz a espera; arquivar o cartão ou remover a coluna respondem `refused` (`card_archived`, `column_removed`).
+- **`run`, workflow**: a espera do marco deixa de travar o laço: o resto do passo fica estacionado, a resposta entra na fila do laço e projeta o que ficou; atrás de `Workflow.getVersion`, com histórico gravado com marco. Sem mudança de contrato.
+- **Tipo lista (P26, ADR 0041)**: campo `list` com `itemType` (`text`, `number`, `date`) e até 100 itens, no `process-graph`, no `process-cel` (casos de conformidade de lista), nos contratos `task.decided.v1` e `task.dispatched.v1`, nos `TaskForm` do `run` e do `task` e no OpenAPI do `task`.
+- **Laço declarado (P25, ADR 0041)**: bloco `loop` (`maxPasses` de 1 a 100; saídas `next` e `exhausted`), contador no `RunState`; regra `undeclared-loop` na publicação, com a correção sugerida; catálogo na versão 3.
+- **"Para cada" (ADR 0041)**: bloco `for-each` (`source` de lista, `maxConcurrency` de 1 a 10, campos do resultado), uma ficha e uma ativação por item, teto e fila no `RunState`, resultado como lista por campo; o item (`index`, `value`) na ativação, no `task.dispatched.v1` (opcional) e no `GET .../runs/{runId}`; progresso (`done`, `total`) do "para cada" e do Laço no `stepStates`.
+- **Erros novos** (`422 invalid_graph`, em `issues`): `undeclared-loop`, `invalid-max-passes`, `missing-for-each-source`, `for-each-source-not-list`, `invalid-max-concurrency`; e os de campo `invalid-list-item-type`.
 
 ### BFF (rotas, allowlist, o que repassa)
 
-- Nada novo (rotas já liberadas). Conferir que a allowlist não precisa mudar.
+- Liberar `POST .../cards/{cardId}/capacity-retries`; as demais rotas já passam (o corpo não é inspecionado).
 
 ### Painel (tela, rota, item de menu, permissão, estados carregando/vazio/erro)
 
-- Cartão: estado "aguardando vaga" com coluna, ocupação, limite, desde quando e prazo (proposta, seção 1, "Para quem acompanha").
-- Configuração do vínculo: opção do que fazer quando o destino automático está cheio.
-- Editor: bloco "Para cada" e configuração de laço declarado, com erros por nó vindos da API.
-- Diagrama da execução: iterações e ramos com estado próprio.
+- **Cartão**: selo "Aguardando vaga" na face; na seção "Processo", a situação com coluna, ocupação, limite, desde quando e prazo, e, vencida, a falha com "Tentar de novo" (`boards:update`); textos dos fatos novos no histórico.
+- **Vínculo**: opção "Quando a coluna do marco estiver cheia" (esperar vaga ou passar do limite), com `wait` no vínculo novo.
+- **Editor**: campo de lista nas etapas e no formulário da tarefa; blocos "Laço" e "Para cada" na paleta, com configuração e erros por nó vindos da API.
+- **Execução**: o item na tarefa e no cartão; no diagrama, o progresso do "para cada" e as passagens do Laço, e as ativações por item com chave própria.
 
 ### Infra (o que é Terraform e em qual camada L0-L6; o que é serverless.yml; parâmetros SSM novos no caminho canônico)
 
-- `serverless.yml`: consumidor das saídas de coluna (pelo stream ou pela fila de eventos, conforme a P12) e agenda do reconciliador de esperas. Sem recurso novo de Terraform.
+- `serverless.yml` do `board-consumer`: função do reconciliador de esperas (`rate(1 minute)`) e a leitura dos fatos novos na `stream`. `serverless.yml` do `board`: rota nova. Sem recurso novo de Terraform; sem parâmetro SSM novo.
 
 ### Retirada do TypeScript (o que sai do painel nesta entrega, por D2)
 
-- Nada de regra resta no painel sobre isso depois da 03. Sai, se ainda existir, o aviso de "acima do limite" calculado no painel para movimentos automáticos.
+- Nada a retirar: o painel não calcula aviso para movimento automático (conferido no 05.1). O comentário de domínio de `quadro/model/board.ts` sobre a entrada acima do limite muda junto com a opção.
 
 ## Fora de escopo
 
-- Intervenção aberta por vencimento da espera (06).
-- Limite de concorrência agregado por conector (07).
+- Intervenção aberta pelo vencimento da espera (06).
+- Atividade de cada item concluída por worker e limite de concorrência agregado por conector (07).
 - Notificação em tempo real da vaga liberada (08).
+- Espera por vaga nas políticas `FollowDoneChildren`, `CloseCardRun` e `FinishDelegatedCard`, que continuam recusando.
 
 ## Passos
 
-- [ ] 05.1 Resolver com o mantenedor P25 e P26. Pronto quando registradas e, a P26, num ADR que atualiza o ADR 0019.
-- [ ] 05.2 Núcleo: `CapacityWait` e as regras de fila por coluna (mais antiga primeiro). Pronto quando `pnpm nx test workflow-core` passa com cobertura acima de 90%.
-- [ ] 05.3 `ApplyMilestone` com a coluna cheia cria a espera na mesma transação; `onAutomatedMoveAtCapacity` no vínculo. Pronto quando os testes cobrem coluna cheia e coluna com vaga.
-- [ ] 05.4 Retentativa na liberação de vaga, uma espera por vaga, com condição. Pronto quando o teste mostra o processo avançando uma vez só.
-- [ ] 05.5 Reconciliador de esperas e prazo vencido. Pronto quando o teste recupera um aviso perdido e vence uma espera.
-- [ ] 05.6 Teste de integração com o Floci: coluna cheia, duas vagas liberadas ao mesmo tempo, duas esperas; cada uma avança uma vez. Pronto quando passa.
-- [ ] 05.7 Tipo de dado lista (P26) nas etapas e no dialeto CEL (conformidade de 02.6 ampliada). Pronto quando os casos novos passam.
-- [ ] 05.8 "Para cada": catálogo, validação, simulador e compilador para `Map`. Pronto quando os testes de arquivo esperado e o teste de equivalência da 02.17 cobrem o tipo novo.
-- [ ] 05.9 Laço declarado (P25): catálogo, validação, simulador e compilador; o publicador recusa ligação de volta não declarada com uma correção sugerida. Pronto quando os testes cobrem limite atingido e saída por esgotamento.
-- [ ] 05.10 Contrato, implantação e smoke (coluna cheia e liberação). Pronto quando `pnpm nx smoke workflow` passa.
-- [ ] 05.11 Conferir a allowlist do BFF. Pronto quando nada falta e `pnpm nx test backoffice-bff` passa.
-- [ ] 05.12 Painel: estado "aguardando vaga" no cartão e a opção no vínculo. Pronto quando os testes de unidade cobrem o estado.
-- [ ] 05.13 Painel: "Para cada" e laço declarado no editor; iterações no diagrama. Pronto quando os testes de unidade passam.
-- [ ] 05.14 E2E (P05) da espera por vaga e de um processo com "para cada". Pronto quando `pnpm nx e2e backoffice-e2e` passa.
-- [ ] 05.15 Conferência pela tela, no navegador, com o Floci: o roteiro da entrega 2 (seção 9). Pronto quando anotado no Registro e a validação de fechamento passou.
+- [x] 05.1 Resolver a P25 e a P26, realinhar o plano aos quatro serviços e ao Temporal e registrar a P26 num ADR que amplia o ADR 0019. Pronto quando as escolhas estão no relatório e no Registro, o ADR 0041 existe e o plano foi reescrito.
+- [x] 05.2 `board-core`: opção do vínculo, `CapacityWait` e a fila por coluna (mais antiga primeiro), `ApplyMilestone` criando a espera, admissão de uma espera por vaga, prazo, retentativa, desfecho no `run.closed.v1`, no arquivamento e na remoção da coluna; ADR 0042 da espera por vaga. Pronto quando `./gradlew --no-daemon -Pcoverage :board-core:test :board-core:jacocoTestCoverageVerification` passa e os testes cobrem coluna cheia, coluna com vaga e a disputa pela última vaga.
+- [x] 05.3 `board-persistence` e `board` (HTTP): item da espera, `capacityWait` no cartão, opção no vínculo, `POST .../capacity-retries` e OpenAPI. Pronto quando os testes do `board` passam com cobertura.
+- [x] 05.4 `board-consumer`: retentativa pela `stream` e reconciliador agendado. Pronto quando o teste recupera um aviso perdido, vence uma espera e mostra o processo avançando uma vez só.
+- [x] 05.5 `run-worker`: a espera do marco sem travar o laço, atrás de `Workflow.getVersion`, e um histórico gravado com marco. Pronto quando o teste de dois ramos (um esperando o marco, outro decidindo) e o replay dos históricos passam.
+- [x] 05.6 Teste de integração com o Floci, implantação e smoke: coluna cheia, duas vagas liberadas ao mesmo tempo, duas esperas, cada uma avança uma vez. Pronto quando o teste e `pnpm nx smoke board` e `pnpm nx run run:smoke:journey` passam.
+- [x] 05.7 BFF: liberar a rota de tentar de novo. Pronto quando `pnpm nx test backoffice-bff` passa.
+- [x] 05.8 Painel: "aguardando vaga" no cartão, "Tentar de novo", a opção no vínculo, os textos do histórico e os fakes. Pronto quando os testes de unidade cobrem os estados da espera.
+- [x] 05.9 Tipo lista (P26) de ponta a ponta: `process-graph`, conformidade da CEL, contratos, `run`, `task` e o painel (campo no editor e no formulário da tarefa). Pronto quando os casos novos passam em cada projeto.
+- [x] 05.10 Laço declarado (P25) de ponta a ponta: catálogo, validação com a correção sugerida (e as fixtures com ciclo), interpretador, simulação e o bloco no editor, com as passagens no diagrama. Pronto quando os testes cobrem limite atingido, saída por esgotamento e laço interno que recomeça.
+- [x] 05.11 "Para cada" de ponta a ponta: catálogo, validação, interpretador, simulação, workflow e despacho por item, `item` no contrato e na leitura da execução, e o painel (bloco no editor, item na tarefa e no cartão, progresso no diagrama). Pronto quando o teste de equivalência cobre os 20 tipos, os históricos novos passam no replay e os testes do painel passam.
+- [x] 05.12 Implantação e smoke das coleções: o "para cada" respeita o teto no Floci (tarefas abertas contadas no `task`). Pronto quando o teste de integração e os smokes do `process`, do `run` e do `task` passam.
+- [x] 05.13 Retirada (D2): conferir que nada resta no painel e ajustar o comentário de domínio. Pronto quando `rg` não acha regra de capacidade no painel.
+- [x] 05.14 E2E (P05) da espera por vaga e de um processo com lista, "para cada" e Laço. Pronto quando `pnpm nx e2e backoffice-e2e` passa.
+- [x] 05.15 Conferência pela tela, no navegador, com o Floci: o roteiro da entrega 2 e um processo com "para cada" e Laço. Pronto quando anotado no Registro e a validação de fechamento passou.
 
 ## Validação (comandos exatos do repo, um por vez; smoke no Floci; e2e)
 
@@ -74,33 +85,56 @@ Fechar a entrega 2 da proposta (seção 9): os dois ramos do exemplo rodam, a re
 ~/.claude/bin/heavy-run 'pnpm nx affected -t test'
 ~/.claude/bin/heavy-run 'pnpm nx affected -t typecheck'
 ~/.claude/bin/heavy-run 'pnpm nx affected -t build'
-~/.claude/bin/heavy-run './gradlew -Pcoverage :workflow-core:test :workflow-core:jacocoTestCoverageVerification'
-~/.claude/bin/heavy-run './gradlew -Pcoverage :workflow:test :workflow:jacocoTestCoverageVerification'
-~/.claude/bin/heavy-run 'pnpm nx run-many -t spotlessCheck -p workflow workflow-core'
+~/.claude/bin/heavy-run './gradlew --no-daemon -Pcoverage :board-core:test :board-core:jacocoTestCoverageVerification'
+~/.claude/bin/heavy-run './gradlew --no-daemon -Pcoverage :process-graph:test :process-graph:jacocoTestCoverageVerification'
+~/.claude/bin/heavy-run 'pnpm nx run-many -t spotlessCheck -p board board-core board-consumer board-persistence process process-core process-graph process-cel run run-core run-worker task task-core'
+~/.claude/bin/heavy-run 'pnpm nx validate contracts'
 ~/.claude/bin/heavy-run 'pnpm format:check'
-pnpm nx deploy workflow
-pnpm nx smoke workflow
+pnpm nx run infra-local:local:provision
+pnpm nx deploy board
+pnpm nx smoke board
+pnpm nx run run:smoke:journey
+pnpm nx smoke task
 ~/.claude/bin/heavy-run 'pnpm nx e2e backoffice-e2e'
 ```
 
 ## Critérios de aceite (ligados à seção 9 da proposta quando couber)
 
-- Entrega 2 da seção 9 inteira, demonstrada pela tela no Floci.
-- "Para cada" respeita o teto de concorrência (contado no Floci, como na 00.4).
-- Laço declarado para no limite e segue pela saída de esgotamento.
+- Entrega 2 da proposta inteira, demonstrada pela tela no Floci: os dois ramos rodam, a revisão abre uma vez, a coluna cheia mostra "aguardando vaga", a vaga liberada faz o processo avançar uma vez e a disputa pela última vaga respeita o limite.
+- Um ramo esperando vaga não impede o outro ramo, já despachado, de ser decidido nem de vencer o prazo (o ramo aberto no mesmo passo do marco espera junto; ADR 0042).
+- "Para cada" respeita o teto de concorrência, contado no Floci pelas tarefas abertas.
+- Laço declarado para no limite e segue pela saída de esgotamento; a publicação recusa o ciclo sem Laço com a correção sugerida.
 
 ## Riscos e como voltar atrás
 
-- **Coluna disputada**: a fila de esperas por coluna concentra escrita; medir com a carga da proposta (seção 3).
-- **Grafos antigos com ligação de volta** deixam de publicar (P25): dados locais são descartáveis; a mensagem do erro indica a correção.
-- **Limite de 256 KiB por estado** com coleções grandes (proposta, seção 5): o "para cada" recebe a lista por referência no S3 acima do orçamento.
-- Voltar atrás: `git revert`; a opção `onAutomatedMoveAtCapacity` volta a ignorar o WIP como na 03.
+- **Coluna disputada**: a fila de esperas por coluna concentra escrita na partição do quadro; medir com o padrão do `FlociConcurrencyTest` (a proposta, com os números de carga, não existe).
+- **Workflow versionado**: a espera sem trava e o "para cada" mudam os comandos do workflow; execuções em andamento seguem pelo `Workflow.getVersion` e pelo replay dos históricos gravados.
+- **Desenhos com ciclo** deixam de publicar (P25): dados locais são descartáveis; a mensagem do erro indica a correção; as fixtures mudam junto.
+- **Tamanho da execução**: a projeção grava `steps` e `activations` no mesmo item (400 KB) e o payload do Temporal tem 2 MB; os tetos de 100 itens e 10 abertos ficam longe disso.
+- Voltar atrás: `git revert`; a opção `onAutomatedMoveAtCapacity` ausente volta a ignorar o WIP como na 03.
 
 ## Decisões pendentes (com recomendação)
 
-- **P25** ligação de volta não declarada: (recomendado) a publicação recusa e sugere o laço declarado. Alternativa: aceitar com limite padrão (1000, como o motor antigo), menos explícito.
-- **P26** tipo lista: (recomendado) lista de valores de um tipo simples, com tamanho máximo, ampliando o ADR 0019 por um ADR novo. Alternativa: lista de objetos com campos (mais poder, mais tela).
+- **P25** ligação de volta não declarada: decidida em 12/12/2026 pela recomendação: a publicação recusa o ciclo sem bloco Laço e sugere a correção (ADR 0041).
+- **P26** tipo lista: decidida em 12/12/2026 pela recomendação: lista de valores de um tipo simples, até 100 itens (ADR 0041, que amplia o 0019).
 
 ## Registro
 
 - 01/12/2026: plano criado.
+- 12/12/2026: começo da entrega, três dias antes do início previsto (15/12); branch `feat/GH-8-parallelism-capacity-collections` a partir da `main` (`b317869d`), com as correções do SonarCloud e o fechamento da 04 que o mantenedor mandou para ela; #8 em `In Progress`. Escolhas no [relatório de decisões](./05-relatorio-de-decisoes.md).
+- 12/12/2026: 05.1 concluído. Três inventários somente leitura (capacidade, coleções e laço, painel) mostraram o plano escrito para o `workflow` e o Step Functions, a proposta ausente, o marco ignorando o WIP de propósito e a espera do marco travando o workflow. P25 e P26 decididas pela recomendação; ADR 0041 (listas, laço declarado e "para cada"), que amplia o ADR 0019; plano reescrito com 15 passos, um recurso por vez. Validação: só Markdown, conferido com `pnpm format:check` nos arquivos do passo.
+- 12/12/2026: 05.5 concluído por agente: a espera do marco estaciona o resto do passo e volta ao laço (`Workflow.getVersion("milestone-parking")`), a resposta entra na fila; históricos `milestone-blocking` (código anterior) e `milestone-parking` gravados; 11 testes novos. Validação: `./gradlew --no-daemon -Pcoverage :run-worker:spotlessApply :run-worker:test :run-worker:jacocoTestCoverageVerification` com 141 testes, 1 falha num teste reescrito (corrigido e rodado de novo, passou), cobertura de 96,07% em linhas e 93,6% em ramos; os 5 históricos reproduzem. Falta a imagem nova do worker e o `promote` (05.6). Decisões D1 a D15 no relatório.
+- 12/12/2026: 05.2, 05.3 e 05.4 concluídos por agente: opção `onAutomatedMoveAtCapacity`, `CapacityWait` com fila por coluna (`WAIT#...` na partição do quadro e no `gsi2`), admissão com a condição de revisão da coluna (até 10 por execução), vencimento, nova tentativa (`POST .../capacity-retries`, `200` com o cartão), substituição da espera por outro marco (`milestone_superseded`), `run.closed.v1` encerrando a espera; `stream` e o reconciliador (`rate(1 minute)`) no `board-consumer`. Validação: `./gradlew --no-daemon -Pcoverage` com `spotlessApply`, `test` e `jacocoTestCoverageVerification` de `board-core` (873 testes; 99,67% e 97,74%), `board-persistence` (196; 98,89% e 97,50%), `board` (314; 99,44% e 94,74%) e `board-consumer` (41; 96,86% e 94,74%), mais `:board:quarkusBuild` para o OpenAPI, em três rodadas (falha de compilação corrigida em cada uma). Decisões D1 a D21 no relatório; ADR 0042 atualizado.
+- 12/12/2026: 05.7 concluído: `POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/capacity-retries` na allowlist do `board` no BFF (`board_routes.go`), conferida contra o OpenAPI do `board` pelo teste do contrato. Validação: `pnpm nx test backoffice-bff` passou (4,3 s, sem cache).
+- 12/12/2026: 05.6 concluído. `FlociCapacityTest` (agente): coluna no limite rígido 2, três esperas, duas saídas e duas admissões em paralelo: entram as duas mais antigas, uma vez cada, a terceira fica, ocupação e revisão batem (1 teste, 82 s). O código ficou na D8 (o pedido de outro marco substitui a espera), depois de uma ida e volta à retenção (D22 e D23 no relatório). Implantados `board` e `board-consumer` (com a função `reconciler`); `pnpm nx smoke board` falhou na primeira rodada por tempo esgotado no DynamoDB com carga 5,3 e passou na segunda (51 conferências, carga 0,5); `pnpm nx run run:smoke:journey` passou com o trecho novo: cartão aguardando vaga com a execução ativa, vaga aberta, uma entrada e uma resposta `applied`, execução encerrada (57,8 s). A imagem nova do `run-worker` fica para o 05.12.
+- 12/12/2026: 05.8 concluído por agente: selo "Aguardando vaga" e "Vaga não abriu no prazo" na face; situação com coluna, ocupação, limite, desde quando e prazo na seção "Processo"; "Tentar de novo" com `boards:update`; opção "Quando a coluna do marco estiver cheia" no vínculo (`wait` no vínculo novo); textos dos fatos novos e dos motivos de recusa do marco (`milestone-refusals.ts`); fakes do painel e do e2e com a fila e a admissão; spec `board-capacity-wait.spec.ts` escrito (roda no 05.14). Retirada (05.13): comentário de `wipStrict` em `quadro/model/board.ts` atualizado, `rg` sem regra de capacidade no painel. Validação: Vitest dos 29 arquivos afetados (291 testes, 2 workers) e `biome check` nos 65 arquivos, passando; `fact-text.spec` de novo depois do ajuste final do contrato (63 testes). Decisões D1 a D19 no relatório.
+- 12/12/2026: 05.9 concluído por dois agentes. Serviços: campo `list` com `itemType` no `process-graph`, `process-document` e na validação (`invalid-list-item-type`); valores em lista até 100 itens; `size()` decimal na CEL (`DecimalSizes`) e casos de conformidade de lista; `task.decided.v1` e `task.dispatched.v1` com lista; `TaskForm` do `run` e do `task` com `itemType`. Validação: 13 projetos Gradle com `spotlessApply`, testes, cobertura (todos acima de 90% em linhas e ramos) e o `quarkusBuild` do `process` e do `task`, na primeira rodada; `pnpm nx validate contracts` (13 esquemas, 161 exemplos); `RecordedHistoriesReplayTest` passando. Painel: tipo "Lista de valores" com "Tipo dos itens" no editor, entrada de vários valores na tarefa, na seção "Processo" e na simulação, leitura dos dados com lista, fakes do e2e; Vitest dos 28 arquivos afetados (297 testes, uma falha de teste do agente corrigida e rodada de novo) e Biome. Decisões D1 a D21 e L1 a L11 no relatório; ADR 0041 corrigido.
+- 12/12/2026: 05.10 concluído por dois agentes. Serviços: bloco `loop` no catálogo (versão 3, modo de saída `passes`, campo `number`), `invalid-max-passes` e `undeclared-loop` (regra só do Java, busca em profundidade com os Laços fora do fluxo), contador por Laço no estado com o laço natural para os internos, efeito `loop-passed`, andamento `progress` na simulação e no `stepStates`; `demo-4-v1` com Laço. Validação: 8 projetos com testes e cobertura acima de 90% e `quarkusBuild` do `process` e do `run`, replay dos 6 históricos (`loops.json` novo); uma falha de teste do agente corrigida e só aquele projeto rodado de novo. Painel: bloco "Laço" no editor, regras no bloco e na ligação, trilha e andamento na simulação e no diagrama, item no esqueleto do e2e; Vitest de 60 arquivos (589 testes) na primeira rodada e Biome. Decisões D1 a D12 e C1 a C8 no relatório.
+- 12/12/2026 13:20: limite de uso atingido no meio do 05.11 e do 05.12. Feito: 05.1 a 05.10; serviços do 05.11 prontos (com a regra `for-each-list-field`); implantados no Floci `process`, `run`, `run-consumer`, `task` e `task-consumer` com o código novo. Em andamento, por agentes, sem retorno lido: a tela do "Para cada" e o spec `process-for-each.spec.ts` (retorno em `scratchpad/05-11-panel-retorno.md`) e as correções A1 a A6 da revisão no `board` (retorno em `scratchpad/05-review-fixes-retorno.md`). Falta: imagem do `run-worker` (`docker:build`, `docker:push-floci`, `apply infra-local-services`, `promote`), teste do teto do "para cada" no Floci, reimplantar `board` e `board-consumer` depois das correções e rodar de novo os smokes, ADR 0042 com A1 a A4, 05.13, e2e (05.14), validação de fechamento um alvo por vez e a conferência pela tela (05.15).
+- 12/12/2026: 05.11 concluído por dois agentes. Serviços: bloco `for-each` (catálogo com 20 tipos, saída `out`, fonte `etapas.<bloco>.<campo>`, teto de 1 a 10), regras `missing-for-each-source`, `for-each-source-not-list`, `invalid-max-concurrency` e `for-each-list-field`, estado em `RunState.collections`, uma ficha e uma tarefa por item, resultado como lista por campo com `null`, `item` na ativação, no `task.dispatched.v1` (`nodeKind` `for-each`) e na tarefa. Validação: 11 projetos Gradle com testes e cobertura acima de 90%, `quarkusBuild` do `process`, do `run` e do `task`, replay de 7 históricos (`for-each.json` novo), `pnpm nx validate contracts` (165 exemplos); a regra nova com 239 testes do `process-core`. Painel: bloco "Para cada" com seletor da fonte, "Item N: valor" na tarefa, no cartão e na simulação, andamento "N de M itens", itens em curso no painel do bloco; spec `process-for-each.spec.ts`; Vitest de 108 arquivos (949 testes), typecheck do `backoffice-e2e` e Biome. Decisões D1 a D11 e P1 a P12 no relatório.
+- 12/12/2026 18:32: revisão independente da espera por vaga (0 bloqueantes, 3 importantes, 3 menores, 2 suspeitas) e correções A1 a A6 por agente (causa por resposta, cartão já na coluna, reconciliador lendo todas as páginas, pedidos da mesma coluna juntos na espera, teste da proteção contra admissão dupla, fila lida primeiro); S2 registrada como limite do recibo de 24 h. Validação das correções: `board-core` 895 testes, `board-persistence` 200, `board` 314, `board-consumer` 42, todos acima de 94% de ramos, e `FlociCapacityTest` com 2 testes. Reimplantados `board` e `board-consumer`; imagem nova do `run-worker` publicada, `apply` do `infra-local-services` e `promote`; `process`, `run`, `run-consumer`, `task` e `task-consumer` implantados com as coleções. Smokes: `board` (51), `run:smoke:journey` (23, com a coluna cheia), `task` (18) e `process` (114, depois de corrigir o número esperado de tipos para 20).
+- 12/12/2026: 05.13 concluído: `rg 'acima do limite'` no painel só acha leitura de ocupação (contador da coluna), textos do histórico (`card.wip-limit-exceeded.v1`, que vale para a opção `exceed`) e o comentário de `wipStrict` em `quadro/model/board.ts`, atualizado no 05.8 para a opção do vínculo; nenhuma regra de capacidade calculada no painel para movimento automático.
+- 12/12/2026: 05.12 concluído. `FlociForEachTest` (agente, contra os serviços implantados): 5 itens com teto 2, decisões pela API do `task`; nunca mais de 2 tarefas de item abertas na tabela do `task`, a 3ª abre quando uma termina, resultado alinhado e a execução seguindo (1 teste, 64 s, pelo `prove-start.sh` com `PROVE_TESTS`). Smokes do `process`, do `run` (`smoke:journey`) e do `task` passando, como registrado acima.
+- 12/12/2026: 05.14 concluído. Specs novos: `board-capacity-wait.spec.ts` (4 testes: coluna cheia, vaga aberta, prazo vencido com "Tentar de novo", opção do vínculo), `process-list-values.spec.ts` (2), `process-loop.spec.ts` (4) e `process-for-each.spec.ts` (2). Validação de fechamento, um alvo por vez: `nx affected -t lint`; `-t test` (falha só no `contracts:test` pela contagem fixa de exemplos, de 153 para 165, corrigida); `-t typecheck`; `-t build` (erro de tipo no painel, `AcceptedValues.data` com o tipo largo, corrigido para `DataValues`); `-t spotlessCheck` (17 projetos); `pnpm format:check` (8 arquivos formatados, replay dos históricos de novo); `nx sync:check`; `nx validate contracts`; `check-instructions`; `pnpm nx e2e backoffice-e2e` com 171 de 172 e o nome da conexão com erro corrigido no teste do Laço, que passou de novo (4 de 4).
+- 12/12/2026 19:33: 05.15 concluído por agente, com o Floci e o painel em `localhost:3000` (workspace `70018a92-0ebe-42a6-b850-0ee4cf9ce43d`; capturas em `/tmp/claude-1000/s/461880456410/scratchpad/05/tela/`). Roteiro da entrega 2: o vínculo novo vem com "Esperar uma vaga"; os dois ramos abrem; com "Em revisão" cheia (1 de 1), a "Revisão" não abre e o cartão mostra "Aguardando vaga" com coluna, ocupação, desde quando e prazo de 24 h; tirado o ocupante, o cartão entra uma vez e a "Revisão" abre uma vez; na disputa, duas esperas e uma vaga: só a mais antiga entra, e a outra continua esperando depois de uma rodada do reconciliador. Coleções: "Lista de valores", "Para cada" com o seletor da fonte e o erro sem fonte, o erro de ciclo sem Laço com a sugestão e a publicação desligada; 4 itens com teto 2 (só 2 tarefas abertas, "0 de 4" e "1 de 4 itens", resultado "10, 20, 30, —"); Laço com "1 de 2" e "2 de 2 passagens" e a saída por "Limite atingido". Achados corrigidos: texto do diálogo "Limite da coluna", causa com vários itens e a frase da coluna cheia só com marcos (testes de unidade, build do painel, typecheck do e2e, 4 specs de e2e com 10 testes e `format:check`). Validação de fechamento registrada no 05.14. Entrega concluída; commit, push e PR aguardam o pedido do mantenedor, e a #8 segue `In Progress` até o merge.
+- 12/12/2026 22:21: fechamento, a pedido do mantenedor (commit, push, PR e merge na `main`). 23 commits por projeto, em Conventional Commits, com as duas correções do SonarCloud do PR #34 num commit próprio. A pedido do mantenedor, análise do SonarCloud nesta máquina antes do push, com o `sonar-scanner` em duas partes (Java, Go e YAML; TypeScript), lida do relatório do scanner porque o plano da organização não deixa ler a análise de branch pela API: 21 achados, 20 desta entrega (um deles aponta uma linha antiga de `StepStates`, mas a repetição que o causa é nova) e 1 já aberto na `main` num arquivo alterado, corrigidos na causa e juntados aos commits de cada projeto; testes dos 9 projetos Java e dos 7 specs do painel afetados, `tsc` do painel e a análise de novo, com 0 achados. Escolhas no relatório.
