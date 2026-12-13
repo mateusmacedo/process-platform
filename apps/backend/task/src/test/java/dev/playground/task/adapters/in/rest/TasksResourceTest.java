@@ -119,6 +119,30 @@ class TasksResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void showsTheItemOfTheTaskOfAForEach() {
+    store("token-1", "b-1", itemForm(), 1);
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("nodeKind", equalTo("for-each"))
+        .body("item.index", equalTo(1))
+        .body("item.value", equalTo("Gráfica Sul"));
+    store("token-2", "b-1", approvalForm(), 2);
+    given().when().get(TASKS + "/r-1.token-2").then().statusCode(200)
+        .body("item", nullValue());
+  }
+
+  @Test
+  void showsTheListFieldWithTheTypeOfItsItemsAndItsInitialTexts() {
+    store("token-1", "b-1", listForm(), 1);
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("fields[0].type", equalTo("list"))
+        .body("fields[0].itemType", equalTo("number"))
+        .body("fields[0]", not(hasKey("options")))
+        .body("initialValues.'f-items'", contains("1500", "2.5"));
+  }
+
+  @Test
   void readsTheTaskByTheIdWithTheDotWithoutTheEngineData() {
     store("token-1", "b-1", approvalForm(), 1);
 
@@ -133,6 +157,7 @@ class TasksResourceTest extends ResourceTestBase {
         .body("choices.id", contains("x-ok", "x-no"))
         .body("exceptions.name", contains("Atrasou"))
         .body("fields[0]", not(hasKey("options")))
+        .body("fields[0]", not(hasKey("itemType")))
         .body("fields[1].options", contains("Compra", "Serviço"))
         .body("initialValues.'f-kind'", equalTo("Compra"))
         .body("decision", nullValue())

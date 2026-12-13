@@ -204,12 +204,46 @@ class TaskDecisionsResourceTest extends ResourceTestBase {
   }
 
   @Test
-  void refusesAValueThatIsNotTextNumberBooleanOrNull() {
+  void refusesAValueThatIsNotTextNumberBooleanNullOrList() {
     store("token-1", "b-1", approvalForm(), 0);
 
     decide("k-1", "{\"action\":\"choose\",\"exits\":[\"x-ok\"],"
-        + "\"values\":{\"f-note\":[\"a\"]}}").then().statusCode(400)
+        + "\"values\":{\"f-note\":{\"a\":1}}}").then().statusCode(400)
         .body("error.code", equalTo("invalid_input"));
+  }
+
+  @Test
+  void completesWithTheListAsItCame() {
+    store("token-1", "b-1", listForm(), 0);
+
+    decide("k-1", "{\"action\":\"complete\",\"values\":{\"f-items\":"
+        + "[1500.5,\"2\"]}}").then().statusCode(202);
+
+    Map<String, Object> values = tasks.get(WORKSPACE, TASK).decided()
+        .orElseThrow().decision().values();
+    assertEquals(List.of(new BigDecimal("1500.5"), "2"),
+        values.get("f-items"));
+  }
+
+  @Test
+  void refusesAListThatIsNotTextsAndNumbersUpToTheLimit() {
+    store("token-1", "b-1", listForm(), 0);
+    String tooMany = "[" + "1,".repeat(100) + "1]";
+
+    for (String items : List.of("[[1]]", "[true]", "[null]", tooMany)) {
+      decide("k-1", "{\"action\":\"complete\",\"values\":{\"f-items\":"
+          + items + "}}").then().statusCode(400)
+          .body("error.code", equalTo("invalid_input"));
+    }
+  }
+
+  @Test
+  void refusesAnEmptyListOnARequiredListField() {
+    store("token-1", "b-1", listForm(), 0);
+
+    decide("k-1", "{\"action\":\"complete\",\"values\":{\"f-items\":"
+        + "[]}}").then().statusCode(400)
+        .body("error.message", equalTo("Preencha o campo Itens."));
   }
 
   @Test

@@ -141,7 +141,15 @@ components:
         message:
           type: string
     FieldValue:
-      description: "Texto, número, booleano ou nulo"
+      description: "Texto, número, booleano, nulo ou lista de até 100 textos e nú\
+        meros"
+    Item:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        value: {}
     StepException:
       type: object
       properties:
@@ -167,12 +175,19 @@ components:
           - date
           - choice
           - checkbox
+          - list
         required:
           type: boolean
         options:
           type: array
           items:
             type: string
+        itemType:
+          type: string
+          enum:
+          - text
+          - number
+          - date
     StepOption:
       type: object
       properties:
@@ -222,6 +237,7 @@ components:
           - send-message
           - timer
           - wait-event
+          - for-each
         resolution:
           type: string
           enum:
@@ -262,6 +278,10 @@ components:
           type:
           - string
           - "null"
+        item:
+          anyOf:
+          - $ref: "#/components/schemas/Item"
+          - type: "null"
     TasksResponse:
       type: object
       properties:
