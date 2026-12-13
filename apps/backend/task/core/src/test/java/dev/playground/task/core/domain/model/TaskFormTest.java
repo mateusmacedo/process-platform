@@ -135,6 +135,22 @@ class TaskFormTest {
   }
 
   @Test
+  void theCompensationTaskOnlyCompletesAndCarriesWhatToUndo() {
+    TaskForm form = new TaskForm(StepKind.COMPENSATION, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(), Map.of(), Optional.empty(),
+        Optional.of("Estornar o pagamento"));
+    TaskForm blank = new TaskForm(StepKind.COMPENSATION, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(), Map.of(), Optional.empty(),
+        Optional.of("  "));
+
+    form.check(complete(Map.of()));
+    assertEquals(Optional.of("Estornar o pagamento"), form.description());
+    assertEquals(Optional.empty(), blank.description());
+    assertEquals(Optional.empty(), simpleForm().description());
+    assertEquals("compensation", StepKind.COMPENSATION.value());
+  }
+
+  @Test
   void theInitialValueOfAListIsAListOfTexts() {
     List<FormField> fields = List.of(new FormField("f-items", "Itens",
         FieldType.LIST, false, List.of(), Optional.of(ItemType.NUMBER)));

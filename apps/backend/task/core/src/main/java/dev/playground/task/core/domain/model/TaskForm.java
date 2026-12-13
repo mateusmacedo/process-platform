@@ -27,11 +27,13 @@ import java.util.Set;
  * lista, a lista dos textos dos itens. O campo sem valor calculado fica de
  * fora, e a pessoa pode alterar qualquer valor. {@code item} é o item do
  * "para cada" que a tarefa conclui, e falta nas demais (ADR 0041).
+ * {@code description} é o texto que explica a tarefa, como o que desfazer na
+ * tarefa de compensação (ADR 0043), e falta nas demais.
  */
 public record TaskForm(StepKind kind, Resolution resolution,
     List<Option> choices, List<ExceptionOption> exceptions,
     List<FormField> fields, Map<String, Object> initialValues,
-    Optional<Item> item) {
+    Optional<Item> item, Optional<String> description) {
 
   private static final String CHOICE_EXPECTED = "Esta etapa pede a escolha"
       + " de um caminho.";
@@ -46,7 +48,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
   /**
    * Os tipos de nó que abrem tarefa: os que esperam uma pessoa e os que uma
    * pessoa resolve até a execução real deles (atividade automática,
-   * mensagem, temporizador e espera por evento).
+   * mensagem, temporizador e espera por evento), e a tarefa que desfaz uma
+   * etapa concluída da execução cancelada (ADR 0043).
    */
   public enum StepKind {
     TASK("task"),
@@ -59,7 +62,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
     SEND_MESSAGE("send-message"),
     TIMER("timer"),
     WAIT_EVENT("wait-event"),
-    FOR_EACH("for-each");
+    FOR_EACH("for-each"),
+    COMPENSATION("compensation");
 
     private final String value;
 
@@ -217,6 +221,15 @@ public record TaskForm(StepKind kind, Resolution resolution,
     }
     initialValues = initialsOf(fields, initialValues);
     Objects.requireNonNull(item, "item");
+    description = Texts.optional(description);
+  }
+
+  /** O formulário sem descrição. */
+  public TaskForm(StepKind kind, Resolution resolution, List<Option> choices,
+      List<ExceptionOption> exceptions, List<FormField> fields,
+      Map<String, Object> initialValues, Optional<Item> item) {
+    this(kind, resolution, choices, exceptions, fields, initialValues, item,
+        Optional.empty());
   }
 
   /** O formulário de uma etapa que não é item de um "para cada". */
