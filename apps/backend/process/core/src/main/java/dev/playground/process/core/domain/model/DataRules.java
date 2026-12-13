@@ -29,6 +29,9 @@ final class DataRules {
   private static final String KEY_FORMAT_TEXT = "use letras minúsculas, "
       + "números e \"_\", começando por letra";
 
+  /** {@code etapas}, o bloco e o dado. */
+  private static final int SOURCE_PARTS = 3;
+
   private final ExpressionEngine expressions;
 
   DataRules(ExpressionEngine expressions) {
@@ -52,8 +55,53 @@ final class DataRules {
       issues.addAll(initialIssues(node, context));
       issues.addAll(ruleIssues(node, context));
       issues.addAll(subprocessIssues(node, context));
+      issues.addAll(sourceIssues(graph, node, context));
     }
     return issues;
+  }
+
+  /**
+   * A fonte do "para cada" é {@code etapas.<bloco>.<dado>}, com um campo de
+   * lista de um bloco por onde o fluxo passa antes dele (ADR 0041).
+   */
+  private static List<ValidationIssue> sourceIssues(Graph graph, Node node,
+      DataContext context) {
+    if (node.kind() != NodeKind.FOR_EACH) {
+      return List.of();
+    }
+    String source = node.data().text(NodeField.SOURCE);
+    if (Names.isBlank(source)) {
+      return List.of(sourceIssue("missing-for-each-source", node,
+          "não indica a lista de origem dos itens"));
+    }
+    if (isListBefore(graph, Names.trim(source), context)) {
+      return List.of();
+    }
+    return List.of(sourceIssue("for-each-source-not-list", node,
+        "a lista de origem precisa ser um campo de lista de uma etapa"
+            + " anterior, como etapas.<bloco>.<campo>"));
+  }
+
+  private static boolean isListBefore(Graph graph, String source,
+      DataContext context) {
+    String[] parts = source.split("\\.", -1);
+    boolean shaped = parts.length == SOURCE_PARTS
+        && ExpressionEngine.STEPS_ROOT.equals(parts[0]);
+    Optional<OfferedStep> step = shaped
+        ? context.step(parts[1])
+        : Optional.empty();
+    if (step.isEmpty() || !context.upstream().contains(step.get().nodeId())) {
+      return false;
+    }
+    return graph.node(step.get().nodeId())
+        .map(owner -> OfferedStep.listKeys(owner).contains(parts[2]))
+        .orElse(false);
+  }
+
+  private static ValidationIssue sourceIssue(String code, Node node,
+      String text) {
+    return ValidationIssue.ofNode(code, node.id(),
+        node.name() + ": " + text + ".").about(NodeField.SOURCE);
   }
 
   /** Entradas que o subprocesso declara com chave válida. */

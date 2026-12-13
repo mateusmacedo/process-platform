@@ -192,6 +192,86 @@ class FieldRulesTest {
   }
 
   @Test
+  void asksAListForTheTypeOfItsItems() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.FIELDS,
+        List.of(StepField.of("f1", "Itens", StepField.LIST),
+            StepField.of("f2", "Datas", StepField.LIST)
+                .withItemType("color"),
+            StepField.of("f3", "Valores", StepField.LIST)
+                .withItemType("number"),
+            StepField.of("f4", "Nota", "text")));
+
+    List<ValidationIssue> issues = StepFieldRules.of(human);
+
+    assertEquals(List.of("invalid-list-item-type:f1:h",
+        "invalid-list-item-type:f2:h"), keys(issues));
+    assertEquals("h: a lista \"Itens\" precisa do tipo dos itens: texto,"
+        + " número ou data.", issues.get(0).message());
+    assertEquals("fields", issues.get(0).field());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0", "101", "2.5", "-1"})
+  void asksALoopForAWholeMaximumFromOneToAHundred(double maxPasses) {
+    Node loop = node("l", NodeKind.LOOP).with(NodeField.MAX_PASSES,
+        maxPasses);
+
+    List<ValidationIssue> issues = FieldRules.formatIssues(loop);
+
+    assertEquals(List.of("invalid-max-passes:l"), keys(issues));
+    assertEquals("l: o máximo de passagens precisa ser um número inteiro de"
+        + " 1 a 100.", issues.get(0).message());
+    assertEquals("maxPasses", issues.get(0).field());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0", "11", "1.5"})
+  void asksAForEachForAWholeLimitFromOneToTen(double maxConcurrency) {
+    Node each = node("fe", NodeKind.FOR_EACH)
+        .with(NodeField.MAX_CONCURRENCY, maxConcurrency);
+
+    List<ValidationIssue> issues = FieldRules.formatIssues(each);
+
+    assertEquals(List.of("invalid-max-concurrency:fe"), keys(issues));
+    assertEquals("fe: o número de itens ao mesmo tempo precisa ser um número"
+        + " inteiro de 1 a 10.", issues.get(0).message());
+    assertEquals("maxConcurrency", issues.get(0).field());
+    assertEquals(List.of(), FieldRules.formatIssues(
+        each.with(NodeField.MAX_CONCURRENCY, 10.0)));
+  }
+
+  @Test
+  void asksALoopForTheMaximumItLacksAndAcceptsTheLimits() {
+    Node loop = node("l", NodeKind.LOOP);
+
+    assertEquals(List.of("invalid-max-passes:l"),
+        keys(FieldRules.formatIssues(loop)));
+    assertEquals(List.of(), FieldRules
+        .formatIssues(loop.with(NodeField.MAX_PASSES, 1.0)));
+    assertEquals(List.of(), FieldRules
+        .formatIssues(loop.with(NodeField.MAX_PASSES, 100.0)));
+  }
+
+  @Test
+  void refusesAListFieldInTheResultOfAForEach() {
+    Node each = node("fe", NodeKind.FOR_EACH).with(NodeField.FIELDS,
+        List.of(StepField.of("f1", "Tags", StepField.LIST)
+            .withItemType("text"), StepField.of("f2", "Nota", "number")));
+    Node task = node("t", NodeKind.TASK).with(NodeField.FIELDS,
+        List.of(StepField.of("f1", "Tags", StepField.LIST)
+            .withItemType("text")));
+
+    List<ValidationIssue> issues = StepFieldRules.of(each);
+
+    assertEquals(List.of("for-each-list-field:f1:fe"), keys(issues));
+    assertEquals("fe: o resultado de cada item não pode ser uma lista"
+        + " (\"Tags\").", issues.get(0).message());
+    assertEquals("fields", issues.get(0).field());
+    assertEquals("f1", issues.get(0).itemId());
+    assertEquals(List.of(), StepFieldRules.of(task));
+  }
+
+  @Test
   void ignoresStepFieldsOnKindsWithoutThem() {
     Node timer = node("t", NodeKind.TIMER).with(NodeField.FIELDS,
         List.of(StepField.of("f1", "", "text")));

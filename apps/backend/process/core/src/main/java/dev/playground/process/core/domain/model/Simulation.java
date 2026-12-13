@@ -12,6 +12,7 @@ import dev.playground.process.graph.domain.model.RunRefs;
 import dev.playground.process.graph.domain.model.RunRefusal;
 import dev.playground.process.graph.domain.model.RunRules;
 import dev.playground.process.graph.domain.model.RunState;
+import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunStepStates;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
@@ -69,7 +70,7 @@ public final class Simulation {
     return new SimulationResult(statusOf(state), state.outcome(),
         replay.trail(), RunOpenSteps.of(plan, state, expressions),
         RunStepStates.of(plan, state), state.takenExits(), state.data(),
-        replay.applied(), issues);
+        RunProgress.of(plan, state), replay.applied(), issues);
   }
 
   private Replay replay(RunLevel plan, InterpreterResult.Accepted started,

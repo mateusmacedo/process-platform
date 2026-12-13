@@ -279,6 +279,55 @@ class DataRulesTest {
   }
 
   /** Início, os nós em sequência pela primeira saída de cada um, e o Fim. */
+  private static Node order() {
+    return node("pedido", NodeKind.TASK).with(NodeField.FIELDS,
+        List.of(StepField.of("f1", "Itens", StepField.LIST)
+            .withItemType("text").withKey("itens"),
+            StepField.of("f2", "Nome", "text").withKey("nome")));
+  }
+
+  private static Node forEach(String source) {
+    Node each = node("fe", NodeKind.FOR_EACH).with(NodeField.MAX_CONCURRENCY,
+        2.0);
+    return source == null ? each : each.with(NodeField.SOURCE, source);
+  }
+
+  @Test
+  void acceptsAForEachOverAListOfAnEarlierStep() {
+    List<ValidationIssue> issues = rules.of(
+        flow(order(), forEach(" etapas.pedido.itens ")), null);
+
+    assertEquals(List.of(), issues);
+  }
+
+  @Test
+  void asksAForEachForTheSourceOfItsItems() {
+    ValidationIssue issue = issue(rules.of(flow(order(), forEach(" ")),
+        null), "missing-for-each-source:fe");
+
+    assertEquals("fe: não indica a lista de origem dos itens.",
+        issue.message());
+    assertEquals("source", issue.field());
+    assertEquals(List.of("missing-for-each-source:fe"),
+        keys(rules.of(flow(forEach(null)), null)));
+  }
+
+  @Test
+  void refusesASourceThatIsNotAListOfAnEarlierStep() {
+    for (String source : List.of("etapas.pedido.nome",
+        "etapas.pedido.outro", "etapas.outro.itens", "entrada.itens",
+        "etapas.pedido", "etapas.pedido.itens.x")) {
+      ValidationIssue issue = issue(rules.of(flow(order(), forEach(source)),
+          null), "for-each-source-not-list:fe");
+
+      assertEquals("fe: a lista de origem precisa ser um campo de lista de"
+          + " uma etapa anterior, como etapas.<bloco>.<campo>.",
+          issue.message());
+    }
+    assertEquals(List.of("for-each-source-not-list:fe"), keys(rules.of(
+        flow(forEach("etapas.pedido.itens"), order()), null)));
+  }
+
   private static Graph flow(Node... middle) {
     List<Node> nodes = new ArrayList<>();
     nodes.add(node("s", NodeKind.START));

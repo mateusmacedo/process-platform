@@ -105,6 +105,26 @@ class GraphHashTest {
   }
 
   @Test
+  void writesTheMaximumOfALoopAsAWholeNumber() {
+    Node node = node("l", NodeKind.LOOP).with(NodeField.MAX_PASSES, 3.0);
+
+    String text = CanonicalGraph.text(graph(List.of(node), List.of()));
+
+    assertContains(text, "\"maxPasses\":3");
+  }
+
+  @Test
+  void writesTheItemTypeOnlyOnTheFieldThatHasOne() {
+    Node node = node("n", NodeKind.TASK).with(NodeField.FIELDS,
+        List.of(StepField.of("f", "F", StepField.LIST).withItemType("date")));
+
+    String text = CanonicalGraph.text(graph(List.of(node), List.of()));
+
+    assertContains(text, "{\"id\":\"f\",\"itemType\":\"date\","
+        + "\"label\":\"F\",\"required\":false,\"type\":\"list\"}");
+  }
+
+  @Test
   void escapesQuotesBackslashesAndControlCharacters() {
     Node node = Node.of("n", NodeKind.TASK,
         "a\"b\\c\nd\re\tf\bg\fh\u0001ç");
