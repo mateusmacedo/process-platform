@@ -225,6 +225,21 @@ class DynamoRunsTest {
   }
 
   @Test
+  void sendsTheSignalToTheWorkerThroughTheOutboxIndex() {
+    dynamo.acceptsWrites();
+    RunFact requested = new RunFact.SignalRequested(
+        RunSamples.occurrence("p-ana", "k-signal"), "token-2", "pago",
+        "k-signal");
+
+    await(runs.save(WORKSPACE, Change.of(RunSamples.activeRun(), requested),
+        RunSamples.context(ANA, "k-signal")));
+
+    Map<String, AttributeValue> item = dynamo.puts().get(2).item();
+    assertEquals("run.signal-requested.v1", item.get("type").s());
+    assertEquals("WS#w-1#OUTBOX", item.get("gsi3pk").s());
+  }
+
+  @Test
   void leavesAnInternalFactOutOfThePendingIndex() {
     dynamo.acceptsWrites();
 

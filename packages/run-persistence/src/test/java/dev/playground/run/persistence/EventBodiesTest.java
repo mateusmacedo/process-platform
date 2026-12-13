@@ -163,6 +163,35 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheCompensationTaskWithWhatToUndoAndTheFactsOfTheCompensation()
+      throws JsonProcessingException {
+    TaskForm form = new TaskForm(StepKind.COMPENSATION, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(), Map.of(), Optional.empty(),
+        Optional.of("Estornar o pagamento"));
+
+    JsonNode body = JSON.readTree(EventBodies.of(new TaskDispatched(
+        BY_SYSTEM, "r-1.compensation-1", "compensation-1", "c-1", "b-1",
+        "p-buy", 2, "pay", "Desfazer: Pagar", form, Optional.empty(),
+        Optional.empty())));
+
+    assertEquals("compensation", body.get("nodeKind").asText());
+    assertEquals("Estornar o pagamento", body.get("description").asText());
+    assertFalse(JSON.readTree(EventBodies.of(new TaskDispatched(BY_SYSTEM,
+        "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "pay", "Pagar",
+        new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(), List.of(),
+            List.of(), Map.of()),
+        Optional.empty(), Optional.empty()))).has("description"));
+    assertBody("{'runId':'r-1','activationId':'compensation-1',"
+        + "'compensationOf':'pay','stepName':'Pagar'}",
+        new RunFact.CompensationStarted(BY_SYSTEM, "compensation-1", "pay",
+            "Pagar"));
+    assertBody("{'runId':'r-1','activationId':'compensation-1',"
+        + "'compensationOf':'pay'}",
+        new RunFact.CompensationCompleted(BY_SYSTEM, "compensation-1",
+            "pay"));
+  }
+
+  @Test
   void writesTheDecisionOfAStepWithItsActivation()
       throws JsonProcessingException {
     assertBody("{'runId':'r-1','activationId':'token-1','step':'approve',"
@@ -276,5 +305,118 @@ class EventBodiesTest {
     assertBody("{'runId':'r-1','taskId':'r-1.token-1',"
         + "'activationId':'token-1','reason':'interrupted'}",
         new TaskWithdrawn(BY_SYSTEM, "r-1.token-1", "token-1", "interrupted"));
+  }
+
+  @Test
+  void writesTheTimerWithTheInstantItElapses() throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-2','step':'n-wait',"
+        + "'stepName':'Esperar','dueAt':'2026-12-11T12:00:00Z'}",
+        new RunFact.TimerStarted(BY_SYSTEM, "token-2", "n-wait", "Esperar",
+            Instant.parse("2026-12-11T12:00:00Z")));
+  }
+
+  @Test
+  void writesTheWithdrawnTimerWithTheReason() throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-2',"
+        + "'reason':'path_ended'}",
+        new RunFact.TimerWithdrawn(BY_SYSTEM, "token-2", "path_ended"));
+  }
+
+  @Test
+  void writesTheSignalWaitWithTheEventAndTheDueDateWhenItHasThem()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-2','step':'n-wait',"
+        + "'stepName':'Esperar','eventName':'pago',"
+        + "'dueAt':'2026-12-11T12:00:00Z'}",
+        new RunFact.SignalWaitStarted(BY_SYSTEM, "token-2", "n-wait",
+            "Esperar", Optional.of("pago"),
+            Optional.of(Instant.parse("2026-12-11T12:00:00Z"))));
+    assertBody("{'runId':'r-1','activationId':'token-2','step':'n-wait',"
+        + "'stepName':'Esperar'}",
+        new RunFact.SignalWaitStarted(BY_SYSTEM, "token-2", "n-wait",
+            "Esperar", Optional.empty(), Optional.empty()));
+  }
+
+  @Test
+  void writesTheWithdrawnSignalWaitWithTheReason()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-2',"
+        + "'reason':'interrupted'}",
+        new RunFact.SignalWaitWithdrawn(BY_SYSTEM, "token-2", "interrupted"));
+  }
+
+  @Test
+  void sendsTheSignalToTheWorkerWithItsId() throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-2','eventName':'pago',"
+        + "'signalId':'k-signal'}",
+        new RunFact.SignalRequested(BY_SYSTEM, "token-2", "pago",
+            "k-signal"));
+  }
+
+  @Test
+  void writesTheRejectedSignalWithTheReason()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-2','eventName':'pago',"
+        + "'signalId':'k-signal','reason':'activation_not_waiting'}",
+        new RunFact.SignalRejected(BY_SYSTEM, "token-2", "pago", "k-signal",
+            "activation_not_waiting"));
+  }
+
+  @Test
+  void writesTheFactsOfAnIncident() throws JsonProcessingException {
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'milestone-1','step':'deliver',"
+        + "'stepName':'Entregar','cause':'capacity-expired',"
+        + "'milestone':'delivered'}",
+        new RunFact.IncidentOpened(BY_SYSTEM, "incident-1", "milestone-1",
+            "deliver", "Entregar", "capacity-expired",
+            Optional.of("delivered")));
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'token-1','step':'approve','stepName':'Aprovar',"
+        + "'cause':'task-expired'}",
+        new RunFact.IncidentOpened(BY_SYSTEM, "incident-1", "token-1",
+            "approve", "Aprovar", "task-expired", Optional.empty()));
+    assertBody("{'runId':'r-1','incidentId':'incident-1','reason':"
+        + "'invalid_resolution','message':'Preencha a nota.'}",
+        new RunFact.IncidentResolutionRejected(BY_SYSTEM, "incident-1",
+            "invalid_resolution", Optional.of("Preencha a nota.")));
+    assertBody("{'runId':'r-1','incidentId':'incident-1','reason':"
+        + "'run_paused'}",
+        new RunFact.IncidentResolutionRejected(BY_SYSTEM, "incident-1",
+            "run_paused", Optional.empty()));
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'token-1','kind':'skip'}",
+        new RunFact.IncidentResolved(BY_SYSTEM, "incident-1", "token-1",
+            "skip"));
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'token-1','reason':'interrupted'}",
+        new RunFact.IncidentWithdrawn(BY_SYSTEM, "incident-1", "token-1",
+            "interrupted"));
+  }
+
+  @Test
+  void writesTheResolutionRequestWithTheValuesAsTheyCame()
+      throws JsonProcessingException {
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("nota", "ok");
+    values.put("valor", 12.5);
+    values.put("aceito", true);
+    values.put("vazio", null);
+    values.put("itens", List.of("a", 2.0));
+
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'token-1','kind':'confirm','exit':'approved',"
+        + "'values':{'nota':'ok','valor':12.5,'aceito':true,'vazio':null,"
+        + "'itens':['a',2.0]},'note':'revisto'}",
+        new RunFact.IncidentResolutionRequested(BY_SYSTEM, "incident-1",
+            "token-1", "confirm", Optional.of("approved"), values,
+            Optional.empty(), Optional.of("revisto")));
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'token-1','kind':'reassign','values':{},"
+        + "'assignee':{'kind':'person','id':'p-1'}}",
+        new RunFact.IncidentResolutionRequested(BY_SYSTEM, "incident-1",
+            "token-1", "reassign", Optional.empty(), Map.of(),
+            Optional.of(new TaskAssignee(TaskAssignee.Kind.PERSON, "p-1")),
+            Optional.empty()));
   }
 }

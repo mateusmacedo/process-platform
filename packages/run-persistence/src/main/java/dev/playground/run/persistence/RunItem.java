@@ -3,10 +3,12 @@ package dev.playground.run.persistence;
 import static dev.playground.run.persistence.RunTable.number;
 import static dev.playground.run.persistence.RunTable.text;
 
+import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.ParentRun;
 import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.ProcessRun;
@@ -24,9 +26,11 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
  * NOTE: o item da execução, com as chaves do {@code gsi1} e do {@code gsi2};
- * as etapas em curso, o estado de cada etapa, o pedido pendente e o
- * encerramento vão em texto JSON ({@link RunParts}), os três últimos fora do
- * item quando ausentes, como o responsável do cartão.
+ * as etapas em curso, os incidentes, o estado de cada etapa, o pedido
+ * pendente e o encerramento vão em texto JSON ({@link RunParts}), os quatro
+ * últimos fora do item quando ausentes (os incidentes, quando não há
+ * nenhum), como o responsável do cartão e a mãe da execução filha
+ * ({@code parentRunId} e {@code parentActivationId}).
  */
 final class RunItem {
 
@@ -46,10 +50,13 @@ final class RunItem {
   private static final String STARTED_AT = "startedAt";
   private static final String LIFECYCLE = "lifecycle";
   private static final String ACTIVATIONS = "activations";
+  private static final String INCIDENTS = "incidents";
   private static final String STEPS = "steps";
   private static final String PENDING = "pending";
   private static final String CLOSING = "closing";
   private static final String REVISION = "revision";
+  private static final String PARENT_RUN = "parentRunId";
+  private static final String PARENT_ACTIVATION = "parentActivationId";
 
   private RunItem() {
   }
@@ -83,6 +90,9 @@ final class RunItem {
     item.put(STARTED_AT, text(run.startedAt().toString()));
     item.put(LIFECYCLE, text(run.lifecycle().value()));
     item.put(ACTIVATIONS, text(RunParts.activations(run.activations())));
+    if (!run.incidents().isEmpty()) {
+      item.put(INCIDENTS, text(RunParts.incidents(run.incidents())));
+    }
     run.steps().ifPresent(
         steps -> item.put(STEPS, text(RunParts.steps(steps))));
     run.pending().ifPresent(
@@ -90,6 +100,10 @@ final class RunItem {
     run.closing().ifPresent(
         closing -> item.put(CLOSING, text(RunParts.closing(closing))));
     item.put(REVISION, number(stored.value()));
+    run.parent().ifPresent(parent -> {
+      item.put(PARENT_RUN, text(parent.run().value()));
+      item.put(PARENT_ACTIVATION, text(parent.activation().value()));
+    });
     return item;
   }
 
@@ -111,10 +125,20 @@ final class RunItem {
         RunTable.actor(item.get(STARTED_BY).s()),
         Instant.parse(item.get(STARTED_AT).s()), lifecycle,
         RunParts.activations(item.get(ACTIVATIONS).s()),
+        optionalText(item, INCIDENTS).map(RunParts::incidents)
+            .orElse(List.of()),
         optionalText(item, STEPS).map(RunParts::steps),
         optionalText(item, PENDING).map(RunParts::intervention),
         optionalText(item, CLOSING).map(RunParts::closing),
-        new Revision(Long.parseLong(item.get(REVISION).n())));
+        new Revision(Long.parseLong(item.get(REVISION).n())),
+        parentOf(item));
+  }
+
+  private static Optional<ParentRun> parentOf(
+      Map<String, AttributeValue> item) {
+    return optionalText(item, PARENT_RUN)
+        .map(run -> new ParentRun(new RunId(run),
+            new ActivationId(item.get(PARENT_ACTIVATION).s())));
   }
 
   private static AttributeValue milestones(List<String> milestones) {
