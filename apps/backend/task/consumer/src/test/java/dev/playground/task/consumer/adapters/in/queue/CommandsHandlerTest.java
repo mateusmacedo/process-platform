@@ -284,6 +284,26 @@ class CommandsHandlerTest {
   }
 
   @Test
+  void opensTheCompensationTaskWithWhatToUndo() throws IOException {
+    ObjectNode compensation = plainDispatched("compensation-1")
+        .put("nodeKind", "compensation")
+        .put("stepName", "Desfazer: Aprovar compra")
+        .put("description", "Avisar o fornecedor");
+    ObjectNode withNull = plainDispatched("token-1");
+    withNull.putNull("description");
+
+    failedIn(batch(ofTheRun("task.dispatched.v1", "evt-1", 3, compensation),
+        ofTheRun("task.dispatched.v1", "evt-2", 4, withNull)));
+
+    TaskForm form = tasks.get(WORKSPACE, new TaskId("r-1.compensation-1"))
+        .form();
+    assertEquals(TaskForm.StepKind.COMPENSATION, form.kind());
+    assertEquals(Optional.of("Avisar o fornecedor"), form.description());
+    assertEquals(Optional.empty(),
+        tasks.get(WORKSPACE, TASK).form().description());
+  }
+
+  @Test
   void readsWhetherEachExceptionEndsTheStep() throws IOException {
     ObjectNode body = dispatched("token-1");
     body.putArray("exceptions").addObject().put("id", "e-ask")
