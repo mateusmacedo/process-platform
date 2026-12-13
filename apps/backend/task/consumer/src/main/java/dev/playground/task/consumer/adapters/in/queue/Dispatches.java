@@ -34,8 +34,9 @@ import java.util.Optional;
  * <p>
  * NOTE: a mensagem sem {@code initialValues} (anterior a eles) abre o
  * formulário vazio; sem {@code assignee}, a tarefa é de qualquer membro com a
- * permissão; sem {@code dueAt}, ela não vence. O responsável do cartão chega
- * já como a pessoa dele, resolvida pelo {@code run}.
+ * permissão; sem {@code dueAt}, ela não vence; sem {@code description}, ela
+ * não tem descrição. O responsável do cartão chega já como a pessoa dele,
+ * resolvida pelo {@code run}.
  */
 final class Dispatches {
 
@@ -88,7 +89,15 @@ final class Dispatches {
             MessageValues.text(body, "resolution")),
         options(body.path("choices")), exceptions(body.path("exceptions")),
         fields(body.path("fields")), initials(body.path("initialValues")),
-        itemOf(body.path("item")));
+        itemOf(body.path("item")), descriptionOf(body.path("description")));
+  }
+
+  /** O texto que explica a tarefa; sem ele, a tarefa não tem descrição. */
+  private static Optional<String> descriptionOf(JsonNode description) {
+    if (description.isMissingNode() || description.isNull()) {
+      return Optional.empty();
+    }
+    return Optional.of(description.asText());
   }
 
   /**
