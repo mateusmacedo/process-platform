@@ -21,9 +21,9 @@ class NodeTypesResourceTest extends ResourceTestBase {
   private static final String NODE_TYPES = WS + "/node-types";
 
   @Test
-  void answersTheEighteenKindsWithTheirPortsAndFields() {
+  void answersTheTwentyKindsWithTheirPortsAndFields() {
     given().header("Connection", "close").get(NODE_TYPES).then()
-        .statusCode(200).body("items", hasSize(18))
+        .statusCode(200).body("items", hasSize(20))
         .body("items.kind", hasItem("human-task"))
         .body("items.find { it.kind == 'decision' }.outputMode",
             equalTo("branches"))
@@ -32,7 +32,11 @@ class NodeTypesResourceTest extends ResourceTestBase {
         .body("items.find { it.kind == 'approval' }.ports.id",
             equalTo(List.of("in", "approved", "rejected", "expired")))
         .body("items.find { it.kind == 'human-task' }.ports.id",
-            equalTo(List.of("in", "out", "expired")));
+            equalTo(List.of("in", "out", "expired")))
+        .body("items.find { it.kind == 'loop' }.ports.id",
+            equalTo(List.of("in", "next", "exhausted")))
+        .body("items.find { it.kind == 'loop' }.outputMode",
+            equalTo("passes"));
   }
 
   @Test

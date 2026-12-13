@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -30,8 +31,10 @@ import org.junit.jupiter.params.provider.MethodSource;
  *
  * <p>
  * NOTE: as fixtures saem de um spec temporário do painel, rodado uma vez e
- * descartado; as regras só do Java (salto entre ramos e chamada a
- * subprocesso) não têm par no painel e ficam fora da comparação. A saída
+ * descartado; as regras só do Java (salto entre ramos, chamada a
+ * subprocesso e ciclo sem Laço) não têm par no painel e ficam fora da
+ * comparação. O demo 4 troca a Convergência do retrabalho por um Laço, com o
+ * limite atingido levado a um Fim próprio (ADR 0041), à mão. A saída
  * "Prazo expirado" da tarefa humana e da aprovação com prazo (versão 2 do
  * catálogo) entrou à mão nas issues esperadas ({@code port-unlinked} e o
  * {@code inner-issues} do subprocesso que a contém): o painel deixou de
@@ -42,7 +45,7 @@ class ValidationParityTest {
 
   private static final String FIXTURES = "/validation-parity";
   private static final Set<String> JAVA_ONLY = Set.of("parallel-jump",
-      "call-unreadable", "call-too-deep");
+      "call-unreadable", "call-too-deep", "undeclared-loop");
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private static final Pattern WRITING_POSITION = Pattern
@@ -94,6 +97,23 @@ class ValidationParityTest {
     assertEquals(0, content.get("issues").size());
     assertEquals(List.of("parallel-jump:a1-y-m", "parallel-jump:b1-out-m"),
         found.stream().map(ValidationIssue::key).toList());
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(delimiter = '|', value = {
+      "rule-flow-unreachable-and-cycle.json|undeclared-loop:a-out-m",
+      "rule-pairs-and-branch-walks.json|undeclared-loop:tc-out-m0",
+      "rule-invalid-edges.json|", "demo-4-v1.json|"})
+  void flagsTheCyclesWithoutLoopThatThePanelDoesNotKnow(String fixture,
+      String expected) throws IOException {
+    JsonNode content = read(fixture);
+
+    List<String> found = validator
+        .validate(ProcessDocuments.graphOf(content.get("document"))).stream()
+        .filter(issue -> issue.code().equals("undeclared-loop"))
+        .map(ValidationIssue::key).toList();
+
+    assertEquals(expected == null ? List.of() : List.of(expected), found);
   }
 
   private static JsonNode read(String fixture) throws IOException {

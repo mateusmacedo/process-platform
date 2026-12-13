@@ -43,7 +43,8 @@ import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
     SimulationEffectResponse.MilestoneReached.class,
     SimulationEffectResponse.PathEnded.class,
     SimulationEffectResponse.ProcessFinished.class,
-    SimulationEffectResponse.NodeProblem.class})
+    SimulationEffectResponse.NodeProblem.class,
+    SimulationEffectResponse.LoopPassed.class})
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
@@ -71,7 +72,9 @@ import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessFinished.class,
         name = SimulationEffectTypes.PROCESS_FINISHED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.NodeProblem.class,
-        name = SimulationEffectTypes.NODE_PROBLEM)})
+        name = SimulationEffectTypes.NODE_PROBLEM),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.LoopPassed.class,
+        name = SimulationEffectTypes.LOOP_PASSED)})
 public sealed interface SimulationEffectResponse {
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
@@ -168,6 +171,17 @@ public sealed interface SimulationEffectResponse {
         SimulationEffectResponse {
   }
 
+  /**
+   * A passagem por um Laço: a contada ({@code pass}, de 1 em diante), o
+   * máximo e se ela foi além dele e seguiu pelo limite atingido.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.LOOP_PASSED))
+  record LoopPassed(String step, String name, int pass, int maxPasses,
+      boolean exhausted) implements SimulationEffectResponse {
+  }
+
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
   record ExitTaken(String id, String name,
       @Schema(nullable = true) String condition) {
@@ -219,6 +233,8 @@ public sealed interface SimulationEffectResponse {
         new ProcessFinished(SimulationResponse.Outcome.of(outcome));
       case RunEffect.NodeProblem(String step, String name, String code, String message) ->
         new NodeProblem(step, name, code, message);
+      case RunEffect.LoopPassed(String step, String name, int pass, int maxPasses, boolean exhausted) ->
+        new LoopPassed(step, name, pass, maxPasses, exhausted);
     };
   }
 }

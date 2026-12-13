@@ -99,6 +99,30 @@ final class SimulationReader {
     if (node.isNull()) {
       return null;
     }
+    if (node.isArray()) {
+      return items(node, path);
+    }
+    return scalar(node, path);
+  }
+
+  /**
+   * O valor de um campo de lista: cada item é texto, número ou verdadeiro e
+   * falso; nulo, objeto e lista dentro de lista não têm a forma de um item.
+   */
+  private static List<Object> items(JsonNode node, String path) {
+    List<Object> items = new ArrayList<>();
+    for (int index = 0; index < node.size(); index++) {
+      JsonNode item = node.get(index);
+      String itemPath = path + "[" + index + "]";
+      if (item.isNull()) {
+        throw refusal(itemPath);
+      }
+      items.add(scalar(item, itemPath));
+    }
+    return items;
+  }
+
+  private static Object scalar(JsonNode node, String path) {
     if (node.isTextual()) {
       return node.textValue();
     }

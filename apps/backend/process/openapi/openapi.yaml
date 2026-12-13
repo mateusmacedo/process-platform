@@ -224,6 +224,12 @@ components:
           type: array
           items:
             type: string
+        itemType:
+          type: string
+          enum:
+          - text
+          - number
+          - date
     GroupEdgeEntry:
       type: object
       properties:
@@ -335,6 +341,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Field1"
+    Item1:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        value: {}
     JsonObject:
       type: object
       additionalProperties: true
@@ -358,6 +371,26 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/IssueResponse"
+    LoopPassed:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: loop-passed
+        step:
+          type: string
+        name:
+          type: string
+        pass:
+          type: integer
+          format: int32
+        maxPasses:
+          type: integer
+          format: int32
+        exhausted:
+          type: boolean
+      type: object
     MilestoneReached:
       required:
       - type
@@ -490,6 +523,15 @@ components:
           type:
           - string
           - "null"
+    Progress:
+      type: object
+      properties:
+        done:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
     RevisionRef:
       type: object
       properties:
@@ -533,6 +575,7 @@ components:
       - $ref: "#/components/schemas/PathEnded"
       - $ref: "#/components/schemas/ProcessFinished"
       - $ref: "#/components/schemas/NodeProblem"
+      - $ref: "#/components/schemas/LoopPassed"
       type: object
     SimulationOpenStepResponse:
       type: object
@@ -582,6 +625,10 @@ components:
           - "null"
         times:
           $ref: "#/components/schemas/Times"
+        item:
+          anyOf:
+          - $ref: "#/components/schemas/Item1"
+          - type: "null"
     SimulationRequest:
       type: object
       required:
@@ -630,6 +677,10 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/StepData"
+        progress:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Progress"
         issues:
           type: array
           items:

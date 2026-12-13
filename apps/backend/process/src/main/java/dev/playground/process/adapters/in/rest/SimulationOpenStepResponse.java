@@ -18,7 +18,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * mais externo ao mais próximo. A ficha em espera numa junção ({@code state}
  * {@code waiting}) não tem ação, e a de escopo ({@code scope}) só aceita
  * exceção; nelas {@code waiting} e {@code resolution} ficam {@code null}.
- * Os prazos são relativos à chegada da ficha.
+ * Os prazos são relativos à chegada da ficha. {@code item} só existe na
+ * ficha de item de um "para cada".
  */
 public record SimulationOpenStepResponse(String token, String step,
     String kind, String name, List<String> within, String state,
@@ -26,7 +27,20 @@ public record SimulationOpenStepResponse(String token, String step,
     @Schema(nullable = true) String resolution, List<Choice> choices,
     boolean multiple, List<Boundary> exceptions, List<Field> fields,
     Map<String, Object> initialValues, @Schema(nullable = true) String role,
-    Times times) {
+    Times times, @Schema(nullable = true) Item item) {
+
+  /**
+   * O item do "para cada" que a ficha conclui: a posição na lista da fonte,
+   * a partir de zero, e o valor (texto ou número).
+   */
+  public record Item(int index, Object value) {
+
+    static Item of(RunOpenStep.Item item) {
+      return item == null
+          ? null
+          : new Item(item.index(), SimulationValues.value(item.value()));
+    }
+  }
 
   /** Uma saída que a escolha aceita, com o nome da tela. */
   public record Choice(String id, String name) {
@@ -37,10 +51,16 @@ public record SimulationOpenStepResponse(String token, String step,
       boolean interrupting, @Schema(nullable = true) Span timeout) {
   }
 
-  /** Um campo a preencher; {@code options} só existe na lista. */
+  /**
+   * Um campo a preencher; {@code options} só existe na lista de opções
+   * ({@code choice}), e {@code itemType}, o tipo dos itens, só na lista
+   * ({@code list}).
+   */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Field(String id, String label, String type, boolean required,
-      String key, List<String> options) {
+      String key, List<String> options,
+      @Schema(enumeration = {
+          "text", "number", "date"}) String itemType) {
   }
 
   public record Span(long amount, String unit) {
@@ -78,7 +98,7 @@ public record SimulationOpenStepResponse(String token, String step,
         step.fields().stream().map(SimulationOpenStepResponse::field)
             .toList(),
         SimulationValues.values(step.initialValues()), step.role(),
-        Times.of(step.times()));
+        Times.of(step.times()), Item.of(step.item()));
   }
 
   private static Boundary boundary(RunStep.Boundary boundary) {
@@ -88,6 +108,6 @@ public record SimulationOpenStepResponse(String token, String step,
 
   private static Field field(StepField field) {
     return new Field(field.id(), field.label(), field.type(),
-        field.required(), field.key(), field.options());
+        field.required(), field.key(), field.options(), field.itemType());
   }
 }

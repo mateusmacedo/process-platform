@@ -68,6 +68,20 @@ class SimulationReaderTest {
   }
 
   @Test
+  void readsAListValueItemByItem() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"complete","step":"a","values":{"f":["x",2,true],"v":[]}}]
+        """));
+
+    Map<String, Object> values = ((RunEvent.Complete) answers.get(0))
+        .values();
+    assertEquals(List.of("x", 2, true), values.get("f"));
+    assertEquals(List.of(), values.get("v"));
+    assertEquals(Map.of("f", List.of("a")), SimulationReader
+        .input(json("{\"a\":{\"f\":[\"a\"]}}")).get("a"));
+  }
+
+  @Test
   void treatsAMissingOrNullPartAsEmpty() {
     assertTrue(SimulationReader.input(null).isEmpty());
     assertTrue(SimulationReader.input(json("null")).isEmpty());
@@ -87,7 +101,8 @@ class SimulationReaderTest {
       "[{\"type\":\"complete\",\"step\":\"a\",\"token\":7}]|answers[0].token",
       "[{\"type\":\"complete\",\"step\":\"a\",\"note\":[]}]|answers[0].note",
       "[{\"type\":\"complete\",\"step\":\"a\",\"values\":[]}]|answers[0].values",
-      "[{\"type\":\"complete\",\"step\":\"a\",\"values\":{\"f\":[1]}}]|answers[0].values.f",
+      "[{\"type\":\"complete\",\"step\":\"a\",\"values\":{\"f\":[[1]]}}]|answers[0].values.f[0]",
+      "[{\"type\":\"complete\",\"step\":\"a\",\"values\":{\"f\":[\"a\",null]}}]|answers[0].values.f[1]",
       "[{\"type\":\"complete\",\"step\":\"a\",\"values\":{\"f\":{}}}]|answers[0].values.f",
       "[{\"type\":\"choose\",\"step\":\"a\"}]|answers[0].exits",
       "[{\"type\":\"choose\",\"step\":\"a\",\"exits\":\"sim\"}]|answers[0].exits",
@@ -105,7 +120,7 @@ class SimulationReaderTest {
 
   @ParameterizedTest
   @CsvSource(delimiter = '|', value = {"[]|input", "{\"a\":1}|input.a",
-      "{\"a\":null}|input.a", "{\"a\":{\"f\":[1]}}|input.a.f"})
+      "{\"a\":null}|input.a", "{\"a\":{\"f\":[{}]}}|input.a.f[0]"})
   void refusesSamplesThatAreNotShapedAsExpected(String input, String path) {
     ProcessError refusal = assertThrows(ProcessError.class,
         () -> SimulationReader.input(json(input)));
