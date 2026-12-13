@@ -6,9 +6,12 @@
 # o valor inicial e a decide; depois, com duas pessoas de teste (A com o papel
 # Aprovadores, B só com o papel Conferentes), confere que a aprovação está na
 # caixa de A e não na de B, que B não pode assumi-la e que A a assume e decide;
-# por fim, o cartão na coluna do marco e a execução encerrada com os dados da
-# tarefa, com o tempo de cada trecho. Na saída, apaga o que criou: as três
-# pessoas, os papéis e os membros, e o que ficou nas tabelas e no bucket.
+# a coluna do marco tem limite rígido 1, ocupado por outro cartão, e o vínculo
+# espera a vaga (ADR 0042): o cartão fica esperando, com a execução ativa, até
+# o ocupante sair; por fim, o cartão na coluna do marco uma vez só e a execução
+# encerrada com os dados da tarefa, com o tempo de cada trecho. Na saída, apaga
+# o que criou: as três pessoas, os papéis e os membros, e o que ficou nas
+# tabelas e no bucket.
 set -euo pipefail
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -223,6 +226,12 @@ approval_in_box_of_approver() {
   [[ -n "${approval_id}" ]]
 }
 
+card_waiting_for_slot() {
+  [[ "$(request GET "${board_url}${ws_path_suffix}/${workspace_id}/cards/${card_id}")" == 200 ]] || return 1
+  [[ "$(jq -r '.capacityWait.state // empty' "${body}")" == waiting ]] &&
+    [[ "$(jq -r .columnId "${body}")" != "${done_column}" ]]
+}
+
 card_in_milestone_column() {
   [[ "$(request GET "${board_url}${ws_path_suffix}/${workspace_id}/cards/${card_id}")" == 200 ]] || return 1
   [[ "$(jq -r .columnId "${body}")" == "${done_column}" && "$(jq -r .runId "${body}")" == null ]]
@@ -296,12 +305,18 @@ command_json 201 POST "${board_path}/columns" column-trigger '{"name":"Triagem"}
 trigger_column="$(jq -r .id "${body}")"
 command_json 201 POST "${board_path}/columns" column-done "{\"name\":\"${milestone}\"}"
 done_column="$(jq -r .id "${body}")"
+command_json 201 POST "${board_path}/cards" card-occupant "{\"columnId\":\"${done_column}\",\"title\":\"Ocupante da vaga\"}"
+occupant_id="$(jq -r .id "${body}")"
+command_json 200 PUT "${board_path}/columns/${done_column}/wip-limit" wip-limit '{"limit":1,"strict":true}'
+ok "coluna ${milestone} com limite rígido 1, ocupada pelo cartão ${occupant_id}"
 command_json 200 PUT "${board_path}/bindings/percurso" binding "$(jq -cn \
   --arg trigger "${trigger_column}" --arg process "${process_id}" --arg milestone "${milestone}" \
   --arg done "${done_column}" \
   '{triggerColumnId: $trigger, processId: $process, processVersion: 1,
-    milestones: [{milestone: $milestone, columnId: $done}]}')"
-ok "quadro ${board_id} vinculado: gatilho em Triagem, marco ${milestone} na coluna ${milestone}"
+    milestones: [{milestone: $milestone, columnId: $done}], onAutomatedMoveAtCapacity: "wait"}')"
+[[ "$(jq -r .onAutomatedMoveAtCapacity "${body}")" == wait ]] ||
+  fail "o vínculo voltou com onAutomatedMoveAtCapacity $(jq -r .onAutomatedMoveAtCapacity "${body}")"
+ok "quadro ${board_id} vinculado: gatilho em Triagem, marco ${milestone} na coluna ${milestone}, esperando vaga na coluna cheia"
 
 readonly cards_url="${board_url}${ws_path_suffix}/${workspace_id}/cards"
 command_json 201 POST "${board_path}/cards" card "{\"columnId\":\"${inbox_column}\",\"title\":\"Pedido do percurso\"}"
@@ -349,16 +364,33 @@ decided_at="$(millis)"
 command_as "${approver_token}" 202 POST "${approval_path_prefix}/${approval_id}/decisions" decide-approval \
   -H 'Content-Type: application/json' --data '{"action":"complete"}'
 ok "A decide a tarefa Aprovar pedido"
+wait_until "o cartão esperar vaga na coluna cheia do marco" card_waiting_for_slot
+waiting_at="$(millis)"
+call 200 GET "${run_url}${ws_path_suffix}/${workspace_id}/runs/${run}"
+[[ "$(jq -r .lifecycle "${body}")" == active ]] ||
+  fail "a execução com o cartão esperando vaga está $(jq -r .lifecycle "${body}")"
+ok "cartão esperando vaga na coluna ${milestone} e execução ainda ativa, em $((waiting_at - decided_at)) ms depois da decisão de A"
+
+command_json 200 POST "${cards_url}/${occupant_id}/moves" move-occupant "{\"columnId\":\"${inbox_column}\"}"
+released_at="$(millis)"
+ok "o cartão ${occupant_id} sai da coluna ${milestone} e abre a vaga"
 wait_until "o cartão chegar à coluna do marco, sem a reserva" card_in_milestone_column
 card_at="$(millis)"
-ok "cartão na coluna ${milestone}, reserva liberada, em $((card_at - decided_at)) ms depois da decisão de A"
+ok "cartão na coluna ${milestone}, reserva liberada, em $((card_at - released_at)) ms depois da vaga aberta"
+call 200 GET "${cards_url}/${card_id}/activity"
+[[ "$(jq --arg done "${done_column}" \
+  '[.items[] | select(.type == "card.moved.v1" and .body.toColumnId == $done)] | length' "${body}")" == 1 ]] ||
+  fail "o cartão não entrou na coluna ${milestone} uma vez só: $(jq -c '[.items[].type]' "${body}")"
+[[ "$(jq '[.items[] | select(.type == "card.milestone-applied.v1" and .body.result == "applied")] | length' \
+  "${body}")" == 1 ]] || fail "o marco não foi respondido uma vez só: $(jq -c '[.items[].type]' "${body}")"
+ok "o cartão entrou na coluna ${milestone} uma vez, com uma resposta applied ao marco"
 
 wait_until "a execução encerrar" run_is_closed
 closed_at="$(millis)"
 cause="$(jq -r .closing.cause "${body}")"
 outcome="$(jq -r .closing.outcome.kind "${body}")"
 [[ "${cause}" == completed ]] || fail "a execução encerrou com ${cause}, e não completed"
-ok "execução encerrada (${cause}, desfecho ${outcome}) em $((closed_at - decided_at)) ms depois da decisão de A"
+ok "execução encerrada (${cause}, desfecho ${outcome}) em $((closed_at - released_at)) ms depois da vaga aberta"
 [[ "$(step_states)" == "done,done,done" ]] ||
   fail "o estado das etapas da execução encerrada é $(jq -c .stepStates "${body}")"
 ok "estado das etapas da execução encerrada: as três concluídas ($(jq -c .stepStates.takenExits "${body}"))"

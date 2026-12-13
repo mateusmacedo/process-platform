@@ -41,30 +41,46 @@ public record RunResponse(String runId, String cardId, String boardId,
 
   /**
    * O estado de cada etapa alcançada, pelo endereço dela no desenho
-   * ({@code active}, {@code waiting} numa junção, ou {@code done}), e as
-   * saídas percorridas ({@code <endereço>:<saída>}), na forma da simulação do
+   * ({@code active}, {@code waiting} numa junção, ou {@code done}), as saídas
+   * percorridas ({@code <endereço>:<saída>}) e o andamento de cada etapa que
+   * repete com contagem em curso ({@code progress}, pelo endereço: no Laço,
+   * as passagens contadas e o máximo), na forma da simulação do
    * {@code process}.
    */
   public record RunStepStates(Map<String, String> states,
-      List<String> takenExits) {
+      List<String> takenExits, Map<String, RunProgress> progress) {
+  }
+
+  /** O andamento de uma etapa que repete: o feito e o total. */
+  public record RunProgress(int done, int total) {
   }
 
   /**
    * O que uma etapa deixou, pelo endereço dela: os valores pela chave do dado
-   * (texto, número ou verdadeiro e falso), o nome da saída seguida, a
-   * observação de quem agiu e as entradas que o subprocesso recebeu.
+   * (texto, número, verdadeiro e falso ou, no campo de lista, a lista de
+   * textos ou números), o nome da saída seguida, a observação de quem agiu e
+   * as entradas que o subprocesso recebeu.
    */
   public record RunStepData(Map<String, Object> values,
       @Schema(nullable = true) String exit,
       @Schema(nullable = true) String note, Map<String, Object> inputs) {
   }
 
-  /** A etapa em curso: a tarefa de uma pessoa ou a espera de um marco. */
+  /**
+   * A etapa em curso: a tarefa de uma pessoa ou a espera de um marco; na
+   * tarefa de um item de um "para cada", o item ({@code index}, a partir de
+   * zero, e {@code value}).
+   */
   public record RunActivation(@Schema(nullable = true) String taskId,
       String step, String stepName,
       @Schema(enumeration = {
           "person", "milestone"}) String waiting,
-      @Schema(nullable = true) String milestone) {
+      @Schema(nullable = true) String milestone,
+      @Schema(nullable = true) RunItem item) {
+  }
+
+  /** O item de um "para cada": a posição e o valor, texto ou número. */
+  public record RunItem(int index, Object value) {
   }
 
   /** O pedido de cancelar, pausar ou retomar que o motor ainda não cumpriu. */
@@ -113,7 +129,10 @@ public record RunResponse(String runId, String cardId, String boardId,
           person ? TaskId.of(run.id(), activation.id()).value() : null,
           activation.step(), activation.stepName(),
           activation.waiting().name().toLowerCase(Locale.ROOT),
-          activation.milestone().orElse(null)));
+          activation.milestone().orElse(null),
+          activation.item()
+              .map(item -> new RunItem(item.index(), item.value()))
+              .orElse(null)));
     }
     return activations;
   }
@@ -124,7 +143,10 @@ public record RunResponse(String runId, String cardId, String boardId,
         .entrySet()) {
       states.put(entry.getKey(), entry.getValue().value());
     }
-    return new RunStepStates(states, steps.takenExits());
+    Map<String, RunProgress> progress = new LinkedHashMap<>();
+    steps.progress().forEach((step, counted) -> progress.put(step,
+        new RunProgress(counted.done(), counted.total())));
+    return new RunStepStates(states, steps.takenExits(), progress);
   }
 
   private static Map<String, RunStepData> dataOf(StepStates steps) {
