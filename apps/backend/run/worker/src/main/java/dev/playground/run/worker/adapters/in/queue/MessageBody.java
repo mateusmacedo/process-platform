@@ -37,6 +37,18 @@ final class MessageBody {
     return Optional.of(text(field));
   }
 
+  /** O objeto aninhado do campo, ou vazio sem ele. */
+  Optional<MessageBody> object(String field) {
+    JsonNode node = body.path(field);
+    if (node.isMissingNode() || node.isNull()) {
+      return Optional.empty();
+    }
+    if (!node.isObject()) {
+      throw new MalformedMessage("O campo " + field + " não é um objeto");
+    }
+    return Optional.of(new MessageBody(node));
+  }
+
   int integer(String field) {
     JsonNode node = body.path(field);
     if (!node.isInt()) {

@@ -17,9 +17,12 @@ import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Ports;
+import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
+import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
 import dev.playground.run.core.domain.model.CardId;
@@ -29,13 +32,21 @@ import dev.playground.run.core.domain.model.Decision;
 import dev.playground.run.core.domain.model.DecisionVerdict;
 import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.IncidentId;
 import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.PublishedVersion;
+import dev.playground.run.core.domain.model.Resolution;
+import dev.playground.run.core.domain.model.ResolutionKind;
+import dev.playground.run.core.domain.model.ResolutionRequest;
+import dev.playground.run.core.domain.model.ResolutionVerdict;
 import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.Signal;
+import dev.playground.run.core.domain.model.SignalVerdict;
 import dev.playground.run.core.domain.model.StartRequest;
+import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskId;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
@@ -100,6 +111,12 @@ class TemporalExecutionEngineTest {
   private static DecisionVerdict deliver(TemporalExecutionEngine engine,
       ProcessRun run, Decision decision, String eventId) {
     return engine.deliver(run, decision, new IdempotencyKey(eventId)).await()
+        .atMost(WAIT);
+  }
+
+  private static SignalVerdict signal(TemporalExecutionEngine engine,
+      ProcessRun run, Signal signal, String eventId) {
+    return engine.signal(run, signal, new IdempotencyKey(eventId)).await()
         .atMost(WAIT);
   }
 
@@ -194,6 +211,64 @@ class TemporalExecutionEngineTest {
       assertEquals(DecisionVerdict.Rejected.Reason.INVALID_DECISION,
           invalidVerdict.reason());
       assertTrue(invalidVerdict.message().isPresent());
+    }
+  }
+
+  @Test
+  void deliversTheSignalOnceAndTranslatesTheRefusalOfTheValidator() {
+    Node wait = node("w", NodeKind.WAIT_EVENT).with(NodeField.EVENT_NAME,
+        "pago");
+    Graph waiting = graph(
+        List.of(node("s", NodeKind.START), wait, task("t"), end("e")),
+        List.of(link("s", "w"), link("w", Ports.RECEIVED, "t"),
+            link("t", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(waiting, Semantics.CURRENT)) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      EffectView.SignalWaitStarted started = assertInstanceOf(
+          EffectView.SignalWaitStarted.class,
+          rig.activities().nextProjection().effects().get(0));
+      ActivationId activation = new ActivationId(started.activation());
+      Signal paid = new Signal(new IdempotencyKey("k-1"), activation, "pago");
+
+      SignalVerdict wrong = signal(engine, run,
+          new Signal(new IdempotencyKey("k-0"), activation, "outro"), "e-0");
+      SignalVerdict accepted = signal(engine, run, paid, "e-1");
+      Projection delivered = rig.activities().nextProjection();
+      SignalVerdict repeated = signal(engine, run, paid, "e-1");
+      StepOpened next = assertInstanceOf(StepOpened.class,
+          delivered.effects().get(1));
+      deliver(engine, run, complete(next.activation(), "t"), "e-2");
+      rig.stub("r-1").getResult(Object.class);
+
+      assertEquals(new SignalVerdict.Rejected(
+          SignalVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING), wrong);
+      assertEquals(new SignalVerdict.Accepted(), accepted);
+      assertEquals(new SignalVerdict.Accepted(), repeated);
+      assertEquals("e-1", delivered.cause());
+      assertTrue(rig.activities().noSignalRejectionWaiting());
+    }
+  }
+
+  @Test
+  void aSignalAfterTheEndIsRefusedAsClosed() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      StepOpened opened = startedStep(rig);
+      deliver(engine, run, complete(opened.activation(), "t"), "e-1");
+      rig.activities().nextProjection();
+      rig.stub("r-1").getResult(Object.class);
+
+      SignalVerdict late = signal(engine, run,
+          new Signal(new IdempotencyKey("k-1"),
+              new ActivationId(opened.activation()), "pago"),
+          "e-2");
+
+      assertEquals(new SignalVerdict.Rejected(
+          SignalVerdict.Rejected.Reason.RUN_CLOSED), late);
     }
   }
 
@@ -293,6 +368,82 @@ class TemporalExecutionEngineTest {
           failing.describe(run).await().atMost(WAIT));
       assertEquals(Closing.Cause.FAILED, failed.cause());
       assertEquals(Optional.of(closed.reason()), failed.reason());
+    }
+  }
+
+  private static ResolutionVerdict resolve(TemporalExecutionEngine engine,
+      ProcessRun run, Resolution resolution, String eventId) {
+    return engine.resolve(run, resolution, new IdempotencyKey(eventId))
+        .await().atMost(WAIT);
+  }
+
+  private static Resolution resolution(EffectView.IncidentOpened incident,
+      ResolutionKind kind, Optional<TaskAssignee> assignee) {
+    return new Resolution(new IncidentId(incident.incident()),
+        new ActivationId(incident.activation()), new ResolutionRequest(kind,
+            Optional.empty(), Map.of(), assignee, Optional.of("nota")));
+  }
+
+  @Test
+  void expiresTheCapacityWaitAndDeliversTheResolutionOnce() {
+    try (WorkflowRig rig = WorkflowRig.of(
+        around(task("t").with(NodeField.MILESTONE, MILESTONE)))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of(MILESTONE));
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      rig.activities().nextProjection();
+
+      engine.expireCapacityWait(run, new CapacityExpiry(MILESTONE, "col-1"),
+          new IdempotencyKey("e-expired")).await().atMost(WAIT);
+      EffectView.IncidentOpened incident = assertInstanceOf(
+          EffectView.IncidentOpened.class,
+          rig.activities().nextProjection().effects().get(0));
+      Resolution skip = resolution(incident, ResolutionKind.SKIP,
+          Optional.empty());
+      ResolutionVerdict notAllowed = resolve(engine, run,
+          resolution(incident, ResolutionKind.REASSIGN,
+              Optional.of(new TaskAssignee(TaskAssignee.Kind.ROLE, "r-1"))),
+          "e-0");
+      ResolutionVerdict accepted = resolve(engine, run, skip, "e-1");
+      Projection skipped = rig.activities().nextProjection();
+      ResolutionVerdict repeated = resolve(engine, run, skip, "e-1");
+      ResolutionVerdict again = resolve(engine, run, skip, "e-2");
+
+      assertEquals(new ResolutionVerdict.Rejected(
+          ResolutionVerdict.Rejected.Reason.INVALID_RESOLUTION,
+          Optional.of("O incidente não aceita essa resolução.")), notAllowed);
+      assertEquals(new ResolutionVerdict.Accepted(), accepted);
+      assertEquals(new ResolutionVerdict.Accepted(), repeated);
+      assertEquals(new ResolutionVerdict.Rejected(
+          ResolutionVerdict.Rejected.Reason.INCIDENT_RESOLVED,
+          Optional.empty()), again);
+      assertEquals("e-1", skipped.cause());
+    }
+  }
+
+  @Test
+  void aResolutionAndAnExpiryAfterTheEndAreRefusedOrIgnored() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      StepOpened opened = startedStep(rig);
+      deliver(engine, run, complete(opened.activation(), "t"), "e-1");
+      rig.activities().nextProjection();
+      rig.stub("r-1").getResult(Object.class);
+
+      ResolutionVerdict late = resolve(engine, run,
+          new Resolution(new IncidentId("incident-1"),
+              new ActivationId(opened.activation()),
+              new ResolutionRequest(ResolutionKind.RETRY, Optional.empty(),
+                  Map.of(), Optional.empty(), Optional.empty())),
+          "e-2");
+      engine.expireCapacityWait(run, new CapacityExpiry(MILESTONE, "col-1"),
+          new IdempotencyKey("e-3")).await().atMost(WAIT);
+
+      assertEquals(new ResolutionVerdict.Rejected(
+          ResolutionVerdict.Rejected.Reason.RUN_CLOSED, Optional.empty()),
+          late);
     }
   }
 }

@@ -1,11 +1,13 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import dev.playground.process.graph.domain.model.CalendarText;
 import dev.playground.process.graph.domain.model.Duration;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.process.graph.domain.model.StepField;
 import dev.playground.run.core.domain.model.TaskAssignee;
+import dev.playground.run.core.domain.model.TaskForm;
 import dev.playground.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
@@ -32,6 +34,10 @@ final class EffectViews {
       ChronoUnit.MINUTES, "hours", ChronoUnit.HOURS, "days", ChronoUnit.DAYS,
       "weeks", ChronoUnit.WEEKS);
 
+  static final String TASK_EXPIRED = "task-expired";
+  static final String CAPACITY_EXPIRED = "capacity-expired";
+  static final String CHILD_FAILED = "child-failed";
+
   private EffectViews() {
   }
 
@@ -46,6 +52,56 @@ final class EffectViews {
         nameOr(open.name(), open.step()), formOf(open),
         assigneeOf(open.assignee(), cardAssignee),
         dueAt == null ? null : dueAt.toString());
+  }
+
+  /**
+   * A etapa reaberta como ativação nova pela reatribuição (ADR 0043), com o
+   * responsável escolhido já resolvido ({@code null} é a tarefa de qualquer
+   * membro) e o vencimento.
+   */
+  static EffectView.StepOpened reopened(RunOpenStep open,
+      AssigneeView assignee, Instant dueAt) {
+    return new EffectView.StepOpened(open.token(), open.step(),
+        nameOr(open.name(), open.step()), formOf(open), assignee,
+        dueAt == null ? null : dueAt.toString());
+  }
+
+  /**
+   * O incidente da tarefa vencida (ADR 0043), na ativação dela, com o
+   * formulário da etapa para o {@code confirm} e as saídas do {@code skip}.
+   */
+  static EffectView.IncidentOpened taskIncident(RunOpenStep open,
+      String incident) {
+    return new EffectView.IncidentOpened(open.token(), incident, open.step(),
+        nameOr(open.name(), open.step()), TASK_EXPIRED, null, formOf(open));
+  }
+
+  /**
+   * O incidente da execução filha que falhou ou foi cancelada (ADR 0043), na
+   * ativação da etapa que a esperava, com um campo de texto por saída do
+   * subprocesso para o {@code confirm}.
+   */
+  static EffectView.IncidentOpened childIncident(RunOpenStep open,
+      String incident) {
+    return new EffectView.IncidentOpened(open.token(), incident, open.step(),
+        nameOr(open.name(), open.step()), CHILD_FAILED, null, formOf(open));
+  }
+
+  /**
+   * A tarefa que desfaz a etapa concluída do endereço dado (ADR 0043): só
+   * concluir, sem campos, com o que desfazer como descrição e quem desfaz já
+   * resolvido; sem quem desfaz no desenho, vale o responsável do cartão, e o
+   * cartão sem responsável deixa a tarefa de qualquer membro.
+   */
+  static EffectView.CompensationStarted compensationStarted(String activation,
+      String step, String stepName, String undo, StepAssignee undoer,
+      String cardAssignee) {
+    StepAssignee chosen = undoer == null ? StepAssignee.CARD_ASSIGNEE : undoer;
+    FormView form = new FormView(TaskForm.StepKind.COMPENSATION.value(),
+        TaskForm.Resolution.COMPLETE.value(), List.of(), List.of(), List.of(),
+        Map.of(), null, undo);
+    return new EffectView.CompensationStarted(activation, step, stepName,
+        form, assigneeOf(chosen, cardAssignee));
   }
 
   /**
@@ -86,6 +142,36 @@ final class EffectViews {
     return openedAt.atOffset(ZoneOffset.UTC).plus(amount, unit).toInstant();
   }
 
+  /** O temporizador que espera o relógio até {@code dueAt}, sem tarefa. */
+  static EffectView.TimerStarted timerStarted(RunOpenStep open,
+      Instant dueAt) {
+    return new EffectView.TimerStarted(open.token(), open.step(),
+        nameOr(open.name(), open.step()), dueAt.toString());
+  }
+
+  /**
+   * A espera por evento que espera o sinal, sem tarefa, com o evento
+   * aguardado e o vencimento, que falta na espera sem prazo.
+   */
+  static EffectView.SignalWaitStarted signalWaitStarted(RunOpenStep open,
+      Instant dueAt) {
+    return new EffectView.SignalWaitStarted(open.token(), open.step(),
+        nameOr(open.name(), open.step()), open.eventName(),
+        dueAt == null ? null : dueAt.toString());
+  }
+
+  /**
+   * O instante em que o temporizador vence: a abertura mais a duração, ou a
+   * data e o horário dele ({@link CalendarText#momentOf}); {@code null} sem
+   * nenhum dos dois válido.
+   */
+  static Instant timerDueAt(Instant openedAt, RunOpenStep.Times times) {
+    if (times.duration() != null) {
+      return dueAt(openedAt, times.duration());
+    }
+    return CalendarText.momentOf(times.until());
+  }
+
   /** O nome que a tela mostra, ou o endereço quando o nome está em branco. */
   static String nameOr(String name, String fallback) {
     if (name == null || name.isBlank()) {
@@ -114,7 +200,7 @@ final class EffectViews {
     return new FormView(open.kind().value(),
         open.resolution().name().toLowerCase(Locale.ROOT), choices,
         exceptions, fields, open.initialValues(),
-        item == null ? null : new ItemView(item.index(), item.value()));
+        item == null ? null : new ItemView(item.index(), item.value()), null);
   }
 
   private static List<String> optionsOf(StepField field) {

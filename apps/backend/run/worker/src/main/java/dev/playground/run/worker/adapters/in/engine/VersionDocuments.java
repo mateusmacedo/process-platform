@@ -3,11 +3,18 @@ package dev.playground.run.worker.adapters.in.engine;
 import java.util.List;
 
 /**
- * O documento do editor da versão que a execução segue e os das versões que
- * os subprocessos dela chamam, até o limite de níveis. O documento
- * principal falta quando a versão não existe mais no workspace.
+ * O documento do editor da versão que a execução segue, os das versões que
+ * os subprocessos dela chamam, até o limite de níveis, e a semântica com que
+ * a versão foi publicada. O documento principal falta quando a versão não
+ * existe mais no workspace.
+ *
+ * <p>
+ * NOTE: {@code semantics} falta ({@code null}) no histórico gravado antes
+ * dela e na versão publicada antes do atributo; nos dois casos a execução
+ * segue a primeira semântica (ADR 0043).
  */
-public record VersionDocuments(String main, List<CalledVersion> called) {
+public record VersionDocuments(String main, List<CalledVersion> called,
+    Integer semantics) {
 
   public VersionDocuments {
     called = List.copyOf(called);
@@ -19,6 +26,6 @@ public record VersionDocuments(String main, List<CalledVersion> called) {
   }
 
   public static VersionDocuments missing() {
-    return new VersionDocuments(null, List.of());
+    return new VersionDocuments(null, List.of(), null);
   }
 }

@@ -7,12 +7,23 @@ import dev.playground.process.graph.domain.model.SubprocessCalls;
 import dev.playground.process.graph.domain.model.VersionRef;
 import dev.playground.run.core.application.service.ApplyEngineResult;
 import dev.playground.run.core.application.service.ProjectRunEffects;
+import dev.playground.run.core.application.service.RecordChildRun;
 import dev.playground.run.core.application.service.RejectDecision;
+import dev.playground.run.core.application.service.RejectResolution;
+import dev.playground.run.core.application.service.RejectSignal;
+import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.ChildStart;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.DecisionVerdict;
 import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.IncidentId;
+import dev.playground.run.core.domain.model.ParentRun;
+import dev.playground.run.core.domain.model.ProcessRef;
+import dev.playground.run.core.domain.model.ResolutionVerdict;
 import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.Signal;
+import dev.playground.run.core.domain.model.SignalVerdict;
 import dev.playground.run.core.domain.model.TaskId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.worker.adapters.out.rest.ProcessApi;
@@ -34,7 +45,8 @@ import java.util.Set;
 /**
  * As atividades do workflow interpretador: carregam o grafo da versão no
  * {@code process} e gravam a projeção pelos casos de uso do
- * {@code run-core}, com as mensagens na mesma transação (ADR 0040).
+ * {@code run-core}, com as mensagens na mesma transação (ADR 0040), e a
+ * execução filha antes de o workflow filho começar (ADR 0043).
  *
  * <p>
  * NOTE: a chave de cada gravação é a causa que o workflow manda, e o resumo do
@@ -58,20 +70,29 @@ public class EngineActivities implements RunActivities {
   private final ProjectRunEffects projectRunEffects;
   private final ApplyEngineResult applyEngineResult;
   private final RejectDecision rejectDecision;
+  private final RejectSignal rejectSignal;
+  private final RejectResolution rejectResolution;
+  private final RecordChildRun recordChildRun;
 
   public EngineActivities(ProcessApi process,
       ProjectRunEffects projectRunEffects,
-      ApplyEngineResult applyEngineResult, RejectDecision rejectDecision) {
+      ApplyEngineResult applyEngineResult, RejectDecision rejectDecision,
+      RejectSignal rejectSignal, RejectResolution rejectResolution,
+      RecordChildRun recordChildRun) {
     this.process = process;
     this.projectRunEffects = projectRunEffects;
     this.applyEngineResult = applyEngineResult;
     this.rejectDecision = rejectDecision;
+    this.rejectSignal = rejectSignal;
+    this.rejectResolution = rejectResolution;
+    this.recordChildRun = recordChildRun;
   }
 
   /**
    * O documento da versão e os das versões chamadas por subprocesso, em
    * qualquer nível do desenho e das versões chamadas, até o limite de níveis
-   * que o compilador lê.
+   * que o compilador lê, com a semântica da versão: o subprocesso embutido
+   * roda na semântica da execução que o chama.
    */
   @Override
   public VersionDocuments loadVersions(VersionRequest request) {
@@ -100,7 +121,8 @@ public class EngineActivities implements RunActivities {
         }
       }
     }
-    return new VersionDocuments(main.document().toString(), called);
+    return new VersionDocuments(main.document().toString(), called,
+        main.semantics());
   }
 
   @Override
@@ -138,6 +160,60 @@ public class EngineActivities implements RunActivities {
         .await().atMost(CALL_TIMEOUT);
   }
 
+  @Override
+  public void rejectSignal(SignalRejection rejection) {
+    rejectSignal
+        .execute(new RejectSignal.Command(
+            new WorkspaceId(rejection.workspaceId()),
+            new RunId(rejection.runId()),
+            new Signal(new IdempotencyKey(rejection.signalId()),
+                new ActivationId(rejection.activationId()),
+                rejection.eventName()),
+            new SignalVerdict.Rejected(signalReasonOf(rejection.reason())),
+            context(rejection.cause(), rejection.correlationId(), rejection)))
+        .await().atMost(CALL_TIMEOUT);
+  }
+
+  @Override
+  public void rejectResolution(ResolutionRejection rejection) {
+    rejectResolution
+        .execute(new RejectResolution.Command(
+            new WorkspaceId(rejection.workspaceId()),
+            new RunId(rejection.runId()),
+            new IncidentId(rejection.incidentId()),
+            new ResolutionVerdict.Rejected(
+                byValue(ResolutionVerdict.Rejected.Reason.values(),
+                    rejection.reason()),
+                Optional.ofNullable(rejection.message())),
+            context(rejection.cause(), rejection.correlationId(), rejection)))
+        .await().atMost(CALL_TIMEOUT);
+  }
+
+  @Override
+  public void recordChild(ChildRecord record) {
+    WorkspaceId workspace = new WorkspaceId(record.workspaceId());
+    ChildStart start = new ChildStart(workspace,
+        new RunId(record.childRunId()),
+        new ParentRun(new RunId(record.parentRunId()),
+            new ActivationId(record.parentActivationId())),
+        new ProcessRef(record.processId(), record.processVersion()));
+    recordChildRun
+        .execute(new RecordChildRun.Command(start,
+            context(record.key(), record.correlationId(), record)))
+        .await().atMost(CALL_TIMEOUT);
+  }
+
+  private static ResolutionVerdict.Rejected.Reason byValue(
+      ResolutionVerdict.Rejected.Reason[] reasons, String reason) {
+    for (ResolutionVerdict.Rejected.Reason known : reasons) {
+      if (known.value().equals(reason)) {
+        return known;
+      }
+    }
+    throw new IllegalArgumentException("motivo de recusa desconhecido: "
+        + reason);
+  }
+
   private VersionDocument read(String workspaceId, String processId,
       int version) {
     return process.document(workspaceId, processId, version).await()
@@ -162,6 +238,17 @@ public class EngineActivities implements RunActivities {
 
   private static DecisionVerdict.Rejected.Reason reasonOf(String reason) {
     for (DecisionVerdict.Rejected.Reason known : DecisionVerdict.Rejected.Reason
+        .values()) {
+      if (known.value().equals(reason)) {
+        return known;
+      }
+    }
+    throw new IllegalArgumentException("motivo de recusa desconhecido: "
+        + reason);
+  }
+
+  private static SignalVerdict.Rejected.Reason signalReasonOf(String reason) {
+    for (SignalVerdict.Rejected.Reason known : SignalVerdict.Rejected.Reason
         .values()) {
       if (known.value().equals(reason)) {
         return known;

@@ -1,5 +1,6 @@
 package dev.playground.run.worker.adapters.out.engine;
 
+import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Decision;
@@ -10,12 +11,21 @@ import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.Resolution;
+import dev.playground.run.core.domain.model.ResolutionRequest;
+import dev.playground.run.core.domain.model.ResolutionVerdict;
+import dev.playground.run.core.domain.model.TaskAssignee;
+import dev.playground.run.core.domain.model.Signal;
+import dev.playground.run.core.domain.model.SignalVerdict;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
+import dev.playground.run.worker.adapters.in.engine.CapacityExpiryInput;
 import dev.playground.run.worker.adapters.in.engine.DecisionInput;
 import dev.playground.run.worker.adapters.in.engine.MilestoneAnswer;
+import dev.playground.run.worker.adapters.in.engine.ResolutionInput;
 import dev.playground.run.worker.adapters.in.engine.RunInput;
 import dev.playground.run.worker.adapters.in.engine.RunView;
 import dev.playground.run.worker.adapters.in.engine.RunWorkflow;
+import dev.playground.run.worker.adapters.in.engine.SignalInput;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 import io.temporal.api.enums.v1.WorkflowExecutionStatus;
@@ -50,7 +60,11 @@ import org.jboss.logging.Logger;
  * decisão é o update {@code decide} com o {@code eventId} como id, que o
  * Temporal deduplica (ADR 0032): o handler do update só põe a decisão na
  * fila do workflow, então o update termina logo, mesmo com o workflow
- * esperando um marco.
+ * esperando um marco. O sinal é o update {@code signal}, do mesmo jeito,
+ * com o identificador do sinal como id (ADR 0043), e a resolução de um
+ * incidente, o update {@code resolveIncident}, com o {@code eventId} da
+ * mensagem como id; o vencimento da espera por vaga é um sinal, como a
+ * resposta do marco.
  * As chamadas ao Temporal bloqueiam e rodam no pool de workers do Mutiny.
  */
 @ApplicationScoped
@@ -119,6 +133,29 @@ public class TemporalExecutionEngine implements ExecutionEngine {
   }
 
   @Override
+  public Uni<SignalVerdict> signal(ProcessRun run, Signal signal,
+      IdempotencyKey delivery) {
+    return blocking(() -> signalled(run, signal, delivery));
+  }
+
+  @Override
+  public Uni<ResolutionVerdict> resolve(ProcessRun run, Resolution resolution,
+      IdempotencyKey delivery) {
+    return blocking(() -> resolved(run, resolution, delivery));
+  }
+
+  @Override
+  public Uni<Void> expireCapacityWait(ProcessRun run, CapacityExpiry expiry,
+      IdempotencyKey delivery) {
+    CapacityExpiryInput input = new CapacityExpiryInput(delivery.value(),
+        expiry.milestone(), expiry.columnId());
+    return blocking(() -> {
+      onOpenWorkflow(run, stub -> stub.signal("capacityWaitExpired", input));
+      return null;
+    });
+  }
+
+  @Override
   public Uni<EngineState> describe(ProcessRun run) {
     return blocking(() -> stateOf(stubOf(run)));
   }
@@ -137,7 +174,7 @@ public class TemporalExecutionEngine implements ExecutionEngine {
     RunInput input = new RunInput(run.workspace().value(), run.id().value(),
         run.process().processId(), run.process().version(), run.milestones(),
         cause.key().value(), cause.correlationId(),
-        run.cardAssignee().map(PersonId::value).orElse(null));
+        run.cardAssignee().map(PersonId::value).orElse(null), null);
     try {
       WorkflowClient.start(workflow::run, input);
       LOG.infof("Workflow iniciado run=%s processo=%s versão=%d",
@@ -194,6 +231,95 @@ public class TemporalExecutionEngine implements ExecutionEngine {
   private static DecisionVerdict rejected(
       DecisionVerdict.Rejected.Reason reason) {
     return new DecisionVerdict.Rejected(reason);
+  }
+
+  private SignalVerdict signalled(ProcessRun run, Signal signal,
+      IdempotencyKey delivery) {
+    UpdateOptions<Void> options = UpdateOptions.newBuilder(Void.class)
+        .setUpdateName(RunWorkflow.SIGNAL_UPDATE)
+        .setUpdateId(signal.id().value())
+        .setWaitForStage(WorkflowUpdateStage.COMPLETED).build();
+    SignalInput input = new SignalInput(signal.id().value(), delivery.value(),
+        signal.activation().value(), signal.eventName());
+    try {
+      stubOf(run).startUpdate(options, input).getResult();
+      return new SignalVerdict.Accepted();
+    } catch (WorkflowNotFoundException closed) {
+      return new SignalVerdict.Rejected(
+          SignalVerdict.Rejected.Reason.RUN_CLOSED);
+    } catch (WorkflowUpdateException refused) {
+      return signalVerdictOf(refused);
+    }
+  }
+
+  /**
+   * A recusa do validador do update do sinal como veredito; recusa de outro
+   * tipo é falha, e a mensagem fica na fila.
+   */
+  private static SignalVerdict signalVerdictOf(
+      WorkflowUpdateException refused) {
+    if (!(refused.getCause() instanceof ApplicationFailure failure)) {
+      throw refused;
+    }
+    for (SignalVerdict.Rejected.Reason reason : SignalVerdict.Rejected.Reason
+        .values()) {
+      if (reason.value().equals(failure.getType())) {
+        return new SignalVerdict.Rejected(reason);
+      }
+    }
+    throw refused;
+  }
+
+  private ResolutionVerdict resolved(ProcessRun run, Resolution resolution,
+      IdempotencyKey delivery) {
+    UpdateOptions<Void> options = UpdateOptions.newBuilder(Void.class)
+        .setUpdateName(RunWorkflow.RESOLVE_UPDATE)
+        .setUpdateId(delivery.value())
+        .setWaitForStage(WorkflowUpdateStage.COMPLETED).build();
+    try {
+      stubOf(run).startUpdate(options, inputOf(resolution, delivery))
+          .getResult();
+      return new ResolutionVerdict.Accepted();
+    } catch (WorkflowNotFoundException closed) {
+      return new ResolutionVerdict.Rejected(
+          ResolutionVerdict.Rejected.Reason.RUN_CLOSED, Optional.empty());
+    } catch (WorkflowUpdateException refused) {
+      return resolutionVerdictOf(refused);
+    }
+  }
+
+  /**
+   * A recusa do validador do update da resolução como veredito; a resolução
+   * que não serve à etapa ({@code invalid_resolution}) leva a frase do
+   * interpretador. Recusa de outro tipo é falha, e a mensagem fica na fila.
+   */
+  private static ResolutionVerdict resolutionVerdictOf(
+      WorkflowUpdateException refused) {
+    if (!(refused.getCause() instanceof ApplicationFailure failure)) {
+      throw refused;
+    }
+    for (ResolutionVerdict.Rejected.Reason reason : ResolutionVerdict.Rejected.Reason
+        .values()) {
+      if (reason.value().equals(failure.getType())) {
+        Optional<String> message = reason == ResolutionVerdict.Rejected.Reason.INVALID_RESOLUTION
+            ? Optional.ofNullable(failure.getOriginalMessage())
+            : Optional.empty();
+        return new ResolutionVerdict.Rejected(reason, message);
+      }
+    }
+    throw refused;
+  }
+
+  private static ResolutionInput inputOf(Resolution resolution,
+      IdempotencyKey delivery) {
+    ResolutionRequest chosen = resolution.request();
+    Optional<TaskAssignee> assignee = chosen.assignee();
+    return new ResolutionInput(delivery.value(),
+        resolution.incident().value(), resolution.activation().value(),
+        chosen.kind().value(), chosen.exit().orElse(null), chosen.values(),
+        assignee.map(found -> found.kind().value()).orElse(null),
+        assignee.map(TaskAssignee::id).orElse(null),
+        chosen.note().orElse(null));
   }
 
   private static DecisionInput inputOf(Decision decision,

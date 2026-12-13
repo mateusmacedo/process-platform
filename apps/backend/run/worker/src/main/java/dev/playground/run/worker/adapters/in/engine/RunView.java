@@ -11,10 +11,14 @@ import java.util.Map;
  *
  * <p>
  * NOTE: {@code status} é {@code starting} antes de o grafo ser carregado.
+ * {@code offered} é o que as expressões do processo principal leem, pela
+ * chave do bloco ({@code RunOutputs}), de onde a execução mãe calcula as
+ * saídas do subprocesso que chamou esta (ADR 0043); falta ({@code null})
+ * antes do grafo, na falha e no histórico anterior a ele.
  */
 public record RunView(String status, boolean paused, String outcomeKind,
     String outcomeLabel, String reason, Map<String, Map<String, Object>> data,
-    List<String> openSteps) {
+    List<String> openSteps, Map<String, Map<String, Object>> offered) {
 
   public static final String STARTING = "starting";
   public static final String RUNNING = "running";

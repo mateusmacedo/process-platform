@@ -19,7 +19,12 @@ import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.run.core.application.service.ApplyEngineResult;
 import dev.playground.run.core.application.service.InMemoryRuns;
 import dev.playground.run.core.application.service.ProjectRunEffects;
+import dev.playground.run.core.application.service.RecordChildRun;
 import dev.playground.run.core.application.service.RejectDecision;
+import dev.playground.run.core.application.service.RejectResolution;
+import dev.playground.run.core.application.service.RejectSignal;
+import dev.playground.run.core.domain.model.Activation;
+import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.BindingRef;
@@ -27,6 +32,7 @@ import dev.playground.run.core.domain.model.BoardId;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.ParentRun;
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.PublishedVersion;
@@ -64,7 +70,9 @@ class EngineActivitiesTest {
   private final InMemoryRuns runs = new InMemoryRuns();
   private final EngineActivities activities = new EngineActivities(
       new ProcessApi(process), new ProjectRunEffects(runs, CLOCK),
-      new ApplyEngineResult(runs, CLOCK), new RejectDecision(runs, CLOCK));
+      new ApplyEngineResult(runs, CLOCK), new RejectDecision(runs, CLOCK),
+      new RejectSignal(runs, CLOCK), new RejectResolution(runs, CLOCK),
+      new RecordChildRun(runs, new ProcessApi(process), CLOCK));
 
   private void publish(String processId, int number, Graph graph) {
     process.publish("w-1", processId, FakeProcess.version(number, true,
@@ -94,7 +102,28 @@ class EngineActivitiesTest {
         List.of(new ExceptionView("x", "Desistir", true)),
         List.of(new FieldView("f", "", "choice", true, List.of("A", "B"),
             null)),
-        Map.of("f", "A"), null);
+        Map.of("f", "A"), null, null);
+  }
+
+  @Test
+  void recordsTheChildRunWithTheMotherAndTheNameOfTheCalledProcess() {
+    ProcessRun mother = started();
+    publish("p-pay", 3, around(node("pagar", NodeKind.TASK)));
+    ChildRecord record = new ChildRecord("w-1", "r-1", "token-4",
+        "r-1.token-4", "p-pay", 3, "r-1.token-4/recorded", "corr-1");
+
+    activities.recordChild(record);
+    activities.recordChild(record);
+
+    ProcessRun child = runs.get(WORKSPACE, new RunId("r-1.token-4"));
+    assertEquals(Optional.of(new ParentRun(RUN,
+        new ActivationId("token-4"))), child.parent());
+    assertEquals(mother.card(), child.card());
+    assertEquals(new ProcessRef("p-pay", 3), child.process());
+    assertEquals(Optional.of("Compras"), child.processName());
+    assertEquals(List.of(), child.milestones());
+    assertEquals(Lifecycle.ACTIVE, child.lifecycle());
+    assertEquals(2, runs.all(WORKSPACE).size());
   }
 
   @Test
@@ -119,6 +148,18 @@ class EngineActivitiesTest {
     assertEquals("p-sub", documents.called().get(0).processId());
     assertEquals(GraphDocument.newDocument(inner).toString(),
         documents.called().get(0).document());
+    assertNull(documents.semantics());
+  }
+
+  @Test
+  void loadsTheSemanticsTheVersionWasPublishedWith() {
+    process.publish("w-1", "p-buy", FakeProcess.version(2, true,
+        GraphDocument.newDocument(around(task("t"))), 2));
+
+    VersionDocuments documents = activities
+        .loadVersions(new VersionRequest("w-1", "p-buy", 2));
+
+    assertEquals(2, documents.semantics());
   }
 
   @Test
@@ -169,7 +210,7 @@ class EngineActivitiesTest {
   @Test
   void aFormWithoutTheInitialValuesStartsEmpty() {
     FormView old = new FormView("task", "complete", List.of(), List.of(),
-        List.of(), null, null);
+        List.of(), null, null, null);
 
     assertEquals(Map.of(), old.initialValues());
   }
@@ -202,6 +243,28 @@ class EngineActivitiesTest {
         Optional.of(new StepStates(kept, List.of("start:out"), data,
             Map.of("loop", new StepStates.Progress(2, 3)))),
         runs.get(WORKSPACE, RUN).steps());
+  }
+
+  @Test
+  void projectsTheChildThatStartsAndThatCloses() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.ChildStarted("token-1", "sp", "Pagar",
+            "r-1.token-1", "p-pay", 3)),
+        "evt-1", "corr-1", null));
+    Activation waiting = runs.get(WORKSPACE, RUN).activations().get(0);
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.ChildClosed("token-1", "r-1.token-1",
+            "failed")),
+        "evt-2", "corr-1", null));
+
+    assertEquals(Activation.Waiting.CHILD, waiting.waiting());
+    assertEquals(Optional.of(new RunId("r-1.token-1")), waiting.childRun());
+    assertEquals(List.of(), runs.get(WORKSPACE, RUN).activations());
+    List<RunFact> facts = runs.facts();
+    assertEquals(new RunFact.ChildClosed(facts.get(1).occurrence(),
+        "token-1", "r-1.token-1", "failed"), facts.get(1));
   }
 
   @Test
@@ -285,6 +348,46 @@ class EngineActivitiesTest {
   }
 
   @Test
+  void projectsTheTimerThatWaitsForTheClockWithoutATask() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.TimerStarted("token-2", "wait", "Esperar",
+            "2026-12-11T12:00:00Z")),
+        "evt-1", "corr-1", null));
+
+    RunFact.TimerStarted timer = assertInstanceOf(RunFact.TimerStarted.class,
+        runs.facts().get(0));
+    assertEquals("token-2", timer.activationId());
+    assertEquals(Activation.Waiting.TIME,
+        runs.get(WORKSPACE, RUN).activations().get(0).waiting());
+    assertEquals(Optional.of(Instant.parse("2026-12-11T12:00:00Z")),
+        runs.get(WORKSPACE, RUN).activations().get(0).dueAt());
+  }
+
+  @Test
+  void projectsTheWaitForASignalWithItsEventAndDueDateWhenItHasThem() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(
+            new EffectView.SignalWaitStarted("token-2", "w", "Esperar",
+                "pago", "2026-12-11T12:00:00Z"),
+            new EffectView.SignalWaitStarted("token-3", "v", "Aguardar", null,
+                null)),
+        "evt-1", "corr-1", null));
+
+    List<Activation> waits = runs.get(WORKSPACE, RUN).activations();
+    assertEquals(Activation.Waiting.SIGNAL, waits.get(0).waiting());
+    assertEquals(Optional.of("pago"), waits.get(0).eventName());
+    assertEquals(Optional.of(Instant.parse("2026-12-11T12:00:00Z")),
+        waits.get(0).dueAt());
+    assertEquals(Optional.empty(), waits.get(1).eventName());
+    assertEquals(Optional.empty(), waits.get(1).dueAt());
+    assertInstanceOf(RunFact.SignalWaitStarted.class, runs.facts().get(0));
+  }
+
+  @Test
   void closesTheRunWithTheOutcomeOrTheFailureThatTheEngineReports() {
     started();
 
@@ -342,5 +445,80 @@ class EngineActivitiesTest {
         "evt-9", "corr-1");
     assertThrows(IllegalArgumentException.class,
         () -> activities.rejectDecision(lost));
+  }
+
+  @Test
+  void recordsTheSignalThatTheWorkflowRefusedSignedByTheSystem() {
+    started();
+
+    activities.rejectSignal(new SignalRejection("w-1", "r-1", "token-2",
+        "pago", "k-signal", "activation_not_waiting", "evt-11", "corr-1"));
+
+    RunFact.SignalRejected rejected = assertInstanceOf(
+        RunFact.SignalRejected.class, runs.facts().get(0));
+    assertEquals("activation_not_waiting", rejected.reason());
+    assertEquals("k-signal", rejected.signalId());
+    assertEquals("system", rejected.occurrence().actor());
+    assertEquals("evt-11", rejected.occurrence().cause());
+    SignalRejection lost = new SignalRejection("w-1", "r-1", "token-2",
+        "pago", "k-signal", "lost", "evt-12", "corr-1");
+    assertThrows(IllegalArgumentException.class,
+        () -> activities.rejectSignal(lost));
+  }
+
+  @Test
+  void projectsTheIncidentItsResolutionAndItsWithdrawal() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
+            null, null),
+            new EffectView.StepWithdrawn("token-2", "ok", "Aprovar",
+                "expired"),
+            new EffectView.IncidentOpened("token-2", "incident-1", "ok",
+                "Aprovar", "task-expired", null, form()),
+            new EffectView.MilestoneReached("milestone-1", "m", "Marcar",
+                "Em análise"),
+            new EffectView.IncidentOpened("milestone-1", "incident-2", "m",
+                "Marcar", "capacity-expired", "Em análise", null)),
+        "evt-1", "corr-1", null));
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.IncidentResolved("token-2", "incident-1",
+            "retry"),
+            new EffectView.IncidentWithdrawn("milestone-1", "incident-2",
+                "path_ended")),
+        "evt-2", "corr-1", null));
+
+    ProcessRun run = runs.get(WORKSPACE, RUN);
+    assertEquals(List.of("incident-2"), run.incidents().stream()
+        .map(found -> found.id().value()).toList());
+    assertEquals(dev.playground.run.core.domain.model.Incident.State.CLOSED,
+        run.incidents().get(0).state());
+    assertEquals(List.of("task.dispatched.v1", "task.withdrawn.v1",
+        "run.incident-opened.v1", "run.incident-opened.v1",
+        "run.incident-resolved.v1", "run.incident-withdrawn.v1"),
+        runs.facts().stream().map(RunFact::type)
+            .filter(type -> !type.equals("card.milestone-requested.v1"))
+            .toList());
+  }
+
+  @Test
+  void recordsTheResolutionThatTheWorkflowRefusedSignedByTheSystem() {
+    started();
+
+    activities.rejectResolution(new ResolutionRejection("w-1", "r-1",
+        "incident-1", "invalid_resolution", "Preencha a nota.", "evt-13",
+        "corr-1"));
+
+    RunFact.IncidentResolutionRejected rejected = assertInstanceOf(
+        RunFact.IncidentResolutionRejected.class, runs.facts().get(0));
+    assertEquals("invalid_resolution", rejected.reason());
+    assertEquals(Optional.of("Preencha a nota."), rejected.message());
+    assertEquals("system", rejected.occurrence().actor());
+    assertEquals("evt-13", rejected.occurrence().cause());
+    ResolutionRejection lost = new ResolutionRejection("w-1", "r-1",
+        "incident-1", "lost", null, "evt-14", "corr-1");
+    assertThrows(IllegalArgumentException.class,
+        () -> activities.rejectResolution(lost));
   }
 }

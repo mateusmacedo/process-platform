@@ -13,6 +13,7 @@ import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.process.graph.domain.model.StepField;
+import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.InterpreterEffect;
 import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
@@ -139,7 +140,7 @@ class EffectViewsTest {
   void refusesAValueThatTheRunDoesNotKnow() {
     List<EffectView> views = List.of(new EffectView.StepOpened("token-2",
         "t", "T", new EffectView.FormView("unknown-kind", "complete",
-            List.of(), List.of(), List.of(), Map.of(), null),
+            List.of(), List.of(), List.of(), Map.of(), null, null),
         null, null));
 
     assertThrows(IllegalArgumentException.class,
@@ -175,6 +176,63 @@ class EffectViewsTest {
   }
 
   @Test
+  void theTimerElapsesAfterItsDurationOrAtItsDate() {
+    assertEquals(Instant.parse("2026-12-10T15:00:00Z"),
+        EffectViews.timerDueAt(OPENED, new RunOpenStep.Times(null, null,
+            new Duration(3, "hours"), null)));
+    assertEquals(Instant.parse("2026-12-31T21:00:00Z"),
+        EffectViews.timerDueAt(OPENED, new RunOpenStep.Times(null, null,
+            null, "2026-12-31T18:00-03:00")));
+    assertEquals(Instant.parse("2026-12-31T18:00:00Z"),
+        EffectViews.timerDueAt(OPENED, new RunOpenStep.Times(null, null,
+            null, "2026-12-31T18:00")));
+    assertNull(EffectViews.timerDueAt(OPENED, RunOpenStep.Times.NONE));
+  }
+
+  @Test
+  void theTimerCarriesTheInstantItElapsesToTheRun() {
+    RunOpenStep timer = new RunOpenStep("token-4", "wait", NodeKind.TIMER,
+        " ", List.of(), RunToken.State.PENDING, RunStep.Waiting.TIME,
+        RunStep.Resolution.COMPLETE, List.of(), false, List.of(), List.of(),
+        Map.of(), null, null, RunOpenStep.Times.NONE);
+    Instant due = Instant.parse("2026-12-10T15:00:00Z");
+
+    EffectView.TimerStarted started = EffectViews.timerStarted(timer, due);
+    InterpreterEffect.TimerStarted effect = (InterpreterEffect.TimerStarted) EffectTranslation
+        .effectsOf(List.of(started)).get(0);
+
+    assertEquals(new EffectView.TimerStarted("token-4", "wait", "wait",
+        "2026-12-10T15:00:00Z"), started);
+    assertEquals(new InterpreterEffect.TimerStarted(
+        new ActivationId("token-4"),
+        "wait", "wait", due), effect);
+  }
+
+  @Test
+  void theWaitForASignalCarriesTheEventAndTheDueDateToTheRun() {
+    RunOpenStep wait = new RunOpenStep("token-5", "w", NodeKind.WAIT_EVENT,
+        "Esperar", List.of(), RunToken.State.PENDING,
+        RunStep.Waiting.MESSAGE, RunStep.Resolution.CHOOSE, List.of(), false,
+        List.of(), List.of(), Map.of(), null, null, RunOpenStep.Times.NONE,
+        null, "pago");
+    Instant due = Instant.parse("2026-12-10T16:00:00Z");
+
+    EffectView.SignalWaitStarted started = EffectViews.signalWaitStarted(wait,
+        due);
+    EffectView.SignalWaitStarted undated = EffectViews.signalWaitStarted(wait,
+        null);
+    InterpreterEffect.SignalWaitStarted effect = (InterpreterEffect.SignalWaitStarted) EffectTranslation
+        .effectsOf(List.of(started)).get(0);
+
+    assertEquals(new EffectView.SignalWaitStarted("token-5", "w", "Esperar",
+        "pago", "2026-12-10T16:00:00Z"), started);
+    assertNull(undated.dueAt());
+    assertEquals(new InterpreterEffect.SignalWaitStarted(
+        new ActivationId("token-5"), "w", "Esperar", Optional.of("pago"),
+        Optional.of(due)), effect);
+  }
+
+  @Test
   void theOpenedStepCarriesTheAssigneeAndTheDueDateToTheRun() {
     Instant due = EffectViews.dueAt(OPENED, new Duration(8, "hours"));
     EffectView.StepOpened opened = EffectViews.opened(
@@ -201,5 +259,70 @@ class EffectViewsTest {
     assertNull(opened.dueAt());
     assertEquals(Optional.empty(), effect.assignee());
     assertEquals(Optional.empty(), effect.dueAt());
+  }
+
+  @Test
+  void theIncidentOfTheExpiredTaskCarriesTheFormOfTheStep() {
+    RunOpenStep check = attended(null);
+
+    EffectView.IncidentOpened incident = EffectViews.taskIncident(check,
+        "incident-1");
+
+    assertEquals(new EffectView.IncidentOpened("token-3", "incident-1",
+        "check", "Conferir", EffectViews.TASK_EXPIRED, null,
+        EffectViews.opened(check, null, null).form()), incident);
+  }
+
+  @Test
+  void theReopenedStepTakesTheChosenAssigneeAndTheDueDate() {
+    RunOpenStep check = attended(StepAssignee.CARD_ASSIGNEE);
+    EffectView.AssigneeView role = new EffectView.AssigneeView("role", "r-1");
+
+    EffectView.StepOpened reopened = EffectViews.reopened(check, role,
+        OPENED);
+    EffectView.StepOpened anyone = EffectViews.reopened(check, null, null);
+
+    assertEquals(role, reopened.assignee());
+    assertEquals(OPENED.toString(), reopened.dueAt());
+    assertEquals(null, anyone.assignee());
+    assertEquals(null, anyone.dueAt());
+  }
+
+  @Test
+  void theCompensationTaskOnlyCompletesWithWhatToUndoAndWhoUndoesIt() {
+    EffectView.CompensationStarted byCard = EffectViews.compensationStarted(
+        "compensation-1", "pay", "Pagar", "Estornar", null, "p-card");
+    EffectView.CompensationStarted byRole = EffectViews.compensationStarted(
+        "compensation-2", "pay", "Pagar", "Estornar",
+        new StepAssignee(StepAssignee.Kind.ROLE, "financeiro"), "p-card");
+    EffectView.CompensationStarted anyone = EffectViews.compensationStarted(
+        "compensation-3", "pay", "Pagar", "Estornar", null, null);
+
+    assertEquals(new EffectView.FormView("compensation", "complete",
+        List.of(), List.of(), List.of(), Map.of(), null, "Estornar"),
+        byCard.form());
+    assertEquals(new AssigneeView("person", "p-card"), byCard.assignee());
+    assertEquals(new AssigneeView("role", "financeiro"), byRole.assignee());
+    assertNull(anyone.assignee());
+  }
+
+  @Test
+  void theCompensationCarriesTheTaskAndTheStepItUndoesToTheRun() {
+    List<InterpreterEffect> effects = EffectTranslation.effectsOf(List.of(
+        EffectViews.compensationStarted("compensation-1", "pay", "Pagar",
+            "Estornar", null, "p-card"),
+        new EffectView.CompensationCompleted("compensation-1", "pay")));
+
+    InterpreterEffect.CompensationStarted started = (InterpreterEffect.CompensationStarted) effects
+        .get(0);
+    assertEquals(new ActivationId("compensation-1"), started.activation());
+    assertEquals("pay", started.compensationOf());
+    assertEquals("Pagar", started.stepName());
+    assertEquals(TaskForm.StepKind.COMPENSATION, started.form().kind());
+    assertEquals(Optional.of("Estornar"), started.form().description());
+    assertEquals(Optional.of(new TaskAssignee(TaskAssignee.Kind.PERSON,
+        "p-card")), started.assignee());
+    assertEquals(new InterpreterEffect.CompensationCompleted(
+        new ActivationId("compensation-1"), "pay"), effects.get(1));
   }
 }
