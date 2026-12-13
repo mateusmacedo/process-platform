@@ -1,5 +1,6 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.Collections;
@@ -89,11 +90,14 @@ public sealed interface EffectView {
    *
    * <p>
    * NOTE: {@code initialValues} falta ({@code null}) na projeção pedida por um
-   * workflow anterior a eles, e vira vazio.
+   * workflow anterior a eles, e vira vazio. {@code item} só existe na tarefa
+   * de um item de um "para cada" e sai do JSON nas demais, para a projeção
+   * sem "para cada" ficar igual à dos históricos gravados.
    */
   record FormView(String kind, String resolution, List<OptionView> choices,
       List<ExceptionView> exceptions, List<FieldView> fields,
-      Map<String, Object> initialValues) {
+      Map<String, Object> initialValues,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ItemView item) {
 
     public FormView {
       choices = List.copyOf(choices);
@@ -108,6 +112,10 @@ public sealed interface EffectView {
   record OptionView(String id, String name) {
   }
 
+  /** O item de um "para cada": a posição e o valor, texto ou número. */
+  record ItemView(int index, Object value) {
+  }
+
   /** Uma pessoa ({@code person}) ou um papel ({@code role}), pelo id. */
   record AssigneeView(String kind, String id) {
   }
@@ -116,8 +124,16 @@ public sealed interface EffectView {
   record ExceptionView(String id, String name, boolean interrupting) {
   }
 
+  /**
+   * Um campo da etapa; {@code itemType} só existe no campo de lista.
+   *
+   * <p>
+   * WHY: sem o tipo dos itens, o campo sai sem a chave, e a projeção das
+   * etapas sem lista fica igual à dos históricos já gravados.
+   */
   record FieldView(String id, String label, String type, boolean required,
-      List<String> options) {
+      List<String> options,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String itemType) {
 
     public FieldView {
       options = List.copyOf(options);

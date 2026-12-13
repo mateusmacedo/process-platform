@@ -57,7 +57,11 @@ final class EffectTranslation {
           Optional.ofNullable(stepData.exit()),
           Optional.ofNullable(stepData.note()), stepData.inputs()));
     }
-    return Optional.of(new StepStates(states, view.takenExits(), data));
+    Map<String, StepStates.Progress> progress = new LinkedHashMap<>();
+    view.progress().forEach((step, counted) -> progress.put(step,
+        new StepStates.Progress(counted.done(), counted.total())));
+    return Optional.of(
+        new StepStates(states, view.takenExits(), data, progress));
   }
 
   static EngineState stateOf(EngineResult result) {
@@ -121,14 +125,24 @@ final class EffectTranslation {
       fields.add(new TaskForm.FormField(field.id(), field.label(),
           byValue(TaskForm.FieldType.values(), TaskForm.FieldType::value,
               field.type()),
-          field.required(), field.options()));
+          field.required(), field.options(), itemTypeOf(field)));
     }
     return new TaskForm(
         byValue(TaskForm.StepKind.values(), TaskForm.StepKind::value,
             form.kind()),
         byValue(TaskForm.Resolution.values(), TaskForm.Resolution::value,
             form.resolution()),
-        choices, exceptions, fields, form.initialValues());
+        choices, exceptions, fields, form.initialValues(),
+        Optional.ofNullable(form.item())
+            .map(item -> new TaskForm.Item(item.index(), item.value())));
+  }
+
+  private static Optional<TaskForm.ItemType> itemTypeOf(FieldView field) {
+    if (field.itemType() == null) {
+      return Optional.empty();
+    }
+    return Optional.of(byValue(TaskForm.ItemType.values(),
+        TaskForm.ItemType::value, field.itemType()));
   }
 
   private static List<TaskForm.Option> optionsOf(List<OptionView> views) {

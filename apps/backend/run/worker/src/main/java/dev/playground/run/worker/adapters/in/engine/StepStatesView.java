@@ -1,6 +1,8 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.playground.process.graph.domain.model.RunLevel;
+import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunState;
 import dev.playground.process.graph.domain.model.RunStepData;
 import dev.playground.process.graph.domain.model.RunStepStates;
@@ -25,10 +27,22 @@ import java.util.Map;
  *
  * <p>
  * NOTE: {@code data} falta ({@code null}) na projeção pedida por um workflow
- * anterior aos dados do processo, e vira vazio.
+ * anterior aos dados do processo, e vira vazio; {@code progress} (o
+ * andamento de cada Laço em curso, ADR 0041) também, na projeção anterior ao
+ * Laço.
+ *
+ * <p>
+ * WHY: sem Laço em curso, {@code progress} sai do JSON, e a projeção dos
+ * desenhos sem Laço fica igual à dos históricos gravados, com o mesmo hash
+ * do pedido.
  */
 public record StepStatesView(Map<String, String> states,
-    List<String> takenExits, Map<String, StepDataView> data) {
+    List<String> takenExits, Map<String, StepDataView> data,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, ProgressView> progress) {
+
+  /** O andamento de uma etapa que repete: o feito e o total. */
+  public record ProgressView(int done, int total) {
+  }
 
   /**
    * O que uma etapa deixou: os valores pela chave, o nome da saída seguida e
@@ -52,6 +66,7 @@ public record StepStatesView(Map<String, String> states,
     states = ordered(states);
     takenExits = List.copyOf(takenExits);
     data = ordered(data);
+    progress = ordered(progress);
   }
 
   static StepStatesView of(RunLevel plan, RunState state) {
@@ -65,7 +80,10 @@ public record StepStatesView(Map<String, String> states,
     for (Map.Entry<String, RunStepData> entry : state.data().entrySet()) {
       data.put(entry.getKey(), StepDataView.of(entry.getValue()));
     }
-    return new StepStatesView(states, state.takenExits(), data);
+    Map<String, ProgressView> progress = new LinkedHashMap<>();
+    RunProgress.of(plan, state).forEach((step, counted) -> progress
+        .put(step, new ProgressView(counted.done(), counted.total())));
+    return new StepStatesView(states, state.takenExits(), data, progress);
   }
 
   private static <V> Map<String, V> ordered(Map<String, V> values) {

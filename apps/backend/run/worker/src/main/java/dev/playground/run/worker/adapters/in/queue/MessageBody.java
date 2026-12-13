@@ -64,8 +64,9 @@ final class MessageBody {
   }
 
   /**
-   * Os valores pelo id do campo: texto, número, verdadeiro ou falso, ou nulo
-   * (o valor que o campo recusa), como o interpretador os lê.
+   * Os valores pelo id do campo: texto, número, verdadeiro ou falso, nulo (o
+   * valor que o campo recusa) ou, no campo de lista, a lista de textos e
+   * números, como o interpretador os lê.
    */
   Map<String, Object> values(String field) {
     JsonNode node = body.path(field);
@@ -85,16 +86,32 @@ final class MessageBody {
     if (value.isNull()) {
       return null;
     }
-    if (value.isTextual()) {
-      return value.asText();
-    }
     if (value.isBoolean()) {
       return value.asBoolean();
+    }
+    if (value.isArray()) {
+      return itemsOf(field, value);
+    }
+    return itemOf(field, value);
+  }
+
+  private static List<Object> itemsOf(String field, JsonNode items) {
+    List<Object> read = new ArrayList<>();
+    for (JsonNode item : items) {
+      read.add(itemOf(field, item));
+    }
+    return read;
+  }
+
+  private static Object itemOf(String field, JsonNode value) {
+    if (value.isTextual()) {
+      return value.asText();
     }
     if (value.isNumber()) {
       return value.asDouble();
     }
     throw new MalformedMessage("O valor do campo " + field
-        + " não é texto, número, verdadeiro ou falso");
+        + " não é texto, número, verdadeiro ou falso nem lista de textos"
+        + " e números");
   }
 }

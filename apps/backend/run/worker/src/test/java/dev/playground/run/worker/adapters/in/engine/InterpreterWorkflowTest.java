@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.CalledProcess;
@@ -33,6 +34,7 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.MilestoneReached;
 import dev.playground.run.worker.adapters.in.engine.EffectView.MilestoneSettled;
 import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
+import io.temporal.api.enums.v1.WorkflowExecutionStatus;
 import io.temporal.client.WorkflowFailedException;
 import io.temporal.client.WorkflowStub;
 import io.temporal.client.WorkflowUpdateException;
@@ -82,7 +84,7 @@ class InterpreterWorkflowTest {
       assertEquals("task", opened.form().kind());
       assertEquals("complete", opened.form().resolution());
       assertEquals(List.of(new FieldView("f", "Campo f", "text", true,
-          List.of())), opened.form().fields());
+          List.of(), null)), opened.form().fields());
     }
   }
 
@@ -270,24 +272,355 @@ class InterpreterWorkflowTest {
     }
   }
 
+  /**
+   * Dois ramos que se juntam antes do Fim: {@code ha}, de uma pessoa, com
+   * prazo de 1 h, e {@code tb}, com o marco ligado.
+   */
+  private static Graph milestoneBesideAPersonStep() {
+    Node marked = task("tb").with(NodeField.MILESTONE, MILESTONE);
+    return graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            dueIn("ha", 1), marked, node("j", NodeKind.PARALLEL_JOIN),
+            end("e")),
+        List.of(link("s", "p"), link("p", "a", "ha"), link("p", "b", "tb"),
+            link("ha", "j"), link("tb", "j"), link("j", "e")));
+  }
+
+  private static StepOpened openedIn(List<Projection> projections,
+      String step) {
+    for (Projection projection : projections) {
+      for (EffectView effect : projection.effects()) {
+        if (effect instanceof StepOpened opened && opened.step().equals(step)) {
+          return opened;
+        }
+      }
+    }
+    return fail("nenhuma projeção abriu " + step);
+  }
+
   @Test
-  void aDecisionThatArrivesAfterAnotherResolvedTheStepIsRejected() {
+  void aRunWithAMilestoneBesideAnotherBranchFinishesAfterTheAnswer() {
+    try (WorkflowRig rig = WorkflowRig.of(milestoneBesideAPersonStep())) {
+      RunWorkflow workflow = rig.start("r-history", List.of(MILESTONE));
+      StepOpened ha = firstOpened(rig.activities().nextProjection());
+
+      workflow.decide(complete("e-1", ha.activation(), "ha"));
+      workflow.milestoneAnswered(new MilestoneAnswer("e-applied", MILESTONE,
+          "applied", "col-1", null));
+      StepOpened tb = openedIn(List.of(rig.activities().nextProjection(),
+          rig.activities().nextProjection()), "tb");
+      workflow.decide(complete("e-2", tb.activation(), "tb"));
+
+      RunView done = rig.stub("r-history").getResult(RunView.class);
+      assertEquals(RunView.COMPLETED, done.status());
+      rig.recordHistory("r-history", "milestone-parking");
+    }
+  }
+
+  private static MilestoneAnswer applied(String eventId, String milestone) {
+    return new MilestoneAnswer(eventId, milestone, "applied", "col-1", null);
+  }
+
+  @Test
+  void anotherBranchIsDecidedAndDispatchesItsNextStepWhileTheMilestoneWaits() {
     Node marked = task("tb").with(NodeField.MILESTONE, MILESTONE);
     Graph drawing = graph(
         List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
-            task("ta"), marked, end("e"), end("f")),
+            task("ta"), task("tc"), marked,
+            node("j", NodeKind.PARALLEL_JOIN), end("e")),
         List.of(link("s", "p"), link("p", "a", "ta"), link("p", "b", "tb"),
-            link("ta", "e"), link("tb", "f")));
+            link("ta", "tc"), link("tc", "j"), link("tb", "j"),
+            link("j", "e")));
     try (WorkflowRig rig = WorkflowRig.of(drawing)) {
       RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
-      StepOpened ta = firstOpened(rig.activities().nextProjection());
+      Projection first = rig.activities().nextProjection();
+      StepOpened ta = firstOpened(first);
 
       workflow.decide(complete("e-1", ta.activation(), "ta"));
-      workflow.decide(complete("e-2", ta.activation(), "ta"));
-      workflow.milestoneAnswered(new MilestoneAnswer("e-applied", MILESTONE,
-          "applied", "col-1", null));
+      Projection decided = rig.activities().nextProjection();
+      boolean settledBeforeTheAnswer = !rig.activities().noProjectionWaiting();
+      workflow.milestoneAnswered(applied("e-applied", MILESTONE));
+      Projection settled = rig.activities().nextProjection();
 
-      assertEquals("e-applied", rig.activities().nextProjection().cause());
+      assertEquals(2, first.effects().size());
+      assertEquals(new MilestoneReached("milestone-1", "tb", "tb", MILESTONE),
+          first.effects().get(1));
+      assertEquals("e-1", decided.cause());
+      assertEquals(new DecisionTaken(ta.activation(), "ta", "ta", List.of()),
+          decided.effects().get(0));
+      assertEquals("tc", assertInstanceOf(StepOpened.class,
+          decided.effects().get(1)).step());
+      assertFalse(settledBeforeTheAnswer);
+      assertEquals("e-applied", settled.cause());
+      assertEquals(new MilestoneSettled("milestone-1", MILESTONE, "applied",
+          "col-1", null), settled.effects().get(0));
+      assertEquals("tb", assertInstanceOf(StepOpened.class,
+          settled.effects().get(1)).step());
+      assertEquals("done", settled.steps().states().get("ta"));
+      assertEquals("active", settled.steps().states().get("tc"));
+    }
+  }
+
+  @Test
+  void theDueDateOfAnotherBranchExpiresWhileTheMilestoneWaits() {
+    Node marked = task("tb").with(NodeField.MILESTONE, MILESTONE);
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            dueIn("ha", 1), task("late"), marked,
+            node("j", NodeKind.PARALLEL_JOIN), end("e")),
+        List.of(link("s", "p"), link("p", "a", "ha"), link("p", "b", "tb"),
+            link("ha", "j"), link("ha", "expired", "late"),
+            link("tb", "j"), link("j", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      StepOpened ha = firstOpened(rig.activities().nextProjection());
+
+      rig.environment().sleep(Duration.ofHours(2));
+      Projection expired = rig.activities().nextProjection();
+      workflow.milestoneAnswered(applied("e-applied", MILESTONE));
+      Projection settled = rig.activities().nextProjection();
+
+      assertEquals("r-1/expired-" + ha.activation(), expired.cause());
+      assertEquals(new EffectView.StepWithdrawn(ha.activation(), "ha", "ha",
+          InterpreterWorkflow.EXPIRED), expired.effects().get(0));
+      assertEquals("late", assertInstanceOf(StepOpened.class,
+          expired.effects().get(1)).step());
+      assertEquals("e-applied", settled.cause());
+      assertEquals("tb", assertInstanceOf(StepOpened.class,
+          settled.effects().get(1)).step());
+    }
+  }
+
+  @Test
+  void twoWaitsOfTheSameMilestoneAreSettledInTheOrderTheyStarted() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            task("ta"), task("tb"),
+            task("ma").with(NodeField.MILESTONE, MILESTONE),
+            task("mb").with(NodeField.MILESTONE, MILESTONE),
+            node("j", NodeKind.PARALLEL_JOIN), end("e")),
+        List.of(link("s", "p"), link("p", "a", "ta"), link("p", "b", "tb"),
+            link("ta", "ma"), link("tb", "mb"), link("ma", "j"),
+            link("mb", "j"), link("j", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      Projection first = rig.activities().nextProjection();
+      StepOpened ta = firstOpened(first);
+      StepOpened tb = assertInstanceOf(StepOpened.class,
+          first.effects().get(1));
+
+      workflow.decide(complete("e-1", ta.activation(), "ta"));
+      Projection reachedA = rig.activities().nextProjection();
+      workflow.decide(complete("e-2", tb.activation(), "tb"));
+      Projection reachedB = rig.activities().nextProjection();
+      workflow.milestoneAnswered(applied("e-applied-1", MILESTONE));
+      Projection settledA = rig.activities().nextProjection();
+      workflow.milestoneAnswered(applied("e-applied-2", MILESTONE));
+      Projection settledB = rig.activities().nextProjection();
+
+      assertEquals(new MilestoneReached("milestone-1", "ma", "ma", MILESTONE),
+          reachedA.effects().get(1));
+      assertEquals(new MilestoneReached("milestone-2", "mb", "mb", MILESTONE),
+          reachedB.effects().get(1));
+      assertEquals("milestone-1", assertInstanceOf(MilestoneSettled.class,
+          settledA.effects().get(0)).activation());
+      assertEquals("ma", assertInstanceOf(StepOpened.class,
+          settledA.effects().get(1)).step());
+      assertEquals("milestone-2", assertInstanceOf(MilestoneSettled.class,
+          settledB.effects().get(0)).activation());
+      assertEquals("mb", assertInstanceOf(StepOpened.class,
+          settledB.effects().get(1)).step());
+    }
+  }
+
+  @Test
+  void aRepeatedOrUnmatchedAnswerDoesNotProject() {
+    Node marked = task("t").with(NodeField.MILESTONE, MILESTONE);
+    try (WorkflowRig rig = WorkflowRig.of(around(marked))) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      rig.activities().nextProjection();
+
+      workflow.milestoneAnswered(applied("e-other", "Outro marco"));
+      workflow.milestoneAnswered(applied("e-applied", MILESTONE));
+      Projection settled = rig.activities().nextProjection();
+      workflow.milestoneAnswered(applied("e-applied", MILESTONE));
+      workflow.milestoneAnswered(applied("e-late", MILESTONE));
+      StepOpened t = assertInstanceOf(StepOpened.class,
+          settled.effects().get(1));
+      workflow.decide(complete("e-1", t.activation(), "t"));
+
+      assertEquals("e-applied", settled.cause());
+      assertEquals("e-1", rig.activities().nextProjection().cause());
+      assertTrue(rig.activities().noProjectionWaiting());
+    }
+  }
+
+  @Test
+  void aMilestoneLaterInTheParkedRestParksAgain() {
+    String second = "Em conferência";
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            task("ma").with(NodeField.MILESTONE, MILESTONE),
+            task("mb").with(NodeField.MILESTONE, second),
+            node("j", NodeKind.PARALLEL_JOIN), end("e")),
+        List.of(link("s", "p"), link("p", "a", "ma"), link("p", "b", "mb"),
+            link("ma", "j"), link("mb", "j"), link("j", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE, second));
+      Projection first = rig.activities().nextProjection();
+      workflow.milestoneAnswered(applied("e-applied-1", MILESTONE));
+      Projection settledFirst = rig.activities().nextProjection();
+      workflow.milestoneAnswered(applied("e-applied-2", second));
+      Projection settledSecond = rig.activities().nextProjection();
+
+      assertEquals(List.of(new MilestoneReached("milestone-1", "ma", "ma",
+          MILESTONE)), first.effects());
+      assertEquals(3, settledFirst.effects().size());
+      assertEquals("ma", assertInstanceOf(StepOpened.class,
+          settledFirst.effects().get(1)).step());
+      assertEquals(new MilestoneReached("milestone-2", "mb", "mb", second),
+          settledFirst.effects().get(2));
+      assertEquals(new MilestoneSettled("milestone-2", second, "applied",
+          "col-1", null), settledSecond.effects().get(0));
+      assertEquals("mb", assertInstanceOf(StepOpened.class,
+          settledSecond.effects().get(1)).step());
+    }
+  }
+
+  @Test
+  void aStepThatLeftDuringTheWaitIsNotDispatchedWhenTheAnswerComes() {
+    Node marked = task("it").with(NodeField.MILESTONE, MILESTONE);
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START),
+            RunGraphs.subprocess("sp", around(marked)),
+            RunGraphs.exception("x", "sp"), task("tx"), end("e")),
+        List.of(link("s", "sp"), link("sp", "e"), link("x", "tx"),
+            link("tx", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      rig.activities().nextProjection();
+
+      workflow.decide(new DecisionInput("e-1", "r-1.sp", null, "sp",
+          DecisionInput.RAISE, List.of(), Map.of(), null, "x"));
+      Projection raised = rig.activities().nextProjection();
+      workflow.milestoneAnswered(applied("e-applied", MILESTONE));
+      Projection settled = rig.activities().nextProjection();
+
+      assertEquals("tx", firstOpened(raised).step());
+      assertEquals(List.of(new MilestoneSettled("milestone-1", MILESTONE,
+          "applied", "col-1", null)), settled.effects());
+    }
+  }
+
+  @Test
+  void anAnswerThatArrivesWhilePausedIsAppliedRightAway() {
+    Node marked = task("t").with(NodeField.MILESTONE, MILESTONE);
+    try (WorkflowRig rig = WorkflowRig.of(around(marked))) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      rig.activities().nextProjection();
+      workflow.pause();
+      rig.activities().nextResult();
+
+      workflow.milestoneAnswered(applied("e-applied", MILESTONE));
+      Projection settled = rig.activities().nextProjection();
+      StepOpened t = assertInstanceOf(StepOpened.class,
+          settled.effects().get(1));
+
+      assertEquals("e-applied", settled.cause());
+      assertTrue(workflow.view().paused());
+      assertEquals(Decisions.RUN_PAUSED, refusalOf(
+          () -> workflow.decide(complete("e-1", t.activation(), "t"))));
+    }
+  }
+
+  @Test
+  void cancellingWhileTheMilestoneWaitsDropsTheParkedRest() {
+    Node marked = task("t").with(NodeField.MILESTONE, MILESTONE);
+    try (WorkflowRig rig = WorkflowRig.of(around(marked))) {
+      rig.start("r-1", List.of(MILESTONE));
+      rig.activities().nextProjection();
+
+      rig.stub("r-1").cancel();
+      EngineResult cancelled = rig.activities().nextResult();
+      WorkflowStub run = rig.stub("r-1");
+
+      assertEquals(EngineResult.CANCELLED, cancelled.closingCause());
+      assertThrows(WorkflowFailedException.class,
+          () -> run.getResult(RunView.class));
+      assertTrue(rig.activities().noProjectionWaiting());
+    }
+  }
+
+  @Test
+  void aMilestoneOnTheEndHoldsTheClosingUntilTheAnswer() {
+    Node marked = end("e").with(NodeField.MILESTONE, MILESTONE);
+    Graph drawing = graph(List.of(node("s", NodeKind.START), task("t"),
+        marked), List.of(link("s", "t"), link("t", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      StepOpened t = firstOpened(rig.activities().nextProjection());
+
+      workflow.decide(complete("e-1", t.activation(), "t"));
+      Projection reached = rig.activities().nextProjection();
+      WorkflowExecutionStatus waiting = rig.stub("r-1").describe()
+          .getStatus();
+      workflow.milestoneAnswered(applied("e-applied", MILESTONE));
+      Projection settled = rig.activities().nextProjection();
+
+      assertInstanceOf(MilestoneReached.class, reached.effects().get(1));
+      assertEquals(WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
+          waiting);
+      assertInstanceOf(MilestoneSettled.class, settled.effects().get(0));
+      assertEquals("completed", assertInstanceOf(EffectView.Finished.class,
+          settled.effects().get(1)).outcomeKind());
+      assertEquals(RunView.COMPLETED,
+          rig.stub("r-1").getResult(RunView.class).status());
+    }
+  }
+
+  @Test
+  void aRunThatEndsByAnotherPathLeavesTheParkedRestUnprojected() {
+    Node marked = end("f").with(NodeField.MILESTONE, MILESTONE);
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            task("ta"), end("e"), marked),
+        List.of(link("s", "p"), link("p", "a", "ta"), link("p", "b", "f"),
+            link("ta", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      Projection first = rig.activities().nextProjection();
+      StepOpened ta = firstOpened(first);
+
+      workflow.decide(complete("e-1", ta.activation(), "ta"));
+      Projection closing = rig.activities().nextProjection();
+      RunView done = rig.stub("r-1").getResult(RunView.class);
+
+      assertInstanceOf(MilestoneReached.class, first.effects().get(1));
+      assertInstanceOf(EffectView.Finished.class, closing.effects().get(1));
+      assertEquals(RunView.COMPLETED, done.status());
+      assertTrue(rig.activities().noProjectionWaiting());
+    }
+  }
+
+  @Test
+  void aDecisionThatArrivesAfterAnotherResolvedTheStepIsRejected() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), task("ta"), task("tb"), end("e")),
+        List.of(link("s", "ta"), link("ta", "tb"), link("tb", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened ta = firstOpened(rig.activities().nextProjection());
+      workflow.pause();
+      rig.activities().nextResult();
+
+      rig.activities().holdResults();
+      workflow.resume();
+      assertFalse(workflow.view().paused());
+      workflow.decide(complete("e-1", ta.activation(), "ta"));
+      workflow.decide(complete("e-2", ta.activation(), "ta"));
+      rig.activities().releaseResults();
+      rig.activities().nextResult();
+
       assertEquals("e-1", rig.activities().nextProjection().cause());
       assertEquals(new Rejection(WORKSPACE, "r-1", "r-1." + ta.activation(),
           Decisions.STEP_ALREADY_RESOLVED, null, "e-2", CORRELATION),

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Prova do worker (README do worker): publica, num workspace descartável, a
 # versão 1 de um processo (duas etapas, a segunda com um marco) e a 2
-# desativada, e a versão 1 de um processo de prazo curto (uma tarefa humana
-# que vence em 1 min), roda o flociTest do run-worker e, na saída, apaga o que
-# criou direto nas tabelas e no bucket, porque os serviços não excluem dado.
+# desativada, a versão 1 de um processo de prazo curto (uma tarefa humana
+# que vence em 1 min) e a versão 1 de um processo com um "para cada" de teto 2
+# sobre a lista de uma etapa, roda o flociTest do run-worker (só os testes de
+# PROVE_TESTS, quando a variável existe, no formato do --tests do Gradle) e,
+# na saída, apaga o que criou direto nas tabelas e no bucket, porque os
+# serviços não excluem dado.
 # Rode pela trava e pelo heavy-run: o flociTest compila e sobe o Quarkus.
 set -euo pipefail
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -35,6 +38,16 @@ readonly expiry_document='{"version":2,"lanes":[],"graph":{"nodes":[
 {"id":"check-end","source":"check","target":"end","sourceHandle":"out","targetHandle":"in"},
 {"id":"check-late","source":"check","target":"late","sourceHandle":"expired","targetHandle":"in"},
 {"id":"late-end","source":"late","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
+readonly for_each_document='{"version":2,"lanes":[],"graph":{"nodes":[
+{"id":"start","type":"start","position":{"x":40,"y":0},"data":{"label":"Início","trigger":"manual"}},
+{"id":"pedido","type":"task","position":{"x":0,"y":120},"data":{"label":"Pedido","fields":[{"id":"f-itens","label":"Itens","type":"list","itemType":"text","required":true}]}},
+{"id":"fe","type":"for-each","position":{"x":0,"y":200},"data":{"label":"Cotar","source":"etapas.pedido.itens","maxConcurrency":2,"fields":[{"id":"f-nota","label":"Nota","type":"number"}]}},
+{"id":"conferir","type":"task","position":{"x":0,"y":280},"data":{"label":"Conferir"}},
+{"id":"end","type":"end","position":{"x":40,"y":360},"data":{"label":"Fim","outcome":"completed"}}],"edges":[
+{"id":"start-pedido","source":"start","target":"pedido","sourceHandle":"out","targetHandle":"in"},
+{"id":"pedido-fe","source":"pedido","target":"fe","sourceHandle":"out","targetHandle":"in"},
+{"id":"fe-conferir","source":"fe","target":"conferir","sourceHandle":"out","targetHandle":"in"},
+{"id":"conferir-end","source":"conferir","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
 
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION="${region}" AWS_PAGER=""
 
@@ -59,7 +72,10 @@ process_table="$(ssm_value process/table/name)"
 bucket="$(ssm_value process/drafts-bucket/name)"
 access_table="$(ssm_value access/table/name)"
 run_table="$(ssm_value run/table/name)"
-readonly access_url process_url pool_id process_table bucket access_table run_table
+task_table="$(ssm_value task/table/name)"
+run_url="$(ssm_value run/api/base-url)"
+task_url="$(ssm_value task/api/base-url)"
+readonly access_url process_url pool_id process_table bucket access_table run_table task_table run_url task_url
 access_token=""
 person_id=""
 workspace_id=""
@@ -94,6 +110,7 @@ cleanup() {
   if [[ -n "${workspace_id}" && "${workspace_id}" != null ]]; then
     delete_workspace_items "${process_table}" || true
     delete_workspace_items "${run_table}" || true
+    delete_workspace_items "${task_table}" || true
     delete_object_versions || true
     aws_local dynamodb query --table-name "${access_table}" --key-condition-expression 'pk = :pk' \
       --expression-attribute-values "{\":pk\":{\"S\":\"WORKSPACE#${workspace_id}\"}}" |
@@ -164,12 +181,26 @@ revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${expiry_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-expiry" \
   -H "If-Match: \"${revision}\""
 printf 'ok     versão 1 do processo de prazo curto %s\n' "${expiry_process_id}"
+send_json 201 POST "${processes_url}" \
+  "$(jq -cn --argjson document "${for_each_document}" '{name: "Prova do para cada", document: $document}')"
+for_each_process_id="$(jq -r .id "${body}")"
+revision="$(jq -r .draftRevision.id "${body}")"
+call 201 POST "${processes_url}/${for_each_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-for-each" \
+  -H "If-Match: \"${revision}\""
+printf 'ok     versão 1 do processo do para cada %s\n' "${for_each_process_id}"
+
+floci_tests=(:run-worker:flociTest)
+if [[ -n "${PROVE_TESTS:-}" ]]; then
+  floci_tests+=(--tests "${PROVE_TESTS}")
+fi
 
 cd "${repo_root}"
 PROVE_WORKSPACE_ID="${workspace_id}" PROVE_PROCESS_ID="${process_id}" \
   PROVE_EXPIRY_PROCESS_ID="${expiry_process_id}" \
+  PROVE_FOR_EACH_PROCESS_ID="${for_each_process_id}" PROVE_ACCESS_TOKEN="${access_token}" \
+  TASK_TABLE_NAME="${task_table}" TASK_BASE_URL="${task_url}" RUN_BASE_URL="${run_url}" \
   RUN_TABLE_NAME="${run_table}" PROCESS_BASE_URL="${process_url}" \
   OAUTH_BASE_URL="$(ssm_value platform/cognito-user-pool/oauth-base-url)" \
   RUN_MACHINE_CLIENT_ID="$(ssm_value run/cognito-client/id)" \
   RUN_MACHINE_SECRET_ARN="$(ssm_value run/cognito-client/secret-arn)" \
-  GRADLE_OPTS=-Dorg.gradle.daemon=false ./gradlew --no-daemon :run-worker:flociTest
+  GRADLE_OPTS=-Dorg.gradle.daemon=false ./gradlew --no-daemon "${floci_tests[@]}"

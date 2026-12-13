@@ -92,8 +92,9 @@ class EngineActivitiesTest {
     return new FormView("approval", "choose",
         List.of(new OptionView("approved", "Aprovado")),
         List.of(new ExceptionView("x", "Desistir", true)),
-        List.of(new FieldView("f", "", "choice", true, List.of("A", "B"))),
-        Map.of("f", "A"));
+        List.of(new FieldView("f", "", "choice", true, List.of("A", "B"),
+            null)),
+        Map.of("f", "A"), null);
   }
 
   @Test
@@ -168,7 +169,7 @@ class EngineActivitiesTest {
   @Test
   void aFormWithoutTheInitialValuesStartsEmpty() {
     FormView old = new FormView("task", "complete", List.of(), List.of(),
-        List.of(), null);
+        List.of(), null, null);
 
     assertEquals(Map.of(), old.initialValues());
   }
@@ -187,7 +188,8 @@ class EngineActivitiesTest {
         "evt-1", "corr-1",
         new StepStatesView(states, List.of("start:out"),
             Map.of("start", new StepStatesView.StepDataView(
-                Map.of("valor", 500.0), "Baixo", null, Map.of())))));
+                Map.of("valor", 500.0), "Baixo", null, Map.of())),
+            Map.of("loop", new StepStatesView.ProgressView(2, 3)))));
 
     Map<String, StepStates.State> kept = new LinkedHashMap<>();
     kept.put("start", StepStates.State.DONE);
@@ -197,7 +199,8 @@ class EngineActivitiesTest {
         new StepStates.StepData(Map.of("valor", 500.0), Optional.of("Baixo"),
             Optional.empty(), Map.of()));
     assertEquals(
-        Optional.of(new StepStates(kept, List.of("start:out"), data)),
+        Optional.of(new StepStates(kept, List.of("start:out"), data,
+            Map.of("loop", new StepStates.Progress(2, 3)))),
         runs.get(WORKSPACE, RUN).steps());
   }
 
@@ -209,10 +212,12 @@ class EngineActivitiesTest {
         List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
             null, null)),
         "evt-1", "corr-1",
-        new StepStatesView(Map.of("ok", "active"), List.of(), null)));
+        new StepStatesView(Map.of("ok", "active"), List.of(), null, null)));
 
     assertEquals(Map.of(),
         runs.get(WORKSPACE, RUN).steps().orElseThrow().data());
+    assertEquals(Map.of(),
+        runs.get(WORKSPACE, RUN).steps().orElseThrow().progress());
   }
 
   @Test
@@ -234,7 +239,8 @@ class EngineActivitiesTest {
         List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
             null, null)),
         "evt-1", "corr-1",
-        new StepStatesView(Map.of("ok", "skipped"), List.of(), Map.of()));
+        new StepStatesView(Map.of("ok", "skipped"), List.of(), Map.of(),
+            Map.of()));
 
     assertThrows(IllegalArgumentException.class,
         () -> activities.project(unknown));

@@ -27,6 +27,28 @@ class MessageBodyTest {
   }
 
   @Test
+  void readsAListValueWithItsTextsAndNumbers() {
+    ObjectNode node = JSON.createObjectNode();
+    node.putObject("values").putArray("itens").add("a").add(2);
+
+    assertEquals(Map.of("itens", List.of("a", 2.0)),
+        new MessageBody(node).values("values"));
+  }
+
+  @Test
+  void refusesAListWithAMarkOrAnotherList() {
+    ObjectNode marks = JSON.createObjectNode();
+    marks.putObject("values").putArray("itens").add(true);
+    ObjectNode nested = JSON.createObjectNode();
+    nested.putObject("values").putArray("itens").addArray().add("a");
+
+    assertThrows(MalformedMessage.class,
+        () -> new MessageBody(marks).values("values"));
+    assertThrows(MalformedMessage.class,
+        () -> new MessageBody(nested).values("values"));
+  }
+
+  @Test
   void refusesTheBlankTextAndTheFieldOfAnotherType() {
     ObjectNode node = JSON.createObjectNode().put("blank", " ")
         .put("number", 2).put("text", "x");
