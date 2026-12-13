@@ -254,7 +254,10 @@ const ASSIGNEE_KINDS: readonly AssigneeKind[] = [
 ];
 
 function isAssigneeKind(value: unknown): value is AssigneeKind {
-  return ASSIGNEE_KINDS.some((kind) => kind === value);
+  return (
+    typeof value === 'string' &&
+    (ASSIGNEE_KINDS as readonly string[]).includes(value)
+  );
 }
 
 interface ChosenAssigneeParams {

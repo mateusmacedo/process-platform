@@ -124,7 +124,9 @@ export function renderInbox(params: RenderParams = {}): RenderedInbox {
     runs: {} as RunApi,
   };
   const permissions = params.permissions ?? ['tasks:read', 'tasks:complete'];
-  const workspace = vi.fn(async () => succeeded(params.directory ?? DIRECTORY));
+  const workspace = vi.fn(() =>
+    Promise.resolve(succeeded(params.directory ?? DIRECTORY)),
+  );
   render(
     <SessionProvider value={sessionWith(permissions)}>
       <PanelApiProvider value={api}>
