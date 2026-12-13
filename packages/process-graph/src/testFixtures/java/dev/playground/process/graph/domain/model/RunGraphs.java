@@ -75,6 +75,6 @@ public final class RunGraphs {
   }
 
   public static RunLevel plan(Graph graph) {
-    return RunLevel.of(graph, PublishedGraphs.none());
+    return RunLevel.of(graph, PublishedGraphs.none(), Semantics.CURRENT);
   }
 }

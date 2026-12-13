@@ -4,7 +4,10 @@ import static dev.playground.process.graph.domain.model.NodeField.ASSIGNEE;
 import static dev.playground.process.graph.domain.model.NodeField.AUTOMATIC;
 import static dev.playground.process.graph.domain.model.NodeField.BRANCHES;
 import static dev.playground.process.graph.domain.model.NodeField.CALLED;
+import static dev.playground.process.graph.domain.model.NodeField.CANCEL_PROPAGATION;
 import static dev.playground.process.graph.domain.model.NodeField.CHANNEL;
+import static dev.playground.process.graph.domain.model.NodeField.COMPENSATION;
+import static dev.playground.process.graph.domain.model.NodeField.COMPENSATION_ASSIGNEE;
 import static dev.playground.process.graph.domain.model.NodeField.CONTENT;
 import static dev.playground.process.graph.domain.model.NodeField.DATA_INPUTS;
 import static dev.playground.process.graph.domain.model.NodeField.DATA_OUTPUTS;
@@ -16,6 +19,7 @@ import static dev.playground.process.graph.domain.model.NodeField.DURATION;
 import static dev.playground.process.graph.domain.model.NodeField.EVENT_NAME;
 import static dev.playground.process.graph.domain.model.NodeField.EXCEPTION_TRIGGER;
 import static dev.playground.process.graph.domain.model.NodeField.EXPECTED_RESULT;
+import static dev.playground.process.graph.domain.model.NodeField.EXPIRY_ASSIGNEE;
 import static dev.playground.process.graph.domain.model.NodeField.FIELDS;
 import static dev.playground.process.graph.domain.model.NodeField.GOAL;
 import static dev.playground.process.graph.domain.model.NodeField.INPUTS;
@@ -25,6 +29,7 @@ import static dev.playground.process.graph.domain.model.NodeField.KEY;
 import static dev.playground.process.graph.domain.model.NodeField.MAX_CONCURRENCY;
 import static dev.playground.process.graph.domain.model.NodeField.MAX_PASSES;
 import static dev.playground.process.graph.domain.model.NodeField.MILESTONE;
+import static dev.playground.process.graph.domain.model.NodeField.ON_EXPIRY;
 import static dev.playground.process.graph.domain.model.NodeField.OPERATION;
 import static dev.playground.process.graph.domain.model.NodeField.OUTCOME;
 import static dev.playground.process.graph.domain.model.NodeField.OUTCOME_LABEL;
@@ -64,7 +69,7 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 3;
+  public static final int VERSION = 4;
 
   private static final PortSpec SINGLE_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
@@ -132,22 +137,26 @@ public final class NodeTypes {
     return attended(NodeKind.HUMAN_TASK, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ROLE, EXPECTED,
             ASSIGNEE, OPTIONAL, INSTRUCTIONS, OPTIONAL, EXPECTED_RESULT,
-            OPTIONAL, DUE_IN, OPTIONAL, MILESTONE, OPTIONAL, FIELDS,
-            OPTIONAL));
+            OPTIONAL, DUE_IN, OPTIONAL, ON_EXPIRY, OPTIONAL, EXPIRY_ASSIGNEE,
+            CONDITIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL, COMPENSATION,
+            OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL));
   }
 
   private static NodeType approval() {
     return attended(NodeKind.APPROVAL, OutputMode.VERDICTS,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ROLE, EXPECTED,
             ASSIGNEE, OPTIONAL, INSTRUCTIONS, OPTIONAL, DUE_IN, OPTIONAL,
-            MILESTONE, OPTIONAL, FIELDS, OPTIONAL));
+            ON_EXPIRY, OPTIONAL, EXPIRY_ASSIGNEE, CONDITIONAL, MILESTONE,
+            OPTIONAL, FIELDS, OPTIONAL, COMPENSATION, OPTIONAL,
+            COMPENSATION_ASSIGNEE, OPTIONAL));
   }
 
   private static NodeType automatedTask() {
     return activity(NodeKind.AUTOMATED_TASK, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, SYSTEM, EXPECTED,
             OPERATION, OPTIONAL, INPUTS, OPTIONAL, OUTPUTS, OPTIONAL,
-            MILESTONE, OPTIONAL, FIELDS, OPTIONAL),
+            MILESTONE, OPTIONAL, FIELDS, OPTIONAL, COMPENSATION, OPTIONAL,
+            COMPENSATION_ASSIGNEE, OPTIONAL),
         true);
   }
 
@@ -155,7 +164,8 @@ public final class NodeTypes {
     return activity(NodeKind.SEND_MESSAGE, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, RECIPIENT, EXPECTED,
             CHANNEL, EXPECTED, CONTENT, OPTIONAL, MILESTONE, OPTIONAL,
-            FIELDS, OPTIONAL),
+            FIELDS, OPTIONAL, COMPENSATION, OPTIONAL, COMPENSATION_ASSIGNEE,
+            OPTIONAL),
         false);
   }
 
@@ -248,8 +258,8 @@ public final class NodeTypes {
     return activity(NodeKind.SUBPROCESS, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, GOAL, OPTIONAL, INPUTS,
             OPTIONAL, OUTPUTS, OPTIONAL, DATA_INPUTS, OPTIONAL, DATA_OUTPUTS,
-            OPTIONAL, PROCESS, OPTIONAL, CALLED, OPTIONAL, MILESTONE,
-            OPTIONAL),
+            OPTIONAL, PROCESS, OPTIONAL, CALLED, OPTIONAL,
+            CANCEL_PROPAGATION, OPTIONAL, MILESTONE, OPTIONAL),
         true);
   }
 

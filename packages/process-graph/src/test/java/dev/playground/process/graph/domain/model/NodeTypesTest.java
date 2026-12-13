@@ -48,8 +48,13 @@ class NodeTypesTest {
 
     assertEquals(List.of(NodeField.DESCRIPTION, NodeField.KEY,
         NodeField.ROLE, NodeField.ASSIGNEE, NodeField.INSTRUCTIONS,
-        NodeField.DUE_IN, NodeField.MILESTONE, NodeField.FIELDS),
-        fieldsOf(approval));
+        NodeField.DUE_IN, NodeField.ON_EXPIRY, NodeField.EXPIRY_ASSIGNEE,
+        NodeField.MILESTONE, NodeField.FIELDS, NodeField.COMPENSATION,
+        NodeField.COMPENSATION_ASSIGNEE), fieldsOf(approval));
+    assertEquals(Requirement.CONDITIONAL, requirementOf(NodeKind.HUMAN_TASK,
+        NodeField.EXPIRY_ASSIGNEE));
+    assertEquals(List.of("expired-path", "open-incident", "reassign"),
+        NodeField.ON_EXPIRY.options());
     assertEquals(Requirement.EXPECTED, approval.fields().get(2)
         .requirement());
     assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.HUMAN_TASK,
@@ -69,6 +74,8 @@ class NodeTypesTest {
         NodeField.OUTCOME_LABEL));
     assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.SUBPROCESS,
         NodeField.CALLED));
+    assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.SUBPROCESS,
+        NodeField.CANCEL_PROPAGATION));
     assertEquals(Requirement.REQUIRED, requirementOf(NodeKind.LOOP,
         NodeField.MAX_PASSES));
     assertEquals(Requirement.REQUIRED, requirementOf(NodeKind.FOR_EACH,
@@ -116,7 +123,7 @@ class NodeTypesTest {
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
     assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
         .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
-    assertEquals(3, NodeTypes.VERSION);
+    assertEquals(4, NodeTypes.VERSION);
   }
 
   @Test

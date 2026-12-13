@@ -74,11 +74,11 @@ public final class RunOpenSteps {
     return new RunOpenStep(token.id(), place.ref(), step.kind(), step.name(),
         within, token.state(), pending ? step.waiting() : null, resolution,
         choicesOf(step, resolution), step.allowsManyChoices(),
-        step.boundaries(), step.fields(), initial, step.role(),
+        step.boundaries(), step.formFields(), initial, step.role(),
         step.assignee(),
         new RunOpenStep.Times(step.dueIn(), step.deadline(), step.duration(),
             step.until()),
-        itemOf(state, place.ref(), token.id()));
+        itemOf(state, place.ref(), token.id()), step.eventName());
   }
 
   /** O item do "para cada" que a ficha conclui, ou {@code null}. */

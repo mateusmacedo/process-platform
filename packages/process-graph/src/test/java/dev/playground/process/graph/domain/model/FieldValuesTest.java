@@ -2,8 +2,10 @@ package dev.playground.process.graph.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -63,6 +65,43 @@ class FieldValuesTest {
   void readsALocalDateAndTimeAsTheEditorSplitsIt(String value,
       boolean valid) {
     assertEquals(valid, CalendarText.isDateTime(value));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"2026-12-08T10:00-03:00,2026-12-08T13:00:00Z",
+      "2026-12-08T10:00+05:30,2026-12-08T04:30:00Z",
+      "2026-12-08T10:00-00:30,2026-12-08T10:30:00Z",
+      "2026-12-08T10:00+18:00,2026-12-07T16:00:00Z"})
+  void readsTheMomentWithTheOffsetExactly(String value, String instant) {
+    assertTrue(CalendarText.hasOffset(value));
+    assertTrue(CalendarText.isMoment(value));
+    assertEquals(Instant.parse(instant), CalendarText.momentOf(value));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"2026-12-08T10:00,2026-12-08T10:00:00Z",
+      "2026-12-08T10:00T,2026-12-08T10:00:00Z"})
+  void readsTheMomentWithoutTheOffsetInUtc(String value, String instant) {
+    assertFalse(CalendarText.hasOffset(value));
+    assertTrue(CalendarText.isMoment(value));
+    assertEquals(Instant.parse(instant), CalendarText.momentOf(value));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"2026-12-08T10:00+19:00", "2026-12-08T10:00+18:01",
+      "2026-12-08T10:00-03", "2026-12-08T10:00+3:00", "2026-12-08T10:00Z",
+      "2026-12-08T10:00+03:60", "2026-02-31T10:00-03:00", "2026-12-08",
+      "amanhã"})
+  void refusesAMomentOutOfTheForm(String value) {
+    assertFalse(CalendarText.hasOffset(value));
+    assertFalse(CalendarText.isMoment(value));
+    assertNull(CalendarText.momentOf(value));
+  }
+
+  @Test
+  void refusesAMissingMoment() {
+    assertFalse(CalendarText.hasOffset(null));
+    assertNull(CalendarText.momentOf(null));
   }
 
   @Test
