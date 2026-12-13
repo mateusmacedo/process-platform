@@ -130,20 +130,37 @@ class RunsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void showsTheItemOfTheTaskOfAForEach() {
+    TaskForm form = new TaskForm(TaskForm.StepKind.FOR_EACH,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(), List.of(),
+        Map.of(), Optional.of(new TaskForm.Item(1, "Gráfica Sul")));
+    runs.put(WORKSPACE, store("r-1", "c-1", 0).project(
+        new InterpreterEffect.StepOpened(new ActivationId("token-4"),
+            "n-quote", "Cotar", form, Optional.empty(), Optional.empty()),
+        bySystem("evt-item")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("activations[0].item.index", is(1))
+        .body("activations[0].item.value", is("Gráfica Sul"));
+  }
+
+  @Test
   void showsTheStateOfEachStepForTheDiagram() {
     Map<String, StepStates.State> states = new LinkedHashMap<>();
     states.put("n-start", StepStates.State.DONE);
     states.put("n-buy", StepStates.State.ACTIVE);
     states.put("sub/n-join", StepStates.State.WAITING);
     runs.put(WORKSPACE, waitingForAna(store("r-1", "c-1", 0))
-        .markSteps(
-            new StepStates(states, List.of("n-start:out"), Map.of())));
+        .markSteps(new StepStates(states, List.of("n-start:out"), Map.of(),
+            Map.of("n-loop", new StepStates.Progress(2, 3)))));
 
     given().when().get(RUNS + "/r-1").then().statusCode(200)
         .body("stepStates.states.'n-start'", is("done"))
         .body("stepStates.states.'n-buy'", is("active"))
         .body("stepStates.states.'sub/n-join'", is("waiting"))
-        .body("stepStates.takenExits", contains("n-start:out"));
+        .body("stepStates.takenExits", contains("n-start:out"))
+        .body("stepStates.progress.'n-loop'.done", is(2))
+        .body("stepStates.progress.'n-loop'.total", is(3));
   }
 
   @Test
