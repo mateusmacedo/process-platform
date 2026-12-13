@@ -238,6 +238,7 @@ components:
           - timer
           - wait-event
           - for-each
+          - compensation
         resolution:
           type: string
           enum:
@@ -282,6 +283,10 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Item"
           - type: "null"
+        description:
+          type:
+          - string
+          - "null"
     TasksResponse:
       type: object
       properties:

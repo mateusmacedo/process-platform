@@ -14,6 +14,9 @@ import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.RoleId;
 import dev.playground.task.core.domain.model.TaskAssignee;
+import dev.playground.task.core.domain.model.TaskForm;
+import dev.playground.task.core.domain.model.TaskForm.Resolution;
+import dev.playground.task.core.domain.model.TaskForm.StepKind;
 import dev.playground.task.core.domain.model.TaskState;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
@@ -21,6 +24,7 @@ import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -129,6 +133,20 @@ class TasksResourceTest extends ResourceTestBase {
     store("token-2", "b-1", approvalForm(), 2);
     given().when().get(TASKS + "/r-1.token-2").then().statusCode(200)
         .body("item", nullValue());
+  }
+
+  @Test
+  void showsWhatToUndoOfACompensationTask() {
+    store("token-1", "b-1", new TaskForm(StepKind.COMPENSATION,
+        Resolution.COMPLETE, List.of(), List.of(), List.of(), Map.of(),
+        Optional.empty(), Optional.of("Estornar o pagamento")), 1);
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("nodeKind", equalTo("compensation"))
+        .body("description", equalTo("Estornar o pagamento"));
+    store("token-2", "b-1", approvalForm(), 2);
+    given().when().get(TASKS + "/r-1.token-2").then().statusCode(200)
+        .body("description", nullValue());
   }
 
   @Test

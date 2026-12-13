@@ -19,8 +19,9 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * interpretador), a última
  * decisão, quando houver, por que o processo a recusou ({@code rejection}),
  * até a pessoa decidir de novo, quem responde por ela ({@code assignee}), quem
- * a assumiu ({@code claim}), quando ela vence ({@code dueAt}) e, na tarefa
- * de um item de um "para cada", o item ({@code item}).
+ * a assumiu ({@code claim}), quando ela vence ({@code dueAt}), na tarefa
+ * de um item de um "para cada", o item ({@code item}) e, na tarefa com
+ * descrição, como a de compensação (ADR 0043), o texto ({@code description}).
  *
  * <p>
  * NOTE: sem dado técnico do motor: a ficha da ativação, a pausa da execução
@@ -35,7 +36,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
         "expired"}) String state,
     @Schema(enumeration = {"task", "human-task", "approval", "decision",
         "inclusive-split", "subprocess", "automated-task", "send-message",
-        "timer", "wait-event", "for-each"}) String nodeKind,
+        "timer", "wait-event", "for-each",
+        "compensation"}) String nodeKind,
     @Schema(enumeration = {"complete", "choose"}) String resolution,
     List<StepOption> choices, List<StepException> exceptions,
     List<StepField> fields, Map<String, Object> initialValues,
@@ -43,7 +45,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
     String openedAt, @Schema(nullable = true) String rejection,
     Assignee assignee, @Schema(nullable = true) Claim claim,
     @Schema(nullable = true) String dueAt,
-    @Schema(nullable = true) Item item) {
+    @Schema(nullable = true) Item item,
+    @Schema(nullable = true) String description) {
 
   /**
    * O item de um "para cada" que a tarefa conclui: a posição na lista da
@@ -145,7 +148,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
         Assignee.of(task.assignee()), task.claim().map(Claim::of).orElse(null),
         task.dueAt().map(Object::toString).orElse(null),
         form.item().map(item -> new Item(item.index(), item.value()))
-            .orElse(null));
+            .orElse(null),
+        form.description().orElse(null));
   }
 
   private static List<StepException> exceptions(
