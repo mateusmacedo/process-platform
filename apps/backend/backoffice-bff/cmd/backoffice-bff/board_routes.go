@@ -56,6 +56,7 @@ var boardRoutePatterns = []string{
 	"GET /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/attachments/{attachmentId}/content",
 	"PUT /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/blockers/{blockerId}",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/blockers/{blockerId}",
+	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/capacity-retries",
 	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/checklist",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}",
 	"POST /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/checklist/{itemId}/check",
