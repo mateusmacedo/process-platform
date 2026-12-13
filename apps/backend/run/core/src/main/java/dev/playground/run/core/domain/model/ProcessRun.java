@@ -272,7 +272,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       return Change.none(this);
     }
     Activation waiting = Activation.ofPerson(opened.activation(),
-        opened.step(), opened.stepName());
+        opened.step(), opened.stepName(), opened.form().item());
     TaskDispatched dispatched = new TaskDispatched(occurrence(by),
         TaskId.of(id, opened.activation()).value(),
         opened.activation().value(), card.value(), board.value(),

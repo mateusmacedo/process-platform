@@ -1,5 +1,6 @@
 package dev.playground.run.core.domain.model;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,10 +21,14 @@ import java.util.Optional;
  * {@code states}; {@code takenExits} guarda as chaves
  * {@code <endereço>:<saída>}, sem repetição, na ordem em que foram percorridas
  * pela primeira vez; {@code data} guarda os dados pelo endereço da etapa, na
- * ordem em que as etapas os deixaram.
+ * ordem em que as etapas os deixaram; {@code progress} guarda, pelo
+ * endereço, o andamento de cada etapa que repete com contagem em curso (no
+ * Laço, as passagens contadas e o máximo, ADR 0041).
  */
 public record StepStates(Map<String, State> states, List<String> takenExits,
-    Map<String, StepData> data) {
+    Map<String, StepData> data, Map<String, Progress> progress) {
+
+  private static final String STEP = "a etapa";
 
   public enum State {
     ACTIVE("active"),
@@ -47,8 +52,12 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
    * de quem agiu e as entradas que o subprocesso recebeu ao começar.
    *
    * <p>
-   * NOTE: cada valor é texto, número ou verdadeiro e falso, como o
+   * NOTE: cada valor é texto, número ou verdadeiro e falso, ou, no campo de
+   * lista, a lista dos itens, textos ou números (ADR 0041), como o
    * interpretador o guarda; o campo sem valor fica fora de {@code values}.
+   * No resultado de um "para cada", cada campo é a lista dos valores dos
+   * itens, que pode ter verdadeiro e falso e {@code null} na posição do item
+   * sem valor.
    */
   public record StepData(Map<String, Object> values, Optional<String> exit,
       Optional<String> note, Map<String, Object> inputs) {
@@ -63,43 +72,83 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
     private static Map<String, Object> checked(Map<String, Object> values,
         String name) {
       Objects.requireNonNull(values, name);
+      Map<String, Object> copy = new LinkedHashMap<>();
       for (Map.Entry<String, Object> entry : values.entrySet()) {
         Texts.require(entry.getKey(), "a chave do dado");
-        if (!isDataValue(entry.getValue())) {
-          throw new IllegalArgumentException(
-              "o dado não é texto, número nem verdadeiro e falso: "
-                  + entry.getKey());
+        Object value = entry.getValue();
+        if (value instanceof List<?> items && isListValue(items)) {
+          copy.put(entry.getKey(),
+              Collections.unmodifiableList(new ArrayList<>(items)));
+        } else if (isItem(value) || value instanceof Boolean) {
+          copy.put(entry.getKey(), value);
+        } else {
+          throw new IllegalArgumentException("o dado não é texto, número,"
+              + " verdadeiro e falso nem lista desses valores: "
+              + entry.getKey());
         }
       }
-      return Collections.unmodifiableMap(new LinkedHashMap<>(values));
+      return Collections.unmodifiableMap(copy);
     }
 
-    private static boolean isDataValue(Object value) {
-      return value instanceof String || value instanceof Number
-          || value instanceof Boolean;
+    private static boolean isListValue(List<?> items) {
+      for (Object item : items) {
+        boolean allowed = item == null || isItem(item)
+            || item instanceof Boolean;
+        if (!allowed) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    private static boolean isItem(Object value) {
+      return value instanceof String || value instanceof Number;
+    }
+  }
+
+  /** O andamento de uma etapa que repete: o feito e o total. */
+  public record Progress(int done, int total) {
+
+    public Progress {
+      if (done < 0 || total < 0) {
+        throw new IllegalArgumentException(
+            "o andamento não tem número negativo");
+      }
     }
   }
 
   public StepStates {
     Objects.requireNonNull(states, "states");
     for (Map.Entry<String, State> entry : states.entrySet()) {
-      Texts.require(entry.getKey(), "a etapa");
+      Texts.require(entry.getKey(), STEP);
       Objects.requireNonNull(entry.getValue(), "state");
     }
     states = Collections.unmodifiableMap(new LinkedHashMap<>(states));
     takenExits = List.copyOf(takenExits);
     Objects.requireNonNull(data, "data");
     for (Map.Entry<String, StepData> entry : data.entrySet()) {
-      Texts.require(entry.getKey(), "a etapa");
+      Texts.require(entry.getKey(), STEP);
       Objects.requireNonNull(entry.getValue(), "data");
     }
     data = Collections.unmodifiableMap(new LinkedHashMap<>(data));
+    Objects.requireNonNull(progress, "progress");
+    for (Map.Entry<String, Progress> entry : progress.entrySet()) {
+      Texts.require(entry.getKey(), STEP);
+      Objects.requireNonNull(entry.getValue(), "progress");
+    }
+    progress = Collections.unmodifiableMap(new LinkedHashMap<>(progress));
+  }
+
+  /** O estado sem nenhuma etapa que repete em curso. */
+  public StepStates(Map<String, State> states, List<String> takenExits,
+      Map<String, StepData> data) {
+    this(states, takenExits, data, Map.of());
   }
 
   /**
    * As marcas de uma execução encerrada: as etapas resolvidas, as saídas
    * percorridas e os dados ficam, e nenhuma etapa segue em curso nem em
-   * espera.
+   * espera, nem com andamento.
    */
   StepStates settled() {
     Map<String, State> done = new LinkedHashMap<>();

@@ -14,9 +14,11 @@ import dev.playground.run.core.RunError.Code;
 import dev.playground.run.core.domain.model.Decision.Action;
 import dev.playground.run.core.domain.model.TaskForm.FieldType;
 import dev.playground.run.core.domain.model.TaskForm.FormField;
+import dev.playground.run.core.domain.model.TaskForm.ItemType;
 import dev.playground.run.core.domain.model.TaskForm.Option;
 import dev.playground.run.core.domain.model.TaskForm.Resolution;
 import dev.playground.run.core.domain.model.TaskForm.StepKind;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -122,6 +124,57 @@ class RunValuesTest {
         () -> new FormField("f-1", "", FieldType.TEXT, false, options));
     assertEquals(List.of("a", "b"), new FormField("f-1", "", FieldType.CHOICE,
         true, List.of("a", "b")).options());
+  }
+
+  @Test
+  void onlyAListFieldHasTheTypeOfItsItems() {
+    Optional<ItemType> numbers = Optional.of(ItemType.NUMBER);
+
+    assertEquals(numbers, new FormField("f-1", "Itens", FieldType.LIST,
+        true, List.of(), numbers).itemType());
+    assertEquals(Optional.empty(), new FormField("f-1", "Nome",
+        FieldType.TEXT, true, List.of()).itemType());
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Itens", FieldType.LIST, true, List.of()));
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Nome", FieldType.TEXT, true, List.of(),
+            numbers));
+  }
+
+  @Test
+  void theItemOfAForEachHasAPositionAndATextOrNumberValue() {
+    assertEquals(2.5, new TaskForm.Item(0, 2.5).value());
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskForm.Item(-1, "a"));
+    assertThrows(IllegalArgumentException.class,
+        () -> new TaskForm.Item(0, true));
+    Optional<String> exit = Optional.of("approved");
+    Optional<TaskForm.Item> item = Optional.of(new TaskForm.Item(0, "a"));
+    assertThrows(IllegalArgumentException.class,
+        () -> new Activation(TOKEN_1, "n-1", "Etapa",
+            Activation.Waiting.MILESTONE, exit, item));
+    assertEquals("for-each", StepKind.FOR_EACH.value());
+  }
+
+  @Test
+  void theInitialValueOfAListIsAListOfTexts() {
+    List<FormField> fields = List.of(new FormField("f-itens", "Itens",
+        FieldType.LIST, false, List.of(), Optional.of(ItemType.NUMBER)));
+    List<String> tooMany = Collections
+        .nCopies(TaskForm.MAX_LIST_ITEMS + 1, "1");
+
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(), fields,
+        Map.of("f-itens", List.of("1500", "2.5")));
+
+    assertEquals(Map.of("f-itens", List.of("1500", "2.5")),
+        form.initialValues());
+    for (Object refused : List.of(List.of(), List.of(1500), tooMany)) {
+      Map<String, Object> initials = Map.of("f-itens", refused);
+      assertThrows(IllegalArgumentException.class,
+          () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+              List.of(), fields, initials));
+    }
   }
 
   @Test
@@ -231,6 +284,8 @@ class RunValuesTest {
     assertEquals("inclusive-split", StepKind.INCLUSIVE_SPLIT.value());
     assertEquals("choose", Resolution.CHOOSE.value());
     assertEquals("long-text", FieldType.LONG_TEXT.value());
+    assertEquals("list", FieldType.LIST.value());
+    assertEquals("date", ItemType.DATE.value());
     assertEquals("raise", Action.RAISE.value());
     assertEquals("step_already_resolved",
         DecisionVerdict.Rejected.Reason.STEP_ALREADY_RESOLVED.value());
