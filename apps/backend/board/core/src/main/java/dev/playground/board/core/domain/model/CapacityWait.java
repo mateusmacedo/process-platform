@@ -86,6 +86,11 @@ public record CapacityWait(ColumnId column, RunId run, CardId card,
     return state == State.EXPIRED;
   }
 
+  /** Diz se a espera saiu da fila pelo prazo e é da execução dada. */
+  public boolean isExpiredOf(RunId candidate) {
+    return isExpired() && run.equals(candidate);
+  }
+
   /** Diz se a espera ainda na fila passou do prazo no instante dado. */
   public boolean isOverdueAt(Instant now) {
     return isWaiting() && !now.isBefore(deadline);
