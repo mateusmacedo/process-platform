@@ -1,12 +1,15 @@
 package dev.playground.process.adapters.in.rest;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
  * A forma dos valores no JSON da simulação: os enums em minúsculas com hífen
- * e os números sem a parte decimal quando são inteiros.
+ * e os números sem a parte decimal quando são inteiros, também dentro de uma
+ * lista.
  *
  * <p>
  * NOTE: o núcleo guarda cada número como {@code double}; sem o ajuste,
@@ -36,6 +39,13 @@ final class SimulationValues {
   static Object value(Object value) {
     if (value instanceof Double number && isWhole(number)) {
       return number.longValue();
+    }
+    if (value instanceof List<?> items) {
+      List<Object> shown = new ArrayList<>();
+      for (Object item : items) {
+        shown.add(value(item));
+      }
+      return shown;
     }
     return value;
   }

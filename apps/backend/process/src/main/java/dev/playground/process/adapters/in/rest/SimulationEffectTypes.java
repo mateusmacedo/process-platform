@@ -18,6 +18,7 @@ final class SimulationEffectTypes {
   static final String PATH_ENDED = "path-ended";
   static final String PROCESS_FINISHED = "process-finished";
   static final String NODE_PROBLEM = "node-problem";
+  static final String LOOP_PASSED = "loop-passed";
 
   private SimulationEffectTypes() {
   }

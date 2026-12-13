@@ -774,6 +774,86 @@
       ]
     },
     {
+      "kind": "loop",
+      "inputLimit": null,
+      "outputMode": "passes",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "next",
+          "direction": "out"
+        },
+        {
+          "id": "exhausted",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "maxPasses",
+          "type": "number",
+          "required": true,
+          "requirement": "required"
+        }
+      ]
+    },
+    {
+      "kind": "for-each",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "maxConcurrency",
+          "type": "number",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "fields",
+          "type": "step-fields",
+          "required": false,
+          "requirement": "optional"
+        }
+      ]
+    },
+    {
       "kind": "annotation",
       "inputLimit": 0,
       "outputMode": "none",

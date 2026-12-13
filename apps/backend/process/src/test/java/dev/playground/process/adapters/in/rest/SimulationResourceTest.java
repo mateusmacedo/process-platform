@@ -46,6 +46,88 @@ class SimulationResourceTest extends ResourceTestBase {
       {"id":"task-1-end","source":"task-1","target":"end",\
       "sourceHandle":"out","targetHandle":"in"}]}}""";
 
+  private static final String WITH_LIST = """
+      {"version":2,"lanes":[],"graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":0,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"task-1","type":"task","position":{"x":0,"y":120},\
+      "data":{"label":"Pedido","fields":[\
+      {"id":"f-itens","label":"Itens","type":"list","itemType":"number",\
+      "required":true}]}},\
+      {"id":"d","type":"decision","position":{"x":0,"y":200},\
+      "data":{"label":"Muitos itens?","automatic":true,\
+      "defaultBranchId":"no","branches":[\
+      {"id":"yes","label":"Sim","condition":"size(etapas.pedido.itens) > 2"},\
+      {"id":"no","label":"Não"}]}},\
+      {"id":"task-2","type":"task","position":{"x":0,"y":280},\
+      "data":{"label":"Conferência","fields":[\
+      {"id":"f-altos","label":"Altos","type":"list","itemType":"number",\
+      "initial":"etapas.pedido.itens.filter(i, i > 15)"}]}},\
+      {"id":"end","type":"end","position":{"x":0,"y":360},\
+      "data":{"label":"Fim","outcome":"completed"}}],"edges":[\
+      {"id":"start-task-1","source":"start","target":"task-1",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"task-1-d","source":"task-1","target":"d",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"d-yes","source":"d","target":"task-2",\
+      "sourceHandle":"yes","targetHandle":"in"},\
+      {"id":"d-no","source":"d","target":"end",\
+      "sourceHandle":"no","targetHandle":"in"},\
+      {"id":"task-2-end","source":"task-2","target":"end",\
+      "sourceHandle":"out","targetHandle":"in"}]}}""";
+
+  private static final String WITH_LOOP = """
+      {"version":2,"lanes":[],"graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":0,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"l","type":"loop","position":{"x":0,"y":80},\
+      "data":{"label":"Refazer","maxPasses":2}},\
+      {"id":"t","type":"task","position":{"x":0,"y":160},\
+      "data":{"label":"Conferir"}},\
+      {"id":"d","type":"decision","position":{"x":0,"y":240},\
+      "data":{"label":"De novo?","defaultBranchId":"done","branches":[\
+      {"id":"again","label":"Sim"},{"id":"done","label":"Não"}]}},\
+      {"id":"e","type":"end","position":{"x":0,"y":320},\
+      "data":{"label":"Fim","outcome":"completed"}},\
+      {"id":"x","type":"end","position":{"x":120,"y":320},\
+      "data":{"label":"Limite","outcome":"rejected"}}],"edges":[\
+      {"id":"start-l","source":"start","target":"l",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"l-t","source":"l","target":"t",\
+      "sourceHandle":"next","targetHandle":"in"},\
+      {"id":"l-x","source":"l","target":"x",\
+      "sourceHandle":"exhausted","targetHandle":"in"},\
+      {"id":"t-d","source":"t","target":"d",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"d-again","source":"d","target":"l",\
+      "sourceHandle":"again","targetHandle":"in"},\
+      {"id":"d-done","source":"d","target":"e",\
+      "sourceHandle":"done","targetHandle":"in"}]}}""";
+
+  private static final String WITH_FOR_EACH = """
+      {"version":2,"lanes":[],"graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":0,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"pedido","type":"task","position":{"x":0,"y":80},\
+      "data":{"label":"Pedido","fields":[{"id":"f-itens","label":"Itens",\
+      "type":"list","itemType":"text"}]}},\
+      {"id":"fe","type":"for-each","position":{"x":0,"y":160},\
+      "data":{"label":"Cotar","source":"etapas.pedido.itens",\
+      "maxConcurrency":2,"fields":[{"id":"f-nota","label":"Nota",\
+      "type":"number"}]}},\
+      {"id":"e","type":"end","position":{"x":0,"y":240},\
+      "data":{"label":"Fim","outcome":"completed"}}],"edges":[\
+      {"id":"start-pedido","source":"start","target":"pedido",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"pedido-fe","source":"pedido","target":"fe",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"fe-e","source":"fe","target":"e",\
+      "sourceHandle":"out","targetHandle":"in"}]}}""";
+
+  private static Map<String, Object> choose(String step, String exit) {
+    return Map.of("type", "choose", "step", step, "exits", List.of(exit));
+  }
+
   private static Map<String, Object> request(String document,
       Object input, Object answers) {
     return Map.of("document", ProcessDocuments.toJson(document), "input",
@@ -158,6 +240,73 @@ class SimulationResourceTest extends ResourceTestBase {
         .body("open[0].fields[0]", not(hasKey("options")))
         .body("open[0].fields[1].options", contains("A", "B"))
         .body("open[0].initialValues", equalTo(Map.of()));
+  }
+
+  @Test
+  void decidesAndStartsTheNextStepWithAListAnswer() {
+    String id = createdId("Compras");
+
+    simulate(id, request(WITH_LIST, Map.of(), List.of(complete("task-1",
+        Map.of("f-itens", List.of(10, 20, 30)))))).statusCode(200)
+        .body("applied", equalTo(1)).body("issues", empty())
+        .body("data.'task-1'.values.itens", contains(10, 20, 30))
+        .body("open[0].step", equalTo("task-2"))
+        .body("open[0].fields[0].type", equalTo("list"))
+        .body("open[0].fields[0].itemType", equalTo("number"))
+        .body("open[0].initialValues.'f-altos'", contains("20", "30"));
+  }
+
+  @Test
+  void refusesAListAnswerWithAnItemOutsideTheType() {
+    String id = createdId("Compras");
+
+    simulate(id, request(WITH_LIST, Map.of(), List.of(complete("task-1",
+        Map.of("f-itens", List.of(10, "dez")))))).statusCode(200)
+        .body("applied", equalTo(0))
+        .body("issues[0].code", equalTo("invalid-fields"))
+        .body("issues[0].message",
+            equalTo("Corrija o valor dos campos: Itens."));
+  }
+
+  @Test
+  void countsThePassesOfTheLoopAndLeavesByTheLimit() {
+    String id = createdId("Retrabalho");
+    Map<String, Object> redo = choose("d", "again");
+    Map<String, Object> check = complete("t", Map.of());
+
+    simulate(id, request(WITH_LOOP, Map.of(), List.of(check, redo)))
+        .statusCode(200).body("progress.l.done", equalTo(2))
+        .body("progress.l.total", equalTo(2))
+        .body("trail.findAll { it.type == 'loop-passed' }.pass",
+            contains(1, 2))
+        .body("open[0].step", equalTo("t"));
+    simulate(id, request(WITH_LOOP, Map.of(),
+        List.of(check, redo, check, redo))).statusCode(200)
+        .body("status", equalTo("completed"))
+        .body("outcome.kind", equalTo("rejected"))
+        .body("trail.findAll { it.type == 'loop-passed' }.exhausted",
+            contains(false, false, true))
+        .body("progress", equalTo(Map.of()));
+  }
+
+  @Test
+  void opensTheItemsOfAForEachUpToTheLimitAndAlignsTheResult() {
+    String id = createdId("Cotações");
+    Map<String, Object> ordered = complete("pedido",
+        Map.of("f-itens", List.of("a", "b", "c")));
+
+    simulate(id, request(WITH_FOR_EACH, Map.of(), List.of(ordered)))
+        .statusCode(200).body("open.step", contains("fe", "fe"))
+        .body("open.item.index", contains(0, 1))
+        .body("open.item.value", contains("a", "b"))
+        .body("progress.fe.done", equalTo(0))
+        .body("progress.fe.total", equalTo(3));
+    simulate(id, request(WITH_FOR_EACH, Map.of(), List.of(ordered,
+        complete("fe", Map.of("f-nota", 10)), complete("fe", Map.of()),
+        complete("fe", Map.of("f-nota", 30))))).statusCode(200)
+        .body("status", equalTo("completed"))
+        .body("data.fe.values.nota", contains(10, null, 30))
+        .body("progress", equalTo(Map.of()));
   }
 
   @Test

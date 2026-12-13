@@ -24,13 +24,14 @@
         },
         {
           "id": "to-consolidate",
-          "type": "merge",
+          "type": "loop",
           "position": {
             "x": 160,
             "y": 128
           },
           "data": {
-            "label": "Lançamentos prontos"
+            "label": "Lançamentos prontos",
+            "maxPasses": 3
           }
         },
         {
@@ -132,6 +133,18 @@
             "label": "Relatório enviado",
             "outcome": "completed"
           }
+        },
+        {
+          "id": "gave-up",
+          "type": "end",
+          "position": {
+            "x": 48,
+            "y": 640
+          },
+          "data": {
+            "label": "Correções esgotadas",
+            "outcome": "rejected"
+          }
         }
       ],
       "edges": [
@@ -143,10 +156,10 @@
           "targetHandle": "in"
         },
         {
-          "id": "to-consolidate-out-consolidate",
+          "id": "to-consolidate-next-consolidate",
           "source": "to-consolidate",
           "target": "consolidate",
-          "sourceHandle": "out",
+          "sourceHandle": "next",
           "targetHandle": "in"
         },
         {
@@ -182,6 +195,13 @@
           "source": "send",
           "target": "end",
           "sourceHandle": "out",
+          "targetHandle": "in"
+        },
+        {
+          "id": "to-consolidate-exhausted-gave-up",
+          "source": "to-consolidate",
+          "target": "gave-up",
+          "sourceHandle": "exhausted",
           "targetHandle": "in"
         }
       ]

@@ -19,7 +19,7 @@ Todas as rotas de `/v1` ficam sob `/v1/workspaces/{workspaceId}`; o processo de 
 | `POST /processes/{id}/duplicates`                                       | `processes:create`                   | Cópia com `(cópia N)` e o rascunho copiado; `Idempotency-Key` obrigatória                                                                     |
 | `GET`, `PUT /processes/{id}/draft`                                      | `processes:read`, `processes:update` | O rascunho corrente (`ETag` é o id da revisão) e a gravação da revisão seguinte, com `If-Match`                                               |
 | `GET /processes/{id}/draft/revisions`                                   | `processes:read`                     | O histórico, da revisão mais nova para a mais antiga                                                                                          |
-| `GET /node-types`                                                       | `processes:read`                     | O catálogo dos 18 tipos de nó, com portas e campos                                                                                            |
+| `GET /node-types`                                                       | `processes:read`                     | O catálogo dos 20 tipos de nó, com portas e campos                                                                                            |
 | `POST /processes/{id}/validations`                                      | `processes:read`                     | `{ issues, levels }` do documento no corpo, sem gravar                                                                                        |
 | `GET /processes/{id}/comparisons?from=&to=`                             | `processes:read`                     | O que mudou entre `draft` ou o número de uma versão                                                                                           |
 | `POST /processes/{id}/simulations`                                      | `processes:read`                     | Simula o documento do corpo etapa a etapa (`{ document, input, answers }`): trilha, etapas abertas e problemas por nó, sem estado no servidor |
@@ -79,7 +79,7 @@ São dois projetos Gradle, que viram dois projetos do Nx, com os pacotes da rule
 
 O grafo, o interpretador, o leitor do documento do editor e o adaptador do CEL moram em três libs de `packages/`, que o worker do `run` também usa ([ADR 0039](../../../docs/adr/0039-modelagem-simulacao-e-publicacao-de-processos.md)):
 
-- [`process-graph`](../../../packages/process-graph/README.md): o grafo, os 18 tipos de nó e o catálogo, o compilador e o interpretador puro da execução (`RunCompiler`, `Interpreter` e as classes `Run*`) e a porta `ExpressionEngine`. É Java puro, sem dependência de produção.
+- [`process-graph`](../../../packages/process-graph/README.md): o grafo, os 20 tipos de nó e o catálogo, o compilador e o interpretador puro da execução (`RunCompiler`, `Interpreter` e as classes `Run*`) e a porta `ExpressionEngine`. É Java puro, sem dependência de produção.
 - [`process-document`](../../../packages/process-document/README.md): o leitor e o escritor do documento do editor (`GraphDocument`), que recusa a estrutura quebrada com `InvalidDocument`; o `process` a traduz em `invalid_input`.
 - [`process-cel`](../../../packages/process-cel/README.md): o adaptador `CelExpressionEngine` da porta, com o `dev.cel:cel`, e os testes de conformidade do dialeto.
 

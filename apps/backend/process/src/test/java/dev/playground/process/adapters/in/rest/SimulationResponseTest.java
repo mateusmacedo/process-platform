@@ -53,19 +53,26 @@ class SimulationResponseTest {
         new RunEffect.PathEnded("e", "Fim", RunStep.Outcome.COMPLETED),
         new RunEffect.ProcessFinished(RunStep.Outcome.DEAD_END),
         new RunEffect.NodeProblem("a", "Pedido", "invalid-value",
-            "Valor inválido."));
+            "Valor inválido."),
+        new RunEffect.LoopPassed("l", "Refazer", 3, 2, true));
 
     SimulationResponse response = new SimulationResponse("running", false,
         null, 0, effects.stream().map(SimulationEffectResponse::of).toList(),
-        List.of(), Map.of(), List.of(), Map.of(), List.of());
+        List.of(), Map.of(), List.of(), Map.of(),
+        Map.of("l", new SimulationResponse.Progress(1, 2)), List.of());
 
     JsonNode trail = json.valueToTree(response).get("trail");
 
     assertEquals(List.of("process-started", "step-opened", "step-resolved",
         "decision-taken", "decision-left-to-person", "exception-raised",
         "subprocess-entered", "subprocess-finished", "milestone-reached",
-        "path-ended", "process-finished", "node-problem"),
+        "path-ended", "process-finished", "node-problem", "loop-passed"),
         trail.findValuesAsText("type"));
+    assertEquals(3, trail.get(12).get("pass").asInt());
+    assertEquals(2, trail.get(12).get("maxPasses").asInt());
+    assertTrue(trail.get(12).get("exhausted").asBoolean());
+    assertEquals(2, json.valueToTree(response).get("progress").get("l")
+        .get("total").asInt());
     assertEquals("human-task", trail.get(1).get("kind").asText());
     assertEquals("person", trail.get(1).get("waiting").asText());
     assertEquals("person", trail.get(2).get("by").asText());

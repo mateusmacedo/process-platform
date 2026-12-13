@@ -2,6 +2,7 @@ package dev.playground.process.adapters.in.rest;
 
 import dev.playground.process.graph.domain.model.RunStepStates;
 import dev.playground.process.core.domain.model.SimulationResult;
+import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunStepData;
 import java.util.LinkedHashMap;
@@ -12,7 +13,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 /**
  * Onde a simulação parou: a trilha, as etapas abertas que pedem ação, o
  * estado de cada etapa e as saídas percorridas para o diagrama, os dados
- * produzidos, o desfecho e os problemas.
+ * produzidos, o andamento de cada Laço em curso ({@code progress}, pelo
+ * endereço: as passagens contadas e o máximo), o desfecho e os problemas.
  *
  * <p>
  * NOTE: o que pode faltar sai como {@code null}, e não ausente. A resposta
@@ -23,7 +25,8 @@ public record SimulationResponse(String status, boolean finished,
     @Schema(nullable = true) Outcome outcome, int applied,
     List<SimulationEffectResponse> trail,
     List<SimulationOpenStepResponse> open, Map<String, String> states,
-    List<String> takenExits, Map<String, StepData> data, List<Issue> issues) {
+    List<String> takenExits, Map<String, StepData> data,
+    Map<String, Progress> progress, List<Issue> issues) {
 
   /** O desfecho da execução ou de um caminho. */
   public record Outcome(String kind, String label) {
@@ -33,6 +36,10 @@ public record SimulationResponse(String status, boolean finished,
           ? null
           : new Outcome(outcome.kind(), outcome.label());
     }
+  }
+
+  /** O andamento de uma etapa que repete: o feito e o total. */
+  public record Progress(int done, int total) {
   }
 
   /** O que uma etapa deixou para as seguintes lerem. */
@@ -66,7 +73,7 @@ public record SimulationResponse(String status, boolean finished,
         result.trail().stream().map(SimulationEffectResponse::of).toList(),
         result.open().stream().map(SimulationOpenStepResponse::of).toList(),
         statesOf(result.states()), result.takenExits(),
-        dataOf(result.data()),
+        dataOf(result.data()), progressOf(result.progress()),
         result.issues().stream().map(Issue::of).toList());
   }
 
@@ -75,6 +82,14 @@ public record SimulationResponse(String status, boolean finished,
     Map<String, String> shown = new LinkedHashMap<>();
     states.forEach((step, state) -> shown.put(step,
         SimulationValues.name(state)));
+    return shown;
+  }
+
+  private static Map<String, Progress> progressOf(
+      Map<String, RunProgress> progress) {
+    Map<String, Progress> shown = new LinkedHashMap<>();
+    progress.forEach((step, counted) -> shown.put(step,
+        new Progress(counted.done(), counted.total())));
     return shown;
   }
 
