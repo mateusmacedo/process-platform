@@ -84,6 +84,12 @@ jobs:
           set -euo pipefail
           mapfile -t tasks < <(tr ',' '\n' <<<"${PROJECTS}" | sed 's/.*/:&:test/')
           ./gradlew --no-daemon -Pcoverage "${tasks[@]}"
+      # WHY: o `go:embed` do `activity-worker` lê as entradas do catálogo que o
+      # `sync-go` copia de `packages/contracts`; a cópia é ignorada pelo git, e
+      # sem ela o pacote não compila.
+      - name: Catálogo de atividades para o Go
+        if: steps.projects.outputs.go != ''
+        run: pnpm exec nx run contracts:sync-go
       - name: Testes Go com cobertura
         if: steps.projects.outputs.go != ''
         env:
