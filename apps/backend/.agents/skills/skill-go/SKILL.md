@@ -2,9 +2,10 @@
 name: skill-go
 description: >-
   Guia de Go dos serviços em `apps/backend/*` (módulo `apps/backend/<svc>`, Go 1.26): núcleo puro em `internal/core`,
-  entrypoint em `cmd/<svc>` que escolhe Lambda ou container por `AWS_LAMBDA_RUNTIME_API`, router `net/http`,
-  `aws-lambda-go-api-proxy`, `slog` JSON, shutdown no SIGTERM e `PORT`. Use ao escrever, editar ou revisar arquivos `.go`,
-  ao criar serviço com `service-go` ou ao decidir erros, context, interfaces e generics. NÃO usar para rotas e middlewares
+  entrypoint em `cmd/<svc>` que escolhe Lambda ou container por `AWS_LAMBDA_RUNTIME_API` (e, no tipo `worker`, só
+  container, sem Lambda), router `net/http`, `aws-lambda-go-api-proxy`, `slog` JSON, shutdown no SIGTERM e `PORT`. Use ao
+  escrever, editar ou revisar arquivos `.go`, ao criar serviço com `service-go` ou ao decidir erros, context, interfaces e
+  generics. NÃO usar para rotas e middlewares
   (skill-go-http-patterns), acesso a dados (skill-go-db-patterns), SQS (skill-go-queue-patterns) nem testes (skill-go-testing).
 ---
 
@@ -12,7 +13,7 @@ description: >-
 
 Convenções gerais do repositório estão em [`AGENTS.md`](../../../../../AGENTS.md); aqui fica só o que é específico de Go.
 
-> **Status.** Existem `apps/backend/backoffice-bff` e o generator `service-go` do plugin `tools/serverless`. O deploy é só no Floci. **Roadmap, ainda não existe:** `@nx-go/nx-go`, o destino em container (ECS, EKS, EC2) e o adapter `main-http` do [ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md). O `cmd/<svc>` atual já traz a decisão Lambda ou servidor HTTP, mas o container não foi implantado nem testado.
+> **Status.** Existem `apps/backend/backoffice-bff` e o generator `service-go` do plugin `tools/serverless`. O deploy é só no Floci. **Roadmap, ainda não existe:** `@nx-go/nx-go`, o destino em container (ECS, EKS, EC2) e o adapter `main-http` do [ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md). O `cmd/<svc>` dos tipos `http`, `sqs` e `scheduled` já traz a decisão Lambda ou servidor HTTP, mas o container deles não foi implantado nem testado; o tipo `worker` (`apps/backend/activity-worker`) é só de container e tem imagem própria (seção "Worker em container").
 
 ## Como o Go entra no Nx
 
@@ -31,7 +32,7 @@ pnpm nx build backoffice-bff            # arquitetura do host, para o Floci
 pnpm nx show project backoffice-bff --json   # confira os targets antes de supor outros
 ```
 
-O target Nx `lint` do serviço Go roda `tools/go-fmt-check.sh` (`gofmt -l`) e `go vet ./...`, com cache, e entra no `nx affected`; o Biome não formata `.go`. Antes de dar a tarefa por concluída, rode `pnpm nx lint <serviço>`. Serviço novo nasce de `pnpm nx g ./tools/serverless:service-go <nome> --type=http|sqs|scheduled` (use `--dry-run` antes); detalhes no [guia](../../../../../docs/guides/servico-serverless.md).
+O target Nx `lint` do serviço Go roda `tools/go-fmt-check.sh` (`gofmt -l`) e `go vet ./...`, com cache, e entra no `nx affected`; o Biome não formata `.go`. Antes de dar a tarefa por concluída, rode `pnpm nx lint <serviço>`. Serviço novo nasce de `pnpm nx g ./tools/serverless:service-go <nome> --type=http|sqs|scheduled|worker` (use `--dry-run` antes); detalhes no [guia](../../../../../docs/guides/servico-serverless.md).
 
 O `build` roda `go build -buildvcs=false -trimpath -tags lambda.norpc -ldflags "-s -w"` com `GOOS=linux` e `CGO_ENABLED=0`. A função usa `runtime: provided.al2023` e `handler: bootstrap`. `.bin/` e `.serverless/` ficam fora do git.
 
@@ -91,6 +92,15 @@ func runningOnLambda() bool {
 ```
 
 `serve` (em `runtime.go`) lê `PORT` (padrão `8080`), cria `http.Server` com `ReadHeaderTimeout: 5 * time.Second`, usa `signal.NotifyContext` com `SIGTERM` e `os.Interrupt` e chama `server.Shutdown` com timeout de 10 s; `http.ErrServerClosed` não é erro. Em serviço `sqs` e `scheduled`, o `main` chama `lambda.Start(handleSQS)` ou `lambda.Start(handleSchedule)`, handlers finos que convertem o evento e delegam ao núcleo. Padrões de rota e middleware: skill-go-http-patterns.
+
+### Worker em container (sem Lambda)
+
+O tipo `worker` (`--type=worker`) gera um serviço só de container, sem `serverless.yml`, sem `aws-lambda-go` e sem router: o `go.mod` nasce sem dependência, e o `cmd/<svc>` tem `main.go` (só `os.Exit(run(...))`), `config.go`, `runtime.go` e `worker.go`, o laço do molde que o serviço troca pelo consumidor real (no `activity-worker`, o motor do Temporal em `engine.go` e `activities.go`). Referência: `apps/backend/activity-worker`.
+
+- `config.go` lê o ambiente num ponto só, valida na partida e junta os problemas com `errors.Join`; `LOG_LEVEL` inválido falha a partida, em vez de cair em `info`.
+- `runtime.go` monta o logger JSON, serve `GET /health` na `PORT` (`204` sem corpo) e, no `SIGTERM`, drena o trabalho primeiro e fecha o servidor do health por último, em até 25 s, abaixo dos 30 s do `stopTimeout` do ECS.
+- O subcomando `<binário> health` consulta o `/health` do processo no ar (prazo de 3 s) e sai com `0` ou `1`: é o health check do orquestrador (`["CMD", "/<svc>", "health"]`), porque a imagem distroless não tem shell nem `curl`.
+- `Dockerfile` multi-estágio com `CGO_ENABLED=0` e base distroless `nonroot` fixada por digest; detalhes e comandos no [guia de imagens](../../../../../docs/guides/imagens-de-container.md).
 
 ### Contrato de execução (container)
 

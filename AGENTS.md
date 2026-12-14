@@ -1,6 +1,6 @@
 # Playground: instruções para agentes
 
-Monorepo **Nx 24 + pnpm 11** (setup TypeScript solution, Node 24). Hoje contém o painel `apps/frontend/backoffice` (Next.js 16 com CoreUI), o e2e `apps/frontend/backoffice-e2e`, o ambiente AWS local `infra/local` (Floci), o plugin Nx `tools/serverless` e os serviços serverless de `apps/backend`: o `backoffice-bff` (Go), o BFF que cuida da sessão do painel, o `access` (Java com Quarkus), a API de autorização, e os de quadros e processos `board`, `process`, `run` e `task` (Java com Quarkus), por ora só com a rota mínima. O mapa completo está em [`docs/README.md`](./docs/README.md).
+Monorepo **Nx 24 + pnpm 11** (setup TypeScript solution, Node 24). Hoje contém o painel `apps/frontend/backoffice` (Next.js 16 com CoreUI), o e2e `apps/frontend/backoffice-e2e`, o ambiente AWS local `infra/local` (Floci), o plugin Nx `tools/serverless` e os serviços serverless de `apps/backend`: o `backoffice-bff` (Go), o BFF que cuida da sessão do painel, o `access` (Java com Quarkus), a API de autorização, e os de quadros e processos `board`, `process`, `run` e `task` (Java com Quarkus), por ora só com a rota mínima, e o `activity-worker` (Go, só container), o worker das atividades automáticas do Temporal. O mapa completo está em [`docs/README.md`](./docs/README.md).
 
 Este arquivo é a fonte de verdade das convenções **gerais** do repositório. Precedência quando as instruções divergem: o arquivo mais específico vence o geral (por exemplo, o [`AGENTS.md`](./apps/frontend/backoffice/AGENTS.md) do backoffice, sobre o Next.js), e os arquivos de configuração executável (`package.json`, `nx.json`, `pnpm-workspace.yaml`, `lefthook.yml`, `commitlint.config.mjs`, `.github/workflows/ci.yml`) prevalecem sobre a prosa.
 
@@ -42,7 +42,7 @@ Uma regra sem nível é **RECOMENDADO**.
 
 ```text
 apps/
-  backend/          serviços: backoffice-bff (Go); access, board, process, run e task (Java com Quarkus)
+  backend/          serviços: backoffice-bff e activity-worker (Go); access, board, process, run e task (Java com Quarkus)
   frontend/         painel backoffice (Next.js + CoreUI) e backoffice-e2e (Playwright)
 infra/
   local/            Floci (ambiente AWS local), projeto Nx `infra-local`
@@ -91,6 +91,7 @@ As instruções são organizadas por escopo ([ADR 0012](./docs/adr/0012-instruco
 | [`apps/frontend/backoffice-e2e`](./apps/frontend/backoffice-e2e/AGENTS.md) | Playwright, o servidor do e2e e o `board` e o `process` simulados                                                                          |
 | [`apps/backend`](./apps/backend/AGENTS.md)                                 | Todo serviço: serviço novo, `serverless.yml`, núcleo e entrypoints, performance; rules de Go, Java, erros e BFF; skills de Go, DDD e erros |
 | [`access`](./apps/backend/access/AGENTS.md)                                | O que é só do `access` e os arquivos Gradle da raiz; vale também para o `core/`                                                            |
+| [`activity-worker`](./apps/backend/activity-worker/AGENTS.md)              | O worker de atividades do Temporal em Go: o catálogo, a ordem da execução, o conector HTTP (SSRF) e o log                                  |
 | `board`, `process`, `run` e `task`                                         | O que é só de cada um, no `AGENTS.md` da pasta do serviço; vale também para o `core/`                                                      |
 | [`tools/serverless`](./tools/serverless/AGENTS.md)                         | O plugin `nx-serverless`                                                                                                                   |
 | [`infra/local`](./infra/local/AGENTS.md)                                   | O Floci local                                                                                                                              |
