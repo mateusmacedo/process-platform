@@ -25,6 +25,11 @@ const (
 
 const invalidDestinationMessage = "O destino da conexão não é um endereço HTTP válido."
 
+// WHY: a mesma mensagem e o mesmo código servem ao endereço interno e ao nome
+// que não resolve; se diferissem, quem administra conexões descobriria quais
+// nomes a zona privada de DNS do worker resolve.
+const unusableDestinationMessage = "O destino da conexão não pode ser usado: ele não resolve para um endereço público."
+
 func refused(code, message string, cause error) *core.CallError {
 	return &core.CallError{Outcome: core.CallRefused, Code: code, Message: message, Cause: cause}
 }
@@ -38,9 +43,9 @@ func unanswered(code, message string, cause error) *core.CallError {
 }
 
 // transportFailure classifica a falha sem resposta HTTP pelo ponto em que ela
-// aconteceu: o destino bloqueado é recusa definitiva; antes de obter a conexão
-// (DNS, conexão recusada, TLS, prazo na discagem), a chamada não saiu; depois,
-// pode ter saído.
+// aconteceu: o destino bloqueado e o nome que não resolve são recusa
+// definitiva; antes de obter a conexão (falha temporária de DNS, conexão
+// recusada, TLS, prazo na discagem), a chamada não saiu; depois, pode ter saído.
 func transportFailure(err error, mayHaveSent bool) *core.CallError {
 	err = withoutURL(err)
 	if failure := blockedFailure(err); failure != nil {
