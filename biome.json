@@ -28,6 +28,7 @@
       "!**/next-env.d.ts",
       "!**/CHANGELOG.md",
       "!apps/backend/*/openapi",
+      "!apps/backend/process/src/test/resources/activity-catalog-broken",
       "!**/.github/skills",
       "!**/.github/prompts",
       "!**/.github/agents",
