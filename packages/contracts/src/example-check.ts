@@ -104,7 +104,8 @@ function checkExample(input: ExampleCheck): ContractProblem | undefined {
   return undefined;
 }
 
-function explain(errors: ValidateFunction['errors']): string {
+/** Os erros do Ajv numa linha: o ponteiro de cada um e a mensagem. */
+export function explain(errors: ValidateFunction['errors']): string {
   const lines: string[] = [];
   for (const error of errors ?? []) {
     lines.push(describeError(error));

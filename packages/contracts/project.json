@@ -15,6 +15,18 @@
         "cwd": "{projectRoot}",
         "command": "node dist/check-contracts.js"
       }
+    },
+    "sync-go": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["{projectRoot}/activities/*.json"],
+      "outputs": [
+        "{workspaceRoot}/apps/backend/activity-worker/internal/catalog/entries"
+      ],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "mkdir -p ../../apps/backend/activity-worker/internal/catalog/entries && cp activities/*.v[0-9]*.json ../../apps/backend/activity-worker/internal/catalog/entries/"
+      }
     }
   }
 }

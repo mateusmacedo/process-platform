@@ -1,0 +1,62 @@
+{
+  "name": "http.request",
+  "version": 1,
+  "title": "Requisição HTTP",
+  "description": "Chama um endereço da conexão HTTP do espaço.",
+  "category": "request",
+  "connectionType": "http",
+  "profile": "standard",
+  "safeToRepeat": false,
+  "timeoutSeconds": 30,
+  "heartbeatSeconds": 10,
+  "retry": {
+    "initialIntervalSeconds": 1,
+    "backoffCoefficient": 2,
+    "maximumIntervalSeconds": 60,
+    "maximumAttempts": 5
+  },
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "method": {
+        "type": "string",
+        "title": "Método",
+        "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]
+      },
+      "path": {
+        "type": "string",
+        "title": "Caminho",
+        "description": "Juntado ao destino da conexão, como /pedidos."
+      },
+      "body": {
+        "type": "string",
+        "title": "Corpo"
+      },
+      "contentType": {
+        "type": "string",
+        "title": "Tipo do corpo",
+        "enum": ["application/json", "text/plain"]
+      }
+    },
+    "required": ["method", "path"]
+  },
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "status": {
+        "type": "number",
+        "title": "Status da resposta"
+      },
+      "body": {
+        "type": "string",
+        "title": "Corpo da resposta",
+        "description": "Ausente quando a resposta vem sem corpo; truncado a 64 KiB."
+      }
+    },
+    "required": ["status"]
+  }
+}
