@@ -210,7 +210,7 @@ func TestExecuteTruncaOCorpoEm64KiB(t *testing.T) {
 	}
 }
 
-func TestExecuteRecusaDestinoQueResolveParaARedeInterna(t *testing.T) {
+func TestExecuteRecusaDestinoInternoForaDasPortas80E443PelaPorta(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("a chamada chegou ao destino interno")
 		w.WriteHeader(http.StatusOK)
@@ -222,18 +222,40 @@ func TestExecuteRecusaDestinoQueResolveParaARedeInterna(t *testing.T) {
 		t.Run(destination, func(t *testing.T) {
 			_, err := New(&fakeSecrets{}, Options{}).Execute(context.Background(), requestTo(destination, map[string]any{"method": "GET", "path": "/"}))
 
-			requireCallError(t, err, core.CallRefused, codeDestinationBlocked)
+			callErr := requireCallError(t, err, core.CallRefused, codeDestinationBlocked)
+			if !strings.Contains(callErr.Message, blockedPortText) {
+				t.Fatalf("recusa sem ser pela porta: %q", callErr.Message)
+			}
 		})
 	}
 }
 
+func TestExecuteNomeQueNaoResolveENomeInternoEmPortaForaDas80E443TemAMesmaResposta(t *testing.T) {
+	destinations := []string{"http://nao-existe.invalid:8080", "http://localhost:8080", "http://127.0.0.1:8080", "https://[::1]:8443", "http://10.0.0.1:25"}
+	var first *core.CallError
+	for _, destination := range destinations {
+		t.Run(destination, func(t *testing.T) {
+			_, err := New(&fakeSecrets{}, Options{}).Execute(context.Background(), requestTo(destination, map[string]any{"method": "GET", "path": "/"}))
+			callErr := requireCallError(t, err, core.CallRefused, codeDestinationBlocked)
+			if !strings.Contains(callErr.Message, blockedPortText) {
+				t.Fatalf("recusa sem ser pela porta: %q", callErr.Message)
+			}
+			if first == nil {
+				first = callErr
+			}
+			if callErr.Message != first.Message {
+				t.Fatalf("mensagem %q, diferente da primeira %q", callErr.Message, first.Message)
+			}
+		})
+	}
+}
 func TestExecuteRecusaDestinoPublicoForaDasPortas80E443(t *testing.T) {
 	for _, destination := range []string{"http://93.184.216.34:25", "https://93.184.216.34:6379", "http://[2001:4860:4860::8888]:8443"} {
 		t.Run(destination, func(t *testing.T) {
 			_, err := New(&fakeSecrets{}, Options{}).Execute(context.Background(), requestTo(destination, map[string]any{"method": "POST", "path": "/"}))
 
 			callErr := requireCallError(t, err, core.CallRefused, codeDestinationBlocked)
-			if !strings.Contains(callErr.Message, "porta") {
+			if !strings.Contains(callErr.Message, blockedPortText) {
 				t.Fatalf("mensagem sem a porta: %q", callErr.Message)
 			}
 		})
