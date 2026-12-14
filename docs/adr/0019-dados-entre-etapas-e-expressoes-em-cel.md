@@ -35,7 +35,7 @@ Regras do dialeto, que o adaptador aplica:
 
 **Quando uma regra não decide, a escolha fica com uma pessoa.** Se nenhuma condição é atendida e não há caminho padrão, ou se uma condição não pode ser calculada, a ficha para na decisão, e o motivo vai para a trilha. Seguir por um caminho qualquer esconderia o erro; travar pararia o processo.
 
-**Tarefa automatizada e envio de mensagem declaram os campos do resultado.** Por enquanto uma pessoa os preenche ao concluir a etapa. O executor de verdade é do backend e vai entregar o resultado pela mesma ação.
+**Tarefa automatizada e envio de mensagem declaram os campos do resultado.** Por enquanto uma pessoa os preenche ao concluir a etapa. O executor de verdade é do backend e vai entregar o resultado pela mesma ação: a partir da semântica 3, o `activity-worker` ([ADR 0044](./0044-atividades-automaticas-e-conectores-no-worker-go.md)).
 
 Alternativas que ficaram de fora:
 
