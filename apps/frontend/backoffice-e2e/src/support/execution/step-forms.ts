@@ -240,6 +240,23 @@ export function calledOf(params: StepFormParams): CalledOfStep | null {
   return { processId, version: raw.version };
 }
 
+/** A atividade que o bloco manda ao worker: o tipo como `<nome>.v<versão>` e a conexão do workspace. */
+export interface ActivityOfStep {
+  readonly activityType: string;
+  readonly connectionId: string;
+}
+
+/** A atividade do bloco (`activityType` e `connectionId`); `null` quando o bloco não diz as duas. */
+export function activityOf(params: StepFormParams): ActivityOfStep | null {
+  const { data } = nodeAt(params).node;
+  const activityType = textOf(data.activityType).trim();
+  const connectionId = textOf(data.connectionId).trim();
+  if (activityType === '' || connectionId === '') {
+    return null;
+  }
+  return { activityType, connectionId };
+}
+
 export type CancelPropagation = (typeof CANCEL_PROPAGATIONS)[number];
 
 /** O que acontece com a filha quando a mãe é cancelada, pelo bloco (`cancelPropagation`); ausente vale `cancel`. */

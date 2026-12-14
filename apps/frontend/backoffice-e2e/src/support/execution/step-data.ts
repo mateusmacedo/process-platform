@@ -14,7 +14,7 @@ function isDataItem(value: unknown): value is DataItem {
   return typeof value === 'string' || typeof value === 'number';
 }
 
-function isDataValue(value: unknown): value is DataValue {
+export function isDataValue(value: unknown): value is DataValue {
   if (Array.isArray(value)) {
     return value.every(isDataItem);
   }

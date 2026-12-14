@@ -4,8 +4,10 @@ import type {
   AssigneeRecord,
   FieldRecord,
   IncidentCause,
+  IncidentDetailRecord,
   IncidentRecord,
   InitialValue,
+  JsonObject,
   OptionRecord,
   RunRecord,
   TaskRecord,
@@ -30,8 +32,10 @@ export interface IncidentOpening extends RunAt {
   readonly cause: IncidentCause;
   /** A tarefa vencida, de onde vem o formulário; sem ela e sem `form`, o incidente é do marco que esperava vaga. */
   readonly task?: TaskRecord;
-  /** O formulário do incidente que não vem de uma tarefa (a filha que falhou); vale sobre o da tarefa. */
+  /** O formulário do incidente que não vem de uma tarefa (a filha que falhou, a atividade); vale sobre o da tarefa. */
   readonly form?: IncidentForm;
+  /** Por que a atividade parou, só nas origens da atividade. */
+  readonly detail?: IncidentDetailRecord;
 }
 
 function incidentOf(
@@ -60,7 +64,15 @@ function incidentOf(
     processId: run.processId,
     processVersion: run.processVersion,
     processName: run.processName,
+    detail: opening.detail ?? null,
   };
+}
+
+/** O motivo no fato `run.incident-opened.v1`, como o `run` o grava: sem `code` quando o worker não deu um. */
+function detailBody(detail: IncidentDetailRecord): JsonObject {
+  return detail.code === null
+    ? { message: detail.message }
+    : { code: detail.code, message: detail.message };
 }
 
 /**
@@ -87,6 +99,7 @@ export function openIncident(opening: IncidentOpening): IncidentRecord {
     waiting: 'incident',
     incidentId: incident.incidentId,
     childRunId: undefined,
+    activityTitle: undefined,
   };
   world.saveRun({
     ...run,
@@ -106,6 +119,9 @@ export function openIncident(opening: IncidentOpening): IncidentRecord {
       stepName: incident.stepName,
       cause: incident.cause,
       ...(incident.milestone === null ? {} : { milestone: incident.milestone }),
+      ...(incident.detail === null
+        ? {}
+        : { detail: detailBody(incident.detail) }),
     },
     actor: SYSTEM_ACTOR,
   });

@@ -1,5 +1,10 @@
 import { retryCapacityWait } from '../board-service/capacity-waits';
 import { ServiceRefusal } from '../service-refusal';
+import {
+  comesFromActivity,
+  confirmActivity,
+  retryActivity,
+} from './activity-ends';
 import { keepCompensable } from './cancellation';
 import { openChild } from './child-opening';
 import { reopenTask } from './incidents';
@@ -30,6 +35,8 @@ const ALLOWED_BY_CAUSE: Readonly<
   'task-expired': ['retry', 'skip', 'confirm', 'reassign'],
   'capacity-expired': ['retry', 'skip'],
   'child-failed': ['retry', 'skip', 'confirm'],
+  'activity-failed': ['retry', 'skip', 'confirm'],
+  'uncertain-effect': ['confirm', 'retry'],
 };
 
 /** O responsável que a reatribuição pede: `anyone` sem `id`, pessoa e papel com `id`. */
@@ -215,11 +222,18 @@ function retryChild({ world, run, incident }: Applying): void {
   }
 }
 
-/** `retry` e `reassign`: a tarefa vencida abre de novo, o marco é pedido de novo e a filha que falhou recomeça. */
+/**
+ * `retry` e `reassign`: a tarefa vencida abre de novo, o marco é pedido de novo, a filha que falhou recomeça e a
+ * atividade é chamada de novo.
+ */
 function reopen(applying: Applying): void {
   const { world, run, incident, request } = applying;
   if (incident.cause === 'child-failed') {
     retryChild(applying);
+    return;
+  }
+  if (comesFromActivity(incident.cause)) {
+    retryActivity(applying);
     return;
   }
   if (incident.taskId === null) {
@@ -241,13 +255,23 @@ function reopen(applying: Applying): void {
 
 /**
  * `skip` e `confirm`: a etapa segue sem esperar a pessoa, pela saída escolhida (ou pela única da etapa); o `confirm` da
- * tarefa vencida grava os valores como dados da etapa. No marco, a etapa só sai.
+ * tarefa vencida e o da atividade gravam os valores como dados da etapa. No marco, a etapa só sai.
  */
 function follow(applying: Applying): void {
   const { world, run, incident, request } = applying;
   const activation = activationOf(run, incident);
   if (incident.cause === 'capacity-expired') {
     leaveActivation({ world, run, activationId: activation.activationId });
+    return;
+  }
+  if (request.kind === 'confirm' && comesFromActivity(incident.cause)) {
+    confirmActivity({
+      world,
+      run,
+      incident,
+      values: { ...request.values },
+      note: request.note ?? null,
+    });
     return;
   }
   const task =

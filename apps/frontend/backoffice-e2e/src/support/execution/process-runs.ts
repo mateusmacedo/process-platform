@@ -19,6 +19,7 @@ import type {
   RunLifecycle,
   TaskRecord,
 } from './records';
+import { RunActivities } from './run-activities';
 import { beginRun, settleWaitingMilestone } from './run-flow';
 import type { RunScript } from './run-scripts';
 import { assignTask, claimTask } from './task-claims';
@@ -73,9 +74,12 @@ export interface ResolveElsewhere extends IncidentOf {
  */
 export class ProcessRuns implements ExecutionPort {
   readonly world: ExecutionWorld;
+  /** As atividades automáticas em curso: o teste as conclui, as falha ou as retira (veja `RunActivities`). */
+  readonly activities: RunActivities;
 
   constructor(world: ExecutionWorld) {
     this.world = world;
+    this.activities = new RunActivities(world);
   }
 
   readonly startRun = (reservation: RunReservation): void => {

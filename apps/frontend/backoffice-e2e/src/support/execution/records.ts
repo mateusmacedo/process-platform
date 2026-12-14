@@ -11,7 +11,8 @@ export type RunWaiting =
   | 'time'
   | 'signal'
   | 'incident'
-  | 'child';
+  | 'child'
+  | 'activity';
 
 /** Um item do "para cada": a posição dele na lista de origem, a partir de zero, e o valor. */
 export interface ItemRecord {
@@ -43,6 +44,13 @@ export interface ActivationRecord {
   readonly childRunId?: string;
   /** O endereço da etapa concluída que a tarefa desfaz, só na ativação de compensação (`compensation-<n>`). */
   readonly compensationOf?: string;
+  /** O título da atividade do catálogo, só em `activity`: a ativação parada no incidente o perde, como no `run`. */
+  readonly activityTitle?: string;
+  /**
+   * A tentativa da atividade na etapa, que fecha a chave do efeito (`<workspace>/<execução>/<ativação>/<n>`): começa em 1,
+   * fica na ativação parada no incidente e soma 1 a cada `retry`. Estado do motor, que o `RunActivation` não mostra.
+   */
+  readonly attempt?: number;
 }
 
 /** Uma etapa concluída que tem o que desfazer se o processo for cancelado, na ordem em que concluiu. */
@@ -270,7 +278,24 @@ export interface TaskRecord extends StepFormRecord {
 export type IncidentCause =
   | 'task-expired'
   | 'capacity-expired'
-  | 'child-failed';
+  | 'child-failed'
+  | 'activity-failed'
+  | 'uncertain-effect';
+
+/** As origens que vêm da atividade automática: as únicas com `detail`. */
+export type ActivityIncidentCause = Extract<
+  IncidentCause,
+  'activity-failed' | 'uncertain-effect'
+>;
+
+/**
+ * Por que a atividade parou, como o worker informa: o código (`secret_missing`, `timeout`; `null` no efeito incerto que
+ * o worker informa sem código) e a mensagem, já escrita para a tela.
+ */
+export interface IncidentDetailRecord {
+  readonly code: string | null;
+  readonly message: string;
+}
 
 export type IncidentState = 'open' | 'resolved' | 'closed';
 
@@ -303,4 +328,6 @@ export interface IncidentRecord {
   readonly processId: string;
   readonly processVersion: number;
   readonly processName: string | null;
+  /** O motivo da parada da atividade, só em `activity-failed` e `uncertain-effect`; `null` nas outras origens. */
+  readonly detail: IncidentDetailRecord | null;
 }

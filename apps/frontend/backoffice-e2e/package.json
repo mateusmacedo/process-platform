@@ -10,6 +10,7 @@
     "implicitDependencies": [
       "backoffice",
       "board",
+      "contracts",
       "process",
       "run",
       "task"

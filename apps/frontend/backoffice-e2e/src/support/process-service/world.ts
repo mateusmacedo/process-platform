@@ -1,4 +1,5 @@
 import { notFound } from '../service-refusal';
+import { ConnectionStore } from './connections';
 import {
   FIXED_TIME,
   type IssueBody,
@@ -60,10 +61,12 @@ export type SimulationAnswer = (request: SimulationRequest) => SimulationBody;
 
 /**
  * O estado do serviço `process` simulado, novo em cada teste: os processos do workspace ativo, com o rascunho, as
- * revisões e as versões de cada um, e o que a validação e a simulação respondem.
+ * revisões e as versões de cada um, as conexões, e o que a validação e a simulação respondem.
  */
 export class ProcessWorld {
   readonly workspaceId: string;
+  /** As conexões do workspace: semeie com `connections.seed(...)` e marque o uso com `connections.markInUse(id)`. */
+  readonly connections: ConnectionStore;
   private readonly author: string;
   private readonly store: StoredProcess[] = [];
   private created = 0;
@@ -74,6 +77,7 @@ export class ProcessWorld {
   constructor({ workspaceId, author }: ProcessWorldParams) {
     this.workspaceId = workspaceId;
     this.author = author;
+    this.connections = new ConnectionStore(workspaceId);
   }
 
   /**
