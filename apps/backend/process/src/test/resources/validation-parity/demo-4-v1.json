@@ -213,6 +213,30 @@
       "nodeId": "validate",
       "message": "Validar o relatório: a saída \"Prazo expirado\" não está conectada.",
       "severity": "error"
+    },
+    {
+      "key": "activity-missing:consolidate",
+      "nodeId": "consolidate",
+      "message": "Consolidar as compras do mês: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:consolidate",
+      "nodeId": "consolidate",
+      "message": "Consolidar as compras do mês: escolha a conexão que a atividade usa.",
+      "severity": "error"
+    },
+    {
+      "key": "activity-missing:send",
+      "nodeId": "send",
+      "message": "Enviar o relatório à diretoria: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:send",
+      "nodeId": "send",
+      "message": "Enviar o relatório à diretoria: escolha a conexão que a atividade usa.",
+      "severity": "error"
     }
   ]
 }

@@ -44,7 +44,7 @@ class VersionsResourceTest extends ResourceTestBase {
         .body("number", equalTo(1)).body("sourceRevision", equalTo(revision))
         .body("active", equalTo(true)).body("hash", notNullValue())
         .body("author", equalTo("p-ana")).body("at", notNullValue())
-        .body("semantics", equalTo(2));
+        .body("semantics", equalTo(3));
     given().get(PROCESSES + "/" + id).then().body("lastVersion", equalTo(1));
   }
 
@@ -133,9 +133,9 @@ class VersionsResourceTest extends ResourceTestBase {
     given().get(versions(id)).then().statusCode(200)
         .body("items", hasSize(2)).body("items[0].number", equalTo(2))
         .body("items[1].sourceRevision", equalTo(first))
-        .body("items[1].semantics", equalTo(2));
+        .body("items[1].semantics", equalTo(3));
     given().get(versions(id) + "/1").then().statusCode(200)
-        .body("number", equalTo(1)).body("semantics", equalTo(2))
+        .body("number", equalTo(1)).body("semantics", equalTo(3))
         .body("processName", equalTo("Admissão"))
         .body("document.graph.nodes", hasSize(3))
         .body("document.graph.nodes[1].data.label",

@@ -548,7 +548,7 @@
     {
       "key": "inner-issues:payment",
       "nodeId": "payment",
-      "message": "Pagamento: o canvas interno tem 1 problema.",
+      "message": "Pagamento: o canvas interno tem 3 problemas.",
       "severity": "error"
     }
   ]

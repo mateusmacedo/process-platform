@@ -355,6 +355,30 @@
       "severity": "error"
     },
     {
+      "key": "activity-missing:at",
+      "nodeId": "at",
+      "message": "at: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:at",
+      "nodeId": "at",
+      "message": "at: escolha a conexão que a atividade usa.",
+      "severity": "error"
+    },
+    {
+      "key": "activity-missing:sm",
+      "nodeId": "sm",
+      "message": "sm: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:sm",
+      "nodeId": "sm",
+      "message": "sm: escolha a conexão que a atividade usa.",
+      "severity": "error"
+    },
+    {
       "key": "unreachable:x2",
       "nodeId": "x2",
       "severity": "error",

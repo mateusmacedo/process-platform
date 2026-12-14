@@ -18,7 +18,8 @@ public class InMemoryVersions
       dev.playground.process.core.application.service.InMemoryVersions {
 
   InMemoryVersions(InMemoryDefinitions definitions,
-      InMemoryDraftDocuments documents, InMemoryReceipts receipts) {
-    super(definitions, documents, receipts);
+      InMemoryDraftDocuments documents, InMemoryReceipts receipts,
+      InMemoryConnections connections) {
+    super(definitions, documents, receipts, connections);
   }
 }

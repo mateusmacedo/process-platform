@@ -1,6 +1,7 @@
 package dev.playground.process.core.domain.port.out;
 
 import dev.playground.process.core.domain.model.CommandContext;
+import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.ProcessDefinition;
 import dev.playground.process.core.domain.model.ProcessId;
@@ -10,6 +11,7 @@ import dev.playground.process.core.domain.model.VersionSummary;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
+import java.util.Set;
 
 /**
  * As versões publicadas, imutáveis (ADR 0039).
@@ -17,11 +19,14 @@ import java.util.List;
  * <p>
  * NOTE: {@code publish} grava a versão, a marca da revisão publicada (a mesma
  * revisão nunca vira duas versões), o número da última versão na definição e
- * o recibo da chave, numa transação; recusa a revisão já publicada com
- * {@code revision_already_published} e a definição que mudou com
- * {@code precondition_failed}, e emite a versão da primeira execução quando
- * outro pedido igual gravou antes. {@code find} emite {@code null} quando a
- * versão não existe.
+ * o recibo da chave, numa transação, junto com o índice de uso de cada
+ * conexão de {@code connections} (ADR 0044), que marca a conexão como usada e
+ * a impede de sair; recusa a revisão já publicada com
+ * {@code revision_already_published}, a definição que mudou com
+ * {@code precondition_failed} e a conexão que não existe mais no workspace com
+ * {@code conflict}, e emite a versão da primeira execução quando outro pedido
+ * igual gravou antes. {@code find} emite {@code null} quando a versão não
+ * existe.
  */
 public interface Versions {
 
@@ -32,7 +37,7 @@ public interface Versions {
 
   Uni<VersionSummary> publish(ProcessSummary read,
       ProcessDefinition.Published published, DraftRevisionId source,
-      CommandContext context);
+      Set<ConnectionId> connections, CommandContext context);
 
   Uni<Void> deactivate(WorkspaceId workspace, ProcessId id, int number);
 }

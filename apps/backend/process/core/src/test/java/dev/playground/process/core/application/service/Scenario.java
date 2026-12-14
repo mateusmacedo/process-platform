@@ -4,19 +4,24 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.CommandContext;
+import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.GraphValidator;
 import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessSummary;
+import dev.playground.process.core.domain.model.VersionConnections;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.TestActivities;
 import io.smallrye.mutiny.Uni;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 /** Os fakes ligados nos casos de uso, para os testes de cada capacidade. */
 final class Scenario {
@@ -30,9 +35,12 @@ final class Scenario {
   final InMemoryReceipts receipts = new InMemoryReceipts();
   final InMemoryDefinitions definitions = new InMemoryDefinitions(receipts);
   final InMemoryDraftDocuments drafts = new InMemoryDraftDocuments();
+  final InMemoryConnections connections = new InMemoryConnections();
+  final InMemoryConnectionSecrets secrets = new InMemoryConnectionSecrets();
   final InMemoryVersions versions = new InMemoryVersions(definitions, drafts,
-      receipts);
-  final GraphValidator validator = new GraphValidator(new NoExpressions());
+      receipts, connections);
+  final GraphValidator validator = new GraphValidator(new NoExpressions(),
+      TestActivities.catalog());
   private final AtomicInteger processes = new AtomicInteger();
   private final AtomicInteger revisions = new AtomicInteger();
 
@@ -54,9 +62,33 @@ final class Scenario {
         this::nextRevisionId);
   }
 
+  /** A conferência do grafo com as conexões que os blocos usam. */
+  GraphCheck check() {
+    return check(graph -> VersionConnections.of(graph,
+        TestActivities.catalog()));
+  }
+
+  GraphCheck check(Function<Graph, Set<ConnectionId>> connectionsOf) {
+    return new GraphCheck(validator, connections, connectionsOf);
+  }
+
   PublishVersion publishVersion() {
+    return publishVersion(check());
+  }
+
+  /** A publicação com as conexões da versão fornecidas. */
+  PublishVersion publishVersion(
+      Function<Graph, Set<ConnectionId>> connectionsOf) {
+    return publishVersion(check(connectionsOf));
+  }
+
+  PublishVersion publishVersion(GraphCheck check) {
     return new PublishVersion(grants, definitions, drafts, versions, receipts,
-        validator, CLOCK);
+        check, CLOCK);
+  }
+
+  ValidateProcess validateProcess() {
+    return new ValidateProcess(grants, definitions, versions, check());
   }
 
   static ProcessDocument document(Graph graph) {

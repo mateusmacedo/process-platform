@@ -4,6 +4,8 @@ import static io.restassured.RestAssured.given;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+import dev.playground.process.adapters.out.persistence.InMemoryConnectionSecrets;
+import dev.playground.process.adapters.out.persistence.InMemoryConnections;
 import dev.playground.process.adapters.out.persistence.InMemoryDefinitions;
 import dev.playground.process.adapters.out.persistence.InMemoryDraftDocuments;
 import dev.playground.process.adapters.out.persistence.InMemoryReceipts;
@@ -46,12 +48,20 @@ abstract class ResourceTestBase {
   @Inject
   InMemoryReceipts receipts;
 
+  @Inject
+  InMemoryConnections connections;
+
+  @Inject
+  InMemoryConnectionSecrets secrets;
+
   @BeforeEach
   void startEmpty() {
     definitions.clear();
     drafts.clear();
     versions.clear();
     receipts.clear();
+    connections.clear();
+    secrets.clear();
     grant(ALL);
   }
 

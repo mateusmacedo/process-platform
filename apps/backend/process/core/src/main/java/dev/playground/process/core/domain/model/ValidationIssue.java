@@ -1,5 +1,6 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.ActivityProblem;
 import dev.playground.process.graph.domain.model.NodeField;
 import java.util.Objects;
 
@@ -59,6 +60,20 @@ public record ValidationIssue(String key, String code, Severity severity,
     String key = code + SEPARATOR + itemId + SEPARATOR + nodeId;
     return new ValidationIssue(key, code, Severity.ERROR, nodeId, null, null,
         itemId, null, message);
+  }
+
+  /**
+   * O problema de um bloco de atividade da lib (ADR 0044): o do bloco
+   * inteiro com a chave {@code <code>:<nó>}, e o de um campo da entrada com
+   * {@code <code>:<nó>:<campo>}, sempre preso ao campo do nó do código.
+   */
+  public static ValidationIssue ofActivity(ActivityProblem problem) {
+    String code = problem.code().value();
+    ValidationIssue issue = problem.itemId() == null
+        ? ofNode(code, problem.nodeId(), problem.message())
+        : ofNodeItem(code, problem.nodeId(), problem.itemId(),
+            problem.message());
+    return issue.about(problem.code().field());
   }
 
   public static ValidationIssue ofEdge(String code, String edgeId,

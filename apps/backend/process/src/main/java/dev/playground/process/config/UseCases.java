@@ -1,14 +1,20 @@
 package dev.playground.process.config;
 
+import dev.playground.process.adapters.out.persistence.ConnectionSecretPrefix;
 import dev.playground.process.adapters.out.persistence.DraftsBucket;
 import dev.playground.process.adapters.out.persistence.TableName;
 import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.core.application.service.ArchiveProcess;
+import dev.playground.process.core.application.service.ChangeConnection;
 import dev.playground.process.core.application.service.CompareRevisions;
+import dev.playground.process.core.application.service.CreateConnection;
 import dev.playground.process.core.application.service.CreateProcess;
 import dev.playground.process.core.application.service.DeactivateVersion;
 import dev.playground.process.core.application.service.DuplicateProcess;
 import dev.playground.process.core.application.service.EditProcess;
+import dev.playground.process.core.application.service.GraphCheck;
+import dev.playground.process.core.application.service.ListActivityTypes;
+import dev.playground.process.core.application.service.ListConnections;
 import dev.playground.process.core.application.service.ListNodeTypes;
 import dev.playground.process.core.application.service.ListProcesses;
 import dev.playground.process.core.application.service.ListRevisions;
@@ -16,20 +22,29 @@ import dev.playground.process.core.application.service.ListVersions;
 import dev.playground.process.core.application.service.PublishVersion;
 import dev.playground.process.core.application.service.ReadDraft;
 import dev.playground.process.core.application.service.ReadVersion;
+import dev.playground.process.core.application.service.RemoveConnection;
 import dev.playground.process.core.application.service.RestoreProcess;
 import dev.playground.process.core.application.service.SaveDraft;
 import dev.playground.process.core.application.service.SimulateProcess;
 import dev.playground.process.core.application.service.ValidateProcess;
+import dev.playground.process.core.application.service.ViewConnection;
 import dev.playground.process.core.application.service.ViewProcess;
+import dev.playground.process.core.domain.model.ConnectionId;
+import dev.playground.process.core.domain.model.DestinationPolicy;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.GraphValidator;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.Simulation;
+import dev.playground.process.core.domain.model.VersionConnections;
+import dev.playground.process.core.domain.port.out.ActivityCatalog;
+import dev.playground.process.core.domain.port.out.ConnectionSecrets;
+import dev.playground.process.core.domain.port.out.Connections;
 import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.DraftDocuments;
 import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.core.domain.port.out.Receipts;
 import dev.playground.process.core.domain.port.out.Versions;
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -59,6 +74,20 @@ public class UseCases {
     return new DraftsBucket(config.draftsBucket());
   }
 
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  ConnectionSecretPrefix connectionSecretPrefix(ProcessConfig config) {
+    return new ConnectionSecretPrefix(config.connections().secretPrefix());
+  }
+
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  DestinationPolicy destinationPolicy(ProcessConfig config) {
+    return new DestinationPolicy(config.connections().localDestinations());
+  }
+
   /** NOTE: {@code Singleton}, porque um {@code Clock} do JDK não aceita proxy. */
   @Produces
   @Singleton
@@ -74,8 +103,18 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  GraphValidator graphValidator(ExpressionEngine expressions) {
-    return new GraphValidator(expressions);
+  GraphValidator graphValidator(ExpressionEngine expressions,
+      ActivityTypes activities) {
+    return new GraphValidator(expressions, activities);
+  }
+
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  GraphCheck graphCheck(GraphValidator validator, Connections connections,
+      ActivityTypes activities) {
+    return new GraphCheck(validator, connections,
+        graph -> VersionConnections.of(graph, activities));
   }
 
   @Produces
@@ -159,16 +198,17 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   ValidateProcess validateProcess(Grants grants, Definitions definitions,
-      Versions versions, GraphValidator validator) {
-    return new ValidateProcess(grants, definitions, versions, validator);
+      Versions versions, GraphCheck check) {
+    return new ValidateProcess(grants, definitions, versions, check);
   }
 
   @Produces
   @ApplicationScoped
   SimulateProcess simulateProcess(Grants grants, Definitions definitions,
-      Versions versions, ExpressionEngine expressions) {
+      Versions versions, ExpressionEngine expressions,
+      ActivityTypes activities) {
     return new SimulateProcess(grants, definitions, versions,
-        new Simulation(expressions));
+        new Simulation(expressions, activities));
   }
 
   @Produces
@@ -182,9 +222,9 @@ public class UseCases {
   @ApplicationScoped
   PublishVersion publishVersion(Grants grants, Definitions definitions,
       DraftDocuments drafts, Versions versions, Receipts receipts,
-      GraphValidator validator, Clock clock) {
+      GraphCheck check, Clock clock) {
     return new PublishVersion(grants, definitions, drafts, versions, receipts,
-        validator, clock);
+        check, clock);
   }
 
   @Produces
@@ -206,5 +246,46 @@ public class UseCases {
   DeactivateVersion deactivateVersion(Grants grants, Definitions definitions,
       Versions versions) {
     return new DeactivateVersion(grants, definitions, versions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListActivityTypes listActivityTypes(Grants grants, ActivityCatalog catalog) {
+    return new ListActivityTypes(grants, catalog);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListConnections listConnections(Grants grants, Connections connections) {
+    return new ListConnections(grants, connections);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewConnection viewConnection(Grants grants, Connections connections) {
+    return new ViewConnection(grants, connections);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreateConnection createConnection(Grants grants, Connections connections,
+      ConnectionSecrets secrets, Clock clock, DestinationPolicy destinations) {
+    return new CreateConnection(grants, connections, secrets, clock,
+        () -> new ConnectionId(Ids.newId()), destinations);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ChangeConnection changeConnection(Grants grants, Connections connections,
+      ConnectionSecrets secrets, Clock clock, DestinationPolicy destinations) {
+    return new ChangeConnection(grants, connections, secrets, clock,
+        destinations);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveConnection removeConnection(Grants grants, Connections connections,
+      ConnectionSecrets secrets) {
+    return new RemoveConnection(grants, connections, secrets);
   }
 }

@@ -6,6 +6,7 @@ import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.PublishedGraphs;
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,40 +18,62 @@ import java.util.Set;
  * Tudo o que impede o processo de fazer sentido ou de ser operado, com as
  * regras do editor do painel ({@code validation*.ts}, {@code document.ts} e
  * {@code subprocess-call.ts}) e o salto entre ramos de um bloco paralelo.
- * Puro: as expressões passam pela porta {@link ExpressionEngine}, e as
- * versões chamadas por subprocesso chegam já lidas em
- * {@link PublishedGraphs}.
+ * Puro: as expressões passam pela porta {@link ExpressionEngine}, as
+ * atividades pela porta {@link ActivityTypes}, e as versões chamadas por
+ * subprocesso e as conexões citadas pelos blocos chegam já lidas em
+ * {@link PublishedGraphs} e {@link WorkspaceConnections}.
  *
  * <p>
  * NOTE: a ordem é a do editor: raias; Início; por nó, na ordem do desenho,
  * entrada, saídas, ramos, exceção presa, campos e o que falta para operar;
- * alcance e ciclo; subprocessos; pares; salto entre ramos; ligações; dados;
- * chamadas a subprocesso. O canvas interno de cada subprocesso é validado à
- * parte e resumido num problema do próprio nó ({@code inner-issues}); os
- * problemas de dentro saem de {@link #validateLevel}.
+ * blocos de atividade (ADR 0044); alcance e ciclo; subprocessos; pares; salto
+ * entre ramos; ligações; dados; chamadas a subprocesso. O canvas interno de
+ * cada subprocesso é validado à parte e resumido num problema do próprio nó
+ * ({@code inner-issues}); os problemas de dentro saem de
+ * {@link #validateLevel}.
  */
 public final class GraphValidator {
 
   private final DataRules dataRules;
+  private final ActivityTypes activities;
 
+  /** Sem catálogo de atividades: toda atividade escrita fica desconhecida. */
   public GraphValidator(ExpressionEngine expressions) {
-    this.dataRules = new DataRules(
-        Objects.requireNonNull(expressions, "expressions"));
+    this(expressions, ActivityTypes.none());
   }
 
-  /** O processo principal, sem versões chamadas por subprocesso. */
+  public GraphValidator(ExpressionEngine expressions,
+      ActivityTypes activities) {
+    this.activities = Objects.requireNonNull(activities, "activities");
+    this.dataRules = new DataRules(
+        Objects.requireNonNull(expressions, "expressions"), activities);
+  }
+
+  /** O processo principal, sem versões chamadas nem conexões. */
   public List<ValidationIssue> validate(Graph graph) {
     return validate(graph, PublishedGraphs.none());
   }
 
-  /** O processo principal: as raias e o nível raiz. */
+  /** O processo principal, sem conexões no workspace. */
   public List<ValidationIssue> validate(Graph graph,
       PublishedGraphs published) {
+    return validate(graph, published, WorkspaceConnections.none());
+  }
+
+  /** O processo principal: as raias e o nível raiz. */
+  public List<ValidationIssue> validate(Graph graph,
+      PublishedGraphs published, WorkspaceConnections connections) {
     List<ValidationIssue> issues = new ArrayList<>(
         LaneRules.of(graph.lanes()));
-    issues.addAll(validateLevel(graph, null, published));
+    issues.addAll(validateLevel(graph, null, published, connections));
     issues.addAll(CallRules.depthIssues(graph));
     return issues;
+  }
+
+  /** Um nível do desenho, sem conexões no workspace. */
+  public List<ValidationIssue> validateLevel(Graph level, Node owner,
+      PublishedGraphs published) {
+    return validateLevel(level, owner, published, WorkspaceConnections.none());
   }
 
   /**
@@ -58,15 +81,16 @@ public final class GraphValidator {
    * interno de um subprocesso, que lê as entradas declaradas pelo dono.
    */
   public List<ValidationIssue> validateLevel(Graph level, Node owner,
-      PublishedGraphs published) {
+      PublishedGraphs published, WorkspaceConnections connections) {
     List<Node> flowNodes = flowNodesOf(level);
     List<Node> starts = startsOf(flowNodes);
     List<ValidationIssue> issues = new ArrayList<>(startIssues(starts));
     for (Node node : flowNodes) {
       issues.addAll(NodeRules.of(level, node));
     }
+    issues.addAll(ActivityIssues.of(level, activities, connections));
     issues.addAll(flowIssues(level, flowNodes, starts));
-    issues.addAll(innerIssues(flowNodes, published));
+    issues.addAll(innerIssues(flowNodes, published, connections));
     issues.addAll(PairRules.of(level));
     issues.addAll(ParallelJumpRule.of(level));
     issues.addAll(UndeclaredLoopRule.of(level));
@@ -144,14 +168,15 @@ public final class GraphValidator {
   }
 
   private List<ValidationIssue> innerIssues(List<Node> flowNodes,
-      PublishedGraphs published) {
+      PublishedGraphs published, WorkspaceConnections connections) {
     List<ValidationIssue> issues = new ArrayList<>();
     for (Node node : flowNodes) {
       Graph inner = node.data().process();
       if (node.kind() != NodeKind.SUBPROCESS || inner == null) {
         continue;
       }
-      List<ValidationIssue> found = validateLevel(inner, node, published);
+      List<ValidationIssue> found = validateLevel(inner, node, published,
+          connections);
       if (!found.isEmpty()) {
         issues.add(innerSummary(node, found));
       }

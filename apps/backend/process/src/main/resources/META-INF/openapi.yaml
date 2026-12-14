@@ -6,8 +6,9 @@ components:
   headers:
     ETag:
       description: >-
-        A revisão do recurso, entre aspas (como "3" na definição, ou o id da
-        revisão no rascunho), que volta no If-Match do próximo comando.
+        A revisão do recurso, entre aspas (como "3" na definição ou na
+        conexão, ou o id da revisão no rascunho), que volta no If-Match do
+        próximo comando.
       schema:
         type: string
     Location:

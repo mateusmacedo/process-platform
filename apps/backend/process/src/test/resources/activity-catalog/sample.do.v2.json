@@ -1,0 +1,42 @@
+{
+  "name": "sample.do",
+  "version": 2,
+  "title": "Fazer",
+  "description": "Faz a coisa.",
+  "category": "request",
+  "connectionType": "http",
+  "profile": "standard",
+  "safeToRepeat": true,
+  "timeoutSeconds": 30,
+  "heartbeatSeconds": 10,
+  "retry": {
+    "initialIntervalSeconds": 1,
+    "backoffCoefficient": 2,
+    "maximumIntervalSeconds": 60,
+    "maximumAttempts": 5
+  },
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "target": {
+        "type": "string",
+        "title": "Alvo"
+      }
+    },
+    "required": ["target"]
+  },
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "done": {
+        "type": "boolean",
+        "title": "Feito"
+      }
+    },
+    "required": []
+  }
+}

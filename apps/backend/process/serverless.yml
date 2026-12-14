@@ -21,10 +21,14 @@ plugins:
 # serviço publica no SSM; no Floci, a API responde num caminho do endpoint local.
 # NOTE: `s3PathStyle` liga o endereço do bucket por caminho, que o Floci usa; na
 # AWS, o bucket fica no nome do host.
+# NOTE: `localDestinations` aceita conexões para os destinos do ambiente local
+# (porta fora de 80 e 443 e segredo em http://, ADR 0044); só o stage local o
+# liga.
 params:
   default:
     lambdaRuntime: provided.al2023
     s3PathStyle: 'false'
+    localDestinations: 'false'
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
     apiUrlPrefix: https://
@@ -32,6 +36,7 @@ params:
   local:
     lambdaRuntime: java21
     s3PathStyle: 'true'
+    localDestinations: 'true'
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
@@ -75,10 +80,14 @@ provider:
     PROCESS_OIDC_URL: ${param:oidcUrl}
     PROCESS_TABLE_NAME: ${ssm:${self:custom.ssm}/process/table/name}
     PROCESS_DRAFTS_BUCKET: ${ssm:${self:custom.ssm}/process/drafts-bucket/name}
+    PROCESS_CONNECTIONS_SECRET_PREFIX: ${ssm:${self:custom.ssm}/process/connections-secret-prefix/name}
     PROCESS_S3_PATH_STYLE: ${param:s3PathStyle}
+    PROCESS_CONNECTIONS_LOCAL_DESTINATIONS: ${param:localDestinations}
     PROCESS_ACCESS_URL: ${param:accessUrl}
   # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava.
   # No bucket dos rascunhos, só gravar e ler os objetos: a revisão é imutável.
+  # Nos segredos das conexões (ADR 0044), só criar, trocar e apagar, e só no
+  # prefixo publicado pela camada de dados: o serviço nunca lê o valor.
   iam:
     role:
       statements:
@@ -99,6 +108,13 @@ provider:
             - s3:GetObject
           Resource:
             - ${ssm:${self:custom.ssm}/process/drafts-bucket/arn}/*
+        - Effect: Allow
+          Action:
+            - secretsmanager:CreateSecret
+            - secretsmanager:PutSecretValue
+            - secretsmanager:DeleteSecret
+          Resource:
+            - ${ssm:${self:custom.ssm}/process/connections-secret-prefix/arn}
 
 package:
   individually: true
@@ -167,6 +183,24 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/processes/{processId}/versions/{number}/deactivation
           method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/activity-types
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/connections
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/connections
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/connections/{connectionId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/connections/{connectionId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/connections/{connectionId}
+          method: delete
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por

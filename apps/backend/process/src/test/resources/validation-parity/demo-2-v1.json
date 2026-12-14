@@ -469,6 +469,30 @@
       "nodeId": "exam",
       "message": "Agendar o exame admissional: a saída \"Prazo expirado\" não está conectada.",
       "severity": "error"
+    },
+    {
+      "key": "activity-missing:accounts",
+      "nodeId": "accounts",
+      "message": "Criar contas e acessos: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:accounts",
+      "nodeId": "accounts",
+      "message": "Criar contas e acessos: escolha a conexão que a atividade usa.",
+      "severity": "error"
+    },
+    {
+      "key": "activity-missing:welcome",
+      "nodeId": "welcome",
+      "message": "Enviar as boas-vindas: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:welcome",
+      "nodeId": "welcome",
+      "message": "Enviar as boas-vindas: escolha a conexão que a atividade usa.",
+      "severity": "error"
     }
   ]
 }

@@ -15,6 +15,7 @@ import dev.playground.process.graph.domain.model.RunState;
 import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunStepStates;
 import dev.playground.process.graph.domain.model.Semantics;
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,14 +28,23 @@ import java.util.Objects;
  * grafo desde o Início com as respostas já dadas, em ordem, e devolve onde
  * parou. Sem estado entre pedidos: cada pedido traz o grafo, os dados de
  * exemplo e todas as respostas, e a mesma entrada dá sempre a mesma saída.
+ * Na semântica 3, a etapa que executa a atividade do catálogo pede o
+ * resultado pelas propriedades da saída dela (ADR 0044).
  */
 public final class Simulation {
 
   private final Interpreter interpreter;
   private final ExpressionEngine expressions;
+  private final ActivityTypes activities;
 
+  /** Sem catálogo de atividades: a etapa da atividade não tem campos. */
   public Simulation(ExpressionEngine expressions) {
+    this(expressions, ActivityTypes.none());
+  }
+
+  public Simulation(ExpressionEngine expressions, ActivityTypes activities) {
     this.expressions = Objects.requireNonNull(expressions, "expressions");
+    this.activities = Objects.requireNonNull(activities, "activities");
     this.interpreter = new Interpreter(expressions);
   }
 
@@ -56,7 +66,7 @@ public final class Simulation {
   public SimulationResult run(Graph graph,
       Map<String, Map<String, Object>> input, List<RunEvent> answers,
       PublishedGraphs published, Semantics semantics) {
-    RunLevel plan = RunLevel.of(graph, published, semantics);
+    RunLevel plan = RunLevel.of(graph, published, semantics, activities);
     InterpreterResult started = interpreter.start(plan);
     if (started instanceof InterpreterResult.Refused(RunRefusal refusal)) {
       return SimulationResult.notStarted(new SimulationResult.Issue(

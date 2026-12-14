@@ -46,7 +46,19 @@ class ErrorMapperTest {
             428, "precondition_required"),
         Arguments.of(
             (Function<String, ProcessError>) ProcessError::idempotencyKeyReused,
-            409, "idempotency_key_reused"));
+            409, "idempotency_key_reused"),
+        Arguments.of(
+            (Function<String, ProcessError>) ProcessError::connectionNotFound,
+            404, "connection_not_found"),
+        Arguments.of(
+            (Function<String, ProcessError>) ProcessError::connectionNameTaken,
+            409, "connection_name_taken"),
+        Arguments.of(
+            (Function<String, ProcessError>) ProcessError::connectionInUse,
+            409, "connection_in_use"),
+        Arguments.of(
+            (Function<String, ProcessError>) ProcessError::invalidDestination,
+            422, "invalid_destination"));
   }
 
   @Test
@@ -76,6 +88,21 @@ class ErrorMapperTest {
 
     assertEquals(status, response.getStatus());
     assertEquals(ErrorResponse.of(code, "Motivo", "req-1"),
+        response.getEntity());
+  }
+
+  @Test
+  void listsTheRefusedFieldsOfAnInputErrorThatPointsThem() {
+    when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
+    ProcessError error = ProcessError.invalidInput("Informe o segredo.",
+        List.of(new ProcessError.FieldRefusal("secret", "Informe o segredo.")));
+
+    Response response = mapper.domain(error, headers);
+
+    assertEquals(400, response.getStatus());
+    assertEquals(ErrorResponse.of("invalid_input", "Informe o segredo.",
+        "req-1", List.of(new ErrorResponse.Field("secret",
+            "Informe o segredo."))),
         response.getEntity());
   }
 }

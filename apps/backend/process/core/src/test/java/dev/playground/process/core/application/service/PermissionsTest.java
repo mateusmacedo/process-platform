@@ -61,7 +61,7 @@ class PermissionsTest {
     commands.put("nodeTypes", () -> new ListNodeTypes(grants)
         .execute(new ListNodeTypes.Command(WS)));
     commands.put("validate", () -> new ValidateProcess(grants,
-        scenario.definitions, scenario.versions, scenario.validator)
+        scenario.definitions, scenario.versions, scenario.check())
         .execute(new ValidateProcess.Command(WS, ID,
             Scenario.document(Graphs.valid()))));
     commands.put("compare", () -> new CompareRevisions(grants,
@@ -69,7 +69,7 @@ class PermissionsTest {
         .execute(new CompareRevisions.Command(WS, ID, "draft", "draft")));
     commands.put("publish", () -> new PublishVersion(grants,
         scenario.definitions, scenario.drafts, scenario.versions,
-        scenario.receipts, scenario.validator, Scenario.CLOCK)
+        scenario.receipts, scenario.check(), Scenario.CLOCK)
         .execute(new PublishVersion.Command(WS, ID,
             new DraftRevisionId("r"), new IdempotencyKey("k"), "h")));
     commands.put("versions", () -> new ListVersions(grants,

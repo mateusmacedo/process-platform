@@ -34,6 +34,7 @@ dependencies {
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-s3'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-secretsmanager'
   implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-arc'
   implementation 'io.quarkus:quarkus-rest-jackson'
@@ -51,6 +52,36 @@ dependencies {
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
   testImplementation 'io.rest-assured:rest-assured'
+}
+
+// WHY: o catálogo de atividades mora em packages/contracts, a fonte única que
+// o validate do Ajv confere e o worker Go embute (ADR 0031 e ADR 0044); a cópia
+// para o classpath faz o Gradle tratar os JSON como entrada do build. O índice
+// lista as entradas, porque o classpath dentro do zip da Lambda e do executável
+// nativo não se lista como uma pasta. O meta-esquema fica de fora: ele é da
+// conferência do contracts.
+def activityEntries = rootProject.fileTree('packages/contracts/activities') {
+  include '*.v*.json'
+}
+def activityIndex = tasks.register('activityCatalogIndex') {
+  description = 'Lista as entradas do catálogo de atividades para o classpath.'
+  def entries = activityEntries
+  def output = layout.buildDirectory.dir('generated/activity-catalog')
+  inputs.files(entries)
+  outputs.dir(output)
+  doLast {
+    def names = entries.files.collect { it.name }.sort()
+    def index = output.get().file('contracts/activities/index.txt').asFile
+    index.parentFile.mkdirs()
+    index.text = names.join('\n') + '\n'
+  }
+}
+
+tasks.named('processResources') {
+  from(activityEntries) {
+    into 'contracts/activities'
+  }
+  from(activityIndex)
 }
 
 // WHY: o teste marcado com a tag floci grava na tabela e no bucket do Floci e

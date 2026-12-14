@@ -2,9 +2,12 @@ package dev.playground.process.adapters.in.rest;
 
 import dev.playground.process.core.ProcessError;
 import dev.playground.rest.errors.ErrorReplies;
+import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.util.ArrayList;
+import java.util.List;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
@@ -30,21 +33,33 @@ public class ErrorMapper {
               ErrorReplies.requestId(headers)))
           .build();
     }
+    if (!error.fields().isEmpty()) {
+      return ErrorReplies.reply(status, error.code().value(),
+          error.getMessage(), fieldsOf(error), headers);
+    }
     return ErrorReplies.reply(status, error.code().value(),
         error.getMessage(), headers);
+  }
+
+  private static List<ErrorResponse.Field> fieldsOf(ProcessError error) {
+    List<ErrorResponse.Field> fields = new ArrayList<>();
+    for (ProcessError.FieldRefusal refusal : error.fields()) {
+      fields.add(new ErrorResponse.Field(refusal.name(), refusal.message()));
+    }
+    return fields;
   }
 
   private static int statusOf(ProcessError.Code code) {
     return switch (code) {
       case INVALID_INPUT -> BAD_REQUEST;
       case FORBIDDEN -> FORBIDDEN;
-      case NOT_FOUND -> NOT_FOUND;
+      case NOT_FOUND, CONNECTION_NOT_FOUND -> NOT_FOUND;
       case CONFLICT, NAME_TAKEN, REVISION_ALREADY_PUBLISHED,
-          IDEMPOTENCY_KEY_REUSED ->
+          IDEMPOTENCY_KEY_REUSED, CONNECTION_NAME_TAKEN, CONNECTION_IN_USE ->
         CONFLICT;
       case PRECONDITION_FAILED -> PRECONDITION_FAILED;
       case PRECONDITION_REQUIRED -> PRECONDITION_REQUIRED;
-      case INVALID_GRAPH -> UNPROCESSABLE;
+      case INVALID_GRAPH, INVALID_DESTINATION -> UNPROCESSABLE;
     };
   }
 }
