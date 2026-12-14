@@ -34,6 +34,10 @@
   - changed-files:
       - any-glob-to-any-file: 'apps/backend/backoffice-bff/**'
 
+'area:activity-worker':
+  - changed-files:
+      - any-glob-to-any-file: 'apps/backend/activity-worker/**'
+
 'area:backoffice':
   - changed-files:
       - any-glob-to-any-file: 'apps/frontend/backoffice/**'
