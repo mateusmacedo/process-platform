@@ -196,8 +196,10 @@ class ConnectionTest {
 
   @Test
   void refusesARevisionBeforeTheFirst() {
+    ConnectionSettings settings = http(API);
+
     assertThrows(IllegalArgumentException.class, () -> new Connection(ID, WS,
-        http(API), false, CREATED, CREATED, 0));
+        settings, false, CREATED, CREATED, 0));
   }
 
   @Test

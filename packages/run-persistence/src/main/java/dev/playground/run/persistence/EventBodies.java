@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.RunFact;
+import dev.playground.run.core.domain.model.RunFact.AboutIncident;
 import dev.playground.run.core.domain.model.RunFact.ActivityCompleted;
 import dev.playground.run.core.domain.model.RunFact.ActivityStarted;
 import dev.playground.run.core.domain.model.RunFact.ActivityWithdrawn;
@@ -120,20 +121,7 @@ final class EventBodies {
           .put(TASK, withdrawn.taskId())
           .put(ACTIVATION, withdrawn.activationId())
           .put(REASON, withdrawn.reason());
-      case IncidentOpened opened -> incidentOpened(opened);
-      case IncidentResolutionRequested requested -> resolutionRequested(
-          requested);
-      case IncidentResolutionRejected rejected -> message(run(rejected)
-          .put(INCIDENT, rejected.incidentId())
-          .put(REASON, rejected.reason()), rejected.message());
-      case IncidentResolved resolved -> run(resolved)
-          .put(INCIDENT, resolved.incidentId())
-          .put(ACTIVATION, resolved.activationId())
-          .put(KIND, resolved.kind());
-      case IncidentWithdrawn withdrawn -> run(withdrawn)
-          .put(INCIDENT, withdrawn.incidentId())
-          .put(ACTIVATION, withdrawn.activationId())
-          .put(REASON, withdrawn.reason());
+      case AboutIncident about -> incident(about);
       case ChildStarted started -> run(started)
           .put(ACTIVATION, started.activationId()).put(STEP, started.step())
           .put(STEP_NAME, started.stepName())
@@ -171,6 +159,25 @@ final class EventBodies {
           .put(REASON, withdrawn.reason());
     };
     return JsonText.write(body);
+  }
+
+  private static ObjectNode incident(AboutIncident fact) {
+    return switch (fact) {
+      case IncidentOpened opened -> incidentOpened(opened);
+      case IncidentResolutionRequested requested -> resolutionRequested(
+          requested);
+      case IncidentResolutionRejected rejected -> message(run(rejected)
+          .put(INCIDENT, rejected.incidentId())
+          .put(REASON, rejected.reason()), rejected.message());
+      case IncidentResolved resolved -> run(resolved)
+          .put(INCIDENT, resolved.incidentId())
+          .put(ACTIVATION, resolved.activationId())
+          .put(KIND, resolved.kind());
+      case IncidentWithdrawn withdrawn -> run(withdrawn)
+          .put(INCIDENT, withdrawn.incidentId())
+          .put(ACTIVATION, withdrawn.activationId())
+          .put(REASON, withdrawn.reason());
+    };
   }
 
   /** O corpo com a execução, o campo que cada evento do serviço leva. */

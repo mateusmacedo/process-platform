@@ -125,17 +125,17 @@ class ProcessRunActivitiesTest {
     Optional<Incident.Detail> none = Optional.empty();
     Optional<TaskForm> form = Optional.of(simpleForm());
     Optional<String> noMilestone = Optional.empty();
+    IncidentId incident = new IncidentId("incident-1");
+    Optional<String> code = Optional.of("x");
 
     assertThrows(IllegalArgumentException.class,
-        () -> Incident.opened(new IncidentId("incident-1"), TOKEN_1, "reg",
-            "Registrar", Incident.Cause.TASK_EXPIRED, noMilestone, form,
-            detail, NOW));
+        () -> Incident.opened(incident, TOKEN_1, "reg", "Registrar",
+            Incident.Cause.TASK_EXPIRED, noMilestone, form, detail, NOW));
     assertThrows(IllegalArgumentException.class,
-        () -> Incident.opened(new IncidentId("incident-1"), TOKEN_1, "reg",
-            "Registrar", Incident.Cause.ACTIVITY_FAILED, noMilestone, form,
-            none, NOW));
+        () -> Incident.opened(incident, TOKEN_1, "reg", "Registrar",
+            Incident.Cause.ACTIVITY_FAILED, noMilestone, form, none, NOW));
     assertThrows(IllegalArgumentException.class,
-        () -> new Incident.Detail(Optional.of("x"), " "));
+        () -> new Incident.Detail(code, " "));
     assertThrows(IllegalArgumentException.class,
         () -> Activation.ofActivity(TOKEN_1, "reg", "Registrar", " "));
   }

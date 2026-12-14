@@ -1012,3 +1012,15 @@ Origem: `/tmp/claude-1000/s/090869415733/scratchpad/07-retorno-sonar-go.md`, dec
 - **Escolhida**: 1, com a revisão do agente `security` antes do envio, como o `AGENTS.md` do `activity-worker` pede para mudança no conector HTTP.
 - **Por quê**: comportamento igual ao combinado; a revisão de segurança cobre o risco de troca do guard.
 - **Fonte**: retorno do agente de Go (D3 e D4); `apps/backend/activity-worker/AGENTS.md`.
+
+### PR #37 (14/12 09:28): segunda revisão de segurança (troca pela `safeurl`)
+
+Origem: `/tmp/claude-1000/s/090869415733/scratchpad/07-revisao-security-2.md`. Sem achado crítico, alto ou médio: a lista local não deixa passar endereço interno fora dela (casamento exato com o endereço que o `net/http` disca), a `safeurl` confere cada IP tentado no `Control` antes do `connect` (sem rebinding), o `SetTransport` preserva `Proxy` nulo e os limites, esquema e credencial são recusados antes, o IPv6 ligado não abre faixa interna conhecida e a lista da biblioteca é superconjunto da anterior.
+
+- **Questão**: três observações: (1, baixa, futuro) o IPv6 global da própria VPC passaria no filtro, se a VPC tiver IPv6 (hoje não tem, no Terraform); (2, baixa, teste) `connector_test.go:213` é recusado pela porta e não prova mais a recusa pelo IP de um nome (a prova continua em `guard_test.go:18`); (3, informativa) os códigos `destination_blocked` e o de destino inalcançável deixam quem administra conexões sondar nomes internos de DNS nas portas 80 e 443 (o revisor recomendou aceitar como risco).
+- **Opções**: 1) (1) gatilho de revisão no ADR 0044 (VPC com IPv6: o CIDR dela vai do SSM para o bloqueio da `safeurl`), sem código agora; (2) o teste passa a provar a recusa pela porta, com o nome certo; (3) corrigir na causa: nome que não resolve (`IsNotFound`) passa a ser recusa permanente com o mesmo código e a mesma mensagem do destino interno, sem diferença de desfecho; falhas temporárias de DNS seguem transitórias: ganha o oráculo fechado sem mudança de arquitetura; perde: erro de digitação no host vira incidente na hora, e não depois das tentativas. 2) aceitar o (3) como risco: proibido pela `github-tracking` (achado de revisão corrigido na causa).
+- **Escolhida**: 1.
+- **Por quê**: corrige cada ponto no tamanho dele, sem aceitar risco.
+- **Fonte**: segunda revisão de segurança (achados 1 a 3).
+
+Resultado das issues de Java (lido às 09:33, `/tmp/claude-1000/s/090869415733/scratchpad/07-retorno-sonar-java.md`, D1 a D6): `S2629` nas linhas 1559 e 1608 com `if (log.isWarnEnabled())`, sem tipo novo no workflow (o logger do Temporal devolve `false` no replay); `S5778` com só a chamada que lança dentro da lambda; `S1479` com `sealed interface AboutIncident extends RunFact` (os 5 records implementam só ela, para não abrir um `java:S1939` por supertipo redundante) e o `switch` de fora com 28 casos mais um interno exaustivo de 5, com o mesmo JSON. Validação do agente: `run-persistence` 101, `run-core` 211, `run-worker` 255 (com o replay), `process-core` 417 e `process` 272 testes, sem falha.
