@@ -876,3 +876,108 @@ Os avisos atrasados dos agentes, entregues depois da conferência das 10:42, apo
 - **Escolhida**: 1, registrando como achado que os testes do worker com atividades do Temporal ficam sensíveis a carga (a esteira roda com o paralelismo limitado).
 - **Por quê**: regra global de carga (rodar só o que falhou, uma vez, e relatar a carga); `AGENTS.md` da raiz (nunca `--no-verify`).
 - **Fonte**: `scratchpad/06/push.log` e o log da tarefa no cache do Nx.
+
+### Fechamento (13/12 11:09): PR #36 aberto
+
+- **PR** [#36](https://github.com/mateusmacedo/process-platform/pull/36), aberto pelo `pr-create.mjs` (dry-run antes), com 22 commits, título `feat(run): [GH-9] add signals, the two-phase pause, interventions, child runs and compensation`, `Closes #9`, a milestone 06, as labels da issue e o Project em "In Progress". O push passou na segunda tentativa, com o `pre-push` verde (220 de 220 tarefas, 185 do cache).
+- **Questão**: o que fazer enquanto as verificações rodam e com as entradas do relatório depois deste ponto.
+- **Opções**: 1) acompanhar `gh pr checks` até não haver pendente, corrigir na causa qualquer achado do CI e do SonarCloud (rule `github-tracking`) e, com tudo verde, fazer o merge por rebase; as entradas do fechamento depois do push ficam sem commit na `main` e vão para a branch da próxima entrega, como na 05: ganha o PR sem commits só de registro; perde nada. 2) commitar cada entrada nova no PR: perde: cada push roda o `pre-push` e reinicia a CI.
+- **Escolhida**: 1.
+- **Por quê**: relatório da 05 (as entradas do fechamento ficaram sem commit na `main`); rule `github-tracking` (achado corrigido na causa antes do merge).
+- **Fonte**: saída do `pr-create.mjs` às 11:09.
+
+### Fechamento (13/12 11:23): o job `Checks` da CI falhou no `run-worker`
+
+- **Questão**: no PR #36, tudo passou (CodeQL, regras do PR, labels, formatação, e2e e a análise do SonarCloud), menos o job `Checks`: `run-worker:test` com 5 falhas em 229 (`InterpreterWorkflowChildrenTest`: `aCancelledChildOpensAnIncidentInTheMother` e `aChildPausedAloneDoesNotPauseTheMother`; `InterpreterWorkflowCompensationTest.theStepConfirmedByAnIncidentIsUndoneToo`; `InterpreterWorkflowPauseTest`: `thePauseWaitsForEveryRequestedMilestoneBeforeTheSafePoint` e `whatArrivesBeforeTheReleaseWaitsBehindTheGate`), todas com `ACTIVITY_UNKNOWN` no servidor de teste do Temporal e asserção da ordem das projeções. É o mesmo sinal do `pre-push` e da validação de fechamento: só aparece com tarefas em paralelo. Logo, não é a carga desta máquina, e sim uma fragilidade dos testes do workflow (ou do workflow) sob disputa de CPU.
+- **Opções**: 1) investigar e corrigir na causa (hipótese: o falso das atividades segura projeções com travas reais enquanto o ambiente de teste avança o relógio, e a atividade estoura o `StartToClose` e é repetida, mudando a ordem das projeções; o falso não é idempotente como a atividade real), provar com rodadas repetidas sob carga e mandar um commit novo ao PR; 2) rodar a CI de novo até passar: perde: esconde a fragilidade, contra a rule `github-tracking`; 3) marcar os testes como instáveis: proibido.
+- **Escolhida**: 1, por um agente de depuração (o orquestrador confere a prova e a CI).
+- **Por quê**: rule `github-tracking` (achado das verificações do PR corrigido na causa antes do merge).
+- **Fonte**: `scratchpad/06/ci-failed.log` (run `49119560545`); `push.log`; `fech2-test.log`.
+
+### Fechamento (13/12 11:24): achados do SonarCloud no PR #36
+
+- **Questão**: a análise do SonarCloud do PR #36 passou no gate (`OK`, cobertura do código novo 96,8%, duplicação 0,1%, hotspots revistos), mas deixou 33 achados abertos no código novo (por exemplo `java:S1192` em `InterpreterWorkflow.java`, `typescript:S6819` em `run-situation.tsx`, `shell:S7679` no `smoke-journey.sh`, `java:S9395` em testes do worker).
+- **Opções**: 1) corrigir os 33 na causa antes do merge, em dois agentes com listas separadas: um para os achados fora de `apps/backend/run/worker` agora, e o agente de depuração da CI para os do `run-worker` quando terminar, com um commit por projeto mandado ao PR: ganha o que a rule `github-tracking` pede; perde tempo. 2) fazer o merge com o gate verde: perde: a rule exige todo achado corrigido, e não só o gate. 3) marcar como aceito: proibido (rule `ci-quality`).
+- **Escolhida**: 1.
+- **Por quê**: rule `github-tracking` (todo achado do SonarCloud corrigido na causa antes do merge); a 05 corrigiu os 21 dela.
+- **Fonte**: MCP do SonarQube (`get_project_quality_gate_status` e `search_sonar_issues_in_projects` do PR 36, total 33) às 11:24.
+
+### Fechamento: achados do SonarCloud fora do `run-worker`, lidos em 13/12 às 11:32
+
+Retorno em `scratchpad/06/06-sonar-retorno.md`. Dos 33 achados, 19 corrigidos fora do `run-worker`, todos de forma, sem mudança de comportamento: painel (`typescript:S6819`, `<p role="status">` virou `<output>` como nos vizinhos), roteiro `smoke-journey.sh` (`shell:S7679`, parâmetros posicionais guardados em locais, 4), `run-persistence` (`java:S6244` com o construtor por consumidor do SDK, 2; `java:S1192` com a constante `CAUSE`) e `run-core` (`java:S1192` com os auxiliares `requireDueAt` e `requireIncident`; `java:S6213`; `java:S3415`; `java:S5778` em 7 testes, com os argumentos fora do `assertThrows`, como na 05). Os 14 do `run-worker` foram mandados ao agente de depuração da CI, que edita essa pasta. Nenhum pediu decisão. Validação do agente: `run-core` e `run-persistence` com testes e cobertura, 5 specs do painel (22 testes), `tsc`, Biome, `bash -n` e `shellcheck` (só os 2 avisos `SC1010` que já existiam na `main`).
+
+- **Decisões do agente**: em cada achado, a correção seguiu o padrão que o próprio código já usa ao lado (o `<output>` dos vizinhos, as locais nas funções do roteiro, o construtor por consumidor da `outbox`, os auxiliares `require...` da interface e a forma de `assertThrows` da 05); nenhuma supressão.
+
+### Fechamento: causa e correção da instabilidade da CI, lidas em 13/12 às 11:58
+
+Retorno em `scratchpad/06/06-ci-debug-retorno.md`. A hipótese do orquestrador (relógio saltado estourando o `StartToCloseTimeout`) foi descartada com evidência: o servidor de teste trava o salto do relógio enquanto há atividade agendada. As causas são duas corridas no falso das atividades, expostas pela disputa de CPU: 1) o `FakeActivities` entregava a projeção ao teste antes de a atividade concluir no servidor, e o cancelamento que o teste mandava em seguida chegava com a atividade aberta; o servidor em memória recusa essa conclusão com `ACTIVITY_UNKNOWN` (o servidor real aceita); 2) o falso gravava em `calls` depois de publicar o item na fila, e as asserções de ordem liam a lista sem o último item. Correção só no apoio dos testes (`FakeActivities`, `WorkflowRig`, `EngineWorkerTest`): grava em `calls` antes, conclui a atividade no servidor (`ActivityCompletionClient`) e só então entrega o item. Prova: linha de base com o código antigo sob carga, 4 rodadas e 7 falhas; com a correção, 10 rodadas (650 execuções) e 5 rodadas com carga dobrada (325), sem falha; rodada final do `run-worker` com 229 testes, o replay dos 13 históricos sem regravar e cobertura de 96,29% em linhas e 91,51% em ramos.
+
+- **C1. Onde corrigir o cancelamento**: opções: 1) no workflow, `ActivityCancellationType.ABANDON` (muda comandos de produção por uma limitação do servidor de teste, com marcador e históricos); 2) no falso, concluir a atividade no servidor antes de entregar o item; 3) no falso, consultar a descrição do workflow em laço até a atividade sair. Escolhida: 2. Por quê: o workflow está certo para o servidor real; quem abria a janela era o falso; sem espera ativa.
+- **C2. Corrida do `calls`**: gravar antes de publicar, porque a fila já dá a ordem entre quem publica e quem tira.
+- **C3. Falso do `EngineWorkerTest`**: um `ActivityCompletionClient` falso do Mockito, em vez de um segundo construtor com ramo morto.
+- **C4. Atividade que já não existe ao concluir**: captura com log e segue entregando o item, como antes, sem `catch` vazio.
+- **C5 a C9. Prova**: reprodução determinística com atraso temporário (removido), lançador do JUnit no scratchpad para muitas rodadas na mesma JVM, carga de CPU dentro do mesmo grupo do `heavy-run` (sem mudar limite) e linha de base com o código antigo, para as rodadas verdes provarem a correção.
+- **Achado fora do escopo**: o `awaitGate` do falso solta sozinho depois de 10 s sem falhar o teste; pode virar falha explícita.
+
+### Fechamento: achados do SonarCloud no `run-worker`, lidos em 13/12 às 12:07
+
+Retorno em `scratchpad/06/06-sonar-worker-retorno.md`. Os 14 corrigidos, sem mudar comportamento nem os comandos do workflow: `S6539` com a fachada nova `RunInterpreter` (o interpretador puro com a CEL), que leva o `InterpreterWorkflow` de 23 para 18 dependências; `S1845` (`incidents` virou `openIncidents`; o nome do marcador não muda); `S1192` (constantes `NOT_STARTED` e `ALREADY_CLOSED`); `S1117`; `S3776` (`closedSteps` dividido em `aliveTokens` e `closedView`, com a mesma ordem); `S6213` (4); `S9395` (tolerância conferida em `long`); `S5778`; `S8491`. Validação do agente: `run-worker` com 229 testes, o replay dos 13 históricos sem nenhum arquivo alterado, cobertura de 96,30% em linhas e 91,76% em ramos. Com os 19 de fora, os 33 achados do PR estão corrigidos.
+
+- **Decisões do agente**: cada correção no padrão do código vizinho; a divisão do `InterpreterWorkflow` só de código (fachada no mesmo pacote), porque mudar comandos pediria marcador e históricos novos.
+
+### Fechamento (13/12 12:07): como mandar as correções ao PR
+
+- **Questão**: as correções da instabilidade e dos 33 achados estão em `run-worker`, `run-core`, `run-persistence`, no roteiro do `run` e no painel.
+- **Opções**: 1) um commit `fix` por projeto, no fim da branch (27 commits no total, abaixo do teto de 100), depois do `format:check` e do `lint` dos afetados, com o `pre-push` rodando o resto; no `run-worker`, a correção da instabilidade e os achados num commit só, porque mexem no mesmo arquivo (`FakeActivities`) e separar pediria `git add -p` interativo; 2) reescrever os commits antigos: perde: força o push.
+- **Escolhida**: 1.
+- **Por quê**: rule `github-tracking` (teto de 100 commits; reescrita só com autorização de force push) e o que a 05 fez com os achados.
+- **Fonte**: `git status` às 12:07.
+
+### Fechamento (13/12 12:29): segunda rodada da CI e o `S6539` que ficou
+
+- **Questão**: a segunda rodada das verificações do PR #36 passou inteira (`Checks`, e2e, análise do SonarCloud, CodeQL, regras do PR); o gate segue `OK` (cobertura do código novo 96,7%), mas o SonarCloud deixou 1 achado aberto: `java:S6539` no `InterpreterWorkflow`, que pela contagem dele depende de 24 classes (máximo 20); a fachada `RunInterpreter` reduziu a contagem do agente (só as classes do projeto), e não a do Sonar.
+- **Opções**: 1) dividir mais a classe, só no código (colaboradores no mesmo pacote para as partes de filhas, incidentes ou compensação), conferindo a contagem pela definição da regra (`show_rule`) e o replay dos 13 históricos sem regravar, e mandar mais um commit ao PR: ganha o achado corrigido na causa; perde mais uma rodada da CI. 2) fazer o merge com o achado de severidade `INFO` aberto: perde: a rule `github-tracking` exige todo achado corrigido.
+- **Escolhida**: 1, por um agente.
+- **Por quê**: rule `github-tracking`.
+- **Fonte**: MCP do SonarQube (PR 36: gate `OK`, 1 achado aberto) às 12:29.
+
+### Fechamento: divisão do `InterpreterWorkflow` para o `S6539`, lida em 13/12 às 12:54
+
+Retorno em `scratchpad/06/06-sonar-wf-retorno.md`. A definição da regra saiu do bytecode do analisador (`ClassImportCouplingCheck`): ela conta os tipos do mesmo pacote que a classe usa, e não os imports de outros pacotes, como a rodada anterior leu (a fachada `RunInterpreter` somou 1). Um emulador da regra deu 24 antes, o mesmo número do achado, e 20 depois. Colaboradores novos no mesmo pacote: `RunActivityCalls` (o stub das atividades com as opções de tentativa, a identidade da execução e os ids de entrega) e `Incidents` (o estado e as regras dos incidentes); o `Parked` virou record do pacote; o estado das etapas passou a ser calculado na projeção; a carga do plano foi para o `RunDocuments`. Nenhum comando do workflow mudou: 229 testes, o replay dos 13 históricos sem arquivo alterado, cobertura de 96,23% em linhas e 91,70% em ramos.
+
+- **Y1. Como reduzir de 24 para 20**: opções: fachada das atividades, colaborador dos incidentes, estado das etapas calculado na projeção, carga do plano no `RunDocuments` (cada uma -1), colaboradores das filhas e da compensação (0 cada, mexendo em código de comando), trocar o padrão do `case` por desconstrução ou `var` (só cala a ferramenta, recusado). Escolhida: as quatro primeiras. Por quê: as únicas divisões coesas que tiram mais tipos do pacote do que acrescentam.
+- **Y2 a Y7**: `Parked` em arquivo próprio (sem ciclo entre o workflow e o `Incidents`); a resolução aplicada pelo id, com o mesmo estado em cada ponto do replay; o stub nasce no colaborador, no começo do `run` (criar o stub não gera comando); `VERSION_MISSING` no `RunDocuments`, com 3 referências de teste trocadas; as regras da resolução junto do estado do incidente; o README do worker cita os colaboradores.
+- **Sem margem**: qualquer tipo novo do pacote no workflow volta a disparar a regra; o próximo corte natural é o das filhas.
+
+### Fechamento (13/12 13:11): terceira rodada da CI e o `S1845` trazido pela divisão
+
+- **Questão**: a terceira rodada passou inteira (PR `MERGEABLE` e `CLEAN`, 28 commits, gate `OK` com cobertura de 96,8%), e o `S6539` saiu; mas a divisão trouxe um achado novo, `java:S1845` (bloqueador): o campo novo `incidents` (o colaborador `Incidents`) colide com a constante `INCIDENTS`, o nome do marcador `getVersion`.
+- **Opções**: 1) renomear o campo para `openIncidents` (o nome que a rodada anterior já usava para os incidentes abertos), sem mexer no valor do marcador: ganha a correção mecânica num arquivo, sem mudar comandos; perde nada. 2) renomear a constante: perde: quebra o padrão dos outros marcadores (`DEADLINE_TIMERS`, `MILESTONE_PARKING`).
+- **Escolhida**: 1, pelo orquestrador (troca mecânica de 22 ocorrências), com os testes do `run-worker` e o replay antes do commit.
+- **Por quê**: rule `github-tracking` (achado corrigido antes do merge); mudança pequena e verificável, sem agente.
+- **Fonte**: MCP do SonarQube (PR 36: 1 achado aberto, `AaJwKeL7Q14f6yqgxGPo`) às 13:11.
+
+### Fechamento (13/12 13:22): o job `Análise` falhou no download de dependência
+
+- **Questão**: na quarta rodada, todas as verificações passaram, menos o job `Análise` do SonarCloud, que parou na compilação Java antes da análise: "Repository MavenRepo is disabled due to earlier error" (falha de rede ao baixar do Maven Central no executor do GitHub, run `49132785853`).
+- **Opções**: 1) rodar de novo só o job que falhou (`gh run rerun --failed`): ganha a análise do código atual; perde nada, porque a falha não é do código. 2) mexer no build para contornar: perde: não há defeito a corrigir no repositório.
+- **Escolhida**: 1.
+- **Por quê**: falha de infraestrutura externa, sem relação com a mudança; o `Checks` compilou o mesmo código na mesma rodada.
+- **Fonte**: `gh run view 49132785853 --log-failed` às 13:22.
+
+### Fechamento (13/12 13:42): merge do PR #36
+
+- **Estado antes do merge**: as 12 verificações passaram (`Checks`, `E2E`, `Análise` depois da nova execução, CodeQL, regras do PR, labels, formatação e actionlint); gate do SonarCloud `OK` (cobertura do código novo 96,7%, duplicação 0,1%) e nenhum achado aberto; PR `MERGEABLE` e `CLEAN`, com 29 commits (abaixo do teto de 100).
+- **Questão**: como integrar.
+- **Opções**: 1) merge por rebase (`gh pr merge --rebase`), o único que o repositório aceita, com a branch remota apagada no merge; 2) outro modo: desativado no repositório.
+- **Escolhida**: 1, a pedido do mantenedor ("com merge na main").
+- **Fonte**: `gh pr checks 36`, `gh pr view 36` e o MCP do SonarQube às 13:42.
+
+### Fechamento (13/12 13:43): depois do merge
+
+- **Feito**: PR #36 integrado por rebase em `77b2168f` (29 commits); #9 fechada pelo `Closes #9`; o Project levou a #9 e o PR a `Done`; milestone 06 fechada; a [#33](https://github.com/mateusmacedo/process-platform/issues/33), aberta, passou para a milestone 07, como na 05; status update `ON_TRACK` publicado no Project 6 (de 2026-12-01 a 2026-12-31), com "Feito", "Próximos marcos" e "Riscos"; checkout em `main` atualizada, `git fetch --prune`, branch local apagada com `git branch -D` (era `8bc3259d`).
+- **Questão**: datas do Project e o que fica sem commit.
+- **Opções**: 1) manter as datas da #9 no Project (17/12 a 18/12) e das entregas seguintes, porque a 06 fechou cinco dias antes e o cronograma segue sem mudança (o status update diz isso), e deixar sem commit na `main` as entradas do fechamento do relatório, do plano e do índice, para a branch da próxima entrega, como na 04 e na 05; 2) antecipar as entregas seguintes: perde: mudança de cronograma é decisão do mantenedor.
+- **Escolhida**: 1.
+- **Por quê**: mesmo critério da 05 (fechamento: status update e o que fica sem commit).
+- **Fonte**: `gh pr view 36`, `gh issue view 9`, `gh api .../milestones`, saída do `status-update.mjs` e `git branch -D` às 13:43.
