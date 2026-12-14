@@ -1,5 +1,6 @@
 package dev.playground.process.adapters.out.persistence;
 
+import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.PersonId;
@@ -24,7 +25,9 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * {@code WS#<ws>#PROCESS#<id>}; o nome reservado e o recibo da chave de
  * idempotência ficam em partições próprias. O índice {@code gsi1} lista as
  * definições do workspace por nome, uma partição para as ativas e outra para
- * as arquivadas, o que dá página exata sem filtro.
+ * as arquivadas, o que dá página exata sem filtro. A conexão e o índice de uso
+ * dela dividem a partição {@code WS#<ws>#CONNECTION#<id>}, e o {@code gsi1}
+ * também lista as conexões do workspace por nome (ADR 0044).
  */
 final class ProcessTable {
 
@@ -34,6 +37,8 @@ final class ProcessTable {
   static final String RECEIPT_SORT_KEY = "RECEIPT";
   static final String REVISION_PREFIX = "REVISION#";
   static final String VERSION_PREFIX = "VERSION#";
+  static final String CONNECTION_SORT_KEY = "CONNECTION";
+  private static final String USAGE_PREFIX = "USAGE#";
   private static final String PUBLISHED_PREFIX = "PUBLISHED#";
   private static final String CONDITION_FAILED = "ConditionalCheckFailed";
   private static final String TRANSACTION_CONFLICT = "TransactionConflict";
@@ -74,6 +79,33 @@ final class ProcessTable {
 
   static String published(DraftRevisionId revision) {
     return PUBLISHED_PREFIX + revision.value();
+  }
+
+  static String connection(WorkspaceId workspace, ConnectionId id) {
+    return "WS#" + workspace.value() + "#CONNECTION#" + id.value();
+  }
+
+  static String connectionName(WorkspaceId workspace, String nameKey) {
+    return "WS#" + workspace.value() + "#CONNECTIONNAME#" + nameKey;
+  }
+
+  static String connectionListing(WorkspaceId workspace) {
+    return "WS#" + workspace.value() + "#CONNECTIONS";
+  }
+
+  static String connectionByName(String nameKey, ConnectionId id) {
+    return "NAME#" + nameKey + "#" + id.value();
+  }
+
+  /** O uso da conexão pela versão {@code number} do processo. */
+  static String usage(ProcessId process, int number) {
+    return USAGE_PREFIX + process.value() + "#"
+        + String.format(NUMBER_FORMAT, number);
+  }
+
+  static Map<String, AttributeValue> connectionKey(WorkspaceId workspace,
+      ConnectionId id) {
+    return keyOf(connection(workspace, id), CONNECTION_SORT_KEY);
   }
 
   static String receipt(WorkspaceId workspace, PersonId actor,

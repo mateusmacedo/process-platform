@@ -16,6 +16,8 @@ final class IfMatch {
       + "cabeçalho If-Match.";
   private static final String NOT_A_REVISION = "O If-Match precisa trazer a "
       + "revisão do processo.";
+  private static final String NOT_A_CONNECTION_REVISION = "O If-Match "
+      + "precisa trazer a revisão da conexão.";
   private static final int MAX_DIGITS = 18;
 
   private IfMatch() {
@@ -23,11 +25,12 @@ final class IfMatch {
 
   /** A revisão gravada da definição, que é um número. */
   static Revision definition(String header) {
-    String text = unquote(header);
-    if (!text.matches("\\d{1," + MAX_DIGITS + "}")) {
-      throw ProcessError.invalidInput(NOT_A_REVISION);
-    }
-    return new Revision(Long.parseLong(text));
+    return new Revision(number(header, NOT_A_REVISION));
+  }
+
+  /** A revisão gravada da conexão, que é um número. */
+  static long connection(String header) {
+    return number(header, NOT_A_CONNECTION_REVISION);
   }
 
   /** O id da revisão do rascunho. */
@@ -41,6 +44,14 @@ final class IfMatch {
 
   static String toEtag(DraftRevisionId revision) {
     return quote(revision.value());
+  }
+
+  private static long number(String header, String notARevision) {
+    String text = unquote(header);
+    if (!text.matches("\\d{1," + MAX_DIGITS + "}")) {
+      throw ProcessError.invalidInput(notARevision);
+    }
+    return Long.parseLong(text);
   }
 
   private static String quote(String value) {

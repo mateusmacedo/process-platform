@@ -4,9 +4,9 @@ import io.smallrye.config.ConfigMapping;
 import java.util.Optional;
 
 /**
- * A configuração do serviço: a tabela e o bucket que vêm do contrato da camada
- * de dados (L2) e os clients do provedor de identidade cujo token o serviço
- * aceita (L1).
+ * A configuração do serviço: a tabela, o bucket e o prefixo dos segredos das
+ * conexões que vêm do contrato da camada de dados (L2) e os clients do
+ * provedor de identidade cujo token o serviço aceita (L1).
  */
 @ConfigMapping(prefix = "process")
 public interface ProcessConfig {
@@ -16,6 +16,21 @@ public interface ProcessConfig {
   String draftsBucket();
 
   Token token();
+
+  Connections connections();
+
+  /** As conexões (ADR 0044): os segredos e os destinos aceitos. */
+  interface Connections {
+
+    /** O prefixo do nome de cada segredo, terminado em {@code /}. */
+    String secretPrefix();
+
+    /**
+     * Libera os destinos do ambiente local: porta fora de 80 e 443 e segredo
+     * em {@code http://}. Ligada só no stage local e nos testes.
+     */
+    boolean localDestinations();
+  }
 
   /**
    * Os clients aceitos no {@code client_id} do token (ADR 0033): o do painel,

@@ -320,7 +320,7 @@ expect "publicar com Idempotency-Key e If-Match responde 201" \
   "$(call_process POST "${process_path}/versions" -H "Idempotency-Key: smoke-${run_id}-publish" -H "If-Match: \"${second_revision}\"")" 201
 expect "a versão publicada é a 1" "$(field .number)" 1
 expect "a versão nasce ativa" "$(field .active)" true
-expect "a versão nasce com a semântica 2" "$(field .semantics)" 2
+expect "a versão nasce com a semântica 3" "$(field .semantics)" 3
 expect "a versão vem da revisão publicada" "$(field .sourceRevision)" "${second_revision}"
 expect "a versão volta com o endereço no Location" "$(header_value location)" "${process_path}/versions/1"
 expect "repetir a mesma chave responde 201" \

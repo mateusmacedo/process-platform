@@ -34,6 +34,14 @@ class ProcessErrorTest {
         ProcessError.idempotencyKeyReused("x").code().value());
     assertEquals("invalid_graph",
         ProcessError.invalidGraph("x", List.of()).code().value());
+    assertEquals("connection_not_found",
+        ProcessError.connectionNotFound("x").code().value());
+    assertEquals("connection_name_taken",
+        ProcessError.connectionNameTaken("x").code().value());
+    assertEquals("connection_in_use",
+        ProcessError.connectionInUse("x").code().value());
+    assertEquals("invalid_destination",
+        ProcessError.invalidDestination("x").code().value());
   }
 
   @Test
@@ -44,5 +52,20 @@ class ProcessErrorTest {
     assertEquals(List.of(issue),
         ProcessError.invalidGraph("x", List.of(issue)).issues());
     assertEquals(List.of(), ProcessError.conflict("x").issues());
+  }
+
+  @Test
+  void carriesTheRefusedFieldsOnlyWhenTheInputErrorPointsThem() {
+    ProcessError.FieldRefusal refusal = new ProcessError.FieldRefusal(
+        "secret", "Informe o segredo.");
+
+    ProcessError pointed = ProcessError.invalidInput("Informe o segredo.",
+        List.of(refusal));
+
+    assertEquals(ProcessError.Code.INVALID_INPUT, pointed.code());
+    assertEquals(List.of(refusal), pointed.fields());
+    assertEquals(List.of(), pointed.issues());
+    assertEquals(List.of(), ProcessError.invalidInput("x").fields());
+    assertEquals(List.of(), ProcessError.invalidGraph("x", List.of()).fields());
   }
 }

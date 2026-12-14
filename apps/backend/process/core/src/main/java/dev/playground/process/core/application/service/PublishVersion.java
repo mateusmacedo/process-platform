@@ -2,8 +2,8 @@ package dev.playground.process.core.application.service;
 
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.CommandContext;
+import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.DraftRevisionId;
-import dev.playground.process.core.domain.model.GraphValidator;
 import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.ProcessDefinition;
 import dev.playground.process.core.domain.model.ProcessDocument;
@@ -14,6 +14,7 @@ import dev.playground.process.core.domain.model.Severity;
 import dev.playground.process.core.domain.model.StoredVersion;
 import dev.playground.process.core.domain.model.ValidationIssue;
 import dev.playground.process.core.domain.model.VersionSummary;
+import dev.playground.process.core.domain.model.WorkspaceConnections;
 import dev.playground.process.core.domain.model.WorkspaceGrants;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Definitions;
@@ -27,12 +28,18 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Publica a revisão corrente do rascunho como a versão seguinte, imutável
  * (ADR 0039). Valida antes; o grafo com erro recusa com
  * {@code invalid_graph} e a lista de problemas. A mesma chave de
  * idempotência devolve a versão da primeira vez.
+ *
+ * <p>
+ * NOTE: as conexões que os blocos usam ({@link GraphCheck}) são lidas do
+ * workspace para a validação e vão para o índice de uso gravado com a versão
+ * (ADR 0044).
  */
 public final class PublishVersion {
 
@@ -58,18 +65,18 @@ public final class PublishVersion {
   private final DraftDocuments drafts;
   private final Versions versions;
   private final Receipts receipts;
-  private final GraphValidator validator;
+  private final GraphCheck check;
   private final Clock clock;
 
   public PublishVersion(Grants grants, Definitions definitions,
       DraftDocuments drafts, Versions versions, Receipts receipts,
-      GraphValidator validator, Clock clock) {
+      GraphCheck check, Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.definitions = Objects.requireNonNull(definitions, "definitions");
     this.drafts = Objects.requireNonNull(drafts, "drafts");
     this.versions = Objects.requireNonNull(versions, "versions");
     this.receipts = Objects.requireNonNull(receipts, "receipts");
-    this.validator = Objects.requireNonNull(validator, "validator");
+    this.check = Objects.requireNonNull(check, "check");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
@@ -124,22 +131,32 @@ public final class PublishVersion {
         read.draftRevision(), document.graph(),
         latest.map(StoredVersion::version), granted.person(),
         clock.instant());
-    return CalledVersions
-        .of(versions, command.workspace(), document.graph())
-        .flatMap(called -> persist(context, read, published, document,
-            called));
+    Set<ConnectionId> used = check.connectionsOf().apply(document.graph());
+    return Uni.combine().all()
+        .unis(CalledVersions.of(versions, command.workspace(),
+            document.graph()),
+            UsedConnections.of(check.connections(), command.workspace(),
+                used))
+        .asTuple()
+        .flatMap(loaded -> persist(context, read, published, document,
+            new Reads(loaded.getItem1(), loaded.getItem2(), used)));
+  }
+
+  /** O que a validação e a gravação leem antes: versões e conexões. */
+  private record Reads(PublishedGraphs called,
+      WorkspaceConnections connections, Set<ConnectionId> used) {
   }
 
   private Uni<VersionSummary> persist(CommandContext context,
       ProcessSummary read,
       ProcessDefinition.Published published, ProcessDocument document,
-      PublishedGraphs called) {
-    List<ValidationIssue> issues = validator.validate(document.graph(),
-        called);
+      Reads reads) {
+    List<ValidationIssue> issues = check.validator().validate(
+        document.graph(), reads.called(), reads.connections());
     if (issues.stream().anyMatch(i -> i.severity() == Severity.ERROR)) {
       throw ProcessError.invalidGraph(INVALID_GRAPH, issues);
     }
     return versions.publish(read, published, read.draftRevision().id(),
-        context);
+        reads.used(), context);
   }
 }

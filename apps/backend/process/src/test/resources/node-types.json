@@ -456,10 +456,28 @@
           "requirement": "optional"
         },
         {
+          "name": "activityType",
+          "type": "activity-reference",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "connectionId",
+          "type": "connection-reference",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "inputMappings",
+          "type": "data-mappings",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
           "name": "system",
           "type": "text",
           "required": false,
-          "requirement": "expected"
+          "requirement": "optional"
         },
         {
           "name": "operation",
@@ -533,16 +551,34 @@
           "requirement": "optional"
         },
         {
+          "name": "activityType",
+          "type": "activity-reference",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "connectionId",
+          "type": "connection-reference",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "inputMappings",
+          "type": "data-mappings",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
           "name": "recipient",
           "type": "text",
           "required": false,
-          "requirement": "expected"
+          "requirement": "optional"
         },
         {
           "name": "channel",
           "type": "choice",
           "required": false,
-          "requirement": "expected"
+          "requirement": "optional"
         },
         {
           "name": "content",

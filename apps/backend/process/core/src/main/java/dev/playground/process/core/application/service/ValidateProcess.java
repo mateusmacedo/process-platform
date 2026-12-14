@@ -1,10 +1,10 @@
 package dev.playground.process.core.application.service;
 
-import dev.playground.process.core.domain.model.GraphValidator;
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.ValidationIssue;
+import dev.playground.process.core.domain.model.WorkspaceConnections;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.Grants;
@@ -20,6 +20,11 @@ import java.util.Objects;
 /**
  * Valida o grafo em edição: os problemas do nível raiz e, por subprocesso,
  * os do canvas de dentro, para o editor mostrá-los sem outro pedido.
+ *
+ * <p>
+ * NOTE: as conexões que os blocos usam ({@link GraphCheck}) são lidas do
+ * workspace como na publicação, para o editor ver antes de publicar a
+ * conexão que sumiu ou que é de outro tipo (ADR 0044).
  */
 public final class ValidateProcess {
 
@@ -53,34 +58,45 @@ public final class ValidateProcess {
   private final Grants grants;
   private final Definitions definitions;
   private final Versions versions;
-  private final GraphValidator validator;
+  private final GraphCheck check;
 
   public ValidateProcess(Grants grants, Definitions definitions,
-      Versions versions, GraphValidator validator) {
+      Versions versions, GraphCheck check) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.definitions = Objects.requireNonNull(definitions, "definitions");
     this.versions = Objects.requireNonNull(versions, "versions");
-    this.validator = Objects.requireNonNull(validator, "validator");
+    this.check = Objects.requireNonNull(check, "check");
+  }
+
+  /** O que a validação lê antes: as versões chamadas e as conexões. */
+  private record Reads(PublishedGraphs published,
+      WorkspaceConnections connections) {
   }
 
   public Uni<Result> execute(Command command) {
+    Graph graph = command.document().graph();
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(ProcessPermission.READ))
         .flatMap(granted -> ProcessLookup.require(definitions,
             command.workspace(), command.process()))
-        .flatMap(found -> CalledVersions.of(versions, command.workspace(),
-            command.document().graph()))
-        .map(published -> validate(command.document().graph(), published));
+        .flatMap(found -> Uni.combine().all()
+            .unis(CalledVersions.of(versions, command.workspace(), graph),
+                UsedConnections.of(check.connections(), command.workspace(),
+                    check.connectionsOf().apply(graph)))
+            .asTuple())
+        .map(loaded -> validate(graph,
+            new Reads(loaded.getItem1(), loaded.getItem2())));
   }
 
-  private Result validate(Graph graph, PublishedGraphs published) {
+  private Result validate(Graph graph, Reads reads) {
     List<Level> levels = new ArrayList<>();
-    collectLevels(graph, List.of(), published, levels);
-    return new Result(validator.validate(graph, published), levels);
+    collectLevels(graph, List.of(), reads, levels);
+    return new Result(check.validator().validate(graph, reads.published(),
+        reads.connections()), levels);
   }
 
-  private void collectLevels(Graph graph, List<String> parent,
-      PublishedGraphs published, List<Level> levels) {
+  private void collectLevels(Graph graph, List<String> parent, Reads reads,
+      List<Level> levels) {
     for (Node node : graph.nodes()) {
       Graph inner = node.data().process();
       if (inner == null) {
@@ -88,9 +104,9 @@ public final class ValidateProcess {
       }
       List<String> path = new ArrayList<>(parent);
       path.add(node.id());
-      levels.add(new Level(path,
-          validator.validateLevel(inner, node, published)));
-      collectLevels(inner, path, published, levels);
+      levels.add(new Level(path, check.validator().validateLevel(inner,
+          node, reads.published(), reads.connections())));
+      collectLevels(inner, path, reads, levels);
     }
   }
 }

@@ -23,6 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.playground.process.core.ProcessError;
+import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.DraftRevision;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.GraphHash;
@@ -39,6 +40,7 @@ import dev.playground.process.graph.domain.model.Semantics;
 import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,7 @@ class DynamoVersionsTest {
 
   private static final ProcessId ID = new ProcessId("p-1");
   private static final DraftRevisionId SOURCE = new DraftRevisionId("r-1");
+  private static final Set<ConnectionId> NO_CONNECTIONS = Set.of();
 
   private final MockedDynamo dynamo = new MockedDynamo();
   private final DraftDocuments documents = mock(DraftDocuments.class);
@@ -122,7 +125,7 @@ class DynamoVersionsTest {
     ProcessSummary read = read(0);
 
     VersionSummary summary = await(versions.publish(read, published(read),
-        SOURCE, CONTEXT));
+        SOURCE, NO_CONNECTIONS, CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
     assertEquals(4, actions.size());
@@ -141,14 +144,50 @@ class DynamoVersionsTest {
   }
 
   @Test
+  void writesTheUsageOfEachConnectionAndMarksItInTheSameTransaction() {
+    dynamo.acceptsWrites();
+    ProcessSummary read = read(0);
+
+    await(versions.publish(read, published(read), SOURCE,
+        Set.of(new ConnectionId("c-2"), new ConnectionId("c-1")), CONTEXT));
+
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(8, actions.size());
+    var usage = actions.get(3).put().item();
+    assertEquals("WS#w-1#CONNECTION#c-1", usage.get("pk").s());
+    assertEquals("USAGE#p-1#0000000001", usage.get("sk").s());
+    var mark = actions.get(4).update();
+    assertEquals("WS#w-1#CONNECTION#c-1", mark.key().get("pk").s());
+    assertEquals("CONNECTION", mark.key().get("sk").s());
+    assertEquals("attribute_exists(pk)", mark.conditionExpression());
+    assertTrue(mark.expressionAttributeValues().get(":inUse").bool());
+    assertEquals("WS#w-1#CONNECTION#c-2",
+        actions.get(5).put().item().get("pk").s());
+    assertEquals("WS#w-1#IDEMPOTENCY#p-ana#key-1",
+        actions.get(7).put().item().get("pk").s());
+  }
+
+  @Test
+  void refusesThePublicationWhenAConnectionOfTheVersionIsGone() {
+    dynamo.refusesWrites(canceled(NONE, NONE, NONE, NONE, CONDITION_FAILED,
+        NONE));
+    ProcessSummary read = read(0);
+
+    assertEquals(ProcessError.Code.CONFLICT, codeOf(
+        () -> await(versions.publish(read, published(read), SOURCE,
+            Set.of(new ConnectionId("c-1")), CONTEXT))));
+  }
+
+  @Test
   void refusesARevisionThatAlreadyBecameAVersion() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, CONDITION_FAILED,
         CONDITION_FAILED, NONE));
     ProcessSummary read = read(0);
 
     assertEquals(ProcessError.Code.REVISION_ALREADY_PUBLISHED, codeOf(
-        () -> await(versions.publish(read, published(read), SOURCE,
-            CONTEXT))));
+        () -> await(
+            versions.publish(read, published(read), SOURCE, NO_CONNECTIONS,
+                CONTEXT))));
   }
 
   @Test
@@ -157,8 +196,9 @@ class DynamoVersionsTest {
     ProcessSummary read = read(0);
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED, codeOf(
-        () -> await(versions.publish(read, published(read), SOURCE,
-            CONTEXT))));
+        () -> await(
+            versions.publish(read, published(read), SOURCE, NO_CONNECTIONS,
+                CONTEXT))));
   }
 
   @Test
@@ -167,8 +207,9 @@ class DynamoVersionsTest {
     ProcessSummary read = read(0);
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED, codeOf(
-        () -> await(versions.publish(read, published(read), SOURCE,
-            CONTEXT))));
+        () -> await(
+            versions.publish(read, published(read), SOURCE, NO_CONNECTIONS,
+                CONTEXT))));
   }
 
   @Test
@@ -181,7 +222,7 @@ class DynamoVersionsTest {
         .put().item());
 
     VersionSummary answered = await(versions.publish(read, published(read),
-        SOURCE, CONTEXT));
+        SOURCE, NO_CONNECTIONS, CONTEXT));
 
     assertEquals(VersionItems.summary(item), answered);
   }

@@ -2,6 +2,7 @@ package dev.playground.process.core.application.service;
 
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.CommandContext;
+import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.ProcessDefinition;
 import dev.playground.process.core.domain.model.ProcessId;
@@ -21,7 +22,8 @@ import java.util.Set;
 
 /**
  * As versões em memória, com as mesmas recusas do adaptador: a revisão já
- * publicada e a definição que mudou.
+ * publicada, a definição que mudou e a conexão que não existe mais; a
+ * publicação marca as conexões da versão como usadas.
  */
 public class InMemoryVersions implements Versions {
 
@@ -30,17 +32,27 @@ public class InMemoryVersions implements Versions {
   private final InMemoryDefinitions definitions;
   private final InMemoryDraftDocuments documents;
   private final InMemoryReceipts receipts;
+  private final InMemoryConnections connections;
+  private final List<Set<ConnectionId>> connectionsByPublication = new ArrayList<>();
 
   public InMemoryVersions(InMemoryDefinitions definitions,
-      InMemoryDraftDocuments documents, InMemoryReceipts receipts) {
+      InMemoryDraftDocuments documents, InMemoryReceipts receipts,
+      InMemoryConnections connections) {
     this.definitions = definitions;
     this.documents = documents;
     this.receipts = receipts;
+    this.connections = connections;
   }
 
   public void clear() {
     versions.clear();
     publishedRevisions.clear();
+    connectionsByPublication.clear();
+  }
+
+  /** As conexões que cada publicação recebeu, na ordem das publicações. */
+  public List<Set<ConnectionId>> publishedConnections() {
+    return List.copyOf(connectionsByPublication);
   }
 
   public void put(WorkspaceId workspace, ProcessId id, StoredVersion version) {
@@ -71,9 +83,10 @@ public class InMemoryVersions implements Versions {
   @Override
   public Uni<VersionSummary> publish(ProcessSummary read,
       ProcessDefinition.Published published, DraftRevisionId source,
-      CommandContext context) {
+      Set<ConnectionId> used, CommandContext context) {
     return Uni.createFrom().item(() -> {
       WorkspaceId workspace = read.workspace();
+      connections.requireAll(workspace, used);
       if (!publishedRevisions.add(workspace.value() + "/" + read.id().value()
           + "/" + source.value())) {
         throw ProcessError.revisionAlreadyPublished("revisão já publicada");
@@ -88,6 +101,8 @@ public class InMemoryVersions implements Versions {
           json);
       put(workspace, read.id(), version);
       definitions.withLatestVersion(stored, published.version().number());
+      connections.markUsed(workspace, used);
+      connectionsByPublication.add(Set.copyOf(used));
       receipts.store(workspace, context, version.summary());
       return version.summary();
     });

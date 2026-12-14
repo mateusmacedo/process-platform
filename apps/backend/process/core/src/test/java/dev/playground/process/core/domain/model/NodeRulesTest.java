@@ -185,8 +185,8 @@ class NodeRulesTest {
 
     List<ValidationIssue> issues = validator.validate(around(message));
 
-    assertEquals(List.of("incomplete-recipient:m", "incomplete-channel:m"),
-        keys(issues));
+    assertEquals(List.of("incomplete-recipient:m", "incomplete-channel:m",
+        "activity-missing:m", "connection-missing:m"), keys(issues));
   }
 
   @Test

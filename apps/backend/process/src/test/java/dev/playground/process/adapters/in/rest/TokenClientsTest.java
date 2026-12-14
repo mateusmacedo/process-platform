@@ -83,6 +83,22 @@ class TokenClientsTest {
     }
 
     @Override
+    public ProcessConfig.Connections connections() {
+      return new ProcessConfig.Connections() {
+
+        @Override
+        public String secretPrefix() {
+          return "playground/test/process/connections/";
+        }
+
+        @Override
+        public boolean localDestinations() {
+          return false;
+        }
+      };
+    }
+
+    @Override
     public ProcessConfig.Token token() {
       return new ProcessConfig.Token() {
 

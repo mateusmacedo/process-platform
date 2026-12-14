@@ -3,8 +3,9 @@ openapi: 3.1.0
 components:
   headers:
     ETag:
-      description: "A revisão do recurso, entre aspas (como \"3\" na definição, ou\
-        \ o id da revisão no rascunho), que volta no If-Match do próximo comando."
+      description: "A revisão do recurso, entre aspas (como \"3\" na definição ou\
+        \ na conexão, ou o id da revisão no rascunho), que volta no If-Match do pró\
+        ximo comando."
       schema:
         type: string
     Location:
@@ -12,6 +13,13 @@ components:
       schema:
         type: string
   schemas:
+    ActivityTypesResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
     Boundary:
       type: object
       properties:
@@ -27,6 +35,50 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Span"
           - type: "null"
+    ChangeConnectionRequest:
+      type: object
+      properties:
+        name:
+          type:
+          - string
+          - "null"
+        type:
+          type:
+          - string
+          - "null"
+        destination:
+          type:
+          - string
+          - "null"
+        capacity:
+          type:
+          - integer
+          - "null"
+          format: int32
+        idempotencyHeader:
+          type:
+          - string
+          - "null"
+        authHeader:
+          type:
+          - string
+          - "null"
+        ratePerMinute:
+          type:
+          - integer
+          - "null"
+          format: int32
+        allowedRecipientDomains:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        secret:
+          type:
+          - string
+          - "null"
+          writeOnly: true
     ChangeProcessRequest:
       type: object
       properties:
@@ -54,6 +106,91 @@ components:
           $ref: "#/components/schemas/GroupEdgeEntry"
         lanes:
           $ref: "#/components/schemas/GroupLaneEntry"
+    ConnectionResponse:
+      type: object
+      properties:
+        connectionId:
+          type: string
+        workspaceId:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        destination:
+          type: string
+        capacity:
+          type: integer
+          format: int32
+        ratePerMinute:
+          type: integer
+          format: int32
+        idempotencyHeader:
+          type:
+          - string
+          - "null"
+        authHeader:
+          type:
+          - string
+          - "null"
+        allowedRecipientDomains:
+          type: array
+          items:
+            type: string
+        secretConfigured:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        revision:
+          type: integer
+          format: int64
+    ConnectionsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectionResponse"
+    CreateConnectionRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        destination:
+          type: string
+        capacity:
+          type:
+          - integer
+          - "null"
+          format: int32
+        idempotencyHeader:
+          type:
+          - string
+          - "null"
+        authHeader:
+          type:
+          - string
+          - "null"
+        ratePerMinute:
+          type:
+          - integer
+          - "null"
+          format: int32
+        allowedRecipientDomains:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        secret:
+          type:
+          - string
+          - "null"
+          writeOnly: true
     CreateProcessRequest:
       type: object
       properties:
@@ -324,6 +461,40 @@ components:
     Item:
       type: object
       properties:
+        name:
+          type: string
+        version:
+          type: integer
+          format: int32
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        connectionType:
+          type: string
+        profile:
+          type: string
+        safeToRepeat:
+          type: boolean
+        timeoutSeconds:
+          type: integer
+          format: int32
+        heartbeatSeconds:
+          type: integer
+          format: int32
+        retry:
+          $ref: "#/components/schemas/Retry"
+        input:
+          type: object
+          additionalProperties: {}
+        output:
+          type: object
+          additionalProperties: {}
+    Item1:
+      type: object
+      properties:
         kind:
           type: string
         inputLimit:
@@ -341,7 +512,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Field1"
-    Item1:
+    Item2:
       type: object
       properties:
         index:
@@ -440,7 +611,7 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Item"
+            $ref: "#/components/schemas/Item1"
     Outcome:
       type: object
       properties:
@@ -530,6 +701,21 @@ components:
           type: integer
           format: int32
         total:
+          type: integer
+          format: int32
+    Retry:
+      type: object
+      properties:
+        initialIntervalSeconds:
+          type: integer
+          format: int32
+        backoffCoefficient:
+          type: number
+          format: double
+        maximumIntervalSeconds:
+          type: integer
+          format: int32
+        maximumAttempts:
           type: integer
           format: int32
     RevisionRef:
@@ -627,7 +813,7 @@ components:
           $ref: "#/components/schemas/Times"
         item:
           anyOf:
-          - $ref: "#/components/schemas/Item1"
+          - $ref: "#/components/schemas/Item2"
           - type: "null"
     SimulationRequest:
       type: object
@@ -872,6 +1058,360 @@ components:
       scheme: bearer
       bearerFormat: JWT
 paths:
+  /v1/workspaces/{workspaceId}/activity-types:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "As atividades do catálogo, todas as versões"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityTypesResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Activity Types Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/connections:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo da conexão"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "As conexões do workspace, por nome"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionsResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Connections Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConnectionRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo da conexão"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "Conexão criada; o segredo, quando veio, está no cofre"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionResponse"
+        "409":
+          description: Outra conexão do workspace já tem o nome (connection_name_taken)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: O destino não serve ao tipo da conexão (invalid_destination)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      tags:
+      - Connections Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/connections/{connectionId}:
+    get:
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo da conexão"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "A conexão, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionResponse"
+        "404":
+          description: A conexão não existe no workspace (connection_not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View
+      tags:
+      - Connections Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo da conexão"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Conexão e segredo removidos
+        "404":
+          description: A conexão não existe no workspace (connection_not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Uma versão publicada usa a conexão (connection_in_use)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A conexão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Connections Resource
+      security:
+      - SecurityScheme: []
+    patch:
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeConnectionRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo da conexão"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Conexão alterada, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectionResponse"
+        "404":
+          description: A conexão não existe no workspace (connection_not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Outra conexão do workspace já tem o nome (connection_name_taken)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A conexão mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: O destino não serve ao tipo da conexão (invalid_destination)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Change
+      tags:
+      - Connections Resource
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/node-types:
     get:
       parameters:

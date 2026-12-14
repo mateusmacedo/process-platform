@@ -147,7 +147,15 @@ final class NodeRules {
             + "tarefa automatizada ou subprocesso."));
   }
 
+  /**
+   * O bloco que executa a atividade do catálogo opera pela atividade e pela
+   * conexão (ADR 0044): o sistema, o destinatário e o canal ficam só como
+   * descrição, sem aviso.
+   */
   private static List<ValidationIssue> operationalIssues(Node node) {
+    if (ActivityIssues.runsActivity(node)) {
+      return List.of();
+    }
     List<ValidationIssue> issues = new ArrayList<>();
     for (OperationalField entry : OPERATIONAL.getOrDefault(node.kind(),
         List.of())) {

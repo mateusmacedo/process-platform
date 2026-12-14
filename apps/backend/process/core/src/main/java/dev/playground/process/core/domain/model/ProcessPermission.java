@@ -4,14 +4,16 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
- * As permissões de processos que o {@code access} dá à pessoa em um workspace,
- * com o código que ele publica (ADR 0033).
+ * As permissões que o {@code access} dá à pessoa em um workspace e que o
+ * serviço usa, com o código que ele publica (ADR 0033): as de processos e a
+ * de administrar o workspace, que cuida das conexões (ADR 0044).
  */
 public enum ProcessPermission {
   READ("processes:read"),
   CREATE("processes:create"),
   UPDATE("processes:update"),
-  PUBLISH("processes:publish");
+  PUBLISH("processes:publish"),
+  MANAGE_WORKSPACE("workspace:manage");
 
   private final String value;
 

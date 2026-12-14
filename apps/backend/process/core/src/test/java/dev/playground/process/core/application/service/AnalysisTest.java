@@ -31,8 +31,7 @@ class AnalysisTest {
   private final Scenario scenario = new Scenario();
 
   private ValidateProcess validate() {
-    return new ValidateProcess(scenario.grants, scenario.definitions,
-        scenario.versions, scenario.validator);
+    return scenario.validateProcess();
   }
 
   private CompareRevisions compare() {

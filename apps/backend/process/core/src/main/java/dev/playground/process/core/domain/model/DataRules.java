@@ -1,5 +1,8 @@
 package dev.playground.process.core.domain.model;
 
+import dev.playground.process.graph.domain.model.ActivityBlocks;
+import dev.playground.process.graph.domain.model.ActivityField;
+import dev.playground.process.graph.domain.model.ActivityType;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.DataKeys;
 import dev.playground.process.graph.domain.model.DataMapping;
@@ -9,7 +12,9 @@ import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.OfferedStep;
+import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.model.StepField;
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -22,7 +27,13 @@ import java.util.Set;
 /**
  * Os dados que passam de um nó a outro: chaves que não servem ou se repetem e
  * expressões com erro de escrita ou que leem um dado que não existe
- * ({@code validation-data.ts}).
+ * ({@code validation-data.ts}), inclusive as da entrada da atividade
+ * (ADR 0044).
+ *
+ * <p>
+ * NOTE: o resultado de cada etapa é o da semântica que a publicação grava:
+ * no bloco que executa a atividade, a saída dela, e não os campos a
+ * preencher desenhados, que ficam sem conferência.
  */
 final class DataRules {
 
@@ -33,14 +44,21 @@ final class DataRules {
   private static final int SOURCE_PARTS = 3;
 
   private final ExpressionEngine expressions;
+  private final ActivityTypes activities;
 
+  /** Sem catálogo de atividades. */
   DataRules(ExpressionEngine expressions) {
+    this(expressions, ActivityTypes.none());
+  }
+
+  DataRules(ExpressionEngine expressions, ActivityTypes activities) {
     this.expressions = Objects.requireNonNull(expressions, "expressions");
+    this.activities = Objects.requireNonNull(activities, "activities");
   }
 
   /** {@code owner} é o subprocesso dono do canvas, ou {@code null}. */
   List<ValidationIssue> of(Graph graph, Node owner) {
-    List<OfferedStep> steps = OfferedStep.of(graph);
+    List<OfferedStep> steps = offeredSteps(graph);
     Set<String> inputs = owner == null ? null : declaredInputs(owner);
     Set<String> repeated = repeatedKeys(graph);
     List<ValidationIssue> issues = new ArrayList<>();
@@ -51,8 +69,8 @@ final class DataRules {
       }
       Set<String> upstream = GraphPaths.upstream(graph, node.id());
       DataContext context = new DataContext(steps, inputs, upstream);
-      issues.addAll(fieldKeyIssues(node));
-      issues.addAll(initialIssues(node, context));
+      issues.addAll(drawnFieldIssues(node, context));
+      issues.addAll(activityInputIssues(node, context));
       issues.addAll(ruleIssues(node, context));
       issues.addAll(subprocessIssues(node, context));
       issues.addAll(sourceIssues(graph, node, context));
@@ -94,7 +112,8 @@ final class DataRules {
       return false;
     }
     return graph.node(step.get().nodeId())
-        .map(owner -> OfferedStep.listKeys(owner).contains(parts[2]))
+        .map(owner -> OfferedStep.listKeys(owner, Semantics.CURRENT)
+            .contains(parts[2]))
         .orElse(false);
   }
 
@@ -146,6 +165,61 @@ final class DataRules {
           keyText(key) + " é usada por mais de um bloco"));
     }
     return List.of();
+  }
+
+  private List<OfferedStep> offeredSteps(Graph graph) {
+    return OfferedStep.of(graph, Semantics.CURRENT, activities);
+  }
+
+  /**
+   * As chaves e os valores iniciais dos campos a preencher desenhados; o
+   * bloco que executa a atividade não os usa, e o editor não os mostra.
+   */
+  private List<ValidationIssue> drawnFieldIssues(Node node,
+      DataContext context) {
+    if (ActivityIssues.runsActivity(node)) {
+      return List.of();
+    }
+    List<ValidationIssue> issues = new ArrayList<>(fieldKeyIssues(node));
+    issues.addAll(initialIssues(node, context));
+    return issues;
+  }
+
+  /**
+   * A expressão de cada campo da entrada da atividade, com o que a etapa
+   * enxerga. O campo que a atividade não tem e a segunda expressão do mesmo
+   * campo já são problemas do bloco ({@code ActivityRules}) e ficam de fora.
+   */
+  private List<ValidationIssue> activityInputIssues(Node node,
+      DataContext context) {
+    Optional<ActivityType> activity = ActivityIssues.runsActivity(node)
+        ? ActivityBlocks.activityOf(node).flatMap(activities::find)
+        : Optional.empty();
+    if (activity.isEmpty()) {
+      return List.of();
+    }
+    List<ValidationIssue> issues = new ArrayList<>();
+    Set<String> seen = new HashSet<>();
+    for (DataMapping mapping : node.data().inputMappings()) {
+      String expression = Names.trim(mapping.expression());
+      Optional<ActivityField> field = activity.get()
+          .inputField(mapping.key());
+      if (expression.isEmpty() || field.isEmpty()
+          || !seen.add(mapping.key())) {
+        continue;
+      }
+      String where = "o campo \"" + titleOf(field.get())
+          + "\" da entrada da atividade";
+      checked(node, "activity-input-expression", mapping.key(), where,
+          expression, context)
+          .map(issue -> issue.about(NodeField.INPUT_MAPPINGS))
+          .ifPresent(issues::add);
+    }
+    return issues;
+  }
+
+  private static String titleOf(ActivityField field) {
+    return field.title().isBlank() ? field.name() : field.title();
   }
 
   private static List<ValidationIssue> fieldKeyIssues(Node node) {
@@ -245,7 +319,7 @@ final class DataRules {
     Graph inner = node.data().process();
     List<OfferedStep> innerSteps = inner == null
         ? List.of()
-        : OfferedStep.of(inner);
+        : offeredSteps(inner);
     DataContext innerContext = new DataContext(innerSteps,
         declaredInputs(node), null);
     issues.addAll(mappingIssues(node, innerContext, node.data().dataOutputs(),

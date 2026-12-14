@@ -7,6 +7,8 @@ import static dev.playground.process.graph.domain.model.RunGraphs.branch;
 import static dev.playground.process.graph.domain.model.RunGraphs.gateway;
 import static dev.playground.process.graph.domain.model.RunGraphs.task;
 import static dev.playground.process.graph.domain.model.RunGraphs.withFields;
+import static dev.playground.process.graph.domain.model.TestActivities.HTTP_REQUEST;
+import static dev.playground.process.graph.domain.model.TestActivities.request;
 import static dev.playground.process.graph.domain.model.TestGraphs.around;
 import static dev.playground.process.graph.domain.model.TestGraphs.end;
 import static dev.playground.process.graph.domain.model.TestGraphs.graph;
@@ -35,6 +37,7 @@ import dev.playground.process.graph.domain.model.RunStepStates;
 import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.process.graph.domain.model.ScriptedExpressions;
 import dev.playground.process.graph.domain.model.Semantics;
+import dev.playground.process.graph.domain.model.TestActivities;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -305,6 +308,36 @@ class SimulationTest {
 
     assertEquals(Map.of("n", "1500", "d", "2026-12-08", "c", "B", "b", true,
         "t", "olá"), result.open().get(0).initialValues());
+  }
+
+  @Test
+  void asksTheResultOfTheActivityStepByTheOutputOfTheActivity() {
+    Simulation simulation = new Simulation(new ScriptedExpressions(),
+        TestActivities.catalog());
+
+    SimulationResult result = simulation.run(around(request("a")), Map.of(),
+        List.of(), PublishedGraphs.none(), Semantics.CURRENT);
+
+    RunOpenStep open = result.open().get(0);
+    assertEquals("a", open.step());
+    assertEquals(HTTP_REQUEST.resultFields(), open.fields());
+  }
+
+  @Test
+  void keepsTheSimulatedActivityResultByTheOutputNames() {
+    Simulation simulation = new Simulation(new ScriptedExpressions(),
+        TestActivities.catalog());
+    Map<String, Map<String, Object>> input = Map.of("a",
+        Map.of("body", "{}"));
+
+    SimulationResult result = simulation.run(around(request("a")), input,
+        List.of(new RunEvent.ActivityResult("a", null,
+            Map.of("status", 201.0))),
+        PublishedGraphs.none(), Semantics.CURRENT);
+
+    assertTrue(result.finished());
+    assertEquals(Map.of("status", 201.0, "body", "{}"),
+        result.data().get("a").values());
   }
 
   private static SimulationResult run(Graph drawing,

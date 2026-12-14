@@ -6,7 +6,9 @@ import java.util.Objects;
 
 /**
  * NOTE: o código é estável e é o que o entrypoint traduz para a fronteira; a
- * mensagem é segura para exibir a quem chama.
+ * mensagem é segura para exibir a quem chama. {@code fields} lista os campos
+ * recusados de um {@code invalid_input} que aponta o campo; nos outros erros,
+ * fica vazio.
  */
 public final class ProcessError extends RuntimeException {
 
@@ -20,7 +22,11 @@ public final class ProcessError extends RuntimeException {
     REVISION_ALREADY_PUBLISHED("revision_already_published"),
     PRECONDITION_REQUIRED("precondition_required"),
     IDEMPOTENCY_KEY_REUSED("idempotency_key_reused"),
-    INVALID_GRAPH("invalid_graph");
+    INVALID_GRAPH("invalid_graph"),
+    CONNECTION_NOT_FOUND("connection_not_found"),
+    CONNECTION_NAME_TAKEN("connection_name_taken"),
+    CONNECTION_IN_USE("connection_in_use"),
+    INVALID_DESTINATION("invalid_destination");
 
     private final String value;
 
@@ -33,29 +39,45 @@ public final class ProcessError extends RuntimeException {
     }
   }
 
+  /** Um campo recusado: o nome dele e o motivo, seguro para exibir. */
+  public record FieldRefusal(String name, String message) {
+    public FieldRefusal {
+      Objects.requireNonNull(name, "name");
+      Objects.requireNonNull(message, "message");
+    }
+  }
+
   private final Code code;
 
   /**
    * WHY: o erro nunca é serializado, porque o entrypoint o traduz na resposta
-   * dentro do processo; {@code transient} cumpre o {@code Serializable}
-   * herdado de {@code Throwable} sem exigir que {@link ValidationIssue} seja
-   * serializável.
+   * dentro do processo; {@code transient}, aqui e em {@code fields}, cumpre o
+   * {@code Serializable} herdado de {@code Throwable} sem exigir que
+   * {@link ValidationIssue} e {@link FieldRefusal} sejam serializáveis.
    */
   private final transient List<ValidationIssue> issues;
+  private final transient List<FieldRefusal> fields;
 
   private ProcessError(Code code, String message) {
-    this(code, message, List.of());
+    this(code, message, List.of(), List.of());
   }
 
   private ProcessError(Code code, String message,
-      List<ValidationIssue> issues) {
+      List<ValidationIssue> issues, List<FieldRefusal> fields) {
     super(message);
     this.code = Objects.requireNonNull(code, "code");
     this.issues = List.copyOf(issues);
+    this.fields = List.copyOf(fields);
   }
 
   public static ProcessError invalidInput(String message) {
     return new ProcessError(Code.INVALID_INPUT, message);
+  }
+
+  /** A entrada inválida que aponta os campos recusados em {@code fields}. */
+  public static ProcessError invalidInput(String message,
+      List<FieldRefusal> fields) {
+    return new ProcessError(Code.INVALID_INPUT, message, List.of(), fields);
   }
 
   public static ProcessError forbidden(String message) {
@@ -98,7 +120,27 @@ public final class ProcessError extends RuntimeException {
   /** O grafo tem erros que impedem a publicação; {@code issues} os lista. */
   public static ProcessError invalidGraph(String message,
       List<ValidationIssue> issues) {
-    return new ProcessError(Code.INVALID_GRAPH, message, issues);
+    return new ProcessError(Code.INVALID_GRAPH, message, issues, List.of());
+  }
+
+  /** A conexão não existe no workspace. */
+  public static ProcessError connectionNotFound(String message) {
+    return new ProcessError(Code.CONNECTION_NOT_FOUND, message);
+  }
+
+  /** Outra conexão do workspace já tem o nome. */
+  public static ProcessError connectionNameTaken(String message) {
+    return new ProcessError(Code.CONNECTION_NAME_TAKEN, message);
+  }
+
+  /** Uma versão publicada usa a conexão, que por isso não sai. */
+  public static ProcessError connectionInUse(String message) {
+    return new ProcessError(Code.CONNECTION_IN_USE, message);
+  }
+
+  /** O destino da conexão não serve ao tipo dela. */
+  public static ProcessError invalidDestination(String message) {
+    return new ProcessError(Code.INVALID_DESTINATION, message);
   }
 
   public Code code() {
@@ -108,5 +150,10 @@ public final class ProcessError extends RuntimeException {
   /** Os problemas do grafo, só no {@code invalid_graph}; vazia nos outros. */
   public List<ValidationIssue> issues() {
     return issues;
+  }
+
+  /** Os campos recusados, só no {@code invalid_input} que os aponta. */
+  public List<FieldRefusal> fields() {
+    return fields;
   }
 }

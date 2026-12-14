@@ -328,6 +328,30 @@
       "nodeId": "settle",
       "message": "Calcular a rescisão: a saída \"Prazo expirado\" não está conectada.",
       "severity": "error"
+    },
+    {
+      "key": "activity-missing:revoke",
+      "nodeId": "revoke",
+      "message": "Revogar contas e acessos: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:revoke",
+      "nodeId": "revoke",
+      "message": "Revogar contas e acessos: escolha a conexão que a atividade usa.",
+      "severity": "error"
+    },
+    {
+      "key": "activity-missing:notify",
+      "nodeId": "notify",
+      "message": "Comunicar a equipe: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:notify",
+      "nodeId": "notify",
+      "message": "Comunicar a equipe: escolha a conexão que a atividade usa.",
+      "severity": "error"
     }
   ]
 }

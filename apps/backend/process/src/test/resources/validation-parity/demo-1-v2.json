@@ -788,9 +788,21 @@
       "severity": "error"
     },
     {
+      "key": "activity-missing:remind",
+      "nodeId": "remind",
+      "message": "Lembrar a diretoria: escolha a atividade que o bloco executa.",
+      "severity": "error"
+    },
+    {
+      "key": "connection-missing:remind",
+      "nodeId": "remind",
+      "message": "Lembrar a diretoria: escolha a conexão que a atividade usa.",
+      "severity": "error"
+    },
+    {
       "key": "inner-issues:payment",
       "nodeId": "payment",
-      "message": "Pagamento: o canvas interno tem 1 problema.",
+      "message": "Pagamento: o canvas interno tem 3 problemas.",
       "severity": "error"
     }
   ]
