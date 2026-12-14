@@ -1,0 +1,123 @@
+{
+  "name": "activity-worker",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": [
+    "type:app",
+    "stack:go",
+    "platform:serverless",
+    "scope:activity-worker"
+  ],
+  "implicitDependencies": ["contracts"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.go",
+        "{projectRoot}/go.mod",
+        "{projectRoot}/go.sum",
+        {
+          "runtime": "go version"
+        },
+        "{workspaceRoot}/packages/contracts/activities/*.json"
+      ],
+      "metadata": {
+        "description": "Executa os testes Go"
+      },
+      "options": {
+        "cwd": "apps/backend/activity-worker",
+        "command": "go test -race -cover ./..."
+      },
+      "dependsOn": [
+        {
+          "projects": ["contracts"],
+          "target": "sync-go"
+        }
+      ]
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.go",
+        "{projectRoot}/go.mod",
+        "{projectRoot}/go.sum",
+        {
+          "runtime": "go version"
+        },
+        "{workspaceRoot}/tools/go-fmt-check.sh",
+        "{workspaceRoot}/packages/contracts/activities/*.json"
+      ],
+      "metadata": {
+        "description": "Confere o gofmt e roda o go vet"
+      },
+      "options": {
+        "cwd": "apps/backend/activity-worker",
+        "command": "bash ../../../tools/go-fmt-check.sh && go vet ./..."
+      },
+      "dependsOn": [
+        {
+          "projects": ["contracts"],
+          "target": "sync-go"
+        }
+      ]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.go",
+        "!{projectRoot}/**/*_test.go",
+        "{projectRoot}/go.mod",
+        "{projectRoot}/go.sum",
+        {
+          "runtime": "go version"
+        },
+        "{workspaceRoot}/packages/contracts/activities/*.json"
+      ],
+      "outputs": ["{projectRoot}/.bin"],
+      "metadata": {
+        "description": "Compila o binário estático do worker"
+      },
+      "options": {
+        "cwd": "apps/backend/activity-worker",
+        "command": "go build -trimpath -buildvcs=false -ldflags \"-s -w\" -o .bin/activity-worker ./cmd/activity-worker",
+        "env": {
+          "CGO_ENABLED": "0"
+        }
+      },
+      "dependsOn": [
+        {
+          "projects": ["contracts"],
+          "target": "sync-go"
+        }
+      ]
+    },
+    "docker:build": {
+      "executor": "nx:run-commands",
+      "dependsOn": [],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/container/image.sh build {projectName} {projectRoot}/Dockerfile"
+      }
+    },
+    "docker:run": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["docker:build"],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/container/image.sh run {projectName} --network playground-floci --env-from {projectRoot}/scripts/container-env.sh"
+      }
+    },
+    "docker:push-floci": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["docker:build"],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/container/image.sh push-floci {projectName}"
+      }
+    }
+  }
+}
