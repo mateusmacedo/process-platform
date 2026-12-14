@@ -1,11 +1,13 @@
 package dev.playground.process.graph.domain.model;
 
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -37,13 +39,13 @@ final class RunCompiler {
   /** O nível de um canvas, com as raias do documento e a profundidade. */
   private record Level(Graph graph, List<Lane> lanes,
       PublishedGraphs published, int depth, Semantics semantics,
-      boolean childRuns) {
+      boolean childRuns, ActivityTypes activities) {
   }
 
   static RunLevel compile(Graph graph, PublishedGraphs published,
-      Semantics semantics, boolean childRuns) {
+      Semantics semantics, boolean childRuns, ActivityTypes activities) {
     Level root = new Level(graph, graph.lanes(), published, 0, semantics,
-        childRuns);
+        childRuns, activities);
     RunLevel level = compileLevel(root);
     return level == null ? RunLevel.empty(semantics) : level;
   }
@@ -93,7 +95,7 @@ final class RunCompiler {
     boolean embedded = subprocess && child == null;
     return new RunStep(node, key, roleOf(level, node),
         exitsOf(level.graph(), node), boundariesOf(level.graph(), node),
-        fieldsOf(node),
+        fieldsOf(level, node),
         subprocess ? mappingsOf(node.data().dataInputs()) : List.of(),
         subprocess ? mappingsOf(node.data().dataOutputs()) : List.of(),
         embedded ? innerOf(level, node) : null, List.of(), child);
@@ -186,13 +188,19 @@ final class RunCompiler {
 
   /**
    * Os campos que dá para preencher, com a chave de cada um: nome sem
-   * espaço nas pontas e lista só com as opções escritas, sem repetir id.
+   * espaço nas pontas e lista só com as opções escritas, sem repetir id. No
+   * bloco que executa uma atividade, são as propriedades da saída dela.
    *
    * <p>
    * NOTE: no "para cada", o campo de lista fica de fora, porque o resultado
    * de cada campo já é uma lista, e não há lista de listas (ADR 0041).
    */
-  private static List<StepField> fieldsOf(Node node) {
+  private static List<StepField> fieldsOf(Level level, Node node) {
+    Optional<List<StepField>> activity = ActivityBlocks.activityResult(node,
+        level.semantics(), level.activities());
+    if (activity.isPresent()) {
+      return activity.get();
+    }
     if (!node.type().hasStepFields()) {
       return List.of();
     }
@@ -271,7 +279,8 @@ final class RunCompiler {
       return null;
     }
     return compileLevel(new Level(process, level.lanes(), level.published(),
-        level.depth() + 1, level.semantics(), level.childRuns()));
+        level.depth() + 1, level.semantics(), level.childRuns(),
+        level.activities()));
   }
 
   /**

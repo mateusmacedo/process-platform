@@ -1,10 +1,12 @@
 package dev.playground.process.graph.domain.model;
 
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -23,15 +25,29 @@ public record OfferedStep(String nodeId, String key, String name,
     data = List.copyOf(data);
   }
 
-  /** Os nós do nível que têm chave, com os dados de cada um. */
+  /**
+   * Os nós do nível que têm chave, com os dados de cada um, lendo os campos
+   * a preencher desenhados, como nas semânticas 1 e 2.
+   */
   public static List<OfferedStep> of(Graph graph) {
+    return of(graph, Semantics.FIRST, ActivityTypes.none());
+  }
+
+  /**
+   * Os nós do nível que têm chave, com os dados de cada um na semântica dada:
+   * no bloco que executa uma atividade do catálogo, as propriedades da saída
+   * dela ({@link ActivityBlocks#activityResult}).
+   */
+  public static List<OfferedStep> of(Graph graph, Semantics semantics,
+      ActivityTypes activities) {
     Map<String, String> keys = stepKeys(graph);
     List<OfferedStep> steps = new ArrayList<>();
     for (Node node : graph.nodes()) {
       String key = keys.get(node.id());
       if (key != null) {
+        List<String> results = resultData(node, semantics, activities);
         steps.add(new OfferedStep(node.id(), key, node.name(),
-            offeredData(node)));
+            offeredData(node, results)));
       }
     }
     return steps;
@@ -79,6 +95,17 @@ public record OfferedStep(String nodeId, String key, String name,
     return lists;
   }
 
+  /**
+   * As chaves dos campos de lista do resultado do nó na semântica dada; a
+   * saída de uma atividade não tem lista (ADR 0035).
+   */
+  public static List<String> listKeys(Node node, Semantics semantics) {
+    if (ActivityBlocks.runsActivity(node, semantics)) {
+      return List.of();
+    }
+    return listKeys(node);
+  }
+
   /** A chave de cada campo, pelo id do campo, com as do motor reservadas. */
   static Map<String, String> fieldKeys(List<StepField> fields) {
     Map<String, String> keys = new LinkedHashMap<>();
@@ -97,11 +124,33 @@ public record OfferedStep(String nodeId, String key, String name,
     return keys;
   }
 
-  private static List<String> offeredData(Node node) {
-    List<String> data = new ArrayList<>();
-    if (node.type().hasStepFields()) {
-      data.addAll(fieldData(node.data().fields()));
+  /**
+   * As chaves do resultado da etapa: o nome de cada propriedade da saída da
+   * atividade ou a chave de cada campo a preencher desenhado.
+   */
+  private static List<String> resultData(Node node, Semantics semantics,
+      ActivityTypes activities) {
+    Optional<List<StepField>> activity = ActivityBlocks.activityResult(node,
+        semantics, activities);
+    if (activity.isPresent()) {
+      return keysOf(activity.get());
     }
+    if (!node.type().hasStepFields()) {
+      return List.of();
+    }
+    return fieldData(node.data().fields());
+  }
+
+  private static List<String> keysOf(List<StepField> fields) {
+    List<String> keys = new ArrayList<>();
+    for (StepField field : fields) {
+      keys.add(field.key());
+    }
+    return keys;
+  }
+
+  private static List<String> offeredData(Node node, List<String> results) {
+    List<String> data = new ArrayList<>(results);
     if (node.kind() == NodeKind.SUBPROCESS) {
       data.addAll(outputData(node.data().dataOutputs()));
     }

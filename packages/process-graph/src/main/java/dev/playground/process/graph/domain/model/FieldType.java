@@ -18,6 +18,8 @@ public enum FieldType {
   DATE_TIME("date-time", String.class, null),
   NODE_REFERENCE("node-reference", String.class, null),
   BRANCH_REFERENCE("branch-reference", String.class, null),
+  ACTIVITY_REFERENCE("activity-reference", String.class, null),
+  CONNECTION_REFERENCE("connection-reference", String.class, null),
   BOOLEAN("boolean", Boolean.class, null),
   NUMBER("number", Double.class, null),
   DURATION("duration", Duration.class, null),

@@ -94,6 +94,11 @@ public record NodeData(Map<NodeField, Object> values) {
     return listOf(NodeField.DATA_OUTPUTS, DataMapping.class);
   }
 
+  /** A expressão de cada campo da entrada da atividade, vazio sem elas. */
+  public List<DataMapping> inputMappings() {
+    return listOf(NodeField.INPUT_MAPPINGS, DataMapping.class);
+  }
+
   /** O canvas interno do subprocesso, ou {@code null} sem ele. */
   public Graph process() {
     return (Graph) values.get(NodeField.PROCESS);

@@ -1,5 +1,6 @@
 package dev.playground.process.graph.domain.model;
 
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -35,7 +36,18 @@ public record RunLevel(String startId, List<RunStep> steps,
    */
   public static RunLevel of(Graph graph, PublishedGraphs published,
       Semantics semantics) {
-    return RunCompiler.compile(graph, published, semantics, false);
+    return of(graph, published, semantics, ActivityTypes.none());
+  }
+
+  /**
+   * O processo principal pronto para executar na semântica dada, com os
+   * campos do resultado de cada bloco que executa uma atividade lidos da
+   * saída dela no catálogo (ADR 0044).
+   */
+  public static RunLevel of(Graph graph, PublishedGraphs published,
+      Semantics semantics, ActivityTypes activities) {
+    return RunCompiler.compile(graph, published, semantics, false,
+        activities);
   }
 
   /**
@@ -45,7 +57,16 @@ public record RunLevel(String startId, List<RunStep> steps,
    */
   public static RunLevel withChildRuns(Graph graph, PublishedGraphs published,
       Semantics semantics) {
-    return RunCompiler.compile(graph, published, semantics, true);
+    return withChildRuns(graph, published, semantics, ActivityTypes.none());
+  }
+
+  /**
+   * O processo principal pronto para o workflow, com as execuções filhas e
+   * os campos do resultado das atividades lidos do catálogo (ADR 0044).
+   */
+  public static RunLevel withChildRuns(Graph graph, PublishedGraphs published,
+      Semantics semantics, ActivityTypes activities) {
+    return RunCompiler.compile(graph, published, semantics, true, activities);
   }
 
   /**
