@@ -2,6 +2,8 @@
 
 Os esquemas das mensagens entre os serviços (comandos, eventos e atividades), em JSON Schema 2020-12, com os exemplos válidos e inválidos de cada um ([ADR 0031](../../docs/adr/0031-contratos-entre-linguagens.md)). O contrato HTTP de cada serviço não mora aqui: é o OpenAPI gerado e versionado na pasta do serviço (`apps/backend/<serviço>/openapi/openapi.yaml`).
 
+Mora aqui também o catálogo das atividades automáticas ([ADR 0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)), uma entrada imutável por versão de atividade, que o `process` serve e o worker Go embute.
+
 Moram aqui também os casos de conformidade do dialeto de expressões CEL ([ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)), que o painel e o serviço `process` rodam para provar que calculam igual.
 
 Projeto Nx `contracts` (tags `type:lib` e `scope:shared`), criado pelo gerador `@nx/js:library`. O que ele entrega são os arquivos JSON; o `build` (`tsc`) só compila a conferência em `dist/`, que o `validate` roda.
@@ -36,11 +38,14 @@ packages/contracts/
   schemas/<nome>.v<n>.json                 um arquivo por mensagem e versão
   examples/<nome>.v<n>/valid/<caso>.json   exemplos que o esquema aceita
   examples/<nome>.v<n>/invalid/<caso>.json exemplos que o esquema recusa
+  activities/activity-type.schema.json     o meta-esquema de cada entrada do catálogo de atividades
+  activities/<nome>.v<n>.json              uma entrada por atividade e versão, imutável
   conformance/expression-cases.json        os casos de conformidade do dialeto de expressões
   src/check-contracts.ts                   a conferência do target validate: o relatório e a entrada
-  src/contract-sources.ts                  a leitura dos esquemas e dos exemplos
+  src/contract-sources.ts                  a leitura dos esquemas, dos exemplos e do catálogo
   src/schema-check.ts                      o nome, a identidade e a compilação de cada esquema
   src/example-check.ts                     os exemplos válidos e inválidos de cada esquema
+  src/activity-check.ts                    o meta-esquema e cada entrada do catálogo de atividades
 ```
 
 Cada esquema:
@@ -53,6 +58,19 @@ Cada esquema:
 - não fecha o objeto (`additionalProperties`): acrescentar um campo opcional na mesma versão é compatível, e o consumidor ignora o campo que não conhece. O `values` do `task.decided.v1` é um mapa, e o `additionalProperties` dele só tipa os valores.
 
 A outbox do `board` grava os mesmos campos do envelope, com o `body` como o texto JSON do fato; na mensagem, o `body` é o objeto.
+
+## Catálogo de atividades
+
+Cada versão de uma atividade automática é um arquivo de `activities/`, com o nome `<nome>.v<n>.json` ([ADR 0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)). A entrada é imutável: mudar o contrato de uma atividade é criar o arquivo da versão seguinte, e as duas convivem enquanto houver versão publicada de processo que use a anterior. No Temporal, a atividade se chama `<nome>.v<n>` (como `http.request.v1`).
+
+| Entrada                                                | Categoria | Conexão | O que faz                                                                                                      |
+| ------------------------------------------------------ | --------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| [`http.request.v1`](./activities/http.request.v1.json) | `request` | `http`  | Chama `method` em `path`, juntado ao destino da conexão, com `body` e `contentType`; devolve `status` e `body` |
+| [`email.send.v1`](./activities/email.send.v1.json)     | `message` | `email` | Envia `subject` e `body` para `to`, pelo remetente da conexão; devolve `messageId`                             |
+
+O meta-esquema [`activity-type.schema.json`](./activities/activity-type.schema.json) fixa os campos de cada entrada: `name`, `version`, `title`, `description`, `category` (`request` ou `message`; o envio de mensagem só aceita `message`), `connectionType` (`http` ou `email`), `profile` (o perfil de carga, que vira a fila de tarefas; hoje só `standard`), `safeToRepeat`, `timeoutSeconds`, `heartbeatSeconds`, `retry` (a política de tentativa do Temporal) e os esquemas `input` e `output`, no recorte do [ADR 0035](../../docs/adr/0035-campos-por-tipo-de-cartao-como-recorte-de-json-schema.md): objeto fechado, até 30 campos, cada um texto, número, sim ou não, data (`format: date`) ou lista de opções (`enum`), sempre com `title`.
+
+O `validate` confere o meta-esquema e, em cada entrada, o nome do arquivo igual a `<name>.v<version>`, o meta-esquema, o `heartbeatSeconds` menor que o `timeoutSeconds` e os esquemas de entrada e de saída compilando no Ajv estrito.
 
 ## Casos de conformidade das expressões
 
@@ -77,17 +95,18 @@ Para uma mensagem nova: crie o esquema em `schemas/`, pelo menos um exemplo em `
 
 ## Como cada linguagem lê
 
-- **Java**: lê os esquemas como recurso e valida com o `com.networknt:json-schema-validator` (ADR 0031), no publicador que entra com o barramento.
-- **Go**: um target deste projeto vai copiar os esquemas para o módulo do worker, que o `go:embed` só lê de dentro dele; entra com o primeiro worker.
+- **Java**: lê os esquemas como recurso e valida com o `com.networknt:json-schema-validator` (ADR 0031), no publicador que entra com o barramento. O `process` copia as entradas do catálogo de atividades para o classpath no build (`contracts/activities/`, com o índice `index.txt`) e as serve em `GET /v1/workspaces/{workspaceId}/activity-types`.
+- **Go**: o target `sync-go` copia as entradas do catálogo (`activities/<nome>.v<n>.json`, sem o meta-esquema) para `apps/backend/activity-worker/internal/catalog/entries/`, pasta ignorada pelo git, de onde o `go:embed` do worker as lê. Os esquemas de mensagem não vão para o Go enquanto nenhum serviço Go publicar ou consumir mensagem.
 - **Painel**: não lê os esquemas de mensagem; fala com os serviços só por HTTP, pelo BFF.
 
 ## Comandos
 
 ```bash
-pnpm nx run contracts:validate   # cada esquema no Ajv (modo estrito) e os exemplos de cada um
+pnpm nx run contracts:validate   # cada esquema no Ajv (modo estrito), os exemplos de cada um e o catálogo de atividades
+pnpm nx run contracts:sync-go    # copia as entradas do catálogo para o worker Go
 pnpm nx test contracts           # os testes da conferência, com os esquemas do projeto
 pnpm nx lint contracts
 pnpm nx typecheck contracts
 ```
 
-O `validate` roda no CI pelo `nx affected -t validate`, depois do `build`, com o compilado (`node dist/check-contracts.js`): o Node não troca o `.js` dos imports pelo `.ts` do fonte. Ele confere o nome de cada arquivo, o `$schema`, o `$id` e o `type`, compila o esquema no Ajv 8 (`Ajv2020`, modo estrito) e exige que cada exemplo válido passe e cada inválido falhe.
+O `validate` roda no CI pelo `nx affected -t validate`, depois do `build`, com o compilado (`node dist/check-contracts.js`): o Node não troca o `.js` dos imports pelo `.ts` do fonte. Ele confere o nome de cada arquivo, o `$schema`, o `$id` e o `type`, compila o esquema no Ajv 8 (`Ajv2020`, modo estrito) e exige que cada exemplo válido passe e cada inválido falhe; no catálogo de atividades, faz a conferência da seção "Catálogo de atividades".

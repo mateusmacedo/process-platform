@@ -20,6 +20,7 @@ const INVALID_PATH = `examples/${MESSAGE}/invalid/without-name.json`;
 const MISSING_ROOT = join(PROJECT_ROOT, 'does-not-exist');
 const MESSAGE_PARTS = ['type', 'body'];
 const PUBLISHING_SERVICES = ['board', 'run', 'task'];
+const PROJECT_ACTIVITIES = readContractSources(PROJECT_ROOT).activities;
 
 interface EnvelopeProperty {
   readonly name: string;
@@ -58,6 +59,7 @@ function sources(changes: Partial<ContractSources> = {}): ContractSources {
       file({ path: VALID_PATH, value: { type: MESSAGE, name: 'ok' } }),
       file({ path: INVALID_PATH, value: { type: MESSAGE } }),
     ],
+    activities: PROJECT_ACTIVITIES,
     ...changes,
   };
 }
@@ -135,9 +137,9 @@ describe('checkContracts: esquemas', () => {
   });
 
   it('acusa a falta de esquemas', () => {
-    expect(messagesOf({ schemas: [], examples: [] })).toEqual([
-      'schemas: nenhum esquema encontrado',
-    ]);
+    expect(
+      messagesOf({ schemas: [], examples: [], activities: PROJECT_ACTIVITIES }),
+    ).toEqual(['schemas: nenhum esquema encontrado']);
   });
 
   it('acusa o nome fora do padrão <nome>.v<n>.json', () => {
@@ -312,6 +314,7 @@ describe('readContractSources', () => {
     expect(readContractSources(MISSING_ROOT)).toEqual({
       schemas: [],
       examples: [],
+      activities: [],
     });
   });
 });
@@ -324,7 +327,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 14 esquemas e 175 exemplos conferidos',
+      'ok: 14 esquemas, 175 exemplos e 2 atividades conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });

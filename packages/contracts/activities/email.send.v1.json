@@ -1,0 +1,50 @@
+{
+  "name": "email.send",
+  "version": 1,
+  "title": "Envio de e-mail",
+  "description": "Envia um e-mail pelo remetente da conexão de e-mail do espaço.",
+  "category": "message",
+  "connectionType": "email",
+  "profile": "standard",
+  "safeToRepeat": false,
+  "timeoutSeconds": 30,
+  "heartbeatSeconds": 10,
+  "retry": {
+    "initialIntervalSeconds": 1,
+    "backoffCoefficient": 2,
+    "maximumIntervalSeconds": 60,
+    "maximumAttempts": 5
+  },
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "to": {
+        "type": "string",
+        "title": "Para"
+      },
+      "subject": {
+        "type": "string",
+        "title": "Assunto"
+      },
+      "body": {
+        "type": "string",
+        "title": "Mensagem"
+      }
+    },
+    "required": ["to", "subject", "body"]
+  },
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "messageId": {
+        "type": "string",
+        "title": "Identificador da mensagem"
+      }
+    },
+    "required": ["messageId"]
+  }
+}

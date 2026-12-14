@@ -8,7 +8,7 @@ import {
 } from './contract-sources.js';
 import { checkExamples, type Example } from './example-check.js';
 
-type JsonObject = Record<string, unknown>;
+export type JsonObject = Record<string, unknown>;
 
 export interface SchemaCheck {
   readonly file: ContractFile;
@@ -24,13 +24,13 @@ interface IdentityCheck {
   readonly schema: JsonObject;
 }
 
-interface CompileRequest {
+export interface CompileRequest {
   readonly ajv: Ajv2020;
   readonly path: string;
   readonly schema: JsonObject;
 }
 
-interface CompiledSchema {
+export interface CompiledSchema {
   readonly ok: true;
   readonly validate: ValidateFunction;
 }
@@ -101,7 +101,8 @@ function typeConstOf(schema: JsonObject): unknown {
   return type.const;
 }
 
-function compile(request: CompileRequest): CompiledSchema | Refusal {
+/** O esquema compilado no Ajv, ou o problema com o motivo da recusa. */
+export function compile(request: CompileRequest): CompiledSchema | Refusal {
   try {
     return { ok: true, validate: request.ajv.compile(request.schema) };
   } catch (error) {
@@ -115,6 +116,6 @@ function compile(request: CompileRequest): CompiledSchema | Refusal {
   }
 }
 
-function isJsonObject(value: unknown): value is JsonObject {
+export function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

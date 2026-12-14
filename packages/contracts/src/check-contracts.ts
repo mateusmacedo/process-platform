@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import { checkActivities } from './activity-check.js';
 import {
   type ContractProblem,
   type ContractSources,
@@ -14,6 +15,7 @@ export interface CheckReport {
   readonly problems: readonly ContractProblem[];
   readonly schemas: number;
   readonly examples: number;
+  readonly activities: number;
 }
 
 export interface CheckLog {
@@ -67,10 +69,13 @@ export function checkContracts(sources: ContractSources): CheckReport {
       });
     }
   }
+  const activities = checkActivities({ files: sources.activities, ajv });
+  problems.push(...activities.problems);
   return {
     problems,
     schemas: sources.schemas.length,
     examples: sources.examples.length,
+    activities: activities.entries,
   };
 }
 
@@ -83,7 +88,7 @@ export function main(options: MainOptions): number {
     return 1;
   }
   options.log.info(
-    `ok: ${report.schemas} esquemas e ${report.examples} exemplos conferidos`,
+    `ok: ${report.schemas} esquemas, ${report.examples} exemplos e ${report.activities} atividades conferidos`,
   );
   return 0;
 }
