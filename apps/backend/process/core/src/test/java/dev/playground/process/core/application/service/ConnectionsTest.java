@@ -143,11 +143,11 @@ class ConnectionsTest {
   @Test
   void doesNotCreateTheConnectionWhenTheVaultFails() {
     scenario.secrets.failNextStore(new IllegalStateException("cofre fora"));
+    Uni<Connection> creating = create().execute(new CreateConnection.Command(
+        WS, "Pedidos", "http", API, null, null, "Authorization", null, null,
+        ConnectionSecret.of(TOKEN)));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(create().execute(new CreateConnection.Command(WS,
-            "Pedidos", "http", API, null, null, "Authorization", null, null,
-            ConnectionSecret.of(TOKEN)))));
+    assertThrows(IllegalStateException.class, () -> await(creating));
     assertEquals(0, scenario.connections.size());
   }
 

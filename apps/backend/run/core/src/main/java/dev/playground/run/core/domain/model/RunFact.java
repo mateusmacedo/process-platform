@@ -31,7 +31,7 @@ public sealed interface RunFact {
   String type();
 
   /** O fato que muda um incidente, que tem item próprio na projeção. */
-  interface AboutIncident {
+  sealed interface AboutIncident extends RunFact {
 
     String incidentId();
   }
@@ -48,7 +48,6 @@ public sealed interface RunFact {
       String activationId, String step, String stepName, String cause,
       Optional<String> milestone, Optional<Incident.Detail> detail)
       implements
-        RunFact,
         AboutIncident {
 
     /** O incidente que não vem da atividade, sem o motivo da falha. */
@@ -72,7 +71,7 @@ public sealed interface RunFact {
   record IncidentResolutionRequested(Occurrence occurrence, String incidentId,
       String activationId, String kind, Optional<String> exit,
       Map<String, Object> values, Optional<TaskAssignee> assignee,
-      Optional<String> note) implements RunFact, AboutIncident {
+      Optional<String> note) implements AboutIncident {
 
     public IncidentResolutionRequested {
       values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
@@ -92,10 +91,7 @@ public sealed interface RunFact {
    * com a frase do interpretador).
    */
   record IncidentResolutionRejected(Occurrence occurrence, String incidentId,
-      String reason, Optional<String> message)
-      implements
-        RunFact,
-        AboutIncident {
+      String reason, Optional<String> message) implements AboutIncident {
 
     @Override
     public String type() {
@@ -105,7 +101,7 @@ public sealed interface RunFact {
 
   /** O motor aplicou a resolução do incidente, com o tipo dela. */
   record IncidentResolved(Occurrence occurrence, String incidentId,
-      String activationId, String kind) implements RunFact, AboutIncident {
+      String activationId, String kind) implements AboutIncident {
 
     @Override
     public String type() {
@@ -118,7 +114,7 @@ public sealed interface RunFact {
    * ({@code interrupted}) ou com o caminho terminado ({@code path_ended}).
    */
   record IncidentWithdrawn(Occurrence occurrence, String incidentId,
-      String activationId, String reason) implements RunFact, AboutIncident {
+      String activationId, String reason) implements AboutIncident {
 
     @Override
     public String type() {

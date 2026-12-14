@@ -1554,9 +1554,11 @@ public class InterpreterWorkflow implements RunWorkflow {
       Incident.Detail detail) {
     String id = openIncidents.openOnStep(Incident.Cause.ACTIVITY_FAILED,
         step);
-    log.warn("Atividade não saiu do workflow; a etapa para num incidente"
-        + " run={} ativação={} código={} motivo={}", input.runId(),
-        step.token(), detail.code().orElse(null), detail.message());
+    if (log.isWarnEnabled()) {
+      log.warn("Atividade não saiu do workflow; a etapa para num incidente"
+          + " run={} ativação={} código={} motivo={}", input.runId(),
+          step.token(), detail.code().orElse(null), detail.message());
+    }
     return EffectViews.activityIncident(step, id,
         Incident.Cause.ACTIVITY_FAILED, detail);
   }
@@ -1603,9 +1605,11 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (step == null) {
       return;
     }
-    log.warn("Atividade parou num incidente run={} ativação={} origem={}"
-        + " código={} motivo={}", input.runId(), activation, cause.value(),
-        detail.code().orElse(null), detail.message());
+    if (log.isWarnEnabled()) {
+      log.warn("Atividade parou num incidente run={} ativação={} origem={}"
+          + " código={} motivo={}", input.runId(), activation, cause.value(),
+          detail.code().orElse(null), detail.message());
+    }
     openActivityIncident(step, cause, detail,
         input.runId() + ACTIVITY_ENDED + activation);
   }

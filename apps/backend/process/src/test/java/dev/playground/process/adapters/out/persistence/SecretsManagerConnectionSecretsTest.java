@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.ConnectionSecret;
+import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -133,9 +134,9 @@ class SecretsManagerConnectionSecretsTest {
   void passesOnAnyOtherFailureOfTheVault() {
     client.deleteFailure = AwsServiceException.builder().message("down")
         .build();
+    Uni<Void> removing = secrets.remove(WS, ID);
 
-    assertThrows(AwsServiceException.class,
-        () -> await(secrets.remove(WS, ID)));
+    assertThrows(AwsServiceException.class, () -> await(removing));
   }
 
   @Test
