@@ -11,7 +11,7 @@ Fatos que limitam a decisão:
 
 - A versão publicada é imutável e coberta por um hash do grafo (ADR 0039), e nada nela diz com qual semântica foi publicada. O `Workflow.getVersion` protege execuções abertas quando o código do workflow muda, e não um início novo de uma versão antiga.
 - No Temporal, `signal` não tem identificador nem deduplicação; `update` tem `updateId` e validador, que o `run` já usa nas decisões ([ADR 0032](./0032-outbox-eventos-e-idempotencia.md)).
-- Só o worker fala com o Temporal; a API do `run` grava a projeção e manda comandos internos por fila ([ADR 0040](./0040-topologia-de-mensagens-da-execucao.md)).
+- Só o worker fala com o Temporal (e o `activity-worker`, só para servir atividades, pelo [ADR 0044](./0044-atividades-automaticas-e-conectores-no-worker-go.md)); a API do `run` grava a projeção e manda comandos internos por fila ([ADR 0040](./0040-topologia-de-mensagens-da-execucao.md)).
 - O `task` recusa decisão desde o `dueAt` da tarefa e não muda o prazo; o `board` libera o cartão no `run.closed.v1` só quando o `runId` é o do cartão (ADR 0040).
 - No `run`, `Intervention` já é o pedido de cancelar, pausar ou retomar.
 - As tarefas automatizadas ainda são concluídas por pessoa; atividades reais chegam com o `activity-worker` (Go).
@@ -42,7 +42,7 @@ Fatos que limitam a decisão:
 
 **Estado e política no interpretador.** Como no [ADR 0041](./0041-listas-laco-declarado-e-para-cada.md), estado e política ficam no interpretador puro ou no workflow, com cada mudança de comandos atrás de um marcador `Workflow.getVersion` e um histórico gravado no teste de replay.
 
-**Fora desta decisão.** A política de falha da tarefa automatizada e a resolução "verificar efeito incerto" chegam com as atividades reais. A tela não acompanha a execução ao vivo: relê ao voltar para a aba e depois de cada pedido, até existir o tempo real.
+**Fora desta decisão.** A política de falha da tarefa automatizada e a resolução "verificar efeito incerto" chegam com as atividades reais ([ADR 0044](./0044-atividades-automaticas-e-conectores-no-worker-go.md)). A tela não acompanha a execução ao vivo: relê ao voltar para a aba e depois de cada pedido, até existir o tempo real.
 
 Alternativas recusadas:
 
