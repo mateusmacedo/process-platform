@@ -11,9 +11,9 @@ Trocar as regras fixas do quadro por automações configuráveis (gatilho, condi
 - Painel: seis regras fixas por quadro, ligadas e desligadas por caixa de marcação (`apps/frontend/backoffice/src/app/(painel)/quadro/model/rules.ts`, `BoardRules` em `quadro/model/board.ts`, tela em `quadro/dialogs/board-rules-field.tsx`). Três são **barreiras** de entrada na coluna de conclusão (`parentWaitsChildren`, `doneWaitsProcess`, `doneWaitsBlockers`, em `quadro/model/done-guard.ts`), duas são **reações** a mudanças (`parentFollowsChildren`, `processEndMovesCard`) e uma age na **criação** do cartão filho (`childInherits`, em `quadro/model/child-inherit.ts`).
 - As reações rodam em rodadas até o quadro parar de mudar, com teto de 50 rodadas (`SETTLE_LIMIT` em `quadro/model/reactions.ts`), no navegador, como um passo só do desfazer.
 - Depois da 01 e da 03 (planos): as seis regras passam ao backend como regras fixas (01.13, 01.18 e 03.17), o código delas sai do painel, e a tela de ligar e desligar continua gravando as regras no quadro.
-- Conectores dentro de processos (07): atividade HTTP com proteção de destino, e-mail pelo SES, conexões do workspace com segredo no Secrets Manager (prefixo `playground/local/workflow/connections/<workspace>/`) e limite agregado por destino (P28). Identidade de sistemas externos: P30.
+- Conectores dentro de processos (07): atividade HTTP com proteção de destino, e-mail pelo SES, conexões do workspace com segredo no Secrets Manager (prefixo `playground/local/process/connections/<workspace>/`, ADR 0044) e limite agregado por destino (P28). Identidade de sistemas externos: P30.
 - Eventos de domínio `card.*.v1` (01), `task.decided.v1` e `run.closed.v1` (03), com envelope `eventId`, `correlationId`, `causationId` e `origin` (00.15), publicados no barramento pela outbox.
-- Sinais externos deduplicados: `POST /v1/runs/{id}/signals` (06), com credencial de sistema prevista na 07.
+- Sinais externos deduplicados: `POST /v1/runs/{id}/signals` (06), com credencial de sistema desta entrega: a P30, decidida no 07.1, passou para cá a credencial de cliente por workspace, junto da entrada externa.
 - Não existem automação configurável, webhook de saída, entrada de sistema externo nem agenda de usuário; o EventBridge Scheduler só é provado na 00.7.
 
 ## Escopo
