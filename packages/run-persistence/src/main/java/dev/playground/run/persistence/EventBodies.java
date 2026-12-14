@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.RunFact;
+import dev.playground.run.core.domain.model.RunFact.ActivityCompleted;
+import dev.playground.run.core.domain.model.RunFact.ActivityStarted;
+import dev.playground.run.core.domain.model.RunFact.ActivityWithdrawn;
 import dev.playground.run.core.domain.model.RunFact.CancellationRequested;
 import dev.playground.run.core.domain.model.RunFact.ChildClosed;
 import dev.playground.run.core.domain.model.RunFact.ChildStarted;
@@ -66,6 +69,8 @@ final class EventBodies {
   private static final String CHILD = "childRunId";
   private static final String COMPENSATION_OF = "compensationOf";
   private static final String CAUSE = "cause";
+  private static final String ACTIVITY_TITLE = "activityTitle";
+  private static final String MESSAGE = "message";
 
   private EventBodies() {
   }
@@ -149,6 +154,21 @@ final class EventBodies {
       case CompensationCompleted completed -> run(completed)
           .put(ACTIVATION, completed.activationId())
           .put(COMPENSATION_OF, completed.compensationOf());
+      case ActivityStarted started -> run(started)
+          .put(ACTIVATION, started.activationId()).put(STEP, started.step())
+          .put(STEP_NAME, started.stepName())
+          .put("activityType", started.activityType())
+          .put(ACTIVITY_TITLE, started.activityTitle())
+          .put("connectionName", started.connectionName())
+          .put("effectKey", started.effectKey());
+      case ActivityCompleted completed -> run(completed)
+          .put(ACTIVATION, completed.activationId())
+          .put(STEP, completed.step()).put(STEP_NAME, completed.stepName())
+          .put(ACTIVITY_TITLE, completed.activityTitle())
+          .put("summary", completed.summary());
+      case ActivityWithdrawn withdrawn -> run(withdrawn)
+          .put(ACTIVATION, withdrawn.activationId())
+          .put(REASON, withdrawn.reason());
     };
     return JsonText.write(body);
   }
@@ -171,6 +191,11 @@ final class EventBodies {
         .put(ACTIVATION, opened.activationId()).put(STEP, opened.step())
         .put(STEP_NAME, opened.stepName()).put(CAUSE, opened.cause());
     opened.milestone().ifPresent(key -> body.put(MILESTONE, key));
+    opened.detail().ifPresent(detail -> {
+      ObjectNode reason = body.putObject("detail");
+      detail.code().ifPresent(code -> reason.put("code", code));
+      reason.put(MESSAGE, detail.message());
+    });
     return body;
   }
 
@@ -192,7 +217,7 @@ final class EventBodies {
   }
 
   private static ObjectNode message(ObjectNode body, Optional<String> text) {
-    text.ifPresent(found -> body.put("message", found));
+    text.ifPresent(found -> body.put(MESSAGE, found));
     return body;
   }
 
@@ -294,7 +319,7 @@ final class EventBodies {
   private static ObjectNode rejected(DecisionRejected rejected) {
     ObjectNode body = run(rejected).put(TASK, rejected.taskId())
         .put(REASON, rejected.reason());
-    rejected.message().ifPresent(text -> body.put("message", text));
+    rejected.message().ifPresent(text -> body.put(MESSAGE, text));
     return body;
   }
 

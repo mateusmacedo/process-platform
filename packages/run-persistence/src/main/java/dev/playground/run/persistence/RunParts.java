@@ -40,8 +40,10 @@ final class RunParts {
    * {@code dueAt}, na espera por tempo e na espera por sinal com prazo; e
    * {@code eventName} e {@code signalReceivedAt}, na espera por sinal; e
    * {@code incidentId}, na etapa parada num incidente; e
-   * {@code childRunId}, na etapa que espera a execução filha; e
-   * {@code compensationOf}, na tarefa de compensação. Todos saem do JSON
+   * {@code childRunId}, na etapa que espera a execução filha;
+   * {@code compensationOf}, na tarefa de compensação; e
+   * {@code activityTitle}, o título da atividade, na etapa que espera o
+   * worker. Todos saem do JSON
    * quando faltam, e a ativação gravada antes deles é lida sem eles.
    */
   record ActivationEntry(String id, String step, String stepName,
@@ -52,19 +54,27 @@ final class RunParts {
       @JsonInclude(JsonInclude.Include.NON_NULL) String signalReceivedAt,
       @JsonInclude(JsonInclude.Include.NON_NULL) String incidentId,
       @JsonInclude(JsonInclude.Include.NON_NULL) String childRunId,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String compensationOf) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String compensationOf,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String activityTitle) {
   }
 
   /**
    * NOTE: {@code milestone} só existe na espera por vaga vencida,
-   * {@code form}, no incidente de uma tarefa, e {@code resolution}, no
-   * incidente resolvido.
+   * {@code form}, no incidente de uma tarefa, {@code resolution}, no
+   * incidente resolvido, e {@code detail}, no incidente da atividade.
    */
   record IncidentEntry(String id, String activationId, String step,
       String stepName, String cause, String state, String openedAt,
       @JsonInclude(JsonInclude.Include.NON_NULL) String milestone,
       @JsonInclude(JsonInclude.Include.NON_NULL) FormEntry form,
-      @JsonInclude(JsonInclude.Include.NON_NULL) ResolutionEntry resolution) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) ResolutionEntry resolution,
+      @JsonInclude(JsonInclude.Include.NON_NULL) DetailEntry detail) {
+  }
+
+  /** NOTE: {@code code} falta no efeito incerto informado sem código. */
+  record DetailEntry(
+      @JsonInclude(JsonInclude.Include.NON_NULL) String code,
+      String message) {
   }
 
   record FormEntry(String kind, String resolution, List<OptionEntry> choices,
@@ -139,7 +149,8 @@ final class RunParts {
               .orElse(null),
           activation.incident().map(IncidentId::value).orElse(null),
           activation.childRun().map(RunId::value).orElse(null),
-          activation.compensationOf().orElse(null)));
+          activation.compensationOf().orElse(null),
+          activation.activityTitle().orElse(null)));
     }
     return JsonText.write(entries);
   }
@@ -161,7 +172,8 @@ final class RunParts {
           Optional.ofNullable(entry.signalReceivedAt()).map(Instant::parse),
           Optional.ofNullable(entry.incidentId()).map(IncidentId::new),
           Optional.ofNullable(entry.childRunId()).map(RunId::new),
-          Optional.ofNullable(entry.compensationOf())));
+          Optional.ofNullable(entry.compensationOf()),
+          Optional.ofNullable(entry.activityTitle())));
     }
     return activations;
   }
@@ -196,7 +208,9 @@ final class RunParts {
         incident.cause().value(), incident.state().value(),
         incident.openedAt().toString(), incident.milestone().orElse(null),
         incident.form().map(RunParts::formEntry).orElse(null),
-        incident.resolution().map(RunParts::resolutionEntry).orElse(null));
+        incident.resolution().map(RunParts::resolutionEntry).orElse(null),
+        incident.detail().map(detail -> new DetailEntry(
+            detail.code().orElse(null), detail.message())).orElse(null));
   }
 
   private static Incident incidentOf(IncidentEntry entry) {
@@ -210,7 +224,10 @@ final class RunParts {
         Instant.parse(entry.openedAt()),
         Optional.ofNullable(entry.milestone()),
         Optional.ofNullable(entry.form()).map(RunParts::formOf),
-        Optional.ofNullable(entry.resolution()).map(RunParts::resolutionOf));
+        Optional.ofNullable(entry.resolution()).map(RunParts::resolutionOf),
+        Optional.ofNullable(entry.detail())
+            .map(detail -> new Incident.Detail(
+                Optional.ofNullable(detail.code()), detail.message())));
   }
 
   private static FormEntry formEntry(TaskForm form) {
