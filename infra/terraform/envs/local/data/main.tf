@@ -1,6 +1,11 @@
 locals {
   name = "playground-local"
 
+  # NOTE: prefixo dos segredos das conexões do process (ADR 0044). O process os
+  # cria, troca e apaga no Secrets Manager, e o activity-worker só os lê; os
+  # dois alcançam só segredos com este prefixo, pelo ARN curinga do contrato.
+  connections_secret_prefix = "playground/local/process/connections/"
+
   tags = {
     app        = "playground"
     stage      = "local"
@@ -112,6 +117,20 @@ module "task_table" {
   ]
 }
 
+# NOTE: tabela própria do activity-worker (ADR 0044): o registro de efeito de
+# cada atividade (EFFECT#<chave>) e as vagas por conexão (CONN#<workspace>#<conexão>),
+# com escrita condicional, nas chaves PK e SK do desenho; o TTL limpa os
+# efeitos antigos e as vagas de conexões apagadas.
+module "activity_worker_table" {
+  source = "../../../modules/dynamodb-table"
+
+  name                = "${local.name}-activity-worker"
+  hash_key            = "PK"
+  range_key           = "SK"
+  deletion_protection = false
+  ttl_attribute       = "expiresAt"
+}
+
 # NOTE: o grafo de cada revisão do rascunho do process, um objeto imutável por
 # revisão (ADR 0039). O painel nunca fala com o bucket. O Floci é descartável, e
 # o destroy local leva os objetos junto.
@@ -216,6 +235,10 @@ module "domain_bus" {
   }
 }
 
+data "aws_caller_identity" "current" {}
+
+data "aws_partition" "current" {}
+
 # NOTE: o contrato da camada de dados (L2); os serviços leem só daqui (ADR 0004).
 module "contract" {
   source = "../../../modules/ssm-contract"
@@ -225,36 +248,40 @@ module "contract" {
   layer  = "L2"
 
   parameters = {
-    "access/table/name"             = module.access_table.name
-    "access/table/arn"              = module.access_table.arn
-    "board/table/name"              = module.board_table.name
-    "board/table/arn"               = module.board_table.arn
-    "board/table/stream-arn"        = module.board_table.stream_arn
-    "board/attachments-bucket/name" = module.board_attachments.name
-    "board/attachments-bucket/arn"  = module.board_attachments.arn
-    "process/table/name"            = module.process_table.name
-    "process/table/arn"             = module.process_table.arn
-    "run/table/name"                = module.run_table.name
-    "run/table/arn"                 = module.run_table.arn
-    "run/table/stream-arn"          = module.run_table.stream_arn
-    "task/table/name"               = module.task_table.name
-    "task/table/arn"                = module.task_table.arn
-    "task/table/stream-arn"         = module.task_table.stream_arn
-    "events/domain-bus/name"        = module.domain_bus.name
-    "events/domain-bus/arn"         = module.domain_bus.arn
-    "run/inbox-queue/url"           = module.run_inbox.url
-    "run/inbox-queue/arn"           = module.run_inbox.arn
-    "run/inbox-dlq/url"             = module.run_inbox.dlq_url
-    "run/inbox-dlq/arn"             = module.run_inbox.dlq_arn
-    "task/inbox-queue/url"          = module.task_inbox.url
-    "task/inbox-queue/arn"          = module.task_inbox.arn
-    "task/inbox-dlq/url"            = module.task_inbox.dlq_url
-    "task/inbox-dlq/arn"            = module.task_inbox.dlq_arn
-    "board/inbox-queue/url"         = module.board_inbox.url
-    "board/inbox-queue/arn"         = module.board_inbox.arn
-    "board/inbox-dlq/url"           = module.board_inbox.dlq_url
-    "board/inbox-dlq/arn"           = module.board_inbox.dlq_arn
-    "process/drafts-bucket/name"    = module.process_drafts.name
-    "process/drafts-bucket/arn"     = module.process_drafts.arn
+    "access/table/name"                      = module.access_table.name
+    "access/table/arn"                       = module.access_table.arn
+    "board/table/name"                       = module.board_table.name
+    "board/table/arn"                        = module.board_table.arn
+    "board/table/stream-arn"                 = module.board_table.stream_arn
+    "board/attachments-bucket/name"          = module.board_attachments.name
+    "board/attachments-bucket/arn"           = module.board_attachments.arn
+    "process/table/name"                     = module.process_table.name
+    "process/table/arn"                      = module.process_table.arn
+    "run/table/name"                         = module.run_table.name
+    "run/table/arn"                          = module.run_table.arn
+    "run/table/stream-arn"                   = module.run_table.stream_arn
+    "task/table/name"                        = module.task_table.name
+    "task/table/arn"                         = module.task_table.arn
+    "task/table/stream-arn"                  = module.task_table.stream_arn
+    "events/domain-bus/name"                 = module.domain_bus.name
+    "events/domain-bus/arn"                  = module.domain_bus.arn
+    "run/inbox-queue/url"                    = module.run_inbox.url
+    "run/inbox-queue/arn"                    = module.run_inbox.arn
+    "run/inbox-dlq/url"                      = module.run_inbox.dlq_url
+    "run/inbox-dlq/arn"                      = module.run_inbox.dlq_arn
+    "task/inbox-queue/url"                   = module.task_inbox.url
+    "task/inbox-queue/arn"                   = module.task_inbox.arn
+    "task/inbox-dlq/url"                     = module.task_inbox.dlq_url
+    "task/inbox-dlq/arn"                     = module.task_inbox.dlq_arn
+    "board/inbox-queue/url"                  = module.board_inbox.url
+    "board/inbox-queue/arn"                  = module.board_inbox.arn
+    "board/inbox-dlq/url"                    = module.board_inbox.dlq_url
+    "board/inbox-dlq/arn"                    = module.board_inbox.dlq_arn
+    "process/drafts-bucket/name"             = module.process_drafts.name
+    "process/drafts-bucket/arn"              = module.process_drafts.arn
+    "process/connections-secret-prefix/name" = local.connections_secret_prefix
+    "process/connections-secret-prefix/arn"  = "arn:${data.aws_partition.current.partition}:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:${local.connections_secret_prefix}*"
+    "activity-worker/table/name"             = module.activity_worker_table.name
+    "activity-worker/table/arn"              = module.activity_worker_table.arn
   }
 }

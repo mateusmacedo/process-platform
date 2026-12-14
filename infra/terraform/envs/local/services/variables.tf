@@ -39,7 +39,9 @@ variable "services" {
     leva ao container o valor de uma chave do contrato SSM (variável => chave),
     com parameter_host trocando, nesses valores, o endereço do Floci visto do
     host (from) pelo visto da rede dos containers (to); task_permissions dá à
-    role da task as ações sobre os ARNs de chaves do contrato;
+    role da task as ações sobre os ARNs de chaves do contrato, com conditions
+    opcionais (operador, chave de condição e os valores de chaves do
+    contrato);
     image_tag_variable é a variável do container que recebe a tag da imagem
     (o build id do Worker Versioning do run-worker).
   EOT
@@ -64,6 +66,11 @@ variable "services" {
     task_permissions = optional(list(object({
       actions             = list(string)
       resource_parameters = list(string)
+      conditions = optional(list(object({
+        test             = string
+        variable         = string
+        value_parameters = list(string)
+      })), [])
     })), [])
   }))
 

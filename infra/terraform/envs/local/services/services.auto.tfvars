@@ -21,6 +21,16 @@
 # Manager (ADR 0033 e ADR 0040). A tag da imagem é o build id do Worker
 # Versioning (ADR 0029): depois do apply, pnpm nx promote run-worker marca a
 # versão como a corrente.
+#
+# activity-worker (ADR 0044): worker de atividades do Temporal em Go, sem
+# tráfego, só no ECS, na fila activity-standard, sem Worker Versioning (a
+# compatibilidade é o nome versionado da atividade). A saúde é o subcomando do
+# próprio binário, porque a imagem distroless não tem curl. Lê e grava a
+# própria tabela (efeitos, vagas e janela por minuto), lê só os segredos do
+# prefixo das conexões e envia e-mail pelo SES só com o remetente da plataforma
+# (condição ses:FromAddress). HTTP_PRIVATE_ALLOWLIST (host:porta internos que o
+# conector HTTP pode chamar) só vale com STAGE=local e libera só o próprio
+# Floci (floci:4566), o destino do smoke:activities do run-worker.
 services = {
   run-worker = {
     stages               = { ecs = 100 }
@@ -61,6 +71,48 @@ services = {
       {
         actions             = ["secretsmanager:GetSecretValue"]
         resource_parameters = ["run/cognito-client/secret-arn"]
+      },
+    ]
+  }
+
+  activity-worker = {
+    stages               = { ecs = 100 }
+    load_balancer        = false
+    health_check_command = ["CMD", "/activity-worker", "health"]
+    environment = {
+      AWS_ENDPOINT_URL       = "http://floci:4566"
+      AWS_REGION             = "us-east-1"
+      AWS_ACCESS_KEY_ID      = "test"
+      AWS_SECRET_ACCESS_KEY  = "test"
+      STAGE                  = "local"
+      HTTP_PRIVATE_ALLOWLIST = "floci:4566"
+    }
+    environment_parameters = {
+      TEMPORAL_ADDRESS         = "temporal/frontend/address"
+      TEMPORAL_NAMESPACE       = "temporal/namespace/name"
+      ACTIVITY_TABLE_NAME      = "activity-worker/table/name"
+      CONNECTION_SECRET_PREFIX = "process/connections-secret-prefix/name"
+      SES_SENDER_ADDRESS       = "platform/ses/sender-address"
+    }
+    task_permissions = [
+      {
+        actions             = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
+        resource_parameters = ["activity-worker/table/arn"]
+      },
+      {
+        actions             = ["secretsmanager:GetSecretValue"]
+        resource_parameters = ["process/connections-secret-prefix/arn"]
+      },
+      {
+        actions             = ["ses:SendEmail"]
+        resource_parameters = ["platform/ses-identities/arn"]
+        conditions = [
+          {
+            test             = "StringEquals"
+            variable         = "ses:FromAddress"
+            value_parameters = ["platform/ses/sender-address"]
+          },
+        ]
       },
     ]
   }

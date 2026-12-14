@@ -21,6 +21,17 @@ variable "backoffice_url" {
   default     = "http://localhost:3000"
 }
 
+variable "ses_sender_address" {
+  description = "Remetente fixo dos e-mails da plataforma (SSM platform/ses/sender-address). No Floci, a identidade é verificada pelo seed 04-ses.sh do infra-local, com o mesmo valor."
+  type        = string
+  default     = "no-reply@playground.local"
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.ses_sender_address))
+    error_message = "ses_sender_address precisa ser um endereço de e-mail (nome@domínio)."
+  }
+}
+
 variable "vpc_cidr" {
   description = "CIDR da VPC."
   type        = string
