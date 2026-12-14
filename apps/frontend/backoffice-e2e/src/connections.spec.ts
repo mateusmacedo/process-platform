@@ -148,12 +148,12 @@ test.describe('Conexões', () => {
 
     await expect(page.getByText('Conexão "ERP" removida.')).toBeVisible();
     await expect(page.getByText(EMPTY_TEXT)).toBeVisible();
-    expect(processes.connections.find(ERP_CONNECTION.connectionId)).toBe(
-      undefined,
-    );
-    expect(processes.connections.secretOf(ERP_CONNECTION.connectionId)).toBe(
-      undefined,
-    );
+    expect(
+      processes.connections.find(ERP_CONNECTION.connectionId),
+    ).toBeUndefined();
+    expect(
+      processes.connections.secretOf(ERP_CONNECTION.connectionId),
+    ).toBeUndefined();
   });
 
   test('a conexão usada por uma versão publicada não sai, e a janela diz por quê', async ({

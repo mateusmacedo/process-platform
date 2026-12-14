@@ -75,7 +75,7 @@ function newOriginSecretProblems({
   draft,
   connection,
 }: ProblemsParams): DraftProblems {
-  if (connection === null || !connection.secretConfigured) {
+  if (!connection?.secretConfigured) {
     return {};
   }
   const keepsTheSecret = draft.secret === '' && draft.authHeader.trim() !== '';
