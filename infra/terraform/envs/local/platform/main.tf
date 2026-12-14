@@ -73,6 +73,18 @@ resource "aws_ecs_cluster" "this" {
   name = local.name
 }
 
+data "aws_caller_identity" "current" {}
+
+data "aws_partition" "current" {}
+
+# NOTE: as identidades de envio do SES são fundação da conta (ADR 0004). O
+# remetente é um só, o da plataforma (ses_sender_address); o curinga cobre a
+# identidade que o SES confere (o endereço ou o domínio dele), e a role de quem
+# envia fica presa ao remetente pela condição ses:FromAddress (ADR 0044).
+locals {
+  ses_identities_arn = "arn:${data.aws_partition.current.partition}:ses:${var.region}:${data.aws_caller_identity.current.account_id}:identity/*"
+}
+
 # NOTE: o contrato da plataforma (L1); o env services lê só daqui (ADR 0004).
 # O `oauth-base-url` é a base dos endereços de sair e de revogar: no Floci é o
 # próprio endpoint; numa conta real vem do domínio do user pool.
@@ -106,6 +118,8 @@ module "contract" {
       "backoffice/cognito-client/secret-arn"      = aws_secretsmanager_secret.backoffice_cognito_client.arn
       "run/cognito-client/id"                     = module.identity.machine_client_ids["run"]
       "run/cognito-client/secret-arn"             = aws_secretsmanager_secret.run_cognito_client.arn
+      "platform/ses-identities/arn"               = local.ses_identities_arn
+      "platform/ses/sender-address"               = var.ses_sender_address
     },
     merge([
       for svc in var.container_services : {

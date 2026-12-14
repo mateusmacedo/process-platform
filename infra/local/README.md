@@ -59,6 +59,8 @@ O container `floci-bootstrap` (AWS CLI fixado por digest) roda os scripts `init/
 
 Os parâmetros SSM ganham o prefixo canônico `/<LOCAL_APP>/<LOCAL_STAGE>/<AWS_REGION>/`, por exemplo `/playground/local/us-east-1/backoffice/app/name`. Recurso que o Floci declara não suportar (erro `UnsupportedOperation`) vira `AVISO` no log e o bootstrap continua. Qualquer outra falha de seed (rede, credencial, valor inválido em `FLOCI_SEED_*`) vira `ERRO`: os demais seeds ainda rodam e o bootstrap termina com código 1 e o resumo `N aviso(s), M falha(s)`. Cada fila tem redrive após 5 recebimentos (`FLOCI_SEED_QUEUE_MAX_RECEIVES`, inteiro de 1 a 1000) e `VisibilityTimeout` de 180 s, 6 vezes o timeout de 29 s das Lambdas. Seeds específicos de um app entram como um novo `NN-nome.sh` reaproveitando `_common.sh`.
 
+O seed `04-ses.sh` verifica no SES a identidade de endereço do remetente fixo da plataforma, `no-reply@playground.local`, o único de onde o `activity-worker` envia e-mail ([ADR 0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)). É o mesmo valor da variável `ses_sender_address` do `infra-local-platform`, que o publica em `platform/ses/sender-address`; o seed não publica parâmetro. O Floci 2.6.0 dá a identidade de endereço como verificada na criação e não envia de identidade de domínio; a mensagem enviada fica na caixa local, em `GET /_aws/ses`.
+
 Enquanto não existe a camada de dados do Terraform (L2), o bucket de uploads e a fila `sample-events` são do seed. Quando ela existir, os dois mudam de dono sem mudar nome nem parâmetro SSM, para não haver dois donos ([ADR 0004](../../docs/adr/0004-serverless-e-terraform.md)).
 
 ## Parâmetros SSM publicados

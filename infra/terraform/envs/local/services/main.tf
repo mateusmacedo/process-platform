@@ -25,6 +25,9 @@ locals {
     ]),
     flatten([for svc in values(var.services) : values(svc.environment_parameters)]),
     flatten([for svc in values(var.services) : [for permission in svc.task_permissions : permission.resource_parameters]]),
+    flatten([for svc in values(var.services) : [
+      for permission in svc.task_permissions : [for condition in permission.conditions : condition.value_parameters]
+    ]]),
   ))
 }
 
@@ -152,7 +155,10 @@ module "ecs" {
 }
 
 # NOTE: as permissões do serviço ficam na role da task, identity-based, com os
-# ARNs lidos do contrato SSM (ADR 0009).
+# ARNs e os valores das condições lidos do contrato SSM (ADR 0009). O bloco
+# Condition só entra na permissão que tem condições, para o JSON das demais
+# não mudar; ele sai de um for com filtro porque o condicional do HCL não
+# aceita objetos de formatos diferentes nos dois lados.
 resource "aws_iam_role_policy" "ecs_task" {
   for_each = { for name, svc in local.ecs_services : name => svc if length(svc.task_permissions) > 0 }
 
@@ -161,11 +167,22 @@ resource "aws_iam_role_policy" "ecs_task" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      for permission in each.value.task_permissions : {
-        Effect   = "Allow"
-        Action   = permission.actions
-        Resource = [for parameter in permission.resource_parameters : local.contract[parameter]]
-      }
+      for permission in each.value.task_permissions : merge(
+        {
+          Effect   = "Allow"
+          Action   = permission.actions
+          Resource = [for parameter in permission.resource_parameters : local.contract[parameter]]
+        },
+        {
+          for block in [{
+            for test in distinct([for condition in permission.conditions : condition.test]) : test => {
+              for condition in permission.conditions : condition.variable => [
+                for parameter in condition.value_parameters : local.contract[parameter]
+              ] if condition.test == test
+            }
+          }] : "Condition" => block if length(block) > 0
+        },
+      )
     ]
   })
 }
