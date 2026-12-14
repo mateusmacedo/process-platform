@@ -38,7 +38,7 @@ public record ConnectionSettings(String name, ConnectionType type,
   private static final Pattern HEADER_NAME = Pattern
       .compile("^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$");
   private static final Pattern EMAIL = Pattern
-      .compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+      .compile("^[^\\s@]+@[^\\s@.]+(?:\\.[^\\s@.]+)+$");
 
   public ConnectionSettings {
     Objects.requireNonNull(type, "type");

@@ -10,6 +10,7 @@ Relatório pedido pelo mantenedor em 13/12/2026, às 14:59: a entrega 07 segue a
 | 13/12 14:59 | Como conduzir a entrega 07    | "Seguir até finalizar a entrega adotando os caminhos recomendados, registrando tudo como manda a regra do projeto"                                                                                               |
 | 13/12 14:59 | Pendências que bloqueiam a 07 | Decididas pela recomendação (a delegação acima), cada uma com a entrada própria abaixo                                                                                                                           |
 | 14/12 08:33 | Commit, push e PR da entrega  | "Commit, push e PR (Recommended)": commits por projeto, push e PR aberto, sem merge                                                                                                                              |
+| 14/12 08:56 | CI, correções e merge         | "Quando CI terminar analisar os erros, corrigir, commitar, seguir isso até conseguir colocar o código na main"                                                                                                   |
 
 ## Pendências do programa resolvidas pela recomendação
 
@@ -957,3 +958,13 @@ Validação do agente: 5 specs (51 testes), `tsc` do painel, Biome. O README do 
 Conferência do relatório contra a sessão e os retornos dos agentes: cada retorno lido (inventários, `process`, Go nas rodadas 1 a 3, tela "Conexões" nas duas rodadas, editor, lib do grafo, BFF e e2e, parte do `process` do 07.5, interpretador, painel da execução, e2e do `run`, sobras, revisão de segurança, correções do `process` e do worker, documentação, campos novos da conexão, `run-worker`, implantação e smoke, conferência pela tela e achados A3 e A7) tem a entrada própria, com a origem; as escolhas de quem orquestra têm entrada no momento em que foram feitas, com os horários corrigidos ao relógio quando a primeira anotação saiu adiantada. Pendem do mantenedor: a autorização de commit, push e PR, e os achados do Escoteiro listados no relato final da sessão.
 
 PR aberto em 14/12 às 08:46: [#37](https://github.com/mateusmacedo/process-platform/pull/37), 18 commits por projeto, sem rodapé de atribuição (regra global do mantenedor), merge a cargo do mantenedor.
+
+## Fase de correção do PR #37
+
+### PR #37 (14/12 08:59): alerta alto do CodeQL na expressão do e-mail
+
+- **Questão**: o CodeQL acusou 1 alerta alto novo ("Polynomial regular expression used on uncontrolled data") em `ConnectionSettings.java:142`: a expressão `^[^\s@]+@[^\s@]+\.[^\s@]+$` é ambígua (o `.` cabe nas duas classes) e pode retroceder de forma polinomial em entradas como `!@!.` seguido de muitos `!.`.
+- **Opções**: 1) expressão sem ambiguidade, `^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$` (os rótulos do domínio não contêm ponto, então cada caractere só cabe num lugar), com teste da entrada patológica: ganha a causa corrigida e um domínio mais estrito (sem ponto no começo, no fim ou repetido); perde nada. 2) conferência à mão, sem expressão: ganha nenhuma expressão; perde legibilidade. 3) só o teto de tamanho que já existe: perde: o CodeQL continua acusando, e o teto não muda a classe do problema.
+- **Escolhida**: 1.
+- **Por quê**: a rule `github-tracking` manda corrigir o achado na causa; a expressão sem ambiguidade é linear.
+- **Fonte**: verificação `CodeQL` do PR #37 (anotação em `ConnectionSettings.java:142`); `ConnectionSettings.java` (linhas 40 e 41).
