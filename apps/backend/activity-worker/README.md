@@ -1,0 +1,69 @@
+# activity-worker
+
+Worker de atividades do Temporal em Go, só de container (ECS, EKS ou EC2), sem Lambda e sem `serverless.yml` ([ADR 0008](../../../docs/adr/0008-adapters-de-runtime.md), [ADR 0044](../../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)): executa as atividades automáticas do catálogo (`http.request.v1`, `email.send.v1`) na fila `activity-standard`, com o registro de efeitos e as vagas por conexão. O núcleo puro fica em `internal/core` e o entrypoint em `cmd/activity-worker`; a imagem segue o [guia de imagens de container](../../../docs/guides/imagens-de-container.md).
+
+O worker atende a fila `activity-standard` do Temporal, sem Worker Versioning: cada versão do catálogo do perfil `standard` é uma atividade com o nome `<name>.v<version>`. A falha sai como `ApplicationError` do tipo `ActivityTransient` (repete), `ActivityFailed` (não repete, detalhe `{code, message}`) ou `UncertainEffect` (não repete, detalhe `{message}`); a causa fica só no log da tentativa.
+
+## Contrato de container
+
+- Porta de `PORT` (padrão `8080`) e health em `GET /health` (`204` sem corpo).
+- Health check do orquestrador pelo próprio binário: `/activity-worker health` consulta o `/health` do processo no ar e sai com `0` quando ele responde `2xx`, ou com `1`. A imagem distroless não tem shell nem `curl`.
+- Logs JSON no stdout, com o nível de `LOG_LEVEL` (`debug`, `info`, `warn` ou `error`).
+- No `SIGTERM`, o worker drena o trabalho em curso e o servidor do health fecha por último, dentro do prazo de parada do orquestrador (30 s); o processo sai com `0`.
+- Configuração por variável de ambiente, lida e validada uma vez na partida (`cmd/activity-worker/config.go`); valor inválido encerra o processo com `1` e a lista dos problemas no log.
+
+## Configuração
+
+| Variável                   | Origem (SSM do stage)                    | Uso                                                                                                                                       |
+| -------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `TEMPORAL_ADDRESS`         | `temporal/frontend/address`              | Servidor do Temporal                                                                                                                      |
+| `TEMPORAL_NAMESPACE`       | `temporal/namespace/name`                | Namespace do Temporal                                                                                                                     |
+| `ACTIVITY_TABLE_NAME`      | `activity-worker/table/name`             | Tabela de efeitos e vagas                                                                                                                 |
+| `CONNECTION_SECRET_PREFIX` | `process/connections-secret-prefix/name` | Prefixo dos segredos das conexões (`<prefixo><workspaceId>/<connectionId>`)                                                               |
+| `SES_SENDER_ADDRESS`       | `platform/ses/sender-address`            | Remetente fixo da plataforma no `email.send`; o destino da conexão vai no `Reply-To`                                                      |
+| `HTTP_PRIVATE_ALLOWLIST`   | só no local                              | `host:porta` internos que o conector HTTP pode chamar; recusada sem `STAGE=local` e sem `AWS_ENDPOINT_URL` do Floci (loopback ou `floci`) |
+| `STAGE`                    | só no local (`local`)                    | Libera a `HTTP_PRIVATE_ALLOWLIST`                                                                                                         |
+| `AWS_ENDPOINT_URL`         | só no local                              | O Floci; o SDK da AWS a lê sozinho                                                                                                        |
+
+## Estrutura
+
+```text
+cmd/activity-worker/   main, configuração, health, montagem (engine.go) e tradução para o
+                       Temporal (activities.go: atividades, ApplicationError e Monitor)
+internal/core/         núcleo puro: pedido, catálogo (porta), Runner, erros e portas
+                       (ActivityHandler, EffectStore, SlotPool, RateWindow, Monitor, Clock)
+internal/catalog/      adaptador do catálogo: lê entries/ (go:embed) e valida a entrada
+                       pelo esquema (jsonschema v6)
+internal/dynamo/       registro de efeito, vagas e janela por minuto na tabela do worker
+                       (escrita condicional)
+internal/secrets/      leitor do segredo da conexão no Secrets Manager (sem cache)
+internal/httpcall/     conector http.request (destino interno e porta fora de 80 e 443
+                       recusados no Dial)
+internal/email/        conector email.send (SES v2, remetente da plataforma, sem
+                       retentativa do SDK)
+scripts/               container-env.sh: variáveis do docker:run, lidas do SSM do Floci
+```
+
+### Catálogo embutido
+
+As entradas vêm de `packages/contracts/activities` (uma por versão, imutáveis). O alvo `contracts:sync-go` as copia para `internal/catalog/entries/`, pasta ignorada pelo git, e o `test`, o `lint` e o `build` deste projeto dependem dele; a imagem copia direto de `packages/contracts`. Para `go test`, `go vet` ou o gopls fora do Nx, rode antes `pnpm nx run contracts:sync-go`.
+
+### Execução de uma atividade
+
+O `core.Runner` valida o pedido e a entrada, lê o efeito da chave (concluído devolve a saída gravada; enviado sem concluído fica incerto, salvo repetição segura da atividade ou cabeçalho de idempotência da conexão), ocupa uma vaga da conexão (sem vaga, falha transitória), conta a chamada na janela de um minuto da conexão (`ratePerMinute`, padrão 60; acima do limite, falha transitória `rate_limited`, com `NextRetryDelay` até o minuto seguinte mais 1 s), grava o enviado, chama o conector com prazo menor que o da atividade, grava o concluído e libera a vaga. A falha sai como `*core.ActivityError`, com `Kind` (`transient`, `failed` ou `uncertain`) e `Code` estável.
+
+Na tabela, a janela é o item `PK = RATE#<workspaceId>#<connectionId>`, `SK` = início do minuto em epoch (segundos), com o contador somado por escrita condicional abaixo do limite e `expiresAt` dois minutos depois do início. O conector HTTP manda no cabeçalho de idempotência da conexão o SHA-256 (hex) da `effectKey`, e não a chave crua. O `email.send` recusa (`recipient_not_allowed`, falha permanente) o destinatário fora dos `allowedRecipientDomains` da conexão, quando a lista existe (domínio inteiro, sem subdomínios, um endereço só).
+
+## Comandos
+
+```bash
+pnpm nx test activity-worker
+# integração com o Floci no ar (DynamoDB e SES em localhost:4566), depois do contracts:sync-go
+(cd apps/backend/activity-worker && go test -race -tags integration ./...)
+pnpm nx lint activity-worker
+pnpm nx build activity-worker              # .bin/activity-worker, binário estático
+pnpm nx docker:build activity-worker       # imagem playground/activity-worker:<tag>
+pnpm nx docker:run activity-worker         # na rede playground-floci, com as variáveis de scripts/container-env.sh
+pnpm nx docker:push-floci activity-worker  # publica no ECR do Floci (playground-activity-worker)
+docker stop playground-activity-worker     # SIGTERM: drena e sai
+```

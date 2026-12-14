@@ -79,3 +79,6 @@ build/
 *.tfplan
 plan-result.json
 .terraform.tfstate.lock.info
+
+# NOTE: cópia das entradas de packages/contracts/activities, feita pelo contracts:sync-go para o go:embed.
+apps/backend/activity-worker/internal/catalog/entries/
