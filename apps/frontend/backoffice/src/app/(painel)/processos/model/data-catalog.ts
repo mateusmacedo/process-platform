@@ -14,6 +14,7 @@ import {
   type Graph,
   type GraphNode,
   kindOf,
+  usesActivity,
 } from './blocks';
 import { FIELDS_BY_KIND } from './conversion';
 import { nextBlocks, previousBlocks, walk } from './validation-graph';
@@ -115,12 +116,29 @@ function outputData(node: GraphNode): OfferedData[] {
   return data;
 }
 
+/** Os campos do resultado da atividade de `activityType`, lidos do catálogo; nenhum quando ela não está nele. */
+export type ActivityResult = (activityType: string) => readonly OfferedData[];
+
+const NO_ACTIVITY_RESULT: ActivityResult = () => [];
+
+interface OfferedDataParams {
+  readonly node: GraphNode;
+  readonly activityResult: ActivityResult;
+}
+
 /** Dados que o bloco oferece aos seguintes, na ordem em que a tela os mostra. */
-function offeredData(node: GraphNode): OfferedData[] {
+function offeredData({
+  node,
+  activityResult,
+}: OfferedDataParams): OfferedData[] {
   const kind = kindOf(node);
   const data: OfferedData[] = [];
   if (FIELDS_BY_KIND[kind].includes('fields')) {
     data.push(...fieldData(node));
+  }
+  const activityType = node.data.activityType;
+  if (usesActivity(kind) && activityType !== undefined) {
+    data.push(...activityResult(activityType));
   }
   if (kind === 'subprocess') {
     data.push(...outputData(node));
@@ -134,8 +152,17 @@ function offeredData(node: GraphNode): OfferedData[] {
   return data;
 }
 
+export interface OfferedStepsParams {
+  readonly graph: Graph;
+  /** De onde vêm os campos do resultado das atividades; sem ele, os blocos de atividade não oferecem nenhum. */
+  readonly activityResult?: ActivityResult;
+}
+
 /** Blocos do canvas que têm chave, com os dados que cada um oferece. */
-export function offeredSteps(graph: Graph): readonly OfferedStep[] {
+export function offeredSteps(
+  params: OfferedStepsParams,
+): readonly OfferedStep[] {
+  const { graph, activityResult = NO_ACTIVITY_RESULT } = params;
   const keys = stepKeys(graph);
   const steps: OfferedStep[] = [];
   for (const node of graph.nodes) {
@@ -145,7 +172,7 @@ export function offeredSteps(graph: Graph): readonly OfferedStep[] {
         nodeId: node.id,
         key,
         name: blockName(node),
-        data: offeredData(node),
+        data: offeredData({ node, activityResult }),
       });
     }
   }

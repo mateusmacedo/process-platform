@@ -15,6 +15,7 @@ export type RunSituationKind =
   | 'waiting-timer'
   | 'incident'
   | 'waiting-child'
+  | 'running-activity'
   | 'pause-requested'
   | 'resume-requested'
   | 'paused'

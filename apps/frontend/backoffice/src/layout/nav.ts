@@ -97,6 +97,12 @@ export const navItems: readonly NavItem[] = [
         name: 'Espaços de trabalho',
         href: '/administracao/espacos',
       },
+      {
+        kind: 'link',
+        name: 'Conexões',
+        href: '/administracao/conexoes',
+        permission: 'workspace:manage',
+      },
     ],
   },
 ];

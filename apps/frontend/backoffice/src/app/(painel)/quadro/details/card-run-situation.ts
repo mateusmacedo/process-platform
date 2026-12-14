@@ -1,4 +1,5 @@
 import type { RunData } from '@/shared/api/run-contract';
+import { activityActivations } from '@/shared/process/activity-text';
 import { childActivations } from '@/shared/process/child-wait';
 import { compensationActivations } from '@/shared/process/compensation';
 import { incidentActivations } from '@/shared/process/incident-wait';
@@ -14,6 +15,7 @@ import {
   timerActivations,
 } from './step-waiting-text';
 import {
+  activitySituation,
   capacitySituation,
   childSituation,
   compensationSituation,
@@ -193,6 +195,9 @@ function activeSituation(
   }
   if (childActivations(run).length > 0) {
     return childSituation(params, run);
+  }
+  if (activityActivations(run).length > 0) {
+    return activitySituation(params, run);
   }
   return {
     kind: 'running',

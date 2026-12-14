@@ -1,3 +1,4 @@
+import type { ActivityWait } from '@/shared/process/activity-text';
 import type { CollectionItem } from '@/shared/process/collection-item';
 import type { IncidentWait } from '@/shared/process/incident-wait';
 import type { SignalWait } from '@/shared/process/signal-wait';
@@ -50,6 +51,8 @@ export interface StepDetails {
   readonly incidentWaits?: readonly IncidentWait[];
   /** As filhas que a etapa de subprocesso espera, uma por ativação; sem elas, nenhuma. */
   readonly childWaits?: readonly StepChild[];
+  /** As atividades automáticas em execução na etapa, uma por ativação; sem elas, nenhuma. */
+  readonly activityWaits?: readonly ActivityWait[];
   /** As compensações em curso que desfazem esta etapa concluída, na ordem das ativações; sem elas, nenhuma. */
   readonly compensations?: readonly StepCompensation[];
 }

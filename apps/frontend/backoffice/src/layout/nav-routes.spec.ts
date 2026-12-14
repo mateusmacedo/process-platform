@@ -101,6 +101,24 @@ describe('allowsRoute', () => {
       platformAdmin: route.platformAdmin ?? false,
     });
 
+  it('abre as conexões só a quem tem workspace:manage ou administra a plataforma', () => {
+    expect(
+      allows({
+        pathname: '/administracao/conexoes',
+        permissions: ['workspace:manage'],
+      }),
+    ).toBe(true);
+    expect(
+      allows({
+        pathname: '/administracao/conexoes',
+        permissions: ['boards:read'],
+      }),
+    ).toBe(false);
+    expect(
+      allows({ pathname: '/administracao/conexoes', platformAdmin: true }),
+    ).toBe(true);
+  });
+
   it('abre o editor de processos só a quem tem processes:read', () => {
     expect(
       allows({ pathname: '/processos', permissions: ['processes:read'] }),

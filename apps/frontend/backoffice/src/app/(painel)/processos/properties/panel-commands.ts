@@ -62,6 +62,13 @@ export interface RemoveMappingChange extends AddMappingChange {
   readonly mappingId: string;
 }
 
+export interface SetActivityInputChange {
+  readonly nodeId: string;
+  /** O nome do campo no esquema da entrada da atividade. */
+  readonly key: string;
+  readonly expression: string;
+}
+
 export interface UpdateEdgeLabelChange {
   readonly edgeId: string;
   readonly label: string;
@@ -90,6 +97,8 @@ export interface PanelCommands {
   readonly addMapping: (change: AddMappingChange) => void;
   readonly updateMapping: (change: UpdateMappingChange) => void;
   readonly removeMapping: (change: RemoveMappingChange) => void;
+  /** A expressão de um campo da entrada da atividade; em branco, o campo sai da lista. */
+  readonly setActivityInput: (change: SetActivityInputChange) => void;
   readonly updateEdgeLabel: (change: UpdateEdgeLabelChange) => void;
   readonly duplicateSelected: () => void;
   readonly deleteSelected: () => void;
@@ -108,6 +117,12 @@ export interface PanelCommands {
 export type MappingCommands = Pick<
   PanelCommands,
   'addMapping' | 'updateMapping' | 'removeMapping'
+>;
+
+/** A parte dos comandos que a escolha da atividade, da conexão e das entradas usa. */
+export type ActivityCommands = Pick<
+  PanelCommands,
+  'updateBlock' | 'setActivityInput'
 >;
 
 /** A parte dos comandos que o editor de campos a preencher usa. */

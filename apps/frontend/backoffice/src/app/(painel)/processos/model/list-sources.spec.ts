@@ -33,7 +33,7 @@ describe('listSources', () => {
       edges: [],
     };
 
-    expect(listSources({ graph, steps: offeredSteps(graph) })).toEqual([
+    expect(listSources({ graph, steps: offeredSteps({ graph }) })).toEqual([
       {
         path: 'etapas.pedido.itens',
         label: 'Pedido: Itens',
@@ -57,6 +57,6 @@ describe('listSources', () => {
       edges: [],
     };
 
-    expect(listSources({ graph, steps: offeredSteps(graph) })).toEqual([]);
+    expect(listSources({ graph, steps: offeredSteps({ graph }) })).toEqual([]);
   });
 });

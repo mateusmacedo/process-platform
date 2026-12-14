@@ -1,3 +1,5 @@
+import type { ActivityType } from './activity-type-contract';
+import { toActivityTypes } from './activity-type-contract-readers';
 import type { ApiResult } from './api-result';
 import type { Page } from './board-contract';
 import { call, type InWorkspace, nothing, workspacePath } from './board-routes';
@@ -82,6 +84,10 @@ export interface ProcessApi {
   readonly listNodeTypes: (
     on: InWorkspace,
   ) => Promise<ApiResult<readonly NodeType[]>>;
+  /** O catálogo de atividades automáticas, todas as versões, para o editor escolher a de cada bloco. */
+  readonly listActivityTypes: (
+    on: InWorkspace,
+  ) => Promise<ApiResult<readonly ActivityType[]>>;
   readonly validateDocument: (
     check: DocumentCheck,
   ) => Promise<ApiResult<ValidationResult>>;
@@ -176,6 +182,15 @@ export function createProcessApi(client: HttpClient): ProcessApi {
         client,
         request: { method: 'GET', path: `${workspacePath(on)}/node-types` },
         read: toNodeTypes,
+      }),
+    listActivityTypes: (on) =>
+      call({
+        client,
+        request: {
+          method: 'GET',
+          path: `${workspacePath(on)}/activity-types`,
+        },
+        read: toActivityTypes,
       }),
     validateDocument: (check) =>
       call({

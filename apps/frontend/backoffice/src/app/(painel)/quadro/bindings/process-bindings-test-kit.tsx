@@ -8,6 +8,7 @@ import {
 import type { BindingData } from '@/shared/api/binding-contract';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
+import type { ConnectionApi } from '@/shared/api/connection-api';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
@@ -63,6 +64,7 @@ export function renderField(params: RenderParams = {}): Rendered {
     bindings,
     tasks: {} as TaskApi,
     runs: {} as RunApi,
+    connections: {} as ConnectionApi,
   };
   render(
     <SessionProvider value={testSession()}>

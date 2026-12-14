@@ -1,3 +1,4 @@
+import { fakeActivityActivation } from '@/shared/api/run-activity-fake';
 import {
   FAKE_TIMER_DUE_AT,
   fakeIncidentActivation,
@@ -964,5 +965,113 @@ describe('runSituation: processo cancelado que desfaz etapas', () => {
       kind: 'cancelling',
       title: 'Cancelamento pedido',
     });
+  });
+});
+
+describe('runSituation: etapa que executa uma atividade', () => {
+  it('diz que executa uma atividade e que a etapa segue sozinha', () => {
+    const situation = runSituation({
+      run: fakeRun({ activations: [fakeActivityActivation()] }),
+      canDecide: true,
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'running-activity',
+      title: 'Executando uma atividade',
+      cause: 'A etapa "Avisar o fornecedor" executa uma atividade automática.',
+    });
+    expect(situation.nextAction).toContain('segue sozinha');
+  });
+
+  it('com várias etapas, fala no plural', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeActivityActivation(),
+          fakeActivityActivation({
+            activationId: 'token-6',
+            step: 'activity-2',
+            stepName: 'Avisar o cliente',
+          }),
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toBe(
+      'As etapas "Avisar o fornecedor" e "Avisar o cliente" executam atividades automáticas.',
+    );
+  });
+
+  it('vale menos que a etapa que espera uma pessoa e que a parada num incidente', () => {
+    const person = runSituation({
+      run: fakeRun({
+        activations: [PERSON_STEP, fakeActivityActivation()],
+      }),
+      canDecide: true,
+    });
+    const stopped = runSituation({
+      run: fakeRun({
+        activations: [fakeIncidentActivation(), fakeActivityActivation()],
+      }),
+      canDecide: true,
+    });
+
+    expect(person.kind).toBe('waiting-decision');
+    expect(stopped.kind).toBe('incident');
+  });
+
+  it('pausada, a situação é a pausa, e não a atividade', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        lifecycle: 'paused',
+        activations: [fakeActivityActivation()],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.kind).toBe('paused');
+  });
+});
+
+describe('runSituation: incidente de atividade', () => {
+  it('diz o motivo da falha da atividade que o incidente lido traz', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeIncidentActivation({ stepName: 'Avisar o fornecedor' }),
+        ],
+      }),
+      canDecide: true,
+      canResolveIncident: true,
+      incidents: [
+        fakeIncident({
+          cause: 'activity-failed',
+          detail: { code: 'secret_missing' },
+        }),
+      ],
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'incident',
+      cause:
+        'A etapa "Avisar o fornecedor" parou e espera uma pessoa resolver. A atividade automática falhou e não será repetida sozinha. A conexão não tem o segredo configurado.',
+    });
+  });
+
+  it('manda conferir no destino quando não se sabe se o efeito aconteceu', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeIncidentActivation({ stepName: 'Avisar o fornecedor' }),
+        ],
+      }),
+      canDecide: true,
+      incidents: [fakeIncident({ cause: 'uncertain-effect' })],
+    });
+
+    expect(situation.cause).toBe(
+      'A etapa "Avisar o fornecedor" parou e espera uma pessoa resolver. Não se sabe se o efeito aconteceu: confira no destino antes de repetir.',
+    );
   });
 });

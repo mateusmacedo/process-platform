@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { SessionProvider } from '@/core/session/session-context';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardSummary, CardData } from '@/shared/api/board-contract';
+import type { ConnectionApi } from '@/shared/api/connection-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
   type FakeProcessApi,
@@ -50,6 +51,7 @@ export function renderRunScreen(params: RunScreenParams): RunScreen {
     bindings: {} as BindingApi,
     tasks: {} as TaskApi,
     runs,
+    connections: {} as ConnectionApi,
   };
   const view = render(
     <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>

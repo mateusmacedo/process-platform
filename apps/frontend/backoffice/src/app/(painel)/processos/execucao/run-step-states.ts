@@ -1,16 +1,6 @@
-import type {
-  RunActivation,
-  RunData,
-  TimelineEntry,
-} from '@/shared/api/run-contract';
+import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 import type { CollectionItem } from '@/shared/process/collection-item';
-import { compensationName } from '@/shared/process/compensation';
-import {
-  type IncidentWait,
-  incidentWaitOf,
-} from '@/shared/process/incident-wait';
-import { type SignalWait, signalWaitOf } from '@/shared/process/signal-wait';
 import {
   exitKey,
   type RunEvent,
@@ -20,13 +10,13 @@ import {
 import { isFilledText } from '@/shared/process/stored-values';
 
 import type { DocumentStep } from '../viewer/document-steps';
+import { type StepDetails, UNNAMED_STEP } from '../viewer/step-details';
 import {
-  type StepChild,
-  type StepCompensation,
-  type StepDetails,
-  UNNAMED_STEP,
-} from '../viewer/step-details';
-import { runStatusText } from './run-texts';
+  addCompensation,
+  addWaitMarks,
+  emptyWaitMarks,
+  type WaitMarks,
+} from './run-wait-marks';
 
 const DECIDED = 'run.step-decided.v1';
 
@@ -67,23 +57,13 @@ export interface RunMarksParams {
   readonly children?: readonly RunData[];
 }
 
-interface MarksDraft {
+interface MarksDraft extends WaitMarks {
   readonly states: Map<string, StepState>;
   readonly takenExits: Set<string>;
   readonly names: Map<string, string>;
   readonly events: Map<string, RunEvent[]>;
   /** Os itens do "para cada" em curso, pelo endereço da etapa, um por ativação. */
   readonly items: Map<string, CollectionItem[]>;
-  /** Os vencimentos dos temporizadores em curso, pelo endereço da etapa. */
-  readonly timerDueAts: Map<string, string[]>;
-  /** As esperas por sinal em curso, pelo endereço da etapa. */
-  readonly signalWaits: Map<string, SignalWait[]>;
-  /** As esperas por intervenção em curso, pelo endereço da etapa. */
-  readonly incidentWaits: Map<string, IncidentWait[]>;
-  /** As filhas esperadas, pelo endereço da etapa. */
-  readonly childWaits: Map<string, StepChild[]>;
-  /** As compensações em curso, pelo endereço da etapa concluída que elas desfazem. */
-  readonly compensations: Map<string, StepCompensation[]>;
 }
 
 function addDecided(draft: MarksDraft, entry: TimelineEntry) {
@@ -131,83 +111,6 @@ function nameMarkedSteps({ draft, steps }: NameStepsParams) {
   }
 }
 
-function addTimerDueAt(draft: MarksDraft, activation: RunActivation) {
-  if (activation.waiting !== 'time' || activation.dueAt === undefined) {
-    return;
-  }
-  const dueAts = draft.timerDueAts.get(activation.step) ?? [];
-  if (!dueAts.includes(activation.dueAt)) {
-    dueAts.push(activation.dueAt);
-  }
-  draft.timerDueAts.set(activation.step, dueAts);
-}
-
-function addSignalWait(draft: MarksDraft, activation: RunActivation) {
-  const wait = signalWaitOf(activation);
-  if (wait === null) {
-    return;
-  }
-  const waits = draft.signalWaits.get(activation.step) ?? [];
-  waits.push(wait);
-  draft.signalWaits.set(activation.step, waits);
-}
-
-interface AddIncidentWaitParams {
-  readonly draft: MarksDraft;
-  readonly activation: RunActivation;
-  readonly incidents: readonly IncidentData[];
-}
-
-function addIncidentWait({
-  draft,
-  activation,
-  incidents,
-}: AddIncidentWaitParams) {
-  if (activation.waiting !== 'incident') {
-    return;
-  }
-  const waits = draft.incidentWaits.get(activation.step) ?? [];
-  waits.push(incidentWaitOf(activation, incidents));
-  draft.incidentWaits.set(activation.step, waits);
-}
-
-interface AddChildWaitParams {
-  readonly draft: MarksDraft;
-  readonly activation: RunActivation;
-  readonly children: readonly RunData[];
-}
-
-function addChildWait({ draft, activation, children }: AddChildWaitParams) {
-  if (activation.waiting !== 'child') {
-    return;
-  }
-  const child = children.find(
-    (item) =>
-      item.runId === activation.childRunId ||
-      (activation.activationId !== '' &&
-        item.parentActivationId === activation.activationId),
-  );
-  const waits = draft.childWaits.get(activation.step) ?? [];
-  waits.push({
-    childRunId: activation.childRunId ?? child?.runId,
-    stateText: child === undefined ? undefined : runStatusText(child),
-  });
-  draft.childWaits.set(activation.step, waits);
-}
-
-function addCompensation(draft: MarksDraft, activation: RunActivation) {
-  const original = activation.compensationOf;
-  if (original === undefined) {
-    return;
-  }
-  const compensations = draft.compensations.get(original) ?? [];
-  compensations.push({
-    activationId: activation.activationId,
-    name: compensationName(activation),
-  });
-  draft.compensations.set(original, compensations);
-}
-
 function nearestFirst(dueAts: readonly string[] | undefined) {
   return dueAts?.toSorted(
     (left, right) => Date.parse(left) - Date.parse(right),
@@ -228,6 +131,7 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
       signalWaits: draft.signalWaits.get(stepRef),
       incidentWaits: draft.incidentWaits.get(stepRef),
       childWaits: draft.childWaits.get(stepRef),
+      activityWaits: draft.activityWaits.get(stepRef),
       compensations: draft.compensations.get(stepRef),
     });
   }
@@ -254,11 +158,7 @@ export function runMarks({
     names: new Map(),
     events: new Map(),
     items: new Map(),
-    timerDueAts: new Map(),
-    signalWaits: new Map(),
-    incidentWaits: new Map(),
-    childWaits: new Map(),
-    compensations: new Map(),
+    ...emptyWaitMarks(),
   };
   const incidentsOfRun = incidents.filter((item) => item.runId === run.runId);
   const oldestFirst = [...timeline].reverse();
@@ -282,10 +182,12 @@ export function runMarks({
       items.push(activation.item);
       draft.items.set(activation.step, items);
     }
-    addTimerDueAt(draft, activation);
-    addSignalWait(draft, activation);
-    addIncidentWait({ draft, activation, incidents: incidentsOfRun });
-    addChildWait({ draft, activation, children });
+    addWaitMarks({
+      marks: draft,
+      activation,
+      incidents: incidentsOfRun,
+      children,
+    });
   }
   nameMarkedSteps({ draft, steps });
   return {

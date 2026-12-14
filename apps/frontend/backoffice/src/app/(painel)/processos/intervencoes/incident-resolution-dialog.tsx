@@ -11,11 +11,12 @@ import {
 } from '@/shared/api/run-incident-contract';
 import { AssigneeFields } from '@/shared/process/assignee-fields';
 import {
-  INCIDENT_CAUSE_TEXT,
+  incidentCauseText,
   RESOLUTION_LABEL,
   resolutionHelp,
 } from '@/shared/process/incident-text';
 import { TaskFieldInput } from '@/shared/process/task-field-input';
+import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import {
@@ -32,9 +33,12 @@ const CONFIRM_LABEL: Readonly<Record<IncidentResolutionKind, string>> = {
   reassign: 'Reatribuir',
 };
 
-interface ResolutionPartProps {
-  readonly incident: IncidentData;
+interface ResolutionFormProps {
   readonly form: IncidentResolutionForm;
+}
+
+interface ResolutionPartProps extends ResolutionFormProps {
+  readonly incident: IncidentData;
 }
 
 function KindChoice({ incident, form }: Readonly<ResolutionPartProps>) {
@@ -122,7 +126,23 @@ function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
   );
 }
 
+function RepeatAcknowledgement({ form }: Readonly<ResolutionFormProps>) {
+  const id = useId();
+  return (
+    <CheckField
+      id={id}
+      label="Entendo que o efeito pode acontecer duas vezes"
+      checked={form.repeatAcknowledged}
+      required
+      onChange={form.setRepeatAcknowledged}
+    />
+  );
+}
+
 function KindFields({ incident, form }: Readonly<ResolutionPartProps>) {
+  if (form.needsRepeatAck) {
+    return <RepeatAcknowledgement form={form} />;
+  }
   if (form.kind === 'skip') {
     return <ExitChoice incident={incident} form={form} />;
   }
@@ -171,13 +191,15 @@ function ResolutionModal({
       title={`Resolver: ${incident.stepName}`}
       confirmLabel={form.kind === null ? 'Resolver' : CONFIRM_LABEL[form.kind]}
       busy={form.busy}
-      confirmDisabled={form.kind === null}
+      confirmDisabled={
+        form.kind === null || (form.needsRepeatAck && !form.repeatAcknowledged)
+      }
       onConfirm={confirm}
       onCancel={onClose}
     >
       <div className="d-grid gap-2">
         <p className="small text-body-secondary mb-0">
-          {INCIDENT_CAUSE_TEXT[incident.cause]}
+          {incidentCauseText(incident)}
         </p>
         <KindChoice incident={incident} form={form} />
         <KindFields incident={incident} form={form} />

@@ -2,6 +2,7 @@ import type { ApiResult } from './api-result';
 import { type BindingApi, createBindingApi } from './binding-api';
 import { type BoardApi, createBoardApi } from './board-api';
 import { type CardApi, createCardApi } from './card-api';
+import { type ConnectionApi, createConnectionApi } from './connection-api';
 import { createHttpClient, type HttpClient } from './http-client';
 import { createProcessApi, type ProcessApi } from './process-api';
 import { createRunApi, type RunApi } from './run-api';
@@ -21,6 +22,8 @@ export interface PanelApi {
   readonly tasks: TaskApi;
   /** As execuções, a linha do tempo de cada uma e os pedidos de cancelar, pausar e retomar, no serviço `run`. */
   readonly runs: RunApi;
+  /** As conexões do espaço de trabalho (HTTP e e-mail) no serviço `process`. */
+  readonly connections: ConnectionApi;
 }
 
 export interface PanelApiConfig {
@@ -79,6 +82,7 @@ export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
     bindings: createBindingApi(client),
     tasks: createTaskApi(client),
     runs: createRunApi(client),
+    connections: createConnectionApi(client),
   };
 }
 

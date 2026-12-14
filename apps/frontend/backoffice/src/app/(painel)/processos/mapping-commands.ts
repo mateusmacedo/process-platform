@@ -1,3 +1,4 @@
+import { setActivityInput } from './model/activity-inputs';
 import {
   addMapping,
   removeMapping,
@@ -6,6 +7,7 @@ import {
 import type {
   AddMappingChange,
   RemoveMappingChange,
+  SetActivityInputChange,
   UpdateMappingChange,
 } from './properties/panel-commands';
 import type { GraphChange } from './use-document-history';
@@ -16,8 +18,8 @@ export interface MappingCommandsParams {
 }
 
 /**
- * Entradas e saídas de dados de um subprocesso: criar, editar e remover, cada um como um passo do histórico. A `key`
- * junta a digitação seguida na mesma propriedade do mesmo dado num passo só.
+ * Entradas e saídas de dados de um subprocesso (criar, editar e remover) e as expressões da entrada da atividade, cada
+ * um como um passo do histórico. A `key` junta a digitação seguida na mesma propriedade do mesmo dado num passo só.
  */
 export function createMappingCommands({
   change,
@@ -51,9 +53,22 @@ export function createMappingCommands({
     });
   }
 
+  function setInput({
+    nodeId,
+    key,
+    expression,
+  }: Readonly<SetActivityInputChange>) {
+    change({
+      update: (current) =>
+        setActivityInput({ graph: current, nodeId, key, expression, createId }),
+      key: `activity-input:${nodeId}:${key}`,
+    });
+  }
+
   return {
     addMapping: add,
     updateMapping: update,
     removeMapping: remove,
+    setActivityInput: setInput,
   };
 }

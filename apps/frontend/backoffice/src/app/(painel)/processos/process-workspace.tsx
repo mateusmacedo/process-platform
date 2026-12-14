@@ -14,6 +14,7 @@ import {
   type ActiveProcessStore,
   createSessionActiveProcessStore,
 } from './active-process-store';
+import { ActivityChoicesProvider } from './activity-choices-context';
 import type { BlockCatalog } from './block-catalog';
 import { createCatalogActions } from './catalog-actions';
 import { type CatalogDialog, CatalogDialogs } from './catalog-dialogs';
@@ -32,6 +33,7 @@ import {
   type PublishKeys,
   publishDraft,
 } from './publication';
+import { useActivityChoices } from './use-activity-choices';
 import { useBlockCatalogReading } from './use-block-catalog';
 import { useEditorServices } from './use-editor-services';
 import {
@@ -211,6 +213,7 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
   const workspace = useProcessWorkspace({ activeStore });
   const permissions = useProcessPermissions();
   const blocks = useBlockCatalogReading(workspace.catalog.source);
+  const activities = useActivityChoices(workspace.catalog.source);
   const newDocument = useMemo(() => sampleDocument(sample), [sample]);
   const actions = createCatalogActions({ workspace, newDocument });
   const [dialog, setDialog] = useState<CatalogDialog | null>(null);
@@ -231,13 +234,15 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
         onOpenDialog={(kind) => setDialog({ kind })}
       />
       <WorkspaceNotices workspace={workspace} />
-      <OpenProcess
-        workspace={workspace}
-        sample={sample}
-        permissions={permissions}
-        blocks={blocks}
-        onShowVersions={() => setDialog({ kind: 'versions' })}
-      />
+      <ActivityChoicesProvider value={activities}>
+        <OpenProcess
+          workspace={workspace}
+          sample={sample}
+          permissions={permissions}
+          blocks={blocks}
+          onShowVersions={() => setDialog({ kind: 'versions' })}
+        />
+      </ActivityChoicesProvider>
       <CatalogDialogs
         workspace={workspace}
         actions={actions}

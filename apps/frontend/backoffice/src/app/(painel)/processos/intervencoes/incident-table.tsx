@@ -5,7 +5,7 @@ import {
   type IncidentData,
   incidentKeyOf,
 } from '@/shared/api/run-incident-contract';
-import { INCIDENT_CAUSE_TEXT } from '@/shared/process/incident-text';
+import { incidentCauseText } from '@/shared/process/incident-text';
 import { ProcessMoment } from '@/shared/process/process-moment';
 import { runDiagramHref } from '@/shared/process/run-links';
 
@@ -61,7 +61,7 @@ export function IncidentTable({
           {incidents.map((incident) => (
             <tr key={incidentKeyOf(incident)}>
               <td>{incident.stepName}</td>
-              <td>{INCIDENT_CAUSE_TEXT[incident.cause]}</td>
+              <td>{incidentCauseText(incident)}</td>
               <td>
                 <ProcessMoment at={incident.openedAt} />
               </td>

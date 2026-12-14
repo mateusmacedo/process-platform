@@ -128,7 +128,7 @@ describe('navItems', () => {
     expect(tasks(buildNav(navItems, new Set(), true))).toBe(true);
   });
 
-  it('põe a gestão de espaços de trabalho no grupo "Administração"', () => {
+  it('põe a gestão de espaços de trabalho e as conexões no grupo "Administração"', () => {
     const administration = navItems.find(
       (item) => item.kind === 'group' && item.name === 'Administração',
     );
@@ -140,8 +140,29 @@ describe('navItems', () => {
           name: 'Espaços de trabalho',
           href: '/administracao/espacos',
         },
+        {
+          kind: 'link',
+          name: 'Conexões',
+          href: '/administracao/conexoes',
+          permission: 'workspace:manage',
+        },
       ],
     });
+  });
+
+  it('mostra as conexões só a quem tem workspace:manage ou administra a plataforma', () => {
+    const connections = (nav: NavItem[]) =>
+      nav
+        .flatMap((item) => (item.kind === 'group' ? item.items : []))
+        .some((link) => link.href === '/administracao/conexoes');
+
+    expect(connections(buildNav(navItems, new Set(['workspace:manage'])))).toBe(
+      true,
+    );
+    expect(connections(buildNav(navItems, new Set(['boards:read'])))).toBe(
+      false,
+    );
+    expect(connections(buildNav(navItems, new Set(), true))).toBe(true);
   });
 
   it('não repete como link solto a rota que já é filha de um grupo', () => {

@@ -4,6 +4,7 @@ import {
   isPositiveInteger,
   isRecord,
   knownOption,
+  optionalText,
   type UnknownRecord,
 } from '@/shared/process/stored-values';
 import { listOf } from './access-contract';
@@ -17,16 +18,23 @@ import {
   toOption as toTaskOption,
 } from './task-contract';
 
-/** Por que a etapa parou: a tarefa venceu, a espera por vaga venceu ou a execução filha falhou ou foi cancelada. */
+/**
+ * Por que a etapa parou: a tarefa venceu, a espera por vaga venceu, a execução filha falhou ou foi cancelada, a atividade
+ * automática falhou sem repetição ou não se sabe se o efeito dela aconteceu.
+ */
 export type IncidentCause =
   | 'task-expired'
   | 'capacity-expired'
-  | 'child-failed';
+  | 'child-failed'
+  | 'activity-failed'
+  | 'uncertain-effect';
 
 const CAUSES: readonly IncidentCause[] = [
   'task-expired',
   'capacity-expired',
   'child-failed',
+  'activity-failed',
+  'uncertain-effect',
 ];
 
 /** O incidente espera uma pessoa (`open`), já foi resolvido (`resolved`) ou foi retirado com a etapa (`closed`). */
@@ -45,6 +53,15 @@ const RESOLUTION_KINDS: readonly IncidentResolutionKind[] = [
 ];
 
 /**
+ * O motivo da falha da atividade, como o worker o detalha: um código estável e uma mensagem feita para a tela. Cada parte
+ * pode faltar.
+ */
+export interface IncidentDetail {
+  readonly code?: string;
+  readonly message?: string;
+}
+
+/**
  * A etapa que parou e espera uma pessoa resolver, como o serviço `run` a devolve (a tela se chama "Intervenções").
  *
  * NOTE: `choices`, `fields` e `initialValues` são os do formulário da tarefa (`TaskResponse` do `task`) e vêm sempre,
@@ -58,6 +75,8 @@ export interface IncidentData {
   readonly step: string;
   readonly stepName: string;
   readonly cause: IncidentCause;
+  /** O motivo da falha, só no incidente `activity-failed`; sem ele, a tela diz só a causa. */
+  readonly detail?: IncidentDetail;
   readonly state: IncidentState;
   /** Desde quando a etapa espera (ISO 8601). */
   readonly openedAt: string;
@@ -159,6 +178,18 @@ function identityOf(value: UnknownRecord): IncidentIdentity | null {
   };
 }
 
+function toDetail(value: unknown): IncidentDetail | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const code = optionalText(value.code);
+  const message = optionalText(value.message);
+  if (code === undefined && message === undefined) {
+    return undefined;
+  }
+  return { code, message };
+}
+
 /** Lê um incidente do contrato do `run`; `null` quando ele sai do formato. */
 export function toIncident(value: unknown): IncidentData | null {
   if (!isRecord(value)) {
@@ -182,6 +213,7 @@ export function toIncident(value: unknown): IncidentData | null {
     ...identity,
     stepName: isFilledText(value.stepName) ? value.stepName : identity.step,
     cause,
+    detail: toDetail(value.detail),
     state,
     openedAt: textOrEmpty(value.openedAt),
     allowedResolutions: knownResolutions(value.allowedResolutions),

@@ -148,6 +148,12 @@ export type BlockData = {
   readonly recipient?: string;
   readonly channel?: MessageChannel;
   readonly content?: string;
+  /** A atividade do catálogo que a tarefa automatizada ou o envio executa: `<nome>.v<versão>`, como `http.request.v1`. */
+  readonly activityType?: string;
+  /** A conexão do espaço que a atividade usa; ela precisa ser do tipo de conexão da atividade. */
+  readonly connectionId?: string;
+  /** A expressão de cada campo da entrada da atividade; a `key` é o nome do campo no esquema da entrada. */
+  readonly inputMappings?: readonly DataMapping[];
   readonly eventName?: string;
   /** Prazo da espera; sem ele, a espera não tem a saída "Prazo expirado". */
   readonly deadline?: Duration;
@@ -499,17 +505,20 @@ export function acceptsExceptions(kind: BlockKind): boolean {
   return hasRole(kind) || kind === 'automated-task' || kind === 'subprocess';
 }
 
-/** Atividades sem papel que também têm campos: a Etapa e as que registram um resultado ao concluir. */
-const STEP_FIELD_KINDS: ReadonlySet<BlockKind> = new Set([
-  'task',
-  'automated-task',
-  'for-each',
-  'send-message',
-]);
+/**
+ * Atividades sem papel que também têm campos: a Etapa e o "para cada", que registram um resultado ao concluir. A tarefa
+ * automatizada e o envio de mensagem não entram: o resultado deles é a saída da atividade do catálogo.
+ */
+const STEP_FIELD_KINDS: ReadonlySet<BlockKind> = new Set(['task', 'for-each']);
 
 /** Tipos de atividade em que a pessoa preenche campos ao resolver a etapa. */
 export function hasStepFields(kind: BlockKind): boolean {
   return hasRole(kind) || STEP_FIELD_KINDS.has(kind);
+}
+
+/** Tipos que executam uma atividade do catálogo, com uma conexão do espaço e as expressões da entrada. */
+export function usesActivity(kind: BlockKind): boolean {
+  return kind === 'automated-task' || kind === 'send-message';
 }
 
 /** Par de cada tipo que referencia uma abertura: a sincronização aponta a abertura paralela; a junção, a inclusiva. */

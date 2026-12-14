@@ -3,6 +3,8 @@ import { useId } from 'react';
 
 import { isDataKey } from '@/shared/process/data-keys';
 
+import { activityResultOf } from '../activity-choices';
+import { useActivityChoicesContext } from '../activity-choices-context';
 import {
   type GraphNode,
   hasBranches,
@@ -59,8 +61,9 @@ export function BlockProperties({
   const labelId = useId();
   const updateLabel = (label: string) =>
     commands.updateBlock({ nodeId: node.id, patch: { label } });
+  const activityResult = activityResultOf(useActivityChoicesContext());
   const upstream = upstreamIds({ graph, nodeId: node.id });
-  const available = offeredSteps(graph).filter((step) =>
+  const available = offeredSteps({ graph, activityResult }).filter((step) =>
     upstream.has(step.nodeId),
   );
   const inputs = owner === undefined ? [] : [...declaredInputs(owner)];
@@ -134,6 +137,7 @@ export function BlockProperties({
         node={node}
         graph={graph}
         lanes={lanes}
+        issues={issues}
         commands={commands}
       />
       {kind === 'for-each' ? (

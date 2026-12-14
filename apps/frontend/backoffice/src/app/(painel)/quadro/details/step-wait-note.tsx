@@ -2,6 +2,7 @@ import { CButton } from '@coreui/react';
 
 import type { RunActivation } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
+import { activityRunningText } from '@/shared/process/activity-text';
 import { ChildWaitFacts } from '@/shared/process/child-wait';
 import {
   IncidentWaitFacts,
@@ -30,7 +31,8 @@ interface StepWaitNoteProps {
 /**
  * O que a etapa que não espera uma pessoa está esperando: o marco, o vencimento do temporizador, o sinal (com o botão
  * de registrá-lo, para quem pode), o incidente (com o caminho para a tela das intervenções), a execução filha (com o
- * caminho até ela) ou, no sinal que o serviço não identificou, só a espera.
+ * caminho até ela), a atividade automática em execução (sem botão: ela termina sozinha) ou, no sinal que o serviço não
+ * identificou, só a espera.
  */
 export function StepWaitNote({
   activation,
@@ -65,6 +67,13 @@ export function StepWaitNote({
   }
   if (activation.waiting === 'child') {
     return <ChildWaitFacts activation={activation} className="mb-0" />;
+  }
+  if (activation.waiting === 'activity') {
+    return (
+      <p className="text-body-secondary mb-0">
+        {activityRunningText(activation)}
+      </p>
+    );
   }
   const wait = signalWaitOf(activation);
   if (wait !== null) {

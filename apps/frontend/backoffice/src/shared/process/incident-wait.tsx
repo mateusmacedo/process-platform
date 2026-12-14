@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 
-import { INCIDENT_CAUSE_TEXT } from './incident-text';
+import { incidentCauseText } from './incident-text';
 import { INCIDENTS_HREF } from './run-links';
 
 /** A etapa que parou e espera uma pessoa resolver, com o incidente quando a tela já o leu. */
@@ -56,7 +56,7 @@ export function incidentWaitText(wait: IncidentWait): string {
   const base = 'Parou e espera uma pessoa resolver a intervenção.';
   return wait.incident === undefined
     ? base
-    : `${base} ${INCIDENT_CAUSE_TEXT[wait.incident.cause]}`;
+    : `${base} ${incidentCauseText(wait.incident)}`;
 }
 
 export interface IncidentWaitFactsProps {

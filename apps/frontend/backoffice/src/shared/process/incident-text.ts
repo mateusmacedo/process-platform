@@ -1,21 +1,63 @@
 import type {
   IncidentCause,
+  IncidentData,
+  IncidentDetail,
   IncidentResolutionKind,
 } from '@/shared/api/run-incident-contract';
 
-/** A causa do incidente em uma frase, para a coluna da lista e para a situação do cartão. */
-export const INCIDENT_CAUSE_TEXT: Readonly<Record<IncidentCause, string>> = {
+const INCIDENT_CAUSE_TEXT: Readonly<Record<IncidentCause, string>> = {
   'task-expired': 'O prazo da tarefa venceu sem decisão.',
   'capacity-expired':
     'O prazo da espera por vaga venceu e a coluna do marco continuou cheia.',
   'child-failed': 'A execução filha falhou ou foi cancelada.',
+  'activity-failed':
+    'A atividade automática falhou e não será repetida sozinha.',
+  'uncertain-effect':
+    'Não se sabe se o efeito aconteceu: confira no destino antes de repetir.',
 };
+
+/** O motivo que o painel escreve para cada código de falha do worker que ele conhece. */
+const ACTIVITY_FAILURE_TEXT: Readonly<Record<string, string>> = {
+  secret_missing: 'A conexão não tem o segredo configurado.',
+  invalid_destination: 'O destino da conexão foi recusado.',
+  http_client_error: 'O destino da conexão recusou a chamada (resposta 4xx).',
+};
+
+/**
+ * O motivo da falha da atividade: o texto do painel para o código que ele conhece e, para um código novo, a mensagem
+ * que o worker escreve para a tela; sem nenhum dos dois, vazio.
+ */
+function activityFailureReason(detail: IncidentDetail | undefined): string {
+  if (detail === undefined) {
+    return '';
+  }
+  const known =
+    detail.code === undefined ? undefined : ACTIVITY_FAILURE_TEXT[detail.code];
+  return known ?? detail.message ?? '';
+}
+
+/**
+ * A causa do incidente em uma frase, para a coluna da lista, a janela de resolver e a situação do cartão; na falha da
+ * atividade, com o motivo quando o serviço o informa.
+ */
+export function incidentCauseText(
+  incident: Pick<IncidentData, 'cause' | 'detail'>,
+): string {
+  const text = INCIDENT_CAUSE_TEXT[incident.cause];
+  if (incident.cause !== 'activity-failed') {
+    return text;
+  }
+  const reason = activityFailureReason(incident.detail);
+  return reason === '' ? text : `${text} ${reason}`;
+}
 
 /** A causa do incidente em poucas palavras, para a linha do tempo. */
 export const INCIDENT_CAUSE_SHORT: Readonly<Record<IncidentCause, string>> = {
   'task-expired': 'prazo da tarefa vencido',
   'capacity-expired': 'espera por vaga vencida',
   'child-failed': 'execução filha com falha',
+  'activity-failed': 'atividade automática com falha',
+  'uncertain-effect': 'efeito da atividade incerto',
 };
 
 /** O que cada resolução fez com a etapa, para a linha do tempo. */
@@ -55,6 +97,17 @@ const RETRY_HELP: Readonly<Record<IncidentCause, string>> = {
     'O processo pede o marco ao quadro de novo, e a espera volta ao fim da fila, com prazo novo.',
   'child-failed':
     'Começa outra execução filha, a partir do começo do processo chamado.',
+  'activity-failed':
+    'A atividade é chamada de novo, como uma nova tentativa do efeito.',
+  'uncertain-effect':
+    'A atividade é chamada de novo e pode repetir o efeito, como enviar a mesma mensagem duas vezes. Confira no destino antes.',
+};
+
+const CONFIRM_HELP: Readonly<Partial<Record<IncidentCause, string>>> = {
+  'activity-failed':
+    'A etapa conclui com o resultado que você informar, como se a atividade tivesse dado certo.',
+  'uncertain-effect':
+    'A etapa conclui com o resultado que o destino registrou, que você informa aqui.',
 };
 
 export interface ResolutionHelpParams {
@@ -72,7 +125,9 @@ export function resolutionHelp(params: ResolutionHelpParams): string {
     return 'A etapa segue sem os valores dela, pelo caminho que você escolher quando ela tem escolhas.';
   }
   if (kind === 'confirm') {
-    return 'A etapa conclui com os valores que você informar.';
+    return (
+      CONFIRM_HELP[cause] ?? 'A etapa conclui com os valores que você informar.'
+    );
   }
   return 'A tarefa reabre com o responsável que você escolher.';
 }

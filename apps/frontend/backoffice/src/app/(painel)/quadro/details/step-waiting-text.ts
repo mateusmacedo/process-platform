@@ -8,7 +8,7 @@ import {
   compensationActivations,
   compensationName,
 } from '@/shared/process/compensation';
-import { INCIDENT_CAUSE_TEXT } from '@/shared/process/incident-text';
+import { incidentCauseText } from '@/shared/process/incident-text';
 import { incidentWaitsOf } from '@/shared/process/incident-wait';
 
 /** O fim da frase sobre as etapas, com uma etapa e com várias. */
@@ -28,6 +28,7 @@ const TIMER_WAITING: readonly ActivationWaiting[] = ['time'];
 const SIGNAL_WAITING: readonly ActivationWaiting[] = ['signal'];
 const INCIDENT_WAITING: readonly ActivationWaiting[] = ['incident'];
 const CHILD_WAITING: readonly ActivationWaiting[] = ['child'];
+const ACTIVITY_WAITING: readonly ActivationWaiting[] = ['activity'];
 
 /**
  * A frase sobre as etapas que esperam, sem repetir a etapa que tem várias ativações (os itens de um "Para cada"):
@@ -159,7 +160,7 @@ export function incidentCause(
   });
   const causes: string[] = [];
   for (const wait of incidentWaitsOf(run, incidents)) {
-    const text = wait.incident && INCIDENT_CAUSE_TEXT[wait.incident.cause];
+    const text = wait.incident && incidentCauseText(wait.incident);
     if (text !== undefined && text !== '' && !causes.includes(text)) {
       causes.push(text);
     }
@@ -175,6 +176,18 @@ export function childCause(run: RunData): string {
     ending: {
       one: 'espera a execução filha terminar.',
       many: 'esperam as execuções filhas terminarem.',
+    },
+  });
+}
+
+/** A frase das etapas que executam uma atividade automática. */
+export function activityCause(run: RunData): string {
+  return stepsPhrase({
+    run,
+    waiting: ACTIVITY_WAITING,
+    ending: {
+      one: 'executa uma atividade automática.',
+      many: 'executam atividades automáticas.',
     },
   });
 }

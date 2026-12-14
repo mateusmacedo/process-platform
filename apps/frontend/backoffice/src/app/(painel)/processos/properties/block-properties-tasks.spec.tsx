@@ -198,7 +198,7 @@ describe('BlockProperties: atividades', () => {
     ).toBeNull();
   });
 
-  it('oferece os campos do resultado na Tarefa automatizada', () => {
+  it('pede a atividade na Tarefa automatizada, sem campos do resultado para declarar', () => {
     renderBlock({
       graph: {
         nodes: [block({ id: 'bot', type: 'automated-task' })],
@@ -207,11 +207,9 @@ describe('BlockProperties: atividades', () => {
       nodeId: 'bot',
     });
 
+    expect(screen.getByLabelText('Atividade')).toBeTruthy();
     expect(
-      screen.getByRole('group', { name: 'Campos do resultado' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Adicionar campo' }),
-    ).toBeTruthy();
+      screen.queryByRole('button', { name: 'Adicionar campo' }),
+    ).toBeNull();
   });
 });

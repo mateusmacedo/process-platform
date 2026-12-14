@@ -9,6 +9,7 @@ import {
   isBlockKind,
   kindOf,
   specOf,
+  usesActivity,
 } from './blocks';
 
 describe('catálogo de blocos', () => {
@@ -117,11 +118,17 @@ describe('catálogo de blocos', () => {
   });
 
   it('dá campos do resultado às atividades que registram o que voltou, e não ao bloco de passagem', () => {
-    expect(hasStepFields('automated-task')).toBe(true);
     expect(hasStepFields('for-each')).toBe(true);
-    expect(hasStepFields('send-message')).toBe(true);
     expect(hasStepFields('timer')).toBe(false);
     expect(hasStepFields('decision')).toBe(false);
+  });
+
+  it('tira os campos a declarar da tarefa automatizada e do envio, que executam uma atividade do catálogo', () => {
+    expect(hasStepFields('automated-task')).toBe(false);
+    expect(hasStepFields('send-message')).toBe(false);
+    expect(usesActivity('automated-task')).toBe(true);
+    expect(usesActivity('send-message')).toBe(true);
+    expect(usesActivity('task')).toBe(false);
   });
 
   it('usa o nome do tipo quando o título está vazio', () => {

@@ -12,6 +12,7 @@ import {
   type RunSituationParams,
 } from './run-situation-model';
 import {
+  activityCause,
   childCause,
   compensationCause,
   incidentCause,
@@ -116,6 +117,21 @@ export function childSituation(
     nextAction:
       'Aguarde: a etapa segue quando a filha terminar. A seção lê de novo ao voltar para a aba.',
     childLinks: childLinksOf(run),
+  };
+}
+
+/** A etapa que executa uma atividade automática: o processo segue sozinho quando ela termina ou abre uma intervenção. */
+export function activitySituation(
+  params: RunSituationParams,
+  run: RunData,
+): RunSituation {
+  return {
+    kind: 'running-activity',
+    title: 'Executando uma atividade',
+    cause: activityCause(run),
+    lastChange: lastChangeOf(params.latest),
+    nextAction:
+      'Aguarde: a etapa segue sozinha quando a atividade terminar, ou abre uma intervenção se ela falhar. A seção lê de novo ao voltar para a aba.',
   };
 }
 
