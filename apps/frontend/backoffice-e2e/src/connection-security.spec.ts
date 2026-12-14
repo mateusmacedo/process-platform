@@ -108,9 +108,9 @@ test.describe('Conexões: limites e segredo', () => {
       secretConfigured: false,
       authHeader: null,
     });
-    expect(processes.connections.secretOf(ERP_CONNECTION.connectionId)).toBe(
-      undefined,
-    );
+    expect(
+      processes.connections.secretOf(ERP_CONNECTION.connectionId),
+    ).toBeUndefined();
   });
 
   test('o serviço recusa a porta fora de 80 e 443 e o segredo em http://, e o aviso diz o motivo', async ({

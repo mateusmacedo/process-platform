@@ -85,10 +85,10 @@ function describeFields(fields: readonly ProblemField[]): string {
   return `${parts.join('; ')}.`;
 }
 
-const CODES_WITH_SERVICE_DETAIL: readonly ConnectionErrorCode[] = [
+const CODES_WITH_SERVICE_DETAIL: ReadonlySet<ConnectionErrorCode> = new Set([
   'invalid_input',
   'invalid_destination',
-];
+]);
 
 /**
  * WHY: o `400 invalid_input` do domínio vem só com `code` e `message` em PT-BR, sem `fields`, e o `422
@@ -112,7 +112,7 @@ function baseMessage(error: ApiError): string {
     return error.message;
   }
   const message = CONNECTION_ERROR_MESSAGES[code];
-  const detail = CODES_WITH_SERVICE_DETAIL.includes(code)
+  const detail = CODES_WITH_SERVICE_DETAIL.has(code)
     ? serviceDetail(error)
     : '';
   return detail === '' ? message : `${message} ${detail}`;
