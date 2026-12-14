@@ -955,3 +955,5 @@ Validação do agente: 5 specs (51 testes), `tsc` do painel, Biome. O README do 
 ## Fechamento (13/12 23:55)
 
 Conferência do relatório contra a sessão e os retornos dos agentes: cada retorno lido (inventários, `process`, Go nas rodadas 1 a 3, tela "Conexões" nas duas rodadas, editor, lib do grafo, BFF e e2e, parte do `process` do 07.5, interpretador, painel da execução, e2e do `run`, sobras, revisão de segurança, correções do `process` e do worker, documentação, campos novos da conexão, `run-worker`, implantação e smoke, conferência pela tela e achados A3 e A7) tem a entrada própria, com a origem; as escolhas de quem orquestra têm entrada no momento em que foram feitas, com os horários corrigidos ao relógio quando a primeira anotação saiu adiantada. Pendem do mantenedor: a autorização de commit, push e PR, e os achados do Escoteiro listados no relato final da sessão.
+
+PR aberto em 14/12 às 08:46: [#37](https://github.com/mateusmacedo/process-platform/pull/37), 18 commits por projeto, sem rodapé de atribuição (regra global do mantenedor), merge a cargo do mantenedor.
