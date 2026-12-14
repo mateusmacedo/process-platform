@@ -34,6 +34,11 @@ public final class WorkflowRig implements AutoCloseable {
   }
 
   private WorkflowRig(VersionDocuments documents, boolean pauseGates) {
+    this(documents, pauseGates, null);
+  }
+
+  private WorkflowRig(VersionDocuments documents, boolean pauseGates,
+      Object activityWorker) {
     environment = TestWorkflowEnvironment.newInstance();
     environment.registerSearchAttribute("workspaceId",
         IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD);
@@ -47,7 +52,21 @@ public final class WorkflowRig implements AutoCloseable {
           PauseBeforeGates::new);
     }
     worker.registerActivitiesImplementations(activities);
+    if (activityWorker != null) {
+      environment.newWorker(RunActivityCalls.ACTIVITY_QUEUE)
+          .registerActivitiesImplementations(activityWorker);
+    }
     environment.start();
+  }
+
+  /**
+   * A versão da semântica dada, com as atividades que fazem o papel do
+   * worker Go na fila {@code activity-standard} (ADR 0044).
+   */
+  public static WorkflowRig withActivityWorker(Graph graph,
+      Semantics semantics, Object activityWorker) {
+    return new WorkflowRig(new VersionDocuments(document(graph), List.of(),
+        semantics.number()), true, activityWorker);
   }
 
   /** A versão publicada antes da semântica, que segue a primeira. */

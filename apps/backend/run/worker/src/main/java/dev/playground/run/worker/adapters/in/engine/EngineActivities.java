@@ -26,6 +26,7 @@ import dev.playground.run.core.domain.model.Signal;
 import dev.playground.run.core.domain.model.SignalVerdict;
 import dev.playground.run.core.domain.model.TaskId;
 import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.run.worker.adapters.out.rest.ConnectionDocument;
 import dev.playground.run.worker.adapters.out.rest.ProcessApi;
 import dev.playground.run.worker.adapters.out.rest.VersionDocument;
 import jakarta.inject.Singleton;
@@ -45,8 +46,9 @@ import java.util.Set;
 /**
  * As atividades do workflow interpretador: carregam o grafo da versão no
  * {@code process} e gravam a projeção pelos casos de uso do
- * {@code run-core}, com as mensagens na mesma transação (ADR 0040), e a
- * execução filha antes de o workflow filho começar (ADR 0043).
+ * {@code run-core}, com as mensagens na mesma transação (ADR 0040), a
+ * execução filha antes de o workflow filho começar (ADR 0043) e leem no
+ * {@code process} a conexão da atividade do worker Go (ADR 0044).
  *
  * <p>
  * NOTE: a chave de cada gravação é a causa que o workflow manda, e o resumo do
@@ -200,6 +202,12 @@ public class EngineActivities implements RunActivities {
     recordChildRun
         .execute(new RecordChildRun.Command(start,
             context(child.key(), child.correlationId(), child)))
+        .await().atMost(CALL_TIMEOUT);
+  }
+
+  @Override
+  public ConnectionDocument loadConnection(ConnectionRequest request) {
+    return process.connection(request.workspaceId(), request.connectionId())
         .await().atMost(CALL_TIMEOUT);
   }
 

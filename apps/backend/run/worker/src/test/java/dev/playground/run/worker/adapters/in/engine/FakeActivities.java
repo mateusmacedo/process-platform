@@ -2,6 +2,7 @@ package dev.playground.run.worker.adapters.in.engine;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import dev.playground.run.worker.adapters.out.rest.ConnectionDocument;
 import io.temporal.activity.Activity;
 import io.temporal.activity.ActivityExecutionContext;
 import io.temporal.activity.ActivityInfo;
@@ -42,6 +43,8 @@ public final class FakeActivities implements RunActivities {
   private final Map<String, BlockingQueue<Projection>> projectionsByRun = new ConcurrentHashMap<>();
   private final Map<String, BlockingQueue<EngineResult>> resultsByRun = new ConcurrentHashMap<>();
   private final Map<String, CountDownLatch> versionGates = new ConcurrentHashMap<>();
+  private final Map<String, ConnectionDocument> connections = new ConcurrentHashMap<>();
+  private final List<ConnectionRequest> connectionReads = new CopyOnWriteArrayList<>();
   private volatile CountDownLatch loadGate = new CountDownLatch(0);
   private volatile CountDownLatch resultGate = new CountDownLatch(0);
   private volatile CountDownLatch projectionGate = new CountDownLatch(0);
@@ -92,6 +95,25 @@ public final class FakeActivities implements RunActivities {
 
   public List<ChildRecord> children() {
     return List.copyOf(children);
+  }
+
+  /** A conexão do espaço; sem registro, ela não existe. */
+  public void connection(ConnectionDocument connection) {
+    connections.put(connection.connectionId(), connection);
+  }
+
+  public void removeConnection(String connectionId) {
+    connections.remove(connectionId);
+  }
+
+  @Override
+  public ConnectionDocument loadConnection(ConnectionRequest request) {
+    connectionReads.add(request);
+    return connections.get(request.connectionId());
+  }
+
+  public List<ConnectionRequest> connectionReads() {
+    return List.copyOf(connectionReads);
   }
 
   /** A próxima projeção da execução dada, na ordem em que o workflow a pediu. */

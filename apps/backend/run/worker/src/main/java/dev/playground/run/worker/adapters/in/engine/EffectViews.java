@@ -6,6 +6,7 @@ import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.process.graph.domain.model.StepField;
+import dev.playground.run.core.domain.model.Incident;
 import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
 import dev.playground.run.worker.adapters.in.engine.EffectView.AssigneeView;
@@ -73,7 +74,8 @@ final class EffectViews {
   static EffectView.IncidentOpened taskIncident(RunOpenStep open,
       String incident) {
     return new EffectView.IncidentOpened(open.token(), incident, open.step(),
-        nameOr(open.name(), open.step()), TASK_EXPIRED, null, formOf(open));
+        nameOr(open.name(), open.step()), TASK_EXPIRED, null, formOf(open),
+        null);
   }
 
   /**
@@ -84,7 +86,34 @@ final class EffectViews {
   static EffectView.IncidentOpened childIncident(RunOpenStep open,
       String incident) {
     return new EffectView.IncidentOpened(open.token(), incident, open.step(),
-        nameOr(open.name(), open.step()), CHILD_FAILED, null, formOf(open));
+        nameOr(open.name(), open.step()), CHILD_FAILED, null, formOf(open),
+        null);
+  }
+
+  /**
+   * A etapa que passou a esperar a atividade do worker Go (ADR 0044), com o
+   * nome versionado escrito no bloco, o título dela, o nome da conexão e a
+   * chave do efeito da tentativa.
+   */
+  static EffectView.ActivityStarted activityStarted(RunOpenStep open,
+      String activityType, String activityTitle, String connectionName,
+      String effectKey) {
+    return new EffectView.ActivityStarted(open.token(), open.step(),
+        nameOr(open.name(), open.step()), activityType, activityTitle,
+        connectionName, effectKey);
+  }
+
+  /**
+   * O incidente da atividade que falhou ou ficou com o efeito incerto
+   * (ADR 0044), na ativação dela, com um campo por propriedade da saída para
+   * o {@code confirm} e o motivo do worker.
+   */
+  static EffectView.IncidentOpened activityIncident(RunOpenStep open,
+      String incident, Incident.Cause cause, Incident.Detail detail) {
+    return new EffectView.IncidentOpened(open.token(), incident, open.step(),
+        nameOr(open.name(), open.step()), cause.value(), null, formOf(open),
+        new EffectView.DetailView(detail.code().orElse(null),
+            detail.message()));
   }
 
   /**

@@ -14,13 +14,15 @@ import io.temporal.worker.WorkerOptions;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.jboss.logging.Logger;
 
 /**
  * O worker do Temporal no processo: registra na fila de tarefas o workflow
  * interpretador, o de verificação, o do reconciliador e as atividades, começa
- * a buscar tarefas na partida e drena na parada.
+ * a buscar tarefas na partida e drena na parada. Antes de buscar, carrega o
+ * catálogo de atividades que o workflow usa (ADR 0044).
  *
  * <p>
  * NOTE: na parada, a fábrica deixa de buscar tarefas e termina as que já
@@ -58,13 +60,15 @@ public class EngineWorker {
     worker.registerWorkflowImplementationTypes(EchoVerification.class,
         InterpreterWorkflow.class, ClosedRunsReconciliation.class);
     worker.registerActivitiesImplementations(activities, reconciler);
+    Set<String> catalog = ActivityCatalog.BUILT_IN.names();
     factory.start();
     LOG.infof(
-        "Worker do Temporal ouvindo a fila de tarefas %s no namespace %s, versão %s",
+        "Worker do Temporal ouvindo a fila de tarefas %s no namespace %s, versão %s, atividades %s",
         settings.taskQueue(), settings.namespace(),
         versioning.buildId()
             .map(build -> versioning.deploymentName() + ":" + build)
-            .orElse("sem versionamento"));
+            .orElse("sem versionamento"),
+        catalog);
   }
 
   static WorkerOptions optionsOf(VersioningSettings versioning) {

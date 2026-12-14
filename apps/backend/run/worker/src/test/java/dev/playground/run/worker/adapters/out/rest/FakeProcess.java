@@ -19,6 +19,7 @@ public final class FakeProcess implements ProcessClient {
   private static final int UNAVAILABLE = 503;
 
   private final Map<String, VersionDocument> versions = new HashMap<>();
+  private final Map<String, ConnectionDocument> connections = new HashMap<>();
   private final List<String> reads = new ArrayList<>();
   private boolean down;
 
@@ -37,6 +38,27 @@ public final class FakeProcess implements ProcessClient {
       JsonNode document, int semantics) {
     return new VersionDocument(number, active, "Compras", document,
         semantics);
+  }
+
+  public void connect(String workspaceId, ConnectionDocument connection) {
+    connections.put(workspaceId + "/" + connection.connectionId(),
+        connection);
+  }
+
+  @Override
+  public Uni<ConnectionDocument> connection(String workspaceId,
+      String connectionId) {
+    String key = workspaceId + "/" + connectionId;
+    reads.add(key);
+    if (down) {
+      return Uni.createFrom()
+          .failure(new WebApplicationException(UNAVAILABLE));
+    }
+    ConnectionDocument found = connections.get(key);
+    if (found == null) {
+      return Uni.createFrom().failure(new WebApplicationException(NOT_FOUND));
+    }
+    return Uni.createFrom().item(found);
   }
 
   public void goDown() {

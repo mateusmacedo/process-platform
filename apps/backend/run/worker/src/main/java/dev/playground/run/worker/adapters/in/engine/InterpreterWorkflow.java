@@ -1,9 +1,13 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import dev.playground.process.graph.domain.model.ActivityBlocks;
+import dev.playground.process.graph.domain.model.ActivityInput;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.CancelPropagation;
 import dev.playground.process.graph.domain.model.ExpiryPolicy;
 import dev.playground.process.graph.domain.model.InterpreterResult;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.RunEffect;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunLevel;
@@ -16,6 +20,7 @@ import dev.playground.process.graph.domain.model.SubprocessCalls;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Incident;
 import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.worker.adapters.out.rest.ConnectionDocument;
 import io.temporal.api.enums.v1.ParentClosePolicy;
 import io.temporal.api.enums.v1.WorkflowIdReusePolicy;
 import io.temporal.common.SearchAttributeKey;
@@ -146,6 +151,19 @@ import org.slf4j.Logger;
  * {@link #COMPENSATION}, o cancelamento fecha na hora.
  *
  * <p>
+ * NOTE: na semântica a partir da 3 (ADR 0044), a tarefa automatizada e o
+ * envio de mensagem com atividade do catálogo não abrem tarefa: o workflow
+ * calcula a entrada pelas expressões do bloco, lê a conexão no
+ * {@code process} e agenda a atividade pelo nome versionado na fila do
+ * worker Go, com a chave do efeito da tentativa; a etapa espera numa
+ * ativação {@code activity}, e o fim entra na fila do laço. O resultado
+ * conclui a etapa com os valores da saída; a falha abre o incidente
+ * {@code activity-failed} ou {@code uncertain-effect}, cujo {@code retry}
+ * reabre a etapa com a tentativa seguinte. No histórico gravado antes do
+ * {@link #ACTIVITIES}, e nas semânticas anteriores, a etapa segue como
+ * tarefa de pessoa.
+ *
+ * <p>
  * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
  * I/O fora das atividades; o replay de um histórico gravado tem de dar o
  * mesmo resultado. O vencimento de uma etapa usa o relógio do workflow
@@ -218,6 +236,14 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final String COMPENSATION_PREFIX = "compensation-";
   private static final String COMPENSATING = "/compensating";
   static final String BEING_CANCELLED = "A execução está sendo cancelada.";
+
+  // WHY: a atividade executada pelo worker Go (a leitura da conexão, o
+  // agendamento na fila dele e o incidente da falha) muda os comandos do
+  // workflow; o histórico gravado antes dela (sem o marcador) segue abrindo a
+  // etapa como tarefa de pessoa no replay.
+  static final String ACTIVITIES = "activities";
+  private static final int WITH_ACTIVITIES = 1;
+  private static final String ACTIVITY_ENDED = "/activity-ended-";
   private static final String NOT_STARTED = "A execução ainda não começou.";
   private static final String ALREADY_CLOSED = "A execução já foi encerrada.";
 
@@ -292,6 +318,22 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
+   * A atividade do worker Go da ativação concluiu, com os valores da saída e
+   * o resumo do efeito.
+   */
+  private record ActivityDone(String activation, Map<String, Object> output,
+      String summary) implements Pending {
+  }
+
+  /**
+   * A atividade do worker Go da ativação parou, com a origem do incidente e
+   * o motivo.
+   */
+  private record ActivityStopped(String activation, Incident.Cause cause,
+      Incident.Detail detail) implements Pending {
+  }
+
+  /**
    * Uma execução filha em curso: a ativação da etapa que a espera, o id
    * dela, a política de cancelamento, o escopo em que nasceu, a promessa do
    * fim e o stub, para os sinais de pausa e retomada.
@@ -320,9 +362,10 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Uma etapa despachada: para uma pessoa ({@code TASK}), o temporizador que
-   * espera o relógio ({@code TIMER}) ou a espera por evento que espera o
-   * sinal ({@code SIGNAL}), com o instante em que vence, calculado uma vez,
-   * no despacho; falta ({@code null}) na etapa sem prazo.
+   * espera o relógio ({@code TIMER}), a espera por evento que espera o
+   * sinal ({@code SIGNAL}) ou a atividade do worker Go ({@code ACTIVITY}),
+   * com o instante em que vence, calculado uma vez, no despacho; falta
+   * ({@code null}) na etapa sem prazo e na atividade, que tem o prazo dela.
    */
   private record Dispatched(RunOpenStep step, Instant dueAt, Wait kind) {
   }
@@ -330,7 +373,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   private enum Wait {
     TASK,
     TIMER,
-    SIGNAL
+    SIGNAL,
+    ACTIVITY
   }
 
   @Override
@@ -789,7 +833,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       String id = openIncidents.openOnMilestone(stopped);
       views.add(new EffectView.IncidentOpened(stopped.activation(), id,
           stopped.step(), stopped.stepName(), EffectViews.CAPACITY_EXPIRED,
-          stopped.milestone(), null));
+          stopped.milestone(), null, null));
     }
     project(views, expiry.eventId());
     reportPauseAtSafePoint();
@@ -832,8 +876,11 @@ public class InterpreterWorkflow implements RunWorkflow {
           refused.message());
       return;
     }
-    openIncidents.close(id);
     InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) result;
+    if (ResolutionInput.RETRY.equals(resolution.kind())) {
+      openIncidents.retried(id, reopenedToken(accepted));
+    }
+    openIncidents.close(id);
     if (ResolutionInput.REASSIGN.equals(resolution.kind())) {
       openIncidents.reassignByResolution(reopenedToken(accepted), resolution);
     }
@@ -900,6 +947,10 @@ public class InterpreterWorkflow implements RunWorkflow {
       case CapacityExpired(var expiry) -> capacityExpired(expiry);
       case ChildEnded ended -> childEnded(ended);
       case ChildPaused(var childRunId) -> childPausedAtSafePoint(childRunId);
+      case ActivityDone(var activation, var output, var summary) ->
+        activityDone(activation, output, summary);
+      case ActivityStopped(var activation, var cause, var detail) ->
+        activityStopped(activation, cause, detail);
     }
   }
 
@@ -932,12 +983,17 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * O ponto seguro da pausa: nenhum marco pedido esperando a resposta (o
-   * marco parado num incidente já não espera o {@code board}) e todas as
-   * filhas em curso pausadas.
+   * marco parado num incidente já não espera o {@code board}), nenhuma
+   * atividade do worker Go em curso e todas as filhas em curso pausadas.
    */
   private boolean atSafePoint() {
     for (Parked waiting : parked) {
       if (!openIncidents.holds(waiting)) {
+        return false;
+      }
+    }
+    for (Dispatched sent : dispatched.values()) {
+      if (sent.kind() == Wait.ACTIVITY) {
         return false;
       }
     }
@@ -1375,6 +1431,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (step.waiting() == RunStep.Waiting.CHILD) {
       return startChild(step);
     }
+    if (runsActivity(step)) {
+      return startActivity(step);
+    }
     Instant timerDue = timerDueAt(step);
     if (timerDue != null) {
       dispatched.put(step.token(), new Dispatched(step, timerDue, Wait.TIMER));
@@ -1414,7 +1473,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     RunInput childInput = new RunInput(input.workspaceId(), childRunId,
         called.definitionId(), called.version(), List.of(),
         childRunId + CHILD_STARTED, input.correlationId(),
-        input.cardAssignee(), input.levels() + 1);
+        input.cardAssignee(), input.levels() + 1, input.startedBy());
     List<Promise<RunView>> started = new ArrayList<>(1);
     CancellationScope scope = Workflow.newCancellationScope(
         () -> started.add(Async.function(stub::run, childInput)));
@@ -1428,6 +1487,150 @@ public class InterpreterWorkflow implements RunWorkflow {
     return new EffectView.ChildStarted(activation, step.step(),
         EffectViews.nameOr(step.name(), step.step()), childRunId,
         called.definitionId(), called.version());
+  }
+
+  /**
+   * A etapa executa a atividade do catálogo no worker Go: o bloco com a
+   * atividade, na semântica a partir da 3; nas semânticas anteriores e no
+   * histórico anterior ao {@link #ACTIVITIES}, ela abre como tarefa.
+   */
+  private boolean runsActivity(RunOpenStep step) {
+    boolean drawn = stepOf(step)
+        .map(found -> ActivityBlocks.runsActivity(found.node(),
+            plan.semantics()))
+        .orElse(false);
+    return drawn && activitiesOn();
+  }
+
+  private static boolean activitiesOn() {
+    return Workflow.getVersion(ACTIVITIES, Workflow.DEFAULT_VERSION,
+        WITH_ACTIVITIES) >= WITH_ACTIVITIES;
+  }
+
+  /**
+   * Agenda a atividade da etapa no worker Go (ADR 0044), com a entrada
+   * calculada das expressões do bloco, a conexão lida no {@code process} e a
+   * tentativa da etapa; a etapa passa a esperar numa ativação
+   * {@code activity}, e o fim da atividade entra na fila do laço. A
+   * atividade que não pode sair (fora do catálogo, entrada que não se
+   * calcula, conexão que não existe mais) para a etapa num incidente.
+   *
+   * <p>
+   * NOTE: a conexão é lida antes da projeção da etapa, porque o nome dela
+   * vai para a linha do tempo, como a filha é gravada antes de começar.
+   */
+  private EffectView startActivity(RunOpenStep step) {
+    Node node = plan.stepAt(step.step()).orElseThrow().node();
+    ActivityInput values = interpreter.activityInput(plan, state,
+        step.step());
+    Optional<Incident.Detail> refusal = calls.refusalOf(node, values);
+    if (refusal.isPresent()) {
+      return activityRefused(step, refusal.get());
+    }
+    ConnectionDocument connection = calls.loadConnection(node);
+    if (connection == null) {
+      return activityRefused(step, ActivityFailures.connectionMissing());
+    }
+    String activation = step.token();
+    int attempt = openIncidents.attemptOf(activation);
+    dispatched.put(activation, new Dispatched(step, null, Wait.ACTIVITY));
+    calls.runActivity(node, activation, attempt, connection, values)
+        .handle((reply, error) -> queue.add(error == null
+            ? new ActivityDone(activation, reply.values(), reply.summary())
+            : new ActivityStopped(activation, ActivityFailures.causeOf(error),
+                ActivityFailures.detailOf(error))));
+    return EffectViews.activityStarted(step,
+        node.data().text(NodeField.ACTIVITY_TYPE),
+        ActivityCatalog.titleOf(node),
+        EffectViews.nameOr(connection.name(), connection.connectionId()),
+        calls.effectKey(activation, attempt));
+  }
+
+  /**
+   * A atividade que não sai do workflow para a etapa no incidente
+   * {@code activity-failed}, com o motivo, na ativação dela.
+   */
+  private EffectView activityRefused(RunOpenStep step,
+      Incident.Detail detail) {
+    String id = openIncidents.openOnStep(Incident.Cause.ACTIVITY_FAILED,
+        step);
+    log.warn("Atividade não saiu do workflow; a etapa para num incidente"
+        + " run={} ativação={} código={} motivo={}", input.runId(),
+        step.token(), detail.code().orElse(null), detail.message());
+    return EffectViews.activityIncident(step, id,
+        Incident.Cause.ACTIVITY_FAILED, detail);
+  }
+
+  /**
+   * A atividade concluiu: a etapa segue com os valores da saída, como o
+   * resultado da atividade no interpretador, e entra no que a execução
+   * desfaz se for cancelada; a saída que o formulário do resultado recusa
+   * abre o incidente {@code activity-failed}. O fim da atividade cuja etapa
+   * já saiu por outro caminho não muda nada.
+   */
+  private void activityDone(String activation, Map<String, Object> output,
+      String summary) {
+    RunOpenStep step = activityStep(activation);
+    if (step == null) {
+      return;
+    }
+    String cause = input.runId() + ACTIVITY_ENDED + activation;
+    InterpreterResult result = interpreter.apply(plan, state,
+        new RunEvent.ActivityResult(step.step(), step.token(), output));
+    if (result instanceof InterpreterResult.Refused(var refused)) {
+      openActivityIncident(step, Incident.Cause.ACTIVITY_FAILED,
+          ActivityFailures.invalidOutput(refused.message()), cause);
+      return;
+    }
+    remember(step.step());
+    InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) result;
+    state = accepted.state();
+    List<EffectView> start = new ArrayList<>();
+    start.add(new EffectView.ActivityCompleted(activation, summary));
+    start.addAll(closedSteps(accepted, null));
+    projectEffects(start, cause, accepted.effects());
+    reportPauseAtSafePoint();
+  }
+
+  /**
+   * A atividade parou: a etapa para num incidente na mesma ativação, com a
+   * origem e o motivo do worker (ADR 0044); a ficha fica no interpretador
+   * até a resolução.
+   */
+  private void activityStopped(String activation, Incident.Cause cause,
+      Incident.Detail detail) {
+    RunOpenStep step = activityStep(activation);
+    if (step == null) {
+      return;
+    }
+    log.warn("Atividade parou num incidente run={} ativação={} origem={}"
+        + " código={} motivo={}", input.runId(), activation, cause.value(),
+        detail.code().orElse(null), detail.message());
+    openActivityIncident(step, cause, detail,
+        input.runId() + ACTIVITY_ENDED + activation);
+  }
+
+  /**
+   * Tira da espera a etapa da atividade que terminou; {@code null} quando a
+   * etapa já saiu por outro caminho, e o fim não muda nada.
+   */
+  private RunOpenStep activityStep(String activation) {
+    Dispatched sent = dispatched.get(activation);
+    if (sent == null || sent.kind() != Wait.ACTIVITY) {
+      log.info("Atividade encerrada depois de a etapa sair; nada muda run={}"
+          + " ativação={}", input.runId(), activation);
+      return null;
+    }
+    dispatched.remove(activation);
+    return sent.step();
+  }
+
+  private void openActivityIncident(RunOpenStep step, Incident.Cause cause,
+      Incident.Detail detail, String projectionCause) {
+    String id = openIncidents.openOnStep(cause, step);
+    project(List.of(EffectViews.activityIncident(step, id, cause, detail)),
+        projectionCause);
+    reportPauseAtSafePoint();
   }
 
   /**
@@ -1657,7 +1860,8 @@ public class InterpreterWorkflow implements RunWorkflow {
    * O que a etapa despachada que o passo resolveu vira na projeção: a espera
    * por sinal resolvida e o temporizador vencido, como a decisão da própria
    * ativação; a etapa da decisão (ou a de qualquer etapa no passo que encerra
-   * a execução), como a decisão tomada; as demais, como retiradas.
+   * a execução), como a decisão tomada; a atividade do worker Go, que
+   * ninguém decide, e as demais, como retiradas.
    */
   private static EffectView closedView(Dispatched sent,
       List<RunEffect> effects, DecisionInput decision, boolean ending) {
@@ -1667,6 +1871,10 @@ public class InterpreterWorkflow implements RunWorkflow {
     boolean decided = decision != null
         && step.token().equals(decision.activationId());
     boolean expired = EXPIRED.equals(withdrawal);
+    if (sent.kind() == Wait.ACTIVITY) {
+      return new EffectView.StepWithdrawn(step.token(), step.step(), name,
+          withdrawal);
+    }
     RunEffect.StepResolved resolved = sent.kind() == Wait.SIGNAL
         ? resolutionOf(step, effects)
         : null;

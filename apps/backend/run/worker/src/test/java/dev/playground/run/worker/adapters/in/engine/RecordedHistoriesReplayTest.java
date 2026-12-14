@@ -44,13 +44,18 @@ import org.junit.jupiter.api.Test;
  * mapeada da filha (ADR 0043). O {@code compensation} sai do cenário
  * principal do {@link InterpreterWorkflowCompensationTest} e prova o
  * cancelamento que desfaz as etapas concluídas em ordem inversa (ADR 0043).
+ * O {@code activities} sai do cenário principal do
+ * {@link InterpreterWorkflowActivitiesTest} e prova a atividade da semântica
+ * 3 agendada na fila do worker Go, com a saída lida pela etapa seguinte
+ * (ADR 0044).
  */
 class RecordedHistoriesReplayTest {
 
   private static final List<String> HISTORIES = List.of("person-steps",
       "gateways", "exception-subprocess", "milestone-blocking",
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
-      "pause-gates", "incidents", "child-runs", "compensation");
+      "pause-gates", "incidents", "child-runs", "compensation",
+      "activities");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -62,7 +67,7 @@ class RecordedHistoriesReplayTest {
   private static final List<String> CURRENT_SHAPE = List.of(
       "milestone-blocking", "milestone-parking", "loops", "for-each",
       "real-timers", "signals", "pause-gates", "incidents", "child-runs",
-      "compensation");
+      "compensation", "activities");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 

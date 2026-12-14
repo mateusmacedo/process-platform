@@ -46,7 +46,9 @@ final class RunDocuments {
   /**
    * O plano da versão, com as versões chamadas por subprocesso, na semântica
    * com que ela foi publicada; com {@code childRuns}, o subprocesso que chama
-   * uma versão publicada espera a execução filha (ADR 0043).
+   * uma versão publicada espera a execução filha (ADR 0043). O bloco que
+   * executa a atividade do catálogo (semântica 3, ADR 0044) tem como
+   * formulário os campos da saída dela.
    */
   static RunLevel planOf(VersionDocuments documents, boolean childRuns) {
     Map<VersionRef, Graph> called = new LinkedHashMap<>();
@@ -58,8 +60,9 @@ final class RunDocuments {
     Semantics semantics = Semantics.of(documents.semantics());
     PublishedGraphs published = PublishedGraphs.of(called);
     return childRuns
-        ? RunLevel.withChildRuns(main, published, semantics)
-        : RunLevel.of(main, published, semantics);
+        ? RunLevel.withChildRuns(main, published, semantics,
+            ActivityCatalog.BUILT_IN)
+        : RunLevel.of(main, published, semantics, ActivityCatalog.BUILT_IN);
   }
 
   /**

@@ -10,20 +10,27 @@ import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 /**
- * A leitura de uma versão publicada no {@code process}, com o token de
- * máquina do {@code run}, que o cliente OIDC pede ao provedor e renova perto
- * de vencer (ADR 0033); o {@code process} aceita esse token só na leitura de
- * versões.
+ * A leitura de uma versão publicada e de uma conexão do espaço no
+ * {@code process}, com o token de máquina do {@code run}, que o cliente OIDC
+ * pede ao provedor e renova perto de vencer (ADR 0033); o {@code process}
+ * aceita esse token só nessas leituras (ADR 0044).
  */
 @RegisterRestClient(configKey = "process")
 @OidcClientFilter
-@Path("/v1/workspaces/{workspaceId}/processes/{processId}/versions")
+@Path("/v1/workspaces/{workspaceId}")
 public interface ProcessClient {
 
   @GET
-  @Path("/{number}")
+  @Path("/processes/{processId}/versions/{number}")
   @Produces(MediaType.APPLICATION_JSON)
   Uni<VersionDocument> version(@PathParam("workspaceId") String workspaceId,
       @PathParam("processId") String processId,
       @PathParam("number") int number);
+
+  @GET
+  @Path("/connections/{connectionId}")
+  @Produces(MediaType.APPLICATION_JSON)
+  Uni<ConnectionDocument> connection(
+      @PathParam("workspaceId") String workspaceId,
+      @PathParam("connectionId") String connectionId);
 }

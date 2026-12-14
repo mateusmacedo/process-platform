@@ -1,0 +1,28 @@
+{
+  "name": "list.read",
+  "version": 1,
+  "title": "Leitura de lista",
+  "category": "request",
+  "connectionType": "http",
+  "timeoutSeconds": 30,
+  "heartbeatSeconds": 10,
+  "retry": {
+    "initialIntervalSeconds": 1,
+    "backoffCoefficient": 2,
+    "maximumIntervalSeconds": 60,
+    "maximumAttempts": 5
+  },
+  "input": {
+    "type": "object",
+    "properties": {
+      "due": { "type": "string", "format": "date", "title": "Vencimento" },
+      "urgent": { "type": "boolean", "title": "Urgente" }
+    },
+    "required": ["due"]
+  },
+  "output": {
+    "type": "object",
+    "properties": { "items": { "type": "array", "title": "Itens" } },
+    "required": []
+  }
+}

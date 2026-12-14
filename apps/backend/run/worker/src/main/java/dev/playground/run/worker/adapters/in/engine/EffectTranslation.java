@@ -113,12 +113,13 @@ final class EffectTranslation {
             step, stepName,
             byValue(InterpreterEffect.StepWithdrawn.Reason.values(),
                 InterpreterEffect.StepWithdrawn.Reason::value, reason));
-      case EffectView.IncidentOpened(var activation, var incident, var step, var stepName, var cause, var milestone, var form) ->
+      case EffectView.IncidentOpened(var activation, var incident, var step, var stepName, var cause, var milestone, var form, var detail) ->
         new InterpreterEffect.IncidentOpened(new IncidentId(incident),
             new ActivationId(activation), step, stepName,
             byValue(Incident.Cause.values(), Incident.Cause::value, cause),
             Optional.ofNullable(milestone),
-            Optional.ofNullable(form).map(EffectTranslation::formOf));
+            Optional.ofNullable(form).map(EffectTranslation::formOf),
+            Optional.ofNullable(detail).map(EffectTranslation::detailOf));
       case EffectView.IncidentResolved(var activation, var incident, var kind) ->
         new InterpreterEffect.IncidentResolved(new IncidentId(incident),
             new ActivationId(activation),
@@ -136,6 +137,13 @@ final class EffectTranslation {
         new InterpreterEffect.ChildClosed(new ActivationId(activation),
             new RunId(childRunId), byValue(Closing.Cause.values(),
                 Closing.Cause::value, cause));
+      case EffectView.ActivityStarted(var activation, var step, var stepName, var activityType, var activityTitle, var connectionName, var effectKey) ->
+        new InterpreterEffect.ActivityStarted(new ActivationId(activation),
+            step, stepName, activityType, activityTitle, connectionName,
+            effectKey);
+      case EffectView.ActivityCompleted(var activation, var summary) ->
+        new InterpreterEffect.ActivityCompleted(new ActivationId(activation),
+            summary);
       case EffectView.CompensationStarted(var activation, var compensationOf, var stepName, var form, var assignee) ->
         new InterpreterEffect.CompensationStarted(new ActivationId(activation),
             compensationOf, stepName, formOf(form), assigneeOf(assignee));
@@ -147,6 +155,11 @@ final class EffectTranslation {
             Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),
             outcomeLabel));
     };
+  }
+
+  private static Incident.Detail detailOf(EffectView.DetailView view) {
+    return new Incident.Detail(Optional.ofNullable(view.code()),
+        view.message());
   }
 
   private static Optional<TaskAssignee> assigneeOf(AssigneeView view) {

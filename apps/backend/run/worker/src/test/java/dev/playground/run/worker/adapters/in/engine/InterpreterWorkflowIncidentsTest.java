@@ -403,7 +403,7 @@ class InterpreterWorkflowIncidentsTest {
 
       assertEquals("evt-expired", stopped.cause());
       assertEquals(new IncidentOpened(reached.activation(), "incident-1",
-          "ma", "ma", "capacity-expired", MILESTONE, null), incident);
+          "ma", "ma", "capacity-expired", MILESTONE, null, null), incident);
       assertEquals(1, stopped.effects().size());
       assertEquals(ResolutionInput.INVALID_RESOLUTION, confirm);
       assertEquals(new IncidentResolved(reached.activation(), "incident-1",

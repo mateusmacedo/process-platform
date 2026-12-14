@@ -43,6 +43,10 @@ import java.util.Map;
         name = "child-started"),
     @JsonSubTypes.Type(value = EffectView.ChildClosed.class,
         name = "child-closed"),
+    @JsonSubTypes.Type(value = EffectView.ActivityStarted.class,
+        name = "activity-started"),
+    @JsonSubTypes.Type(value = EffectView.ActivityCompleted.class,
+        name = "activity-completed"),
     @JsonSubTypes.Type(value = EffectView.CompensationStarted.class,
         name = "compensation-started"),
     @JsonSubTypes.Type(value = EffectView.CompensationCompleted.class,
@@ -121,14 +125,31 @@ public sealed interface EffectView {
   /**
    * A etapa parou num incidente, na mesma ativação (ADR 0043): a tarefa
    * vencida ({@code task-expired}), com o formulário dela, a espera por
-   * vaga vencida ({@code capacity-expired}), com o marco, ou a execução filha
+   * vaga vencida ({@code capacity-expired}), com o marco, a execução filha
    * que falhou ou foi cancelada ({@code child-failed}), com um campo por
-   * saída do subprocesso; o que não se aplica falta ({@code null}).
+   * saída do subprocesso, ou a atividade do worker que falhou
+   * ({@code activity-failed}) ou ficou com o efeito incerto
+   * ({@code uncertain-effect}, ADR 0044), com um campo por propriedade da
+   * saída e o motivo do worker; o que não se aplica falta ({@code null}).
+   *
+   * <p>
+   * WHY: sem o motivo, {@code detail} sai do JSON, e a projeção dos
+   * incidentes das outras origens fica igual à dos históricos gravados.
    */
   record IncidentOpened(String activation, String incident, String step,
-      String stepName, String cause, String milestone, FormView form)
+      String stepName, String cause, String milestone, FormView form,
+      @JsonInclude(JsonInclude.Include.NON_NULL) DetailView detail)
       implements
         EffectView {
+  }
+
+  /**
+   * O motivo da falha da atividade, como o worker o deu; {@code code} falta
+   * no efeito incerto informado sem código.
+   */
+  record DetailView(
+      @JsonInclude(JsonInclude.Include.NON_NULL) String code,
+      String message) {
   }
 
   /** O workflow aplicou a resolução do incidente, com o tipo dela. */
@@ -162,6 +183,24 @@ public sealed interface EffectView {
    * ({@code failed}).
    */
   record ChildClosed(String activation, String childRunId, String cause)
+      implements
+        EffectView {
+  }
+
+  /**
+   * A etapa passou a esperar a atividade do catálogo que o worker Go executa
+   * (ADR 0044): o nome versionado, o título, o nome da conexão e a chave do
+   * efeito da tentativa.
+   */
+  record ActivityStarted(String activation, String step, String stepName,
+      String activityType, String activityTitle, String connectionName,
+      String effectKey)
+      implements
+        EffectView {
+  }
+
+  /** O worker concluiu a atividade, com o resumo do efeito. */
+  record ActivityCompleted(String activation, String summary)
       implements
         EffectView {
   }
