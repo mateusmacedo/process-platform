@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.playground.run.core.domain.model.Incident;
 import dev.playground.run.core.domain.model.Occurrence;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.RunFact;
@@ -360,6 +361,41 @@ class EventBodiesTest {
         + "'signalId':'k-signal','reason':'activation_not_waiting'}",
         new RunFact.SignalRejected(BY_SYSTEM, "token-2", "pago", "k-signal",
             "activation_not_waiting"));
+  }
+
+  @Test
+  void writesTheFactsOfAnActivityAndTheDetailOfItsIncident()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-1','step':'reg',"
+        + "'stepName':'Registrar','activityType':'http.request.v1',"
+        + "'activityTitle':'Requisição HTTP','connectionName':'ERP',"
+        + "'effectKey':'w-1/r-1/token-1/1'}",
+        new RunFact.ActivityStarted(BY_SYSTEM, "token-1", "reg", "Registrar",
+            "http.request.v1", "Requisição HTTP", "ERP",
+            "w-1/r-1/token-1/1"));
+    assertBody("{'runId':'r-1','activationId':'token-1','step':'reg',"
+        + "'stepName':'Registrar','activityTitle':'Requisição HTTP',"
+        + "'summary':'HTTP 201'}",
+        new RunFact.ActivityCompleted(BY_SYSTEM, "token-1", "reg",
+            "Registrar", "Requisição HTTP", "HTTP 201"));
+    assertBody("{'runId':'r-1','activationId':'token-1',"
+        + "'reason':'path_ended'}",
+        new RunFact.ActivityWithdrawn(BY_SYSTEM, "token-1", "path_ended"));
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'token-1','step':'reg','stepName':'Registrar',"
+        + "'cause':'activity-failed','detail':{'code':'secret_missing',"
+        + "'message':'Sem segredo.'}}",
+        new RunFact.IncidentOpened(BY_SYSTEM, "incident-1", "token-1", "reg",
+            "Registrar", "activity-failed", Optional.empty(),
+            Optional.of(new Incident.Detail(Optional.of("secret_missing"),
+                "Sem segredo."))));
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'token-1','step':'reg','stepName':'Registrar',"
+        + "'cause':'uncertain-effect','detail':{'message':'Sem resposta.'}}",
+        new RunFact.IncidentOpened(BY_SYSTEM, "incident-1", "token-1", "reg",
+            "Registrar", "uncertain-effect", Optional.empty(),
+            Optional.of(new Incident.Detail(Optional.empty(),
+                "Sem resposta."))));
   }
 
   @Test
