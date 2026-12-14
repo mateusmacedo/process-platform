@@ -13,7 +13,7 @@ import { AWS_TO_GO_ARCH } from '../../shared/constants.js';
 import type { AwsArch, GoArch } from '../../shared/types.js';
 import { resolveGoPackage } from './go-package.js';
 
-const GO_SOURCE_INPUTS = [
+export const GO_SOURCE_INPUTS = [
   '{projectRoot}/**/*.go',
   '{projectRoot}/go.mod',
   '{projectRoot}/go.sum',
@@ -22,12 +22,12 @@ const GO_SOURCE_INPUTS = [
 
 // WHY: o script é o mesmo do ci.yml e do release.yml, para o lint local e o CI
 // não divergirem; ele é input do lint porque mudá-lo muda o resultado.
-const GO_FMT_CHECK_SCRIPT = 'tools/go-fmt-check.sh';
+export const GO_FMT_CHECK_SCRIPT = 'tools/go-fmt-check.sh';
 
 // NOTE: o lint roda com cwd na pasta do projeto, e o Nx troca `{workspaceRoot}`
 // em um comando por um caminho relativo à raiz do workspace, que não resolve
 // daí: o caminho do script é calculado a partir do projeto.
-function goLintCommand(projectRoot: string): string {
+export function goLintCommand(projectRoot: string): string {
   const script = posix.relative(projectRoot, GO_FMT_CHECK_SCRIPT);
   return `bash ${script} && go vet ./...`;
 }

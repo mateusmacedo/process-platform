@@ -1,0 +1,60 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"strconv"
+)
+
+// lookupFunc lê uma variável de ambiente; é o os.LookupEnv no processo e um
+// mapa nos testes.
+type lookupFunc func(key string) (string, bool)
+
+const defaultPort = "8080"
+
+// config é a configuração do worker, lida do ambiente uma vez, na partida.
+type config struct {
+	port     string
+	logLevel slog.Level
+}
+
+// loadConfig lê e valida o ambiente num ponto só.
+//
+// WHY: os problemas são juntados, e não devolvidos um a um, para a partida
+// falhar uma vez só, com a lista inteira no log.
+func loadConfig(lookup lookupFunc) (config, error) {
+	port, portErr := portFrom(lookup)
+	level, levelErr := logLevelFrom(lookup)
+	if err := errors.Join(portErr, levelErr); err != nil {
+		return config{}, err
+	}
+	return config{port: port, logLevel: level}, nil
+}
+
+// portFrom lê PORT, com 8080 quando falta.
+func portFrom(lookup lookupFunc) (string, error) {
+	raw, ok := lookup("PORT")
+	if !ok || raw == "" {
+		return defaultPort, nil
+	}
+	port, err := strconv.Atoi(raw)
+	if err != nil || port < 1 || port > 65535 {
+		return "", fmt.Errorf("PORT %q inválida: use um número de 1 a 65535", raw)
+	}
+	return raw, nil
+}
+
+// logLevelFrom lê LOG_LEVEL (debug, info, warn ou error, sem diferenciar
+// maiúsculas), com info quando falta.
+func logLevelFrom(lookup lookupFunc) (slog.Level, error) {
+	raw, ok := lookup("LOG_LEVEL")
+	if !ok || raw == "" {
+		return slog.LevelInfo, nil
+	}
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(raw)); err != nil {
+		return 0, fmt.Errorf("LOG_LEVEL %q inválido: use debug, info, warn ou error", raw)
+	}
+	return level, nil
+}
