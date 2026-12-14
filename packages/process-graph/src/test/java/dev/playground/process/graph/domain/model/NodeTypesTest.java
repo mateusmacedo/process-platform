@@ -63,6 +63,43 @@ class NodeTypesTest {
   }
 
   @Test
+  void activityBlocksKeepTheActivityTheConnectionAndTheInput() {
+    assertEquals(List.of(NodeField.DESCRIPTION, NodeField.KEY,
+        NodeField.ACTIVITY_TYPE, NodeField.CONNECTION_ID,
+        NodeField.INPUT_MAPPINGS, NodeField.SYSTEM, NodeField.OPERATION,
+        NodeField.INPUTS, NodeField.OUTPUTS, NodeField.MILESTONE,
+        NodeField.FIELDS, NodeField.COMPENSATION,
+        NodeField.COMPENSATION_ASSIGNEE),
+        fieldsOf(NodeTypes.of(NodeKind.AUTOMATED_TASK)));
+    assertEquals(List.of(NodeField.DESCRIPTION, NodeField.KEY,
+        NodeField.ACTIVITY_TYPE, NodeField.CONNECTION_ID,
+        NodeField.INPUT_MAPPINGS, NodeField.RECIPIENT, NodeField.CHANNEL,
+        NodeField.CONTENT, NodeField.MILESTONE, NodeField.FIELDS,
+        NodeField.COMPENSATION, NodeField.COMPENSATION_ASSIGNEE),
+        fieldsOf(NodeTypes.of(NodeKind.SEND_MESSAGE)));
+    for (NodeKind kind : List.of(NodeKind.AUTOMATED_TASK,
+        NodeKind.SEND_MESSAGE)) {
+      assertEquals(Requirement.REQUIRED,
+          requirementOf(kind, NodeField.ACTIVITY_TYPE));
+      assertEquals(Requirement.REQUIRED,
+          requirementOf(kind, NodeField.CONNECTION_ID));
+      assertEquals(Requirement.CONDITIONAL,
+          requirementOf(kind, NodeField.INPUT_MAPPINGS));
+    }
+    assertFalse(NodeTypes.of(NodeKind.TASK).uses(NodeField.ACTIVITY_TYPE));
+  }
+
+  @Test
+  void activityBlocksDoNotAskForTheSystemTheRecipientOrTheChannel() {
+    assertEquals(Requirement.OPTIONAL,
+        requirementOf(NodeKind.AUTOMATED_TASK, NodeField.SYSTEM));
+    assertEquals(Requirement.OPTIONAL,
+        requirementOf(NodeKind.SEND_MESSAGE, NodeField.RECIPIENT));
+    assertEquals(Requirement.OPTIONAL,
+        requirementOf(NodeKind.SEND_MESSAGE, NodeField.CHANNEL));
+  }
+
+  @Test
   void marksRequiredAndConditionalFields() {
     assertEquals(Requirement.REQUIRED, requirementOf(NodeKind.DECISION,
         NodeField.BRANCHES));
@@ -123,7 +160,7 @@ class NodeTypesTest {
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
     assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
         .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
-    assertEquals(4, NodeTypes.VERSION);
+    assertEquals(5, NodeTypes.VERSION);
   }
 
   @Test

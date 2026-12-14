@@ -30,6 +30,15 @@ class SemanticsTest {
   }
 
   @Test
+  void theActivityBlocksRunTheCatalogFromTheThirdSemanticsOn() {
+    assertEquals(new Semantics(3), Semantics.CURRENT);
+    assertFalse(Semantics.FIRST.runsCatalogActivities());
+    assertFalse(new Semantics(2).runsCatalogActivities());
+    assertTrue(Semantics.CURRENT.runsCatalogActivities());
+    assertTrue(new Semantics(2).subprocessRunsAsChild());
+  }
+
+  @Test
   void refusesASemanticsBeforeTheFirst() {
     assertThrows(IllegalArgumentException.class, () -> new Semantics(0));
   }

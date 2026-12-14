@@ -1,5 +1,6 @@
 package dev.playground.process.graph.domain.model;
 
+import static dev.playground.process.graph.domain.model.NodeField.ACTIVITY_TYPE;
 import static dev.playground.process.graph.domain.model.NodeField.ASSIGNEE;
 import static dev.playground.process.graph.domain.model.NodeField.AUTOMATIC;
 import static dev.playground.process.graph.domain.model.NodeField.BRANCHES;
@@ -8,6 +9,7 @@ import static dev.playground.process.graph.domain.model.NodeField.CANCEL_PROPAGA
 import static dev.playground.process.graph.domain.model.NodeField.CHANNEL;
 import static dev.playground.process.graph.domain.model.NodeField.COMPENSATION;
 import static dev.playground.process.graph.domain.model.NodeField.COMPENSATION_ASSIGNEE;
+import static dev.playground.process.graph.domain.model.NodeField.CONNECTION_ID;
 import static dev.playground.process.graph.domain.model.NodeField.CONTENT;
 import static dev.playground.process.graph.domain.model.NodeField.DATA_INPUTS;
 import static dev.playground.process.graph.domain.model.NodeField.DATA_OUTPUTS;
@@ -23,6 +25,7 @@ import static dev.playground.process.graph.domain.model.NodeField.EXPIRY_ASSIGNE
 import static dev.playground.process.graph.domain.model.NodeField.FIELDS;
 import static dev.playground.process.graph.domain.model.NodeField.GOAL;
 import static dev.playground.process.graph.domain.model.NodeField.INPUTS;
+import static dev.playground.process.graph.domain.model.NodeField.INPUT_MAPPINGS;
 import static dev.playground.process.graph.domain.model.NodeField.INSTRUCTIONS;
 import static dev.playground.process.graph.domain.model.NodeField.INTERRUPTING;
 import static dev.playground.process.graph.domain.model.NodeField.KEY;
@@ -69,7 +72,7 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 4;
+  public static final int VERSION = 5;
 
   private static final PortSpec SINGLE_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
@@ -151,21 +154,32 @@ public final class NodeTypes {
             COMPENSATION_ASSIGNEE, OPTIONAL));
   }
 
+  /**
+   * WHY: os campos a preencher continuam no catálogo da tarefa automatizada e
+   * do envio de mensagem porque as versões das semânticas 1 e 2 ainda abrem
+   * essas etapas para uma pessoa; na semântica 3 os campos do resultado vêm
+   * da saída da atividade ({@link ActivityBlocks}), e o editor não os oferece.
+   * Sistema, destinatário e canal são opcionais: nos blocos de atividade a
+   * validação do {@code process} não os confere, porque a atividade e a
+   * conexão é que dizem o que executa.
+   */
   private static NodeType automatedTask() {
     return activity(NodeKind.AUTOMATED_TASK, OutputMode.SINGLE,
-        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, SYSTEM, EXPECTED,
-            OPERATION, OPTIONAL, INPUTS, OPTIONAL, OUTPUTS, OPTIONAL,
-            MILESTONE, OPTIONAL, FIELDS, OPTIONAL, COMPENSATION, OPTIONAL,
-            COMPENSATION_ASSIGNEE, OPTIONAL),
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ACTIVITY_TYPE, REQUIRED,
+            CONNECTION_ID, REQUIRED, INPUT_MAPPINGS, CONDITIONAL, SYSTEM,
+            OPTIONAL, OPERATION, OPTIONAL, INPUTS, OPTIONAL, OUTPUTS,
+            OPTIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL, COMPENSATION,
+            OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL),
         true);
   }
 
   private static NodeType sendMessage() {
     return activity(NodeKind.SEND_MESSAGE, OutputMode.SINGLE,
-        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, RECIPIENT, EXPECTED,
-            CHANNEL, EXPECTED, CONTENT, OPTIONAL, MILESTONE, OPTIONAL,
-            FIELDS, OPTIONAL, COMPENSATION, OPTIONAL, COMPENSATION_ASSIGNEE,
-            OPTIONAL),
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ACTIVITY_TYPE, REQUIRED,
+            CONNECTION_ID, REQUIRED, INPUT_MAPPINGS, CONDITIONAL, RECIPIENT,
+            OPTIONAL, CHANNEL, OPTIONAL, CONTENT, OPTIONAL, MILESTONE,
+            OPTIONAL, FIELDS, OPTIONAL, COMPENSATION, OPTIONAL,
+            COMPENSATION_ASSIGNEE, OPTIONAL),
         false);
   }
 

@@ -175,13 +175,17 @@ final class RunActions {
   }
 
   /**
-   * Só a ficha pendente da tarefa humana, da aprovação ou da etapa que espera
-   * a execução filha, fora de um "para cada", reabre ou segue sem os valores.
+   * Só a ficha pendente da tarefa humana, da aprovação, da etapa que espera
+   * a execução filha ou da que executa uma atividade do catálogo (incidentes
+   * da atividade, ADR 0044), fora de um "para cada", reabre ou segue sem os
+   * valores.
    */
   private static RunRefusal attendedRefusal(RunTarget target) {
     boolean pending = target.token().state() == RunToken.State.PENDING;
     RunStep step = target.step();
-    boolean reopens = step.isAttended() || step.runsAsChild();
+    boolean runsActivity = ActivityBlocks.runsActivity(step.node(),
+        target.plan().semantics());
+    boolean reopens = step.isAttended() || step.runsAsChild() || runsActivity;
     if (!pending || !reopens || RunCollections.isItem(target)) {
       return RunRefusal.NOT_ACTIONABLE;
     }

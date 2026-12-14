@@ -48,6 +48,11 @@ public final class RunDriver {
     return new RunDriver(graph, expressions);
   }
 
+  /** A execução do plano já compilado, como o de uma semântica antiga. */
+  public static RunDriver started(RunLevel plan) {
+    return new RunDriver(plan, new ScriptedExpressions());
+  }
+
   public RunDriver apply(RunEvent event) {
     accept(interpreter.apply(plan, state, event));
     return this;

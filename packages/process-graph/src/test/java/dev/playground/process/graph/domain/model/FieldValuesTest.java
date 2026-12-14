@@ -218,6 +218,13 @@ class FieldValuesTest {
         .get());
     assertEquals("Responsável", NodeField.ASSIGNEE.label());
     assertEquals("responsável", NodeField.ASSIGNEE.changeText());
+    assertEquals(FieldType.ACTIVITY_REFERENCE,
+        NodeField.fromJsonName("activityType").get().type());
+    assertEquals("connection-reference", NodeField.CONNECTION_ID.type()
+        .value());
+    assertEquals(FieldType.DATA_MAPPINGS,
+        NodeField.fromJsonName("inputMappings").get().type());
+    assertEquals("Entrada da atividade", NodeField.INPUT_MAPPINGS.label());
   }
 
   @Test
