@@ -39,12 +39,25 @@ public sealed interface RunFact {
   /**
    * A etapa parou e espera uma pessoa resolver (ADR 0043): a tarefa vencida
    * com a política de abrir incidente ({@code task-expired}), a espera por
-   * vaga vencida ({@code capacity-expired}, com o marco) ou a execução filha
-   * que falhou ({@code child-failed}).
+   * vaga vencida ({@code capacity-expired}, com o marco), a execução filha
+   * que falhou ({@code child-failed}) ou a atividade que falhou
+   * ({@code activity-failed}) ou ficou com o efeito incerto
+   * ({@code uncertain-effect}, ADR 0044), com o motivo do worker.
    */
   record IncidentOpened(Occurrence occurrence, String incidentId,
       String activationId, String step, String stepName, String cause,
-      Optional<String> milestone) implements RunFact, AboutIncident {
+      Optional<String> milestone, Optional<Incident.Detail> detail)
+      implements
+        RunFact,
+        AboutIncident {
+
+    /** O incidente que não vem da atividade, sem o motivo da falha. */
+    public IncidentOpened(Occurrence occurrence, String incidentId,
+        String activationId, String step, String stepName, String cause,
+        Optional<String> milestone) {
+      this(occurrence, incidentId, activationId, step, stepName, cause,
+          milestone, Optional.empty());
+    }
 
     @Override
     public String type() {
@@ -153,6 +166,53 @@ public sealed interface RunFact {
     @Override
     public String type() {
       return "run.child-withdrawn.v1";
+    }
+  }
+
+  /**
+   * A etapa passou a esperar a atividade do catálogo que o worker executa
+   * (ADR 0044): o nome versionado, o título, o nome da conexão e a chave
+   * do efeito da tentativa; fica na linha do tempo da execução.
+   */
+  record ActivityStarted(Occurrence occurrence, String activationId,
+      String step, String stepName, String activityType,
+      String activityTitle, String connectionName, String effectKey)
+      implements
+        RunFact {
+
+    @Override
+    public String type() {
+      return "run.activity-started.v1";
+    }
+  }
+
+  /**
+   * O worker concluiu a atividade da etapa, com o resumo do efeito
+   * ({@code HTTP 201}); fica na linha do tempo da execução.
+   */
+  record ActivityCompleted(Occurrence occurrence, String activationId,
+      String step, String stepName, String activityTitle, String summary)
+      implements
+        RunFact {
+
+    @Override
+    public String type() {
+      return "run.activity-completed.v1";
+    }
+  }
+
+  /**
+   * A etapa que esperava a atividade saiu por outro caminho, sem o fim dela:
+   * interrompida ({@code interrupted}) ou com o caminho terminado
+   * ({@code path_ended}); a atividade não é cancelada, e o fim dela não muda
+   * a execução. Fica na linha do tempo da execução.
+   */
+  record ActivityWithdrawn(Occurrence occurrence, String activationId,
+      String reason) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.activity-withdrawn.v1";
     }
   }
 

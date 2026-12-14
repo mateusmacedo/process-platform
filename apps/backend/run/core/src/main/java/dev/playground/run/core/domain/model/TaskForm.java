@@ -34,10 +34,12 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * Os tipos de nó que abrem etapa para uma pessoa.
    *
    * <p>
-   * NOTE: a atividade automática, o envio de mensagem, o temporizador e a
-   * espera por evento também são resolvidos por uma pessoa até existir a
-   * execução real deles (entregas 06 e 07). A compensação é a tarefa que
-   * desfaz uma etapa concluída da execução cancelada (ADR 0043).
+   * NOTE: o temporizador e a espera por evento abrem etapa para uma pessoa só
+   * nas versões da semântica 1, e a atividade automática e o envio de
+   * mensagem, só até a semântica 2; a partir da 3, o worker de atividades os
+   * executa (ADR 0044), e o tipo aparece aqui no formulário do incidente da
+   * atividade. A compensação é a tarefa que desfaz uma etapa concluída da
+   * execução cancelada (ADR 0043).
    */
   public enum StepKind {
     TASK("task"),

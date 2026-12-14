@@ -85,20 +85,23 @@ public record RunResponse(String runId, String cardId, String boardId,
    * ({@code incidentId}); na etapa que espera a execução filha
    * ({@code child}), o id dela ({@code childRunId}); na tarefa que desfaz
    * uma etapa concluída da execução cancelada (ADR 0043), o endereço da etapa
-   * desfeita ({@code compensationOf}).
+   * desfeita ({@code compensationOf}); na etapa que espera a atividade que o
+   * worker executa ({@code activity}, ADR 0044), o título dela
+   * ({@code activityTitle}).
    */
   public record RunActivation(String activationId,
       @Schema(nullable = true) String taskId, String step, String stepName,
       @Schema(enumeration = {
-          "person", "milestone", "time", "signal", "incident",
-          "child"}) String waiting,
+          "person", "milestone", "time", "signal", "incident", "child",
+          "activity"}) String waiting,
       @Schema(nullable = true) String milestone,
       @Schema(nullable = true) RunItem item,
       @Schema(nullable = true, format = "date-time") String dueAt,
       @Schema(nullable = true) String eventName,
       @Schema(nullable = true) String incidentId,
       @Schema(nullable = true) String childRunId,
-      @Schema(nullable = true) String compensationOf) {
+      @Schema(nullable = true) String compensationOf,
+      @Schema(nullable = true) String activityTitle) {
   }
 
   /** O item de um "para cada": a posição e o valor, texto ou número. */
@@ -162,7 +165,8 @@ public record RunResponse(String runId, String cardId, String boardId,
           activation.eventName().orElse(null),
           activation.incident().map(IncidentId::value).orElse(null),
           activation.childRun().map(RunId::value).orElse(null),
-          activation.compensationOf().orElse(null)));
+          activation.compensationOf().orElse(null),
+          activation.activityTitle().orElse(null)));
     }
     return activations;
   }

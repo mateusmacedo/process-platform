@@ -8,7 +8,8 @@ import java.util.Optional;
  * Uma etapa em curso da execução, à espera de uma pessoa (a tarefa), do
  * movimento do cartão para a coluna de um marco, do relógio (o temporizador),
  * de um sinal (a espera por evento, ADR 0043), da resolução de um
- * incidente (ADR 0043) ou de uma execução filha (ADR 0043).
+ * incidente (ADR 0043), de uma execução filha (ADR 0043) ou da atividade que
+ * o worker executa (ADR 0044).
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa no desenho e {@code stepName} o
@@ -23,13 +24,15 @@ import java.util.Optional;
  * etapa que a espera. {@code compensationOf}, o endereço da etapa concluída
  * que a tarefa desfaz, só existe na tarefa de compensação da execução
  * cancelada (ADR 0043), que espera uma pessoa e tem o mesmo {@code step}.
+ * {@code activityTitle}, o título da atividade do catálogo, só existe na
+ * etapa que espera a atividade.
  */
 public record Activation(ActivationId id, String step, String stepName,
     Waiting waiting, Optional<String> milestone,
     Optional<TaskForm.Item> item, Optional<Instant> dueAt,
     Optional<String> eventName, Optional<Instant> signalReceivedAt,
     Optional<IncidentId> incident, Optional<RunId> childRun,
-    Optional<String> compensationOf) {
+    Optional<String> compensationOf, Optional<String> activityTitle) {
 
   public enum Waiting {
     PERSON,
@@ -37,7 +40,8 @@ public record Activation(ActivationId id, String step, String stepName,
     TIME,
     SIGNAL,
     INCIDENT,
-    CHILD
+    CHILD,
+    ACTIVITY
   }
 
   public Activation {
@@ -83,6 +87,23 @@ public record Activation(ActivationId id, String step, String stepName,
       throw new IllegalArgumentException(
           "só a tarefa de uma pessoa desfaz uma etapa: " + id.value());
     }
+    activityTitle = Texts.optional(activityTitle);
+    if (activityTitle.isPresent() != (waiting == Waiting.ACTIVITY)) {
+      throw new IllegalArgumentException(
+          "só a etapa que espera a atividade tem atividade: " + id.value());
+    }
+  }
+
+  /** A etapa em curso que não espera atividade. */
+  public Activation(ActivationId id, String step, String stepName,
+      Waiting waiting, Optional<String> milestone,
+      Optional<TaskForm.Item> item, Optional<Instant> dueAt,
+      Optional<String> eventName, Optional<Instant> signalReceivedAt,
+      Optional<IncidentId> incident, Optional<RunId> childRun,
+      Optional<String> compensationOf) {
+    this(id, step, stepName, waiting, milestone, item, dueAt, eventName,
+        signalReceivedAt, incident, childRun, compensationOf,
+        Optional.empty());
   }
 
   /** A etapa em curso que não é compensação. */
@@ -178,6 +199,18 @@ public record Activation(ActivationId id, String step, String stepName,
   }
 
   /**
+   * A etapa que espera a atividade que o worker executa (ADR 0044), com o
+   * título dela no catálogo.
+   */
+  static Activation ofActivity(ActivationId id, String step, String stepName,
+      String activityTitle) {
+    return new Activation(id, step, stepName, Waiting.ACTIVITY,
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.of(activityTitle));
+  }
+
+  /**
    * A tarefa que desfaz a etapa concluída do endereço dado (ADR 0043), no
    * mesmo endereço.
    */
@@ -213,14 +246,14 @@ public record Activation(ActivationId id, String step, String stepName,
   Activation signalled(Instant at) {
     return new Activation(id, step, stepName, waiting, milestone, item,
         dueAt, eventName, Optional.of(at), incident, childRun,
-        compensationOf);
+        compensationOf, activityTitle);
   }
 
   private static boolean dueAtFits(Waiting waiting, Optional<Instant> dueAt) {
     return switch (waiting) {
       case TIME -> dueAt.isPresent();
       case SIGNAL -> true;
-      case PERSON, MILESTONE, INCIDENT, CHILD -> dueAt.isEmpty();
+      case PERSON, MILESTONE, INCIDENT, CHILD, ACTIVITY -> dueAt.isEmpty();
     };
   }
 }

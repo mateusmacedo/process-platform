@@ -5,6 +5,8 @@ import dev.playground.run.core.domain.model.DecisionVerdict.Rejected;
 import dev.playground.run.core.domain.model.EngineState.Closed;
 import dev.playground.run.core.domain.model.EngineState.Paused;
 import dev.playground.run.core.domain.model.EngineState.Running;
+import dev.playground.run.core.domain.model.InterpreterEffect.ActivityCompleted;
+import dev.playground.run.core.domain.model.InterpreterEffect.ActivityStarted;
 import dev.playground.run.core.domain.model.InterpreterEffect.ChildClosed;
 import dev.playground.run.core.domain.model.InterpreterEffect.ChildStarted;
 import dev.playground.run.core.domain.model.InterpreterEffect.CompensationCompleted;
@@ -245,6 +247,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case IncidentWithdrawn withdrawn -> withdrawIncident(withdrawn, by);
       case ChildStarted started -> awaitChild(started, by);
       case ChildClosed closed -> closeChild(closed, by);
+      case ActivityStarted started -> startActivity(started, by);
+      case ActivityCompleted completed -> completeActivity(completed, by);
       case CompensationStarted started -> startCompensation(started, by);
       case CompensationCompleted completed -> completeCompensation(completed,
           by);
@@ -591,8 +595,9 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
 
   /**
    * Tira a etapa que saiu sem a decisão: a da pessoa avisa o {@code task},
-   * que supera a tarefa ({@code task.withdrawn.v1}); o temporizador e a
-   * espera por sinal, que não têm tarefa, só ficam na linha do tempo.
+   * que supera a tarefa ({@code task.withdrawn.v1}); o temporizador, a
+   * espera por sinal e a atividade do worker, que não têm tarefa, só ficam
+   * na linha do tempo.
    */
   private Change<ProcessRun> withdrawStep(StepWithdrawn withdrawn,
       Authorship by) {
@@ -616,6 +621,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
           activationId, reason);
       case CHILD -> new RunFact.ChildWithdrawn(occurrence(by), activationId,
           waiting.childRun().map(RunId::value).orElseThrow(), reason);
+      case ACTIVITY -> new RunFact.ActivityWithdrawn(occurrence(by),
+          activationId, reason);
       case PERSON, MILESTONE, INCIDENT -> new TaskWithdrawn(occurrence(by),
           TaskId.of(id, waiting.id()).value(), activationId, reason);
     };
@@ -650,6 +657,44 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         closed.activation().value(), closed.child().value(),
         closed.cause().value());
     return Change.of(withActivations(without(closed.activation())), fact);
+  }
+
+  /**
+   * A etapa passa a esperar a atividade que o worker executa (ADR 0044), na
+   * mesma ativação, com o título dela para a tela, e o fato fica na linha do
+   * tempo, com a chave do efeito da tentativa.
+   */
+  private Change<ProcessRun> startActivity(ActivityStarted started,
+      Authorship by) {
+    if (isClosed() || activation(started.activation()).isPresent()) {
+      return Change.none(this);
+    }
+    Activation waiting = Activation.ofActivity(started.activation(),
+        started.step(), started.stepName(), started.activityTitle());
+    RunFact.ActivityStarted fact = new RunFact.ActivityStarted(occurrence(by),
+        started.activation().value(), started.step(), started.stepName(),
+        started.activityType(), started.activityTitle(),
+        started.connectionName(), started.effectKey());
+    return Change.of(withActivations(adding(waiting)), fact);
+  }
+
+  /**
+   * O worker concluiu a atividade: a ativação deixa de esperá-la, e o fato
+   * fica na linha do tempo, com o resumo do efeito.
+   */
+  private Change<ProcessRun> completeActivity(ActivityCompleted completed,
+      Authorship by) {
+    Optional<Activation> found = activation(completed.activation())
+        .filter(waiting -> waiting.waiting() == Activation.Waiting.ACTIVITY);
+    if (isClosed() || found.isEmpty()) {
+      return Change.none(this);
+    }
+    Activation waiting = found.get();
+    RunFact.ActivityCompleted fact = new RunFact.ActivityCompleted(
+        occurrence(by), completed.activation().value(), waiting.step(),
+        waiting.stepName(), waiting.activityTitle().orElseThrow(),
+        completed.summary());
+    return Change.of(withActivations(without(completed.activation())), fact);
   }
 
   /**
@@ -713,13 +758,14 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         : adding(stopped);
     Incident incident = Incident.opened(opened.incident(),
         opened.activation(), opened.step(), opened.stepName(),
-        opened.cause(), opened.milestone(), opened.form(), by.at());
+        opened.cause(), opened.milestone(), opened.form(), opened.detail(),
+        by.at());
     List<Incident> nextIncidents = new ArrayList<>(incidents);
     nextIncidents.add(incident);
     RunFact.IncidentOpened fact = new RunFact.IncidentOpened(occurrence(by),
         opened.incident().value(), opened.activation().value(),
         opened.step(), opened.stepName(), opened.cause().value(),
-        opened.milestone());
+        opened.milestone(), opened.detail());
     return Change.of(withIncidents(next, nextIncidents), fact);
   }
 

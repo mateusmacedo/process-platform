@@ -11,7 +11,8 @@ import java.util.Optional;
  * passou a esperar o relógio, a espera por evento que passou a esperar um
  * sinal, a decisão tomada, a etapa que saiu sem decisão, o marco alcançado,
  * o marco resolvido, o incidente aberto, resolvido ou retirado, a execução
- * filha iniciada e fechada, a compensação aberta e concluída e o fim.
+ * filha iniciada e fechada, a atividade iniciada e concluída pelo worker, a
+ * compensação aberta e concluída e o fim.
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa no desenho e {@code stepName} o
@@ -137,14 +138,14 @@ public sealed interface InterpreterEffect {
 
   /**
    * A etapa parou e espera uma pessoa resolver (ADR 0043), na mesma
-   * ativação: a tarefa vencida, com o formulário dela, ou a espera por vaga
-   * vencida, com o marco.
+   * ativação: a tarefa vencida, com o formulário dela, a espera por vaga
+   * vencida, com o marco, ou a atividade que falhou ou ficou com o efeito
+   * incerto (ADR 0044), com o formulário do resultado e o motivo do worker.
    */
   record IncidentOpened(IncidentId incident, ActivationId activation,
       String step, String stepName, Incident.Cause cause,
-      Optional<String> milestone, Optional<TaskForm> form)
-      implements
-        InterpreterEffect {
+      Optional<String> milestone, Optional<TaskForm> form,
+      Optional<Incident.Detail> detail) implements InterpreterEffect {
 
     public IncidentOpened {
       requireIncident(incident);
@@ -153,6 +154,15 @@ public sealed interface InterpreterEffect {
       Objects.requireNonNull(cause, "cause");
       milestone = Texts.optional(milestone);
       Objects.requireNonNull(form, "form");
+      Objects.requireNonNull(detail, "detail");
+    }
+
+    /** O incidente que não vem da atividade, sem o motivo da falha. */
+    public IncidentOpened(IncidentId incident, ActivationId activation,
+        String step, String stepName, Incident.Cause cause,
+        Optional<String> milestone, Optional<TaskForm> form) {
+      this(incident, activation, step, stepName, cause, milestone, form,
+          Optional.empty());
     }
   }
 
@@ -207,6 +217,40 @@ public sealed interface InterpreterEffect {
       requireActivation(activation);
       Objects.requireNonNull(child, "child");
       Objects.requireNonNull(cause, "cause");
+    }
+  }
+
+  /**
+   * A etapa passou a esperar a atividade do catálogo que o worker executa
+   * (ADR 0044), na mesma ativação: o nome versionado da atividade
+   * ({@code http.request.v1}), o título dela, o nome da conexão e a chave do
+   * efeito da tentativa ({@code <workspace>/<execução>/<ativação>/<n>}).
+   */
+  record ActivityStarted(ActivationId activation, String step,
+      String stepName, String activityType, String activityTitle,
+      String connectionName, String effectKey) implements InterpreterEffect {
+
+    public ActivityStarted {
+      requireActivation(activation);
+      requireStep(step, stepName);
+      Texts.require(activityType, "a atividade");
+      Texts.require(activityTitle, "o título da atividade");
+      Texts.require(connectionName, "o nome da conexão");
+      Texts.require(effectKey, "a chave do efeito");
+    }
+  }
+
+  /**
+   * O worker concluiu a atividade (ADR 0044), com o resumo do efeito
+   * ({@code HTTP 201}); a ativação deixa de esperá-la.
+   */
+  record ActivityCompleted(ActivationId activation, String summary)
+      implements
+        InterpreterEffect {
+
+    public ActivityCompleted {
+      requireActivation(activation);
+      Texts.require(summary, "o resumo do efeito");
     }
   }
 
