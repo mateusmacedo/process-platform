@@ -37,8 +37,6 @@ public record ConnectionSettings(String name, ConnectionType type,
   private static final int MAX_EMAIL_LENGTH = 254;
   private static final Pattern HEADER_NAME = Pattern
       .compile("^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$");
-  private static final Pattern EMAIL = Pattern
-      .compile("^[^\\s@]+@[^\\s@.]+(?:\\.[^\\s@.]+)+$");
 
   public ConnectionSettings {
     Objects.requireNonNull(type, "type");
@@ -139,10 +137,41 @@ public record ConnectionSettings(String name, ConnectionType type,
 
   private static void requireEmailAddress(String destination) {
     if (destination.length() > MAX_EMAIL_LENGTH
-        || !EMAIL.matcher(destination).matches()) {
+        || !isEmailAddress(destination)) {
       throw ProcessError.invalidDestination("O destino da conexão de e-mail "
           + "é o endereço que recebe as respostas das mensagens.");
     }
+  }
+
+  private static boolean isEmailAddress(String address) {
+    int at = address.indexOf('@');
+    if (at <= 0 || at != address.lastIndexOf('@')) {
+      return false;
+    }
+    return !containsWhitespace(address)
+        && hasDottedLabels(address.substring(at + 1));
+  }
+
+  private static boolean hasDottedLabels(String domain) {
+    String[] labels = domain.split("\\.", -1);
+    if (labels.length < 2) {
+      return false;
+    }
+    for (String label : labels) {
+      if (label.isEmpty()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static boolean containsWhitespace(String text) {
+    for (int index = 0; index < text.length(); index++) {
+      if (Character.isWhitespace(text.charAt(index))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void requireCapacity(int capacity) {
