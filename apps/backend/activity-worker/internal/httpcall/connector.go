@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/doyensec/safeurl"
+
 	"apps/backend/activity-worker/internal/core"
 )
 
@@ -45,20 +47,20 @@ const responseHeaderTimeout = 20 * time.Second
 // Connector implementa core.ActivityHandler para http.request. O prazo da
 // chamada vem do ctx, que o núcleo limita ao prazo da atividade.
 type Connector struct {
-	client  *http.Client
+	client  *safeurl.WrappedClient
 	secrets SecretReader
 }
 
 // New cria o conector com um cliente HTTP reaproveitado entre chamadas.
 //
-// WHY: sem proxy do ambiente (o proxy discaria no lugar do guard) e sem
-// seguir redirecionamento (um 3xx poderia levar a um destino interno); o 3xx
-// volta como resposta. O teto do cabeçalho impede que um destino hostil ocupe
-// a memória da réplica com os 10 MiB que o net/http aceita por padrão.
+// WHY: sem proxy do ambiente (o proxy discaria no lugar da conferência de
+// destino) e sem seguir redirecionamento (um 3xx poderia levar a um destino
+// interno); o 3xx volta como resposta. O teto do cabeçalho impede que um
+// destino hostil ocupe a memória da réplica com os 10 MiB que o net/http
+// aceita por padrão.
 func New(secretReader SecretReader, options Options) *Connector {
 	transport := &http.Transport{
 		Proxy:                  nil,
-		DialContext:            newGuard(options.PrivateAllowlist).DialContext,
 		ForceAttemptHTTP2:      true,
 		TLSHandshakeTimeout:    tlsHandshakeTimeout,
 		ResponseHeaderTimeout:  responseHeaderTimeout,
@@ -66,12 +68,7 @@ func New(secretReader SecretReader, options Options) *Connector {
 		IdleConnTimeout:        idleConnTimeout,
 	}
 	return &Connector{
-		client: &http.Client{
-			Transport: transport,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
+		client:  newGuardedClient(transport, options.PrivateAllowlist),
 		secrets: secretReader,
 	}
 }

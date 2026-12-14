@@ -22,6 +22,12 @@ const (
 	attrLeaseUntil   = "leaseUntil"
 )
 
+const (
+	holderName   = "#holder"
+	holderValue  = ":holder"
+	heldByHolder = holderName + " = " + holderValue
+)
+
 // WHY: a vaga de uma conexão apagada some sozinha um dia depois do último
 // prazo, pelo TTL.
 const slotRetention = 24 * time.Hour
@@ -82,11 +88,11 @@ func (s *Slots) take(ctx context.Context, claim core.SlotClaim, index int) (bool
 	_, err := s.client.PutItem(ctx, &dynamodb.PutItemInput{
 		TableName:                aws.String(s.table),
 		Item:                     item,
-		ConditionExpression:      aws.String("attribute_not_exists(" + attrPK + ") OR #leaseUntil < :now OR #holder = :holder"),
-		ExpressionAttributeNames: map[string]string{"#leaseUntil": attrLeaseUntil, "#holder": attrHolder},
+		ConditionExpression:      aws.String("attribute_not_exists(" + attrPK + ") OR #leaseUntil < :now OR " + heldByHolder),
+		ExpressionAttributeNames: map[string]string{"#leaseUntil": attrLeaseUntil, holderName: attrHolder},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":now":    epochValue(claim.Now),
-			":holder": stringValue(claim.Holder),
+			":now":      epochValue(claim.Now),
+			holderValue: stringValue(claim.Holder),
 		},
 	})
 	if conditionFailed(err) {
@@ -105,12 +111,12 @@ func (s *Slots) Renew(ctx context.Context, lease core.Lease, until time.Time) er
 		TableName:                aws.String(s.table),
 		Key:                      slotItemKey(lease.Key, lease.Index),
 		UpdateExpression:         aws.String("SET #leaseUntil = :until, #expiresAt = :expiresAt"),
-		ConditionExpression:      aws.String("#holder = :holder"),
-		ExpressionAttributeNames: map[string]string{"#leaseUntil": attrLeaseUntil, "#expiresAt": attrExpiresAt, "#holder": attrHolder},
+		ConditionExpression:      aws.String(heldByHolder),
+		ExpressionAttributeNames: map[string]string{"#leaseUntil": attrLeaseUntil, "#expiresAt": attrExpiresAt, holderName: attrHolder},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":until":     epochValue(until),
 			":expiresAt": epochValue(until.Add(slotRetention)),
-			":holder":    stringValue(lease.Holder),
+			holderValue:  stringValue(lease.Holder),
 		},
 	})
 	return leaseResult("renovar", lease, err)
@@ -122,9 +128,9 @@ func (s *Slots) Release(ctx context.Context, lease core.Lease) error {
 	_, err := s.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{
 		TableName:                 aws.String(s.table),
 		Key:                       slotItemKey(lease.Key, lease.Index),
-		ConditionExpression:       aws.String("#holder = :holder"),
-		ExpressionAttributeNames:  map[string]string{"#holder": attrHolder},
-		ExpressionAttributeValues: map[string]types.AttributeValue{":holder": stringValue(lease.Holder)},
+		ConditionExpression:       aws.String(heldByHolder),
+		ExpressionAttributeNames:  map[string]string{holderName: attrHolder},
+		ExpressionAttributeValues: map[string]types.AttributeValue{holderValue: stringValue(lease.Holder)},
 	})
 	return leaseResult("liberar", lease, err)
 }

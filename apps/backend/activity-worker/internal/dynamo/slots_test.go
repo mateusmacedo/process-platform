@@ -87,22 +87,37 @@ func TestSlotsRenewELiberamSoComODono(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			client := &fakeClient{updateErr: tc.err, deleteErr: tc.err}
 			slots := NewSlots(client, testTable)
+			until := testAt.Add(time.Minute)
 
-			renewErr := slots.Renew(context.Background(), lease, testAt.Add(time.Minute))
+			renewErr := slots.Renew(context.Background(), lease, until)
 			releaseErr := slots.Release(context.Background(), lease)
 
-			for _, err := range []error{renewErr, releaseErr} {
-				if (tc.want == nil) != (err == nil) || (tc.want != nil && !errors.Is(err, tc.want)) {
-					t.Fatalf("erro %v, esperava %v", err, tc.want)
-				}
-			}
-			if *client.updates[0].ConditionExpression != "#holder = :holder" || *client.deletes[0].ConditionExpression != "#holder = :holder" {
-				t.Fatal("renovação ou liberação sem a condição do dono")
-			}
-			if numberOf(client.updates[0].ExpressionAttributeValues, ":until") != strconv.FormatInt(testAt.Add(time.Minute).Unix(), 10) {
-				t.Fatalf("prazo renovado %+v", client.updates[0].ExpressionAttributeValues)
-			}
+			requireLeaseError(t, renewErr, tc.want)
+			requireLeaseError(t, releaseErr, tc.want)
+			requireHolderCondition(t, client)
+			requireRenewedUntil(t, client, until)
 		})
+	}
+}
+
+func requireLeaseError(t *testing.T, err, want error) {
+	t.Helper()
+	if (want == nil) != (err == nil) || (want != nil && !errors.Is(err, want)) {
+		t.Fatalf("erro %v, esperava %v", err, want)
+	}
+}
+
+func requireHolderCondition(t *testing.T, client *fakeClient) {
+	t.Helper()
+	if *client.updates[0].ConditionExpression != "#holder = :holder" || *client.deletes[0].ConditionExpression != "#holder = :holder" {
+		t.Fatal("renovação ou liberação sem a condição do dono")
+	}
+}
+
+func requireRenewedUntil(t *testing.T, client *fakeClient, until time.Time) {
+	t.Helper()
+	if numberOf(client.updates[0].ExpressionAttributeValues, ":until") != strconv.FormatInt(until.Unix(), 10) {
+		t.Fatalf("prazo renovado %+v", client.updates[0].ExpressionAttributeValues)
 	}
 }
 

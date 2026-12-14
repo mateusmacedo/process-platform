@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
+	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/testsuite"
 
 	"apps/backend/activity-worker/internal/catalog"
@@ -218,13 +219,30 @@ func dropConnection(t *testing.T, w http.ResponseWriter) {
 	}
 }
 
-func TestActivitiesHTTPDePontaAPonta(t *testing.T) {
-	var mu sync.Mutex
-	var idempotencyKeys []string
+// idempotencyRecorder guarda o cabeçalho de idempotência de cada chamada que
+// chega ao servidor de teste.
+type idempotencyRecorder struct {
+	mu   sync.Mutex
+	keys []string
+}
+
+func (r *idempotencyRecorder) add(key string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.keys = append(r.keys, key)
+}
+
+func (r *idempotencyRecorder) joined() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return strings.Join(r.keys, ",")
+}
+
+// recordingServer responde 201 com corpo, ou derruba a conexão em /perdida.
+func recordingServer(t *testing.T, recorder *idempotencyRecorder) *httptest.Server {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		idempotencyKeys = append(idempotencyKeys, r.Header.Get("Idempotency-Key"))
-		mu.Unlock()
+		recorder.add(r.Header.Get("Idempotency-Key"))
 		if r.URL.Path == "/perdida" {
 			dropConnection(t, w)
 			return
@@ -235,7 +253,54 @@ func TestActivitiesHTTPDePontaAPonta(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
+	return server
+}
 
+func runHTTPActivity(t *testing.T, server *httptest.Server, path, idempotency string) (converter.EncodedValue, string, error) {
+	t.Helper()
+	registered, out := endToEnd(t, server)
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestActivityEnvironment()
+	registered.register(env)
+	request := activityRequest(httpRequestV1)
+	request.Connection.Destination = server.URL
+	request.Connection.IdempotencyHeader = idempotency
+	request.Input = map[string]any{"method": "POST", "path": path, "body": `{"n":1}`, "contentType": "application/json"}
+
+	value, err := env.ExecuteActivity(httpRequestV1.TaskName(), request)
+	return value, out.String(), err
+}
+
+func requireActivityFailure(t *testing.T, err error, wantType string) {
+	t.Helper()
+	appErr := requireApplicationError(t, err, wantType)
+	if appErr.NonRetryable() != (wantType == errorTypeUncertain) {
+		t.Fatalf("NonRetryable = %v", appErr.NonRetryable())
+	}
+}
+
+func requireCreatedResult(t *testing.T, value converter.EncodedValue, log string, err error) {
+	t.Helper()
+	var result core.Result
+	if err != nil || value.Get(&result) != nil {
+		t.Fatalf("ExecuteActivity: %v; log %s", err, log)
+	}
+	if result.Output["status"] != float64(201) || result.Output["body"] != `{"id":"p1"}` || result.Effect.Summary != "HTTP 201" {
+		t.Fatalf("resultado %+v", result)
+	}
+}
+
+func requireHashedEffectKey(t *testing.T, sent string) {
+	t.Helper()
+	sum := sha256.Sum256([]byte("ws/run/act/1"))
+	if !strings.Contains(sent, hex.EncodeToString(sum[:])) || strings.Contains(sent, "ws/run/act/1") {
+		t.Fatalf("cabeçalho de idempotência sem o SHA-256 da chave do efeito, ou com a chave crua: %v", sent)
+	}
+}
+
+func TestActivitiesHTTPDePontaAPonta(t *testing.T) {
+	recorder := &idempotencyRecorder{}
+	server := recordingServer(t, recorder)
 	cases := []struct {
 		name        string
 		path        string
@@ -248,38 +313,14 @@ func TestActivitiesHTTPDePontaAPonta(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			registered, out := endToEnd(t, server)
-			var suite testsuite.WorkflowTestSuite
-			env := suite.NewTestActivityEnvironment()
-			registered.register(env)
-			request := activityRequest(httpRequestV1)
-			request.Connection.Destination = server.URL
-			request.Connection.IdempotencyHeader = tc.idempotency
-			request.Input = map[string]any{"method": "POST", "path": tc.path, "body": `{"n":1}`, "contentType": "application/json"}
-
-			value, err := env.ExecuteActivity(httpRequestV1.TaskName(), request)
+			value, log, err := runHTTPActivity(t, server, tc.path, tc.idempotency)
 
 			if tc.wantType != "" {
-				appErr := requireApplicationError(t, err, tc.wantType)
-				if appErr.NonRetryable() != (tc.wantType == errorTypeUncertain) {
-					t.Fatalf("NonRetryable = %v", appErr.NonRetryable())
-				}
+				requireActivityFailure(t, err, tc.wantType)
 				return
 			}
-			var result core.Result
-			if err != nil || value.Get(&result) != nil {
-				t.Fatalf("ExecuteActivity: %v; log %s", err, out.String())
-			}
-			if result.Output["status"] != float64(201) || result.Output["body"] != `{"id":"p1"}` || result.Effect.Summary != "HTTP 201" {
-				t.Fatalf("resultado %+v", result)
-			}
+			requireCreatedResult(t, value, log, err)
 		})
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	sum := sha256.Sum256([]byte("ws/run/act/1"))
-	sent := strings.Join(idempotencyKeys, ",")
-	if !strings.Contains(sent, hex.EncodeToString(sum[:])) || strings.Contains(sent, "ws/run/act/1") {
-		t.Fatalf("cabeçalho de idempotência sem o SHA-256 da chave do efeito, ou com a chave crua: %v", idempotencyKeys)
-	}
+	requireHashedEffectKey(t, recorder.joined())
 }

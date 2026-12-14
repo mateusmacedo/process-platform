@@ -22,7 +22,7 @@ var allowedMethods = map[string]bool{"GET": true, "POST": true, "PUT": true, "PA
 var headerName = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 
 // parseCall confere a entrada e a conexão de novo, mesmo depois do esquema:
-// o conector não confia que todo chamador validou, e o destino é o ponto
+// o conector não confia que cada chamador validou, e o destino é o ponto
 // sensível (SSRF).
 func parseCall(request core.Request) (call, error) {
 	method, _ := request.Input["method"].(string)
@@ -52,7 +52,7 @@ func parseCall(request core.Request) (call, error) {
 func joinTarget(destination, path string) (string, error) {
 	base, err := url.Parse(destination)
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" || base.User != nil {
-		return "", refused(codeInvalidDestination, "O destino da conexão não é um endereço HTTP válido.", nil)
+		return "", refused(codeInvalidDestination, invalidDestinationMessage, nil)
 	}
 	relative, err := url.Parse(path)
 	if err != nil || !relativePath(relative) {
