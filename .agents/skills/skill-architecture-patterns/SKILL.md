@@ -35,7 +35,7 @@ description: >-
 | ---- | ---- | -- | ------ |
 | Núcleo | projeto `core/` (`<svc>-core`) | `internal/core/` | Existe |
 | Entrypoint Lambda | aplicação Quarkus com `-Pruntime=lambda` | `cmd/<svc>/main.go` com `lambda.Start` | Existe |
-| Entrypoint de container | aplicação Quarkus com `-Pruntime=container` | `serve` em `cmd/<svc>/runtime.go` | Existe; hoje nenhum serviço tem imagem |
+| Entrypoint de container | aplicação Quarkus com `-Pruntime=container` | `serve` em `cmd/<svc>/runtime.go` | Existe; hoje têm imagem o `run-worker` e o `activity-worker` (este só container) |
 | Adapters de saída | `adapters/out` da aplicação (`access`) | `internal/adapters/` | Java existe; Go é padrão a seguir (o `backoffice-bff` põe os adapters em pacotes próprios de `internal/`, como `internal/oidc`) |
 
 Os nomes das pastas de adapters não estão fixados em ADR: escolha um e mantenha igual em todos os serviços.

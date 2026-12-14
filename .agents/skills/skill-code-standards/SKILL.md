@@ -68,7 +68,7 @@ apps/frontend/backoffice/src/
   core/                         config e sessão
 ```
 
-Serviço novo nasce do generator (`pnpm nx g ./tools/serverless:service-java <nome>` ou `pnpm nx g ./tools/serverless:service-go <nome> --type=http|sqs|scheduled`, com `--dry-run` antes). Página nova no painel mexe em três lugares: `src/app/(painel)/<rota>`, `src/layout/nav.ts` e `src/layout/routes.ts`. Lib compartilhada nasce de gerador do Nx, em `packages/`, ligada por dependência de workspace do pnpm.
+Serviço novo nasce do generator (`pnpm nx g ./tools/serverless:service-java <nome>` ou `pnpm nx g ./tools/serverless:service-go <nome> --type=http|sqs|scheduled|worker`, com `--dry-run` antes). Página nova no painel mexe em três lugares: `src/app/(painel)/<rota>`, `src/layout/nav.ts` e `src/layout/routes.ts`. Lib compartilhada nasce de gerador do Nx, em `packages/`, ligada por dependência de workspace do pnpm.
 
 ## Tags do Nx
 
