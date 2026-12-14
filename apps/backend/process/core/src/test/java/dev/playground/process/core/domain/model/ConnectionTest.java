@@ -126,7 +126,8 @@ class ConnectionTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"vendas", "vendas@example", "a b@example.com",
-      "@example.com"})
+      "@example.com", "vendas@.example.com", "vendas@example..com",
+      "vendas@example.com.", "!@!.!.!.!.!.!.!.!.!.!.!.!.!.!.!.!.!.!.!."})
   void refusesAnEmailDestinationThatIsNotAnAddress(String destination) {
     assertEquals(ProcessError.Code.INVALID_DESTINATION,
         codeOf(() -> new ConnectionSettings("E-mail", ConnectionType.EMAIL,
