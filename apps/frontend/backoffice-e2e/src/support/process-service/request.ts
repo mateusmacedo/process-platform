@@ -44,6 +44,13 @@ function refuseWithoutPrecondition(): never {
   });
 }
 
+/** Recusa a mudança sem `If-Match` (`428`) antes de ler o recurso, como a entrada das rotas de conexão do serviço. */
+export function expectPrecondition(request: ProcessRequest): void {
+  if (request.ifMatch === null) {
+    refuseWithoutPrecondition();
+  }
+}
+
 /** Recusa a mudança sem `If-Match` (`428`) ou com a revisão numerada que não é a corrente (`412`). */
 export function expectRevision({
   request,

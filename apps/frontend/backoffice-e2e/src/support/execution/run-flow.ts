@@ -1,5 +1,6 @@
 import type { RunReservation } from '../board-service/execution-port';
 import { applyMilestone, closeCardRun } from '../board-service/run-reactions';
+import { openActivity } from './activity-opening';
 import { settleParent } from './child-closing';
 import { openChild } from './child-opening';
 import { openCollection, settleItem } from './collections';
@@ -100,14 +101,17 @@ function stopProgress(
 }
 
 /**
- * As etapas em curso que a etapa do roteiro abre: a tarefa, os itens do "para cada", o marco, a espera sem pessoa ou a
- * execução filha.
+ * As etapas em curso que a etapa do roteiro abre: a tarefa, os itens do "para cada", o marco, a espera sem pessoa, a
+ * execução filha ou a atividade do worker.
  */
 function openStep(opening: StepOpening): readonly ActivationRecord[] {
   const { world, run, scripted } = opening;
   const { wait } = scripted;
   if (wait?.kind === 'child') {
     return [openChild(opening)];
+  }
+  if (wait?.kind === 'activity') {
+    return [openActivity(opening)];
   }
   if (wait !== undefined) {
     return [openWait({ ...opening, wait })];

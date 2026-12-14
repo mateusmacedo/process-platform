@@ -41,7 +41,8 @@ function fieldView(field: FieldRecord): JsonObject {
 
 /**
  * O incidente no formato do `IncidentResponse` do `run`: o formulário da tarefa vencida (`resolution`, `choices`,
- * `fields` e `initialValues`) e, no incidente de marco, só o que ele tem (sem `resolution`, com `milestone`).
+ * `fields` e `initialValues`), no incidente de marco só o que ele tem (sem `resolution`, com `milestone`) e o motivo da
+ * atividade em `detail`, `null` nas outras origens, como o serviço o serializa.
  */
 function incidentView(incident: IncidentRecord): JsonObject {
   return {
@@ -66,6 +67,7 @@ function incidentView(incident: IncidentRecord): JsonObject {
     processId: incident.processId,
     processVersion: incident.processVersion,
     processName: incident.processName,
+    detail: incident.detail === null ? null : { ...incident.detail },
   };
 }
 

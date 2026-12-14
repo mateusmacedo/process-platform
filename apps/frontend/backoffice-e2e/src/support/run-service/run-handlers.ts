@@ -56,7 +56,10 @@ function stepStatesView(run: RunRecord): JsonObject {
   return { stepStates: { states: {}, takenExits: [], progress } };
 }
 
-/** A etapa em curso no formato do `RunActivation` do `run`: `dueAt` e `eventName` só nas esperas que os têm. */
+/**
+ * A etapa em curso no formato do `RunActivation` do `run`: `dueAt`, `eventName` e `activityTitle` só nas esperas que os
+ * têm; a tentativa da atividade é do motor e fica de fora.
+ */
 function activationView(activation: ActivationRecord): JsonObject {
   return {
     activationId: activation.activationId,
@@ -71,6 +74,7 @@ function activationView(activation: ActivationRecord): JsonObject {
     incidentId: activation.incidentId ?? null,
     childRunId: activation.childRunId ?? null,
     compensationOf: activation.compensationOf ?? null,
+    activityTitle: activation.activityTitle ?? null,
   };
 }
 

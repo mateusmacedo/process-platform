@@ -19,8 +19,8 @@ export interface CancellationStep {
 }
 
 export interface CompensableKeeping extends RunAt {
-  /** A tarefa que uma pessoa acabou de concluir, ou que a confirmação do incidente concluiu. */
-  readonly task: TaskRecord;
+  /** A tarefa que uma pessoa acabou de concluir, a que a confirmação do incidente concluiu ou a atividade concluída. */
+  readonly task: Pick<TaskRecord, 'step' | 'stepName'>;
 }
 
 /**

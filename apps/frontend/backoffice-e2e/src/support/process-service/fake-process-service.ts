@@ -7,6 +7,7 @@ import { loadOpenApiContract, type OpenApiContract } from '../openapi-contract';
 import { installServiceFake, type ServiceFake } from '../openapi-service';
 import { isProcessCall } from '../panel-api-routes';
 import { ANALYSIS_HANDLERS } from './analysis-handlers';
+import { CONNECTION_HANDLERS } from './connection-handlers';
 import { DRAFT_HANDLERS } from './draft-handlers';
 import { PROCESS_HANDLERS } from './process-handlers';
 import type { ProcessHandlers } from './request';
@@ -31,6 +32,7 @@ const HANDLERS: ProcessHandlers = {
   ...DRAFT_HANDLERS,
   ...VERSION_HANDLERS,
   ...ANALYSIS_HANDLERS,
+  ...CONNECTION_HANDLERS,
 };
 
 let sharedContract: OpenApiContract | null = null;

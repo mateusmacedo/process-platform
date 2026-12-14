@@ -26,6 +26,16 @@ const RUN_CALLS: readonly CallRow[] = [
   ['GET', '/cards/card-1/runs'],
 ];
 
+const PROCESS_CALLS: readonly CallRow[] = [
+  ['GET', '/processes'],
+  ['GET', '/node-types'],
+  ['GET', '/activity-types'],
+  ['GET', '/connections'],
+  ['POST', '/connections'],
+  ['PATCH', '/connections/connection-1'],
+  ['DELETE', '/connections/connection-1'],
+];
+
 const BOARD_CALLS: readonly CallRow[] = [
   ['POST', '/cards/card-1/runs'],
   ['GET', '/cards/card-1'],
@@ -44,6 +54,17 @@ test.describe('simulação: de quem é cada chamada do painel', () => {
       expect(isRunCall(call)).toBe(true);
       expect(isBoardCall(call)).toBe(false);
       expect(isProcessCall(call)).toBe(false);
+      expect(isTaskCall(call)).toBe(false);
+    });
+  }
+
+  for (const row of PROCESS_CALLS) {
+    test(`${row[0]} ${row[1]} é do process, e só dele`, () => {
+      const call = panelCall(row);
+
+      expect(isProcessCall(call)).toBe(true);
+      expect(isBoardCall(call)).toBe(false);
+      expect(isRunCall(call)).toBe(false);
       expect(isTaskCall(call)).toBe(false);
     });
   }
