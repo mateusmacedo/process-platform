@@ -1,6 +1,6 @@
 # 07. Atividades automáticas e conectores
 
-Estado: concluída (sem commit) | Depende de: 03, 06 | Itens do levantamento: 5 | Issue: [#10](https://github.com/mateusmacedo/process-platform/issues/10) | Relatório: [decisões da 07](./07-relatorio-de-decisoes.md) | ADR: [0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)
+Estado: concluída, PR [#37](https://github.com/mateusmacedo/process-platform/pull/37) aberto | Depende de: 03, 06 | Itens do levantamento: 5 | Issue: [#10](https://github.com/mateusmacedo/process-platform/issues/10) | Relatório: [decisões da 07](./07-relatorio-de-decisoes.md) | ADR: [0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)
 
 ## Objetivo
 
@@ -152,3 +152,4 @@ Nenhuma bloqueia a 07. Resolvidas no 07.1 pela recomendação, com a delegação
 - 13/12/2026: e2e completo verde: `pnpm nx e2e backoffice-e2e` com 247 testes em 6,3 min (inclui os specs novos `connections`, `connection-security`, `process-activities`, `process-run-activity` e `process-run-activity-incidents`).
 - 13/12/2026: 07.17 concluído (sem commit). Conferência pela tela no navegador contra o Floci (painel na 3000, BFF local na 4020, workspace "Conferência 07"): conexões, editor com `http.request.v1` e `email.send.v1`, execução com HTTP 200 e a mensagem no SES com o remetente da plataforma e o `ReplyTo`, efeito incerto resolvido por "confirmar" (sem chamar o destino de novo) e por "repetir" (só com a marca); faltava implantar o `run` e o `run-consumer` no 07.15, feito no meio da conferência; achados A3 e A7 corrigidos, os demais no Escoteiro. Validação de fechamento: `format:check`, `lint` (infra local, worker, `run-worker`, painel), `pnpm nx validate infra-local`, `check-instructions` e os 5 specs e2e afetados pelos ajustes finais (23 testes).
 - 13/12/2026: entrega concluída na branch `feat/GH-10-activities-and-connectors`, sem commit; commit, push e PR esperam a autorização do mantenedor.
+- 14/12/2026: com a autorização do mantenedor (commit, push e PR, sem merge), 18 commits por projeto na branch `feat/GH-10-activities-and-connectors` (`f0d91639` a `a06158e8`), push (o pre-push passou em `affected` na primeira rodada e a conexão caiu; a segunda enviou) e PR [#37](https://github.com/mateusmacedo/process-platform/pull/37) aberto pelo `tools/ai/github/pr-create.mjs`, com `Closes #10`, a milestone 07 e o Project em `In Progress`.
