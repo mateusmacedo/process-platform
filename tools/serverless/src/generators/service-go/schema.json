@@ -15,8 +15,8 @@
     },
     "type": {
       "type": "string",
-      "description": "Gatilho do serviço.",
-      "enum": ["http", "sqs", "scheduled"],
+      "description": "Gatilho do serviço. `worker` gera um serviço só de container (ECS, EKS ou EC2), sem serverless.yml, com Dockerfile e os alvos de imagem; as opções da Lambda (arquitetura, memória e timeout) não se aplicam a ele.",
+      "enum": ["http", "sqs", "scheduled", "worker"],
       "default": "http",
       "x-prompt": {
         "message": "Qual o tipo do serviço?",
@@ -24,7 +24,11 @@
         "items": [
           { "value": "http", "label": "HTTP: API Gateway (HTTP API)" },
           { "value": "sqs", "label": "SQS: consumidor de fila" },
-          { "value": "scheduled", "label": "Agendado: EventBridge (rate/cron)" }
+          {
+            "value": "scheduled",
+            "label": "Agendado: EventBridge (rate/cron)"
+          },
+          { "value": "worker", "label": "Worker: só container, sem Lambda" }
         ]
       }
     },

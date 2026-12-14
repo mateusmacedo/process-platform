@@ -1,0 +1,31 @@
+# <%= serviceName %>
+
+Worker em Go só de container (ECS, EKS ou EC2), sem Lambda e sem `serverless.yml` ([ADR 0008](<%= offsetFromRoot %>docs/adr/0008-adapters-de-runtime.md)). O núcleo puro fica em `internal/core` e o entrypoint em `cmd/<%= serviceName %>`; a imagem segue o [guia de imagens de container](<%= offsetFromRoot %>docs/guides/imagens-de-container.md).
+
+## Contrato de container
+
+- Porta de `PORT` (padrão `8080`) e health em `GET /health` (`204` sem corpo).
+- Health check do orquestrador pelo próprio binário: `/<%= serviceName %> health` consulta o `/health` do processo no ar e sai com `0` quando ele responde `2xx`, ou com `1`. A imagem distroless não tem shell nem `curl`.
+- Logs JSON no stdout, com o nível de `LOG_LEVEL` (`debug`, `info`, `warn` ou `error`).
+- No `SIGTERM`, o worker drena o trabalho em curso e o servidor do health fecha por último, dentro do prazo de parada do orquestrador (30 s); o processo sai com `0`.
+- Configuração por variável de ambiente, lida e validada uma vez na partida (`cmd/<%= serviceName %>/config.go`); valor inválido encerra o processo com `1` e a lista dos problemas no log.
+
+## Estrutura
+
+```text
+cmd/<%= serviceName %>/   main, configuração, health e o laço do worker (worker.go)
+internal/core/   núcleo puro, com os testes ao lado
+scripts/         container-env.sh: variáveis do docker:run, lidas do SSM do Floci
+```
+
+## Comandos
+
+```bash
+pnpm nx test <%= serviceName %>
+pnpm nx lint <%= serviceName %>
+pnpm nx build <%= serviceName %>              # .bin/<%= serviceName %>, binário estático
+pnpm nx docker:build <%= serviceName %>       # imagem playground/<%= serviceName %>:<tag>
+pnpm nx docker:run <%= serviceName %>         # na rede <%= dockerNetwork %>, com as variáveis de scripts/container-env.sh
+pnpm nx docker:push-floci <%= serviceName %>  # publica no ECR do Floci (playground-<%= serviceName %>)
+docker stop playground-<%= serviceName %>     # SIGTERM: drena e sai
+```

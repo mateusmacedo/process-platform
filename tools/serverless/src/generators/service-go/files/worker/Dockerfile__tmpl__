@@ -1,0 +1,47 @@
+# Imagem do <%= serviceName %>, worker em Go só de container (ECS, EKS ou EC2,
+# ADR 0008). O contexto é a raiz do workspace: `pnpm nx docker:build <%= serviceName %>`.
+# NOTE: sem `# syntax=`: o frontend do BuildKit do Docker 29 já cobre
+# `--mount=type=cache`, e a diretiva puxaria uma imagem sem digest a cada build.
+
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS build
+
+ARG TARGETOS
+ARG TARGETARCH
+
+WORKDIR /src
+
+# WHY: go.mod e go.sum antes do código; o download das dependências só refaz
+# quando elas mudam. O curinga aceita o módulo ainda sem go.sum (sem
+# dependência externa).
+COPY <%= projectRoot %>/go.* ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
+COPY <%= projectRoot %>/cmd ./cmd
+COPY <%= projectRoot %>/internal ./internal
+
+# WHY: CGO desligado gera binário estático, que roda no distroless sem libc.
+# GOARCH vem do alvo do build: a arquitetura do host, a menos que o build peça
+# outra plataforma.
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
+    go build -trimpath -buildvcs=false -ldflags "-s -w" \
+      -o /out/<%= serviceName %> ./cmd/<%= serviceName %>
+
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+
+# NOTE: o ARG fica no fim para trocar o commit não invalidar o cache do build.
+ARG REVISION=desconhecida
+LABEL org.opencontainers.image.title="<%= serviceName %>" \
+      org.opencontainers.image.revision="${REVISION}"
+
+COPY --from=build /out/<%= serviceName %> /<%= serviceName %>
+
+# WHY: UID numérico fixo (o nonroot do distroless), para o `runAsNonRoot` do
+# Kubernetes e a política do ECS conseguirem verificar o usuário sem consultar
+# /etc/passwd. Sem HEALTHCHECK: quem checa é o orquestrador, com o subcomando
+# `/<%= serviceName %> health`.
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/<%= serviceName %>"]

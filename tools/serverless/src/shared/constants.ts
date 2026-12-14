@@ -15,6 +15,11 @@ export const SERVICE_TYPES: readonly ServiceType[] = [
   'scheduled',
 ];
 
+export const GO_SERVICE_TYPES: readonly ServiceType[] = [
+  ...SERVICE_TYPES,
+  'worker',
+];
+
 export const JAVA_SERVICE_TYPES: readonly ServiceType[] = [
   'http',
   'dynamodb-stream',

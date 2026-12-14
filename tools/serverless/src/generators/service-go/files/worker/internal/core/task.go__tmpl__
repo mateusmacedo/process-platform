@@ -1,0 +1,27 @@
+// Package core concentra as regras do worker, sem dependência de runtime.
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// ErrInvalidTask marca a tarefa que o núcleo recusa e que repetir não
+// resolve; quem decide o nível do log e a retentativa é o entrypoint.
+var ErrInvalidTask = errors.New("invalid_task")
+
+// Task é uma unidade de trabalho recebida pelo worker, independente da origem
+// (Temporal, fila).
+type Task struct {
+	ID string
+}
+
+// HandleTask processa uma tarefa; troque pelo caso de uso real do worker.
+func HandleTask(_ context.Context, task Task) error {
+	if strings.TrimSpace(task.ID) == "" {
+		return fmt.Errorf("tarefa sem identificador: %w", ErrInvalidTask)
+	}
+	return nil
+}

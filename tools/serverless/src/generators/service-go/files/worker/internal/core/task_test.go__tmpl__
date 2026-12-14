@@ -1,0 +1,27 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"testing"
+)
+
+func TestHandleTask(t *testing.T) {
+	cases := []struct {
+		name    string
+		task    Task
+		invalid bool
+	}{
+		{name: "aceita a tarefa com identificador", task: Task{ID: "t-1"}},
+		{name: "recusa a tarefa sem identificador", task: Task{ID: " "}, invalid: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := HandleTask(context.Background(), tc.task)
+
+			if errors.Is(err, ErrInvalidTask) != tc.invalid {
+				t.Fatalf("HandleTask(%+v) = %v", tc.task, err)
+			}
+		})
+	}
+}

@@ -1,0 +1,13 @@
+package main
+
+import "context"
+
+// runWorker faz o trabalho do worker até o ctx ser cancelado e só devolve
+// depois de drenar o que estava em curso.
+//
+// NOTE: troque pelo consumidor real (worker do Temporal, long polling de uma
+// fila), que entrega cada unidade de trabalho ao núcleo (internal/core).
+func runWorker(ctx context.Context) error {
+	<-ctx.Done()
+	return nil
+}

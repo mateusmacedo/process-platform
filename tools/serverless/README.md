@@ -144,15 +144,16 @@ bit de execução, então o artefato é reprodutível.
 
 ```bash
 pnpm nx g ./tools/serverless:service-go payments --type=sqs --architecture=arm64
+pnpm nx g ./tools/serverless:service-go activity-worker --type=worker
 pnpm nx g ./tools/serverless:service-java access
 pnpm nx g ./tools/serverless:service-java board-consumer --type=dynamodb-stream --service=board
 pnpm nx g ./tools/serverless:service-java run-worker --type=worker --service=run
 ```
 
-Tipos: `http` (HTTP API), `sqs` (fila com DLQ) e `scheduled` (EventBridge) no
-`service-go`; `http`, `dynamodb-stream` (consumidor do DynamoDB Streams) e
-`worker` (aplicação só de container) no `service-java`. Os
-serviços vão para `apps/backend/<nome>`, com `frameworkVersion: '4'`,
+Tipos: `http` (HTTP API), `sqs` (fila com DLQ), `scheduled` (EventBridge) e
+`worker` (serviço só de container) no `service-go`; `http`, `dynamodb-stream`
+(consumidor do DynamoDB Streams) e `worker` (aplicação só de container) no
+`service-java`. Os serviços de Lambda vão para `apps/backend/<nome>`, com `frameworkVersion: '4'`,
 `stage: ${opt:stage, 'local'}` e parâmetros em
 `${ssm:/playground/<stage>/<região>/<serviço>/<recurso>/<atributo>, <padrão>}`.
 
@@ -204,6 +205,24 @@ Java é `<basePackage>.<nome sem hífens>` (`--basePackage`, padrão
 `dev.playground`), e um nome que vira palavra reservada do Java é recusado.
 Nos tipos `http` e `dynamodb-stream`, o gerador não cria `Dockerfile` nem os
 targets `docker:*`; o `worker` cria (abaixo).
+
+No `service-go`, o tipo `worker` cria um serviço Go só de container
+([ADR 0008](../../docs/adr/0008-adapters-de-runtime.md)), em
+`apps/backend/<nome>`, com módulo próprio e sem `serverless.yml`, sem a lib da
+Lambda e sem o Serverless Framework na raiz; as opções da Lambda
+(`--architecture`, `--memorySize` e `--timeout`) não se aplicam. O
+`cmd/<nome>` lê e valida o ambiente num ponto só (`config.go`), sobe o
+`GET /health` na `PORT`, roda o laço do worker (`worker.go`, a trocar pelo
+consumidor real) e, no `SIGTERM`, drena o trabalho e fecha o health por último;
+`<nome> health` é o health check do orquestrador pelo próprio binário, porque a
+imagem distroless não tem shell nem `curl`. O `internal/core` nasce com um
+exemplo mínimo testado. O gerador cria também o `Dockerfile` (multi-estágio,
+`golang:1.26-alpine` e `gcr.io/distroless/static-debian12:nonroot` fixados por
+digest, `CGO_ENABLED=0`, UID 65532), o `scripts/container-env.sh` e, no
+`project.json`, os targets `test` (`go test -race -cover`), `lint` (`gofmt` e
+`go vet`, como os serviços Go inferidos), `build` (binário estático em
+`.bin/<nome>`) e os mesmos `docker:build`, `docker:run` e `docker:push-floci`
+do `worker` Java.
 
 No `service-java`, o tipo `dynamodb-stream` cria a aplicação Quarkus separada
 de gatilhos não HTTP de um serviço Java que já existe
