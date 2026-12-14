@@ -25,6 +25,12 @@ const (
 	attrOutput   = "output"
 )
 
+const (
+	stateName = "#state"
+	sentValue = ":sent"
+	stillSent = stateName + " = " + sentValue
+)
+
 // WHY: o efeito só decide algo enquanto a mesma chave pode ser repetida
 // (minutos, dentro das tentativas do motor); os 30 dias guardam o registro
 // para consulta e depois o TTL o apaga.
@@ -74,17 +80,17 @@ func (e *Effects) MarkSent(ctx context.Context, mark core.SentMark) error {
 	input := &dynamodb.PutItemInput{
 		TableName:                aws.String(e.table),
 		Item:                     item,
-		ConditionExpression:      aws.String("attribute_not_exists(" + attrPK + ") OR (#state = :sent AND #attempt = :attempt)"),
-		ExpressionAttributeNames: map[string]string{"#state": attrState, "#attempt": attrAttempt},
+		ConditionExpression:      aws.String("attribute_not_exists(" + attrPK + ") OR (" + stillSent + " AND #attempt = :attempt)"),
+		ExpressionAttributeNames: map[string]string{stateName: attrState, "#attempt": attrAttempt},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":sent":    stringValue(string(core.EffectSent)),
+			sentValue:  stringValue(string(core.EffectSent)),
 			":attempt": stringValue(mark.Attempt),
 		},
 	}
 	if mark.AllowResend {
-		input.ConditionExpression = aws.String("attribute_not_exists(" + attrPK + ") OR #state = :sent")
-		input.ExpressionAttributeNames = map[string]string{"#state": attrState}
-		input.ExpressionAttributeValues = map[string]types.AttributeValue{":sent": stringValue(string(core.EffectSent))}
+		input.ConditionExpression = aws.String("attribute_not_exists(" + attrPK + ") OR " + stillSent)
+		input.ExpressionAttributeNames = map[string]string{stateName: attrState}
+		input.ExpressionAttributeValues = map[string]types.AttributeValue{sentValue: stringValue(string(core.EffectSent))}
 	}
 	_, err := e.client.PutItem(ctx, input)
 	if conditionFailed(err) {
@@ -104,9 +110,9 @@ func (e *Effects) ClearSent(ctx context.Context, effectKey string) error {
 	_, err := e.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{
 		TableName:                 aws.String(e.table),
 		Key:                       effectItemKey(effectKey),
-		ConditionExpression:       aws.String("#state = :sent"),
-		ExpressionAttributeNames:  map[string]string{"#state": attrState},
-		ExpressionAttributeValues: map[string]types.AttributeValue{":sent": stringValue(string(core.EffectSent))},
+		ConditionExpression:       aws.String(stillSent),
+		ExpressionAttributeNames:  map[string]string{stateName: attrState},
+		ExpressionAttributeValues: map[string]types.AttributeValue{sentValue: stringValue(string(core.EffectSent))},
 	})
 	if err != nil && !conditionFailed(err) {
 		return fmt.Errorf("desfazer o enviado: %w", err)
@@ -124,9 +130,9 @@ func (e *Effects) MarkDone(ctx context.Context, effectKey string, result core.Re
 	_, err = e.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:        aws.String(e.table),
 		Key:              effectItemKey(effectKey),
-		UpdateExpression: aws.String("SET #state = :done, #doneAt = :doneAt, #summary = :summary, #output = :output, #expiresAt = :expiresAt"),
+		UpdateExpression: aws.String("SET " + stateName + " = :done, #doneAt = :doneAt, #summary = :summary, #output = :output, #expiresAt = :expiresAt"),
 		ExpressionAttributeNames: map[string]string{
-			"#state":     attrState,
+			stateName:    attrState,
 			"#doneAt":    attrDoneAt,
 			"#summary":   attrSummary,
 			"#output":    attrOutput,

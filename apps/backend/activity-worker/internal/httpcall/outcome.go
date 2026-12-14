@@ -23,6 +23,8 @@ const (
 	codeSecretUnavailable  = "secret_unavailable"
 )
 
+const invalidDestinationMessage = "O destino da conexão não é um endereço HTTP válido."
+
 func refused(code, message string, cause error) *core.CallError {
 	return &core.CallError{Outcome: core.CallRefused, Code: code, Message: message, Cause: cause}
 }
@@ -41,11 +43,8 @@ func unanswered(code, message string, cause error) *core.CallError {
 // pode ter saído.
 func transportFailure(err error, mayHaveSent bool) *core.CallError {
 	err = withoutURL(err)
-	if errors.Is(err, errBlockedPort) {
-		return refused(codeDestinationBlocked, "O destino da conexão usa uma porta que o worker não chama (só 80 e 443).", err)
-	}
-	if errors.Is(err, errBlockedDestination) {
-		return refused(codeDestinationBlocked, "O destino da conexão aponta para um endereço interno, que o worker não chama.", err)
+	if failure := blockedFailure(err); failure != nil {
+		return failure
 	}
 	if !mayHaveSent {
 		return notSent(codeUnreachable, "Não foi possível conectar ao destino da conexão.", err)

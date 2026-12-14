@@ -253,9 +253,9 @@ func TestExecuteCabecalhoDaRespostaAcimaDoTetoFicaSemResposta(t *testing.T) {
 }
 
 func TestNewLimitaOCabecalhoEAEsperaDaResposta(t *testing.T) {
-	transport, _ := New(&fakeSecrets{}, Options{}).client.Transport.(*http.Transport)
+	transport, _ := New(&fakeSecrets{}, Options{}).client.Client.Transport.(*http.Transport)
 
-	if transport == nil || transport.MaxResponseHeaderBytes != 64*1024 || transport.ResponseHeaderTimeout != 20*time.Second {
+	if transport == nil || transport.MaxResponseHeaderBytes != 64*1024 || transport.ResponseHeaderTimeout != 20*time.Second || transport.Proxy != nil {
 		t.Fatalf("transporte %+v", transport)
 	}
 }

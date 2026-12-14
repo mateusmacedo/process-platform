@@ -968,3 +968,47 @@ PR aberto em 14/12 às 08:46: [#37](https://github.com/mateusmacedo/process-plat
 - **Escolhida**: 1.
 - **Por quê**: a rule `github-tracking` manda corrigir o achado na causa; a expressão sem ambiguidade é linear.
 - **Fonte**: verificação `CodeQL` do PR #37 (anotação em `ConnectionSettings.java:142`); `ConnectionSettings.java` (linhas 40 e 41).
+
+### PR #37 (14/12 09:07): as 36 issues abertas do SonarCloud
+
+- **Questão**: o gate do SonarCloud está `OK` (cobertura nova 97,2%, duplicação 0,2%, sem hotspot), mas o PR tem 36 issues abertas: 13 `go:S1313` (IPs escritos no guard contra SSRF, `internal/httpcall/guard.go`), 2 `docker:S8431` (`tag@digest` no `Dockerfile` do worker), 6 `java:S5778` (lambdas de teste com mais de uma chamada que lança), `java:S1479` (`EventBodies`, 32 casos no `switch`), `java:S2629` (argumento de log calculado sempre, `InterpreterWorkflow.java:1559`), `java:S8786` (a expressão do e-mail, já corrigida no `f2c66142`), 2 `go:S3776` (complexidade de testes), 3 `go:S1192` (literais repetidos no DynamoDB), `go:S1135` (TODO em `call.go:25`), 3 `typescript:S5906`, `typescript:S6582` e `typescript:S7776`. A rule `github-tracking` manda corrigir todo achado na causa antes do merge; a rule `ci-quality` proíbe marcar ou suprimir, com a única exceção da `docker:S8431`.
+- **Opções**: 1) corrigir na causa cada issue, menos as 2 `docker:S8431`, que a exceção da `ci-quality` (ADR 0015) cobre: a regra é desligada no perfil de qualidade de Docker que o mantenedor cria na #33, como no `run-worker`, e o `tag@digest` fica pela rule `security`; ganha o PR sem achado escondido; perde algumas horas. 2) corrigir só as que pesam no gate: proibido pela `github-tracking`.
+- **Escolhida**: 1.
+- **Por quê**: regra do repositório; as duas de Docker já têm decisão do mantenedor.
+- **Fonte**: `get_project_quality_gate_status` e `search_sonar_issues_in_projects` (PR 37) às 09:05; `.agents/rules/ci-quality.md` (linha 42).
+
+### PR #37 (14/12 09:07): os IPs escritos do guard contra SSRF (`go:S1313`)
+
+- **Questão**: o guard do conector HTTP lista as faixas reservadas como texto (`"10.0.0.0/8"` e as outras); o Sonar acusa cada IP escrito. Trocar o texto por bytes só para o Sonar não ver seria contorno, proibido pela `github-tracking`.
+- **Opções**: 1) `github.com/doyensec/safeurl` v0.2.6 (Doyensec, consultoria de segurança; Apache-2.0; 117 estrelas; publicada em 30/11/2026): cliente HTTP que confere o IP no `Dial`, depois da resolução, contra a lista das faixas reservadas da IANA (todas as nossas e mais Teredo, ORCHID, SRv6 e NAT64), com portas, esquemas, transporte e redirecionamento configuráveis; a lista sai do nosso código, e a lista local (`HTTP_PRIVATE_ALLOWLIST`) continua do nosso lado, antes da resolução: ganha a lista mantida por quem cuida de segurança e menos código nosso; perde uma dependência a mais. 2) `code.dny.dev/ssrf` v0.3.0 (MIT, 11 estrelas, 07/2026): função `Control` gerada do registro da IANA, encaixe direto no nosso `Dialer`; perde: pouco reconhecida. 3) `projectdiscovery/networkpolicy` v0.1.62 (MIT, 33 estrelas): política de rede mais ampla do que o caso pede. 4) mover a lista para configuração: perde: a lista de segurança fica sujeita a erro de configuração, e o texto só muda de lugar.
+- **Escolhida**: 1, pela rule `reuse-before-build` (a solução reconhecida e mantida antes de código nosso); o comportamento combinado (portas 80 e 443, sem proxy, sem seguir redirecionamento, limites de cabeçalho e de corpo, recusa antes de sair como falha permanente) continua testado.
+- **Por quê**: corrige a causa (lista nossa de faixas) com a solução mais reconhecida das três.
+- **Fonte**: `proxy.golang.org` e `gh api repos/...` às 09:06; o código da `safeurl` v0.2.6 (`ip.go`, `config.go`, `client.go`) lido no cache do Go.
+
+### PR #37 (14/12 09:07): quem corrige o quê
+
+- **Questão**: as correções tocam o Go do worker, o Java (`run-worker`, `run-core`, `run-persistence`, `process`) e o TypeScript (painel e e2e).
+- **Opções**: 1) três agentes com listas exclusivas (Go; Java; TypeScript), cada um rodando uma vez só os testes do que mudou, e quem orquestra roda o lote, envia e acompanha o CI: ganha as três frentes em paralelo; perde nada. 2) um agente só: perde tempo.
+- **Escolhida**: 1.
+- **Por quê**: rule `agent-orchestration`.
+- **Fonte**: lista das 36 issues.
+
+Resultado das issues de TypeScript (lido às 09:10, `/tmp/claude-1000/s/090869415733/scratchpad/07-retorno-sonar-ts.md`): `toBeUndefined()` nos três `S5906` do e2e, `!connection?.secretConfigured` no `S6582` (mesma tabela-verdade) e `CODES_WITH_SERVICE_DETAIL` como `ReadonlySet` com `.has()` no `S7776`; nenhuma expectativa mudou. Validação do agente: Biome, `tsc` do painel e do e2e e os specs das conexões (saída 0); os specs do e2e rodam no CI.
+
+### PR #37 (14/12 09:11): `java:S1479` no `EventBodies` e o segundo `S2629`
+
+- **Questão**: o `switch` do `EventBodies` é sobre o `RunFact` selado, com 32 records diretos; o Java 21 não tem padrão sem nome (`case A _, B _`), e dividir o `switch` só no `run-persistence` perde a exaustividade conferida pelo compilador. O agente de Java achou também um segundo `java:S2629` no `InterpreterWorkflow` (linha 1608, `detail.code().orElse(null)`), que estava entre as 36 issues na parte da lista que veio cortada.
+- **Opções**: 1) `RunFact.AboutIncident` passa a `sealed interface AboutIncident extends RunFact` (os 5 records de incidente já a implementam; o `IncidentItems` com `instanceof` segue igual) e o `EventBodies` trata `case AboutIncident about -> incident(about)` com um `switch` interno exaustivo de 5 casos: ganha 28 casos fora e 5 dentro, exaustividade nos dois níveis e o mesmo JSON; perde: um arquivo do `run-core` a mais na lista do agente. 2) só no `run-persistence`, com `default` que lança: perde: fato de incidente novo compila e só falha na execução. 3) mapa de tradutores por classe: perde a exaustividade e pede conversões.
+- **Escolhida**: 1, com o `RunFact.java` na lista do agente; o segundo `S2629` corrigido junto.
+- **Por quê**: corrige a causa sem trocar a garantia do compilador por uma falha em tempo de execução.
+- **Fonte**: pergunta do agente de Java às 09:11.
+
+### PR #37 (14/12 09:18): correções de Go e as duas divergências do agente
+
+Origem: `/tmp/claude-1000/s/090869415733/scratchpad/07-retorno-sonar-go.md`, decisões D1 a D8. O guard próprio saiu: `guard.go` monta o cliente da `safeurl` v0.2.6 (http e https, portas 80 e 443, IPv6 ligado, sem redirecionamento, transporte com `Proxy` nulo, `ResponseHeaderTimeout` e `MaxResponseHeaderBytes`), com o `DialContext` envolvido para manter a discagem de 10 s (a `safeurl` disca sem prazo) e o desvio da `HTTP_PRIVATE_ALLOWLIST` por `host:porta` antes da resolução; erros da `safeurl` viram `CallRefused`; nenhum IP no código de produção; 31 destinos internos testados pelo conector. `S3776`: testes divididos em ajudantes; `S1192`: constantes com nome; `S1135`: não havia TODO (o Sonar casou a palavra "todo" do português; a frase virou "cada chamador"). Validação do agente: `pnpm nx test activity-worker` (`core` 100%, `httpcall` 98,4%, `cmd` 92,3%), `pnpm nx lint activity-worker`, `check-instructions`.
+
+- **Questão**: a `safeurl` confere a porta antes do IP (destino interno em porta fora de 80 e 443 recebe a mensagem da porta, com o mesmo código e o mesmo desfecho), e a lista local decide dentro do `DialContext` de um cliente só, e não num segundo cliente.
+- **Opções**: 1) aceitar as duas: o desfecho é o mesmo (recusa permanente antes de sair) e o endereço comparado é o que o `net/http` disca; ganha nenhuma volta a mais; perde nada. 2) reverter para dois clientes e conferir o IP antes da porta: perde código a mais sem mudança de comportamento.
+- **Escolhida**: 1, com a revisão do agente `security` antes do envio, como o `AGENTS.md` do `activity-worker` pede para mudança no conector HTTP.
+- **Por quê**: comportamento igual ao combinado; a revisão de segurança cobre o risco de troca do guard.
+- **Fonte**: retorno do agente de Go (D3 e D4); `apps/backend/activity-worker/AGENTS.md`.
