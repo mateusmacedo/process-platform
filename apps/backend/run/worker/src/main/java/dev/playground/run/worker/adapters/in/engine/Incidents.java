@@ -17,8 +17,9 @@ import java.util.Set;
 
 /**
  * Os incidentes abertos da execução (ADR 0043), na ordem em que abriram, as
- * resoluções a caminho e o responsável escolhido para a etapa que o
- * vencimento ou a resolução {@code reassign} reabre como ativação nova.
+ * resoluções a caminho, o responsável escolhido para a etapa que o
+ * vencimento ou a resolução {@code reassign} reabre como ativação nova e a
+ * tentativa da atividade que a resolução {@code retry} reabre (ADR 0044).
  *
  * <p>
  * INVARIANT: roda na thread do {@link InterpreterWorkflow}, sem relógio,
@@ -31,6 +32,7 @@ final class Incidents {
   private final Map<String, OpenIncident> open = new LinkedHashMap<>();
   private final Set<String> resolving = new HashSet<>();
   private final Map<String, AssigneeView> reassigned = new HashMap<>();
+  private final Map<String, Integer> attempts = new HashMap<>();
   private int count;
 
   /**
@@ -178,6 +180,28 @@ final class Incidents {
     }
     return new AssigneeView(resolution.assigneeKind(),
         resolution.assigneeId());
+  }
+
+  /**
+   * A tentativa da atividade da ativação: 1 na primeira, e a seguinte a cada
+   * {@code retry} da mesma etapa (a chave do efeito leva o número).
+   */
+  int attemptOf(String token) {
+    return attempts.getOrDefault(token, 1);
+  }
+
+  /**
+   * A resolução {@code retry} do incidente da atividade reabriu a etapa na
+   * ficha nova, que leva a tentativa seguinte; nas outras origens, nada muda.
+   */
+  void retried(String id, String reopened) {
+    OpenIncident incident = open.get(id);
+    if (incident == null || !incident.cause().comesFromActivity()) {
+      return;
+    }
+    String token = incident.step().token();
+    attempts.put(reopened, attemptOf(token) + 1);
+    attempts.remove(token);
   }
 
   /** A resolução da etapa do incidente como acontecimento. */

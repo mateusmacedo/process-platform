@@ -1,16 +1,27 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import dev.playground.process.graph.domain.model.ActivityBlocks;
+import dev.playground.process.graph.domain.model.ActivityInput;
+import dev.playground.process.graph.domain.model.ActivityRef;
 import dev.playground.process.graph.domain.model.CalledProcess;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.run.core.domain.model.Incident;
+import dev.playground.run.worker.adapters.out.rest.ConnectionDocument;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
+import io.temporal.workflow.Promise;
 import io.temporal.workflow.Workflow;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * As chamadas do {@link InterpreterWorkflow} às atividades, com a identidade
  * da execução (workspace, execução e correlação) e os ids de entrega, que
- * saem do id da execução, da causa e de contadores, nunca do relógio.
+ * saem do id da execução, da causa e de contadores, nunca do relógio; e a
+ * atividade do bloco que o worker Go executa (ADR 0044), com a chave do
+ * efeito, que sai da ativação e da tentativa.
  *
  * <p>
  * INVARIANT: roda na thread do workflow; cada método faz uma chamada de
@@ -19,6 +30,7 @@ import java.util.List;
 final class RunActivityCalls {
 
   private static final String CHILD_RECORDED = "/recorded";
+  static final String ACTIVITY_QUEUE = "activity-standard";
 
   // WHY: a atividade tenta de novo sem limite (o motor é a verdade, e a
   // projeção só falta enquanto o DynamoDB ou o process estiverem fora), com a
@@ -87,6 +99,85 @@ final class RunActivityCalls {
     activities.rejectResolution(new ResolutionRejection(input.workspaceId(),
         input.runId(), resolution.incidentId(), reason, message,
         resolution.deliveryId(), input.correlationId()));
+  }
+
+  /**
+   * A chave do efeito da tentativa da ativação (ADR 0044):
+   * {@code <workspace>/<execução>/<ativação>/<n>}.
+   */
+  String effectKey(String activation, int attempt) {
+    return input.workspaceId() + "/" + input.runId() + "/" + activation + "/"
+        + attempt;
+  }
+
+  /**
+   * Por que a atividade do bloco não sai do workflow (ADR 0044): fora do
+   * catálogo ou com a entrada que não se calcula; vazio quando ela pode sair.
+   */
+  Optional<Incident.Detail> refusalOf(Node node, ActivityInput values) {
+    Optional<ActivityRef> ref = ActivityBlocks.activityOf(node);
+    if (ref.flatMap(ActivityCatalog.BUILT_IN::policyOf).isEmpty()) {
+      return Optional.of(ActivityFailures.unknownActivity());
+    }
+    if (!values.problems().isEmpty()) {
+      return Optional.of(ActivityFailures.invalidInput(values.problems()));
+    }
+    return Optional.empty();
+  }
+
+  /** A conexão do bloco, lida no {@code process}; {@code null} sem ela. */
+  ConnectionDocument loadConnection(Node node) {
+    return activities.loadConnection(new ConnectionRequest(
+        input.workspaceId(), node.data().text(NodeField.CONNECTION_ID)));
+  }
+
+  /**
+   * Agenda a atividade do bloco pelo nome versionado na fila
+   * {@code activity-standard} do worker Go (ADR 0044), com a política do
+   * catálogo, a conexão lida e a chave do efeito da tentativa; o fim chega
+   * pela promessa.
+   */
+  Promise<ActivityReply> runActivity(Node node, String activation,
+      int attempt, ConnectionDocument connection, ActivityInput values) {
+    ActivityRef activity = ActivityBlocks.activityOf(node).orElseThrow();
+    ActivityCatalog.Policy policy = ActivityCatalog.BUILT_IN
+        .policyOf(activity).orElseThrow();
+    return Workflow.newUntypedActivityStub(optionsOf(policy)).executeAsync(
+        activity.text(), ActivityReply.class,
+        callOf(activation, attempt, activity, connection, values));
+  }
+
+  private ActivityCall callOf(String activation, int attempt,
+      ActivityRef activity, ConnectionDocument connection,
+      ActivityInput values) {
+    ConnectionView sent = new ConnectionView(connection.connectionId(),
+        connection.type(), connection.destination(), connection.capacity(),
+        connection.idempotencyHeader(), connection.authHeader(),
+        connection.secretConfigured(), connection.ratePerMinute(),
+        connection.allowedRecipientDomains());
+    return new ActivityCall(input.workspaceId(), input.runId(), activation,
+        effectKey(activation, attempt),
+        new ActivityCall.Activity(activity.name(), activity.version()), sent,
+        values.values(), new ActivityCall.Origin(input.startedBy()));
+  }
+
+  /**
+   * As opções da atividade pela política do catálogo; a falha permanente e o
+   * efeito incerto nunca se repetem sozinhos (viram incidente).
+   */
+  private static ActivityOptions optionsOf(ActivityCatalog.Policy policy) {
+    return ActivityOptions.newBuilder().setTaskQueue(ACTIVITY_QUEUE)
+        .setStartToCloseTimeout(policy.timeout())
+        .setHeartbeatTimeout(policy.heartbeat())
+        .setRetryOptions(RetryOptions.newBuilder()
+            .setInitialInterval(policy.initialInterval())
+            .setBackoffCoefficient(policy.backoffCoefficient())
+            .setMaximumInterval(policy.maximumInterval())
+            .setMaximumAttempts(policy.maximumAttempts())
+            .setDoNotRetry(ActivityFailures.FAILED,
+                ActivityFailures.UNCERTAIN)
+            .build())
+        .build();
   }
 
   /** Grava a execução filha da ativação, antes de qualquer projeção dela. */

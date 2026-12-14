@@ -1,0 +1,17 @@
+{
+  "name": "notice.send",
+  "version": 1,
+  "title": "Aviso",
+  "category": "message",
+  "connectionType": "email",
+  "timeoutSeconds": 30,
+  "heartbeatSeconds": 10,
+  "retry": {
+    "initialIntervalSeconds": 1,
+    "backoffCoefficient": 2,
+    "maximumIntervalSeconds": 60,
+    "maximumAttempts": 5
+  },
+  "input": { "type": "object", "properties": {}, "required": [] },
+  "output": { "type": "object", "properties": {}, "required": [] }
+}

@@ -1,6 +1,8 @@
 package dev.playground.run.worker.adapters.in.engine;
 
 import dev.playground.process.cel.CelExpressionEngine;
+import dev.playground.process.graph.domain.model.ActivityBlocks;
+import dev.playground.process.graph.domain.model.ActivityInput;
 import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.InterpreterResult;
 import dev.playground.process.graph.domain.model.RunEvent;
@@ -15,8 +17,8 @@ import java.util.Map;
 
 /**
  * O interpretador puro do grafo com a CEL (ADR 0029), como o workflow o usa:
- * começar, aplicar um acontecimento, ler as etapas abertas e as saídas que a
- * execução oferece. Concentra num lugar só a semântica do grafo, e o workflow
+ * começar, aplicar um acontecimento, ler as etapas abertas, calcular a
+ * entrada da atividade de uma etapa e ler as saídas que a execução oferece. Concentra num lugar só a semântica do grafo, e o workflow
  * fica com a orquestração do Temporal.
  *
  * <p>
@@ -38,6 +40,14 @@ final class RunInterpreter {
 
   List<RunOpenStep> openSteps(RunLevel plan, RunState state) {
     return RunOpenSteps.of(plan, state, expressions);
+  }
+
+  /**
+   * A entrada da atividade da etapa aberta no endereço dado, calculada pelas
+   * expressões do bloco (ADR 0044), com os problemas do que não se calcula.
+   */
+  ActivityInput activityInput(RunLevel plan, RunState state, String ref) {
+    return ActivityBlocks.inputOf(plan, state, ref, expressions);
   }
 
   static Map<String, Map<String, Object>> offeredBy(RunLevel plan,

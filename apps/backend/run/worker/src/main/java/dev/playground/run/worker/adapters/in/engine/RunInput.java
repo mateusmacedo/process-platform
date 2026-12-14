@@ -14,14 +14,25 @@ import java.util.List;
  * ({@code null}) no cartão sem responsável e no histórico de um workflow
  * anterior a ele. {@code depth} é quantas execuções mães a execução tem (a
  * filha de uma raiz tem 1, ADR 0043), e falta na raiz e no histórico anterior
- * a ele.
+ * a ele. {@code startedBy} é o id interno da pessoa que iniciou a execução
+ * (a filha herda o da mãe), a origem que a atividade do worker Go registra
+ * (ADR 0044); falta quando o sistema a iniciou e no histórico anterior a ele.
  */
 public record RunInput(String workspaceId, String runId, String processId,
     int processVersion, List<String> milestones, String cause,
-    String correlationId, String cardAssignee, Integer depth) {
+    String correlationId, String cardAssignee, Integer depth,
+    String startedBy) {
 
   public RunInput {
     milestones = List.copyOf(milestones);
+  }
+
+  /** A entrada sem a pessoa que iniciou a execução. */
+  public RunInput(String workspaceId, String runId, String processId,
+      int processVersion, List<String> milestones, String cause,
+      String correlationId, String cardAssignee, Integer depth) {
+    this(workspaceId, runId, processId, processVersion, milestones, cause,
+        correlationId, cardAssignee, depth, null);
   }
 
   /** Quantas execuções mães a execução tem; a raiz não tem nenhuma. */

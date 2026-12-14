@@ -11,13 +11,14 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /**
  * Consulta ao {@code process} com a credencial de máquina do {@code run}
- * (ADR 0030 e ADR 0033): a versão publicada, para o registro do início, e o
- * documento dela, para a atividade que carrega o grafo.
+ * (ADR 0030 e ADR 0033): a versão publicada, para o registro do início, o
+ * documento dela, para a atividade que carrega o grafo, e a conexão do
+ * espaço, para a atividade que o worker Go executa (ADR 0044).
  *
  * <p>
- * NOTE: a versão que não existe no workspace (404) volta vazia; outra falha
- * do {@code process} chega como falha do {@code Uni}, e quem chamou tenta de
- * novo (a fila ou a atividade).
+ * NOTE: a versão e a conexão que não existem no workspace (404) voltam
+ * vazias; outra falha do {@code process} chega como falha do {@code Uni}, e
+ * quem chamou tenta de novo (a fila ou a atividade).
  */
 @ApplicationScoped
 public class ProcessApi implements ProcessVersions {
@@ -44,6 +45,13 @@ public class ProcessApi implements ProcessVersions {
   public Uni<VersionDocument> document(String workspaceId, String processId,
       int version) {
     return client.version(workspaceId, processId, version).onFailure(
+        ProcessApi::isNotFound).recoverWithNull();
+  }
+
+  /** A conexão do espaço, ou {@code null} quando ela não existe. */
+  public Uni<ConnectionDocument> connection(String workspaceId,
+      String connectionId) {
+    return client.connection(workspaceId, connectionId).onFailure(
         ProcessApi::isNotFound).recoverWithNull();
   }
 

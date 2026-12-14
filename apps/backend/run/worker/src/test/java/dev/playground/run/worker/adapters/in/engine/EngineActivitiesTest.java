@@ -47,6 +47,7 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FormView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.OptionView;
+import dev.playground.run.worker.adapters.out.rest.ConnectionDocument;
 import dev.playground.run.worker.adapters.out.rest.FakeProcess;
 import dev.playground.run.worker.adapters.out.rest.ProcessApi;
 import java.time.Clock;
@@ -160,6 +161,19 @@ class EngineActivitiesTest {
         .loadVersions(new VersionRequest("w-1", "p-buy", 2));
 
     assertEquals(2, documents.semantics());
+  }
+
+  @Test
+  void readsTheConnectionOfTheActivityAndAnswersAMissingOne() {
+    ConnectionDocument erp = new ConnectionDocument("c-erp", "ERP", "http",
+        "https://erp.example.com", 5, "Idempotency-Key", "Authorization",
+        true, 60, List.of());
+    process.connect("w-1", erp);
+
+    assertEquals(erp,
+        activities.loadConnection(new ConnectionRequest("w-1", "c-erp")));
+    assertNull(activities.loadConnection(new ConnectionRequest("w-1",
+        "c-gone")));
   }
 
   @Test
@@ -476,11 +490,11 @@ class EngineActivitiesTest {
             new EffectView.StepWithdrawn("token-2", "ok", "Aprovar",
                 "expired"),
             new EffectView.IncidentOpened("token-2", "incident-1", "ok",
-                "Aprovar", "task-expired", null, form()),
+                "Aprovar", "task-expired", null, form(), null),
             new EffectView.MilestoneReached("milestone-1", "m", "Marcar",
                 "Em análise"),
             new EffectView.IncidentOpened("milestone-1", "incident-2", "m",
-                "Marcar", "capacity-expired", "Em análise", null)),
+                "Marcar", "capacity-expired", "Em análise", null, null)),
         "evt-1", "corr-1", null));
     activities.project(new Projection("w-1", "r-1",
         List.of(new EffectView.IncidentResolved("token-2", "incident-1",
@@ -500,6 +514,42 @@ class EngineActivitiesTest {
         runs.facts().stream().map(RunFact::type)
             .filter(type -> !type.equals("card.milestone-requested.v1"))
             .toList());
+  }
+
+  @Test
+  void projectsTheActivityItsEndAndTheIncidentWithTheDetailOfTheWorker() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.ActivityStarted("token-2", "reg", "Registrar",
+            "http.request.v1", "Requisição HTTP", "ERP", "w-1/r-1/token-2/1"),
+            new EffectView.ActivityStarted("token-3", "send", "Avisar",
+                "email.send.v1", "Envio de e-mail", "SES",
+                "w-1/r-1/token-3/1")),
+        "evt-1", "corr-1", null));
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.ActivityCompleted("token-2", "HTTP 201"),
+            new EffectView.IncidentOpened("token-3", "incident-1", "send",
+                "Avisar", "activity-failed", null, form(),
+                new EffectView.DetailView("secret_missing",
+                    "A conexão não tem o segredo."))),
+        "evt-2", "corr-1", null));
+
+    ProcessRun run = runs.get(WORKSPACE, RUN);
+    RunFact.ActivityStarted begun = assertInstanceOf(
+        RunFact.ActivityStarted.class, runs.facts().get(0));
+    RunFact.ActivityCompleted ended = assertInstanceOf(
+        RunFact.ActivityCompleted.class, runs.facts().get(2));
+    assertEquals("ERP", begun.connectionName());
+    assertEquals("w-1/r-1/token-2/1", begun.effectKey());
+    assertEquals("Requisição HTTP", ended.activityTitle());
+    assertEquals("HTTP 201", ended.summary());
+    assertEquals(List.of("token-3"), run.activations().stream()
+        .map(found -> found.id().value()).toList());
+    assertEquals(
+        Optional.of(new dev.playground.run.core.domain.model.Incident.Detail(
+            Optional.of("secret_missing"), "A conexão não tem o segredo.")),
+        run.incidents().get(0).detail());
   }
 
   @Test

@@ -12,6 +12,7 @@ import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.groups.UniAwait;
 import jakarta.ws.rs.WebApplicationException;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ProcessApiTest {
@@ -43,8 +44,7 @@ class ProcessApiTest {
   @Test
   void letsAnotherFailureOfTheProcessThrough() {
     process.goDown();
-    ProcessApi unreachable = new ProcessApi((workspace, id, number) -> Uni
-        .createFrom().failure(new IllegalStateException("sem rede")));
+    ProcessApi unreachable = new ProcessApi(new UnreachableProcess());
     UniAwait<VersionDocument> fromTheDownProcess = api
         .document("ws-1", "p-buy", 1).await();
     UniAwait<VersionDocument> fromNowhere = unreachable
@@ -53,5 +53,45 @@ class ProcessApiTest {
     assertThrows(WebApplicationException.class,
         () -> fromTheDownProcess.atMost(WAIT));
     assertThrows(IllegalStateException.class, () -> fromNowhere.atMost(WAIT));
+  }
+
+  @Test
+  void answersTheConnectionOfTheWorkspace() {
+    ConnectionDocument erp = new ConnectionDocument("c-erp", "ERP", "http",
+        "https://erp.example.com", 5, "Idempotency-Key", null, false, 60,
+        List.of());
+    process.connect("ws-1", erp);
+
+    assertEquals(erp, api.connection("ws-1", "c-erp").await().atMost(WAIT));
+    assertNull(api.connection("ws-2", "c-erp").await().atMost(WAIT));
+  }
+
+  @Test
+  void letsAnotherFailureOfTheConnectionReadThrough() {
+    process.goDown();
+    UniAwait<ConnectionDocument> fromTheDownProcess = api
+        .connection("ws-1", "c-erp").await();
+    UniAwait<ConnectionDocument> fromNowhere = new ProcessApi(
+        new UnreachableProcess()).connection("ws-1", "c-erp").await();
+
+    assertThrows(WebApplicationException.class,
+        () -> fromTheDownProcess.atMost(WAIT));
+    assertThrows(IllegalStateException.class, () -> fromNowhere.atMost(WAIT));
+  }
+
+  /** O {@code process} sem rede: toda leitura falha com outro erro. */
+  private static final class UnreachableProcess implements ProcessClient {
+
+    @Override
+    public Uni<VersionDocument> version(String workspaceId, String processId,
+        int number) {
+      return Uni.createFrom().failure(new IllegalStateException("sem rede"));
+    }
+
+    @Override
+    public Uni<ConnectionDocument> connection(String workspaceId,
+        String connectionId) {
+      return Uni.createFrom().failure(new IllegalStateException("sem rede"));
+    }
   }
 }

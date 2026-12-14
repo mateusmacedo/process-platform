@@ -270,7 +270,7 @@ class EffectViewsTest {
 
     assertEquals(new EffectView.IncidentOpened("token-3", "incident-1",
         "check", "Conferir", EffectViews.TASK_EXPIRED, null,
-        EffectViews.opened(check, null, null).form()), incident);
+        EffectViews.opened(check, null, null).form(), null), incident);
   }
 
   @Test

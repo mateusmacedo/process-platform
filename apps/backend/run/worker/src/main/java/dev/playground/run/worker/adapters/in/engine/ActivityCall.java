@@ -1,0 +1,35 @@
+package dev.playground.run.worker.adapters.in.engine;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * A entrada da atividade que o worker Go executa na fila
+ * {@code activity-standard} (ADR 0044), no contrato do pedido dele: a
+ * execução e a ativação, a chave do efeito da tentativa
+ * ({@code <workspace>/<execução>/<ativação>/<n>}), a atividade pelo nome e
+ * pela versão, a conexão lida no {@code process}, os valores calculados das
+ * expressões da entrada e a pessoa que iniciou a execução.
+ */
+public record ActivityCall(String workspaceId, String runId,
+    String activationId, String effectKey, Activity activity,
+    ConnectionView connection, Map<String, Object> input, Origin origin) {
+
+  public ActivityCall {
+    input = Collections.unmodifiableMap(new LinkedHashMap<>(input));
+  }
+
+  /** A atividade do catálogo, pelo nome e pela versão. */
+  public record Activity(String name, int version) {
+  }
+
+  /**
+   * Quem deu origem à execução: a pessoa, que falta ({@code null}) quando o
+   * sistema a iniciou e sai do JSON, como o {@code omitempty} do worker Go.
+   */
+  public record Origin(
+      @JsonInclude(JsonInclude.Include.NON_NULL) String personId) {
+  }
+}
