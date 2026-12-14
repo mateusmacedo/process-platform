@@ -135,11 +135,62 @@ class RunIncidentsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void theIncidentOfTheActivityHasTheResultFormAndTheDetailOfTheWorker() {
+    TaskForm result = new TaskForm(TaskForm.StepKind.AUTOMATED_TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(new TaskForm.FormField("status", "Status da resposta",
+            TaskForm.FieldType.NUMBER, true, List.of())),
+        Map.of());
+    ProcessRun stopped = store("r-1", "c-1", 0)
+        .project(new InterpreterEffect.IncidentOpened(
+            new IncidentId("incident-1"), new ActivationId("token-1"),
+            "reg", "Registrar", Incident.Cause.UNCERTAIN_EFFECT,
+            Optional.empty(), Optional.of(result),
+            Optional.of(new Incident.Detail(Optional.empty(),
+                "A resposta não chegou."))),
+            bySystem("evt-lost"))
+        .state();
+    runs.put(WORKSPACE, stopped);
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].cause", is("uncertain-effect"))
+        .body("items[0].allowedResolutions", contains("confirm", "retry"))
+        .body("items[0].resolution", is("complete"))
+        .body("items[0].fields[0].id", is("status"))
+        .body("items[0].detail.code", nullValue())
+        .body("items[0].detail.message", is("A resposta não chegou."));
+  }
+
+  @Test
+  void theTaskIncidentHasNoDetail() {
+    storeTaskIncident();
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].detail", nullValue());
+  }
+
+  @Test
   void theListRefusesAnotherStateAndNeedsTheReadPermission() {
     given().when().get(INCIDENTS + "?state=resolved").then().statusCode(400)
         .body("error.code", is("invalid_input"));
     grant(List.of());
     given().when().get(INCIDENTS).then().statusCode(403);
+  }
+
+  @Test
+  void theRunShowsTheActivationThatWaitsForTheActivityWithItsTitle() {
+    ProcessRun waiting = store("r-1", "c-1", 0)
+        .project(new InterpreterEffect.ActivityStarted(
+            new ActivationId("token-1"), "reg", "Registrar",
+            "http.request.v1", "Requisição HTTP", "ERP", "w-1/r-1/token-1/1"),
+            bySystem("evt-step"))
+        .state();
+    runs.put(WORKSPACE, waiting);
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("activations[0].waiting", is("activity"))
+        .body("activations[0].activityTitle", is("Requisição HTTP"))
+        .body("activations[0].taskId", nullValue());
   }
 
   @Test

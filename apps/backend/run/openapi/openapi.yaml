@@ -29,6 +29,15 @@ components:
     FieldValue:
       description: "Texto, número, booleano, nulo ou lista de até 100 textos e nú\
         meros"
+    IncidentDetail:
+      type: object
+      properties:
+        code:
+          type:
+          - string
+          - "null"
+        message:
+          type: string
     IncidentResponse:
       type: object
       properties:
@@ -48,6 +57,8 @@ components:
           - task-expired
           - capacity-expired
           - child-failed
+          - activity-failed
+          - uncertain-effect
         state:
           type: string
           enum:
@@ -94,6 +105,10 @@ components:
           type:
           - string
           - "null"
+        detail:
+          anyOf:
+          - $ref: "#/components/schemas/IncidentDetail"
+          - type: "null"
     IncidentsResponse:
       type: object
       properties:
@@ -205,6 +220,7 @@ components:
           - signal
           - incident
           - child
+          - activity
         milestone:
           type:
           - string
@@ -231,6 +247,10 @@ components:
           - string
           - "null"
         compensationOf:
+          type:
+          - string
+          - "null"
+        activityTitle:
           type:
           - string
           - "null"

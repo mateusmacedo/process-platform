@@ -20,13 +20,20 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * ({@code resolution}, {@code choices}, {@code fields} e
  * {@code initialValues}), para o {@code confirm} e as saídas do
  * {@code skip}; no incidente de marco, {@code resolution} não aparece e as
- * listas vêm vazias. Mais o cartão, o quadro, o processo e a versão de origem.
+ * listas vêm vazias. Na atividade que falhou ({@code activity-failed}) ou
+ * ficou com o efeito incerto ({@code uncertain-effect}, ADR 0044), o
+ * formulário traz os campos do resultado da atividade, para o
+ * {@code confirm}, e {@code detail} traz o motivo que o worker deu: o
+ * código estável ({@code secret_missing}, {@code http_client_error}), que
+ * pode faltar no efeito incerto, e a mensagem; nas outras origens,
+ * {@code detail} é nulo. Mais o cartão, o quadro, o
+ * processo e a versão de origem.
  */
 public record IncidentResponse(String incidentId, String runId,
     String activationId, String step, String stepName,
     @Schema(enumeration = {
-        "task-expired", "capacity-expired",
-        "child-failed"}) String cause,
+        "task-expired", "capacity-expired", "child-failed",
+        "activity-failed", "uncertain-effect"}) String cause,
     @Schema(enumeration = {"open", "resolved", "closed"}) String state,
     @Schema(format = "date-time") String openedAt,
     List<String> allowedResolutions,
@@ -36,7 +43,16 @@ public record IncidentResponse(String incidentId, String runId,
     List<StepOption> choices, List<StepField> fields,
     Map<String, Object> initialValues, String cardId, String boardId,
     String processId, int processVersion,
-    @Schema(nullable = true) String processName) {
+    @Schema(nullable = true) String processName,
+    @Schema(nullable = true) IncidentDetail detail) {
+
+  /**
+   * O motivo da falha da atividade, como o worker o deu: {@code code} falta
+   * no efeito incerto informado sem código.
+   */
+  public record IncidentDetail(@Schema(nullable = true) String code,
+      String message) {
+  }
 
   /** Uma saída da etapa, pelo id no desenho e o nome na tela. */
   public record StepOption(String id, String name) {
@@ -73,7 +89,9 @@ public record IncidentResponse(String incidentId, String runId,
         form.map(TaskForm::initialValues).orElse(Map.of()),
         listed.card().value(), listed.board().value(),
         listed.process().processId(), listed.process().version(),
-        listed.processName().orElse(null));
+        listed.processName().orElse(null),
+        incident.detail().map(detail -> new IncidentDetail(
+            detail.code().orElse(null), detail.message())).orElse(null));
   }
 
   private static List<StepOption> choicesOf(TaskForm form) {

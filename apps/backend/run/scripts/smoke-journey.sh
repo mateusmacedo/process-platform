@@ -564,8 +564,8 @@ publish_process() {
   revision="$(jq -r .draftRevision.id "${body}")"
   call 201 POST "${processes_url}/${published_process_id}/versions" -H "Idempotency-Key: journey-${run_id}-publish-${key}" \
     -H "If-Match: \"${revision}\""
-  [[ "$(jq -r .semantics "${body}")" == 2 ]] ||
-    fail "a versão publicada de ${key} nasceu com a semântica $(jq -r .semantics "${body}"), e não 2"
+  [[ "$(jq -r .semantics "${body}")" == 3 ]] ||
+    fail "a versão publicada de ${key} nasceu com a semântica $(jq -r .semantics "${body}"), e não 3"
 }
 
 # Cria uma coluna de gatilho no quadro e vincula a versão 1 do processo a ela; deixa a coluna em trigger_column_id.
