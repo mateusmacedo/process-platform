@@ -73,6 +73,11 @@ describe('IncidentList', () => {
     renderIncidents({ runs: runsWithIncidents([]) });
 
     expect(await screen.findByText('Nenhuma intervenção aberta.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Uma etapa vira intervenção quando para e espera uma pessoa: o prazo de uma tarefa venceu, o prazo da espera por vaga venceu, uma execução filha falhou ou uma atividade automática falhou ou ficou com o efeito incerto.',
+      ),
+    ).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Ver as execuções' });
     expect(link.getAttribute('href')).toBe('/processos/execucao');
   });

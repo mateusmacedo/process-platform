@@ -1,3 +1,4 @@
+import type { ActivityType } from './activity-type-contract';
 import { type ApiFailure, failed, succeeded } from './api-result';
 import type { ProcessApi } from './process-api';
 import type {
@@ -100,6 +101,8 @@ export interface FakeProcessApi extends ProcessApi {
   readonly rejectNextPublication: (issues: readonly ValidationIssue[]) => void;
   /** O catálogo de nós que o serviço passa a devolver; por padrão, vazio. */
   readonly setNodeTypes: (types: readonly NodeType[]) => void;
+  /** O catálogo de atividades que o serviço passa a devolver; por padrão, vazio. */
+  readonly setActivityTypes: (types: readonly ActivityType[]) => void;
   /** Muda o rascunho como se outra pessoa o tivesse gravado, e devolve a revisão nova. */
   readonly writeElsewhere: (
     processId: string,
@@ -199,6 +202,7 @@ export function fakeProcessApi(
   let simulation: SimulationResponder = () => NOT_STARTED;
   let rejection: readonly ValidationIssue[] | null = null;
   let nodeTypes: readonly NodeType[] = [];
+  let activityTypes: readonly ActivityType[] = [];
 
   function begin(operation: Operation, id?: string): ApiFailure | undefined {
     calls.push(id === undefined ? operation : `${operation}:${id}`);
@@ -295,6 +299,9 @@ export function fakeProcessApi(
     },
     setNodeTypes: (types) => {
       nodeTypes = types;
+    },
+    setActivityTypes: (types) => {
+      activityTypes = types;
     },
     drop: (id) => {
       const index = store.findIndex((item) => item.id === id);
@@ -402,6 +409,8 @@ export function fakeProcessApi(
       return succeeded([{ ...stored.draft.revision, hash: 'hash-draft' }]);
     },
     listNodeTypes: async () => begin('listNodeTypes') ?? succeeded(nodeTypes),
+    listActivityTypes: async () =>
+      begin('listActivityTypes') ?? succeeded(activityTypes),
     validateDocument: async ({ document }) =>
       begin('validateDocument') ?? succeeded(validation(document)),
     compareRevisions: async ({ from, to }) =>

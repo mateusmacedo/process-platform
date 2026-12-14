@@ -12,6 +12,7 @@ import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import type { BindingData } from '@/shared/api/binding-contract';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
+import type { ConnectionApi } from '@/shared/api/connection-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
   type FakeProcessApi,
@@ -117,6 +118,7 @@ export function renderProcessScreen(
     bindings: fakeBindingApi(bindings),
     tasks,
     runs,
+    connections: {} as ConnectionApi,
   };
   const view = render(
     <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>

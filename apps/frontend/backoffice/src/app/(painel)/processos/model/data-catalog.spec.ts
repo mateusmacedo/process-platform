@@ -93,7 +93,7 @@ describe('stepKeys', () => {
 });
 
 describe('offeredSteps', () => {
-  it('lista os dados de cada bloco: campos, saídas do subprocesso, caminho seguido e parecer', () => {
+  it('lista os dados de cada bloco: campos, saídas do subprocesso, resultado da atividade, caminho seguido e parecer', () => {
     const graph: Graph = {
       nodes: [
         block({ id: 'start', type: 'start' }),
@@ -123,13 +123,21 @@ describe('offeredSteps', () => {
         block({
           id: 'e',
           type: 'automated-task',
-          data: { label: 'Consultar', fields: [amount] },
+          data: {
+            label: 'Consultar',
+            activityType: 'http.request.v1',
+            fields: [amount],
+          },
         }),
       ],
       edges: [],
     };
+    const activityResult = (activityType: string) =>
+      activityType === 'http.request.v1'
+        ? [{ key: 'status', label: 'Situação HTTP', type: 'number' as const }]
+        : [];
 
-    expect(offeredSteps(graph)).toEqual([
+    expect(offeredSteps({ graph, activityResult })).toEqual([
       {
         nodeId: 'a',
         key: 'pedido',
@@ -168,14 +176,7 @@ describe('offeredSteps', () => {
         nodeId: 'e',
         key: 'consultar',
         name: 'Consultar',
-        data: [
-          {
-            key: 'valor_do_pedido',
-            label: 'Valor do pedido',
-            type: 'number',
-            fieldId: 'f-valor',
-          },
-        ],
+        data: [{ key: 'status', label: 'Situação HTTP', type: 'number' }],
       },
     ]);
   });
@@ -194,7 +195,7 @@ describe('offeredSteps: "para cada"', () => {
       edges: [],
     };
 
-    expect(offeredSteps(graph)).toEqual([
+    expect(offeredSteps({ graph })).toEqual([
       {
         nodeId: 'f',
         key: 'conferir',
@@ -251,5 +252,26 @@ describe('upstreamIds', () => {
 
   it('não devolve nada para o bloco sem conexão chegando', () => {
     expect(upstreamIds({ graph, nodeId: 'solto' }).size).toBe(0);
+  });
+});
+
+describe('offeredSteps: atividade', () => {
+  it('não oferece nada do bloco de atividade sem o catálogo nem sem atividade escolhida', () => {
+    const graph: Graph = {
+      nodes: [
+        block({
+          id: 'e',
+          type: 'send-message',
+          data: { label: 'Avisar', activityType: 'email.send.v1' },
+        }),
+        block({ id: 'g', type: 'automated-task', data: { label: 'Chamar' } }),
+      ],
+      edges: [],
+    };
+
+    expect(offeredSteps({ graph })).toEqual([
+      { nodeId: 'e', key: 'avisar', name: 'Avisar', data: [] },
+      { nodeId: 'g', key: 'chamar', name: 'Chamar', data: [] },
+    ]);
   });
 });

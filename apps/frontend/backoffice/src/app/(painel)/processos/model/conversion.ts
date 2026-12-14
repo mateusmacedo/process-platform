@@ -52,12 +52,14 @@ export const FIELDS_BY_KIND: Readonly<
   'automated-task': [
     'description',
     'key',
+    'activityType',
+    'connectionId',
+    'inputMappings',
     'system',
     'operation',
     'inputs',
     'outputs',
     'milestone',
-    'fields',
     'compensation',
     'compensationAssignee',
   ],
@@ -65,11 +67,13 @@ export const FIELDS_BY_KIND: Readonly<
   'send-message': [
     'description',
     'key',
+    'activityType',
+    'connectionId',
+    'inputMappings',
     'recipient',
     'channel',
     'content',
     'milestone',
-    'fields',
     'compensation',
     'compensationAssignee',
   ],
@@ -129,6 +133,9 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   recipient: 'Destinatário',
   channel: 'Canal',
   content: 'Conteúdo ou modelo',
+  activityType: 'Atividade',
+  connectionId: 'Conexão',
+  inputMappings: 'Entrada da atividade',
   eventName: 'Evento aguardado',
   deadline: 'Prazo',
   timerMode: 'Tipo de espera',
@@ -160,9 +167,7 @@ const KIND_FIELD_LABEL: Readonly<
   Partial<Record<BlockKind, Partial<Record<BlockField, string>>>>
 > = {
   approval: { role: 'Papel aprovador' },
-  'automated-task': { fields: 'Campos do resultado' },
   'for-each': { fields: 'Campos do resultado de cada item' },
-  'send-message': { fields: 'Campos do resultado' },
 };
 
 export interface FieldLabelParams {

@@ -18,6 +18,13 @@ describe('routeTitles', () => {
     ]);
   });
 
+  it('põe as conexões em um passo próprio da trilha', () => {
+    expect(breadcrumbs('/administracao/conexoes', routeTitles)).toEqual([
+      { label: 'Início', href: '/' },
+      { label: 'Conexões', href: '/administracao/conexoes' },
+    ]);
+  });
+
   it('deixa o editor de processos como o passo Processos', () => {
     expect(breadcrumbs('/processos', routeTitles)).toEqual([
       { label: 'Início', href: '/' },

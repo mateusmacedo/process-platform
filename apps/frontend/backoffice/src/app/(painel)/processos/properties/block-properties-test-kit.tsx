@@ -1,4 +1,6 @@
 import { render } from '@testing-library/react';
+import { type ActivityChoices, NO_ACTIVITY_CHOICES } from '../activity-choices';
+import { ActivityChoicesProvider } from '../activity-choices-context';
 import type { Graph } from '../model/blocks';
 import { LANE_WIDTH, type Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
@@ -19,23 +21,33 @@ export interface RenderParams {
   readonly issues?: readonly ProcessIssue[];
   /** Raias do processo; o padrão tem uma, e a lista vazia mostra o painel de um processo sem raias. */
   readonly lanes?: readonly Lane[];
+  /** O catálogo de atividades e as conexões do espaço; por padrão, nenhum dos dois. */
+  readonly choices?: ActivityChoices;
 }
 
 export function renderBlock(params: RenderParams): PanelCommandsMock {
-  const { graph, nodeId, issues = [], lanes = defaultLanes } = params;
+  const {
+    graph,
+    nodeId,
+    issues = [],
+    lanes = defaultLanes,
+    choices = NO_ACTIVITY_CHOICES,
+  } = params;
   const processGraph = toProcessGraph(graph);
   const node = processGraph.nodes.find(
     (candidate) => candidate.id === nodeId,
   ) as ProcessNode;
   const commands = panelCommandsMock();
   render(
-    <BlockProperties
-      node={node}
-      graph={processGraph}
-      lanes={lanes}
-      issues={issues}
-      commands={commands}
-    />,
+    <ActivityChoicesProvider value={choices}>
+      <BlockProperties
+        node={node}
+        graph={processGraph}
+        lanes={lanes}
+        issues={issues}
+        commands={commands}
+      />
+    </ActivityChoicesProvider>,
   );
   return commands;
 }

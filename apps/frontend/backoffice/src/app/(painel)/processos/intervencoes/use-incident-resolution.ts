@@ -28,6 +28,10 @@ export interface IncidentResolutionForm {
   /** Por que a resolução não seguiu, em PT-BR; `undefined` sem problema. */
   readonly problem?: string;
   readonly busy: boolean;
+  /** A resolução escolhida repete a atividade de um efeito incerto e só segue com a confirmação da pessoa. */
+  readonly needsRepeatAck: boolean;
+  readonly repeatAcknowledged: boolean;
+  readonly setRepeatAcknowledged: (acknowledged: boolean) => void;
   readonly setKind: (kind: IncidentResolutionKind) => void;
   readonly setExit: (exit: string) => void;
   readonly setValue: (change: FieldChange) => void;
@@ -73,6 +77,16 @@ function valuesProblem(refused: RefusedValues): string {
 }
 
 const EXIT_PROBLEM = 'Escolha o caminho por onde o processo segue.';
+const REPEAT_PROBLEM =
+  'Marque que você entende que o efeito pode acontecer duas vezes.';
+
+/** Repetir a atividade de um efeito incerto pode fazer o efeito acontecer duas vezes. */
+function repeatsUncertainEffect(
+  incident: IncidentData,
+  kind: IncidentResolutionKind | null,
+): boolean {
+  return kind === 'retry' && incident.cause === 'uncertain-effect';
+}
 
 /** A saída que a etapa que escolhe pede no `skip` e no `confirm`; a que conclui não leva saída. */
 function exitProblem(params: DraftParams): string | null {
@@ -166,6 +180,8 @@ export function useIncidentResolution(
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [repeatAcknowledged, setRepeatAcknowledged] = useState(false);
+  const needsRepeatAck = repeatsUncertainEffect(incident, kind);
 
   function changed<T>(set: (value: T) => void): (value: T) => void {
     return (value) => {
@@ -175,9 +191,18 @@ export function useIncidentResolution(
     };
   }
 
+  function chooseKind(chosen: IncidentResolutionKind) {
+    setRepeatAcknowledged(false);
+    setKind(chosen);
+  }
+
   async function submit(): Promise<ResolutionReceipt | null> {
     if (kind === null) {
       setProblem('O serviço não permite resolver esta intervenção agora.');
+      return null;
+    }
+    if (needsRepeatAck && !repeatAcknowledged) {
+      setProblem(REPEAT_PROBLEM);
       return null;
     }
     const drafted = draftResolution({
@@ -218,7 +243,10 @@ export function useIncidentResolution(
     note,
     problem,
     busy,
-    setKind: changed(setKind),
+    needsRepeatAck,
+    repeatAcknowledged,
+    setRepeatAcknowledged: changed(setRepeatAcknowledged),
+    setKind: changed(chooseKind),
     setExit: changed(setExit),
     setValue: changed(({ fieldId, value }) =>
       setValues((current) => ({ ...current, [fieldId]: value })),

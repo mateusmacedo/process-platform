@@ -8,6 +8,7 @@ import {
 } from '@/shared/api/binding-api-fake';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
+import type { ConnectionApi } from '@/shared/api/connection-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
 import type { RunApi } from '@/shared/api/run-api';
@@ -290,6 +291,7 @@ describe('ProcessBindingsField', () => {
             bindings,
             tasks: {} as TaskApi,
             runs: {} as RunApi,
+            connections: {} as ConnectionApi,
           }}
         >
           <ProcessBindingsField boardId="b-1" names={NAMES} />

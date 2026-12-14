@@ -7,6 +7,7 @@ import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { BoardSummary, CardData } from '@/shared/api/board-contract';
 import type { CardApi } from '@/shared/api/card-api';
+import type { ConnectionApi } from '@/shared/api/connection-api';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
@@ -122,6 +123,7 @@ export function renderInbox(params: RenderParams = {}): RenderedInbox {
     bindings: {} as BindingApi,
     tasks,
     runs: {} as RunApi,
+    connections: {} as ConnectionApi,
   };
   const permissions = params.permissions ?? ['tasks:read', 'tasks:complete'];
   const workspace = vi.fn(() =>

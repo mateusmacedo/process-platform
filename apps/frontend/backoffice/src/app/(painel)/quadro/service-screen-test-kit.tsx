@@ -9,6 +9,7 @@ import {
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
 import { fakeBindingApi } from '@/shared/api/binding-api-fake';
+import { fakeConnectionApi } from '@/shared/api/connection-api-fake';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
@@ -77,6 +78,7 @@ export function renderServiceWorkspace(
     bindings: options.bindings ?? fakeBindingApi(),
     tasks: options.tasks ?? fakeTaskApi(),
     runs: options.runs ?? fakeRunApi(),
+    connections: fakeConnectionApi(),
   };
   return render(
     <SessionProvider value={options.session ?? serviceSession()}>

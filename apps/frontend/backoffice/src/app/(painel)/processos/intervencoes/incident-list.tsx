@@ -53,8 +53,9 @@ function IncidentsContent({
       <EmptyState message="Nenhuma intervenção aberta.">
         <p className="small mb-2">
           Uma etapa vira intervenção quando para e espera uma pessoa: o prazo de
-          uma tarefa venceu, o prazo da espera por vaga venceu ou uma execução
-          filha falhou.
+          uma tarefa venceu, o prazo da espera por vaga venceu, uma execução
+          filha falhou ou uma atividade automática falhou ou ficou com o efeito
+          incerto.
         </p>
         <Link className="btn btn-outline-primary" href={RUNS_HREF}>
           Ver as execuções

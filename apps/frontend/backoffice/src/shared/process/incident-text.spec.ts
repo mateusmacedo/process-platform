@@ -1,0 +1,115 @@
+import {
+  fakeActivityFailedIncident,
+  fakeUncertainEffectIncident,
+} from '@/shared/api/run-activity-fake';
+import { fakeIncident } from '@/shared/api/run-incident-fake';
+
+import { incidentCauseText, resolutionHelp } from './incident-text';
+
+describe('incidentCauseText', () => {
+  it('mantém a frase das causas que já existiam', () => {
+    expect(incidentCauseText(fakeIncident({ cause: 'task-expired' }))).toBe(
+      'O prazo da tarefa venceu sem decisão.',
+    );
+  });
+
+  it('diz que a atividade falhou, com o motivo do segredo que falta', () => {
+    expect(incidentCauseText(fakeActivityFailedIncident())).toBe(
+      'A atividade automática falhou e não será repetida sozinha. A conexão não tem o segredo configurado.',
+    );
+  });
+
+  it('diz o motivo do destino recusado', () => {
+    const incident = fakeActivityFailedIncident({
+      detail: { code: 'invalid_destination' },
+    });
+
+    expect(incidentCauseText(incident)).toBe(
+      'A atividade automática falhou e não será repetida sozinha. O destino da conexão foi recusado.',
+    );
+  });
+
+  it('diz o motivo da recusa do destino, escrita pelo painel mesmo com a mensagem do worker', () => {
+    const incident = fakeActivityFailedIncident({
+      detail: {
+        code: 'http_client_error',
+        message: 'O destino recusou a chamada com HTTP 404.',
+      },
+    });
+
+    expect(incidentCauseText(incident)).toBe(
+      'A atividade automática falhou e não será repetida sozinha. O destino da conexão recusou a chamada (resposta 4xx).',
+    );
+  });
+
+  it('usa a mensagem do worker para um código que o painel não conhece', () => {
+    const incident = fakeActivityFailedIncident({
+      detail: { code: 'novo_codigo', message: 'O e-mail foi rejeitado.' },
+    });
+
+    expect(incidentCauseText(incident)).toBe(
+      'A atividade automática falhou e não será repetida sozinha. O e-mail foi rejeitado.',
+    );
+  });
+
+  it('diz só que a atividade falhou quando não há motivo', () => {
+    const noDetail = fakeActivityFailedIncident({ detail: undefined });
+    const unknownCode = fakeActivityFailedIncident({
+      detail: { code: 'novo_codigo' },
+    });
+
+    const generic =
+      'A atividade automática falhou e não será repetida sozinha.';
+    expect(incidentCauseText(noDetail)).toBe(generic);
+    expect(incidentCauseText(unknownCode)).toBe(generic);
+  });
+
+  it('diz que não se sabe se o efeito aconteceu e manda conferir no destino', () => {
+    expect(incidentCauseText(fakeUncertainEffectIncident())).toBe(
+      'Não se sabe se o efeito aconteceu: confira no destino antes de repetir.',
+    );
+  });
+
+  it('não repete o motivo na origem do efeito incerto', () => {
+    const incident = fakeUncertainEffectIncident({
+      detail: { code: 'secret_missing' },
+    });
+
+    expect(incidentCauseText(incident)).toBe(
+      'Não se sabe se o efeito aconteceu: confira no destino antes de repetir.',
+    );
+  });
+});
+
+describe('resolutionHelp, atividade', () => {
+  it('diz que repetir a atividade que falhou é uma nova tentativa', () => {
+    expect(resolutionHelp({ kind: 'retry', cause: 'activity-failed' })).toBe(
+      'A atividade é chamada de novo, como uma nova tentativa do efeito.',
+    );
+  });
+
+  it('avisa que repetir o efeito incerto pode repetir o efeito', () => {
+    const help = resolutionHelp({ kind: 'retry', cause: 'uncertain-effect' });
+
+    expect(help).toContain('pode repetir o efeito');
+    expect(help).toContain('Confira no destino antes');
+  });
+
+  it('diz de onde vem o resultado do efeito incerto no confirmar', () => {
+    expect(resolutionHelp({ kind: 'confirm', cause: 'uncertain-effect' })).toBe(
+      'A etapa conclui com o resultado que o destino registrou, que você informa aqui.',
+    );
+  });
+
+  it('diz que confirmar a atividade que falhou a conclui como se tivesse dado certo', () => {
+    expect(resolutionHelp({ kind: 'confirm', cause: 'activity-failed' })).toBe(
+      'A etapa conclui com o resultado que você informar, como se a atividade tivesse dado certo.',
+    );
+  });
+
+  it('mantém a ajuda do confirmar nas causas que já existiam', () => {
+    expect(resolutionHelp({ kind: 'confirm', cause: 'task-expired' })).toBe(
+      'A etapa conclui com os valores que você informar.',
+    );
+  });
+});

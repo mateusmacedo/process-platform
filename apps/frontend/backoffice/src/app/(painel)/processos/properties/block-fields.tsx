@@ -2,7 +2,7 @@ import { CFormFeedback, CFormInput } from '@coreui/react';
 import { useId } from 'react';
 
 import type { BlockData, EndOutcome } from '../model/blocks';
-import { blockName, kindOf, PAIRED_SPLIT } from '../model/blocks';
+import { blockName, kindOf, PAIRED_SPLIT, usesActivity } from '../model/blocks';
 import {
   type BlockField,
   FIELD_LABEL,
@@ -11,7 +11,9 @@ import {
 } from '../model/conversion';
 import type { Lane } from '../model/document';
 import { CHANNELS, isChannel, OUTCOMES } from '../model/fields';
+import type { ProcessIssue } from '../model/issues';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
+import { ActivityFields } from './activity-fields';
 import { AssigneeField } from './assignee-field';
 import { AutomaticField, KeyField } from './data-fields';
 import { EVENT_FIELDS, EventField } from './event-fields';
@@ -34,8 +36,8 @@ import { OptionalDuration } from './time-inputs';
 
 /**
  * Campos que o painel desenha à parte: os ramos no editor de ramos, os campos a preencher e as entradas e saídas de
- * dados nos editores deles, a lista e o teto do "para cada", que dependem das etapas anteriores, e o canvas interno
- * pela navegação.
+ * dados nos editores deles, a lista e o teto do "para cada", que dependem das etapas anteriores, o canvas interno
+ * pela navegação, e a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela.
  */
 const SEPARATE_FIELDS = new Set<BlockField>([
   'branches',
@@ -46,6 +48,8 @@ const SEPARATE_FIELDS = new Set<BlockField>([
   'dataOutputs',
   'source',
   'maxConcurrency',
+  'connectionId',
+  'inputMappings',
 ]);
 
 /** Campos que são de fato texto: nomes de sistema, operação, destinatário, evento e objetivo. */
@@ -56,6 +60,38 @@ const TEXT_FIELDS = new Set<BlockField>([
   'eventName',
   'goal',
 ]);
+
+/**
+ * Os campos de texto livre que a atividade escolhida substitui.
+ *
+ * WHY: com a atividade, quem opera o bloco é ela e a conexão (ADR 0044), e "Destinatário" ao lado do "Para" da entrada
+ * leva a preencher o campo errado; o que já foi escrito segue no documento, só sai da tela.
+ */
+const FREE_TEXT_OF_ACTIVITY = new Set<BlockField>([
+  'system',
+  'operation',
+  'inputs',
+  'outputs',
+  'recipient',
+  'channel',
+  'content',
+]);
+
+function hasActivity(node: ProcessNode): boolean {
+  const { activityType } = node.data;
+  return (
+    usesActivity(kindOf(node)) &&
+    activityType !== undefined &&
+    activityType.trim() !== ''
+  );
+}
+
+function isShown(node: ProcessNode, field: BlockField): boolean {
+  if (SEPARATE_FIELDS.has(field)) {
+    return false;
+  }
+  return !(FREE_TEXT_OF_ACTIVITY.has(field) && hasActivity(node));
+}
 
 /** Escolher "Outro" abre o nome do desfecho; escolher da lista apaga um nome antigo. */
 export function outcomePatch(outcome: EndOutcome): Partial<BlockData> {
@@ -203,6 +239,7 @@ export interface BlockFieldsProps {
   readonly node: ProcessNode;
   readonly graph: ProcessGraph;
   readonly lanes: readonly Lane[];
+  readonly issues: readonly ProcessIssue[];
   readonly commands: PanelCommands;
 }
 
@@ -211,25 +248,36 @@ export function BlockFields({
   node,
   graph,
   lanes,
+  issues,
   commands,
 }: Readonly<BlockFieldsProps>) {
   const update: Update = (patch) =>
     commands.updateBlock({ nodeId: node.id, patch });
-  const fields = FIELDS_BY_KIND[kindOf(node)].filter(
-    (field) => !SEPARATE_FIELDS.has(field),
+  const fields = FIELDS_BY_KIND[kindOf(node)].filter((field) =>
+    isShown(node, field),
   );
   return (
     <>
-      {fields.map((field) => (
-        <FieldControl
-          key={field}
-          field={field}
-          node={node}
-          graph={graph}
-          lanes={lanes}
-          update={update}
-        />
-      ))}
+      {fields.map((field) =>
+        field === 'activityType' ? (
+          <ActivityFields
+            key={field}
+            node={node}
+            graph={graph}
+            issues={issues}
+            commands={commands}
+          />
+        ) : (
+          <FieldControl
+            key={field}
+            field={field}
+            node={node}
+            graph={graph}
+            lanes={lanes}
+            update={update}
+          />
+        ),
+      )}
     </>
   );
 }

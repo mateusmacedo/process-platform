@@ -1,5 +1,10 @@
 import type { TimelineEntry } from '@/shared/api/run-contract';
 import {
+  activityCompletedText,
+  activityStartedText,
+  activityWithdrawnText,
+} from './activity-text';
+import {
   INCIDENT_CAUSE_SHORT,
   RESOLUTION_ASKED_TEXT,
   RESOLUTION_DONE_TEXT,
@@ -235,6 +240,9 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.child-started.v1': childStartedText,
   'run.child-closed.v1': childClosedText,
   'run.child-withdrawn.v1': childWithdrawnText,
+  'run.activity-started.v1': activityStartedText,
+  'run.activity-completed.v1': activityCompletedText,
+  'run.activity-withdrawn.v1': activityWithdrawnText,
 };
 
 /** O fato da linha do tempo da execução em uma frase para a tela; tipo desconhecido vira o próprio nome. */

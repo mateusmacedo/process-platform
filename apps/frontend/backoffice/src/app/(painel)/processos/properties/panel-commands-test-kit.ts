@@ -20,6 +20,7 @@ export function panelCommandsMock(): PanelCommandsMock {
     addMapping: vi.fn(),
     updateMapping: vi.fn(),
     removeMapping: vi.fn(),
+    setActivityInput: vi.fn(),
     updateEdgeLabel: vi.fn(),
     duplicateSelected: vi.fn(),
     deleteSelected: vi.fn(),

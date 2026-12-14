@@ -28,7 +28,7 @@ export const RUN_LIFECYCLES: readonly RunLifecycle[] = [
 
 /**
  * O que a etapa em curso espera: uma pessoa (pela tarefa), o quadro aplicar um marco, o vencimento de um temporizador,
- * um sinal, uma pessoa resolver um incidente ou a execução filha acabar.
+ * um sinal, uma pessoa resolver um incidente, a execução filha acabar ou a atividade automática terminar.
  */
 export type ActivationWaiting =
   | 'person'
@@ -36,7 +36,8 @@ export type ActivationWaiting =
   | 'time'
   | 'signal'
   | 'incident'
-  | 'child';
+  | 'child'
+  | 'activity';
 
 const WAITINGS: readonly ActivationWaiting[] = [
   'person',
@@ -45,6 +46,7 @@ const WAITINGS: readonly ActivationWaiting[] = [
   'signal',
   'incident',
   'child',
+  'activity',
 ];
 
 /** Como a execução começou: pela coluna de início do vínculo ou à mão, no cartão. */
@@ -102,6 +104,8 @@ export interface RunActivation {
   readonly incidentId?: string;
   /** A execução filha que a etapa `child` espera terminar; sem ela, a etapa não é de uma filha. */
   readonly childRunId?: string;
+  /** O título da atividade que a etapa `activity` executa; sem ele, a etapa não diz qual atividade é. */
+  readonly activityTitle?: string;
   /** O endereço da etapa concluída que esta ativação desfaz (compensação); sem ele, a ativação não é de uma compensação. */
   readonly compensationOf?: string;
 }
@@ -192,6 +196,7 @@ function toActivation(value: unknown): RunActivation | null {
     item: toCollectionItem(value.item) ?? undefined,
     incidentId: optionalText(value.incidentId),
     childRunId: optionalText(value.childRunId),
+    activityTitle: optionalText(value.activityTitle),
     compensationOf: optionalText(value.compensationOf),
   };
 }

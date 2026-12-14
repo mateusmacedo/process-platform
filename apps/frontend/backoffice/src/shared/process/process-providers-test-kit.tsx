@@ -5,6 +5,7 @@ import { SessionProvider } from '@/core/session/session-context';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
+import { fakeConnectionApi } from '@/shared/api/connection-api-fake';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import type { ProcessApi } from '@/shared/api/process-api';
@@ -23,7 +24,7 @@ export const PROCESS_PERMISSION_NAMES: readonly string[] = [
 
 /**
  * A API do painel de um teste que só usa os processos; o quadro, os cartões, os vínculos, as tarefas e as execuções
- * ficam sem rota.
+ * ficam sem rota. As conexões ficam num falso vazio, porque o editor as lê ao abrir.
  */
 export function panelApiOf(processes: ProcessApi): PanelApi {
   return {
@@ -33,6 +34,7 @@ export function panelApiOf(processes: ProcessApi): PanelApi {
     bindings: {} as BindingApi,
     tasks: {} as TaskApi,
     runs: {} as RunApi,
+    connections: fakeConnectionApi(),
   };
 }
 

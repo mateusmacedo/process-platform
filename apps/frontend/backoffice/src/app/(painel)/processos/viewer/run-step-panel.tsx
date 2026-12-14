@@ -7,6 +7,7 @@ import type { SignalWait } from '@/shared/process/signal-wait';
 import type { RunEvent } from '@/shared/process/step-marks';
 
 import { RunMarkBadge } from './run-mark-badge';
+import { RunStepActivities } from './run-step-activities';
 import { RunStepChildren } from './run-step-children';
 import { RunStepCompensations } from './run-step-compensations';
 import { RunStepIncidents } from './run-step-incidents';
@@ -374,6 +375,7 @@ export function RunStepPanel({
       />
       <RunStepIncidents waits={details?.incidentWaits ?? []} />
       <RunStepChildren waits={details?.childWaits ?? []} />
+      <RunStepActivities waits={details?.activityWaits ?? []} />
       <RunStepCompensations compensations={details?.compensations ?? []} />
       {details ? <StepRecords details={details} /> : null}
       <Exceptions exceptions={block.exceptions} onSelectBlock={onSelectBlock} />

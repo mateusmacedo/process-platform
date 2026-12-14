@@ -410,6 +410,9 @@ export function sanitizeBlockData({
     recipient: take(readText(raw.recipient)),
     channel: take(readChannel(raw.channel)),
     content: take(readText(raw.content)),
+    activityType: take(readText(raw.activityType)),
+    connectionId: take(readText(raw.connectionId)),
+    inputMappings: take(readMappings(raw.inputMappings)),
     eventName: take(readText(raw.eventName)),
     deadline: take(readDuration(raw.deadline)),
     timerMode: take(

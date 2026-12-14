@@ -15,6 +15,7 @@ const SITUATION_STYLE: Readonly<Record<RunSituationKind, string>> = {
   'waiting-timer': 'border-info',
   incident: 'border-danger',
   'waiting-child': 'border-info',
+  'running-activity': 'border-info',
   'pause-requested': 'border-warning',
   'resume-requested': 'border-warning',
   paused: 'border-warning',
