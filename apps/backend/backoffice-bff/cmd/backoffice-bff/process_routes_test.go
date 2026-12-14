@@ -126,6 +126,13 @@ func TestProcessRoutesRecusamComNotFoundOQueNaoEstaNaLista(t *testing.T) {
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/processes/p-1/versions/1"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/processes/p-1/versions/1/deactivation"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/processes/p-1/versions/1/outra"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/activity-types"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/activity-types/http.request.v1"},
+		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/connections"},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/connections"},
+		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/connections/c-1"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/connections/c-1"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/connections/c-1/secret"},
 		{http.MethodGet, "/panel-api/health"},
 		{http.MethodGet, "/panel-api/q/openapi"},
 		{http.MethodGet, "/panel-api/v2/workspaces/ws-1/processes"},
@@ -209,6 +216,45 @@ func TestProcessRoutesLevamOsCabecalhosCertosNaIdaENaVolta(t *testing.T) {
 	}
 }
 
+func TestProcessRoutesLevamARevisaoDaConexaoNaIdaENaVolta(t *testing.T) {
+	cases := []struct {
+		label       string
+		method      string
+		status      int
+		requestBody string
+		replyHeader http.Header
+		replyBody   string
+		wantETag    string
+	}{
+		{"alteração com o segredo novo", http.MethodPatch, http.StatusOK, `{"name":"ERP","secret":"s3gr3d0"}`,
+			http.Header{"Content-Type": {"application/json"}, "Etag": {`"4"`}},
+			`{"connectionId":"c-1","revision":4,"secretConfigured":true}`, `"4"`},
+		{"remoção", http.MethodDelete, http.StatusNoContent, "", http.Header{}, "", ""},
+	}
+	for _, test := range cases {
+		t.Run(test.label, func(t *testing.T) {
+			process, received := fakeProcess(t, test.status, test.replyHeader, []byte(test.replyBody))
+			request := writingFromPanel(httptest.NewRequest(test.method,
+				"/panel-api/v1/workspaces/ws-1/connections/c-1", strings.NewReader(test.requestBody)))
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("If-Match", `"3"`)
+
+			response := serveThrough(processRoutesFor(process.URL, process.Client()), &stubRelay{}, &stubProvider{}, request)
+
+			if received.path != "/v1/workspaces/ws-1/connections/c-1" || received.header.Get("If-Match") != `"3"` ||
+				string(received.body) != test.requestBody {
+				t.Fatalf("o process deveria receber o caminho sem o prefixo, a revisão e o corpo inteiro: %s %v %s",
+					received.path, received.header, received.body)
+			}
+			body, _ := io.ReadAll(response.Body)
+			if response.StatusCode != test.status || string(body) != test.replyBody ||
+				response.Header.Get("ETag") != test.wantETag {
+				t.Fatalf("esperava a resposta do process como veio, recebido %d %v %s", response.StatusCode, response.Header, body)
+			}
+		})
+	}
+}
+
 func TestProcessRoutesRepassamOErroDoProcessComoVeio(t *testing.T) {
 	cases := []struct {
 		label  string
@@ -233,6 +279,18 @@ func TestProcessRoutesRepassamOErroDoProcessComoVeio(t *testing.T) {
 			`{"error":{"code":"not_found","message":"Processo não encontrado","requestId":"r-7"}}`},
 		{"erro interno", http.MethodGet, "/panel-api/v1/workspaces/ws-1/node-types", http.StatusInternalServerError,
 			`{"error":{"code":"internal","message":"Erro interno","requestId":"r-8"}}`},
+		{"conexão em uso", http.MethodDelete, "/panel-api/v1/workspaces/ws-1/connections/c-1", http.StatusConflict,
+			`{"error":{"code":"connection_in_use","message":"Uma versão publicada usa a conexão","requestId":"r-9"}}`},
+		{"nome de conexão em uso", http.MethodPost, "/panel-api/v1/workspaces/ws-1/connections", http.StatusConflict,
+			`{"error":{"code":"connection_name_taken","message":"Já existe uma conexão com esse nome","requestId":"r-10"}}`},
+		{"destino inválido", http.MethodPost, "/panel-api/v1/workspaces/ws-1/connections", http.StatusUnprocessableEntity,
+			`{"error":{"code":"invalid_destination","message":"O destino não serve ao tipo","requestId":"r-11"}}`},
+		{"segredo sem cabeçalho", http.MethodPatch, "/panel-api/v1/workspaces/ws-1/connections/c-1", http.StatusBadRequest,
+			`{"error":{"code":"invalid_input","message":"Informe o cabeçalho que leva o segredo","requestId":"r-12"}}`},
+		{"conexão sem If-Match", http.MethodPatch, "/panel-api/v1/workspaces/ws-1/connections/c-1", http.StatusPreconditionRequired,
+			`{"error":{"code":"precondition_required","message":"Informe a revisão","requestId":"r-13"}}`},
+		{"conexão de outro workspace", http.MethodGet, "/panel-api/v1/workspaces/ws-1/connections/c-9", http.StatusNotFound,
+			`{"error":{"code":"connection_not_found","message":"Conexão não encontrada","requestId":"r-14"}}`},
 	}
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {

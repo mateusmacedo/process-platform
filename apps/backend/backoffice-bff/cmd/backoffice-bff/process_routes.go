@@ -25,6 +25,12 @@ var processRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/versions",
 	"GET /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/versions/{number}",
 	"POST /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/versions/{number}/deactivation",
+	"GET /panel-api/v1/workspaces/{workspaceId}/activity-types",
+	"GET /panel-api/v1/workspaces/{workspaceId}/connections",
+	"POST /panel-api/v1/workspaces/{workspaceId}/connections",
+	"GET /panel-api/v1/workspaces/{workspaceId}/connections/{connectionId}",
+	"PATCH /panel-api/v1/workspaces/{workspaceId}/connections/{connectionId}",
+	"DELETE /panel-api/v1/workspaces/{workspaceId}/connections/{connectionId}",
 }
 
 // WHY: a gravação do rascunho, a validação e a simulação levam o grafo inteiro
