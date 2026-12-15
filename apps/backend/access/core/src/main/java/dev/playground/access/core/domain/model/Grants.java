@@ -33,9 +33,19 @@ public final class Grants {
     if (actor.platformAdmin()) {
       return new Grants(workspace, roles, Permission.all());
     }
-    Membership member = membership.orElseThrow(
-        () -> AccessError.forbidden("Você não participa deste workspace"));
+    Membership member = membership.orElseThrow(Grants::notParticipating);
     return new Grants(workspace, roles, permissionsOf(member.roles(), roles));
+  }
+
+  /**
+   * Recusa quem não participa do workspace, a menos que administre a
+   * plataforma. Não depende do workspace, então pode vir antes de lê-lo.
+   */
+  public static void requireParticipation(Actor actor,
+      Optional<Membership> membership) {
+    if (!actor.platformAdmin() && membership.isEmpty()) {
+      throw notParticipating();
+    }
   }
 
   public static Set<Permission> permissionsOf(Set<RoleId> assigned,
@@ -91,12 +101,20 @@ public final class Grants {
   }
 
   public void requireRemovable(Membership member) {
-    require(Permission.MEMBERS_MANAGE);
+    requireMemberManagement();
     requireAll(permissionsOf(member.roles(), roles));
   }
 
-  private void requireAssignable(Set<RoleId> assigned) {
+  public void requireMemberManagement() {
     require(Permission.MEMBERS_MANAGE);
+  }
+
+  /**
+   * Recusa a concessão destes papéis: sem {@code members:manage}, com papel que
+   * o workspace não tem ou com permissão que o ator não tem.
+   */
+  public void requireAssignable(Set<RoleId> assigned) {
+    requireMemberManagement();
     for (RoleId id : assigned) {
       if (role(id).isEmpty()) {
         throw AccessError.invalidInput("Papel desconhecido: " + id.value());
@@ -118,6 +136,10 @@ public final class Grants {
           .forbidden(
               "Você não pode conceder ou retirar permissões que não tem");
     }
+  }
+
+  private static AccessError notParticipating() {
+    return AccessError.forbidden("Você não participa deste workspace");
   }
 
   private Optional<Role> role(RoleId id) {

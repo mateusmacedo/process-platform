@@ -8,10 +8,13 @@ import static dev.playground.access.core.application.service.LegalWorkspace.READ
 import static dev.playground.access.core.application.service.LegalWorkspace.actor;
 import static dev.playground.access.core.application.service.LegalWorkspace.assertFails;
 import static dev.playground.access.core.application.service.LegalWorkspace.await;
+import static dev.playground.access.core.application.service.LegalWorkspace.failureOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import dev.playground.access.core.AccessError;
 import dev.playground.access.core.AccessError.Code;
+import dev.playground.access.core.domain.model.PersonId;
 import org.junit.jupiter.api.Test;
 
 class RemoveMemberTest {
@@ -39,5 +42,20 @@ class RemoveMemberTest {
   @Test
   void reportsWhoIsNotAMember() {
     assertFails(Code.NOT_FOUND, removeMember.execute(actor(ANA), ID, CAIO));
+  }
+
+  @Test
+  void refusesWithoutMemberManagementWhetherTheMemberExistsOrNot() {
+    legal.join(CAIO, READER);
+
+    AccessError existing = failureOf(
+        removeMember.execute(actor(CAIO), ID, BIA));
+    AccessError unknown = failureOf(
+        removeMember.execute(actor(CAIO), ID, new PersonId("p-new")));
+
+    assertEquals(Code.FORBIDDEN, existing.code());
+    assertEquals(existing.code(), unknown.code());
+    assertEquals(existing.getMessage(), unknown.getMessage());
+    assertEquals(1, await(legal.memberships.find(ID, BIA)).version());
   }
 }
