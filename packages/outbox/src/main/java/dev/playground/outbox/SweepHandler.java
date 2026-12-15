@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Objects;
 import org.jboss.logging.Logger;
 
@@ -36,11 +37,17 @@ public class SweepHandler implements RequestStreamHandler {
 
   private final ObjectMapper json;
   private final OutboxSweep sweep;
+  private final MetricLines metrics;
 
   @Inject
   public SweepHandler(ObjectMapper json, OutboxSweep sweep) {
+    this(json, sweep, MetricLines.ofThisApplication());
+  }
+
+  SweepHandler(ObjectMapper json, OutboxSweep sweep, MetricLines metrics) {
     this.json = Objects.requireNonNull(json, "json");
     this.sweep = Objects.requireNonNull(sweep, "sweep");
+    this.metrics = Objects.requireNonNull(metrics, "metrics");
   }
 
   @Override
@@ -51,6 +58,7 @@ public class SweepHandler implements RequestStreamHandler {
       OutboxSweep.Report report = sweep.run().await().atMost(RUN_TIMEOUT);
       LOG.infof("Outbox sweep done found=%d published=%d rejected=%d",
           report.found(), report.published(), report.rejected());
+      metrics.count(MetricLines.OUTBOX_PENDING, report.found(), Map.of());
       response.put("found", report.found())
           .put("published", report.published())
           .put("rejected", report.rejected()).put("stopped", false);
