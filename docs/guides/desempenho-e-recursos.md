@@ -147,6 +147,39 @@ Se a lista vem vazia, o job termina sem instalar o Chromium (custa cerca de 1 mi
 - O `nx affected` compara com o último CI verde (SHAs do `nx-set-shas`), então um PR pequeno roda pouco.
 - Os jobs têm `timeout-minutes` (10 no Format, 30 no Checks e 20 no E2E, no PR; 10, 45 e 40 nos jobs de validação do release, mais 30 no job `release`) e o workflow cancela execuções antigas da mesma branch (`concurrency` com `cancel-in-progress`; o release não cancela).
 
+## Medidas da operação no Floci
+
+Os serviços escrevem as medidas como linhas EMF (formato de métricas embutidas da CloudWatch) no stdout, com namespace `Playground` e dimensão `Service` ([ADR 0045](../adr/0045-tempo-real-do-painel-por-sse-no-bff.md) e P31): nos serviços Java, pelo `MetricLines` da lib `outbox` e um handler de log próprio (`emf`); no BFF e no `activity-worker`, pelo `metrics.go` de cada um. Na AWS, a CloudWatch extrai as métricas dessas linhas; no Floci, elas ficam só no log (`aws logs filter-log-events --filter-pattern '"CloudWatchMetrics"'`). Painéis e alarmes esperam o gatilho do [ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md).
+
+| Medida                                                                                                                             | Quem escreve                                        | O que mede                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `CardMoveLatency`                                                                                                                  | API do `board`                                      | Duração do comando de mover cartão, em ms                                    |
+| `MilestoneToCardDelay`                                                                                                             | `board-consumer`                                    | Do fato do marco no `run` até o cartão andar, em ms                          |
+| `MessageAge`                                                                                                                       | Consumidores do `board`, do `task` e o `run-worker` | Do fato até o consumo da mensagem, em ms                                     |
+| `OutboxPending`                                                                                                                    | Varredura da outbox                                 | Itens da outbox vencidos (mais de 2 min sem publicar) achados na rodada      |
+| `HumanWaitTime`                                                                                                                    | `task`                                              | Da abertura à decisão da tarefa, em ms                                       |
+| `RunTransitions`                                                                                                                   | `run-worker`                                        | Revisões gravadas da execução até o encerramento                             |
+| `ConnectorCallDuration`, `ConnectorFailures`                                                                                       | `activity-worker`                                   | Duração e falha da chamada de cada conector (`http`, `email`)                |
+| `RealtimeConnectionsOpened`, `RealtimeOpenConnections`, `RealtimeConnectionDuration`, `RealtimeOwnerQueries`, `RealtimeEventsSent` | BFF (canal de tempo real)                           | Conexões, duração, consultas aos registros de mudanças e eventos por conexão |
+
+### Medição de 15/12/2026
+
+Execução no Floci 2.6.0, nesta máquina (8 CPUs, 14 GB), com os smokes do `board`, do `run`, do `task`, do BFF e do `run-worker`, a jornada do `run` e a conferência pela tela do tempo real. O Floci não é a AWS: os números servem para comparar versões entre si, e não como meta.
+
+| Medida                                   | Amostras | p50  | p95   | Máximo |
+| ---------------------------------------- | -------- | ---- | ----- | ------ |
+| `CardMoveLatency` (ms)                   | 23       | 71   | 158   | 159    |
+| `MilestoneToCardDelay` (ms)              | 4        | 1969 | 2187  | 2187   |
+| `MessageAge` (ms)                        | 196      | 1530 | 64152 | 163704 |
+| `RunTransitions` (revisões por execução) | 20       | 5    | 11    | 11     |
+| `OutboxPending` (itens por rodada)       | 150      | 0    | 0     | 0      |
+| `ConnectorCallDuration` (ms)             | 2        | 5    | 14    | 14     |
+
+- **Atraso entre o marco e o cartão**: cerca de 2 s, quase todo de barramento e fila.
+- **Idade da mensagem**: o p50 de 1,5 s é o caminho normal (publicador, barramento, fila); a cauda (p95 de 64 s) vem da parada do `run-worker` durante a medição e das mensagens que a varredura republicou depois de 2 minutos.
+- **Escritas por cartão**: um cartão criado, renomeado três vezes e movido gerou 5 fatos, ou seja, 5 transações do DynamoDB, cada uma com o item do cartão, o item da outbox (que é também o registro de mudanças, sem escrita a mais), o histórico, o recibo e, na criação e no movimento, os contadores do quadro e da coluna.
+- **Custo do canal de tempo real**: o BFF consulta cada dono a cada 2 s; uma conexão de 55 s acompanhando um quadro fez 27 consultas ao registro do `board`, cerca de 30 por minuto por dono acompanhado (até 90 por minuto com `board`, `run` e `task`). A tela com o quadro aberto viu a mudança feita em outro navegador em até cerca de 10 s (margem de 1 s do registro, ciclo de 2 s e a releitura).
+
 ## Checklist ao mexer na esteira
 
 - Um novo limite entra **no arquivo que o aplica**, com um comentário `WHY:` dizendo o porquê, e depois nesta tabela.
