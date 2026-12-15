@@ -182,7 +182,7 @@ public class DynamoCapacityWaits implements CapacityWaits {
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, facts, stored,
-                Outcome.CHANGED, image),
+                Outcome.CHANGED, image).on(card.board()),
             canceled -> refusedAmong(canceled, written, CHANGED))
         .map(winner -> winner == null
             ? revised(card, stored)

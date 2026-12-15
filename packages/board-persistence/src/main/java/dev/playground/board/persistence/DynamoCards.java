@@ -107,7 +107,7 @@ public class DynamoCards implements Cards {
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, facts, cardStored,
-                Outcome.CREATED, image, versions),
+                Outcome.CREATED, image, versions).on(card.board()),
             canceled -> BoardError.preconditionFailed(BOARD_CHANGED))
         .map(winner -> winner == null
             ? revised(card, cardStored)
@@ -124,7 +124,7 @@ public class DynamoCards implements Cards {
     return records
         .commit(List.of(actions.over(image, card)),
             new CommandRecords.Written(workspace, context, change.facts(),
-                stored, Outcome.CHANGED, image),
+                stored, Outcome.CHANGED, image).on(card.board()),
             canceled -> refusedAmong(canceled, 1, CARD_CHANGED))
         .map(winner -> winner == null
             ? revised(card, stored)
@@ -159,7 +159,7 @@ public class DynamoCards implements Cards {
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, move.card().facts(),
-                cardStored, Outcome.CHANGED, image),
+                cardStored, Outcome.CHANGED, image).on(card.board()),
             canceled -> refusedAmong(canceled, moved, MOVE_CHANGED))
         .map(winner -> winner == null
             ? revised(card, cardStored)
@@ -184,7 +184,7 @@ public class DynamoCards implements Cards {
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, change.facts(),
-                stored, Outcome.CHANGED, image),
+                stored, Outcome.CHANGED, image).on(card.board()),
             canceled -> refusedAmong(canceled, written, TYPE_CHANGED))
         .map(winner -> winner == null
             ? revised(card, stored)

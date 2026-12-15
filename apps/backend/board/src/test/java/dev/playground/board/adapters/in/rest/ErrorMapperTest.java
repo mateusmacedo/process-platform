@@ -77,7 +77,10 @@ class ErrorMapperTest {
             "task_unavailable"),
         Arguments.of(
             (Function<String, BoardError>) BoardError::capacityWaitNotExpired,
-            409, "capacity_wait_not_expired"));
+            409, "capacity_wait_not_expired"),
+        Arguments.of(
+            (Function<String, BoardError>) BoardError::changesCursorExpired,
+            410, "changes_cursor_expired"));
   }
 
   @Test

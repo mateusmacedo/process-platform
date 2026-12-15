@@ -4,6 +4,7 @@ import static dev.playground.board.persistence.CardActions.image;
 import static dev.playground.board.persistence.CardActions.refusedAmong;
 import static dev.playground.board.persistence.CardActions.revised;
 
+import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
@@ -13,6 +14,7 @@ import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,7 +61,7 @@ final class CardLinkWrites {
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, change.facts(),
-                stored, Outcome.CHANGED, image),
+                stored, Outcome.CHANGED, image).on(card.board()),
             canceled -> refusedAmong(canceled, written, NESTING_CHANGED))
         .map(winner -> winner == null
             ? revised(card, stored)
@@ -76,10 +78,13 @@ final class CardLinkWrites {
         actions.overRevision(workspace, other));
     Map<String, Revision> versions = Map.of(other.id().value(),
         other.revision().next());
+    Map<String, BoardId> boards = new HashMap<>();
+    boards.put(other.id().value(), other.board());
+    boards.put(card.id().value(), card.board());
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, change.facts(),
-                stored, Outcome.CHANGED, image, versions),
+                stored, Outcome.CHANGED, image, versions, boards),
             canceled -> refusedAmong(canceled, writes.size(),
                 RELATION_CHANGED))
         .map(winner -> winner == null

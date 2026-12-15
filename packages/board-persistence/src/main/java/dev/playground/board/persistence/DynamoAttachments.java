@@ -103,7 +103,7 @@ public class DynamoAttachments implements Attachments {
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, change.facts(),
-                stored, Outcome.CREATED, image),
+                stored, Outcome.CREATED, image).on(card.board()),
             DynamoAttachments::cardRefusal)
         .map(winner -> winner == null
             ? attachment
@@ -122,7 +122,7 @@ public class DynamoAttachments implements Attachments {
     return records
         .commit(List.of(cardWrite(workspace, card, stored), deletion),
             new CommandRecords.Written(workspace, context, change.facts(),
-                stored, Outcome.DELETED, null),
+                stored, Outcome.DELETED, null).on(card.board()),
             DynamoAttachments::removalRefusal)
         .replaceWithVoid();
   }

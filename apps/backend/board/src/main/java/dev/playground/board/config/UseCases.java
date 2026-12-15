@@ -9,6 +9,7 @@ import dev.playground.board.core.application.service.DisableBoardRule;
 import dev.playground.board.core.application.service.EditBoard;
 import dev.playground.board.core.application.service.EditBoardLabel;
 import dev.playground.board.core.application.service.EnableBoardRule;
+import dev.playground.board.core.application.service.ListChanges;
 import dev.playground.board.core.application.service.ListBoards;
 import dev.playground.board.core.application.service.RemoveBoardLabel;
 import dev.playground.board.core.application.service.ViewBoard;
@@ -16,6 +17,7 @@ import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CardTypes;
+import dev.playground.board.core.domain.port.out.Changes;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.persistence.TableName;
@@ -51,6 +53,12 @@ public class UseCases {
   @ApplicationScoped
   ListBoards listBoards(Grants grants, Boards boards) {
     return new ListBoards(grants, boards);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListChanges listChanges(Grants grants, Changes changes, Clock clock) {
+    return new ListChanges(grants, changes, clock);
   }
 
   @Produces

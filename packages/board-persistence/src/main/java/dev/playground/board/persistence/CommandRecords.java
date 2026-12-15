@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardActivity;
 import dev.playground.board.core.domain.model.CardFact;
 import dev.playground.board.core.domain.model.CardId;
@@ -25,6 +26,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,10 +44,11 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
 /**
  * NOTE: o ponto único que completa a transação de um comando (ADR 0032 e ADR
  * 0037). Depois dos itens do agregado vêm o recibo da chave de idempotência,
- * com a condição de ainda não existir, um evento de outbox por fato e, para o
- * fato de cartão, um item de histórico com o mesmo {@code eventId}, a mesma
- * correlação e a mesma causa: as do fato, quando ele as traz, ou as do
- * comando. Quando a condição do recibo é a que falha,
+ * com a condição de ainda não existir, um evento de outbox por fato, com o
+ * recurso e o escopo do registro de mudanças ({@link ChangeEntries}, ADR
+ * 0045), e, para o fato de cartão, um item de histórico com o mesmo
+ * {@code eventId}, a mesma correlação e a mesma causa: as do fato, quando ele
+ * as traz, ou as do comando. Quando a condição do recibo é a que falha,
  * outro pedido com a mesma chave gravou
  * antes: o mesmo pedido recebe o recibo dele, e um pedido diferente,
  * {@code idempotency_key_reused}.
@@ -70,11 +73,13 @@ public class CommandRecords {
    * O que o comando gravou: os fatos, a revisão nova do agregado e, para o
    * recibo, o desfecho e a imagem do item ({@code null} quando ele foi
    * apagado). {@code versions} traz a revisão nova de outro agregado da
-   * mesma transação que também tem fatos, pelo id dele.
+   * mesma transação que também tem fatos, pelo id dele, e {@code boards}, o
+   * quadro de cada agregado, para o escopo do registro de mudanças.
    */
   record Written(WorkspaceId workspace, CommandContext context,
       List<DomainFact> facts, Revision version, Outcome outcome,
-      Map<String, AttributeValue> image, Map<String, Revision> versions) {
+      Map<String, AttributeValue> image, Map<String, Revision> versions,
+      Map<String, BoardId> boards) {
 
     Written {
       Objects.requireNonNull(workspace, "workspace");
@@ -83,6 +88,14 @@ public class CommandRecords {
       Objects.requireNonNull(outcome, "outcome");
       facts = List.copyOf(facts);
       versions = Map.copyOf(versions);
+      boards = Map.copyOf(boards);
+    }
+
+    Written(WorkspaceId workspace, CommandContext context,
+        List<DomainFact> facts, Revision version, Outcome outcome,
+        Map<String, AttributeValue> image, Map<String, Revision> versions) {
+      this(workspace, context, facts, version, outcome, image, versions,
+          Map.of());
     }
 
     Written(WorkspaceId workspace, CommandContext context,
@@ -91,8 +104,22 @@ public class CommandRecords {
       this(workspace, context, facts, version, outcome, image, Map.of());
     }
 
+    /** A mesma gravação, com {@code board} nos agregados sem quadro. */
+    Written on(BoardId board) {
+      Map<String, BoardId> placed = new HashMap<>(boards);
+      for (DomainFact fact : facts) {
+        placed.putIfAbsent(fact.occurrence().aggregateId(), board);
+      }
+      return new Written(workspace, context, facts, version, outcome, image,
+          versions, placed);
+    }
+
     Revision versionOf(DomainFact fact) {
       return versions.getOrDefault(fact.occurrence().aggregateId(), version);
+    }
+
+    Optional<BoardId> boardOf(DomainFact fact) {
+      return Optional.ofNullable(boards.get(fact.occurrence().aggregateId()));
     }
   }
 
@@ -211,7 +238,8 @@ public class CommandRecords {
         causation.correlationId(), causation.causationId(), ORIGIN,
         occurrence.occurredAt(), body(fact));
     return OutboxItem.of(written.workspace().value(), event, now,
-        now.plus(OUTBOX_LIFETIME), MESSAGES);
+        now.plus(OUTBOX_LIFETIME), MESSAGES,
+        ChangeEntries.of(fact, written.boardOf(fact)));
   }
 
   private static Map<String, AttributeValue> activity(Written written,
