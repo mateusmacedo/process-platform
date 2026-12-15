@@ -11,11 +11,16 @@ function listenerSpy() {
     reset: vi.fn(),
     ready: vi.fn(),
     status: vi.fn(),
+    closed: vi.fn(),
   } satisfies RealtimeListener;
   return listener;
 }
 
-function open() {
+/** Sem variação na espera: cada reabertura acontece no fim do degrau (2 s, 4 s, 8 s, 16 s e, no teto, 30 s). */
+const WHOLE_STEP = () => 1;
+const GIVE_UP_AFTER_MS = 60_000;
+
+function open(random: () => number = WHOLE_STEP) {
   const sources: FakeEventSource[] = [];
   const channel = createEventSourceChannel({
     connect: (url) => {
@@ -23,6 +28,7 @@ function open() {
       sources.push(source);
       return source;
     },
+    random,
   });
   const listener = listenerSpy();
   const subscription = channel.open({
@@ -30,7 +36,27 @@ function open() {
     resources: ['board:b1', 'tasks:mine'],
     listener,
   });
-  return { source: sources[0], listener, subscription };
+  return { source: sources[0], sources, listener, subscription };
+}
+
+function latest(sources: readonly FakeEventSource[]): FakeEventSource {
+  const source = sources.at(-1);
+  if (source === undefined) {
+    throw new Error('Nenhuma conexão aberta.');
+  }
+  return source;
+}
+
+/** Fecha de vez a conexão mais recente e devolve quanto tempo passou até o canal abrir a seguinte. */
+function reopenDelayAfterClose(sources: FakeEventSource[]): number {
+  const before = sources.length;
+  latest(sources).closeForGood();
+  let elapsed = 0;
+  while (sources.length === before && elapsed < GIVE_UP_AFTER_MS) {
+    vi.advanceTimersByTime(1_000);
+    elapsed += 1_000;
+  }
+  return elapsed;
 }
 
 describe('realtimeStreamUrl', () => {
@@ -120,12 +146,77 @@ describe('createEventSourceChannel', () => {
     ]);
   });
 
-  it('avisa que a conexão fechou de vez', () => {
-    const { source, listener } = open();
+  describe('quando o servidor recusa a conexão de vez', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
 
-    source.closeForGood();
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    expect(listener.status).toHaveBeenLastCalledWith('closed');
+    it('avisa, segue reconectando e reabre a mesma conexão depois da espera', () => {
+      const { source, sources, listener } = open();
+
+      source.closeForGood();
+
+      expect(listener.closed).toHaveBeenCalledTimes(1);
+      expect(listener.status).toHaveBeenLastCalledWith('reconnecting');
+      vi.advanceTimersByTime(1_999);
+      expect(sources).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(sources).toHaveLength(2);
+      expect(sources[1].url).toBe(source.url);
+    });
+
+    it('espera mais a cada recusa seguida e para no teto de 30 s', () => {
+      const { sources } = open();
+
+      const delays: number[] = [];
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        delays.push(reopenDelayAfterClose(sources));
+      }
+
+      expect(delays).toEqual([2_000, 4_000, 8_000, 16_000, 30_000, 30_000]);
+    });
+
+    it('sorteia a espera entre a metade e o total do degrau', () => {
+      const { sources } = open(() => 0);
+
+      expect(reopenDelayAfterClose(sources)).toBe(1_000);
+      expect(reopenDelayAfterClose(sources)).toBe(2_000);
+    });
+
+    it('no ready da reabertura, volta a aberto, pede a releitura e recomeça a espera do início', () => {
+      const { sources, listener } = open();
+      reopenDelayAfterClose(sources);
+      reopenDelayAfterClose(sources);
+
+      latest(sources).emit('ready', '{}');
+
+      expect(listener.status).toHaveBeenLastCalledWith('open');
+      expect(listener.ready).toHaveBeenLastCalledWith({ afterDrop: true });
+      expect(reopenDelayAfterClose(sources)).toBe(2_000);
+    });
+
+    it('fechar a assinatura cancela a reabertura pendente', () => {
+      const { source, sources, subscription } = open();
+      source.closeForGood();
+
+      subscription.close();
+      vi.advanceTimersByTime(GIVE_UP_AFTER_MS);
+
+      expect(sources).toHaveLength(1);
+    });
+
+    it('fechar a assinatura fecha a conexão reaberta', () => {
+      const { sources, subscription } = open();
+      reopenDelayAfterClose(sources);
+
+      subscription.close();
+
+      expect(latest(sources).close).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('fecha o EventSource ao fechar a assinatura', () => {

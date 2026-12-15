@@ -2,8 +2,17 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
 import { ACTIVE_WORKSPACE_STORAGE_KEY } from '@/core/session/active-workspace';
-import type { SessionAccess, WorkspaceAccess } from '@/core/session/session';
-import type { SessionApi, SessionCheck } from '@/shared/api/session-api';
+import type {
+  Session,
+  SessionAccess,
+  WorkspaceAccess,
+} from '@/core/session/session';
+import { createHttpClient } from '@/shared/api/http-client';
+import {
+  createSessionApi,
+  type SessionApi,
+  type SessionCheck,
+} from '@/shared/api/session-api';
 
 import { useBffSession } from './use-bff-session';
 
@@ -59,6 +68,72 @@ const WITH_TWO_WORKSPACES = signedInWith({
   platformAdmin: false,
   workspaces: [LEGAL, SALES],
 });
+
+/** Uma resposta do BFF a `GET /auth/session`; `NETWORK_FAILURE` é a requisição que nem chega a ele. */
+interface BffReply {
+  readonly status: number;
+  readonly body?: unknown;
+}
+
+const NETWORK_FAILURE = 'network-failure';
+
+type BffAnswer = BffReply | typeof NETWORK_FAILURE;
+
+const ANA_IN_LEGAL: BffReply = {
+  status: 200,
+  body: { user: { displayName: 'Ana' }, workspaces: [LEGAL] },
+};
+
+/** A API de sessão de verdade, sobre um BFF simulado que responde as leituras na ordem dada. */
+function bffAnswering(answers: readonly BffAnswer[]): SessionApi {
+  const pending = [...answers];
+  const send = vi.fn(async () => {
+    const answer = pending.shift();
+    if (answer === undefined || answer === NETWORK_FAILURE) {
+      throw new TypeError('Failed to fetch');
+    }
+    return new Response(JSON.stringify(answer.body ?? null), {
+      status: answer.status,
+    });
+  });
+  return createSessionApi(createHttpClient({ baseUrl: '', fetch: send }));
+}
+
+interface RecheckParams {
+  readonly answers: readonly BffAnswer[];
+  readonly path?: string;
+}
+
+interface RecheckOutcome {
+  readonly options: Harness;
+  readonly result: { readonly current: Session };
+}
+
+/**
+ * Monta a sessão com a primeira resposta, espera ficar pronta e relê em silêncio com a segunda, esperando a leitura
+ * terminar: sem isso, o teste de que nada mudou passaria antes de a releitura acontecer.
+ */
+async function recheckAfterReady({
+  answers,
+  path,
+}: RecheckParams): Promise<RecheckOutcome> {
+  const api = bffAnswering(answers);
+  const current = vi.fn(api.current);
+  const options: Harness = {
+    ...harness({ check: SIGNED_IN, path }),
+    api: { ...api, current },
+  };
+  const rendered = renderHook(() => useBffSession(options));
+  await waitFor(() => expect(rendered.result.current.status).toBe('ready'));
+
+  await act(async () => {
+    rendered.result.current.recheck?.();
+    await current.mock.results.at(-1)?.value;
+  });
+
+  expect(current).toHaveBeenCalledTimes(2);
+  return { options, result: rendered.result };
+}
 
 describe('useBffSession', () => {
   beforeEach(() => {
@@ -244,6 +319,61 @@ describe('useBffSession', () => {
     act(() => result.current.reload());
 
     expect(options.navigate).toHaveBeenCalledWith('/quadro?card=1');
+  });
+
+  it.each<[string, BffAnswer]>([
+    ['o BFF responde 500', { status: 500, body: { error: {} } }],
+    ['a borda responde 502', { status: 502, body: { error: {} } }],
+    ['a rede falha', NETWORK_FAILURE],
+  ])(
+    'releitura silenciosa: quando %s, mantém a sessão da tela, sem navegar',
+    async (_, answer) => {
+      const { options, result } = await recheckAfterReady({
+        answers: [ANA_IN_LEGAL, answer],
+      });
+
+      expect(result.current.status).toBe('ready');
+      expect(result.current.error).toBeUndefined();
+      expect(result.current.user).toEqual({ displayName: 'Ana' });
+      expect(result.current.workspaces).toEqual([LEGAL]);
+      expect(options.navigate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('releitura silenciosa: sem sessão (401), manda para a página de entrar com o caminho de volta', async () => {
+    const { options } = await recheckAfterReady({
+      answers: [ANA_IN_LEGAL, { status: 401, body: { error: {} } }],
+      path: '/quadro?card=1',
+    });
+
+    expect(options.navigate).toHaveBeenCalledWith(
+      '/entrar?returnTo=%2Fquadro%3Fcard%3D1',
+    );
+  });
+
+  it('releitura silenciosa: sem sessão (401) na própria página de entrar, a sessão fica expirada', async () => {
+    const { options, result } = await recheckAfterReady({
+      answers: [ANA_IN_LEGAL, { status: 401, body: { error: {} } }],
+      path: '/entrar',
+    });
+
+    expect(result.current.status).toBe('expired');
+    expect(options.navigate).not.toHaveBeenCalled();
+  });
+
+  it('releitura silenciosa: logada, troca as permissões pelas relidas', async () => {
+    const { result } = await recheckAfterReady({
+      answers: [
+        ANA_IN_LEGAL,
+        {
+          status: 200,
+          body: { user: { displayName: 'Ana' }, workspaces: [LEGAL, SALES] },
+        },
+      ],
+    });
+
+    expect(result.current.status).toBe('ready');
+    expect(result.current.workspaces).toEqual([LEGAL, SALES]);
   });
 
   it('sair encerra a sessão no BFF e navega para o endereço de sair do provedor', async () => {

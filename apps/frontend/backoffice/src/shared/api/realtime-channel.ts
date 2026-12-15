@@ -19,10 +19,10 @@ export interface RealtimeChange {
   readonly scope: RealtimeScope;
 }
 
-export type RealtimeStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
+export type RealtimeStatus = 'connecting' | 'open' | 'reconnecting';
 
 export interface RealtimeReady {
-  /** `true` quando a conexão voltou depois de uma queda: algo pode ter mudado sem aviso. */
+  /** `true` quando a conexão voltou depois de uma queda ou reabriu depois de fechar de vez: algo pode ter mudado sem aviso. */
   readonly afterDrop: boolean;
 }
 
@@ -32,6 +32,11 @@ export interface RealtimeListener {
   readonly reset: () => void;
   readonly ready: (ready: RealtimeReady) => void;
   readonly status: (status: RealtimeStatus) => void;
+  /**
+   * O servidor recusou a conexão de vez (sessão ausente, erro ou indisponível, sem dizer qual): o canal segue
+   * reconectando e reabre sozinho, e a tela pode conferir a sessão.
+   */
+  readonly closed: () => void;
 }
 
 export interface RealtimeOpenParams {

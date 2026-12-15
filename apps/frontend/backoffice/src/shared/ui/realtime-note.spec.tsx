@@ -9,14 +9,6 @@ describe('RealtimeNote', () => {
     expect(screen.getByRole('status').textContent).toBe('Reconectando…');
   });
 
-  it('avisa quando a conexão fechou de vez', () => {
-    render(<RealtimeNote status="closed" />);
-
-    expect(screen.getByRole('status').textContent).toContain(
-      'Atualização automática indisponível',
-    );
-  });
-
   it.each(['connecting', 'open'] as const)(
     'não mostra nada com a conexão %s',
     (status) => {
