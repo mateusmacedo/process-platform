@@ -9,7 +9,10 @@ import dev.playground.task.core.domain.model.WorkspaceId;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
+import java.util.Optional;
 
 /**
  * Uma mensagem da fila de entrada do {@code task}: o evento do EventBridge,
@@ -27,7 +30,7 @@ import java.util.HexFormat;
  */
 record InboxMessage(String type, String eventId, WorkspaceId workspace,
     long aggregateVersion, String actor, String correlationId, JsonNode body,
-    String hash) {
+    String hash, Optional<Instant> occurredAt) {
 
   static InboxMessage of(JsonNode event) {
     JsonNode detail = MessageValues.object(event, "detail");
@@ -37,7 +40,17 @@ record InboxMessage(String type, String eventId, WorkspaceId workspace,
         MessageValues.whole(detail, "aggregateVersion"),
         MessageValues.text(detail, "actor"),
         MessageValues.text(detail, "correlationId"),
-        MessageValues.object(detail, "body"), sha256(detail.toString()));
+        MessageValues.object(detail, "body"), sha256(detail.toString()),
+        instantOf(detail.path("occurredAt").asText("")));
+  }
+
+  /** O instante do fato, quando o envelope o traz legível. */
+  private static Optional<Instant> instantOf(String text) {
+    try {
+      return Optional.of(Instant.parse(text));
+    } catch (DateTimeParseException unreadable) {
+      return Optional.empty();
+    }
   }
 
   CommandContext context() {

@@ -5,6 +5,7 @@ import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskId;
@@ -23,8 +24,10 @@ import java.util.TreeMap;
 
 /**
  * Segue o contrato da porta: a mudança nunca chega vazia, a criação recusa a
- * tarefa que já existe e a gravação confere a revisão, as duas com
- * {@code conflict}. Guarda os fatos na ordem das gravações.
+ * tarefa que já existe e o controle da execução que mudou desde a leitura, e
+ * as gravações da tarefa e do registro da execução conferem a revisão, todas
+ * com {@code conflict}. Guarda os fatos na ordem das gravações e conta à
+ * parte as gravações do registro da execução.
  */
 public class InMemoryTasks implements Tasks {
 
@@ -36,9 +39,11 @@ public class InMemoryTasks implements Tasks {
   private final Map<WorkspaceId, Map<TaskId, HumanTask>> stored = new LinkedHashMap<>();
   private final List<TaskFact> facts = new ArrayList<>();
   private final List<CommandContext> contexts = new ArrayList<>();
+  private final Map<WorkspaceId, Map<RunId, RunStatus>> statuses = new LinkedHashMap<>();
   private Runnable interference = () -> {
   };
   private int writes;
+  private int statusWrites;
 
   public void put(WorkspaceId workspace, HumanTask task) {
     of(workspace).put(task.id(), task);
@@ -46,6 +51,14 @@ public class InMemoryTasks implements Tasks {
 
   public HumanTask get(WorkspaceId workspace, TaskId id) {
     return of(workspace).get(id);
+  }
+
+  public void putRunStatus(WorkspaceId workspace, RunStatus status) {
+    statusesOf(workspace).put(status.run(), status);
+  }
+
+  public RunStatus runStatusOf(WorkspaceId workspace, RunId run) {
+    return statusesOf(workspace).getOrDefault(run, RunStatus.unknown(run));
   }
 
   /**
@@ -56,7 +69,9 @@ public class InMemoryTasks implements Tasks {
     stored.clear();
     facts.clear();
     contexts.clear();
+    statuses.clear();
     writes = 0;
+    statusWrites = 0;
     interference = () -> {
     };
   }
@@ -78,6 +93,10 @@ public class InMemoryTasks implements Tasks {
     return writes;
   }
 
+  public int statusWrites() {
+    return statusWrites;
+  }
+
   @Override
   public Uni<HumanTask> find(WorkspaceId workspace, TaskId id) {
     return Uni.createFrom().item(() -> of(workspace).get(id));
@@ -97,13 +116,32 @@ public class InMemoryTasks implements Tasks {
   }
 
   @Override
+  public Uni<RunStatus> runStatus(WorkspaceId workspace, RunId run) {
+    return Uni.createFrom().item(() -> runStatusOf(workspace, run));
+  }
+
+  @Override
+  public Uni<RunStatus> saveRunStatus(WorkspaceId workspace, RunStatus status,
+      CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      statusWrites++;
+      requireUnchanged(workspace, status);
+      RunStatus saved = new RunStatus(status.run(), status.pause(),
+          status.closed(), status.closedVersion(), status.revision().next());
+      putRunStatus(workspace, saved);
+      return saved;
+    });
+  }
+
+  @Override
   public Uni<HumanTask> create(WorkspaceId workspace,
-      Change<HumanTask> creation, CommandContext context) {
+      Change<HumanTask> creation, RunStatus runSeen, CommandContext context) {
     return Uni.createFrom().item(() -> {
       begin(creation);
       if (of(workspace).containsKey(creation.state().id())) {
         throw TaskError.conflict("A tarefa já existe");
       }
+      requireUnchanged(workspace, runSeen);
       return commit(workspace, creation, context);
     });
   }
@@ -268,7 +306,18 @@ public class InMemoryTasks implements Tasks {
         task.claim(), task.dueAt());
   }
 
+  private void requireUnchanged(WorkspaceId workspace, RunStatus read) {
+    if (!runStatusOf(workspace, read.run()).revision()
+        .equals(read.revision())) {
+      throw TaskError.conflict("O controle da execução mudou desde a leitura");
+    }
+  }
+
   private Map<TaskId, HumanTask> of(WorkspaceId workspace) {
     return stored.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
+  }
+
+  private Map<RunId, RunStatus> statusesOf(WorkspaceId workspace) {
+    return statuses.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
   }
 }

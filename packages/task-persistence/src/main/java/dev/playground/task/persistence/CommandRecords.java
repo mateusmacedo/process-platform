@@ -4,10 +4,12 @@ import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.Revision;
+import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.outbox.ChangeLog;
+import dev.playground.outbox.IdempotencyRecord;
 import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -21,6 +23,8 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
@@ -33,17 +37,27 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * histórico da tarefa, com o mesmo {@code eventId} (ADR 0045), os dois com a
  * condição de não existir. Quando a condição do recibo é a que falha, a
  * mesma chave já gravou nessa tarefa: o mesmo pedido recebe a tarefa como ela
- * a gravou, e um pedido diferente, {@code idempotency_key_reused}.
+ * a gravou, e um pedido diferente, {@code idempotency_key_reused}. As guardas,
+ * que só conferem outro item, vão por último. O registro do controle da
+ * execução grava do mesmo jeito, com o recibo dele e sem fatos.
  */
 @ApplicationScoped
 public class CommandRecords {
 
-  static final Duration RECEIPT_LIFETIME = Duration.ofHours(24);
+  /**
+   * WHY: o recibo é a deduplicação da mensagem pelo {@code eventId} (ADR
+   * 0032), e a mensagem pode voltar da DLQ pelo reprocessamento: até 4 dias
+   * na fila de entrada, 14 na DLQ e mais 4 na fila depois do redrive; os 30
+   * dias cobrem os 22 com folga, para o reprocessamento não aplicar de novo o
+   * que já foi aplicado.
+   */
+  static final Duration RECEIPT_LIFETIME = Duration.ofDays(30);
   static final Duration OUTBOX_LIFETIME = Duration.ofDays(7);
   private static final String KEY_REUSED = "A chave de idempotência já foi"
       + " usada em outro pedido.";
   private static final String DISPUTED = "Outro pedido mudava a tarefa"
       + " ao mesmo tempo. Recarregue e tente de novo.";
+  private static final int RUN_RECEIPT_ACTION = 1;
 
   /**
    * O que a gravação leva além dos itens da tarefa: os fatos, a revisão que
@@ -61,6 +75,18 @@ public class CommandRecords {
       Objects.requireNonNull(version, "version");
       Objects.requireNonNull(outcome, "outcome");
       image = Map.copyOf(image);
+    }
+  }
+
+  /**
+   * Uma gravação que só confere outro item na mesma transação, e o erro de
+   * quando a condição dela falha.
+   */
+  record Guard(TransactWriteItem action, Supplier<TaskError> refusal) {
+
+    Guard {
+      Objects.requireNonNull(action, "action");
+      Objects.requireNonNull(refusal, "refusal");
     }
   }
 
@@ -84,17 +110,93 @@ public class CommandRecords {
    */
   Uni<HumanTask> commit(List<TransactWriteItem> aggregate, Written written,
       Supplier<TaskError> refusal) {
+    return commit(aggregate, written, List.of(), refusal);
+  }
+
+  /** A gravação com as guardas depois do recibo e da outbox. */
+  Uni<HumanTask> commit(List<TransactWriteItem> aggregate, Written written,
+      List<Guard> guards, Supplier<TaskError> refusal) {
     List<TransactWriteItem> actions = new ArrayList<>(aggregate);
     int receiptAction = actions.size();
     actions.addAll(records(written));
+    int firstGuard = actions.size();
+    for (Guard guard : guards) {
+      actions.add(guard.action());
+    }
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
         .transactItems(actions).build();
     return Uni.createFrom()
         .completionStage(() -> dynamo.transactWriteItems(request))
         .map(done -> TaskItem.toTask(written.image()))
         .onFailure(TransactionCanceledException.class)
-        .recoverWithUni(
-            failure -> settle(failure, receiptAction, written, refusal));
+        .recoverWithUni(failure -> settle(failure, receiptAction, written,
+            refusalOf(failure, firstGuard, guards, refusal)));
+  }
+
+  /**
+   * NOTE: grava o registro do controle da execução sobre a revisão lida e o
+   * recibo da chave do contexto nele, numa só transação, e emite o registro
+   * com a revisão nova; o mesmo pedido que já o gravou recebe o registro como
+   * ele o gravou. A recusa do registro, ou a disputa com outra transação, é a
+   * de {@code refusal}.
+   */
+  Uni<RunStatus> commitRunStatus(WorkspaceId workspace, RunStatus status,
+      CommandContext context, Supplier<TaskError> refusal) {
+    Instant now = clock.instant();
+    Map<String, AttributeValue> image = RunStatusItem.of(workspace, status,
+        status.revision().next());
+    List<TransactWriteItem> actions = List.of(
+        RunStatusItem.putOverRevision(table, image, status.revision()),
+        TransactionActions.putIfAbsentOrExpired(table,
+            ReceiptItem.ofRun(workspace, status.run(), context, image,
+                now.plus(RECEIPT_LIFETIME)),
+            now));
+    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
+        .transactItems(actions).build();
+    return Uni.createFrom()
+        .completionStage(() -> dynamo.transactWriteItems(request))
+        .map(done -> RunStatusItem.toStatus(image))
+        .onFailure(TransactionCanceledException.class)
+        .recoverWithUni(failure -> settleRunStatus(failure, workspace, status,
+            context, refusal));
+  }
+
+  private static Supplier<TaskError> refusalOf(
+      TransactionCanceledException canceled, int firstGuard,
+      List<Guard> guards, Supplier<TaskError> refusal) {
+    for (int position = 0; position < guards.size(); position++) {
+      if (TransactionActions.refusedAt(canceled, firstGuard + position)) {
+        return guards.get(position).refusal();
+      }
+    }
+    return refusal;
+  }
+
+  private Uni<RunStatus> settleRunStatus(TransactionCanceledException canceled,
+      WorkspaceId workspace, RunStatus status, CommandContext context,
+      Supplier<TaskError> refusal) {
+    if (!TransactionActions.refusedAt(canceled, RUN_RECEIPT_ACTION)) {
+      return Uni.createFrom().failure(refusal.get());
+    }
+    GetItemRequest request = GetItemRequest.builder().tableName(table)
+        .key(ReceiptItem.keyOfRun(workspace, context, status.run()))
+        .consistentRead(true).build();
+    return Uni.createFrom().completionStage(() -> dynamo.getItem(request))
+        .map(response -> sameRunRequest(response, context, canceled));
+  }
+
+  private RunStatus sameRunRequest(GetItemResponse response,
+      CommandContext context, TransactionCanceledException canceled) {
+    if (!response.hasItem()
+        || ReceiptItem.expired(response.item(), clock.instant())) {
+      throw canceled;
+    }
+    Map<String, AttributeValue> receipt = response.item();
+    if (!IdempotencyRecord.requestHash(receipt)
+        .equals(context.requestHash())) {
+      throw TaskError.idempotencyKeyReused(KEY_REUSED);
+    }
+    return RunStatusItem.toStatus(IdempotencyRecord.result(receipt));
   }
 
   private List<TransactWriteItem> records(Written written) {

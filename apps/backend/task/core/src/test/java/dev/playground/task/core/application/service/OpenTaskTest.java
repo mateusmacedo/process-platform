@@ -3,6 +3,7 @@ package dev.playground.task.core.application.service;
 import static dev.playground.task.core.TaskSamples.BUYERS;
 import static dev.playground.task.core.TaskSamples.CLOCK;
 import static dev.playground.task.core.TaskSamples.NOW;
+import static dev.playground.task.core.TaskSamples.RUN;
 import static dev.playground.task.core.TaskSamples.TASK;
 import static dev.playground.task.core.TaskSamples.TOKEN_1;
 import static dev.playground.task.core.TaskSamples.WORKSPACE;
@@ -17,6 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.Revision;
+import dev.playground.task.core.domain.model.RunPause;
+import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.model.TaskFact;
@@ -67,6 +70,57 @@ class OpenTaskTest {
 
     assertEquals(new Revision(1), again.revision());
     assertEquals(1, tasks.writes());
+  }
+
+  @Test
+  void opensTheTaskAlreadyClosedWhenTheRunEndedBeforeTheDispatch() {
+    tasks.putRunStatus(WORKSPACE,
+        new RunStatus(RUN, RunPause.unknown(), true, 12, new Revision(1)));
+
+    HumanTask task = await(openTask.execute(dispatched));
+
+    assertEquals(TaskState.CLOSED, task.state());
+    assertEquals(List.of("task.opened.v1", "task.closed.v1"),
+        tasks.facts().stream().map(TaskFact::type).toList());
+  }
+
+  @Test
+  void opensTheTaskBlockedWhenTheRunPausedBeforeTheDispatch() {
+    tasks.putRunStatus(WORKSPACE,
+        new RunStatus(RUN, new RunPause(true, 9), false, 0, new Revision(1)));
+
+    HumanTask task = await(openTask.execute(dispatched));
+
+    assertEquals(TaskState.BLOCKED, task.state());
+    assertEquals(new RunPause(true, 9), task.runPause());
+  }
+
+  @Test
+  void opensTheTaskOpenWhenTheRunWasResumedBeforeTheDispatch() {
+    tasks.putRunStatus(WORKSPACE, new RunStatus(RUN, new RunPause(false, 10),
+        false, 0, new Revision(2)));
+
+    HumanTask task = await(openTask.execute(dispatched));
+
+    assertEquals(TaskState.OPEN, task.state());
+    assertEquals(new RunPause(false, 10), task.runPause());
+  }
+
+  @Test
+  void readsTheRunAgainWhenItPausedBetweenTheReadAndTheCreation() {
+    tasks.interfere(() -> {
+      tasks.interfere(() -> {
+      });
+      tasks.putRunStatus(WORKSPACE, new RunStatus(RUN, new RunPause(true, 9),
+          false, 0, new Revision(1)));
+    });
+
+    HumanTask task = await(openTask.execute(dispatched));
+
+    assertEquals(TaskState.BLOCKED, task.state());
+    assertEquals(2, tasks.writes());
+    assertEquals(List.of("task.opened.v1", "task.blocked.v1"),
+        tasks.facts().stream().map(TaskFact::type).toList());
   }
 
   @Test

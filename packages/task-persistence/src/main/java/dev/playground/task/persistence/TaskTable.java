@@ -20,13 +20,16 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * NOTE: uma tabela só, com toda chave começando pelo workspace (ADR 0033). A
  * tarefa fica em {@code WS#<ws>#TASK#<taskId>} / {@code TASK}, e o índice das
  * tarefas da execução em {@code WS#<ws>#RUN#<runId>} / {@code TASK#<taskId>},
- * gravado com a tarefa e lido com leitura forte. O índice {@code gsi1} lista
+ * gravado com a tarefa e lido com leitura forte; na mesma partição, em
+ * {@code RUN}, fica o registro do controle da execução (pausa, retomada e
+ * encerramento). O índice {@code gsi1} lista
  * as tarefas do workspace, sob {@code WS#<ws>#TASKS}, e o {@code gsi2} as do
  * quadro, sob {@code WS#<ws>#BOARD#<boardId>#TASKS}, os dois ordenados por
  * {@code <estado>#<abertaEm>#<taskId>}; o {@code gsi4} lista as tarefas de cada
  * responsável, sob {@code WS#<ws>#ASSIGNEE#<chave do responsável>} e na mesma
  * ordem. O recibo da chave do contexto fica em
- * {@code WS#<ws>#IDEMPOTENCY#<autor>#<chave>} / {@code TASK#<taskId>}, e cada
+ * {@code WS#<ws>#IDEMPOTENCY#<autor>#<chave>} / {@code TASK#<taskId>} (ou
+ * {@code RUN#<runId>}, o do registro da execução), e cada
  * evento da outbox, o item da lib {@code outbox}, em
  * {@code WS#<ws>#OUTBOX#<eventId>} / {@code EVENT}; o
  * índice esparso {@code gsi3} lista a outbox pendente, sob
@@ -41,6 +44,8 @@ final class TaskTable {
   static final String SORT_KEY = "sk";
   static final String TASK_SORT_KEY = "TASK";
   static final String TASK_PREFIX = "TASK#";
+  static final String RUN_SORT_KEY = "RUN";
+  static final String RUN_PREFIX = "RUN#";
   static final String ACTIVITY_PREFIX = "ACTIVITY#";
   static final String SEPARATOR = "#";
 
@@ -66,6 +71,11 @@ final class TaskTable {
   /** A tarefa na chave de ordenação: no índice da execução e no recibo. */
   static String taskSortKey(TaskId id) {
     return TASK_PREFIX + id.value();
+  }
+
+  /** A execução na chave de ordenação do recibo do registro dela. */
+  static String runSortKey(RunId run) {
+    return RUN_PREFIX + run.value();
   }
 
   static String activity(Instant occurredAt, String eventId) {

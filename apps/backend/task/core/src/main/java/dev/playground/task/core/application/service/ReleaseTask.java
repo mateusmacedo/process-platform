@@ -19,6 +19,8 @@ import java.util.Objects;
  */
 public final class ReleaseTask {
 
+  public static final TaskPermission REQUIRED = TaskPermission.COMPLETE;
+
   public record Command(TaskTarget target, CommandRequest request) {
 
     public Command {
@@ -41,7 +43,7 @@ public final class ReleaseTask {
     Objects.requireNonNull(command, "command");
     TaskTarget target = command.target();
     return grants.in(target.workspace()).flatMap(granted -> {
-      granted.require(TaskPermission.COMPLETE);
+      granted.require(REQUIRED);
       CommandContext context = command.request()
           .by(Actor.of(granted.person()));
       return TaskWrites.retrying(() -> TaskLookup

@@ -88,8 +88,8 @@ public class TaskDecisionsResource {
       @NotNull @Valid DecisionRequest request) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     TaskId task = new TaskId(taskId);
-    return commands.run(workspace, task, idempotencyKey,
-        command -> decideTask
+    return commands.run(workspace, DecideTask.REQUIRED, task,
+        idempotencyKey, command -> decideTask
             .execute(new DecideTask.Command(new TaskTarget(workspace, task),
                 request.toDecision(), command))
             .map(decided -> accepted(workspace, decided)),

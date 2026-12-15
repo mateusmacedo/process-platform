@@ -6,14 +6,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.playground.outbox.LogContext;
+import dev.playground.outbox.MetricLines;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.jboss.logging.Logger;
 
@@ -39,11 +43,20 @@ public class CommandsHandler implements RequestStreamHandler {
 
   private final ObjectMapper json;
   private final InboxMessages messages;
+  private final MetricLines metrics;
+  private final Clock clock;
 
   @Inject
   public CommandsHandler(ObjectMapper json, InboxMessages messages) {
+    this(json, messages, MetricLines.ofThisApplication(), Clock.systemUTC());
+  }
+
+  CommandsHandler(ObjectMapper json, InboxMessages messages,
+      MetricLines metrics, Clock clock) {
     this.json = Objects.requireNonNull(json, "json");
     this.messages = Objects.requireNonNull(messages, "messages");
+    this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   private record Queued(String messageId, String body) {
@@ -69,19 +82,43 @@ public class CommandsHandler implements RequestStreamHandler {
   }
 
   private boolean handled(Queued queued) {
-    InboxMessage message = null;
+    InboxMessage message;
     try {
       message = InboxMessage.of(json.readTree(queued.body()));
+    } catch (IOException | RuntimeException failure) {
+      return failed(queued, null, failure);
+    }
+    try (LogContext scope = LogContext.open(LogContext.ofMessage(
+        message.workspace().value(), message.correlationId(),
+        message.body()))) {
+      return applied(queued, message);
+    }
+  }
+
+  private boolean applied(Queued queued, InboxMessage message) {
+    try {
+      measureAge(message);
       messages.apply(message).await().atMost(MESSAGE_TIMEOUT);
       return true;
-    } catch (IOException | RuntimeException failure) {
-      LOG.warnf(failure,
-          "Inbox message failed; it returns to the queue messageId=%s"
-              + " type=%s eventId=%s",
-          queued.messageId(), message == null ? UNKNOWN : message.type(),
-          message == null ? UNKNOWN : message.eventId());
-      return false;
+    } catch (RuntimeException failure) {
+      return failed(queued, message, failure);
     }
+  }
+
+  private boolean failed(Queued queued, InboxMessage message,
+      Exception failure) {
+    LOG.warnf(failure,
+        "Inbox message failed; it returns to the queue messageId=%s"
+            + " type=%s eventId=%s",
+        queued.messageId(), message == null ? UNKNOWN : message.type(),
+        message == null ? UNKNOWN : message.eventId());
+    return false;
+  }
+
+  private void measureAge(InboxMessage message) {
+    message.occurredAt().ifPresent(occurredAt -> metrics.milliseconds(
+        MetricLines.MESSAGE_AGE, Duration.between(occurredAt, clock.instant()),
+        Map.of("messageType", message.type())));
   }
 
   private static boolean hasTimeForAnother(Context context) {

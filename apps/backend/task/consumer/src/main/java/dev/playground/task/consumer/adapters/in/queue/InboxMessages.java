@@ -85,7 +85,7 @@ public class InboxMessages {
           .replaceWithVoid();
       case RUN_CLOSED -> closeRunTasks
           .execute(new CloseRunTasks.Command(message.workspace(),
-              runOf(message), message.context()))
+              runOf(message), message.aggregateVersion(), message.context()))
           .replaceWithVoid();
       case COMPLETION_REQUESTED -> completeDelegatedTask
           .execute(new CompleteDelegatedTask.Command(message.workspace(),

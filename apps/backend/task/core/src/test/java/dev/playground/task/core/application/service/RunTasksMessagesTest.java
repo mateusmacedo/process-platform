@@ -112,7 +112,7 @@ class RunTasksMessagesTest {
         event("evt-rejected"))));
 
     await(closeRunTasks.execute(
-        new CloseRunTasks.Command(WORKSPACE, RUN, event("evt-closed"))));
+        new CloseRunTasks.Command(WORKSPACE, RUN, 9, event("evt-closed"))));
 
     assertEquals(TaskState.SUPERSEDED, stateOf(TASK));
     assertEquals(TaskState.CLOSED, stateOf(SECOND));
@@ -164,7 +164,7 @@ class RunTasksMessagesTest {
     });
 
     assertFails(Code.CONFLICT, closeRunTasks.execute(
-        new CloseRunTasks.Command(WORKSPACE, RUN, event("evt-closed"))));
+        new CloseRunTasks.Command(WORKSPACE, RUN, 9, event("evt-closed"))));
     assertEquals(TaskWrites.ATTEMPTS, tasks.writes());
   }
 
@@ -174,7 +174,7 @@ class RunTasksMessagesTest {
       throw new IllegalStateException("tabela fora do ar");
     });
     Uni<List<HumanTask>> closing = closeRunTasks
-        .execute(new CloseRunTasks.Command(WORKSPACE, RUN, event("e")));
+        .execute(new CloseRunTasks.Command(WORKSPACE, RUN, 9, event("e")));
 
     assertThrows(IllegalStateException.class, () -> await(closing));
     assertEquals(1, tasks.writes());

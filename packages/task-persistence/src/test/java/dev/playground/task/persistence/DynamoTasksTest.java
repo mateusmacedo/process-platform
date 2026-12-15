@@ -24,6 +24,7 @@ import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.Revision;
+import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
 import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
@@ -60,7 +61,8 @@ class DynamoTasksTest {
   private Uni<HumanTask> create() {
     HumanTask fresh = TaskSamples.revised(TaskSamples.openTask(),
         Revision.unsaved());
-    return tasks.create(WORKSPACE, Change.of(fresh, OPENED), DISPATCH);
+    return tasks.create(WORKSPACE, Change.of(fresh, OPENED),
+        RunStatus.unknown(RUN), DISPATCH);
   }
 
   private Uni<HumanTask> save() {
@@ -194,7 +196,7 @@ class DynamoTasksTest {
     assertEquals("CHANGED", item.get("outcome").s());
     assertEquals(TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED),
         item.get("result").m());
-    assertEquals(Long.toString(NOW.plus(Duration.ofHours(24))
+    assertEquals(Long.toString(NOW.plus(Duration.ofDays(30))
         .getEpochSecond()), item.get("expiresAt").n());
     assertEquals("attribute_not_exists(pk) OR #expiresAt <= :now",
         receipt.conditionExpression());

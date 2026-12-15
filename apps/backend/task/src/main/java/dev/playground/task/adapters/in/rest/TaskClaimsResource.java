@@ -77,8 +77,8 @@ public class TaskClaimsResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     TaskId task = new TaskId(taskId);
-    return commands.run(workspace, task, idempotencyKey,
-        command -> claimTask
+    return commands.run(workspace, ClaimTask.REQUIRED, task,
+        idempotencyKey, command -> claimTask
             .execute(new ClaimTask.Command(new TaskTarget(workspace, task),
                 command))
             .map(TaskResponse::of),
@@ -108,8 +108,8 @@ public class TaskClaimsResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     TaskId task = new TaskId(taskId);
-    return commands.run(workspace, task, idempotencyKey,
-        command -> releaseTask
+    return commands.run(workspace, ReleaseTask.REQUIRED, task,
+        idempotencyKey, command -> releaseTask
             .execute(new ReleaseTask.Command(new TaskTarget(workspace, task),
                 command))
             .map(TaskResponse::of),

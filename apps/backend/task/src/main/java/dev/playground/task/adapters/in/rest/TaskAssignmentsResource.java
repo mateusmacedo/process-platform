@@ -76,8 +76,8 @@ public class TaskAssignmentsResource {
       @NotNull @Valid AssignmentRequest request) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     TaskId task = new TaskId(taskId);
-    return commands.run(workspace, task, idempotencyKey,
-        command -> assignTask
+    return commands.run(workspace, AssignTask.REQUIRED, task,
+        idempotencyKey, command -> assignTask
             .execute(new AssignTask.Command(new TaskTarget(workspace, task),
                 request.toAssignee(), command))
             .map(TaskResponse::of),
