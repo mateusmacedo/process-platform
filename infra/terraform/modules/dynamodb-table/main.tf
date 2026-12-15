@@ -43,8 +43,9 @@ resource "aws_dynamodb_table" "this" {
   dynamic "global_secondary_index" {
     for_each = var.global_secondary_indexes
     content {
-      name            = global_secondary_index.value.name
-      projection_type = "ALL"
+      name               = global_secondary_index.value.name
+      projection_type    = global_secondary_index.value.projection_type
+      non_key_attributes = global_secondary_index.value.non_key_attributes
 
       key_schema {
         attribute_name = global_secondary_index.value.hash_key

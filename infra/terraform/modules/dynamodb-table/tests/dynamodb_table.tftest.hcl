@@ -68,6 +68,62 @@ run "global_secondary_index" {
   }
 }
 
+run "included_projection" {
+  command = apply
+
+  variables {
+    global_secondary_indexes = [
+      { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
+      {
+        name               = "gsi5"
+        hash_key           = "gsi5pk"
+        range_key          = "gsi5sk"
+        projection_type    = "INCLUDE"
+        non_key_attributes = ["type", "occurredAt"]
+      },
+    ]
+  }
+
+  assert {
+    condition     = one([for index in aws_dynamodb_table.this.global_secondary_index : index.projection_type if index.name == "gsi5"]) == "INCLUDE"
+    error_message = "O índice declarado com INCLUDE projeta só o que lista."
+  }
+
+  assert {
+    condition     = toset(one([for index in aws_dynamodb_table.this.global_secondary_index : index.non_key_attributes if index.name == "gsi5"])) == toset(["type", "occurredAt"])
+    error_message = "O índice INCLUDE projeta os atributos listados."
+  }
+
+  assert {
+    condition     = one([for index in aws_dynamodb_table.this.global_secondary_index : index.projection_type if index.name == "gsi1"]) == "ALL"
+    error_message = "O índice sem projeção declarada continua projetando todos os atributos."
+  }
+}
+
+run "invalid_projection" {
+  command = plan
+
+  variables {
+    global_secondary_indexes = [
+      { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk", projection_type = "SOME" },
+    ]
+  }
+
+  expect_failures = [var.global_secondary_indexes]
+}
+
+run "included_projection_without_attributes" {
+  command = plan
+
+  variables {
+    global_secondary_indexes = [
+      { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk", projection_type = "INCLUDE" },
+    ]
+  }
+
+  expect_failures = [var.global_secondary_indexes]
+}
+
 run "disposable_environment" {
   command = plan
 
