@@ -57,7 +57,7 @@ Os três formatos de `NavItem`:
 
 | `kind`    | Para quê                          | Campos                                                 |
 | --------- | --------------------------------- | ------------------------------------------------------ |
-| `'link'`  | Um item que leva a uma rota.      | `name`, `href`, `icon?`, `badge?`, `permission?`       |
+| `'link'`  | Um item que leva a uma rota.      | `name`, `href`, `permission`, `icon?`, `badge?`        |
 | `'group'` | Submenu recolhível.               | `name`, `icon?`, `badge?`, `items` (lista de `'link'`) |
 | `'title'` | Rótulo que separa seções do menu. | `name`                                                 |
 
@@ -124,11 +124,12 @@ A trilha mostra um passo por prefixo da URL que tenha título. Se uma rota fixa 
 
 A sessão traz `permissions: ReadonlySet<string>`, as do workspace ativo, e o menu filtra por ela (quem administra a plataforma vê tudo):
 
-- **Sem `permission`** no item: aparece para qualquer sessão.
-- **Com `permission`**: aparece só se a sessão tiver a string exata (`customers:read`).
+- **`permission` é obrigatória** em todo item. O teste do menu (`src/layout/nav.spec.ts`) falha se um item ficar sem ela ou com um valor fora do catálogo do `access`.
+- **Com uma permissão do catálogo**: o item aparece só se a sessão tiver a string exata (`customers:read`).
+- **Com `ANY_SESSION`** (exportado de `src/layout/nav.ts`): o item aparece para qualquer sessão. Use só quando a página não mostra dado restrito, como "Início" e "Espaços de trabalho".
 - Um **grupo** some quando nenhum filho sobra, e um **título** some quando nenhum item da seção sobra.
 
-Siga o formato `<recurso>:<ação>` (`customers:read`, `customers:write`) para as permissões ficarem previsíveis.
+Siga o formato `<recurso>:<ação>` (`customers:read`, `customers:write`) para as permissões ficarem previsíveis. Permissão nova nasce no catálogo do `access` e entra na lista do teste do menu; o exemplo `customers:read` deste guia é ilustrativo.
 
 Atenção a dois pontos:
 
@@ -270,7 +271,8 @@ O `build` roda o `next build`, que também faz a checagem de tipos. O e2e roda o
 
 - [ ] `page.tsx` em `src/app/(painel)/<rota>/`, com `metadata.title`.
 - [ ] Componentes com hooks marcados com `'use client'`.
-- [ ] Item em `navItems`, com `permission` quando a área for restrita. Rota filha de outra: filho do grupo do pai.
+- [ ] Item em `navItems`, sempre com `permission` (do catálogo ou `ANY_SESSION`). Rota filha de outra: filho do grupo do pai.
+- [ ] Tela que mostra dado que muda em outro lugar assina o canal de tempo real com `useRealtime` (recursos `board:<id>`, `card:<id>`, `run:<id>` ou `tasks:mine`), relê no `onChange` e no `onResync` e mostra o `RealtimeNote` ("Reconectando…") ([guia da API](./backoffice-api.md#tempo-real)).
 - [ ] Título em `routeTitles` (e das rotas filhas, como `:id`).
 - [ ] Estados de carregando, vazio e erro tratados.
 - [ ] Teste do que for regra de negócio da tela.
