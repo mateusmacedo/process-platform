@@ -95,7 +95,8 @@ public class RunIncidentResolutionsResource {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     RunId run = new RunId(runId);
     IncidentId incident = new IncidentId(incidentId);
-    return commands.run(workspace, run, idempotencyKey,
+    return commands.run(workspace, RequestResolution.REQUIRED, run,
+        idempotencyKey,
         command -> Uni.createFrom()
             .deferred(() -> requestResolution
                 .execute(new RequestResolution.Command(

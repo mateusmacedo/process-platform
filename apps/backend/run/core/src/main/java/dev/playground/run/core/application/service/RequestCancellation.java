@@ -1,6 +1,7 @@
 package dev.playground.run.core.application.service;
 
 import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
@@ -13,6 +14,8 @@ import java.util.Objects;
  * {@code run_closed}.
  */
 public final class RequestCancellation {
+
+  public static final RunPermission REQUIRED = RunInterventions.REQUIRED;
 
   private final RunInterventions interventions;
 

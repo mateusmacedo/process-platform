@@ -9,6 +9,7 @@ import dev.playground.run.core.application.service.RunTarget;
 import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
@@ -92,8 +93,8 @@ public class RunInterventionsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid InterventionBody body) {
-    return intervene(workspaceId, runId, idempotencyKey,
-        command -> requestCancellation
+    return intervene(workspaceId, RequestCancellation.REQUIRED, runId,
+        idempotencyKey, command -> requestCancellation
             .execute(request(workspaceId, runId, body, command)));
   }
 
@@ -113,8 +114,8 @@ public class RunInterventionsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid InterventionBody body) {
-    return intervene(workspaceId, runId, idempotencyKey,
-        command -> requestPause
+    return intervene(workspaceId, RequestPause.REQUIRED, runId,
+        idempotencyKey, command -> requestPause
             .execute(request(workspaceId, runId, body, command)));
   }
 
@@ -134,16 +135,16 @@ public class RunInterventionsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid InterventionBody body) {
-    return intervene(workspaceId, runId, idempotencyKey,
-        command -> requestResumption
+    return intervene(workspaceId, RequestResumption.REQUIRED, runId,
+        idempotencyKey, command -> requestResumption
             .execute(request(workspaceId, runId, body, command)));
   }
 
   private Uni<RestResponse<RunResponse>> intervene(String workspaceId,
-      String runId, String idempotencyKey,
+      RunPermission required, String runId, String idempotencyKey,
       Function<CommandRequest, Uni<ProcessRun>> intervention) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
-    return commands.run(workspace, new RunId(runId), idempotencyKey,
+    return commands.run(workspace, required, new RunId(runId), idempotencyKey,
         command -> intervention.apply(command)
             .map(RunInterventionsResource::accepted),
         receipt -> Uni.createFrom().item(accepted(receipt.result())));
