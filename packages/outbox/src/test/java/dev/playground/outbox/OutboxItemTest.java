@@ -17,7 +17,7 @@ class OutboxItemTest {
   @Test
   void writesTheEnvelopeWithThePendingKeysOfAMessage() {
     Map<String, AttributeValue> item = OutboxItem.of("w-1", Samples.start(),
-        NOW, NOW.plusSeconds(604800), Messages.withSchemas());
+        NOW, NOW.plusSeconds(604800), Messages.withSchemas(), Samples.CHANGE);
 
     assertEquals("WS#w-1#OUTBOX#e-1", item.get("pk").s());
     assertEquals("EVENT", item.get("sk").s());
@@ -42,7 +42,7 @@ class OutboxItemTest {
   @Test
   void leavesAnInternalFactOutOfThePendingIndex() {
     Map<String, AttributeValue> item = OutboxItem.of("w-1", Samples.cancel(),
-        NOW, NOW, Messages.withSchemas());
+        NOW, NOW, Messages.withSchemas(), Samples.CHANGE);
 
     assertFalse(item.containsKey("gsi3pk"));
     assertFalse(item.containsKey("gsi3sk"));
@@ -54,7 +54,8 @@ class OutboxItemTest {
   void keepsAnInternalCommandOfTheServiceInThePendingIndex() {
     Map<String, AttributeValue> item = OutboxItem.of("w-1", Samples.cancel(),
         NOW, NOW,
-        Messages.withSchemasAndCommands(Set.of("run.cancel-requested.v1")));
+        Messages.withSchemasAndCommands(Set.of("run.cancel-requested.v1")),
+        Samples.CHANGE);
 
     assertTrue(OutboxItem.isPending(item));
   }

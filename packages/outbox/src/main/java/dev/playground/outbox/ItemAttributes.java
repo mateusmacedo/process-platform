@@ -2,6 +2,7 @@ package dev.playground.outbox;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -53,5 +54,13 @@ public final class ItemAttributes {
 
   public static String sortable(Instant instant) {
     return SORTABLE.format(instant);
+  }
+
+  /**
+   * O instante de uma chave de índice, o inverso de {@link #sortable}; falha
+   * com {@code DateTimeParseException} quando o texto não está no formato.
+   */
+  static Instant fromSortable(String text) {
+    return ZonedDateTime.parse(text, SORTABLE).toInstant();
   }
 }

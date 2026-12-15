@@ -14,6 +14,8 @@ final class Samples {
   static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
   static final OutboxSettings SETTINGS = new OutboxSettings("board-test",
       "arn:aws:events:us-east-1:000000000000:event-bus/domain-test");
+  static final ChangeLog.Entry CHANGE = new ChangeLog.Entry("card",
+      ChangeLog.Scope.NONE.withBoard("b-1").withCard("c-1"));
   static final String START_BODY = "{\"runId\":\"r-1\",\"cardId\":\"c-1\","
       + "\"boardId\":\"b-1\",\"bindingKey\":\"contract-review\","
       + "\"bindingVersion\":3,\"processId\":\"p-1\",\"processVersion\":5,"
@@ -41,6 +43,6 @@ final class Samples {
   static Map<String, AttributeValue> pending(OutboxEvent event) {
     return OutboxItem.of("w-1", event, NOW.minusSeconds(300),
         NOW.plusSeconds(60),
-        Messages.withSchemasAndCommands(Set.of(event.type())));
+        Messages.withSchemasAndCommands(Set.of(event.type())), CHANGE);
   }
 }
