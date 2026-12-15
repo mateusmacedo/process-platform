@@ -862,15 +862,21 @@ start_expiry_scenario() {
   ok "tarefa ${found_task} com prazo de 1 minuto e política open-incident aberta na execução ${expiry_run}"
 }
 
+# WHY: o vencimento chega ao task por outra mensagem (task.withdrawn.v1), sem
+# ordem com o incidente do run; a tarefa fica expired pouco depois de ele abrir.
+expiry_task_expired() {
+  expired_task="$(task_of "${expiry_run}" approve-expiring expired)"
+  [[ -n "${expired_task}" ]]
+}
+
 finish_expiry_scenario() {
-  local elapsed incident expired_task new_task
+  local elapsed incident new_task
   watched_incident_run="${expiry_run}"
   wait_until "o incidente da tarefa vencida abrir" watched_incident_open
   incident="${found_incident}"
   elapsed=$(($(millis) - expiry_started_at))
   ((elapsed >= 55000)) || fail "a tarefa de 1 minuto venceu em ${elapsed} ms"
-  expired_task="$(task_of "${expiry_run}" approve-expiring expired)"
-  [[ -n "${expired_task}" ]] || fail "a tarefa vencida não ficou expired no task"
+  wait_until "a tarefa vencida ficar expired no task" expiry_task_expired
   call 200 GET "${incidents_url}?state=open"
   jq -e --arg run "${expiry_run}" --arg incident "${incident}" '.items[] | select(.runId == $run and .incidentId == $incident)
       | .cause == "task-expired" and .step == "approve-expiring" and .state == "open"
