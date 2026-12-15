@@ -22,6 +22,8 @@ import java.util.function.Supplier;
 /** Acrescenta a coluna no fim do quadro. */
 public final class AddColumn {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   public record Command(WorkspaceId workspace, BoardId board, String name,
       CommandRequest request) {
 
@@ -49,7 +51,7 @@ public final class AddColumn {
 
   public Uni<Column> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> BoardLookup
             .require(boards, command.workspace(), command.board())

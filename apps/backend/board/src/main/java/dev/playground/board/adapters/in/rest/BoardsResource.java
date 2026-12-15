@@ -103,7 +103,7 @@ public class BoardsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid BoardRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, CreateBoard.REQUIRED, idempotencyKey,
         command -> createBoard
             .execute(new CreateBoard.Command(new WorkspaceId(workspaceId),
                 request.name(), request.prefix(), command))
@@ -158,7 +158,7 @@ public class BoardsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid BoardChangesRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, EditBoard.REQUIRED, idempotencyKey,
         command -> editBoard
             .execute(new EditBoard.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), Revisions.fromIfMatch(ifMatch),
@@ -188,7 +188,7 @@ public class BoardsResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, DeleteBoard.REQUIRED, idempotencyKey,
         command -> deleteBoard.execute(new DeleteBoard.Command(
             new WorkspaceId(workspaceId), new BoardId(boardId),
             Revisions.fromIfMatch(ifMatch), command)),

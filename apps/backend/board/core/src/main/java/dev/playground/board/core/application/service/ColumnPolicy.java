@@ -27,6 +27,8 @@ import java.util.Objects;
  */
 final class ColumnPolicy {
 
+  static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "A coluna recebeu outras mudanças ao"
       + " mesmo tempo. Tente de novo.";
 
@@ -55,7 +57,7 @@ final class ColumnPolicy {
 
   Uni<Column> apply(ColumnTarget target, Intention intention) {
     return grants.in(target.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
             .retrying(() -> attempt(target, context, intention), BUSY));

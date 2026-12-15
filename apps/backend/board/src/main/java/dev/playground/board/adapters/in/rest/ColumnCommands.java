@@ -4,6 +4,7 @@ import dev.playground.board.persistence.Outcome;
 import dev.playground.board.persistence.Receipt;
 import dev.playground.board.core.application.service.ColumnTarget;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -33,8 +34,9 @@ public class ColumnCommands {
   }
 
   Uni<RestResponse<ColumnResponse>> run(Addressed addressed,
-      String idempotencyKey, Function<ColumnTarget, Uni<Column>> intention) {
-    return commands.run(addressed.workspaceId(), idempotencyKey,
+      BoardPermission required, String idempotencyKey,
+      Function<ColumnTarget, Uni<Column>> intention) {
+    return commands.run(addressed.workspaceId(), required, idempotencyKey,
         command -> intention
             .apply(new ColumnTarget(new WorkspaceId(addressed.workspaceId()),
                 new BoardId(addressed.boardId()),

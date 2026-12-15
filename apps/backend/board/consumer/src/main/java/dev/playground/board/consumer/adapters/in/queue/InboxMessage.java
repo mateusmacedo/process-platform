@@ -1,17 +1,21 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
  * Uma mensagem da {@code board-inbox}: o id que o SQS dá a ela e o evento do
  * barramento que ela leva, com o tipo ({@code detail-type}) e o envelope
- * ({@code detail}: {@code eventId}, {@code workspaceId}, {@code correlationId}
- * e o corpo).
+ * ({@code detail}: {@code eventId}, {@code workspaceId}, {@code correlationId},
+ * a revisão do agregado que o produziu ({@code aggregateVersion}, zero quando
+ * falta), o instante do fato ({@code occurredAt}, quando veio) e o corpo).
  */
 public record InboxMessage(String messageId, String type, String eventId,
-    String workspaceId, String correlationId, JsonNode body) {
+    String workspaceId, String correlationId, long aggregateVersion,
+    Optional<Instant> occurredAt, JsonNode body) {
 
   public InboxMessage {
     Objects.requireNonNull(messageId, "messageId");
@@ -19,7 +23,15 @@ public record InboxMessage(String messageId, String type, String eventId,
     Objects.requireNonNull(eventId, "eventId");
     Objects.requireNonNull(workspaceId, "workspaceId");
     Objects.requireNonNull(correlationId, "correlationId");
+    Objects.requireNonNull(occurredAt, "occurredAt");
     Objects.requireNonNull(body, "body");
+  }
+
+  /** A mensagem sem a revisão nem o instante do fato. */
+  public InboxMessage(String messageId, String type, String eventId,
+      String workspaceId, String correlationId, JsonNode body) {
+    this(messageId, type, eventId, workspaceId, correlationId, 0,
+        Optional.empty(), body);
   }
 
   /**
@@ -40,7 +52,16 @@ public record InboxMessage(String messageId, String type, String eventId,
       return Optional.empty();
     }
     return Optional.of(new InboxMessage(messageId, type, eventId, workspaceId,
-        correlationId, body));
+        correlationId, Math.max(0, detail.path("aggregateVersion").asLong(0)),
+        instantOf(detail.path("occurredAt").asText("")), body));
+  }
+
+  private static Optional<Instant> instantOf(String text) {
+    try {
+      return Optional.of(Instant.parse(text));
+    } catch (DateTimeParseException unreadable) {
+      return Optional.empty();
+    }
   }
 
   /** O texto de um campo do corpo; vazio quando ele falta. */

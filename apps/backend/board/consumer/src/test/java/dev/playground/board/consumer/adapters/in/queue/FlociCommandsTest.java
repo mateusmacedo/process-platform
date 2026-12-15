@@ -1,6 +1,7 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -55,6 +56,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +75,9 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.sqs.SqsAsyncClient;
+import software.amazon.awssdk.services.sqs.model.Message;
+import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 
 /**
  * A função {@code commands} contra a tabela {@code playground-local-board} do
@@ -104,6 +109,9 @@ class FlociCommandsTest {
       .builder().apiCallAttemptTimeout(Duration.ofSeconds(30))
       .apiCallTimeout(PATIENCE).build();
   private final DynamoDbAsyncClient dynamo = DynamoDbAsyncClient.builder()
+      .endpointOverride(FLOCI).region(Region.US_EAST_1)
+      .credentialsProvider(FAKE).overrideConfiguration(patience).build();
+  private final SqsAsyncClient sqs = SqsAsyncClient.builder()
       .endpointOverride(FLOCI).region(Region.US_EAST_1)
       .credentialsProvider(FAKE).overrideConfiguration(patience).build();
   private final Clock clock = Clock.systemUTC();
@@ -176,6 +184,85 @@ class FlociCommandsTest {
     assertEquals("applied", body.path("result").asText());
     assertEquals(contracts.analysis().value(),
         body.path("columnId").asText());
+  }
+
+  /**
+   * O reprocessamento da DLQ pelo redrive nativo do SQS
+   * ({@code StartMessageMoveTask}): a mensagem volta com o mesmo corpo e o
+   * mesmo {@code eventId}, o recibo descarta a segunda aplicação, e o recibo
+   * dura mais que a DLQ guarda. As filas do teste são temporárias, para a
+   * função {@code commands} implantada não consumir a mensagem antes.
+   */
+  @Test
+  void appliesTheMilestoneOnceWhenTheMessageComesBackFromTheDlq()
+      throws IOException {
+    Contracts contracts = contracts();
+    CardId card = runningCard(contracts);
+    String eventId = UUID.randomUUID().toString();
+    ObjectNode request = message("card.milestone-requested.v1", eventId,
+        JSON.createObjectNode().put("runId", runOf(card)).put("cardId",
+            card.value()).put("boardId", contracts.board().value())
+            .put("milestone", "Em análise"));
+    assertEquals(0, failures(handle(request)));
+    String suffix = UUID.randomUUID().toString().substring(0, 8);
+    String dlqUrl = awaited(sqs.createQueue(create -> create
+        .queueName("redrive-dlq-" + suffix))).queueUrl();
+    String dlqArn = arnOf(dlqUrl);
+    String inboxUrl = awaited(sqs.createQueue(create -> create
+        .queueName("redrive-inbox-" + suffix).attributes(Map.of(
+            QueueAttributeName.REDRIVE_POLICY,
+            "{\"deadLetterTargetArn\":\"" + dlqArn
+                + "\",\"maxReceiveCount\":\"5\"}"))))
+        .queueUrl();
+    try {
+      awaited(sqs.sendMessage(send -> send.queueUrl(dlqUrl)
+          .messageBody(request.toString())));
+
+      awaited(sqs.startMessageMoveTask(move -> move.sourceArn(dlqArn)
+          .destinationArn(arnOf(inboxUrl))));
+      Message redriven = receivedFrom(inboxUrl);
+      JsonNode event = JSON.readTree(redriven.body());
+
+      assertEquals(eventId, event.path("detail").path("eventId").asText());
+      assertEquals(0, failures(handle((ObjectNode) event)));
+      assertEquals(contracts.analysis(), stored(card).column());
+      assertEquals(1, answersTo(card).size());
+      assertTrue(receiptExpiry(eventId).isAfter(
+          Instant.now().plus(Duration.ofDays(22))));
+    } finally {
+      awaited(sqs.deleteQueue(delete -> delete.queueUrl(inboxUrl)));
+      awaited(sqs.deleteQueue(delete -> delete.queueUrl(dlqUrl)));
+    }
+  }
+
+  private String arnOf(String queueUrl) {
+    return awaited(sqs.getQueueAttributes(read -> read.queueUrl(queueUrl)
+        .attributeNames(QueueAttributeName.QUEUE_ARN))).attributes()
+        .get(QueueAttributeName.QUEUE_ARN);
+  }
+
+  /** A mensagem que o redrive levou para a fila, com até 30 s de espera. */
+  private Message receivedFrom(String queueUrl) {
+    Instant giveUp = Instant.now().plus(Duration.ofSeconds(30));
+    while (Instant.now().isBefore(giveUp)) {
+      List<Message> received = awaited(sqs.receiveMessage(receive -> receive
+          .queueUrl(queueUrl).waitTimeSeconds(5).maxNumberOfMessages(1)))
+          .messages();
+      if (!received.isEmpty()) {
+        return received.get(0);
+      }
+    }
+    throw new AssertionError("o redrive não levou a mensagem para a fila");
+  }
+
+  private Instant receiptExpiry(String eventId) {
+    Map<String, AttributeValue> receipt = awaited(dynamo.getItem(read -> read
+        .tableName(TABLE).consistentRead(true).key(Map.of("pk",
+            AttributeValue.fromS("WS#" + workspace.value()
+                + "#IDEMPOTENCY#system#" + eventId),
+            "sk", AttributeValue.fromS("RECEIPT")))))
+        .item();
+    return Instant.ofEpochSecond(Long.parseLong(receipt.get("expiresAt").n()));
   }
 
   @Test

@@ -27,6 +27,8 @@ import java.util.Objects;
  */
 public final class RestoreCard {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "O cartão, os descendentes ou as"
       + " colunas receberam outras mudanças ao mesmo tempo. Tente restaurar"
       + " de novo.";
@@ -56,7 +58,7 @@ public final class RestoreCard {
   public Uni<CardView> execute(Command command) {
     CardTarget target = command.target();
     return grants.in(target.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
             .retrying(() -> attempt(target, context), BUSY));

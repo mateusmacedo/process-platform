@@ -79,6 +79,7 @@ public class CardLabelsResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        AddCardLabel.REQUIRED,
         target -> addCardLabel.execute(
             new AddCardLabel.Command(target, new LabelId(labelId))));
   }
@@ -99,6 +100,7 @@ public class CardLabelsResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        RemoveCardLabel.REQUIRED,
         target -> removeCardLabel.execute(
             new RemoveCardLabel.Command(target, new LabelId(labelId))));
   }

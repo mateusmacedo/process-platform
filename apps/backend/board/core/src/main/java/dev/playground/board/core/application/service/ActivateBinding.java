@@ -43,6 +43,8 @@ import java.util.Set;
  */
 public final class ActivateBinding {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "O vínculo recebeu outra ativação ao"
       + " mesmo tempo. Tente ativá-lo de novo.";
 
@@ -87,7 +89,7 @@ public final class ActivateBinding {
     Objects.requireNonNull(command, "command");
     WorkspaceId workspace = command.workspace();
     return grants.in(workspace)
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> BoardLookup
             .require(reads.boards(), workspace, command.board())

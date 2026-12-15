@@ -118,7 +118,7 @@ public class BoardBindingsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid BindingRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, ActivateBinding.REQUIRED, idempotencyKey,
         command -> activateBinding
             .execute(new ActivateBinding.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), new BindingKey(bindingKey),
@@ -163,7 +163,7 @@ public class BoardBindingsResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, RemoveBinding.REQUIRED, idempotencyKey,
         command -> removeBinding
             .execute(new RemoveBinding.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), new BindingKey(bindingKey),

@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.WipLimit;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -14,6 +15,8 @@ import java.util.Objects;
  * limite, e o limite não pode ficar abaixo dos cartões que a coluna já tem.
  */
 public final class SetWipLimit {
+
+  public static final BoardPermission REQUIRED = ColumnPolicy.REQUIRED;
 
   public record Command(ColumnTarget target, WipLimit limit) {
 

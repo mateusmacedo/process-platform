@@ -22,8 +22,11 @@ import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 import java.time.Clock;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -42,6 +45,10 @@ import java.util.function.Supplier;
  * {@code task_delegated} ({@link WriteAttempts}).
  */
 public final class DelegateTask {
+
+  public static final Set<BoardPermission> REQUIRED = Collections
+      .unmodifiableSet(EnumSet.of(BoardPermission.UPDATE,
+          BoardPermission.COMPLETE_TASKS));
 
   private static final String BUSY = "O cartão, o quadro ou a coluna"
       + " receberam outras mudanças ao mesmo tempo. Tente delegar de novo.";
@@ -82,10 +89,9 @@ public final class DelegateTask {
   public Uni<CardView> execute(Command command) {
     Objects.requireNonNull(command, "command");
     CardId child = ids.get();
-    return grants.in(command.workspace()).invoke(granted -> {
-      granted.require(BoardPermission.UPDATE);
-      granted.require(BoardPermission.COMPLETE_TASKS);
-    }).map(granted -> command.request().by(Actor.of(granted.person())))
+    return grants.in(command.workspace())
+        .invoke(granted -> REQUIRED.forEach(granted::require))
+        .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> taskOf(command)
             .flatMap(task -> WriteAttempts.retrying(
                 () -> attempt(command, task, child, context), BUSY)));

@@ -29,6 +29,8 @@ import java.util.Optional;
  */
 public final class EditCardType {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   public record Command(WorkspaceId workspace, BoardId board, CardTypeId type,
       Revision expected, Optional<String> name, Optional<Color> color,
       CommandRequest request) {
@@ -59,7 +61,7 @@ public final class EditCardType {
 
   public Uni<CardType> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> BoardLookup
             .require(boards, command.workspace(), command.board())

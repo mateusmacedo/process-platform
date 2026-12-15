@@ -85,6 +85,7 @@ public class CardArchivalResource {
     return cardCommands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        ArchiveCard.REQUIRED,
         target -> archiveCard.execute(new ArchiveCard.Command(target)));
   }
 
@@ -121,6 +122,7 @@ public class CardArchivalResource {
     return cardCommands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        RestoreCard.REQUIRED,
         target -> restoreCard.execute(new RestoreCard.Command(target)));
   }
 }

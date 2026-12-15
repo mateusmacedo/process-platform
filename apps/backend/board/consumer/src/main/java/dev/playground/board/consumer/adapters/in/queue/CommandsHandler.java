@@ -8,14 +8,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.application.service.Handling;
+import dev.playground.outbox.LogContext;
+import dev.playground.outbox.MetricLines;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.jboss.logging.Logger;
@@ -27,6 +31,11 @@ import org.jboss.logging.Logger;
  * que falharam, que o SQS entrega de novo e, depois das tentativas, leva para
  * a DLQ; a repetição de uma mensagem já aplicada cai no recibo do
  * {@code eventId} e não muda nada.
+ *
+ * <p>
+ * Cada mensagem loga com as chaves de correlação dela no MDC e mede a idade
+ * do fato ao chegar ({@code MessageAge}); o marco aplicado mede também o
+ * atraso até o cartão atualizado ({@code MilestoneToCardDelay}).
  */
 @Named("commands")
 public class CommandsHandler implements RequestStreamHandler {
@@ -36,11 +45,20 @@ public class CommandsHandler implements RequestStreamHandler {
 
   private final ObjectMapper json;
   private final Inbox inbox;
+  private final MetricLines metrics;
+  private final Clock clock;
 
   @Inject
   public CommandsHandler(ObjectMapper json, Inbox inbox) {
+    this(json, inbox, MetricLines.ofThisApplication(), Clock.systemUTC());
+  }
+
+  CommandsHandler(ObjectMapper json, Inbox inbox, MetricLines metrics,
+      Clock clock) {
     this.json = Objects.requireNonNull(json, "json");
     this.inbox = Objects.requireNonNull(inbox, "inbox");
+    this.metrics = Objects.requireNonNull(metrics, "metrics");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   @Override
@@ -68,7 +86,18 @@ public class CommandsHandler implements RequestStreamHandler {
           + " queue and then to the DLQ messageId=%s", messageId);
       return false;
     }
-    return applied(message.get());
+    InboxMessage received = message.get();
+    try (LogContext scope = LogContext.open(LogContext.ofMessage(
+        received.workspaceId(), received.correlationId(), received.body()))) {
+      measureAge(received, MetricLines.MESSAGE_AGE);
+      return applied(received);
+    }
+  }
+
+  private void measureAge(InboxMessage message, String metric) {
+    message.occurredAt().ifPresent(occurredAt -> metrics.milliseconds(metric,
+        Duration.between(occurredAt, clock.instant()),
+        Map.of("messageType", message.type())));
   }
 
   private Optional<InboxMessage> messageOf(String messageId, String body) {
@@ -86,6 +115,10 @@ public class CommandsHandler implements RequestStreamHandler {
       LOG.infof("Inbox message handled messageId=%s eventId=%s type=%s"
           + " result=%s detail=%s", message.messageId(), message.eventId(),
           message.type(), handling.kind(), handling.detail());
+      if (InboxCommands.MILESTONE_REQUESTED.equals(message.type())
+          && handling.kind() == Handling.Kind.APPLIED) {
+        measureAge(message, MetricLines.MILESTONE_TO_CARD_DELAY);
+      }
       return true;
     } catch (RuntimeException failure) {
       LOG.warnf(failure, "Inbox message failed; SQS delivers it again"

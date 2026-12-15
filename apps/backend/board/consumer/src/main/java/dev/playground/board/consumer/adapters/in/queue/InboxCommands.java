@@ -67,7 +67,7 @@ public class InboxCommands implements Inbox {
         .item(() -> new ApplyMilestone.Command(deliveryOf(message),
             new RunId(message.text("runId")),
             new CardId(message.text("cardId")),
-            required(message, "milestone")))
+            required(message, "milestone"), message.aggregateVersion()))
         .flatMap(applyMilestone::execute);
   }
 

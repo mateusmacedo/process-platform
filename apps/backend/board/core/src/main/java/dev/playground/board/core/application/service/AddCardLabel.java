@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
@@ -10,6 +11,8 @@ import java.util.Objects;
 
 /** Põe no cartão uma etiqueta do catálogo do quadro dele. */
 public final class AddCardLabel {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target, LabelId label) {
 

@@ -19,6 +19,8 @@ import java.util.function.Supplier;
 /** Cria o quadro no workspace, sem colunas, regras nem coluna de conclusão. */
 public final class CreateBoard {
 
+  public static final BoardPermission REQUIRED = BoardPermission.CREATE;
+
   public record Command(WorkspaceId workspace, String name,
       CodePrefix codePrefix, CommandRequest request) {
 
@@ -44,7 +46,7 @@ public final class CreateBoard {
 
   public Uni<Board> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.CREATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> create(command, context));
   }

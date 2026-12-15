@@ -80,6 +80,7 @@ public class CardCapacityRetriesResource {
     return cardCommands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        RetryCapacityWait.REQUIRED,
         target -> retryCapacityWait
             .execute(new RetryCapacityWait.Command(target)));
   }

@@ -2,6 +2,7 @@ package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardNesting;
@@ -24,6 +25,8 @@ import java.util.Optional;
  * de antes o perde, na mesma gravação do cartão.
  */
 public final class SetCardParent {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target, CardId parent) {
 

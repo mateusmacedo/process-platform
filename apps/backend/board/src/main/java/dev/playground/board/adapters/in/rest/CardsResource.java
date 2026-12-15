@@ -107,7 +107,7 @@ public class CardsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardChangesRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, EditCard.REQUIRED, idempotencyKey,
         command -> editCard
             .execute(new EditCard.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), Revisions.fromIfMatch(ifMatch),
@@ -157,7 +157,7 @@ public class CardsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardMoveRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, MoveCard.REQUIRED, idempotencyKey,
         command -> moveCard
             .execute(new MoveCard.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), request.target(), request.before(),

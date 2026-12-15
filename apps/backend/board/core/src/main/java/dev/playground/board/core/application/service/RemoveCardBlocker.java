@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardBlocking;
 import dev.playground.board.core.domain.model.CardId;
@@ -17,6 +18,8 @@ import java.util.Optional;
  * levar o título dele.
  */
 public final class RemoveCardBlocker {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target, CardId blocker) {
 

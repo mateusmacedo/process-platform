@@ -20,6 +20,8 @@ import java.util.function.Supplier;
 /** Acrescenta o comentário da pessoa que faz o pedido ao cartão. */
 public final class AddComment {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   public record Command(WorkspaceId workspace, CardId card, String text,
       CommandRequest request) {
 
@@ -47,7 +49,7 @@ public final class AddComment {
 
   public Uni<Comment> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> CardLookup
             .require(cards, command.workspace(), command.card())

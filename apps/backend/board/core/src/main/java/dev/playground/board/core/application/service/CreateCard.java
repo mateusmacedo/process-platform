@@ -45,6 +45,8 @@ import java.util.function.Supplier;
  */
 public final class CreateCard {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "O quadro recebeu outras mudanças ao"
       + " mesmo tempo. Tente criar o cartão de novo.";
 
@@ -94,7 +96,7 @@ public final class CreateCard {
   public Uni<CardView> execute(Command command) {
     CardId id = ids.get();
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
             .retrying(() -> attempt(command, id, context), BUSY));

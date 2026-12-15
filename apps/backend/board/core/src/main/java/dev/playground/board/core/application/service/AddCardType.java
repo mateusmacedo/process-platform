@@ -25,6 +25,8 @@ import java.util.function.Supplier;
 /** Acrescenta o tipo de cartão ao catálogo do quadro, com os campos dele. */
 public final class AddCardType {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   public record Command(WorkspaceId workspace, BoardId board, String name,
       Color color, CardFields fields, CommandRequest request) {
 
@@ -54,7 +56,7 @@ public final class AddCardType {
 
   public Uni<CardType> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> BoardLookup
             .require(boards, command.workspace(), command.board())

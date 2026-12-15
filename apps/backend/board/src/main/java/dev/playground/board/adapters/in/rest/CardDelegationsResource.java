@@ -85,7 +85,7 @@ public class CardDelegationsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid DelegationRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, DelegateTask.REQUIRED, idempotencyKey,
         command -> delegateTask
             .execute(new DelegateTask.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), request.task(), command))

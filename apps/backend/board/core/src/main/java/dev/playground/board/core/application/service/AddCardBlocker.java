@@ -2,6 +2,7 @@ package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardBlocking;
 import dev.playground.board.core.domain.model.CardId;
@@ -20,6 +21,8 @@ import java.util.Objects;
  * por uma cadeia de bloqueadores, porque a dependência fecharia um ciclo.
  */
 public final class AddCardBlocker {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target, CardId blocker) {
 

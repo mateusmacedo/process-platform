@@ -79,6 +79,7 @@ public class CardAssigneeResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        AssignCard.REQUIRED,
         target -> assignCard
             .execute(new AssignCard.Command(target, request.person())));
   }
@@ -98,6 +99,7 @@ public class CardAssigneeResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        UnassignCard.REQUIRED,
         unassignCard::execute);
   }
 }

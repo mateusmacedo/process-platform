@@ -29,6 +29,8 @@ import java.util.Objects;
  */
 public final class RemoveColumn {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   public record Command(WorkspaceId workspace, BoardId board, ColumnId column,
       Revision expected, CommandRequest request) {
 
@@ -58,7 +60,7 @@ public final class RemoveColumn {
 
   public Uni<Void> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> BoardLookup
             .require(boards, command.workspace(), command.board())

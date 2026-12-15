@@ -94,7 +94,7 @@ public class ColumnsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid ColumnRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, AddColumn.REQUIRED, idempotencyKey,
         command -> addColumn
             .execute(new AddColumn.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), request.name(), command))
@@ -117,7 +117,7 @@ public class ColumnsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid ColumnChangesRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, EditColumn.REQUIRED, idempotencyKey,
         command -> editColumn
             .execute(new EditColumn.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), new ColumnId(columnId),
@@ -136,7 +136,7 @@ public class ColumnsResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, RemoveColumn.REQUIRED, idempotencyKey,
         command -> removeColumn.execute(new RemoveColumn.Command(
             new WorkspaceId(workspaceId), new BoardId(boardId),
             new ColumnId(columnId), Revisions.fromIfMatch(ifMatch), command)),
@@ -160,6 +160,7 @@ public class ColumnsResource {
       @NotNull @Valid ColumnMoveRequest request) {
     return columnCommands.run(
         new ColumnCommands.Addressed(workspaceId, boardId, columnId, ifMatch),
+        RepositionColumn.REQUIRED,
         idempotencyKey, target -> repositionColumn.execute(
             new RepositionColumn.Command(target, request.index())));
   }

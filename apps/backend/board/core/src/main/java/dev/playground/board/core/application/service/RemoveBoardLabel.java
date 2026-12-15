@@ -2,6 +2,7 @@ package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.Revision;
@@ -19,6 +20,8 @@ import java.util.Optional;
  * a tira de todos os cartões.
  */
 public final class RemoveBoardLabel {
+
+  public static final BoardPermission REQUIRED = BoardPolicy.REQUIRED;
 
   public record Command(WorkspaceId workspace, BoardId board, LabelId label,
       Revision expected, CommandRequest request) {

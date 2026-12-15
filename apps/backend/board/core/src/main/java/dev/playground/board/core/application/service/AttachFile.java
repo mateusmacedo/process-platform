@@ -4,6 +4,7 @@ import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentContent;
 import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.AttachmentFiles;
@@ -26,6 +27,8 @@ import java.util.function.Supplier;
  * sem anexo, que nenhuma leitura alcança.
  */
 public final class AttachFile {
+
+  public static final BoardPermission REQUIRED = AttachmentWrites.REQUIRED;
 
   public record Command(CardTarget target, String name,
       AttachmentContent content) {

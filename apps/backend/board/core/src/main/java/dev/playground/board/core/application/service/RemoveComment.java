@@ -20,6 +20,8 @@ import java.util.Objects;
 /** Remove o comentário do cartão; só quem o escreveu o remove. */
 public final class RemoveComment {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   public record Command(WorkspaceId workspace, CardId card, CommentId comment,
       CommandRequest request) {
 
@@ -46,7 +48,7 @@ public final class RemoveComment {
 
   public Uni<Void> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> CardLookup
             .require(cards, command.workspace(), command.card())

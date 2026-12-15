@@ -95,7 +95,7 @@ public class CardCommentsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CommentRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, AddComment.REQUIRED, idempotencyKey,
         command -> addComment
             .execute(new AddComment.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), request.text(), command))
@@ -118,7 +118,7 @@ public class CardCommentsResource {
       @RestPath @NotBlank String cardId, @RestPath @NotBlank String commentId,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, RemoveComment.REQUIRED, idempotencyKey,
         command -> removeComment.execute(new RemoveComment.Command(
             new WorkspaceId(workspaceId), new CardId(cardId),
             new CommentId(commentId), command)),

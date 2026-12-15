@@ -29,6 +29,8 @@ import java.util.function.Supplier;
  */
 public final class ConvertChecklistItem {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "O cartão ou a coluna receberam outras"
       + " mudanças ao mesmo tempo. Tente de novo.";
 
@@ -61,7 +63,7 @@ public final class ConvertChecklistItem {
     CardId child = ids.get();
     CardTarget target = command.target();
     return grants.in(target.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
             .retrying(() -> attempt(command, child, context), BUSY));

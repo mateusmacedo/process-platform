@@ -85,7 +85,7 @@ public class BoardLabelsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid BoardLabelRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, AddBoardLabel.REQUIRED, idempotencyKey,
         command -> addBoardLabel
             .execute(new AddBoardLabel.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), request.name(), request.toColor(),
@@ -118,7 +118,7 @@ public class BoardLabelsResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid BoardLabelChangesRequest request) {
     LabelId label = new LabelId(labelId);
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, EditBoardLabel.REQUIRED, idempotencyKey,
         command -> editBoardLabel
             .execute(new EditBoardLabel.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), label, Revisions.fromIfMatch(ifMatch),
@@ -147,7 +147,7 @@ public class BoardLabelsResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, RemoveBoardLabel.REQUIRED, idempotencyKey,
         command -> removeBoardLabel
             .execute(new RemoveBoardLabel.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), new LabelId(labelId),

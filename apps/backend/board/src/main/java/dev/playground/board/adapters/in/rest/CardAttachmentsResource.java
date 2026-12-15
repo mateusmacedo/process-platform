@@ -123,7 +123,7 @@ public class CardAttachmentsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid AttachmentFileRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, AttachFile.REQUIRED, idempotencyKey,
         command -> attachFile
             .execute(new AttachFile.Command(
                 target(workspaceId, cardId, ifMatch, command), request.name(),
@@ -158,7 +158,7 @@ public class CardAttachmentsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid AttachmentLinkRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, AttachLink.REQUIRED, idempotencyKey,
         command -> attachLink
             .execute(new AttachLink.Command(
                 target(workspaceId, cardId, ifMatch, command), request.name(),
@@ -190,7 +190,7 @@ public class CardAttachmentsResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, RemoveAttachment.REQUIRED, idempotencyKey,
         command -> removeAttachment.execute(new RemoveAttachment.Command(
             target(workspaceId, cardId, ifMatch, command),
             new AttachmentId(attachmentId))),

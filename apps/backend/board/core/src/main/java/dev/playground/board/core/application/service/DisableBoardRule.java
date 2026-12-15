@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -10,6 +11,8 @@ import java.util.Objects;
 
 /** Desliga uma regra do quadro. */
 public final class DisableBoardRule {
+
+  public static final BoardPermission REQUIRED = BoardPolicy.REQUIRED;
 
   public record Command(BoardTarget target, BoardRule rule) {
 

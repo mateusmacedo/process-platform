@@ -30,6 +30,8 @@ import java.util.function.Supplier;
  */
 public final class StartCardRun {
 
+  public static final BoardPermission REQUIRED = BoardPermission.START_EXECUTIONS;
+
   private static final String BUSY = "O cartão recebeu outras mudanças ao"
       + " mesmo tempo. Tente iniciar a execução de novo.";
 
@@ -64,7 +66,7 @@ public final class StartCardRun {
   public Uni<CardView> execute(Command command) {
     Objects.requireNonNull(command, "command");
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.START_EXECUTIONS))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
             .retrying(() -> attempt(command, context), BUSY));

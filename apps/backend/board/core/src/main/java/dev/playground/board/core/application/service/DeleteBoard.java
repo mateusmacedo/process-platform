@@ -18,6 +18,8 @@ import java.util.Objects;
 /** Exclui o quadro sem cartões, sobre a revisão que quem pede leu. */
 public final class DeleteBoard {
 
+  public static final BoardPermission REQUIRED = BoardPermission.DELETE;
+
   public record Command(WorkspaceId workspace, BoardId board,
       Revision expected, CommandRequest request) {
 
@@ -41,7 +43,7 @@ public final class DeleteBoard {
 
   public Uni<Void> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.DELETE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> BoardLookup
             .require(boards, command.workspace(), command.board())

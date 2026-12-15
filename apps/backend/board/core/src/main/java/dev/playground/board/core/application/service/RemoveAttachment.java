@@ -2,6 +2,7 @@ package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentId;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.AttachmentFiles;
 import dev.playground.board.core.domain.port.out.Attachments;
@@ -20,6 +21,8 @@ import java.util.Objects;
  * comando continua valendo.
  */
 public final class RemoveAttachment {
+
+  public static final BoardPermission REQUIRED = AttachmentWrites.REQUIRED;
 
   public record Command(CardTarget target, AttachmentId attachment) {
 

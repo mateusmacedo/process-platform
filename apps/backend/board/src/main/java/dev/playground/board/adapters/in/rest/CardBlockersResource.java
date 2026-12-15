@@ -81,6 +81,7 @@ public class CardBlockersResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        AddCardBlocker.REQUIRED,
         target -> addCardBlocker.execute(
             new AddCardBlocker.Command(target, new CardId(blockerId))));
   }
@@ -102,6 +103,7 @@ public class CardBlockersResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        RemoveCardBlocker.REQUIRED,
         target -> removeCardBlocker.execute(
             new RemoveCardBlocker.Command(target, new CardId(blockerId))));
   }

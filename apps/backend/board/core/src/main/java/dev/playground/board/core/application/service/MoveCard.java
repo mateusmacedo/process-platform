@@ -60,6 +60,8 @@ import java.util.function.Supplier;
  */
 public final class MoveCard {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "O cartão ou as colunas receberam outras"
       + " mudanças ao mesmo tempo. Tente mover o cartão de novo.";
 
@@ -101,7 +103,7 @@ public final class MoveCard {
   public Uni<CardView> execute(Command command) {
     Objects.requireNonNull(command, "command");
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .flatMap(granted -> WriteAttempts.retrying(() -> attempt(command,
             granted, command.request().by(Actor.of(granted.person()))),
             BUSY));
