@@ -5,6 +5,7 @@ import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.RunId;
+import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
@@ -38,6 +39,16 @@ import java.util.Set;
  * eventuais: a tarefa gravada agora pode demorar a aparecer. O responsável e
  * quem assumiu a tarefa são gravados pelo {@code save}, com a mesma condição
  * de revisão.
+ *
+ * <p>
+ * NOTE: {@code runStatus} emite, com leitura forte, o que se sabe do controle
+ * da execução, ou {@link RunStatus#unknown} quando nenhum controle chegou;
+ * {@code saveRunStatus} o grava com o registro da chave do contexto numa só
+ * transação, emite o registro com a revisão nova e falha com {@code conflict}
+ * quando a revisão lida já não é a gravada. {@code create} grava também a
+ * condição de o controle da execução ainda ser o de {@code runSeen}, a revisão
+ * lida antes de abrir: a pausa ou o encerramento gravados nesse meio fazem a
+ * criação falhar com {@code conflict}, e a abertura lê de novo.
  */
 public interface Tasks {
 
@@ -45,8 +56,13 @@ public interface Tasks {
 
   Uni<List<HumanTask>> ofRun(WorkspaceId workspace, RunId run);
 
-  Uni<HumanTask> create(WorkspaceId workspace, Change<HumanTask> creation,
+  Uni<RunStatus> runStatus(WorkspaceId workspace, RunId run);
+
+  Uni<RunStatus> saveRunStatus(WorkspaceId workspace, RunStatus status,
       CommandContext context);
+
+  Uni<HumanTask> create(WorkspaceId workspace, Change<HumanTask> creation,
+      RunStatus runSeen, CommandContext context);
 
   Uni<HumanTask> save(WorkspaceId workspace, Change<HumanTask> change,
       CommandContext context);

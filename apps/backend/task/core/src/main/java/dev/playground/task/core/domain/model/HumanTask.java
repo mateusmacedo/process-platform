@@ -106,21 +106,39 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
   }
 
   /**
-   * Abre a tarefa que a execução pediu, aberta à decisão, com o responsável e
-   * o prazo do pedido.
+   * Abre a tarefa que a execução pediu, sem pausa nem encerramento conhecidos
+   * da execução.
    */
   public static Change<HumanTask> open(TaskDispatch dispatch, Authorship by) {
+    return open(dispatch, RunStatus.unknown(dispatch.run()), by);
+  }
+
+  /**
+   * Abre a tarefa que a execução pediu, com o responsável e o prazo do pedido,
+   * no estado que o controle já conhecido da execução daria a ela: fechada
+   * (encerrada), bloqueada (pausada) ou aberta à decisão, com a revisão da
+   * última pausa ou retomada.
+   */
+  public static Change<HumanTask> open(TaskDispatch dispatch, RunStatus status,
+      Authorship by) {
     HumanTask task = new HumanTask(dispatch.task(), dispatch.workspace(),
         dispatch.run(), dispatch.activation(), dispatch.card(),
         dispatch.board(), dispatch.process(), dispatch.step(),
-        dispatch.stepName(), dispatch.form(), TaskState.OPEN,
-        RunPause.unknown(), Optional.empty(), by.at(), Revision.unsaved(),
-        Optional.empty(), dispatch.assignee(), Optional.empty(),
-        dispatch.dueAt());
-    TaskOpened opened = new TaskOpened(by.occurrence(task.id.value()),
-        task.run.value(), task.activation.value(), task.card.value(),
-        task.board.value(), task.process.processId(),
-        task.process.version(), task.step, task.stepName);
+        dispatch.stepName(), dispatch.form(), TaskState.OPEN, status.pause(),
+        Optional.empty(), by.at(), Revision.unsaved(), Optional.empty(),
+        dispatch.assignee(), Optional.empty(), dispatch.dueAt());
+    TaskOpened opened = new TaskOpened(task.occurrence(by), task.run.value(),
+        task.activation.value(), task.card.value(), task.board.value(),
+        task.process.processId(), task.process.version(), task.step,
+        task.stepName);
+    if (status.closed()) {
+      return new Change<>(task.inState(TaskState.CLOSED),
+          List.of(opened, new TaskClosed(task.occurrence(by))));
+    }
+    if (status.pause().paused()) {
+      return new Change<>(task.inState(TaskState.BLOCKED), List.of(opened,
+          new TaskBlocked(task.occurrence(by), status.pause().runVersion())));
+    }
     return Change.of(task, opened);
   }
 
@@ -397,6 +415,10 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
 
   private Occurrence occurrence(Authorship by) {
     return by.occurrence(id.value());
+  }
+
+  private HumanTask inState(TaskState next) {
+    return with(next, runPause, decided, rejection);
   }
 
   private HumanTask with(TaskState next, RunPause pause,

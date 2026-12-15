@@ -3,6 +3,7 @@ package dev.playground.task.core.application.service;
 import dev.playground.task.core.domain.model.Authorship;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
+import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
@@ -10,13 +11,16 @@ import java.time.Clock;
 import java.util.Objects;
 
 /**
- * Abre a tarefa que a execução pediu ({@code task.dispatched.v1}).
+ * Abre a tarefa que a execução pediu ({@code task.dispatched.v1}), no estado
+ * que a pausa ou o encerramento já recebidos da execução dariam a ela.
  *
  * <p>
  * NOTE: o id da tarefa é o da ativação ({@code <runId>.<activationId>}), então
  * a mesma mensagem entregue de novo, ou duas entregas ao mesmo tempo, acham a
  * tarefa já aberta e não criam outra. A chave do contexto é o {@code eventId}
- * da mensagem, e o autor é o sistema.
+ * da mensagem, e o autor é o sistema. A criação recusada ({@code conflict}),
+ * porque outra entrega abriu a tarefa ou o controle da execução mudou desde a
+ * leitura, faz a abertura ler as duas de novo.
  */
 public final class OpenTask {
 
@@ -39,8 +43,9 @@ public final class OpenTask {
   public Uni<HumanTask> execute(Command command) {
     Objects.requireNonNull(command, "command");
     TaskDispatch dispatch = command.dispatch();
-    return tasks.find(dispatch.workspace(), dispatch.task())
-        .flatMap(found -> foundOrOpened(found, command));
+    return TaskWrites
+        .retrying(() -> tasks.find(dispatch.workspace(), dispatch.task())
+            .flatMap(found -> foundOrOpened(found, command)));
   }
 
   private Uni<HumanTask> foundOrOpened(HumanTask found, Command command) {
@@ -48,12 +53,16 @@ public final class OpenTask {
       return Uni.createFrom().item(found);
     }
     TaskDispatch dispatch = command.dispatch();
+    return tasks.runStatus(dispatch.workspace(), dispatch.run())
+        .flatMap(status -> opened(status, command));
+  }
+
+  private Uni<HumanTask> opened(RunStatus status, Command command) {
+    TaskDispatch dispatch = command.dispatch();
     CommandContext context = command.context();
     Authorship by = new Authorship(dispatch.workspace(), context.actor(),
         context.key(), clock.instant());
-    return tasks
-        .create(dispatch.workspace(), HumanTask.open(dispatch, by), context)
-        .onFailure(TaskWrites::isConflict).recoverWithUni(() -> TaskLookup
-            .require(tasks, dispatch.workspace(), dispatch.task()));
+    return tasks.create(dispatch.workspace(),
+        HumanTask.open(dispatch, status, by), status, context);
   }
 }

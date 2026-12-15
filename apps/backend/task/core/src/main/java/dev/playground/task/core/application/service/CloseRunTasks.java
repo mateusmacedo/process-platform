@@ -13,10 +13,15 @@ import java.util.Objects;
 /**
  * Fecha as tarefas da execução encerrada ({@code run.closed.v1}); a superada
  * e a já fechada ficam como estão.
+ *
+ * <p>
+ * NOTE: {@code runVersion} é o {@code aggregateVersion} da mensagem, guardado
+ * no registro da execução; a tarefa aberta depois do encerramento já nasce
+ * fechada.
  */
 public final class CloseRunTasks {
 
-  public record Command(WorkspaceId workspace, RunId run,
+  public record Command(WorkspaceId workspace, RunId run, long runVersion,
       CommandContext context) {
 
     public Command {
@@ -35,6 +40,7 @@ public final class CloseRunTasks {
   public Uni<List<HumanTask>> execute(Command command) {
     Objects.requireNonNull(command, "command");
     return update.apply(command.workspace(), command.run(),
-        command.context(), HumanTask::close);
+        command.context(), status -> status.ended(command.runVersion()),
+        HumanTask::close);
   }
 }

@@ -25,6 +25,8 @@ import java.util.Objects;
  */
 public final class AssignTask {
 
+  public static final TaskPermission REQUIRED = TaskPermission.ASSIGN;
+
   private static final String NOT_MEMBER = "A pessoa escolhida não participa"
       + " deste espaço de trabalho.";
 
@@ -54,7 +56,7 @@ public final class AssignTask {
     Objects.requireNonNull(command, "command");
     TaskTarget target = command.target();
     return grants.in(target.workspace()).flatMap(granted -> {
-      granted.require(TaskPermission.ASSIGN);
+      granted.require(REQUIRED);
       CommandContext context = command.request()
           .by(Actor.of(granted.person()));
       return memberOrRefused(target.workspace(), command.assignee())

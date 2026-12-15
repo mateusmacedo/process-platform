@@ -39,7 +39,7 @@ public final class ReleaseRunTasks {
   public Uni<List<HumanTask>> execute(Command command) {
     Objects.requireNonNull(command, "command");
     return update.apply(command.workspace(), command.run(),
-        command.context(),
+        command.context(), status -> status.resumed(command.runVersion()),
         (task, by) -> task.release(command.runVersion(), by));
   }
 }
