@@ -4,11 +4,17 @@ import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
+import type { RealtimeStatus } from '@/shared/api/realtime-channel';
 import { RUNS_HREF } from '@/shared/process/run-links';
+import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { RunSituation } from './run-situation';
-import { type RunViewReading, useRunView } from './use-run-view';
+import {
+  type OlderTimeline,
+  type RunViewReading,
+  useRunView,
+} from './use-run-view';
 
 /** O cabeçalho da página; `parentRunId` é a execução mãe, ou `null` enquanto lê e quando a execução não é filha. */
 export type RenderRunHeader = (parentRunId: string | null) => ReactNode;
@@ -16,12 +22,16 @@ export type RenderRunHeader = (parentRunId: string | null) => ReactNode;
 interface RunReadingProps {
   readonly reading: RunViewReading;
   readonly reload: () => void;
+  readonly older: OlderTimeline;
+  readonly realtime: RealtimeStatus;
   readonly workspaceId: string;
 }
 
 function RunReading({
   reading,
   reload,
+  older,
+  realtime,
   workspaceId,
 }: Readonly<RunReadingProps>) {
   const [notice, setNotice] = useState('');
@@ -49,8 +59,10 @@ function RunReading({
   return (
     <>
       <output className="d-block small text-success mb-2">{notice}</output>
+      <RealtimeNote status={realtime} />
       <RunSituation
         view={reading.view}
+        older={older}
         workspaceId={workspaceId}
         onChanged={(text) => {
           setNotice(text);
@@ -72,13 +84,22 @@ function WorkspaceRunDiagram({
   runId,
   renderHeader,
 }: Readonly<WorkspaceRunDiagramProps>) {
-  const { reading, reload } = useRunView({ workspaceId, runId });
+  const { reading, reload, older, realtime } = useRunView({
+    workspaceId,
+    runId,
+  });
   const parentRunId =
     reading.kind === 'ready' ? reading.view.run.parentRunId : null;
   return (
     <>
       {renderHeader?.(parentRunId)}
-      <RunReading reading={reading} reload={reload} workspaceId={workspaceId} />
+      <RunReading
+        reading={reading}
+        reload={reload}
+        older={older}
+        realtime={realtime}
+        workspaceId={workspaceId}
+      />
     </>
   );
 }

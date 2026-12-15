@@ -100,6 +100,28 @@ describe('useReadPages', () => {
     expect(result.current.items).toEqual(['a']);
   });
 
+  it('na nova versão, relê as mesmas páginas que a tela já mostrava', async () => {
+    const read = readerOf(
+      page({ items: ['a'], nextCursor: 'c-2' }),
+      page({ items: ['b'], nextCursor: 'c-3' }),
+      page({ items: ['a2'], nextCursor: 'c-2' }),
+      page({ items: ['b2'], nextCursor: 'c-3' }),
+    );
+    const { result, rerender } = renderPages({
+      read,
+      subject: 'x',
+      version: 0,
+    });
+    await waitFor(() => expect(result.current.items).toEqual(['a']));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.items).toEqual(['a', 'b']));
+
+    rerender({ read, subject: 'x', version: 1 });
+
+    await waitFor(() => expect(result.current.items).toEqual(['a2', 'b2']));
+    expect(result.current.hasMore).toBe(true);
+  });
+
   it('volta ao carregamento quando muda o assunto e descarta a resposta velha', async () => {
     const read = readerOf(page({ items: ['a'], nextCursor: null }), FAILED);
     const { result, rerender } = renderPages({

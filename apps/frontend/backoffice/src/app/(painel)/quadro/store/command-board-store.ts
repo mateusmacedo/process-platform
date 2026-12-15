@@ -63,6 +63,7 @@ export function createCommandBoardStore(
     },
     loadMore: reads.loadMore,
     rereadCard: reads.readKnownCard,
+    revisionOf: revisions.of,
     retry() {
       if (!queue.stalled() || queue.retrying()) {
         return;

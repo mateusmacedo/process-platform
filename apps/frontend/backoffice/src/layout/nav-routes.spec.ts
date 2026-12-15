@@ -1,4 +1,5 @@
 import {
+  ANY_SESSION,
   activeHref,
   allowsRoute,
   isActivePath,
@@ -56,8 +57,18 @@ describe('activeHref', () => {
 
   it('escolhe o mais específico em qualquer ordem dos itens', () => {
     const reversed: NavItem[] = [
-      { kind: 'link', name: 'Relatórios', href: '/ocorrencias/relatorios' },
-      { kind: 'link', name: 'Abertas', href: '/ocorrencias' },
+      {
+        kind: 'link',
+        name: 'Relatórios',
+        href: '/ocorrencias/relatorios',
+        permission: ANY_SESSION,
+      },
+      {
+        kind: 'link',
+        name: 'Abertas',
+        href: '/ocorrencias',
+        permission: ANY_SESSION,
+      },
     ];
 
     expect(

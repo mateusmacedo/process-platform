@@ -1,5 +1,6 @@
 import type { ApiResult } from './api-result';
 import type { Page } from './board-contract';
+import { toPage } from './board-contract-readers';
 import {
   call,
   type InWorkspace,
@@ -7,6 +8,10 @@ import {
   withQuery,
   workspacePath,
 } from './board-routes';
+import {
+  type ActivityEntryData,
+  toActivityEntry,
+} from './card-extras-contract';
 import type { HttpClient } from './http-client';
 import {
   type DecisionAction,
@@ -38,6 +43,10 @@ export interface MyTasksListing extends InWorkspace {
 export interface OnTask extends InWorkspace {
   /** No formato `<runId>.<activationId>`. */
   readonly taskId: string;
+}
+
+export interface TaskActivityListing extends OnTask {
+  readonly cursor?: string;
 }
 
 /** Assumir ou devolver a tarefa, com a chave da intenção. */
@@ -73,6 +82,10 @@ export interface TaskApi {
     listing: MyTasksListing,
   ) => Promise<ApiResult<Page<TaskData>>>;
   readonly viewTask: (task: OnTask) => Promise<ApiResult<TaskData>>;
+  /** O histórico da tarefa, do registro mais recente ao mais antigo, de 20 em 20, no formato do histórico do cartão. */
+  readonly listActivity: (
+    listing: TaskActivityListing,
+  ) => Promise<ApiResult<Page<ActivityEntryData>>>;
   readonly decideTask: (
     decision: TaskDecision,
   ) => Promise<ApiResult<DecisionReceipt>>;
@@ -116,6 +129,14 @@ function taskPath(task: OnTask): string {
   return `${tasksPath(task)}/${segment(task.taskId)}`;
 }
 
+function activityPath(listing: TaskActivityListing): string {
+  const query = new URLSearchParams();
+  if (listing.cursor) {
+    query.set('cursor', listing.cursor);
+  }
+  return withQuery({ path: `${taskPath(listing)}/activity`, query });
+}
+
 /** O responsável no corpo da reatribuição: sem `id` em qualquer membro. */
 function assignmentBody(assignee: TaskAssignee): object {
   if (assignee.kind === 'anyone' || assignee.id === null) {
@@ -156,6 +177,12 @@ export function createTaskApi(client: HttpClient): TaskApi {
         client,
         request: { method: 'GET', path: taskPath(task) },
         read: toTask,
+      }),
+    listActivity: (listing) =>
+      call({
+        client,
+        request: { method: 'GET', path: activityPath(listing) },
+        read: (body) => toPage({ value: body, read: toActivityEntry }),
       }),
     decideTask: (decision) =>
       call({

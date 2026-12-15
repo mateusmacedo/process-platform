@@ -1,5 +1,6 @@
 import { type ApiFailure, type ApiResult, succeeded } from './api-result';
 import type { Page } from './board-contract';
+import type { ActivityEntryData } from './card-extras-contract';
 import type {
   MyTasksListing,
   TaskApi,
@@ -59,6 +60,11 @@ export interface FakeTaskApi extends TaskApi {
   /** A próxima chamada da operação falha com `failure`; as seguintes voltam ao normal. */
   readonly failNext: (operation: TaskOperation, failure: ApiFailure) => void;
   readonly setPageSize: (size: number) => void;
+  /** O histórico que a tarefa passa a ter, do registro mais recente ao mais antigo. */
+  readonly setActivity: (
+    taskId: string,
+    entries: readonly ActivityEntryData[],
+  ) => void;
   /** Põe uma tarefa nova, como se o processo tivesse chegado a outra etapa. */
   readonly add: (task: TaskData) => void;
 }
@@ -92,8 +98,8 @@ export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
   };
 }
 
-interface PageParams {
-  readonly found: readonly TaskData[];
+interface PageParams<T> {
+  readonly found: readonly T[];
   readonly cursor?: string;
 }
 
@@ -116,6 +122,7 @@ export function fakeTaskApi(
   const claims: TaskCommand[] = [];
   const releases: TaskCommand[] = [];
   const assignments: TaskAssignment[] = [];
+  const activities = new Map<string, readonly ActivityEntryData[]>();
   let pageSize = DEFAULT_PAGE_SIZE;
 
   function failure(operation: TaskOperation): ApiFailure | undefined {
@@ -124,7 +131,7 @@ export function fakeTaskApi(
     return queued;
   }
 
-  function page({ found, cursor }: PageParams): Page<TaskData> {
+  function page<T>({ found, cursor }: PageParams<T>): Page<T> {
     const start = cursor ? Number(cursor) : 0;
     const end = start + pageSize;
     return {
@@ -176,6 +183,9 @@ export function fakeTaskApi(
     setPageSize: (size) => {
       pageSize = size;
     },
+    setActivity: (taskId, entries) => {
+      activities.set(taskId, entries);
+    },
     add: (task) => {
       store.push(task);
     },
@@ -198,6 +208,11 @@ export function fakeTaskApi(
     viewTask: async (on) => {
       const found = store[visibleTask(on.taskId)];
       return failure('viewTask') ?? (found ? succeeded(found) : NOT_FOUND);
+    },
+    listActivity: async (listing) => {
+      const found = activities.get(listing.taskId) ?? [];
+      const read = page({ found, cursor: listing.cursor });
+      return failure('listActivity') ?? succeeded(read);
     },
     decideTask: async (decision) => {
       decisions.push(decision);

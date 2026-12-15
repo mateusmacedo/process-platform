@@ -142,6 +142,8 @@ export interface BoardCommandStore {
   readonly loadMore: (columnId: string) => Promise<void>;
   /** Relê um card que o serviço mudou sem a tela pedir (a reserva da execução, quando ela começa ou termina). */
   readonly rereadCard: (cardId: string) => Promise<void>;
+  /** A última revisão lida do recurso (`board:<id>`, `column:<id>`, `card:<id>`); `undefined` se ainda não foi lido. */
+  readonly revisionOf: (key: string) => number | undefined;
   readonly retry: () => void;
   /** Relê o quadro quando nada espera para ser enviado; `null` quando há envio pendente ou a leitura falha. */
   readonly refresh: () => Promise<Board | null>;

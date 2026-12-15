@@ -4,10 +4,13 @@ import Link from 'next/link';
 import { useId } from 'react';
 
 import type { RunActivation } from '@/shared/api/run-contract';
+import { useRealtime } from '@/shared/hooks/use-realtime';
+import { ProcessTimeline } from '@/shared/process/process-timeline';
 import { RunControls } from '@/shared/process/run-controls';
 import { runDiagramHref } from '@/shared/process/run-links';
 import { useRunIncidents } from '@/shared/process/use-run-incidents';
 import { useTaskViewer } from '@/shared/process/use-task-viewer';
+import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
 import type { BoardCommands } from '../board-commands';
@@ -23,7 +26,6 @@ import { ProcessDataSection } from './process-data-section';
 import { ProcessSituation } from './process-situation';
 import { ProcessStart } from './process-start';
 import { ProcessSteps } from './process-steps';
-import { ProcessTimeline } from './process-timeline';
 import { useCardReread } from './use-card-reread';
 import { type CardRunReading, useCardRun } from './use-card-run';
 import { respondsToAStep, useStepTasks } from './use-step-tasks';
@@ -152,6 +154,8 @@ function LoadedProcess({
             entries={reading.timeline}
             hasMore={reading.hasMoreTimeline}
             onLoadMore={reading.loadMoreTimeline}
+            loadingMore={reading.loadingMoreTimeline}
+            error={reading.timelineError}
           />
           <Link href={runDiagramHref(run.runId)} className="small">
             Ver diagrama da execução
@@ -173,6 +177,13 @@ function ProcessReading(props: Readonly<ProcessReadingProps>) {
     cardId: card.id,
     reserved: card.run,
   });
+  const realtime = useRealtime({
+    workspaceId: scope.workspaceId,
+    resources: [`card:${card.id}`],
+    enabled: reading.phase.kind === 'ready',
+    onChange: reading.reload,
+    onResync: reading.reload,
+  });
   if (reading.phase.kind === 'loading') {
     return <LoadingState rows={2} label="Lendo o processo do cartão…" />;
   }
@@ -185,7 +196,12 @@ function ProcessReading(props: Readonly<ProcessReadingProps>) {
       />
     );
   }
-  return <LoadedProcess {...props} reading={reading} />;
+  return (
+    <>
+      <RealtimeNote status={realtime} />
+      <LoadedProcess {...props} reading={reading} />
+    </>
+  );
 }
 
 /**

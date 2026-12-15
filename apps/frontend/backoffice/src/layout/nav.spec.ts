@@ -1,4 +1,4 @@
-import { buildNav, type NavItem, navItems } from './nav';
+import { ANY_SESSION, buildNav, type NavItem, navItems } from './nav';
 import { SAMPLE_NAV } from './nav-test-data';
 
 const names = (nav: NavItem[]) =>
@@ -8,7 +8,53 @@ const names = (nav: NavItem[]) =>
       : item.name,
   );
 
+const PERMISSION_CATALOG: readonly string[] = [
+  'workspace:manage',
+  'roles:manage',
+  'members:manage',
+  'boards:read',
+  'boards:create',
+  'boards:update',
+  'boards:delete',
+  'processes:read',
+  'processes:create',
+  'processes:update',
+  'processes:publish',
+  'executions:read',
+  'executions:start',
+  'executions:manage',
+  'tasks:read',
+  'tasks:assign',
+  'tasks:complete',
+];
+
+function allLinks(items: readonly NavItem[]) {
+  return items.flatMap((item) => {
+    if (item.kind === 'link') {
+      return [item];
+    }
+    return item.kind === 'group' ? item.items : [];
+  });
+}
+
 describe('navItems', () => {
+  it('dá a todo item do menu uma permissão do catálogo do access ou ANY_SESSION', () => {
+    const allowed = [...PERMISSION_CATALOG, ANY_SESSION];
+    const invalid = allLinks(navItems)
+      .filter((link) => !allowed.includes(link.permission as string))
+      .map((link) => link.href);
+
+    expect(invalid).toEqual([]);
+  });
+
+  it('libera só o Início e os Espaços de trabalho a qualquer sessão', () => {
+    const open = allLinks(navItems)
+      .filter((link) => link.permission === ANY_SESSION)
+      .map((link) => link.href);
+
+    expect(open).toEqual(['/', '/administracao/espacos']);
+  });
+
   it('marca o Quadro como beta', () => {
     const board = navItems.find(
       (item) => item.kind === 'link' && item.href === '/quadro',
@@ -139,6 +185,7 @@ describe('navItems', () => {
           kind: 'link',
           name: 'Espaços de trabalho',
           href: '/administracao/espacos',
+          permission: ANY_SESSION,
         },
         {
           kind: 'link',
@@ -245,7 +292,12 @@ describe('buildNav', () => {
           href: '/ocorrencias',
           permission: 'operations:read',
         },
-        { kind: 'link', name: 'Relatórios', href: '/ocorrencias/relatorios' },
+        {
+          kind: 'link',
+          name: 'Relatórios',
+          href: '/ocorrencias/relatorios',
+          permission: ANY_SESSION,
+        },
       ],
     };
 

@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { useOptionalSession } from '@/core/session/session-context';
 import { sessionAllows } from '@/core/session/session-permissions';
 import { incidentActivations } from '@/shared/process/incident-wait';
+import { ProcessTimeline } from '@/shared/process/process-timeline';
 import { RunControls } from '@/shared/process/run-controls';
 import { INCIDENTS_HREF } from '@/shared/process/run-links';
 import { SignalRegistration } from '@/shared/process/signal-registration';
@@ -17,7 +18,7 @@ import { documentSteps } from '../viewer/document-steps';
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
 import { runMarks } from './run-step-states';
 import { runStatusText } from './run-texts';
-import type { RunView } from './use-run-view';
+import type { OlderTimeline, RunView } from './use-run-view';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -31,6 +32,8 @@ function momentText(at: string): string {
 
 export interface RunSituationProps {
   readonly view: RunView;
+  /** A página seguinte, mais antiga, da linha do tempo. */
+  readonly older: OlderTimeline;
   readonly workspaceId: string;
   /** O serviço aceitou um pedido de pausar, retomar ou cancelar; a tela lê de novo. */
   readonly onChanged: (text: string) => void;
@@ -45,6 +48,7 @@ export interface RunSituationProps {
  */
 export function RunSituation({
   view,
+  older,
   workspaceId,
   onChanged,
 }: Readonly<RunSituationProps>) {
@@ -113,6 +117,15 @@ export function RunSituation({
           details={marks.details}
         />
       </SignalRegistration>
+      <div className="mt-3">
+        <ProcessTimeline
+          entries={timeline}
+          hasMore={view.timelineCursor !== null}
+          onLoadMore={older.load}
+          loadingMore={older.loading}
+          error={older.error}
+        />
+      </div>
     </div>
   );
 }

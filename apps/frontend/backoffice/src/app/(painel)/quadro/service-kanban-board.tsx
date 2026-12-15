@@ -1,10 +1,13 @@
 'use client';
 
+import { RealtimeNote } from '@/shared/ui/realtime-note';
 import type { BoardSettings } from './dialogs/board-settings-dialog';
+
 import { KanbanBoardLayout } from './kanban-board-layout';
 import type { BoardCommandStore } from './store/board-store';
 import { useBoard } from './use-board';
 import { useBoardFeedback } from './use-board-feedback';
+import { useBoardRealtime } from './use-board-realtime';
 
 export interface ServiceKanbanBoardProps {
   /** O quadro no serviço `board`. */
@@ -28,13 +31,21 @@ export function ServiceKanbanBoard({
 }: Readonly<ServiceKanbanBoardProps>) {
   const feedback = useBoardFeedback();
   const state = useBoard({ store, onRefused: feedback.warn });
+  const realtime = useBoardRealtime({
+    store,
+    boardId,
+    saving: state.storage.save.kind !== 'saved',
+  });
   return (
-    <KanbanBoardLayout
-      state={state}
-      feedback={feedback}
-      storageKey={storageKey}
-      settings={settings}
-      boardId={boardId}
-    />
+    <>
+      <RealtimeNote status={realtime} />
+      <KanbanBoardLayout
+        state={state}
+        feedback={feedback}
+        storageKey={storageKey}
+        settings={settings}
+        boardId={boardId}
+      />
+    </>
   );
 }
