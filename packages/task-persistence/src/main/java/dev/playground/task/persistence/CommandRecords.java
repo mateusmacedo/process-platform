@@ -7,6 +7,7 @@ import dev.playground.task.core.domain.model.Revision;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
+import dev.playground.outbox.ChangeLog;
 import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -27,8 +28,10 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
 /**
  * NOTE: o ponto único que completa a transação de uma gravação da tarefa (ADR
  * 0032). Depois dos itens da tarefa vêm o recibo da chave do contexto, com a
- * condição de ainda não existir na tarefa, e um evento de outbox por fato,
- * com a condição de não existir. Quando a condição do recibo é a que falha, a
+ * condição de ainda não existir na tarefa, e, por fato, um evento de outbox,
+ * com o recurso e o escopo do registro de mudanças, e um registro do
+ * histórico da tarefa, com o mesmo {@code eventId} (ADR 0045), os dois com a
+ * condição de não existir. Quando a condição do recibo é a que falha, a
  * mesma chave já gravou nessa tarefa: o mesmo pedido recebe a tarefa como ela
  * a gravou, e um pedido diferente, {@code idempotency_key_reused}.
  */
@@ -103,15 +106,25 @@ public class CommandRecords {
             written.outcome(), written.image(), now.plus(RECEIPT_LIFETIME)),
         now));
     List<TaskFact> facts = written.facts();
+    ChangeLog.Entry change = OutboxItem
+        .changeOf(TaskItem.toTask(written.image()));
     for (int position = 0; position < facts.size(); position++) {
-      String eventId = OutboxItem.eventId(workspace, written.task().value(),
-          written.version(), position);
       actions.add(TransactionActions.putIfAbsent(table,
-          OutboxItem.of(workspace, facts.get(position), eventId,
-              written.version(), written.context(), now,
-              now.plus(OUTBOX_LIFETIME))));
+          OutboxItem.of(workspace, facts.get(position),
+              eventIdOf(written, position), written.version(),
+              written.context(), now, now.plus(OUTBOX_LIFETIME), change)));
+    }
+    for (int position = 0; position < facts.size(); position++) {
+      actions.add(TransactionActions.putIfAbsent(table,
+          TaskActivityItem.of(workspace, written.task(), facts.get(position),
+              eventIdOf(written, position), written.context())));
     }
     return actions;
+  }
+
+  private static String eventIdOf(Written written, int position) {
+    return OutboxItem.eventId(written.workspace(), written.task().value(),
+        written.version(), position);
   }
 
   /**

@@ -30,7 +30,10 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * evento da outbox, o item da lib {@code outbox}, em
  * {@code WS#<ws>#OUTBOX#<eventId>} / {@code EVENT}; o
  * índice esparso {@code gsi3} lista a outbox pendente, sob
- * {@code WS#<ws>#OUTBOX} e ordenada por {@code <gravadoEm>#<eventId>}.
+ * {@code WS#<ws>#OUTBOX} e ordenada por {@code <gravadoEm>#<eventId>}, e o
+ * {@code gsi5}, o registro de mudanças do workspace (ADR 0045). O histórico
+ * da tarefa fica na partição dela, em {@code ACTIVITY#<instante>#<eventId>},
+ * sem expiração.
  */
 final class TaskTable {
 
@@ -38,6 +41,7 @@ final class TaskTable {
   static final String SORT_KEY = "sk";
   static final String TASK_SORT_KEY = "TASK";
   static final String TASK_PREFIX = "TASK#";
+  static final String ACTIVITY_PREFIX = "ACTIVITY#";
   static final String SEPARATOR = "#";
 
   /**
@@ -62,6 +66,10 @@ final class TaskTable {
   /** A tarefa na chave de ordenação: no índice da execução e no recibo. */
   static String taskSortKey(TaskId id) {
     return TASK_PREFIX + id.value();
+  }
+
+  static String activity(Instant occurredAt, String eventId) {
+    return ACTIVITY_PREFIX + sortable(occurredAt) + SEPARATOR + eventId;
   }
 
   static String tasks(WorkspaceId workspace) {

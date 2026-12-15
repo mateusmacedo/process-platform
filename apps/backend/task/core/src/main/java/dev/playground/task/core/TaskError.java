@@ -11,8 +11,9 @@ import java.util.Objects;
  * antes em outro pedido também ({@code idempotency_key_reused}). Quem não
  * responde pela tarefa recebe {@code not_eligible} ao assumir e
  * {@code not_assignee} ao decidir ou devolver; a tarefa assumida por outra
- * pessoa, {@code task_already_claimed} ao assumir; e a atribuição a quem não
- * participa do workspace, {@code assignee_not_member}.
+ * pessoa, {@code task_already_claimed} ao assumir; a atribuição a quem não
+ * participa do workspace, {@code assignee_not_member}; e o cursor do registro
+ * de mudanças mais velho que a retenção, {@code changes_cursor_expired}.
  */
 public final class TaskError extends RuntimeException {
 
@@ -29,7 +30,8 @@ public final class TaskError extends RuntimeException {
     TASK_ALREADY_CLAIMED("task_already_claimed"),
     TASK_EXPIRED("task_expired"),
     TASK_SUPERSEDED("task_superseded"),
-    ASSIGNEE_NOT_MEMBER("assignee_not_member");
+    ASSIGNEE_NOT_MEMBER("assignee_not_member"),
+    CHANGES_CURSOR_EXPIRED("changes_cursor_expired");
 
     private final String value;
 
@@ -99,6 +101,10 @@ public final class TaskError extends RuntimeException {
 
   public static TaskError assigneeNotMember(String message) {
     return new TaskError(Code.ASSIGNEE_NOT_MEMBER, message);
+  }
+
+  public static TaskError changesCursorExpired(String message) {
+    return new TaskError(Code.CHANGES_CURSOR_EXPIRED, message);
   }
 
   public Code code() {
