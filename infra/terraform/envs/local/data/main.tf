@@ -6,6 +6,31 @@ locals {
   # dois alcançam só segredos com este prefixo, pelo ARN curinga do contrato.
   connections_secret_prefix = "playground/local/process/connections/"
 
+  # NOTE: o registro de mudanças do workspace (ADR 0045), o mesmo nas tabelas
+  # do board, do run e do task: a lib outbox grava as chaves em todo item da
+  # outbox, com o mesmo nome nas três (como o `gsi3`), e por isso o board pula
+  # o `gsi4`. O índice projeta só o que a rota `changes` lê; o `eventId` sai da
+  # chave de ordenação, e o `expiresAt` deixa a leitura pular o item vencido
+  # que o TTL ainda não apagou.
+  changes_index = {
+    name            = "gsi5"
+    hash_key        = "gsi5pk"
+    range_key       = "gsi5sk"
+    projection_type = "INCLUDE"
+    non_key_attributes = [
+      "type",
+      "aggregateId",
+      "aggregateVersion",
+      "occurredAt",
+      "expiresAt",
+      "resourceType",
+      "scopeBoardId",
+      "scopeCardId",
+      "scopeRunId",
+      "scopeTaskId",
+    ]
+  }
+
   tags = {
     app        = "playground"
     stage      = "local"
@@ -33,8 +58,9 @@ module "access_table" {
 # NOTE: dados do serviço board (ADR 0030): quadros, colunas, cartões, idempotência
 # e outbox numa tabela só, desenhada no README do serviço (seção "Dados"). O
 # `gsi1` lista os cartões de uma coluna por posição, o `gsi2`, os quadros do
-# workspace, e o `gsi3`, a outbox pendente (ADR 0040). O stream alimenta o
-# publicador da outbox, e o TTL limpa a idempotência e a outbox (ADR 0032).
+# workspace, o `gsi3`, a outbox pendente (ADR 0040), e o `gsi5`, o registro de
+# mudanças do workspace (ADR 0045). O stream alimenta o publicador da outbox, e
+# o TTL limpa a idempotência e a outbox (ADR 0032).
 module "board_table" {
   source = "../../../modules/dynamodb-table"
 
@@ -46,6 +72,7 @@ module "board_table" {
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
     { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
+    local.changes_index,
   ]
 }
 
@@ -77,9 +104,9 @@ module "process_table" {
 # NOTE: dados do serviço run (ADR 0030 e ADR 0040): a projeção da execução, a
 # idempotência e a outbox numa tabela só. O `gsi1` lista as execuções do
 # workspace por estado, o `gsi2`, as execuções do cartão, o `gsi3`, a outbox
-# pendente, e o `gsi4`, os incidentes abertos do workspace (ADR 0043). O
-# stream alimenta o publicador da outbox, e o TTL limpa a idempotência e a
-# outbox (ADR 0032).
+# pendente, o `gsi4`, os incidentes abertos do workspace (ADR 0043), e o
+# `gsi5`, o registro de mudanças do workspace (ADR 0045). O stream alimenta o
+# publicador da outbox, e o TTL limpa a idempotência e a outbox (ADR 0032).
 module "run_table" {
   source = "../../../modules/dynamodb-table"
 
@@ -92,16 +119,17 @@ module "run_table" {
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
     { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
     { name = "gsi4", hash_key = "gsi4pk", range_key = "gsi4sk" },
+    local.changes_index,
   ]
 }
 
 # NOTE: dados do serviço task (ADR 0030 e ADR 0040): as tarefas humanas, a
 # idempotência e a outbox numa tabela só. O `gsi1` lista as tarefas do workspace
 # por estado, o `gsi2`, as tarefas do quadro por estado, o `gsi3`, a outbox
-# pendente, e o `gsi4`, as tarefas de um responsável (pessoa, papel do
-# workspace ou qualquer membro) por estado, para a caixa de quem chama. O
-# stream alimenta o publicador da outbox, e o TTL limpa a idempotência e a
-# outbox (ADR 0032).
+# pendente, o `gsi4`, as tarefas de um responsável (pessoa, papel do
+# workspace ou qualquer membro) por estado, para a caixa de quem chama, e o
+# `gsi5`, o registro de mudanças do workspace (ADR 0045). O stream alimenta o
+# publicador da outbox, e o TTL limpa a idempotência e a outbox (ADR 0032).
 module "task_table" {
   source = "../../../modules/dynamodb-table"
 
@@ -114,6 +142,7 @@ module "task_table" {
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
     { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
     { name = "gsi4", hash_key = "gsi4pk", range_key = "gsi4sk" },
+    local.changes_index,
   ]
 }
 

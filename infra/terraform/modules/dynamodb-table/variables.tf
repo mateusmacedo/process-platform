@@ -16,13 +16,25 @@ variable "range_key" {
 }
 
 variable "global_secondary_indexes" {
-  description = "Índices secundários globais, com chave de partição e de ordenação do tipo string e todos os atributos projetados."
+  description = "Índices secundários globais, com chave de partição e de ordenação do tipo string. `projection_type` é `ALL` (o padrão), `KEYS_ONLY` ou `INCLUDE`; só o `INCLUDE` leva `non_key_attributes`, os atributos projetados além das chaves."
   type = list(object({
-    name      = string
-    hash_key  = string
-    range_key = string
+    name               = string
+    hash_key           = string
+    range_key          = string
+    projection_type    = optional(string, "ALL")
+    non_key_attributes = optional(list(string))
   }))
   default = []
+
+  validation {
+    condition     = alltrue([for index in var.global_secondary_indexes : contains(["ALL", "KEYS_ONLY", "INCLUDE"], index.projection_type)])
+    error_message = "A projeção do índice aceita ALL, KEYS_ONLY ou INCLUDE."
+  }
+
+  validation {
+    condition     = alltrue([for index in var.global_secondary_indexes : (index.projection_type == "INCLUDE") == (index.non_key_attributes != null)])
+    error_message = "O índice INCLUDE lista os non_key_attributes, e os outros não os levam."
+  }
 }
 
 variable "stream_view_type" {
