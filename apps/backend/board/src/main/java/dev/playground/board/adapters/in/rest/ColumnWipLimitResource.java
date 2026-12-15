@@ -80,6 +80,7 @@ public class ColumnWipLimitResource {
       @NotNull @Valid WipLimitRequest request) {
     return columnCommands.run(
         new ColumnCommands.Addressed(workspaceId, boardId, columnId, ifMatch),
+        SetWipLimit.REQUIRED,
         idempotencyKey, target -> setWipLimit
             .execute(new SetWipLimit.Command(target, request.toLimit())));
   }
@@ -99,6 +100,7 @@ public class ColumnWipLimitResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return columnCommands.run(
         new ColumnCommands.Addressed(workspaceId, boardId, columnId, ifMatch),
+        RemoveWipLimit.REQUIRED,
         idempotencyKey, removeWipLimit::execute);
   }
 }

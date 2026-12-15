@@ -79,6 +79,7 @@ public class CardParentResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        SetCardParent.REQUIRED,
         target -> setCardParent
             .execute(new SetCardParent.Command(target, request.parent())));
   }
@@ -98,6 +99,7 @@ public class CardParentResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        ClearCardParent.REQUIRED,
         target -> clearCardParent.execute(new ClearCardParent.Command(target)));
   }
 }

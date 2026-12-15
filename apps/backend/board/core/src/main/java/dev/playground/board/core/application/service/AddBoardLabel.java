@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.LabelId;
@@ -18,6 +19,8 @@ import java.util.function.Supplier;
  * quando outro pedido grava o quadro antes.
  */
 public final class AddBoardLabel {
+
+  public static final BoardPermission REQUIRED = BoardPolicy.REQUIRED;
 
   public record Command(WorkspaceId workspace, BoardId board, String name,
       Color color, CommandRequest request) {

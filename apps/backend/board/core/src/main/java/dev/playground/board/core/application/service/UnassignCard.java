@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardAssignment;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
@@ -13,6 +14,8 @@ import java.util.Objects;
  * para a pessoa que já saiu do workspace.
  */
 public final class UnassignCard {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   private final CardPolicy policy;
 

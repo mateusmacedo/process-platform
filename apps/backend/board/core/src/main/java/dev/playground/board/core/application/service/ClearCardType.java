@@ -27,6 +27,8 @@ import java.util.Optional;
  */
 public final class ClearCardType {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "O cartão recebeu outras mudanças ao"
       + " mesmo tempo. Tente de novo.";
 
@@ -56,7 +58,7 @@ public final class ClearCardType {
 
   public Uni<CardView> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
             .retrying(() -> attempt(command, context), BUSY));

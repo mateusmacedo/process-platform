@@ -80,6 +80,7 @@ public class CardCopiesResource {
     return cardCommands.create(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        CopyCard.REQUIRED,
         target -> copyCard.execute(new CopyCard.Command(target)));
   }
 }

@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -20,6 +21,8 @@ import java.util.Optional;
  * mesmo, nada é gravado.
  */
 public final class EditColumn {
+
+  public static final BoardPermission REQUIRED = ColumnPolicy.REQUIRED;
 
   public record Command(WorkspaceId workspace, BoardId board, ColumnId column,
       Revision expected, Optional<String> name, CommandRequest request) {

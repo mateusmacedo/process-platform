@@ -2,6 +2,7 @@ package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardColumns;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -15,6 +16,8 @@ import java.util.Objects;
  * limite de cartões.
  */
 public final class ChooseDoneColumn {
+
+  public static final BoardPermission REQUIRED = BoardPolicy.REQUIRED;
 
   public record Command(BoardTarget target, ColumnId column) {
 

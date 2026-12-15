@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -10,6 +11,8 @@ import java.util.Objects;
 
 /** Oculta a coluna; o quadro precisa continuar com uma coluna visível. */
 public final class HideColumn {
+
+  public static final BoardPermission REQUIRED = ColumnPolicy.REQUIRED;
 
   private final ColumnPolicy policy;
 

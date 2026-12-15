@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -17,6 +18,8 @@ import java.util.Objects;
  * move colunas; fora da faixa, ela vai para a ponta mais próxima.
  */
 public final class RepositionColumn {
+
+  public static final BoardPermission REQUIRED = ColumnPolicy.REQUIRED;
 
   public record Command(ColumnTarget target, int index) {
 

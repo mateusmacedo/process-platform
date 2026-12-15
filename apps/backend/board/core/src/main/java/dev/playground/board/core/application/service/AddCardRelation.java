@@ -3,6 +3,7 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.RelationChange;
@@ -20,6 +21,8 @@ import java.util.Objects;
  * inexistente (ADR 0033) e recusado como o que não existe.
  */
 public final class AddCardRelation {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target, CardId related) {
 

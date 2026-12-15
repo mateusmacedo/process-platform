@@ -3,6 +3,7 @@ package dev.playground.board.adapters.in.rest;
 import dev.playground.board.persistence.Outcome;
 import dev.playground.board.core.application.service.CardTarget;
 import dev.playground.board.core.application.service.CardView;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
@@ -33,19 +34,23 @@ public class CardCommands {
   }
 
   Uni<RestResponse<CardResponse>> run(Addressed addressed,
+      BoardPermission required,
       Function<CardTarget, Uni<CardView>> intention) {
-    return answered(addressed, intention, Outcome.CHANGED);
+    return answered(addressed, required, intention, Outcome.CHANGED);
   }
 
   /** O comando que cria um cartão a partir do endereçado e responde o novo. */
   Uni<RestResponse<CardResponse>> create(Addressed addressed,
+      BoardPermission required,
       Function<CardTarget, Uni<CardView>> intention) {
-    return answered(addressed, intention, Outcome.CREATED);
+    return answered(addressed, required, intention, Outcome.CREATED);
   }
 
   private Uni<RestResponse<CardResponse>> answered(Addressed addressed,
-      Function<CardTarget, Uni<CardView>> intention, Outcome outcome) {
-    return commands.run(addressed.workspaceId(), addressed.idempotencyKey(),
+      BoardPermission required, Function<CardTarget, Uni<CardView>> intention,
+      Outcome outcome) {
+    return commands.run(addressed.workspaceId(), required,
+        addressed.idempotencyKey(),
         command -> intention
             .apply(new CardTarget(new WorkspaceId(addressed.workspaceId()),
                 new CardId(addressed.cardId()),

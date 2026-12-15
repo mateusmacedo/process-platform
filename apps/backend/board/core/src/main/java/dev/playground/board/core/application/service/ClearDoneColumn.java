@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
@@ -9,6 +10,8 @@ import java.util.Objects;
 
 /** Deixa o quadro sem coluna de conclusão. */
 public final class ClearDoneColumn {
+
+  public static final BoardPermission REQUIRED = BoardPolicy.REQUIRED;
 
   private final BoardPolicy policy;
 

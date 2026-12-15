@@ -61,6 +61,10 @@ import java.util.Set;
  * o de outra coluna a substitui, e cada
  * pedido dela responde recusado com {@code milestone_superseded} (ou
  * aplicado, quando o cartão já está na coluna dela), antes do pedido novo.
+ * O pedido de revisão da execução ({@code aggregateVersion}) mais velha que a
+ * do último pedido que o cartão respondeu chegou fora de ordem: responde
+ * recusado com {@code milestone_superseded}, sem movimento; a revisão mais
+ * nova, mesmo com lacuna, aplica.
  */
 public final class ApplyMilestone {
 
@@ -73,15 +77,28 @@ public final class ApplyMilestone {
   private static final Set<BoardError.Code> REFUSALS = Set.of(
       BoardError.Code.COLUMN_LOCKED, BoardError.Code.CARD_BLOCKED);
 
-  /** O marco que a execução pediu para o cartão. */
+  /**
+   * O marco que a execução pediu para o cartão, com a revisão da execução que
+   * o pediu ({@code aggregateVersion} da mensagem; zero quando desconhecida).
+   */
   public record Command(Delivery delivery, RunId run, CardId card,
-      String milestone) {
+      String milestone, long runVersion) {
 
     public Command {
       Objects.requireNonNull(delivery, "delivery");
       Objects.requireNonNull(run, "run");
       Objects.requireNonNull(card, "card");
       Objects.requireNonNull(milestone, "milestone");
+      if (runVersion < 0) {
+        throw new IllegalArgumentException(
+            "a revisão da execução não pode ser negativa: " + runVersion);
+      }
+    }
+
+    /** O pedido sem a revisão da execução, que nunca chega fora de ordem. */
+    public Command(Delivery delivery, RunId run, CardId card,
+        String milestone) {
+      this(delivery, run, card, milestone, 0);
     }
   }
 
@@ -193,6 +210,9 @@ public final class ApplyMilestone {
     Authorship by = authorship(reading);
     Card card = reading.card();
     CardMilestones.Target target = reading.target();
+    if (CardMilestones.answeredAfter(card, reading.command().runVersion())) {
+      return superseded(reading, context, by);
+    }
     if (card.isArchived()) {
       return refused(reading, CardMilestones.CARD_ARCHIVED, context, by);
     }
@@ -321,7 +341,9 @@ public final class ApplyMilestone {
             (move, by) -> move
                 .andThen(card -> openWaitEnded(reading.card(), card, by)
                     .andThen(settled -> CardMilestones.applied(settled,
-                        target, reading.cause(), by))),
+                        target, reading.cause(), by))
+                    .andThen(answered -> CardMilestones.noted(answered,
+                        reading.command().runVersion()))),
             writer)
         .replaceWith(Handling.applied("moved"));
     return WriteAttempts
@@ -331,6 +353,19 @@ public final class ApplyMilestone {
         .recoverWithUni(failure -> refused(reading,
             ((BoardError) failure).code().value(), context,
             authorship(reading)));
+  }
+
+  /**
+   * WHY: o pedido mais velho que a resposta que o cartão já deu chegou fora de
+   * ordem; ele responde superado, sem mover o cartão nem mexer na espera do
+   * pedido mais novo, para a execução não ficar parada no marco dele.
+   */
+  private Uni<Handling> superseded(Reading reading, CommandContext context,
+      Authorship by) {
+    Change<Card> answered = CardMilestones.refused(reading.card(),
+        reading.target(), CardMilestones.SUPERSEDED, reading.cause(), by);
+    return save(reading, answered, Optional.empty(), context)
+        .replaceWith(Handling.refused(CardMilestones.SUPERSEDED));
   }
 
   private Uni<Handling> refused(Reading reading, String reason,
@@ -366,12 +401,14 @@ public final class ApplyMilestone {
    */
   private Uni<Card> save(Reading reading, Change<Card> change,
       Optional<Column> guard, CommandContext context) {
+    Change<Card> noted = change.andThen(card -> CardMilestones.noted(card,
+        reading.command().runVersion()));
     Optional<CapacityWait> left = reading.card().capacityWait();
     boolean queued = left.isPresent()
-        || change.state().capacityWait().isPresent();
+        || noted.state().capacityWait().isPresent();
     Uni<Card> write = queued
-        ? waits.save(reading.workspace(), change, left, guard, context)
-        : cards.save(reading.workspace(), change, context);
+        ? waits.save(reading.workspace(), noted, left, guard, context)
+        : cards.save(reading.workspace(), noted, context);
     return WriteAttempts.stale(write);
   }
 

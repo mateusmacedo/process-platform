@@ -4,6 +4,7 @@ import jakarta.enterprise.context.RequestScoped;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.HexFormat;
 
 /**
@@ -20,11 +21,18 @@ public class IncomingRequest {
   private String path = "";
   private String requestId = "";
   private byte[] body = new byte[0];
+  private long startedAt = System.nanoTime();
 
   public void start(String method, String path, String requestId) {
     this.method = method;
     this.path = path;
     this.requestId = requestId;
+    this.startedAt = System.nanoTime();
+  }
+
+  /** O tempo desde o começo do pedido, pelo relógio monotônico da JVM. */
+  public Duration elapsed() {
+    return Duration.ofNanos(System.nanoTime() - startedAt);
   }
 
   public void body(byte[] received) {

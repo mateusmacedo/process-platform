@@ -3,6 +3,7 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.port.out.Attachments;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -13,6 +14,8 @@ import java.util.function.Supplier;
 
 /** Anexa ao cartão o link da pessoa que faz o pedido. */
 public final class AttachLink {
+
+  public static final BoardPermission REQUIRED = AttachmentWrites.REQUIRED;
 
   public record Command(CardTarget target, String name, String url) {
 

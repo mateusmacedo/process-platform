@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardNesting;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
@@ -15,6 +16,8 @@ import java.util.Optional;
  * cartão sem pai fica como está.
  */
 public final class ClearCardParent {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target) {
 

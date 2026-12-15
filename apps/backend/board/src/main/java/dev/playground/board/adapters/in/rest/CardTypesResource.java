@@ -94,7 +94,7 @@ public class CardTypesResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardTypeRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, AddCardType.REQUIRED, idempotencyKey,
         command -> addCardType
             .execute(new AddCardType.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), request.name(), request.toColor(),
@@ -117,7 +117,7 @@ public class CardTypesResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardTypeChangesRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, EditCardType.REQUIRED, idempotencyKey,
         command -> editCardType
             .execute(new EditCardType.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), new CardTypeId(typeId),
@@ -146,7 +146,8 @@ public class CardTypesResource {
           content = @Content(
               schema = @Schema(
                   type = SchemaType.OBJECT))) @NotNull JsonNode schema) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, DefineCardTypeFields.REQUIRED,
+        idempotencyKey,
         command -> defineCardTypeFields
             .execute(new DefineCardTypeFields.Command(
                 new WorkspaceId(workspaceId), new BoardId(boardId),
@@ -166,7 +167,7 @@ public class CardTypesResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, RemoveCardType.REQUIRED, idempotencyKey,
         command -> removeCardType.execute(new RemoveCardType.Command(
             new WorkspaceId(workspaceId), new BoardId(boardId),
             new CardTypeId(typeId), Revisions.fromIfMatch(ifMatch), command)),

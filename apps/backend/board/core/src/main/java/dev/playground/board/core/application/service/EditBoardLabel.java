@@ -3,6 +3,7 @@ package dev.playground.board.core.application.service;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.CommandRequest;
@@ -21,6 +22,8 @@ import java.util.Optional;
  * quem pede leu; o que vem vazio fica como está, e sem mudança nada é gravado.
  */
 public final class EditBoardLabel {
+
+  public static final BoardPermission REQUIRED = BoardPolicy.REQUIRED;
 
   public record Command(WorkspaceId workspace, BoardId board, LabelId label,
       Revision expected, Optional<String> name, Optional<Color> color,

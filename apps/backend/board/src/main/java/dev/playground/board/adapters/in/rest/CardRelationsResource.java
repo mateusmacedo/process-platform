@@ -107,6 +107,7 @@ public class CardRelationsResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        AddCardRelation.REQUIRED,
         target -> addCardRelation.execute(new AddCardRelation.Command(target,
             new CardId(relatedCardId))));
   }
@@ -142,6 +143,7 @@ public class CardRelationsResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        RemoveCardRelation.REQUIRED,
         target -> removeCardRelation.execute(new RemoveCardRelation.Command(
             target, new CardId(relatedCardId))));
   }

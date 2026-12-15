@@ -3,6 +3,7 @@ package dev.playground.board.core.domain.model;
 import dev.playground.board.core.domain.model.CardFact.MilestoneApplied;
 import dev.playground.board.core.domain.model.CardFact.MilestoneRefused;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * O marco que a execução do cartão alcançou: o {@code board} leva o cartão à
@@ -54,6 +55,27 @@ public final class CardMilestones {
   public static boolean heldBy(Card card, RunId run) {
     return card.run().map(reservation -> reservation.run().equals(run))
         .orElse(false);
+  }
+
+  /**
+   * Diz se o pedido chegou depois de o cartão responder um pedido de revisão
+   * mais nova da mesma execução: a entrega fora de ordem da fila (ADR 0032).
+   */
+  public static boolean answeredAfter(Card card, long runVersion) {
+    return card.run()
+        .filter(reservation -> reservation.answeredAfter(runVersion))
+        .isPresent();
+  }
+
+  /**
+   * O cartão com a revisão da execução do pedido de marco que ele respondeu,
+   * para o pedido mais velho que chegar depois responder superado.
+   */
+  public static Change<Card> noted(Card card, long runVersion) {
+    return Change.none(card.run()
+        .map(reservation -> card
+            .withRun(Optional.of(reservation.answering(runVersion))))
+        .orElse(card));
   }
 
   /** O cartão, movido ou não, com o marco aplicado, causado pelo pedido. */

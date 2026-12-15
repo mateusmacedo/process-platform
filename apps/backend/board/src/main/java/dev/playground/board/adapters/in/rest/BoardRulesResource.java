@@ -79,7 +79,7 @@ public class BoardRulesResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, EnableBoardRule.REQUIRED, idempotencyKey,
         command -> enableBoardRule
             .execute(new EnableBoardRule.Command(
                 BoardsResource.target(workspaceId, boardId, ifMatch, command),
@@ -112,7 +112,7 @@ public class BoardRulesResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, DisableBoardRule.REQUIRED, idempotencyKey,
         command -> disableBoardRule
             .execute(new DisableBoardRule.Command(
                 BoardsResource.target(workspaceId, boardId, ifMatch, command),

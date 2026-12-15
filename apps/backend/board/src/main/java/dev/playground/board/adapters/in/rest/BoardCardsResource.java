@@ -103,7 +103,7 @@ public class BoardCardsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, CreateCard.REQUIRED, idempotencyKey,
         command -> createCard
             .execute(new CreateCard.Command(new WorkspaceId(workspaceId),
                 new BoardId(boardId), new ColumnId(request.columnId()),

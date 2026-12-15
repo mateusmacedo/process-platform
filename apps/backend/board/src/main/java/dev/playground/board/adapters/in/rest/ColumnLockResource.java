@@ -77,6 +77,7 @@ public class ColumnLockResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return columnCommands.run(
         new ColumnCommands.Addressed(workspaceId, boardId, columnId, ifMatch),
+        LockColumn.REQUIRED,
         idempotencyKey, lockColumn::execute);
   }
 
@@ -96,6 +97,7 @@ public class ColumnLockResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return columnCommands.run(
         new ColumnCommands.Addressed(workspaceId, boardId, columnId, ifMatch),
+        UnlockColumn.REQUIRED,
         idempotencyKey, unlockColumn::execute);
   }
 }

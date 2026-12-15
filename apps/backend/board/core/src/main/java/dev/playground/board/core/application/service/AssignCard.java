@@ -1,6 +1,7 @@
 package dev.playground.board.core.application.service;
 
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardAssignment;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.WorkspaceMember;
@@ -19,6 +20,8 @@ import java.util.Objects;
  * com o responsável que tinha.
  */
 public final class AssignCard {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target, PersonId person) {
 

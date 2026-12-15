@@ -85,6 +85,7 @@ public class CardDueResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        SetCardDue.REQUIRED,
         target -> setCardDue
             .execute(new SetCardDue.Command(target, request.toDate())));
   }
@@ -102,7 +103,7 @@ public class CardDueResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return commands.run(new CardCommands.Addressed(workspaceId, cardId,
-        ifMatch, idempotencyKey), clearCardDue::execute);
+        ifMatch, idempotencyKey), ClearCardDue.REQUIRED, clearCardDue::execute);
   }
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
@@ -119,7 +120,8 @@ public class CardDueResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return commands.run(new CardCommands.Addressed(workspaceId, cardId,
-        ifMatch, idempotencyKey), completeCardDue::execute);
+        ifMatch, idempotencyKey), CompleteCardDue.REQUIRED,
+        completeCardDue::execute);
   }
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
@@ -136,6 +138,7 @@ public class CardDueResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return commands.run(new CardCommands.Addressed(workspaceId, cardId,
-        ifMatch, idempotencyKey), reopenCardDue::execute);
+        ifMatch, idempotencyKey), ReopenCardDue.REQUIRED,
+        reopenCardDue::execute);
   }
 }

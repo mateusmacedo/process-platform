@@ -29,6 +29,8 @@ import java.util.Optional;
  */
 public final class RemoveBinding {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "O vínculo recebeu outra mudança ao"
       + " mesmo tempo. Tente removê-lo de novo.";
 
@@ -60,7 +62,7 @@ public final class RemoveBinding {
   public Uni<BoardBindingVersion> execute(Command command) {
     Objects.requireNonNull(command, "command");
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
             .retrying(() -> attempt(command, context), BUSY));

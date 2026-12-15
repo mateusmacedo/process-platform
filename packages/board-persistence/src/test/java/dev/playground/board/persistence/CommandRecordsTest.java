@@ -100,9 +100,9 @@ class CommandRecordsTest {
     assertEquals("hash-1", stored.get("requestHash").s());
     assertEquals("CHANGED", stored.get("outcome").s());
     assertEquals(IMAGE, stored.get("result").m());
-    long dayLater = MockedDynamo.NOW.plusSeconds(24 * 60 * 60)
+    long monthLater = MockedDynamo.NOW.plusSeconds(30 * 24 * 60 * 60)
         .getEpochSecond();
-    assertEquals(Long.toString(dayLater), stored.get("expiresAt").n());
+    assertEquals(Long.toString(monthLater), stored.get("expiresAt").n());
     assertEquals("attribute_not_exists(pk) OR #expiresAt <= :now",
         receipt.put().conditionExpression());
     assertEquals(Long.toString(MockedDynamo.NOW.getEpochSecond()),

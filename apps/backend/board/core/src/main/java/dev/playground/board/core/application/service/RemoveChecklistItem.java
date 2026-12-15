@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardChecklist;
 import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -11,6 +12,8 @@ import java.util.Objects;
 
 /** Tira o item do checklist do cartão. */
 public final class RemoveChecklistItem {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target, ChecklistItemId item) {
 

@@ -91,7 +91,7 @@ public class CardRunsResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardRunRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, StartCardRun.REQUIRED, idempotencyKey,
         command -> startCardRun
             .execute(new StartCardRun.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), request.binding(), command))

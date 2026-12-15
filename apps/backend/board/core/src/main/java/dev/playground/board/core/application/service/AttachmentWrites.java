@@ -23,6 +23,8 @@ import java.util.Objects;
  */
 final class AttachmentWrites {
 
+  static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   private static final String BUSY = "O cartão recebeu outras mudanças ao"
       + " mesmo tempo. Tente de novo.";
 
@@ -42,7 +44,7 @@ final class AttachmentWrites {
   /** O pedido de quem pode alterar o quadro, com o autor conhecido. */
   Uni<CommandContext> authorize(CardTarget target) {
     return grants.in(target.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())));
   }
 

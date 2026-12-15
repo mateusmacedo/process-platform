@@ -32,6 +32,8 @@ import java.util.Optional;
  */
 public final class EditCard {
 
+  public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
+
   /**
    * NOTE: {@code description} com texto em branco deixa o cartão sem ela; em
    * {@code fields}, o campo pedido sem valor fica sem ele.
@@ -70,7 +72,7 @@ public final class EditCard {
 
   public Uni<CardView> execute(Command command) {
     return grants.in(command.workspace())
-        .invoke(granted -> granted.require(BoardPermission.UPDATE))
+        .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> CardLookup
             .requireLive(cards, command.workspace(), command.card())

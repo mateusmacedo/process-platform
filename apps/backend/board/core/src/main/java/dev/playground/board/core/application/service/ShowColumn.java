@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -10,6 +11,8 @@ import java.util.Objects;
 
 /** Mostra a coluna oculta. */
 public final class ShowColumn {
+
+  public static final BoardPermission REQUIRED = ColumnPolicy.REQUIRED;
 
   private final ColumnPolicy policy;
 

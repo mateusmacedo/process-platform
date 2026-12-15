@@ -1,5 +1,7 @@
 package dev.playground.board.persistence;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.playground.board.core.domain.model.BindingKey;
@@ -20,9 +22,16 @@ final class RunJson {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
+  /**
+   * WHY: a revisão do marco só entra no JSON depois do primeiro pedido de
+   * marco, e o campo desconhecido é ignorado na leitura, para a reserva
+   * gravada por uma versão do serviço ser lida pela outra durante a troca.
+   */
+  @JsonIgnoreProperties(ignoreUnknown = true)
   record Entry(String bindingKey, int bindingVersion, String processId,
       int processVersion, String trigger, String requestedBy,
-      String requestKey, String reservedAt) {
+      String requestKey, String reservedAt,
+      @JsonInclude(JsonInclude.Include.NON_DEFAULT) long milestoneVersion) {
   }
 
   private RunJson() {
@@ -33,7 +42,7 @@ final class RunJson {
         reservation.bindingVersion(), reservation.process().processId(),
         reservation.process().number(), reservation.trigger().value(),
         reservation.requestedBy(), reservation.requestKey().value(),
-        reservation.reservedAt().toString());
+        reservation.reservedAt().toString(), reservation.milestoneVersion());
     try {
       return JSON.writeValueAsString(entry);
     } catch (JsonProcessingException unexpected) {
@@ -58,6 +67,6 @@ final class RunJson {
         new BindingKey(entry.bindingKey()), entry.bindingVersion(),
         new ProcessVersionRef(entry.processId(), entry.processVersion()),
         trigger, entry.requestedBy(), new IdempotencyKey(entry.requestKey()),
-        Instant.parse(entry.reservedAt())));
+        Instant.parse(entry.reservedAt()), entry.milestoneVersion()));
   }
 }

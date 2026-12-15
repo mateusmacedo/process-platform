@@ -91,7 +91,7 @@ public class CardTypeChoiceResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid CardTypeChoiceRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, ChangeCardType.REQUIRED, idempotencyKey,
         command -> changeCardType
             .execute(new ChangeCardType.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), request.type(), request.values(),
@@ -126,7 +126,7 @@ public class CardTypeChoiceResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, ClearCardType.REQUIRED, idempotencyKey,
         command -> clearCardType
             .execute(new ClearCardType.Command(new WorkspaceId(workspaceId),
                 new CardId(cardId), Revisions.fromOptionalIfMatch(ifMatch),

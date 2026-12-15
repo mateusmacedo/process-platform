@@ -93,6 +93,7 @@ public class CardChecklistResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        AddChecklistItem.REQUIRED,
         target -> addChecklistItem
             .execute(new AddChecklistItem.Command(target, request.text())));
   }
@@ -113,6 +114,7 @@ public class CardChecklistResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        CheckChecklistItem.REQUIRED,
         target -> checkChecklistItem.execute(new CheckChecklistItem.Command(
             target, new ChecklistItemId(itemId))));
   }
@@ -133,6 +135,7 @@ public class CardChecklistResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        UncheckChecklistItem.REQUIRED,
         target -> uncheckChecklistItem.execute(
             new UncheckChecklistItem.Command(target,
                 new ChecklistItemId(itemId))));
@@ -162,6 +165,7 @@ public class CardChecklistResource {
     return commands.create(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        ConvertChecklistItem.REQUIRED,
         target -> convertChecklistItem.execute(
             new ConvertChecklistItem.Command(target,
                 new ChecklistItemId(itemId))));
@@ -184,6 +188,7 @@ public class CardChecklistResource {
     return commands.run(
         new CardCommands.Addressed(workspaceId, cardId, ifMatch,
             idempotencyKey),
+        RemoveChecklistItem.REQUIRED,
         target -> removeChecklistItem.execute(
             new RemoveChecklistItem.Command(target,
                 new ChecklistItemId(itemId))));

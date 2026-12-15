@@ -4,19 +4,23 @@ import dev.playground.board.persistence.Receipt;
 import dev.playground.board.persistence.Receipts;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * NOTE: cada pedido de escrita passa por aqui (ADR 0032 e ADR 0037). Antes do
- * caso de uso, o recibo da chave de quem pede, no workspace: com o mesmo
- * pedido, a resposta sai de novo do recibo, sem gravar nada; com outro pedido,
+ * NOTE: cada pedido de escrita passa por aqui (ADR 0032 e ADR 0037). Primeiro a
+ * permissão que o caso de uso exige (a constante {@code REQUIRED} dele, ADR
+ * 0033), para quem a perdeu não receber de novo a resposta guardada. Depois, o
+ * recibo da chave de quem pede, no workspace: com o mesmo pedido, a resposta
+ * sai de novo do recibo, sem gravar nada; com outro pedido,
  * {@code idempotency_key_reused}. Sem recibo, o caso de uso roda com a chave,
  * o hash do pedido e o {@code requestId} como correlação.
  */
@@ -38,13 +42,20 @@ public class Commands {
     this.incoming = incoming;
   }
 
-  <T> Uni<T> run(String workspaceId, String key,
+  <T> Uni<T> run(String workspaceId, BoardPermission required, String key,
       Function<CommandRequest, Uni<T>> command,
+      Function<Receipt, Uni<T>> replay) {
+    return run(workspaceId, Set.of(required), key, command, replay);
+  }
+
+  <T> Uni<T> run(String workspaceId, Set<BoardPermission> required,
+      String key, Function<CommandRequest, Uni<T>> command,
       Function<Receipt, Uni<T>> replay) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     IdempotencyKey idempotencyKey = new IdempotencyKey(key);
     String hash = incoming.hash();
     return grants.in(workspace)
+        .invoke(granted -> required.forEach(granted::require))
         .flatMap(granted -> receipts.find(workspace,
             Actor.of(granted.person()), idempotencyKey))
         .flatMap(receipt -> answer(receipt, hash, () -> command

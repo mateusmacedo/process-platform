@@ -83,7 +83,7 @@ public class BoardDoneColumnResource {
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid DoneColumnRequest request) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, ChooseDoneColumn.REQUIRED, idempotencyKey,
         command -> chooseDoneColumn
             .execute(new ChooseDoneColumn.Command(
                 BoardsResource.target(workspaceId, boardId, ifMatch, command),
@@ -117,7 +117,7 @@ public class BoardDoneColumnResource {
           regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
-    return commands.run(workspaceId, idempotencyKey,
+    return commands.run(workspaceId, ClearDoneColumn.REQUIRED, idempotencyKey,
         command -> clearDoneColumn
             .execute(
                 BoardsResource.target(workspaceId, boardId, ifMatch, command))

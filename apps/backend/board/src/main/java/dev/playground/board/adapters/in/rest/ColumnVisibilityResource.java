@@ -77,6 +77,7 @@ public class ColumnVisibilityResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return columnCommands.run(
         new ColumnCommands.Addressed(workspaceId, boardId, columnId, ifMatch),
+        HideColumn.REQUIRED,
         idempotencyKey, hideColumn::execute);
   }
 
@@ -96,6 +97,7 @@ public class ColumnVisibilityResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return columnCommands.run(
         new ColumnCommands.Addressed(workspaceId, boardId, columnId, ifMatch),
+        ShowColumn.REQUIRED,
         idempotencyKey, showColumn::execute);
   }
 }

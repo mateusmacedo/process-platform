@@ -1,5 +1,6 @@
 package dev.playground.board.core.application.service;
 
+import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardChecklist;
 import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.port.out.Boards;
@@ -12,6 +13,8 @@ import java.util.function.Supplier;
 
 /** Acrescenta o item, ainda não feito, no fim do checklist do cartão. */
 public final class AddChecklistItem {
+
+  public static final BoardPermission REQUIRED = CardPolicy.REQUIRED;
 
   public record Command(CardTarget target, String text) {
 
