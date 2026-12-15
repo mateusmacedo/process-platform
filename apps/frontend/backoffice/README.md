@@ -199,7 +199,7 @@ O segredo só vai na gravação e nunca volta: a tabela diz só "Configurado" ou
 
 O quadro não guarda nada no navegador além das preferências de tela (a visão, a árvore, as linhas e as colunas recolhidas); o quadro e o card abertos ficam no endereço. Sem nenhum quadro no workspace, a tela diz "Nenhum quadro neste espaço." e oferece "Criar quadro" a quem tem `boards:create`.
 
-O [guia da API do backoffice](../../../docs/guides/backoffice-api.md) descreve a gravação, a mudança feita em outro lugar e a releitura ao voltar para a aba, e mostra como ligar o painel ao BFF.
+O [guia da API do backoffice](../../../docs/guides/backoffice-api.md) descreve a gravação, a mudança feita em outro lugar, o canal de tempo real (`useRealtime`, em `src/shared/hooks`, sobre a porta de `src/shared/api`), a releitura ao voltar para a aba, que fica como reserva, e mostra como ligar o painel ao BFF.
 
 ### Estados de tela com a API
 
@@ -288,7 +288,7 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 
 - **Layout do painel**: toda página em `src/app/(painel)` passa por `DefaultLayout`. Rotas fora do grupo, como a 404, não têm menu nem cabeçalho.
 - **Sessão**: `DefaultLayout` consulta `useSession()` e troca a página pelo estado da sessão enquanto ela não está `ready` (`loading`, `error` e `expired` mostram `LoadingState` ou `ErrorState`; sem `signIn`, a sessão expirada oferece só "Recarregar"). O `error` da sessão é um texto seguro para o usuário.
-- **Menu**: `navItems` (em `nav.ts`) é filtrado por `buildNav(items, permissions, platformAdmin)`. Item sem `permission` aparece para todos, e quem administra a plataforma vê o menu inteiro; grupo sem filhos e título sem itens somem.
+- **Menu**: `navItems` (em `nav.ts`) é filtrado por `buildNav(items, permissions, platformAdmin)`. Todo item declara `permission` (do catálogo do `access`, ou `ANY_SESSION` para o que qualquer sessão abre; o `nav.spec.ts` falha sem ela), e quem administra a plataforma vê o menu inteiro; grupo sem filhos e título sem itens somem.
   - **Barreira da rota**: a `permission` do item vale também para a rota dele e para as rotas abaixo dela (`allowsRoute`, pelo mesmo item ativo de `activeHref`). O `SessionGate` leva para `/sem-acesso` quem abre a rota sem a permissão no workspace ativo, e confere de novo a cada troca de rota e de workspace. Hoje só o "Quadro" pede permissão (`boards:read`).
   - **Hierarquia**: a rota filha de outra entra como filho do grupo do pai. "Processos" é um grupo, com os filhos "Editor" (`/processos`), "Execuções" (`/processos/execucao`), "Minhas tarefas" (`/processos/tarefas`) e "Intervenções" (`/processos/intervencoes`).
   - **Item ativo**: só um item fica ativo, o de endereço mais longo entre os que casam com a rota (`activeHref`). Em `/processos/execucao` é "Execuções", e não "Editor". O grupo abre quando um filho está ativo.
