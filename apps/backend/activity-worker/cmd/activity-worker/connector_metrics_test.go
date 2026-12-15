@@ -118,28 +118,32 @@ func TestMeasuredConnectorMedeACadaChamadaADuracaoEAFalha(t *testing.T) {
 				if len(lines) != 1 {
 					t.Fatalf("esperava uma linha por chamada: %d", len(lines))
 				}
-				root := lines[0].root
-				expected := map[string]any{
-					"ConnectorCallDuration": float64(250),
-					"ConnectorFailures":     tc.wantFailures,
-					"Service":               "activity-worker",
-					"Connector":             "http",
-					"activity":              "http.request.v1",
-					"workspaceId":           "ws",
-					"runId":                 "run",
-					"activationId":          "act",
-				}
-				for key, value := range expected {
-					if root[key] != value {
-						t.Errorf("%s = %v, esperava %v", key, root[key], value)
-					}
-				}
-				outcome, hasOutcome := root["outcome"]
-				if hasOutcome != (tc.wantOutcome != "") || (hasOutcome && outcome != tc.wantOutcome) {
-					t.Errorf("desfecho %v, esperava %q", outcome, tc.wantOutcome)
-				}
+				assertConnectorLine(t, lines[0].root, tc.wantFailures, tc.wantOutcome)
 			})
 		})
+	}
+}
+
+func assertConnectorLine(t *testing.T, root map[string]any, wantFailures float64, wantOutcome string) {
+	t.Helper()
+	expected := map[string]any{
+		"ConnectorCallDuration": float64(250),
+		"ConnectorFailures":     wantFailures,
+		"Service":               "activity-worker",
+		"Connector":             "http",
+		"activity":              "http.request.v1",
+		"workspaceId":           "ws",
+		"runId":                 "run",
+		"activationId":          "act",
+	}
+	for key, value := range expected {
+		if root[key] != value {
+			t.Errorf("%s = %v, esperava %v", key, root[key], value)
+		}
+	}
+	outcome, hasOutcome := root["outcome"]
+	if hasOutcome != (wantOutcome != "") || (hasOutcome && outcome != wantOutcome) {
+		t.Errorf("desfecho %v, esperava %q", outcome, wantOutcome)
 	}
 }
 
