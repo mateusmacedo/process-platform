@@ -47,6 +47,8 @@ function contractOnce(): OpenApiContract {
 export interface ProcessServiceParams {
   readonly page: Page;
   readonly world: ProcessWorld;
+  /** Se a pessoa logada participa do workspace do pedido; sem ele, todos participam. */
+  readonly admits?: (workspaceId: string) => boolean;
 }
 
 /** O `process` simulado na página: os desvios do contrato achados no caminho. */
@@ -56,6 +58,7 @@ export type ProcessService = ServiceFake;
 export function installProcessService({
   page,
   world,
+  admits,
 }: ProcessServiceParams): Promise<ProcessService> {
   return installServiceFake({
     page,
@@ -64,5 +67,6 @@ export function installProcessService({
     handlers: HANDLERS,
     owns: isProcessCall,
     unavailableCode: UNAVAILABLE_CODE,
+    admits,
   });
 }

@@ -21,6 +21,7 @@ import type {
   ServiceHandlers,
   ServiceRequest,
 } from '../service-types';
+import { taskActivityOf } from './task-activity';
 
 const OK = 200;
 const ACCEPTED = 202;
@@ -120,6 +121,20 @@ function viewTask({ world, params }: TaskRequest): ServiceAnswer {
   return { status: OK, body: taskView(task) };
 }
 
+/** O histórico da tarefa que quem pede vê, numa página só; a que não vê responde `404`, como a leitura dela. */
+function listActivity({ world, params }: TaskRequest): ServiceAnswer {
+  const { caller } = world;
+  requirePermission(caller, READ_TASKS);
+  const task = world.task(params.taskId);
+  if (!isVisible(task, caller)) {
+    throw notFound('Tarefa não encontrada.');
+  }
+  return {
+    status: OK,
+    body: { items: taskActivityOf(task), nextCursor: null },
+  };
+}
+
 /** A pessoa assume a tarefa: `200` com a tarefa como ficou. */
 function claim({ world, params }: TaskRequest): ServiceAnswer {
   const { caller } = world;
@@ -193,6 +208,7 @@ export const TASK_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'get /me/tasks': listMyTasks,
   'get /tasks': listTasks,
   'get /tasks/{taskId}': viewTask,
+  'get /tasks/{taskId}/activity': listActivity,
   'post /tasks/{taskId}/assignments': assign,
   'post /tasks/{taskId}/claims': claim,
   'delete /tasks/{taskId}/claims/current': release,

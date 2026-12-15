@@ -6,10 +6,16 @@ import Ajv2020, {
 import { parse } from 'yaml';
 
 import { contractRefsOf } from './contract-schemas';
+import {
+  type OperationParameter,
+  type ParameterSources,
+  parameterValue,
+} from './openapi-parameters';
 
 const JSON_MEDIA_TYPE = 'application/json';
 const PATH_PARAMETER = /\{([^}]+)\}/g;
 const PATH_SEGMENT = '([^/]+)';
+const COMPONENT_SCHEMA_PREFIX = '#/components/schemas/';
 
 // NOTE: campos da raiz de um documento OpenAPI 3.1, que não são palavras de JSON Schema.
 const OPENAPI_ROOT_FIELDS = [
@@ -25,12 +31,6 @@ const OPENAPI_ROOT_FIELDS = [
   'externalDocs',
 ];
 
-interface Parameter {
-  readonly name: string;
-  readonly in: string;
-  readonly required?: boolean;
-}
-
 interface MediaType {
   readonly schema?: unknown;
 }
@@ -45,7 +45,7 @@ interface Payload {
 }
 
 interface Operation {
-  readonly parameters?: readonly Parameter[];
+  readonly parameters?: readonly OperationParameter[];
   readonly requestBody?: Payload;
   readonly responses: Readonly<Record<string, Payload>>;
 }
@@ -82,6 +82,16 @@ export interface CheckRequestParams {
   readonly body: unknown;
 }
 
+export interface CheckParametersParams extends ParameterSources {
+  readonly operation: MatchedOperation;
+}
+
+/** Um valor que deve seguir um schema de `components/schemas` do contrato, pelo nome. */
+export interface CheckSchemaParams {
+  readonly name: string;
+  readonly value: unknown;
+}
+
 /** O contrato lido do OpenAPI gerado do serviço, para casar os pedidos e conferir o que o fake responde. */
 export interface OpenApiContract {
   /** A operação do contrato para o método e o caminho, ou `null` fora dele. */
@@ -90,6 +100,12 @@ export interface OpenApiContract {
   readonly checkRequest: (params: CheckRequestParams) => readonly string[];
   /** Os desvios da resposta frente ao contrato. Vazio quando confere. */
   readonly checkResponse: (params: CheckResponseParams) => readonly string[];
+  /** Os desvios dos valores dos parâmetros de cabeçalho e de consulta frente ao schema de cada um. */
+  readonly checkParameters: (
+    params: CheckParametersParams,
+  ) => readonly string[];
+  /** Os desvios do valor frente ao schema nomeado do contrato, para o que não é corpo JSON, como o `data` de um evento. */
+  readonly checkSchema: (params: CheckSchemaParams) => readonly string[];
 }
 
 interface Route {
@@ -259,5 +275,27 @@ export function loadOpenApiContract({
     return validate({ key, schema, value: body });
   }
 
-  return { match, checkRequest, checkResponse };
+  function checkParameters(request: CheckParametersParams): readonly string[] {
+    const { method, template } = request.operation;
+    const problems: string[] = [];
+    for (const parameter of operationOf(request.operation).parameters ?? []) {
+      const value = parameterValue({ parameter, sources: request });
+      if (value === undefined || parameter.schema === undefined) {
+        continue;
+      }
+      const key = `${method} ${template} ${parameter.in} ${parameter.name}`;
+      const found = validate({ key, schema: parameter.schema, value });
+      for (const problem of found) {
+        problems.push(`${parameter.name} ${problem}`);
+      }
+    }
+    return problems;
+  }
+
+  function checkSchema({ name, value }: CheckSchemaParams): readonly string[] {
+    const schema = { $ref: `${COMPONENT_SCHEMA_PREFIX}${name}` };
+    return validate({ key: `schema ${name}`, schema, value });
+  }
+
+  return { match, checkRequest, checkResponse, checkParameters, checkSchema };
 }

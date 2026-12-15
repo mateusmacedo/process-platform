@@ -34,6 +34,8 @@ function contractOnce(): OpenApiContract {
 export interface TaskServiceParams {
   readonly page: Page;
   readonly world: ExecutionWorld;
+  /** Se a pessoa logada participa do workspace do pedido; sem ele, todos participam. */
+  readonly admits?: (workspaceId: string) => boolean;
 }
 
 /** O `task` simulado na página: os desvios do contrato achados no caminho. */
@@ -46,6 +48,7 @@ export type TaskService = ServiceFake;
 export function installTaskService({
   page,
   world,
+  admits,
 }: TaskServiceParams): Promise<TaskService> {
   return installServiceFake({
     page,
@@ -54,5 +57,6 @@ export function installTaskService({
     handlers: TASK_HANDLERS,
     owns: isTaskCall,
     unavailableCode: UNAVAILABLE_CODE,
+    admits,
   });
 }

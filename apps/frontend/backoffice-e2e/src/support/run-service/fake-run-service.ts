@@ -34,6 +34,8 @@ function contractOnce(): OpenApiContract {
 export interface RunServiceParams {
   readonly page: Page;
   readonly world: ExecutionWorld;
+  /** Se a pessoa logada participa do workspace do pedido; sem ele, todos participam. */
+  readonly admits?: (workspaceId: string) => boolean;
 }
 
 /** O `run` simulado na página: os desvios do contrato achados no caminho. */
@@ -43,6 +45,7 @@ export type RunService = ServiceFake;
 export function installRunService({
   page,
   world,
+  admits,
 }: RunServiceParams): Promise<RunService> {
   return installServiceFake({
     page,
@@ -51,5 +54,6 @@ export function installRunService({
     handlers: RUN_HANDLERS,
     owns: isRunCall,
     unavailableCode: UNAVAILABLE_CODE,
+    admits,
   });
 }

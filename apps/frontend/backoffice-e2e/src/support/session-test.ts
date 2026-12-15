@@ -17,8 +17,13 @@ import type { ServiceFake } from './openapi-service';
 import { initialProcess } from './process-documents';
 import { installProcessService } from './process-service/fake-process-service';
 import { ProcessWorld } from './process-service/world';
+import {
+  installRealtimeChannel,
+  type RealtimeChannelFake,
+} from './realtime/realtime-channel';
 import { installRunService } from './run-service/fake-run-service';
 import { installTaskService } from './task-service/fake-task-service';
+import { WorkspaceGrants } from './workspace-grants';
 
 export interface BffSessionUser {
   readonly displayName: string;
@@ -157,6 +162,17 @@ export interface SessionFixtures {
    * a tela pedir ou o fake responder algo fora do OpenAPI do `run` ou do `task`.
    */
   readonly runs: ProcessRuns;
+  /**
+   * Quem participa de cada workspace para os serviços simulados: por padrão, a pessoa logada participa de todos;
+   * `revoke` a tira de um, e os quatro serviços recusam com `403 forbidden` o que ela pedir nele.
+   */
+  readonly grants: WorkspaceGrants;
+  /**
+   * O canal de tempo real do BFF simulado: a página abre a conexão e recebe `ready`; o teste manda `change` e `reset`,
+   * derruba (`drop`) e restabelece (`restore`) a conexão. Liga sozinho em todo teste, e o teste falha se a página pedir
+   * ou o teste mandar algo fora do OpenAPI do BFF.
+   */
+  readonly realtime: RealtimeChannelFake;
 }
 
 /** A sessão de teste em curso: quem o `/auth/session` simulado devolve agora. */
@@ -281,14 +297,34 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
   mockScenario: async ({ page }, use) => {
     await use(createScenarioSwitch(page));
   },
+  grants: async ({ session }, use) => {
+    await use(new WorkspaceGrants(() => session.body?.user.personId ?? null));
+  },
+  realtime: [
+    async ({ page, session }, use) => {
+      const channel = await installRealtimeChannel({
+        page,
+        workspaceId: E2E_WORKSPACE.id,
+        signedIn: () => session.body !== null,
+      });
+      await use(channel);
+      channel.restore();
+      requireContract({ service: 'backoffice-bff', fake: channel });
+    },
+    { auto: true },
+  ],
   processes: [
-    async ({ page }, use) => {
+    async ({ page, grants }, use) => {
       const world = new ProcessWorld({
         workspaceId: E2E_WORKSPACE.id,
         author: E2E_PERSON.name,
       });
       world.seed(initialProcess());
-      const service = await installProcessService({ page, world });
+      const service = await installProcessService({
+        page,
+        world,
+        admits: (workspaceId) => grants.admits(workspaceId),
+      });
       await use(world);
       await stopRoutes(page);
       requireContract({ service: 'process', fake: service });
@@ -296,7 +332,7 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
     { auto: true },
   ],
   board: [
-    async ({ page }, use) => {
+    async ({ page, grants }, use) => {
       const world = new BoardWorld({
         workspaceId: E2E_WORKSPACE.id,
         members: [E2E_PERSON, OTHER_PERSON],
@@ -307,14 +343,18 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
         world,
         workspaceName: E2E_WORKSPACE.name,
       });
-      const service = await installBoardService({ page, world });
+      const service = await installBoardService({
+        page,
+        world,
+        admits: (workspaceId) => grants.admits(workspaceId),
+      });
       await use(world);
       requireContract({ service: 'board', fake: service });
     },
     { auto: true },
   ],
   runs: [
-    async ({ page, board, processes, session }, use) => {
+    async ({ page, board, processes, session, grants }, use) => {
       const world = new ExecutionWorld({
         workspaceId: E2E_WORKSPACE.id,
         board,
@@ -325,8 +365,9 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
       runs.script(EXAMPLE_RUN);
       runs.script(PURCHASE_RUN);
       board.connectExecution(runs);
-      const runService = await installRunService({ page, world });
-      const taskService = await installTaskService({ page, world });
+      const admits = (workspaceId: string) => grants.admits(workspaceId);
+      const runService = await installRunService({ page, world, admits });
+      const taskService = await installTaskService({ page, world, admits });
       await use(runs);
       requireContract({ service: 'run', fake: runService });
       requireContract({ service: 'task', fake: taskService });
