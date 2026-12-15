@@ -1042,3 +1042,13 @@ Resultado dos ajustes da segunda revisão (lido às 10:10, `/tmp/claude-1000/s/0
 - **Escolhida**: 1.
 - **Por quê**: a regra só cai com a expressão fora, e o critério do endereço é o mesmo.
 - **Fonte**: `get_project_quality_gate_status` e `search_sonar_issues_in_projects` (PR 37, confiabilidade) às 10:41; log do job "Análise" (run `49295572946`).
+
+### PR #37 (14/12 11:06): merge e a #33 na milestone 07
+
+- **Questão**: na rodada nova, todas as verificações passaram, o gate do SonarCloud voltou a `OK` (cobertura nova 97,2%, confiabilidade A), restaram só as 2 `docker:S8431` da exceção do mantenedor e o CodeQL ficou sem alerta; o PR estava `CLEAN`, com 26 commits. O merge por rebase entrou na `main` em `e68de42b`, a #10 fechou e o Project marcou a #10 e o PR como `Done`. A milestone 07 ficou com a #33 aberta (achados do PR #32, que a 06 tinha movido para a 07).
+- **Opções**: 1) mover a #33 para a milestone da próxima entrega do cronograma, `09 Gestão de acesso`, e fechar a milestone 07, como a 06 fez: ganha a milestone fechada com a entrega (rule `github-tracking`); perde nada. 2) manter a milestone 07 aberta até a #33: perde a regra (a milestone fecha com a issue da entrega).
+- **Escolhida**: 1.
+- **Por quê**: precedente da 06 (relatório da 06, fechamento) e a rule `github-tracking`.
+- **Fonte**: `gh pr merge 37 --rebase` e `gh pr view 37` às 11:05; `gh api .../milestones?state=open` às 11:06.
+
+Pós-merge (14/12 11:06 a 11:10): status update `ON_TRACK` publicado no Project 6 (01/12 a 31/12); `main` local em `e68de42b`; a branch local foi apagada antes da conferência do `git cherry` (a sequência de comandos parou no `pull` com rebase, recusado pelo `.vscode/settings.json` alterado, e o `git branch -D` seguinte rodou mesmo assim); conferido logo depois: `git cherry -v origin/main dcc4027e` sem nenhum commit faltando. Este registro fica sem commit na `main`, para a branch da próxima entrega, como na 05 e na 06.
