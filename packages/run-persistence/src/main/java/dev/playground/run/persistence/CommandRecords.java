@@ -37,7 +37,14 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
 @ApplicationScoped
 public class CommandRecords {
 
-  static final Duration RECEIPT_LIFETIME = Duration.ofHours(24);
+  /**
+   * WHY: o recibo é a deduplicação da mensagem pelo {@code eventId} (ADR
+   * 0032), e a mensagem pode voltar da DLQ pelo reprocessamento: até 4 dias
+   * na fila de entrada, 14 na DLQ e mais 4 na fila depois do redrive; os 30
+   * dias cobrem os 22 com folga, para o reprocessamento não aplicar de novo o
+   * que já foi aplicado.
+   */
+  static final Duration RECEIPT_LIFETIME = Duration.ofDays(30);
   static final Duration OUTBOX_LIFETIME = Duration.ofDays(7);
   private static final String KEY_REUSED = "A chave de idempotência já foi"
       + " usada em outro pedido.";

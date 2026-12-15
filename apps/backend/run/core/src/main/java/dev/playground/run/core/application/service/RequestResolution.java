@@ -4,6 +4,7 @@ import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.IncidentId;
 import dev.playground.run.core.domain.model.ResolutionReceipt;
 import dev.playground.run.core.domain.model.ResolutionRequest;
+import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
@@ -17,6 +18,8 @@ import java.util.Objects;
  * Emite o recibo. As recusas são as de {@code ProcessRun.requestResolution}.
  */
 public final class RequestResolution {
+
+  public static final RunPermission REQUIRED = RunInterventions.REQUIRED;
 
   /** A resolução pedida pela API: a execução, o incidente e o pedido. */
   public record Command(RunTarget target, IncidentId incident,

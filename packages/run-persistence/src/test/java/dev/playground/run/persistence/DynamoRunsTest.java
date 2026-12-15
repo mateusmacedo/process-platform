@@ -152,7 +152,7 @@ class DynamoRunsTest {
     assertEquals("CHANGED", item.get("outcome").s());
     assertEquals(RunItem.of(WORKSPACE, RunSamples.activeRun(), STORED),
         item.get("result").m());
-    assertEquals(Long.toString(NOW.plus(Duration.ofHours(24))
+    assertEquals(Long.toString(NOW.plus(Duration.ofDays(30))
         .getEpochSecond()), item.get("expiresAt").n());
     assertEquals("attribute_not_exists(pk) OR #expiresAt <= :now",
         receipt.conditionExpression());

@@ -2,6 +2,7 @@ package dev.playground.run.core.application.service;
 
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.CommandRequest;
+import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.model.SignalReceipt;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Runs;
@@ -18,6 +19,8 @@ import java.util.Objects;
  * aquele sinal.
  */
 public final class RequestSignal {
+
+  public static final RunPermission REQUIRED = RunInterventions.REQUIRED;
 
   /** O sinal pedido pela API: a execução, a ativação, o evento e o pedido. */
   public record Command(RunTarget target, ActivationId activation,

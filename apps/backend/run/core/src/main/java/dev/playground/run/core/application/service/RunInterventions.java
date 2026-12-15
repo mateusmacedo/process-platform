@@ -22,6 +22,8 @@ import java.util.function.BiFunction;
  */
 final class RunInterventions {
 
+  static final RunPermission REQUIRED = RunPermission.MANAGE;
+
   private final Grants grants;
   private final Runs runs;
   private final Clock clock;
@@ -40,7 +42,7 @@ final class RunInterventions {
   Uni<ProcessRun> apply(RunTarget target, CommandRequest request,
       BiFunction<ProcessRun, Authorship, Change<ProcessRun>> intervention) {
     return grants.in(target.workspace()).flatMap(granted -> {
-      granted.require(RunPermission.MANAGE);
+      granted.require(REQUIRED);
       Actor actor = Actor.of(granted.person());
       CommandContext context = request.by(actor);
       return RunWrites.retrying(() -> RunLookup

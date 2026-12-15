@@ -5,12 +5,15 @@ import dev.playground.run.core.domain.model.Change;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Revision;
+import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
+import dev.playground.outbox.MetricLines;
 import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,12 +39,20 @@ public class DynamoRuns implements Runs {
   private final DynamoDbAsyncClient dynamo;
   private final String table;
   private final CommandRecords records;
+  private final MetricLines metrics;
 
+  @Inject
   public DynamoRuns(DynamoDbAsyncClient dynamo, TableName tableName,
       CommandRecords records) {
+    this(dynamo, tableName, records, MetricLines.ofThisApplication());
+  }
+
+  DynamoRuns(DynamoDbAsyncClient dynamo, TableName tableName,
+      CommandRecords records, MetricLines metrics) {
     this.dynamo = dynamo;
     this.table = tableName.value();
     this.records = records;
+    this.metrics = metrics;
   }
 
   @Override
@@ -131,6 +142,22 @@ public class DynamoRuns implements Runs {
     return records.commit(aggregate,
         new CommandRecords.Written(workspace, run.id(), context,
             change.facts(), stored, Outcome.CHANGED, image),
-        () -> RunError.conflict(CHANGED));
+        () -> RunError.conflict(CHANGED))
+        .invoke(() -> measureTransitions(change, stored));
+  }
+
+  /**
+   * As transições da execução encerrada: as revisões gravadas dela, do início
+   * ao encerramento, como a medida {@code RunTransitions} (EMF).
+   */
+  private void measureTransitions(Change<ProcessRun> change,
+      Revision stored) {
+    for (RunFact fact : change.facts()) {
+      if (fact instanceof RunFact.RunClosed closed) {
+        metrics.count(MetricLines.RUN_TRANSITIONS, stored.value(),
+            Map.of("cause", closed.cause()));
+        return;
+      }
+    }
   }
 }

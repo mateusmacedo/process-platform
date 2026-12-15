@@ -86,7 +86,7 @@ public class RunSignalsResource {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     RunId run = new RunId(runId);
     ActivationId activation = new ActivationId(body.activationId());
-    return commands.run(workspace, run, idempotencyKey,
+    return commands.run(workspace, RequestSignal.REQUIRED, run, idempotencyKey,
         command -> requestSignal
             .execute(new RequestSignal.Command(new RunTarget(workspace, run),
                 activation, body.eventName(), command))

@@ -1,6 +1,9 @@
 package dev.playground.run.worker.adapters.in.queue;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.playground.outbox.LogContext;
+import dev.playground.outbox.MetricLines;
 import dev.playground.run.worker.config.LifecycleOrder;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
@@ -11,8 +14,13 @@ import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -69,6 +77,8 @@ public class InboxPoller implements HealthCheck {
   private final InboxRoutes routes;
   private final InboxSettings settings;
   private final ObjectMapper mapper;
+  private final MetricLines metrics;
+  private final Clock clock;
   private final AtomicBoolean reading = new AtomicBoolean(false);
   private final AtomicBoolean stopping = new AtomicBoolean(false);
   // WHY: quem espera estes dois sinais pelo Mutiny usa uma cópia (`copy`): o
@@ -76,12 +86,21 @@ public class InboxPoller implements HealthCheck {
   private final CompletableFuture<List<Message>> stopSignal = new CompletableFuture<>();
   private final CompletableFuture<Void> finished = new CompletableFuture<>();
 
+  @Inject
   public InboxPoller(SqsAsyncClient sqs, InboxRoutes routes,
       InboxSettings settings, ObjectMapper mapper) {
+    this(sqs, routes, settings, mapper, MetricLines.ofThisApplication(),
+        Clock.systemUTC());
+  }
+
+  InboxPoller(SqsAsyncClient sqs, InboxRoutes routes, InboxSettings settings,
+      ObjectMapper mapper, MetricLines metrics, Clock clock) {
     this.sqs = sqs;
     this.routes = routes;
     this.settings = settings;
     this.mapper = mapper;
+    this.metrics = metrics;
+    this.clock = clock;
   }
 
   void start(
@@ -193,19 +212,44 @@ public class InboxPoller implements HealthCheck {
           receiveCount(message), malformed.getMessage());
       return Uni.createFrom().item(Delivery.MALFORMED);
     }
-    Optional<InboxRoute> route = routes.find(parsed.type());
-    if (route.isEmpty()) {
-      LOG.warnf("Mensagem sem rota na run-inbox, deixada para a reentrega e a"
-          + " DLQ: type=%s eventId=%s recebimentos=%s", parsed.type(),
-          parsed.eventId(), receiveCount(message));
-      return Uni.createFrom().item(Delivery.UNROUTED);
+    Map<String, String> logFields = LogContext.ofMessage(
+        parsed.workspaceId(), parsed.context().correlationId(),
+        parsed.body());
+    try (LogContext scope = LogContext.open(logFields)) {
+      measureAge(parsed, message);
+      Optional<InboxRoute> route = routes.find(parsed.type());
+      if (route.isEmpty()) {
+        LOG.warnf("Mensagem sem rota na run-inbox, deixada para a reentrega"
+            + " e a DLQ: type=%s eventId=%s recebimentos=%s", parsed.type(),
+            parsed.eventId(), receiveCount(message));
+        return Uni.createFrom().item(Delivery.UNROUTED);
+      }
+      return Uni.createFrom()
+          .deferred(() -> LogContext.within(logFields,
+              () -> route.get().deliver(parsed)))
+          .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+          .ifNoItem().after(settings.messageDeadline()).fail()
+          .call(() -> delete(queueUrl, message))
+          .replaceWith(Delivery.DELIVERED).onFailure()
+          .recoverWithItem(failure -> failed(logFields, parsed, message,
+              failure));
     }
-    return Uni.createFrom().deferred(() -> route.get().deliver(parsed))
-        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-        .ifNoItem().after(settings.messageDeadline()).fail()
-        .call(() -> delete(queueUrl, message))
-        .replaceWith(Delivery.DELIVERED).onFailure()
-        .recoverWithItem(failure -> failed(parsed, message, failure));
+  }
+
+  /** A idade do fato quando a mensagem chega, pelo {@code occurredAt}. */
+  private void measureAge(InboxMessage parsed, Message message) {
+    occurredAtOf(message).ifPresent(occurredAt -> metrics.milliseconds(
+        MetricLines.MESSAGE_AGE, Duration.between(occurredAt, clock.instant()),
+        Map.of("messageType", parsed.type())));
+  }
+
+  private Optional<Instant> occurredAtOf(Message message) {
+    try {
+      return Optional.of(Instant.parse(mapper.readTree(message.body())
+          .path("detail").path("occurredAt").asText("")));
+    } catch (JsonProcessingException | DateTimeParseException unreadable) {
+      return Optional.empty();
+    }
   }
 
   private Uni<Void> delete(String queueUrl, Message message) {
@@ -213,6 +257,13 @@ public class InboxPoller implements HealthCheck {
         .completionStage(() -> sqs.deleteMessage(request -> request
             .queueUrl(queueUrl).receiptHandle(message.receiptHandle())))
         .replaceWithVoid();
+  }
+
+  private Delivery failed(Map<String, String> logFields, InboxMessage parsed,
+      Message message, Throwable failure) {
+    try (LogContext scope = LogContext.open(logFields)) {
+      return failed(parsed, message, failure);
+    }
   }
 
   private Delivery failed(InboxMessage parsed, Message message,
