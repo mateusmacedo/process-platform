@@ -44,12 +44,15 @@ locals {
 # lista todos os workspaces e os workspaces de cada pessoa.
 #
 # NOTE: o Floci é descartável; o destroy local precisa levar a tabela junto, por
-# isso a proteção contra exclusão fica desligada aqui.
+# isso a proteção contra exclusão fica desligada aqui e nas tabelas abaixo. O
+# PITR também: no Floci, o diário dele só cresce e deixa toda escrita mais lenta,
+# até a transação passar do prazo dos serviços.
 module "access_table" {
   source = "../../../modules/dynamodb-table"
 
-  name                = "${local.name}-access"
-  deletion_protection = false
+  name                   = "${local.name}-access"
+  deletion_protection    = false
+  point_in_time_recovery = false
   global_secondary_indexes = [
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
   ]
@@ -64,10 +67,11 @@ module "access_table" {
 module "board_table" {
   source = "../../../modules/dynamodb-table"
 
-  name                = "${local.name}-board"
-  deletion_protection = false
-  stream_view_type    = "NEW_AND_OLD_IMAGES"
-  ttl_attribute       = "expiresAt"
+  name                   = "${local.name}-board"
+  deletion_protection    = false
+  point_in_time_recovery = false
+  stream_view_type       = "NEW_AND_OLD_IMAGES"
+  ttl_attribute          = "expiresAt"
   global_secondary_indexes = [
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
@@ -93,9 +97,10 @@ module "board_attachments" {
 module "process_table" {
   source = "../../../modules/dynamodb-table"
 
-  name                = "${local.name}-process"
-  deletion_protection = false
-  ttl_attribute       = "expiresAt"
+  name                   = "${local.name}-process"
+  deletion_protection    = false
+  point_in_time_recovery = false
+  ttl_attribute          = "expiresAt"
   global_secondary_indexes = [
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
   ]
@@ -110,10 +115,11 @@ module "process_table" {
 module "run_table" {
   source = "../../../modules/dynamodb-table"
 
-  name                = "${local.name}-run"
-  deletion_protection = false
-  stream_view_type    = "NEW_AND_OLD_IMAGES"
-  ttl_attribute       = "expiresAt"
+  name                   = "${local.name}-run"
+  deletion_protection    = false
+  point_in_time_recovery = false
+  stream_view_type       = "NEW_AND_OLD_IMAGES"
+  ttl_attribute          = "expiresAt"
   global_secondary_indexes = [
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
@@ -133,10 +139,11 @@ module "run_table" {
 module "task_table" {
   source = "../../../modules/dynamodb-table"
 
-  name                = "${local.name}-task"
-  deletion_protection = false
-  stream_view_type    = "NEW_AND_OLD_IMAGES"
-  ttl_attribute       = "expiresAt"
+  name                   = "${local.name}-task"
+  deletion_protection    = false
+  point_in_time_recovery = false
+  stream_view_type       = "NEW_AND_OLD_IMAGES"
+  ttl_attribute          = "expiresAt"
   global_secondary_indexes = [
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
@@ -153,11 +160,12 @@ module "task_table" {
 module "activity_worker_table" {
   source = "../../../modules/dynamodb-table"
 
-  name                = "${local.name}-activity-worker"
-  hash_key            = "PK"
-  range_key           = "SK"
-  deletion_protection = false
-  ttl_attribute       = "expiresAt"
+  name                   = "${local.name}-activity-worker"
+  hash_key               = "PK"
+  range_key              = "SK"
+  deletion_protection    = false
+  point_in_time_recovery = false
+  ttl_attribute          = "expiresAt"
 }
 
 # NOTE: o grafo de cada revisão do rascunho do process, um objeto imutável por
