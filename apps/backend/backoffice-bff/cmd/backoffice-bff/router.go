@@ -7,7 +7,14 @@ import (
 	"time"
 )
 
-func newRouter(auth authHandlers, protection *http.CrossOriginProtection, relays ...relayRoutes) http.Handler {
+// routeGroup registra as rotas de um prefixo do BFF: o repasse a um serviço de
+// domínio ou o canal de tempo real.
+type routeGroup interface {
+	register(mux *http.ServeMux)
+	pathPrefix() string
+}
+
+func newRouter(auth authHandlers, protection *http.CrossOriginProtection, groups ...routeGroup) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /auth/login", withoutCaching(auth.login))
@@ -15,11 +22,12 @@ func newRouter(auth authHandlers, protection *http.CrossOriginProtection, relays
 	mux.HandleFunc("GET /auth/session", withoutCaching(auth.session))
 	mux.HandleFunc("POST /auth/logout", withoutCaching(auth.logout))
 	registered := map[string]bool{}
-	for _, routes := range relays {
+	for _, routes := range groups {
 		routes.register(mux)
-		if !registered[routes.prefix] {
-			mux.HandleFunc(routes.prefix+"/", withoutCaching(routeNotFound))
-			registered[routes.prefix] = true
+		prefix := routes.pathPrefix()
+		if !registered[prefix] {
+			mux.HandleFunc(prefix+"/", withoutCaching(routeNotFound))
+			registered[prefix] = true
 		}
 	}
 	return assignRequestID(logRequest(recoverPanic(protection.Handler(mux))))

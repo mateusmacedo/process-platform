@@ -13,6 +13,7 @@ BFF (backend for frontend) do painel, em Go, no runtime `provided.al2023`. Cuida
 | `GET /health`                              | `204`, para o health check.                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `/access/*`                                | Tradução para o [`access`](../access/README.md), com o `Bearer` de quem está logado (seção abaixo).                                                                                                                                                                                                                                                                                                                                 |
 | `/panel-api/v1/workspaces/{workspaceId}/*` | Tradução para o [`board`](../board/README.md) (quadros, colunas, cartões, anexos, vínculos, início manual e delegação), para o [`process`](../process/README.md) (definições de processo, rascunho, validação, simulação, comparação, versões, catálogo de atividades e conexões), para o [`run`](../run/README.md) (execuções) e para o [`task`](../task/README.md) (tarefas), com o `Bearer` de quem está logado (seções abaixo). |
+| `GET /panel-api/v1/realtime/stream`        | Canal de tempo real do painel, por Server-Sent Events, com os recursos da tela na consulta ([ADR 0045](../../../docs/adr/0045-tempo-real-do-painel-por-sse-no-bff.md); seção abaixo).                                                                                                                                                                                                                                               |
 
 ### Tradução para o access
 
@@ -86,13 +87,28 @@ A proteção contra requisição forjada por outro site (CSRF) é a `http.CrossO
 
 O painel alcança essas rotas pela **própria origem** (rewrite no ambiente local, roteamento por caminho na borda): os cookies são de primeira parte, e não há CORS.
 
+### Canal de tempo real
+
+`GET /panel-api/v1/realtime/stream?workspaceId=<ws>&resource=<tipo>:<id>` avisa o painel, por Server-Sent Events, que um recurso da tela mudou de revisão; o painel relê a visão autorizada por HTTP ([ADR 0045](../../../docs/adr/0045-tempo-real-do-painel-por-sse-no-bff.md)). O contrato é o [`openapi.yaml`](./openapi/openapi.yaml) do BFF, e um teste confere que a rota registrada no router está nele.
+
+- **Recursos** (`resource`, repetível, até 20): `board:<id>` lê o registro de mudanças do `board`; `card:<id>`, os do `board`, do `run` e do `task`; `run:<id>`, os do `run` e do `task`; `tasks:mine`, o do `task` inteiro, que o `task` já recorta para a pessoa. Parâmetro inválido: `400` com `invalid_input`.
+- **Abertura**: a sessão vem do cookie. A primeira consulta aos donos confere o access token e, se ele venceu, o BFF renova a sessão e grava os cookies antes do primeiro byte. Sem sessão, `401` com `unauthenticated`; com o provedor fora do ar na renovação, `502` com `identity_unavailable`. Depois vêm `retry: 3000` e o evento `ready`.
+- **Ciclo**: 2 s depois de cada rodada, o BFF lê `GET /v1/workspaces/{workspaceId}/changes?after=<cursor>` de cada dono, em paralelo, com o `Bearer` da pessoa e prazo de 1,5 s por consulta; com `hasMore`, lê de novo na hora. Cada mudança de um recurso pedido vira um evento `change` com `data: {"resource":{...},"scope":{...}}`; a mudança de outro recurso só move o `Last-Event-ID`, num bloco só com `id:`. Um comentário `: keepalive` sai a cada 15 s, abaixo dos 30 s do proxy do Next e dos 60 s do ALB.
+- **Retomada**: o `id:` de cada evento é o cursor composto (base64url do JSON com o cursor de cada dono), que o `EventSource` devolve no `Last-Event-ID`; o BFF não guarda nada entre conexões. Só o último evento de uma página leva o cursor do fim dela, para a retomada não perder item. `Last-Event-ID` inválido vale como ausente.
+- **Donos**: o `403` tira o dono da conexão, sem erro para o painel; o `410` com `changes_cursor_expired` vira o evento `reset`, e o dono recomeça do fim do registro. O `401` de um dono, cinco falhas seguidas do mesmo dono, o prazo máximo de 10 minutos e o cliente que saiu encerram a resposta, e o `EventSource` reconecta.
+- **Cabeçalhos e prazo**: `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform` (sem o `no-transform`, o rewrite do Next comprime o fluxo e nada chega) e `X-Accel-Buffering: no`. O prazo de escrita é renovado a cada escrita, e o `WriteTimeout` do servidor continua valendo para as outras rotas.
+- **Onde roda**: no modo HTTP; no ambiente local, o `pnpm nx serve backoffice-bff`, alcançado pelo rewrite `/panel-api/:path*` do Next. O `serverless.yml` não declara a rota no API Gateway, que guarda a resposta em buffer e corta em 30 s.
+- **Log**: `realtime_stream_ended` com `reason` (`max_age`, `client_gone`, `session_expired`, `owner_unavailable`) e `events`; `realtime_owner_forbidden` e `realtime_cursor_expired` com `owner`; `realtime_owner_unavailable` com o erro.
+
 ## Estrutura
 
-- `internal/core/`: a sessão (`Sessions`), com a renovação do access token antes de repetir uma chamada recusada (`WithAccessToken`), e as portas `IdentityProvider` e `Authorizations`. Sem `net/http`, sem ambiente e sem tipo de provedor.
+- `internal/core/`: a sessão (`Sessions`), com a renovação do access token antes de repetir uma chamada recusada (`WithAccessToken`), e as portas `IdentityProvider` e `Authorizations`; e a conexão do canal de tempo real (`Watch`: o filtro pelos recursos, os cursores, os donos ativos e as falhas), com a porta `ChangeLog`. Sem `net/http`, sem ambiente e sem tipo de provedor.
+- `internal/changes/`: o adaptador do registro de mudanças de cada dono (`GET /v1/workspaces/{workspaceId}/changes`), com o `Bearer` da pessoa; traduz o `401`, o `403` e o `410` nos erros do núcleo.
 - `internal/access/`: o adaptador do `access`, com o `net/http` da biblioteca padrão: a porta `Authorizations` chama `GET /me`, com o `Bearer` da pessoa e prazo de 10 s.
 - `internal/relay/`: leva uma chamada a um serviço de domínio com o `Bearer` da pessoa e os cabeçalhos da lista, e devolve a resposta como veio; serve as rotas de `/access/*` e as do `board`, do `process`, do `run` e do `task`, em `/panel-api/*`.
 - `internal/oidc/`: o adaptador do provedor, sobre duas bibliotecas: `golang.org/x/oauth2` (fluxo de código com PKCE, troca e renovação) e `github.com/coreos/go-oidc` (descoberta pelo `/.well-known/openid-configuration` e verificação do ID token). O código próprio é só o que elas não cobrem: revogar o refresh token, montar o endereço de sair e levar as chamadas do servidor por outra origem no Floci.
-- `cmd/backoffice-bff/`: configuração, cookies, rotas e a partida nos dois runtimes (Lambda e HTTP).
+- `cmd/backoffice-bff/`: configuração, cookies, rotas, o fluxo SSE do canal de tempo real e a partida nos dois runtimes (Lambda e HTTP).
+- `openapi/openapi.yaml`: o contrato das rotas próprias do BFF (hoje, o canal de tempo real).
 
 O BFF sabe quem está logado pelo **ID token**, que ele verifica localmente (assinatura, emissor, client e validade), sem chamar o provedor a cada leitura de sessão. O **access token** é opaco para ele: segue para a API de domínio, que o valida. Quando o ID token vence, o BFF renova os tokens; por isso uma sessão revogada no provedor só cai na renovação seguinte, em até a validade do ID token (60 min no ambiente local).
 

@@ -48,6 +48,8 @@ func (h relayRoutes) register(mux *http.ServeMux) {
 	}
 }
 
+func (h relayRoutes) pathPrefix() string { return h.prefix }
+
 // serve devolve a resposta do serviço como veio: o status e o `code` de erro
 // são dele, que é quem decide a regra e a permissão (rule services-bff).
 func (h relayRoutes) serve(w http.ResponseWriter, r *http.Request) {

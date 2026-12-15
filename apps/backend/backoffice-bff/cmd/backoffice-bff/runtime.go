@@ -50,8 +50,12 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 //
 // NOTE: as chaves cobrem o formato mínimo comum a Go e Quarkus
 // (`requestId`), a unidade de trabalho (mensagem, lote, requisição e execução
-// agendada), a partida do servidor e o erro.
+// agendada), a partida do servidor, o erro e o fim do canal de tempo real (o
+// motivo, os eventos enviados e o dono do registro de mudanças).
 var safeKeys = map[string]bool{
+	"reason":       true,
+	"events":       true,
+	"owner":        true,
 	"requestId":    true,
 	"messageId":    true,
 	"receiveCount": true,
