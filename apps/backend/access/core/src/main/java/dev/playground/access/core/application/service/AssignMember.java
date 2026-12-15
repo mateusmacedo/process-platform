@@ -37,8 +37,11 @@ public final class AssignMember {
     this.memberships = Objects.requireNonNull(memberships, "memberships");
   }
 
+  // WHY: as regras que não dependem da pessoa vêm antes de buscá-la, para quem
+  // não gerencia membros não descobrir se um ID de pessoa existe (ADR 0033).
   public Uni<WorkspaceMember> execute(Command command) {
     return resolveGrants.execute(command.actor(), command.workspace())
+        .invoke(grants -> grants.requireAssignable(command.roles()))
         .flatMap(grants -> known(command.person())
             .flatMap(person -> memberships
                 .find(command.workspace(), command.person())

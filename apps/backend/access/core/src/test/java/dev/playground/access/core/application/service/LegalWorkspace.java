@@ -69,8 +69,11 @@ class LegalWorkspace {
   }
 
   static void assertFails(AccessError.Code code, Uni<?> uni) {
-    AccessError error = assertThrows(AccessError.class, () -> await(uni));
-    assertEquals(code, error.code());
+    assertEquals(code, failureOf(uni).code());
+  }
+
+  static AccessError failureOf(Uni<?> uni) {
+    return assertThrows(AccessError.class, () -> await(uni));
   }
 
   private void register(PersonId person, Profile profile) {

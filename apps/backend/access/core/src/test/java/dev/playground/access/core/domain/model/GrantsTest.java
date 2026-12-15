@@ -59,6 +59,29 @@ class GrantsTest {
   }
 
   @Test
+  void refusesWhoDoesNotParticipateWithoutKnowingTheWorkspace() {
+    assertFails(Code.FORBIDDEN, () -> Grants
+        .requireParticipation(new Actor(ANA, false), Optional.empty()));
+  }
+
+  @Test
+  void admitsAMemberWithoutKnowingTheWorkspace() {
+    Grants.requireParticipation(new Actor(ANA, false),
+        Optional.of(Membership.create(LEGAL.id(), ANA, Set.of(READER.id()))));
+  }
+
+  @Test
+  void admitsThePlatformAdministratorWithoutMembership() {
+    Grants.requireParticipation(new Actor(ANA, true), Optional.empty());
+  }
+
+  @Test
+  void requiresMemberManagementOnItsOwn() {
+    of(MANAGER).requireMemberManagement();
+    assertFails(Code.FORBIDDEN, () -> of(READER).requireMemberManagement());
+  }
+
+  @Test
   void createsARoleWithinTheHeldPermissions() {
     Role created = of(MANAGER).newRole(new RoleId("r-new"), "Revisor",
         Set.of(Permission.BOARDS_READ));

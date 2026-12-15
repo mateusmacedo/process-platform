@@ -19,6 +19,7 @@ import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 @QuarkusTest
@@ -55,6 +56,18 @@ class WorkspaceMembersTest {
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Alheio"));
 
     given().when().get("/workspaces/" + workspace.value()).then()
+        .statusCode(403).body("error.code", is("forbidden"))
+        .body("error.message", is("Você não participa deste workspace"));
+  }
+
+  @Test
+  @TestSecurity(user = "sub-caio")
+  @OidcSecurity(
+      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+          @Claim(key = "sub", value = "sub-caio")},
+      userinfo = @UserInfo(key = "name", value = "Caio"))
+  void forbidsAnUnknownWorkspaceAsItForbidsOneThePersonDoesNotJoin() {
+    given().when().get("/workspaces/" + UUID.randomUUID()).then()
         .statusCode(403).body("error.code", is("forbidden"))
         .body("error.message", is("Você não participa deste workspace"));
   }

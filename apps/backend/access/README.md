@@ -32,7 +32,7 @@ Toda rota, menos `/health`, exige o access token; sem token válido, a resposta 
 
 Regras do domínio:
 
-- Quem não participa do workspace recebe `403`; workspace inexistente, `404`. Qualquer membro vê os papéis e os membros.
+- A participação e a permissão são conferidas antes de buscar o workspace, a pessoa ou o membro do caminho: quem não as tem recebe `403`, exista o que o caminho aponta ou não, para não descobrir o que existe na plataforma. Assim, quem não participa do workspace recebe `403`, e o workspace inexistente também; só quem administra a plataforma recebe `404` do inexistente. Qualquer membro vê os papéis e os membros.
 - A delegação é restrita: ninguém cria, altera, atribui ou retira um papel com permissão que não tem.
 - Papel tem ao menos uma permissão, membro tem ao menos um papel, e o nome do workspace ou do papel tem de 1 a 80 caracteres.
 - Gravar sobre uma leitura que ficou velha (outra pessoa alterou o papel ou o membro no meio) responde `409`; basta repetir.

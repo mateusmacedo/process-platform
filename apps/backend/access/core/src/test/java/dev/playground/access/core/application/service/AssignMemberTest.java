@@ -9,13 +9,16 @@ import static dev.playground.access.core.application.service.LegalWorkspace.READ
 import static dev.playground.access.core.application.service.LegalWorkspace.actor;
 import static dev.playground.access.core.application.service.LegalWorkspace.assertFails;
 import static dev.playground.access.core.application.service.LegalWorkspace.await;
+import static dev.playground.access.core.application.service.LegalWorkspace.failureOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import dev.playground.access.core.AccessError;
 import dev.playground.access.core.AccessError.Code;
 import dev.playground.access.core.domain.model.Membership;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.Profile;
+import dev.playground.access.core.domain.model.RoleId;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +57,28 @@ class AssignMemberTest {
         new AssignMember.Command(actor(BIA), ID, ANA, Set.of(READER))));
 
     assertEquals(1, await(legal.memberships.find(ID, ANA)).version());
+  }
+
+  @Test
+  void refusesWithoutMemberManagementWhetherThePersonExistsOrNot() {
+    legal.join(CAIO, READER);
+
+    AccessError existing = failureOf(assignMember.execute(
+        new AssignMember.Command(actor(CAIO), ID, BIA, Set.of(READER))));
+    AccessError unknown = failureOf(assignMember.execute(
+        new AssignMember.Command(actor(CAIO), ID, new PersonId("p-new"),
+            Set.of(READER))));
+
+    assertEquals(Code.FORBIDDEN, existing.code());
+    assertEquals(existing.code(), unknown.code());
+    assertEquals(existing.getMessage(), unknown.getMessage());
+  }
+
+  @Test
+  void refusesAnUnknownRoleBeforeLookingForThePerson() {
+    assertFails(Code.INVALID_INPUT,
+        assignMember.execute(new AssignMember.Command(actor(ANA), ID,
+            new PersonId("p-new"), Set.of(new RoleId("r-unknown")))));
   }
 
   @Test
