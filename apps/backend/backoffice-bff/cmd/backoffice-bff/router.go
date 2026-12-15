@@ -69,12 +69,35 @@ func logRequest(next http.Handler) http.Handler {
 			if r.URL.Path == "/health" {
 				level = slog.LevelDebug
 			}
-			slog.Log(r.Context(), level, "request_completed",
+			summary := []any{
 				"method", r.Method, "route", routeOf(r),
-				"status", recorder.status, "durationMs", time.Since(startedAt).Milliseconds())
+				"status", recorder.status, "durationMs", time.Since(startedAt).Milliseconds(),
+			}
+			slog.Log(r.Context(), level, "request_completed", append(summary, correlationOf(r)...)...)
 		}()
 		next.ServeHTTP(recorder, r)
 	})
+}
+
+// NOTE: os identificadores do caminho que ligam a linha do pedido aos logs dos
+// serviços de domínio; o ServeMux os preenche no mesmo *http.Request ao casar
+// a rota.
+var correlationPathValues = []string{"workspaceId", "cardId", "runId"}
+
+// WHY: o valor vem do cliente; o teto impede que um id forjado infle a linha.
+const maxCorrelationValueLength = 128
+
+// correlationOf devolve os identificadores da rota que atendeu o pedido, os
+// que existem e cabem no teto.
+func correlationOf(r *http.Request) []any {
+	var attrs []any
+	for _, name := range correlationPathValues {
+		value := r.PathValue(name)
+		if value != "" && len(value) <= maxCorrelationValueLength {
+			attrs = append(attrs, name, value)
+		}
+	}
+	return attrs
 }
 
 // recoverPanic transforma um panic no handler em log e resposta 500 genérica.

@@ -125,7 +125,7 @@ func buildRouter(
 		processRelay(sessions, sessionCookies, relay.NewClient(settings.processBaseURL, processHTTP, processMaxReplyBytes)),
 		runRelay(sessions, sessionCookies, relay.NewClient(settings.runBaseURL, runHTTP, runMaxReplyBytes)),
 		taskRelay(sessions, sessionCookies, relay.NewClient(settings.taskBaseURL, taskHTTP, taskMaxReplyBytes)),
-		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP)),
+		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP), newMetricsWriter(os.Stdout, metricsService)),
 	}
 	return newRouter(handlers, protection, groups...), nil
 }

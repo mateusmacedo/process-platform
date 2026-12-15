@@ -64,6 +64,7 @@ func TestRotasDaExecucaoVaoAoServicoDono(t *testing.T) {
 		{"a tarefa", http.MethodGet, workspace + "/tasks/run-1.act-1", "task"},
 		{"decidir a tarefa", http.MethodPost, workspace + "/tasks/run-1.act-1/decisions", "task"},
 		{"minhas tarefas", http.MethodGet, workspace + "/me/tasks", "task"},
+		{"histórico da tarefa", http.MethodGet, workspace + "/tasks/run-1.act-1/activity", "task"},
 		{"assumir a tarefa", http.MethodPost, workspace + "/tasks/run-1.act-1/claims", "task"},
 		{"devolver a tarefa", http.MethodDelete, workspace + "/tasks/run-1.act-1/claims/current", "task"},
 		{"reatribuir a tarefa", http.MethodPost, workspace + "/tasks/run-1.act-1/assignments", "task"},
@@ -88,6 +89,23 @@ func TestRotasDaExecucaoVaoAoServicoDono(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRegistroDeMudancasDosDonosNaoPassaPeloRepasse(t *testing.T) {
+	services := newExecutionServices()
+	recorder := httptest.NewRecorder()
+
+	services.router().ServeHTTP(recorder, signedIn(httptest.NewRequest(http.MethodGet,
+		"/panel-api/v1/workspaces/ws-1/changes?after=c-1", nil)))
+
+	if recorder.Code != http.StatusNotFound || errorCode(t, recorder.Result()) != "not_found" {
+		t.Fatalf("esperava 404 not_found, recebido %d", recorder.Code)
+	}
+	for owner, calls := range services.callsByOwner() {
+		if calls != 0 {
+			t.Errorf("o registro de mudanças não deveria chegar ao %s pelo repasse: %d chamada(s)", owner, calls)
+		}
 	}
 }
 

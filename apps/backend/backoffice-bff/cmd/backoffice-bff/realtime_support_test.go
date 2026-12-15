@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -96,13 +97,19 @@ func (o realtimeOwners) logs() map[core.ChangeOwner]core.ChangeLog {
 }
 
 func realtimeRouter(provider core.IdentityProvider, owners realtimeOwners) http.Handler {
+	return measuredRealtimeRouter(provider, owners, io.Discard)
+}
+
+// measuredRealtimeRouter é o router do canal com as linhas EMF escritas em
+// metricsOut.
+func measuredRealtimeRouter(provider core.IdentityProvider, owners realtimeOwners, metricsOut io.Writer) http.Handler {
 	protection, err := crossOriginProtection(panelURL)
 	if err != nil {
 		panic(err)
 	}
 	sessions := core.NewSessions(provider, &stubAuthorizations{})
 	return newRouter(authHandlers{sessions: sessions, publicBaseURL: panelURL}, protection,
-		realtimeChannel(sessions, cookies{}, owners.logs()))
+		realtimeChannel(sessions, cookies{}, owners.logs(), newMetricsWriter(metricsOut, metricsService)))
 }
 
 const boardStream = "workspaceId=ws-1&resource=board:b-1"

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -60,4 +61,23 @@ func contractOperations(t *testing.T, contractPath string) []string {
 
 func isTopLevelKey(line string) bool {
 	return line != "" && line[0] != ' '
+}
+
+// WHY: o registro de mudanças tem o mesmo caminho no board, no run e no task, e
+// o ServeMux não registra o mesmo padrão duas vezes; o painel não o chama,
+// porque o canal de tempo real o lê direto de cada dono (ADR 0045).
+const changeLogOperation = "GET " + panelAPIPrefix + "/v1/workspaces/{workspaceId}/changes"
+
+// relayedOperations tira do contrato as operações que o BFF deixa fora do
+// repasse de propósito; a exclusão que o contrato não tem mais falha o teste.
+func relayedOperations(t *testing.T, contract []string, outsideRelay ...string) []string {
+	t.Helper()
+	relayed := slices.Clone(contract)
+	for _, excluded := range outsideRelay {
+		if !slices.Contains(contract, excluded) {
+			t.Errorf("a operação %q fica fora do repasse, mas não está mais no contrato", excluded)
+		}
+		relayed = slices.DeleteFunc(relayed, func(operation string) bool { return operation == excluded })
+	}
+	return relayed
 }

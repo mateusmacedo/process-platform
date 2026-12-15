@@ -49,14 +49,19 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 // token nem dado de cartão.
 //
 // NOTE: as chaves cobrem o formato mínimo comum a Go e Quarkus
-// (`requestId`), a unidade de trabalho (mensagem, lote, requisição e execução
-// agendada), a partida do servidor, o erro e o fim do canal de tempo real (o
-// motivo, os eventos enviados e o dono do registro de mudanças).
+// (`requestId`), a correlação com os serviços de domínio (o workspace, o
+// cartão e a execução da rota), a unidade de trabalho (mensagem, lote,
+// requisição e execução agendada), a partida do servidor, o erro e o fim do
+// canal de tempo real (o motivo, os eventos enviados e o dono do registro de
+// mudanças).
 var safeKeys = map[string]bool{
 	"reason":       true,
 	"events":       true,
 	"owner":        true,
 	"requestId":    true,
+	"workspaceId":  true,
+	"cardId":       true,
+	"runId":        true,
 	"messageId":    true,
 	"receiveCount": true,
 	"scheduledAt":  true,

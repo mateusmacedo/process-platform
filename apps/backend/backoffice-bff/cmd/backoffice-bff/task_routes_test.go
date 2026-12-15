@@ -27,7 +27,7 @@ func taskRoutesFor(taskURL string, client *http.Client) relayRoutesFor {
 }
 
 func TestTaskRoutesSeguemOContratoDoTask(t *testing.T) {
-	contract := contractOperations(t, taskContractPath)
+	contract := relayedOperations(t, contractOperations(t, taskContractPath), changeLogOperation)
 	if len(contract) == 0 {
 		t.Fatal("nenhuma operação lida do contrato do task: o formato do arquivo mudou")
 	}

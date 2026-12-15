@@ -20,7 +20,7 @@ func boardThrough(service *stubRelay, request *http.Request) *http.Response {
 }
 
 func TestBoardRoutesSeguemOContratoDoBoard(t *testing.T) {
-	contract := contractOperations(t, boardContractPath)
+	contract := relayedOperations(t, contractOperations(t, boardContractPath), changeLogOperation)
 	if len(contract) == 0 {
 		t.Fatal("nenhuma operação lida do contrato do board: o formato do arquivo mudou")
 	}
