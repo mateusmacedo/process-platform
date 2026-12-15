@@ -22,6 +22,7 @@ public class ErrorMapper {
   private static final int FORBIDDEN = 403;
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
+  private static final int GONE = 410;
   private static final int PRECONDITION_FAILED = 412;
   private static final int CONTENT_TOO_LARGE = 413;
   private static final int UNPROCESSABLE_CONTENT = 422;
@@ -78,6 +79,7 @@ public class ErrorMapper {
       case INVALID_CARD_FIELDS, BINDING_INVALID -> UNPROCESSABLE_CONTENT;
       case ATTACHMENT_TOO_LARGE -> CONTENT_TOO_LARGE;
       case PROCESS_UNAVAILABLE, TASK_UNAVAILABLE -> SERVICE_UNAVAILABLE;
+      case CHANGES_CURSOR_EXPIRED -> GONE;
     };
   }
 }

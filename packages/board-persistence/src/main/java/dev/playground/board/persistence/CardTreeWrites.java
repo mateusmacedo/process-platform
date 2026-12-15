@@ -4,6 +4,7 @@ import static dev.playground.board.persistence.CardActions.image;
 import static dev.playground.board.persistence.CardActions.refusedAmong;
 import static dev.playground.board.persistence.CardActions.revised;
 
+import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardTreeCopy;
 import dev.playground.board.core.domain.model.CardTreeShift;
@@ -51,11 +52,13 @@ final class CardTreeWrites {
     List<TransactWriteItem> writes = new ArrayList<>();
     List<DomainFact> facts = new ArrayList<>();
     Map<String, Revision> versions = new HashMap<>();
+    Map<String, BoardId> boards = new HashMap<>();
     for (Change<Card> change : shift.cards()) {
       Card card = change.state();
       writes.add(actions.overRevision(workspace, card));
       facts.addAll(change.facts());
       versions.put(card.id().value(), card.revision().next());
+      boards.put(card.id().value(), card.board());
     }
     for (Column column : shift.columns()) {
       writes.add(actions.columnOverRevision(workspace, column));
@@ -68,7 +71,7 @@ final class CardTreeWrites {
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, facts, rootStored,
-                Outcome.CHANGED, image, versions),
+                Outcome.CHANGED, image, versions, boards).on(root.board()),
             canceled -> refusedAmong(canceled, written, TREE_CHANGED))
         .map(winner -> winner == null
             ? revised(root, rootStored)
@@ -83,12 +86,14 @@ final class CardTreeWrites {
     List<TransactWriteItem> writes = new ArrayList<>();
     List<DomainFact> facts = new ArrayList<>();
     Map<String, Revision> versions = new HashMap<>();
+    Map<String, BoardId> boards = new HashMap<>();
     for (Change<Card> change : copy.copies()) {
       Card card = change.state();
       Revision stored = card.revision().next();
       writes.add(actions.fresh(image(workspace, card, stored)));
       facts.addAll(change.facts());
       versions.put(card.id().value(), stored);
+      boards.put(card.id().value(), card.board());
     }
     writes.add(actions.numbering(copy.board(), copy.firstNumber(),
         copy.copies().size()));
@@ -110,7 +115,7 @@ final class CardTreeWrites {
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, facts, rootStored,
-                Outcome.CREATED, image, versions),
+                Outcome.CREATED, image, versions, boards).on(root.board()),
             canceled -> refusedAmong(canceled, written, COPY_CHANGED))
         .map(winner -> winner == null
             ? revised(root, rootStored)

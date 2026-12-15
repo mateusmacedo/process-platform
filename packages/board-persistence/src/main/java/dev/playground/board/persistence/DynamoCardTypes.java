@@ -112,7 +112,8 @@ public class DynamoCardTypes implements CardTypes {
     return records
         .commit(List.of(deletion),
             new CommandRecords.Written(workspace, context, removal.facts(),
-                type.revision().next(), Outcome.DELETED, null),
+                type.revision().next(), Outcome.DELETED, null)
+                .on(type.board()),
             DynamoCardTypes::refusal)
         .replaceWithVoid();
   }
@@ -125,7 +126,7 @@ public class DynamoCardTypes implements CardTypes {
     return records
         .commit(List.of(write),
             new CommandRecords.Written(workspace, context, change.facts(),
-                stored, outcome, image),
+                stored, outcome, image).on(type.board()),
             DynamoCardTypes::refusal)
         .map(winner -> winner == null
             ? revised(type, stored)

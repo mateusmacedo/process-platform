@@ -41,7 +41,8 @@ public final class BoardError extends RuntimeException {
     TASK_DELEGATED("task_delegated"),
     RUN_PAUSED("run_paused"),
     TASK_UNAVAILABLE("task_unavailable"),
-    CAPACITY_WAIT_NOT_EXPIRED("capacity_wait_not_expired");
+    CAPACITY_WAIT_NOT_EXPIRED("capacity_wait_not_expired"),
+    CHANGES_CURSOR_EXPIRED("changes_cursor_expired");
 
     private final String value;
 
@@ -204,6 +205,10 @@ public final class BoardError extends RuntimeException {
 
   public static BoardError taskUnavailable(String message) {
     return new BoardError(Code.TASK_UNAVAILABLE, message);
+  }
+
+  public static BoardError changesCursorExpired(String message) {
+    return new BoardError(Code.CHANGES_CURSOR_EXPIRED, message);
   }
 
   public Code code() {

@@ -330,6 +330,9 @@ functions:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/activity
           method: get
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/changes
+          method: get
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/runs
           method: post
       - httpApi:

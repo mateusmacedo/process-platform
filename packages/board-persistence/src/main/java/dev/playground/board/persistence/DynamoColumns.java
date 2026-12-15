@@ -92,7 +92,8 @@ public class DynamoColumns implements Columns {
     return records
         .commit(List.of(deletion),
             new CommandRecords.Written(workspace, context, removal.facts(),
-                column.revision().next(), Outcome.DELETED, null),
+                column.revision().next(), Outcome.DELETED, null)
+                .on(column.board()),
             DynamoColumns::refusal)
         .replaceWithVoid();
   }
@@ -106,7 +107,7 @@ public class DynamoColumns implements Columns {
     return records
         .commit(List.of(BoardTable.put(table, image, condition)),
             new CommandRecords.Written(workspace, context, change.facts(),
-                stored, outcome, image),
+                stored, outcome, image).on(column.board()),
             DynamoColumns::refusal)
         .map(winner -> winner == null
             ? revised(column, stored)
