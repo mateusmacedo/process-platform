@@ -25,6 +25,7 @@ const TASK_COLUMNS = [
   'Com quem',
   'Prazo',
   'Esperando desde',
+  'Histórico',
   'Ações',
 ];
 

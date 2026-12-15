@@ -81,6 +81,8 @@ function contractOnce(): OpenApiContract {
 export interface BoardServiceParams {
   readonly page: Page;
   readonly world: BoardWorld;
+  /** Se a pessoa logada participa do workspace do pedido; sem ele, todos participam. */
+  readonly admits?: (workspaceId: string) => boolean;
 }
 
 /** O `board` simulado na página: o que o painel pede ao serviço pelo BFF e os desvios do contrato achados no caminho. */
@@ -90,6 +92,7 @@ export type BoardService = ServiceFake;
 export function installBoardService({
   page,
   world,
+  admits,
 }: BoardServiceParams): Promise<BoardService> {
   return installServiceFake({
     page,
@@ -98,5 +101,6 @@ export function installBoardService({
     handlers: HANDLERS,
     owns: isBoardCall,
     unavailableCode: UNAVAILABLE_CODE,
+    admits,
   });
 }

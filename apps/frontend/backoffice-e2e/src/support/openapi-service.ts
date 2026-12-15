@@ -22,6 +22,7 @@ const WORKSPACE_TEMPLATE = '/v1/workspaces/{workspaceId}';
 const SCENARIO_HEADER = 'x-mock-scenario';
 const SLOW_ANSWER_MS = 1500;
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const FORBIDDEN = 403;
 const ETAG_QUOTES = /^(W\/)?"|"$/g;
 
 function ifMatchTextOf(request: Request): string | null {
@@ -59,6 +60,7 @@ interface ServiceState<World> {
   readonly violations: string[];
   /** A primeira resposta de cada `Idempotency-Key`, que a repetição devolve. */
   readonly receipts: Map<string, Delivery>;
+  readonly admits: (workspaceId: string) => boolean;
 }
 
 interface Call<World> {
@@ -102,6 +104,28 @@ function runHandler<World>({
     });
     return { status: error.status, body: JSON.parse(refusal) };
   }
+}
+
+/** A recusa do serviço a quem não participa do workspace do caminho, como a porta `Grants` a dá. */
+function notParticipating(): ServiceAnswer {
+  const refusal = errorBody({
+    code: 'forbidden',
+    message: 'Você não participa deste espaço de trabalho.',
+  });
+  return { status: FORBIDDEN, body: JSON.parse(refusal) };
+}
+
+interface AdmissionCheck<World> {
+  readonly state: ServiceState<World>;
+  readonly operation: MatchedOperation;
+}
+
+function isAdmitted<World>({
+  state,
+  operation,
+}: AdmissionCheck<World>): boolean {
+  const { workspaceId } = operation.params;
+  return workspaceId === undefined || state.admits(workspaceId);
 }
 
 interface AnswerCheck<World> {
@@ -150,14 +174,9 @@ function answer<World>({ state, operation, request }: Call<World>): Delivery {
   for (const problem of problems) {
     state.violations.push(`pedido ${key}: ${problem}`);
   }
-  const result = runHandler({
-    state,
-    operation,
-    request,
-    handler,
-    query,
-    body,
-  });
+  const result = isAdmitted({ state, operation })
+    ? runHandler({ state, operation, request, handler, query, body })
+    : notParticipating();
   checkAnswer({ state, operation, result });
   return deliveryOf(result);
 }
@@ -228,6 +247,11 @@ export interface ServiceFakeParams<World> {
   readonly owns: (call: PanelCall) => boolean;
   /** O `code` da falha que o BFF devolve quando o serviço não responde (cenário `unavailable`). */
   readonly unavailableCode: string;
+  /**
+   * Se a pessoa logada participa do workspace do caminho; quem não participa recebe `403 forbidden`, conferido no
+   * contrato, sem o handler rodar. Sem ele, todos participam.
+   */
+  readonly admits?: (workspaceId: string) => boolean;
 }
 
 /** Um serviço simulado na página: os desvios do contrato achados no caminho. */
@@ -249,6 +273,7 @@ export async function installServiceFake<World>({
   handlers,
   owns,
   unavailableCode,
+  admits = () => true,
 }: ServiceFakeParams<World>): Promise<ServiceFake> {
   const state: ServiceState<World> = {
     contract,
@@ -256,6 +281,7 @@ export async function installServiceFake<World>({
     handlers,
     violations: [],
     receipts: new Map(),
+    admits,
   };
   await page.route(isPanelApiCall, async (route) => {
     const request = route.request();
