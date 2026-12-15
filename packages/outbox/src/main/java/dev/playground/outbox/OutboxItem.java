@@ -13,7 +13,8 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 /**
  * NOTE: o item da outbox, a mesma forma nas três tabelas: o envelope do ADR
  * 0032 em {@code WS#<ws>#OUTBOX#<eventId>} / {@code EVENT}, fora da partição
- * do agregado, com a expiração que o TTL lê. A mensagem que espera
+ * do agregado, com a expiração que o TTL lê e as chaves do registro de
+ * mudanças do workspace ({@link ChangeLog}, ADR 0045). A mensagem que espera
  * publicação ({@link Messages}) leva também as chaves do índice esparso
  * {@code gsi3}, {@code WS#<ws>#OUTBOX} e {@code <gravadoEm>#<eventId>}, que o
  * publicador tira ao marcar o envio.
@@ -54,12 +55,13 @@ public final class OutboxItem {
   }
 
   /**
-   * O item do evento, com as chaves no workspace da porta que grava; as
-   * chaves do {@code gsi3} entram só quando o tipo é publicado.
+   * O item do evento, com as chaves no workspace da porta que grava e o que o
+   * fato mudou ({@code change}); as chaves do {@code gsi3} entram só quando o
+   * tipo é publicado.
    */
   public static Map<String, AttributeValue> of(String workspaceId,
       OutboxEvent event, Instant recordedAt, Instant expiresAt,
-      Messages messages) {
+      Messages messages, ChangeLog.Entry change) {
     Map<String, AttributeValue> item = new HashMap<>(ItemAttributes
         .keyOf(partition(workspaceId, event.eventId()), SORT_KEY));
     if (messages.published(event.type())) {
@@ -79,6 +81,7 @@ public final class OutboxItem {
     item.put(OCCURRED_AT, text(event.occurredAt()));
     item.put(BODY, text(event.body()));
     item.put(EXPIRES_AT, ItemAttributes.epochSeconds(expiresAt));
+    ChangeLog.write(item, workspaceId, event, recordedAt, change);
     return item;
   }
 

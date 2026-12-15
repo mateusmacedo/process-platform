@@ -10,9 +10,13 @@ Lib Java compartilhada, no pacote `dev.playground.outbox`, com a outbox do [ADR 
 | `eventId`, `type`, `workspaceId`, `aggregateId`, `aggregateVersion`, `actor`, `correlationId`, `causationId`, `origin`, `occurredAt`, `body` | o envelope do ADR 0032; o corpo como o texto JSON do fato                               |
 | `expiresAt`                                                                                                                                  | 7 dias, lido pelo TTL                                                                   |
 | `gsi3pk` / `gsi3sk`                                                                                                                          | `WS#<ws>#OUTBOX` / `<gravadoEm>#<eventId>`, só enquanto a mensagem espera publicação    |
+| `gsi5pk` / `gsi5sk`                                                                                                                          | `WS#<ws>#CHANGES` / `<instante do fato>#<eventId>`, em todo item                        |
+| `resourceType`, `scopeBoardId`, `scopeCardId`, `scopeRunId`, `scopeTaskId`                                                                   | O recurso que o fato mudou e os ids que ele conhece (`ChangeLog.Entry`)                 |
 | `rejectedAt`, `rejection`                                                                                                                    | só na mensagem que o esquema recusou: o instante e as palavras-chave e caminhos do erro |
 
 O índice `gsi3` é esparso: guarda só a **mensagem** que espera publicação (`Messages`), que é o tipo com esquema em [`packages/contracts`](../contracts/README.md) ou um comando interno que a lib de persistência declara (no `run`, `run.cancel-requested.v1`, `run.pause-requested.v1` e `run.resume-requested.v1`). Os outros fatos ficam só na outbox, até o TTL ([ADR 0037](../../docs/adr/0037-modelo-de-dominio-do-board.md)), e servem às políticas do próprio serviço.
+
+O índice `gsi5` é o registro de mudanças do workspace ([ADR 0045](../../docs/adr/0045-tempo-real-do-painel-por-sse-no-bff.md)): o `OutboxItem.of` recebe, de cada lib de persistência, o tipo do recurso e o escopo do fato (`ChangeLog.Entry`) e grava as chaves em todo item, publicado ou não, sem escrita nova. O `ChangeLogReader` lê os itens depois de uma posição e antes de um instante, em ordem, até um limite, com o item a mais que diz se há mais, e pula o item vencido que o TTL ainda não apagou; a margem, a retenção e o cursor opaco são de cada serviço.
 
 ## Publicador e varredura
 

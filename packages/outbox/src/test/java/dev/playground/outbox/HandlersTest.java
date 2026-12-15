@@ -48,7 +48,8 @@ class HandlersTest {
         AttributeValue.fromS("CARD"))));
     records.add(
         streamRecordOf("4", "INSERT", OutboxItem.of("w-1", Samples.cancel(),
-            Samples.NOW, Samples.NOW, Messages.withSchemas())));
+            Samples.NOW, Samples.NOW, Messages.withSchemas(),
+            Samples.CHANGE)));
 
     JsonNode response = handle(records);
 
