@@ -1,53 +1,67 @@
 # 08. Consultas, tempo real e operação
 
-Estado: não iniciada | Depende de: 03 (e, para os critérios completos, 04 a 07) | Itens do levantamento: 1 (permissões no menu e barreira nas rotas)
+Estado: em andamento | Depende de: 03 (e, para os critérios completos, 04 a 07) | Itens do levantamento: 1 (permissões no menu e barreira nas rotas)
+
+Escolhas do caminho recomendado: [relatório de decisões da 08](./08-relatorio-de-decisoes.md). Decisão durável: [ADR 0045](../../docs/adr/0045-tempo-real-do-painel-por-sse-no-bff.md).
 
 ## Objetivo
 
-Fechar as entregas 3 e 4 da proposta (seção 9): projeções alimentadas por eventos, notificação em tempo real com reconexão e releitura, timeline consolidada, ferramentas de recuperação (reprocessar fila de falhas, publicador interrompido), observabilidade com correlação, métricas de latência, atraso e custo, e a auditoria de permissões em todas as leituras, assinaturas e telas, com `permission` em todos os itens do menu e barreira por permissão em todas as rotas do painel. O transporte de tempo real fica atrás de uma porta, com dois adaptadores possíveis (SSE pelo BFF e WebSocket pelo API Gateway), escolhidos na P34.
+Fechar as entregas 3 e 4 da proposta (seção 9): notificação em tempo real com reconexão e releitura, timeline durável de cartão, execução e tarefa, ferramentas de recuperação (reprocessar a fila de falhas, publicador interrompido), observabilidade com correlação, métricas de latência, atraso e custo, e a auditoria de permissões em todas as leituras, no registro de mudanças e nas telas, com `permission` em todos os itens do menu e barreira por permissão em todas as rotas do painel. O transporte é SSE pelo BFF (P34, ADR 0045), atrás de uma porta no painel e lendo um registro de mudanças em cada serviço dono.
 
 ## Estado atual (com evidência: caminho de arquivo)
 
-- A tela relê ao voltar para a aba e o conflito vira escolha entre recarregar e manter (ADR 0018, "Painel"; `docs/guides/backoffice-api.md`, "Releitura ao voltar para a aba"); continua assim até aqui.
-- Nenhum item do menu declara `permission` antes da 01 (`apps/frontend/backoffice/src/layout/nav.ts`); a 01 cria o mecanismo e as entregas 01 a 07 o aplicam nas telas delas. Itens que ficaram sem: "Início" e "Administração" (conferir no passo 08.17).
-- Logs: formato mínimo `time`, `level`, `message`, `requestId` (`apps/backend/AGENTS.md`); sem correlação de `workspaceId`, `cardId`, `runId`, `activationId`, `operationId`.
-- Observabilidade de infraestrutura fora de escopo até o gatilho do ADR 0011 (`infra/terraform/AGENTS.md`, "Sem estrutura antecipada").
-- Reentrega de início, marco e decisão e publicador interrompido: testados na 03 (03.9, 03.24); perda da resposta externa: 07.13.
-- BFF: roda em Lambda no Floci, com só `/auth/*` declaradas no API Gateway, e em modo HTTP local (`pnpm nx serve backoffice-bff`), alcançado pelo rewrite `/panel-api/:path*` do `next.config.js`; `/panel-api/*` só funciona no modo HTTP (ADR 0023, "Consequências").
-- O BFF não guarda dado próprio, não declara fila nem tabela e não lê o banco nem a fila de uma API de domínio (`apps/backend/.agents/rules/services-bff.md`, "Limite do BFF").
+Levantado no 08.1 (relatório de decisões, entradas de 10:53 a 11:02):
+
+- Serviços: `board` (quadro, coluna, cartão), `run` (execução) e `task` (tarefa), cada um com a própria tabela; o `workflow` do plano original não existe (P01 e P02). Toda mudança desses três grava um fato na outbox na mesma transação, com `workspaceId`, `aggregateId`, `aggregateVersion`, `type`, `occurredAt` e `eventId`, e o item fica 7 dias (`packages/outbox`, `*-persistence/.../CommandRecords.java`, `OutboxItem.java`). O `process` e o `access` não têm outbox.
+- Leituras que o plano previa como projeções já existem como consulta na tabela do dono: contagem por coluna (`ColumnResponse.cardCount`), "Minhas tarefas" (`GET .../me/tasks`, GSI4 do `task`), execuções (GSI1 e GSI2 do `run`), incidentes (GSI4 do `run`). "Atividade recente do workspace" não existe.
+- Histórico: o do cartão (`GET .../cards/{cardId}/activity`, `board`) e a linha do tempo da execução (`GET .../runs/{runId}/timeline`, `run`) existem, paginados, sem expiração; a tarefa não tem histórico (os fatos dela só vivem na outbox, 7 dias).
+- Revisão na API: `board` e `process` expõem `revision`, `ETag` e `If-Match`; `run` e `task` têm revisão interna, usada como `aggregateVersion`, mas não a expõem.
+- Consumidores (`board-inbox`, `task-inbox` e `run-inbox`) deduplicam pelo `eventId` com recibo de 24 h; a DLQ guarda 14 dias (`maxReceiveCount` 5); a função `stream` e a `publisher` de cada tabela mandam o lote esgotado para `FailedBatches`; não há reprocessamento, script nem runbook.
+- Logs: Quarkus em JSON (`quarkus-logging-json`), texto livre `chave=valor` e quase sem MDC; Go com `slog` JSON e lista de chaves seguras (`backoffice-bff/cmd/backoffice-bff/runtime.go`, `activity-worker/cmd/activity-worker/runtime.go`) sem `workspaceId`, `cardId`, `activationId` nem `operationId`. Nenhuma métrica.
+- BFF: Lambda (`/auth/*` e `/panel-api/v1/workspaces/{proxy+}` no API Gateway, 29 s) e modo HTTP local (`serve`, porta 4020), sem imagem de container; o servidor HTTP tem `WriteTimeout` de 30 s (`runtime.go`); o repasse (`relay.go`) lê o corpo inteiro e não leva `Last-Event-ID`; o teste de contrato compara as listas de rotas com o OpenAPI de cada serviço.
+- Painel: camada de rede própria (`src/shared/api`, `PanelApi`, sem TanStack nem SWR); releitura ao voltar para a aba por `useReloadOnFocus` em 7 pontos; `RevisionBook` guarda a revisão lida sem compará-la; 6 dos 8 itens do menu têm `permission` (faltam "Início" e "Espaços de trabalho", `layout/nav.ts`), e a barreira (`allowsRoute` com o `SessionGate`) já cobre o grupo `(painel)`; ações sem permissão ficam ocultas.
+- E2E: 53 specs, um único workspace (`ws-e2e`) nos falsos, nada que simule SSE.
+- A proposta citada (`docs/proposals/proposta-backend-kanban-processos-v0.md`) não está no repositório; o escopo segue o texto deste plano.
 
 ## Escopo
 
 ### Backend (serviço, contexto, porta, adaptador, rotas /v1 com códigos de erro)
 
-- Projeções (Java, D1) por consumidor: cada uma com fila própria assinada no barramento, deduplicação por `eventId`, revisão crescente por agregado e releitura da origem quando há lacuna (proposta, seção 7, segunda linha). Projeções previstas: resumo do quadro por coluna, caixa de tarefas, atividade recente do workspace, lista de execuções.
-- Tempo real atrás de uma porta (P34): o que chega ao painel é sempre só "o recurso X mudou para a revisão N", e o painel relê a visão autorizada por HTTP. O notificador grava cada mudança num **feed de mudanças** por workspace (itens com cursor crescente e TTL na tabela do `workflow`), e o feed é a fonte comum dos dois adaptadores:
-  - **SSE pelo BFF** (recomendado na P34): o `workflow` expõe `GET /v1/workspaces/{ws}/changes?after=<cursor>&resources=` (consulta, ADR 0024), que devolve só as mudanças dos recursos que a pessoa pode ler, com espera curta e limitada quando não há novidade; cursor fora da retenção responde `410 changes_cursor_expired`, e o cliente relê tudo.
-  - **WebSocket pelo API Gateway** (só se a P34 o incluir): bilhete de uso único (`POST /v1/realtime/tickets`, autenticado, com TTL curto; P16) e assinaturas por recurso (`board`, `run`, `card`, `me/tasks`), conferindo a permissão na assinatura; o notificador envia a mesma mensagem às conexões.
-- Timeline: `GET /v1/cards/{id}/timeline` e `GET /v1/runs/{id}/timeline`, paginadas, combinando fatos de cartão, execução e tarefa (proposta, seção 5).
-- Recuperação: reprocessar a fila de falhas preservando a identidade da mensagem; reconciliadores já existentes revisados.
-- Correlação nos logs (MDC no Quarkus, `slog` no Go) com os cinco identificadores da proposta (seção 8) e métricas (P31): latência p95 de movimento, atraso entre marco e atualização do cartão, idade da mensagem mais antiga, pendências na outbox, falhas por conector, tempo de espera humana, transições por execução.
-- Erros novos: `changes_cursor_expired` (410), `subscription_forbidden` (403); com WebSocket, também `ticket_invalid` (401 no `$connect`).
+- **Registro de mudanças nos donos** (`board`, `run` e `task`, ADR 0045): os itens da outbox ganham as chaves de um índice esparso por workspace e instante, e cada dono serve `GET /v1/workspaces/{workspaceId}/changes?after=<cursor>`:
+  - sem `after`: `200` com `items` vazio e o `cursor` atual (o ponto de partida);
+  - com `after`: `200` com até 100 itens mais novos que o cursor e mais velhos que uma margem curta, em ordem, mais o `cursor` do último item e `hasMore`;
+  - item: `resource` (`type`, `id`, `revision`), `scope` (`boardId`, `cardId`, `runId`, `taskId`, os que valem), `type` do fato e `occurredAt`;
+  - cursor mais velho que a retenção (7 dias): `410 changes_cursor_expired`; cursor malformado: `400` com o código de entrada inválida do serviço;
+  - permissão: `boards:read` no `board`, `executions:read` no `run`, `tasks:read` no `task` (porta `Grants`); sem ela, `403`.
+- **Histórico da tarefa** no `task`: registro na mesma transação do fato, sem expiração (padrão do histórico do cartão, ADR 0037), e `GET /v1/workspaces/{workspaceId}/tasks/{taskId}/activity?cursor=`, paginado como os outros.
+- **Consumidores**: `board-inbox`, `task-inbox` e `run-inbox` conferidos contra mensagem repetida, atrasada, fora de ordem e com lacuna (revisão pulada), com teste para cada caso e correção onde faltar.
+- **Recuperação**: reprocessamento da DLQ e de `FailedBatches` preservando o `eventId`, com o recibo de deduplicação durando ao menos a retenção da DLQ (hoje 24 h contra 14 dias) e um runbook.
+- **Correlação nos logs** (MDC no Quarkus, chaves seguras no `slog` do Go) com `workspaceId`, `cardId`, `runId`, `activationId` e `operationId`, e **métricas EMF** (P31): latência de movimento, atraso entre marco e atualização do cartão, idade da mensagem mais antiga, pendências na outbox, falhas por conector, tempo de espera humana, transições por execução, conexões e consultas do canal de tempo real.
+- Erros novos: `changes_cursor_expired` (410).
 
 ### BFF (rotas, allowlist, o que repassa)
 
-- Com SSE (P34): `GET /panel-api/v1/realtime/stream` na mesma origem, autenticado pelo cookie de sessão. O BFF responde `text/event-stream`, uma conexão por aba com todos os recursos da tela, `id:` de cada evento igual ao cursor do feed, comentário periódico de manutenção da conexão, prazo máximo da conexão abaixo da validade do token e encerramento quando a sessão vence (o `EventSource` reconecta, o cookie renova e o `Last-Event-ID` retoma do cursor). O BFF só repassa: lê o feed do `workflow` com o `Bearer` da pessoa (consulta, ADR 0024) e não decide permissão nem guarda estado (rule `services-bff`).
-- **Restrição a apresentar, não decidida aqui**: o BFF ler uma fila ou o barramento para receber as notificações contraria a rule `services-bff` ("Sem dado próprio", "Sem atalho para o dado"); por isso o desenho recomendado é a consulta ao feed. Se a prova mostrar que a consulta não basta, a leitura de fila ou barramento pelo BFF vai ao mantenedor como mudança de rule, por ADR.
-- Com WebSocket (P34 e P16): `POST /auth/realtime-ticket` (ou rota sob `/panel-api/v1/realtime/tickets`), em que o BFF troca o cookie pelo `Bearer` e repassa ao `workflow`; o BFF em modo HTTP pode precisar repassar o upgrade de WebSocket para manter a mesma origem no ambiente local.
+- `GET /panel-api/v1/realtime/stream?workspaceId=<ws>&resource=<tipo>:<id>` (repetível; `board:<id>`, `card:<id>`, `run:<id>`, `tasks:mine`), na mesma origem, autenticado pelo cookie (ADR 0045):
+  - sessão conferida e renovada na abertura, antes do primeiro byte; sem sessão, `401`;
+  - lê os três registros com o `Bearer` da pessoa, em ciclo curto, e filtra pelos recursos pedidos; o dono que responde `403` sai da conexão;
+  - `event: change` com `id:` igual ao cursor composto (opaco) e `data:` com `resource` e `scope`; `event: reset` quando um dono responde `410`; comentário de manutenção a cada 15 s; `retry:` inicial; `Cache-Control: no-cache, no-transform`; prazo de escrita por requisição (o `WriteTimeout` do servidor fica para as outras rotas);
+  - prazo máximo da conexão de 10 minutos e encerramento quando um dono responde `401`; o `EventSource` reconecta com o `Last-Event-ID`;
+  - contrato próprio do BFF para a rota (um OpenAPI do BFF), conferido nos testes do BFF e na fixture do e2e.
+- Allowlist: a rota do histórico da tarefa; a dos registros de mudanças só se o teste de contrato exigir todas as operações do OpenAPI na lista.
+- O BFF não guarda estado entre conexões (rule `services-bff`).
 
 ### Painel (tela, rota, item de menu, permissão, estados carregando/vazio/erro)
 
-- Porta de tempo real em `src/shared/api` (único lugar com rede, `apps/frontend/backoffice/AGENTS.md`), com o adaptador escolhido na P34: `EventSource` na própria origem (SSE) ou cliente WebSocket. A tela assina os recursos que mostra, relê por HTTP ao receber revisão maior, ao detectar lacuna (cursor pulado ou `changes_cursor_expired`) e ao reconectar, e mostra um indicador discreto de "reconectando".
-- Timeline no cartão e na execução.
-- `permission` em todos os itens do menu e barreira por permissão em todas as rotas do painel; ações sem permissão ocultas ou desabilitadas com o motivo.
+- Porta de tempo real em `src/shared/api` com o adaptador `EventSource` na própria origem. Quadro, execução, cartão e "Minhas tarefas" assinam os recursos que mostram, relêem por HTTP ao receber revisão maior que a lida, ao receber `reset` e ao reconectar, e mostram um indicador discreto de "reconectando"; a releitura ao voltar para a aba fica como reserva.
+- Timeline: no cartão, "carregar mais" com estado de erro e sem perder as páginas na releitura; na execução, "mais antigos" em vez de 10 páginas de uma vez; o histórico da tarefa na tela da tarefa e na execução.
+- `permission` em todos os itens do menu e barreira por permissão em todas as rotas do painel; ações sem permissão continuam ocultas.
 
 ### Infra (o que é Terraform e em qual camada L0-L6; o que é serverless.yml; parâmetros SSM novos no caminho canônico)
 
-- L2: regras do barramento e uma fila (com DLQ) por consumidor de projeção. SSM `workflow/projection-<nome>-queue/{url,arn}`. O feed de mudanças mora na tabela do `workflow` (itens com TTL), sem recurso novo.
-- L2, só com WebSocket: tabela de conexões com TTL. SSM `workflow/connections-table/{name,arn}`.
-- L4 (`serverless.yml` do `workflow`): Lambdas das projeções e do notificador; com WebSocket, a API WebSocket com `$connect` (authorizer do bilhete), `$disconnect` e `$default`, publicando `workflow/websocket/{url,id}`.
-- L4, BFF com SSE: restrições a confirmar na prova 00.8b, sem afirmar como certas: uma conexão SSE longa não cabe numa Lambda atrás do API Gateway HTTP (teto de integração de cerca de 30 s); o SSE exige o BFF em modo HTTP (container) ou streaming de resposta da Lambda, se o Floci e o runtime do BFF (Go) o suportarem. No ambiente local, o BFF em modo HTTP serve o SSE pelo rewrite do Next, se a prova mostrar que o rewrite não segura os eventos em buffer.
-- L5: a rota da mesma origem para o tempo real (SSE pelo BFF ou WebSocket) fica descrita para quando a borda existir (ADR 0009); no Floci, conforme a P34 e a prova.
+- L2: o índice do registro de mudanças nas tabelas do `board`, do `run` e do `task` (`infra/terraform/envs/local/data`); nenhuma fila, tabela ou SSM novo, salvo o nome do índice, se o serviço o ler do SSM.
+- L4 (`serverless.yml` de cada dono): a rota `changes` e, no `task`, a do histórico, cobertas pelo proxy do API Gateway que já existe ou declaradas, conforme o serviço.
+- L4, BFF: nada novo na Lambda (a rota de tempo real não entra no API Gateway); no ambiente local, o canal roda no modo HTTP; no destino, o canal em container nasce com a borda (ADR 0045).
+- L5: a rota da mesma origem para o canal fica descrita no ADR 0045 para quando a borda existir.
 
 ### Retirada do TypeScript (o que sai do painel nesta entrega, por D2)
 
@@ -56,33 +70,35 @@ Fechar as entregas 3 e 4 da proposta (seção 9): projeções alimentadas por ev
 ## Fora de escopo
 
 - Painéis de observabilidade em Terraform, alarmes e CloudWatch (gatilho do ADR 0011).
-- Metas de latência e orçamento (a proposta, seção 9, diz que dependem de dados de uso); aqui se mede, não se fixa meta.
-- Mensagens do painel para o servidor pelo canal de tempo real: o painel envia comandos sempre por HTTP; o canal só avisa mudanças.
+- Metas de latência e orçamento; aqui se mede, não se fixa meta.
+- Mensagens do painel para o servidor pelo canal de tempo real: os comandos vão sempre por HTTP.
+- Projeções novas alimentadas por evento e "atividade recente do workspace" (relatório, 11:06).
+- WebSocket, bilhete de uso único e tabela de conexões (P34 e P16).
+- Imagem, ECR e serviço ECS do canal de tempo real, que nascem com a borda (ADR 0045).
+- Linha do tempo única entre execução e tarefas (gatilho do ADR 0045).
 
 ## Passos
 
-- [ ] 08.1 Resolver com o mantenedor P34, P16 (só se a P34 incluir WebSocket) e P31, com o resultado da prova 00.8b à mão. Pronto quando registradas, e a P34 (com a P16, se valer) num ADR, porque ela mexe na leitura da rule `login-required`, do ADR 0023 e, se o BFF passar a ler fila, da rule `services-bff`.
-- [ ] 08.2 Infra L2: regras, filas por consumidor, DLQs e SSM; tabela de conexões só com WebSocket. Pronto quando `plan` e `apply` passam.
-- [ ] 08.3 Projeções com deduplicação, ordem por revisão e releitura na lacuna. Pronto quando os testes de evento duplicado, atrasado e fora de ordem passam.
-- [ ] 08.4 Porta de tempo real e feed de mudanças no `workflow`: o notificador grava "recurso X, revisão N" com cursor crescente e TTL; `GET /v1/workspaces/{ws}/changes` filtra pela permissão de leitura, espera no máximo um prazo curto e responde `410 changes_cursor_expired` fora da retenção. Pronto quando os testes cobrem cursor, filtro por permissão, espera vazia dentro do prazo e cursor vencido.
-- [ ] 08.5 (só com WebSocket) Bilhete de uso único no `workflow` e rota no BFF. Pronto quando os testes cobrem bilhete reutilizado e vencido.
-- [ ] 08.6 (só com WebSocket) API WebSocket: `$connect` com o bilhete, assinatura com conferência de permissão, `$disconnect`. Pronto quando o teste de integração com o Floci conecta, assina e é recusado sem permissão.
-- [ ] 08.7 Notificador: mudanças das projeções viram itens do feed e, com WebSocket, mensagens às conexões assinantes; conexões mortas são limpas. Pronto quando o teste de integração lê a revisão nova no feed depois de um movimento (e, com WebSocket, a recebe na conexão).
-- [ ] 08.8 (com SSE) Adaptador SSE no BFF: `GET /panel-api/v1/realtime/stream` com o cookie de sessão, `id:` igual ao cursor, retomada pelo `Last-Event-ID`, comentário de manutenção, prazo máximo da conexão, encerramento na sessão vencida e limite de conexões por sessão; leitura do feed com o `Bearer` da pessoa, sem estado no BFF. Pronto quando `pnpm nx test backoffice-bff` cobre a entrega de eventos, a retomada, a sessão vencida e o `410` do feed virando um evento de releitura.
-- [ ] 08.9 Mesma origem no ambiente local (P34, e P16 se WebSocket). Pronto quando o navegador recebe as mudanças sem sair da origem do painel, ou quando a exceção aprovada está no ADR.
-- [ ] 08.10 Timeline do cartão e da execução. Pronto quando os testes cobrem paginação e a mistura dos três tipos de fato.
-- [ ] 08.11 Reprocessamento da fila de falhas preservando a identidade, e um runbook em `docs/runbooks/` no modelo `TEMPLATE.md`. Pronto quando o teste de integração reprocessa uma mensagem e o efeito acontece uma vez.
-- [ ] 08.12 Correlação nos logs do `workflow` e do `activity-worker`. Pronto quando os testes de log conferem os campos e a lista de chaves seguras do logger.
-- [ ] 08.13 Métricas (P31). Pronto quando cada medida da lista aparece numa execução de teste no Floci.
-- [ ] 08.14 Auditoria de permissões: matriz rota por permissão com teste em cada rota de leitura e comando, no feed de mudanças e, com WebSocket, em cada assinatura. Pronto quando a matriz cobre 100% das rotas do OpenAPI.
-- [ ] 08.15 Contrato, implantação e smoke (mover um cartão e ler a revisão nova pelo transporte escolhido). Pronto quando `pnpm nx smoke workflow` passa.
-- [ ] 08.16 BFF: allowlist das rotas novas; com WebSocket, a rota do bilhete e, se a P16 pedir, o repasse do upgrade. Pronto quando `pnpm nx test backoffice-bff` passa.
-- [ ] 08.17 Painel: `permission` em todos os itens de `layout/nav.ts` e barreira em todas as rotas. Pronto quando o teste de `nav` falha para item sem `permission` (fitness function) e os testes de barreira passam.
-- [ ] 08.18 Painel: porta de tempo real com o adaptador escolhido e releitura no quadro, na execução e em "Minhas tarefas". Pronto quando os testes de unidade cobrem mensagem, lacuna, cursor vencido e reconexão.
-- [ ] 08.19 Painel: timeline no cartão e na execução. Pronto quando os testes de unidade passam.
-- [ ] 08.20 E2E (P05): acesso entre workspaces e papéis, e reconexão do quadro durante mudanças. Pronto quando `pnpm nx e2e backoffice-e2e` passa.
-- [ ] 08.21 Medição no Floci com um processo representativo: latência, atraso, transições e escritas por cartão concluído (proposta, seção 8, "Custo e capacidade"), e o custo do transporte de tempo real (consultas ao feed por conexão SSE, ou mensagens por conexão WebSocket); resultado registrado em `docs/guides/desempenho-e-recursos.md` ou num ADR, com a ressalva de que o Floci não é a AWS. Pronto quando os números estão registrados.
-- [ ] 08.22 Conferência pela tela, no navegador, com o Floci e dois navegadores: mudança num aparece no outro; queda e volta da conexão; sessão vencida durante a conexão; pessoa de outro workspace sem acesso. Pronto quando anotado no Registro e a validação de fechamento passou.
+- [x] 08.1 Resolver P34, P16 e P31 com o resultado da prova 00.8b, realinhar o plano aos quatro serviços e ao Temporal e registrar a P34 num ADR. Pronto quando as escolhas estão no relatório e o ADR 0045 está aceito.
+- [ ] 08.2 Infra L2: índice do registro de mudanças nas tabelas do `board`, do `run` e do `task`. Pronto quando `plan` e `apply` passam no Floci.
+- [ ] 08.3 Registro de mudanças nos três donos: chaves do índice nos itens da outbox e `GET /v1/workspaces/{workspaceId}/changes` com cursor, margem, limite, filtro por permissão e `410 changes_cursor_expired`, no OpenAPI de cada um. Pronto quando os testes cobrem cursor, ordem, margem, lista vazia, cursor vencido, cursor malformado e pessoa sem permissão.
+- [ ] 08.4 Histórico da tarefa no `task`, gravado na mesma transação, com rota paginada. Pronto quando os testes cobrem paginação e todos os tipos de fato da tarefa.
+- [ ] 08.5 Consumidores existentes contra mensagem repetida, atrasada, fora de ordem e com lacuna. Pronto quando os testes dos quatro casos passam no `board-inbox`, no `task-inbox` e no `run-inbox`.
+- [ ] 08.6 Canal SSE no BFF, com o contrato próprio da rota. Pronto quando `pnpm nx test backoffice-bff` cobre a entrega de eventos, o filtro por recurso, a retomada pelo `Last-Event-ID`, o comentário de manutenção, o prazo máximo, a sessão vencida na abertura e no meio, o `403` e o `410` virando `reset`.
+- [ ] 08.7 BFF: allowlist das rotas novas e teste de contrato. Pronto quando `pnpm nx test backoffice-bff` passa.
+- [ ] 08.8 Mesma origem no ambiente local: o canal pelo rewrite `/panel-api` do Next. Pronto quando o navegador recebe as mudanças sem sair da origem do painel.
+- [ ] 08.9 Reprocessamento da DLQ e de `FailedBatches` preservando o `eventId`, recibo de deduplicação acima da retenção da DLQ e runbook em `docs/runbooks/` no modelo `TEMPLATE.md`. Pronto quando o teste de integração reprocessa uma mensagem e o efeito acontece uma vez.
+- [ ] 08.10 Correlação nos logs dos serviços Java, do BFF e do `activity-worker`. Pronto quando os testes de log conferem os campos e as listas de chaves seguras.
+- [ ] 08.11 Métricas EMF (P31). Pronto quando cada medida da lista aparece numa execução de teste no Floci.
+- [ ] 08.12 Auditoria de permissões: matriz rota por permissão com teste em cada rota de leitura e comando e no registro de mudanças. Pronto quando a matriz cobre 100% das operações do OpenAPI.
+- [ ] 08.13 Contrato, implantação e smoke: mover um cartão e ler a revisão nova no registro do `board` (e o mesmo no `run` e no `task`). Pronto quando os smokes do `board`, do `run`, do `task` e do `backoffice-bff` passam.
+- [ ] 08.14 Painel: `permission` em todos os itens de `layout/nav.ts` e barreira em todas as rotas. Pronto quando o teste de `nav` falha para item sem `permission` (fitness function) e os testes de barreira passam.
+- [ ] 08.15 Painel: porta de tempo real com o adaptador `EventSource` e releitura no quadro, na execução, no cartão e em "Minhas tarefas", com o indicador de reconexão. Pronto quando os testes de unidade cobrem mensagem, revisão repetida, `reset`, reconexão e indicador.
+- [ ] 08.16 Painel: timeline no cartão e na execução e o histórico da tarefa. Pronto quando os testes de unidade passam.
+- [ ] 08.17 E2E: acesso entre workspaces e papéis, e reconexão do quadro durante mudanças. Pronto quando `pnpm nx e2e backoffice-e2e` passa.
+- [ ] 08.18 Documentação: `docs/guides/backoffice-api.md` (releitura e tempo real), guia de página nova (permissão obrigatória e assinatura), ADR 0008 ("Hoje"), ADR 0023 (rota do canal) e READMEs dos serviços. Pronto quando `pnpm format:check` e `node tools/ai/check-instructions.mjs` passam.
+- [ ] 08.19 Medição no Floci com um processo representativo: latência, atraso, transições e escritas por cartão concluído, e o custo do canal (consultas aos registros por conexão); resultado em `docs/guides/desempenho-e-recursos.md`, com a ressalva de que o Floci não é a AWS. Pronto quando os números estão registrados.
+- [ ] 08.20 Conferência pela tela, no navegador, com o Floci e dois navegadores: mudança num aparece no outro; queda e volta da conexão; sessão vencida durante a conexão; pessoa de outro workspace sem acesso. Pronto quando anotado no Registro e a validação de fechamento passou.
 
 ## Validação (comandos exatos do repo, um por vez; smoke no Floci; e2e)
 
@@ -91,43 +107,48 @@ Fechar as entregas 3 e 4 da proposta (seção 9): projeções alimentadas por ev
 ~/.claude/bin/heavy-run 'pnpm nx affected -t test'
 ~/.claude/bin/heavy-run 'pnpm nx affected -t typecheck'
 ~/.claude/bin/heavy-run 'pnpm nx affected -t build'
-~/.claude/bin/heavy-run './gradlew -Pcoverage :workflow-core:test :workflow-core:jacocoTestCoverageVerification'
-~/.claude/bin/heavy-run './gradlew -Pcoverage :workflow:test :workflow:jacocoTestCoverageVerification'
-~/.claude/bin/heavy-run 'pnpm nx run-many -t spotlessCheck -p workflow workflow-core'
+~/.claude/bin/heavy-run 'pnpm nx run-many -t spotlessCheck -p board board-core board-persistence board-consumer run run-core run-persistence run-consumer run-worker task task-core task-persistence task-consumer outbox'
 ~/.claude/bin/heavy-run 'pnpm format:check'
+~/.claude/bin/heavy-run 'pnpm nx sync:check'
 node tools/ai/check-instructions.mjs
 pnpm nx run infra-local:local:provision
-pnpm nx deploy workflow
-pnpm nx smoke workflow
+pnpm nx deploy board
+pnpm nx deploy run
+pnpm nx deploy task
+pnpm nx smoke board
+pnpm nx smoke run
+pnpm nx smoke task
 pnpm nx smoke backoffice-bff
 ~/.claude/bin/heavy-run 'pnpm nx e2e backoffice-e2e'
 ```
+
+O `go test -race` e a cobertura do Go rodam pelo `test` do projeto (rule `services-go`). A lista de projetos do `spotlessCheck` acompanha os que a entrega tocar.
 
 ## Critérios de aceite (ligados à seção 9 da proposta quando couber)
 
 - Entrega 3 da seção 9 completa (com 03.24, 03.9, 07.13 e 01.14).
 - Entrega 4 da seção 9: acesso entre workspaces e papéis, reconexão durante mudanças, histórico após cancelamento, latência, atraso e custo medidos.
 - Todo item do menu declara `permission` e toda rota do painel tem barreira.
-- O painel recebe mudanças sem sair da própria origem e sem token no navegador (rule `login-required`), ou a exceção está aprovada num ADR.
+- O painel recebe mudanças sem sair da própria origem e sem token no navegador (rule `login-required`).
 
 ## Riscos e como voltar atrás
 
-- **SSE e o tempo de vida da Lambda** (P34): se a prova 00.8b mostrar que nem o streaming de resposta da Lambda nem o BFF em modo HTTP servem no ambiente de destino, o SSE fica só no ambiente local e a P34 volta ao mantenedor (WebSocket ou leitura periódica).
-- **Rewrite do Next em desenvolvimento** pode segurar os eventos em buffer; a prova 00.8b confere, e a alternativa é o painel apontar o `EventSource` para o BFF pela mesma origem por outra rota do `next.config.js`.
-- **Limite de conexões por origem** no HTTP/1.1 (cerca de seis por navegador): uma conexão SSE por aba, com todos os recursos da tela, e HTTP/2 na borda quando ela existir.
-- **WebSocket e a regra de mesma origem** (P16, só com WebSocket): pode exigir exceção do mantenedor; a alternativa de leitura periódica pelo BFF mantém a regra sem tempo real de verdade.
-- **API WebSocket no Floci**: depende da prova 00.8.
-- **Fan-out de notificações** cresce com usuários conectados (proposta, seção 8); com SSE, cada conexão soma consultas ao feed; medir em 08.21.
-- Voltar atrás: o painel continua relendo ao voltar para a aba; desligar o adaptador de tempo real não quebra nada, e trocar de adaptador muda só o painel e o BFF (a porta e o feed ficam).
+- **Rewrite do Next em desenvolvimento**: segura os eventos em gzip sem `no-transform` e corta aos 30 s sem tráfego (00.8b); o canal manda `no-transform` e o comentário a cada 15 s.
+- **Gravações concorrentes e índice eventualmente consistente**: um item gravado com instante anterior pode aparecer depois de o cursor passar; a margem curta da consulta cobre, e a repetição é inofensiva (o painel só relê revisão maior).
+- **Partição quente por workspace** no índice: aceitável no volume atual; medir no 08.19.
+- **Limite de conexões por origem** no HTTP/1.1 (cerca de seis por navegador): uma conexão por aba, com todos os recursos da tela.
+- **Custo por conexão**: três consultas por ciclo em cada conexão; medir no 08.19.
+- **Streaming pelo ALB do Floci não provado**: fica para quando a borda existir (ADR 0045).
+- Voltar atrás: o painel continua relendo ao voltar para a aba; desligar o adaptador de tempo real não quebra nada; trocar de transporte muda só o painel e o BFF (o registro de mudanças fica).
 
 ## Decisões pendentes (com recomendação)
 
-- **P34** transporte de tempo real: WebSocket, SSE ou os dois. (Recomendado) **SSE servido pelo BFF** para o painel: o canal só precisa ir do servidor ao navegador (os comandos vão por HTTP), fica na mesma origem com o cookie de sessão, dispensa bilhete e authorizer e segue a rule `login-required` sem exceção; `EventSource` reconecta sozinho e manda o `Last-Event-ID`. WebSocket só se surgir necessidade bidirecional. Trade-offs: o SSE prende uma conexão no BFF por aba, o que não cabe numa Lambda atrás do API Gateway HTTP e pede o BFF em modo HTTP (container) ou streaming de resposta da Lambda; o BFF passa a consultar o feed do `workflow` em ciclo, somando custo por conexão; o WebSocket do API Gateway escala as conexões sem o BFF, mas pede bilhete (P16), tabela de conexões e, para a mesma origem, repasse do upgrade. A prova (00.8b e 08.9) precisa mostrar: eventos chegando sem buffer pelo caminho local (Next, BFF, `workflow`), retomada pelo `Last-Event-ID` sem perder mudança, encerramento e retomada na sessão vencida, e o comportamento no Floci da Lambda com streaming de resposta ou o motivo de usar o BFF em modo HTTP. **Candidatas da pesquisa** (`pesquisa-open-source.md`, levantadas em 01/12/2026, não reconferidas): primeiro o que já existe, SSE com `net/http` no BFF (Go) e Quarkus REST com `Multi` e `@RestStreamElementType` no `workflow`, sem dependência nova; `tmaxmax/go-sse` só se o `net/http` não bastar. Achado da pesquisa: o SSE por response streaming da Lambda cobra a duração inteira da conexão e não para quando o cliente desconecta (documentação da AWS), o que reforça o SSE pelo BFF em container. Adaptadores de escala, só se o SSE pelo BFF não escalar: Centrifugo v6.10.4 (Apache-2.0, binário Go com SSE e WebSocket, processo de longa duração e Redis para vários nós) ou AppSync Events (gerenciado). O BFF em container sempre ligado e o Centrifugo são exceções ao guardrail, a justificar pelos seis itens do [ADR 0025](../../docs/adr/0025-serverless-como-guardrail-e-excecoes-por-ganho-demonstrado.md), dentro da própria P34.
-- **P16** tempo real com cookie `HttpOnly` e "navegador só fala com a própria origem": depende da P34 e só vale se ela incluir WebSocket; com SSE pelo BFF, a P16 cai. (Recomendado, se valer) WebSocket na mesma origem, roteado pela borda para a API WebSocket do `workflow`, com bilhete de uso único emitido pelo `workflow` via BFF; no ambiente local, o BFF em modo HTTP repassa o upgrade (a confirmar num spike, porque o rewrite do Next pode não repassar WebSocket). Alternativas: WebSocket direto na API do `workflow` com o bilhete (exceção explícita à rule `login-required`, sem token no navegador); leitura periódica pelo BFF com `If-None-Match` (cumpre a regra, sem tempo real).
-- **P31** métricas: (recomendado) métricas no formato EMF dentro dos logs JSON, sem painéis nem alarmes em Terraform até o gatilho do ADR 0011. Alternativa: OpenTelemetry (dependência nova a apresentar; o Floci não foi conferido para X-Ray).
+Nenhuma bloqueia a 08. Resolvidas no 08.1: P34 pelo mantenedor (SSE pelo BFF, ADR 0045); P16 cai com ela; P31 pela recomendação, com a delegação do mantenedor (EMF em linhas JSON). As demais escolhas do realinhamento estão no relatório de decisões.
 
 ## Registro
 
 - 01/12/2026: plano criado.
 - 01/12/2026: a pedido do mantenedor, SSE pelo BFF incluído como alternativa ao WebSocket, com o transporte atrás de uma porta e um feed de mudanças no `workflow`; P34 criada, P16 passa a depender dela; passos renumerados de 08.1 a 08.22 (novos: 08.4 feed de mudanças e 08.8 adaptador SSE).
 - 01/12/2026: candidatas da pesquisa de projetos open source anotadas na P34 (SSE com o que já existe, Centrifugo e AppSync Events como escala, custo do response streaming da Lambda) e a ligação com o ADR 0025 para o que sair do serverless; nenhum passo mudou.
+- 15/12/2026: começo da entrega, onze dias antes do início previsto (26/12) e antes da 09, da 11 e da 10, a pedido do mantenedor; branch `feat/GH-11-queries-realtime-and-operations` a partir da `main` (`e68de42b`), levando os registros do merge da 07 sem commit; #11 em `In Progress`. O mantenedor decidiu a P34 (SSE pelo BFF) e pediu a entrega até o merge na `main` pelo caminho recomendado; escolhas no [relatório de decisões](./08-relatorio-de-decisoes.md).
+- 15/12/2026: 08.1 concluído. Três inventários somente leitura (serviços Java e worker; BFF e infraestrutura; painel e e2e) mostraram o plano escrito para o `workflow`, a outbox de `board`, `run` e `task` já com recurso, revisão e espaço em todo fato, as leituras previstas como projeções já servidas pelo dono, a tarefa sem histórico, o BFF sem container e com `WriteTimeout` de 30 s, a DLQ sem reprocessamento e com recibo de 24 h, e 2 itens do menu sem `permission`. P34 (SSE pelo BFF) decidida pelo mantenedor; P16 cai; P31 (EMF) e o realinhamento pela recomendação: registro de mudanças em cada dono sobre a outbox, sem projeções novas, histórico da tarefa no `task`, o canal em container só no destino, com a borda. ADR 0045 aceito; plano reescrito com 20 passos. Validação: só Markdown, conferido com `pnpm format:check` nos arquivos do passo.
