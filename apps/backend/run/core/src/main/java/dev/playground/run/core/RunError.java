@@ -11,8 +11,10 @@ import java.util.Objects;
  * não o espera, {@code activation_not_waiting}, e, no incidente que já não
  * está aberto, {@code incident_resolved}), a resolução que o incidente não
  * aceita, {@code resolution_not_allowed}, a pausa e a retomada pedidas numa
- * execução filha, {@code run_is_child}, e a chave de idempotência usada
- * antes num pedido diferente, {@code idempotency_key_reused}.
+ * execução filha, {@code run_is_child}, a chave de idempotência usada
+ * antes num pedido diferente, {@code idempotency_key_reused}, e o cursor do
+ * registro de mudanças mais velho que a retenção,
+ * {@code changes_cursor_expired}.
  */
 public final class RunError extends RuntimeException {
 
@@ -28,7 +30,8 @@ public final class RunError extends RuntimeException {
     INCIDENT_RESOLVED("incident_resolved"),
     RESOLUTION_NOT_ALLOWED("resolution_not_allowed"),
     RUN_IS_CHILD("run_is_child"),
-    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused");
+    IDEMPOTENCY_KEY_REUSED("idempotency_key_reused"),
+    CHANGES_CURSOR_EXPIRED("changes_cursor_expired");
 
     private final String value;
 
@@ -94,6 +97,10 @@ public final class RunError extends RuntimeException {
 
   public static RunError idempotencyKeyReused(String message) {
     return new RunError(Code.IDEMPOTENCY_KEY_REUSED, message);
+  }
+
+  public static RunError changesCursorExpired(String message) {
+    return new RunError(Code.CHANGES_CURSOR_EXPIRED, message);
   }
 
   public Code code() {

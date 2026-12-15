@@ -48,7 +48,10 @@ class ErrorMapperTest {
             "run_is_child"),
         Arguments.of(
             (Function<String, RunError>) RunError::idempotencyKeyReused, 409,
-            "idempotency_key_reused"));
+            "idempotency_key_reused"),
+        Arguments.of(
+            (Function<String, RunError>) RunError::changesCursorExpired, 410,
+            "changes_cursor_expired"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")

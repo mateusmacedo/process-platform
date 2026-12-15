@@ -106,6 +106,9 @@ functions:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/timeline
           method: get
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/changes
+          method: get
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/children
           method: get
       - httpApi:
