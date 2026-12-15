@@ -14,6 +14,7 @@ import (
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
 	"apps/backend/backoffice-bff/internal/access"
+	"apps/backend/backoffice-bff/internal/changes"
 	"apps/backend/backoffice-bff/internal/core"
 	"apps/backend/backoffice-bff/internal/oidc"
 	"apps/backend/backoffice-bff/internal/relay"
@@ -75,6 +76,12 @@ const (
 	taskTimeout = 10 * time.Second
 )
 
+// WHY: o canal de tempo real consulta os donos a cada ciclo de 2 s; uma
+// consulta que passasse do ciclo atrasaria os avisos de todos os recursos da
+// conexão. A partida a frio de um dono derruba algumas consultas, e o canal
+// tolera falhas seguidas antes de encerrar (ADR 0045).
+const changesQueryTimeout = 1500 * time.Millisecond
+
 func buildRouter(
 	ctx context.Context,
 	getenv func(string) string,
@@ -111,12 +118,24 @@ func buildRouter(
 	processHTTP := forwardingRequestID(&http.Client{Timeout: processTimeout})
 	runHTTP := forwardingRequestID(&http.Client{Timeout: runTimeout})
 	taskHTTP := forwardingRequestID(&http.Client{Timeout: taskTimeout})
-	relays := []relayRoutes{
+	changesHTTP := forwardingRequestID(&http.Client{Timeout: changesQueryTimeout})
+	groups := []routeGroup{
 		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
 		boardRelay(sessions, sessionCookies, relay.NewClient(settings.boardBaseURL, boardHTTP, boardMaxReplyBytes)),
 		processRelay(sessions, sessionCookies, relay.NewClient(settings.processBaseURL, processHTTP, processMaxReplyBytes)),
 		runRelay(sessions, sessionCookies, relay.NewClient(settings.runBaseURL, runHTTP, runMaxReplyBytes)),
 		taskRelay(sessions, sessionCookies, relay.NewClient(settings.taskBaseURL, taskHTTP, taskMaxReplyBytes)),
+		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP)),
 	}
-	return newRouter(handlers, protection, relays...), nil
+	return newRouter(handlers, protection, groups...), nil
+}
+
+// changeLogs liga cada dono do registro de mudanças ao endereço do serviço
+// dele, o mesmo das rotas repassadas.
+func changeLogs(settings config, client *http.Client) map[core.ChangeOwner]core.ChangeLog {
+	return map[core.ChangeOwner]core.ChangeLog{
+		core.OwnerBoard: changes.NewClient(settings.boardBaseURL, client),
+		core.OwnerRun:   changes.NewClient(settings.runBaseURL, client),
+		core.OwnerTask:  changes.NewClient(settings.taskBaseURL, client),
+	}
 }
