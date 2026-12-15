@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
@@ -234,6 +235,47 @@ func TestEngineMonitorLigaOHeartbeatAoTemporalEOAvisoAoLogDaTentativa(t *testing
 			t.Errorf("log sem %s: %s", snippet, out.String())
 		}
 	}
+}
+
+func TestActivitiesLevamACorrelacaoEmTodaLinhaDaTentativa(t *testing.T) {
+	var out bytes.Buffer
+	logger := newLogger(&out, slog.LevelInfo)
+	monitor := engineMonitor{logger: logger}
+	runner := &fakeRunner{run: func(ctx context.Context, _ core.Request) (core.Result, error) {
+		monitor.StepFailed(ctx, core.StepReleaseSlot, errors.New("vaga já liberada"))
+		return core.Result{}, &core.ActivityError{Kind: core.KindFailed, Code: "http_client_error", Message: "O destino recusou a chamada com HTTP 404."}
+	}}
+	env := newActivityEnv(runner, logger)
+
+	_, _ = env.ExecuteActivity(httpRequestV1.TaskName(), activityRequest(httpRequestV1))
+
+	lines := attemptLines(t, &out)
+	if len(lines) != 2 || lines[0]["message"] != "activity_step_failed" || lines[1]["message"] != "activity_failed" {
+		t.Fatalf("esperava o aviso do monitor e a linha da tentativa: %v", lines)
+	}
+	want := map[string]string{"workspaceId": "ws", "runId": "run", "activationId": "act", "effectKey": "ws/run/act/1"}
+	for _, line := range lines {
+		for key, value := range want {
+			if line[key] != value {
+				t.Errorf("a linha %q deveria levar %s=%q: %v", line["message"], key, value, line)
+			}
+		}
+	}
+}
+
+func attemptLines(t *testing.T, out *bytes.Buffer) []map[string]any {
+	t.Helper()
+	var lines []map[string]any
+	for _, raw := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var line map[string]any
+		if err := json.Unmarshal([]byte(raw), &line); err != nil {
+			t.Fatalf("linha de log não é JSON: %q", raw)
+		}
+		if _, fromAttempt := line["activity"]; fromAttempt {
+			lines = append(lines, line)
+		}
+	}
+	return lines
 }
 
 func TestLoggerFromUsaOReservaForaDaTentativa(t *testing.T) {

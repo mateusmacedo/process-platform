@@ -79,14 +79,16 @@ func withoutRetry(options *sesv2.Options) {
 	options.RetryMaxAttempts = 1
 }
 
-// connectors liga cada versão do catálogo ao conector que a executa. A
-// ligação é por versão: uma versão nova sem conector faz o NewRunner falhar
-// na partida.
-func connectors(cfg config, clients awsClients) map[core.ActivityRef]core.ActivityHandler {
+// connectors liga cada versão do catálogo ao conector que a executa, medido
+// pelo tipo de conexão que ele atende. A ligação é por versão: uma versão nova
+// sem conector faz o NewRunner falhar na partida.
+func connectors(cfg config, clients awsClients, metrics *metricsWriter) map[core.ActivityRef]core.ActivityHandler {
 	secretReader := secrets.NewReader(clients.secrets, cfg.secretPrefix)
+	httpConnector := httpcall.New(secretReader, httpcall.Options{PrivateAllowlist: cfg.privateAllowlist})
+	emailConnector := email.New(clients.ses, cfg.senderAddress)
 	return map[core.ActivityRef]core.ActivityHandler{
-		httpRequestV1: httpcall.New(secretReader, httpcall.Options{PrivateAllowlist: cfg.privateAllowlist}),
-		emailSendV1:   email.New(clients.ses, cfg.senderAddress),
+		httpRequestV1: measured(core.ConnectionHTTP, httpConnector, metrics),
+		emailSendV1:   measured(core.ConnectionEmail, emailConnector, metrics),
 	}
 }
 
@@ -94,12 +96,13 @@ type engineParts struct {
 	catalog *catalog.Catalog
 	clients awsClients
 	logger  *slog.Logger
+	metrics *metricsWriter
 }
 
 func newRunner(cfg config, parts engineParts) (*core.Runner, error) {
 	return core.NewRunner(core.RunnerDeps{
 		Catalog:     parts.catalog,
-		Handlers:    connectors(cfg, parts.clients),
+		Handlers:    connectors(cfg, parts.clients, parts.metrics),
 		Effects:     dynamo.NewEffects(parts.clients.dynamo, cfg.tableName),
 		Slots:       dynamo.NewSlots(parts.clients.dynamo, cfg.tableName),
 		Rates:       dynamo.NewRates(parts.clients.dynamo, cfg.tableName),
@@ -121,8 +124,8 @@ func standardRefs(activityCatalog core.Catalog) []core.ActivityRef {
 }
 
 // newEngine monta o worker do Temporal com o caso de uso e devolve também o
-// fechamento do cliente.
-func newEngine(ctx context.Context, cfg config, logger *slog.Logger) (engineWorker, func(), error) {
+// fechamento do cliente; as métricas da chamada aos conectores saem em metrics.
+func newEngine(ctx context.Context, cfg config, logger *slog.Logger, metrics *metricsWriter) (engineWorker, func(), error) {
 	activityCatalog, err := catalog.Load()
 	if err != nil {
 		return nil, nil, err
@@ -131,7 +134,7 @@ func newEngine(ctx context.Context, cfg config, logger *slog.Logger) (engineWork
 	if err != nil {
 		return nil, nil, err
 	}
-	runner, err := newRunner(cfg, engineParts{catalog: activityCatalog, clients: clients, logger: logger})
+	runner, err := newRunner(cfg, engineParts{catalog: activityCatalog, clients: clients, logger: logger, metrics: metrics})
 	if err != nil {
 		return nil, nil, fmt.Errorf("montar o caso de uso: %w", err)
 	}
