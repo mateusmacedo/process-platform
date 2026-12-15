@@ -193,6 +193,7 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
             <th scope="col">Com quem</th>
             <th scope="col">Prazo</th>
             <th scope="col">Esperando desde</th>
+            <th scope="col">Histórico</th>
             {showActions ? <th scope="col">Ações</th> : null}
           </tr>
         </thead>
@@ -206,11 +207,6 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
                     {collectionItemText(task.item)}
                   </span>
                 )}
-                <TaskHistory
-                  taskId={task.taskId}
-                  viewer={viewer}
-                  directory={directory}
-                />
               </th>
               <td>{taskKindText(task.nodeKind)}</td>
               <td>
@@ -230,6 +226,13 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
               <DueCell task={task} now={now} />
               <td className="text-nowrap">
                 <Moment at={task.openedAt} />
+              </td>
+              <td>
+                <TaskHistory
+                  taskId={task.taskId}
+                  viewer={viewer}
+                  directory={directory}
+                />
               </td>
               {showActions ? (
                 <td>
