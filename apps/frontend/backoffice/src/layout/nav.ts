@@ -20,14 +20,17 @@ export interface NavTitle {
   readonly name: string;
 }
 
+/** Marcador de item que serve a qualquer sessão, sem permissão do catálogo do `access`. */
+export const ANY_SESSION = 'any-session';
+
 export interface NavLink {
   readonly kind: 'link';
   readonly name: string;
   readonly href: string;
   readonly icon?: NavIcon;
   readonly badge?: NavBadge;
-  /** Sem `permission`, o item aparece para qualquer sessão. */
-  readonly permission?: string;
+  /** Permissão do catálogo do `access`, ou `ANY_SESSION` para o item que qualquer sessão abre. */
+  readonly permission: string;
 }
 
 /** Submenu recolhível; some quando nenhum filho sobra para o usuário. */
@@ -46,7 +49,13 @@ export type NavItem = NavTitle | NavLink | NavGroup;
  * outra entra como filho do grupo do pai, e a própria rota do pai vira o primeiro filho.
  */
 export const navItems: readonly NavItem[] = [
-  { kind: 'link', name: 'Início', href: '/', icon: cilHome },
+  {
+    kind: 'link',
+    name: 'Início',
+    href: '/',
+    icon: cilHome,
+    permission: ANY_SESSION,
+  },
   {
     kind: 'link',
     name: 'Quadro',
@@ -96,6 +105,7 @@ export const navItems: readonly NavItem[] = [
         kind: 'link',
         name: 'Espaços de trabalho',
         href: '/administracao/espacos',
+        permission: ANY_SESSION,
       },
       {
         kind: 'link',
@@ -117,7 +127,7 @@ export interface NavAccess {
 function linkAllowance(access: NavAccess): (link: NavLink) => boolean {
   return (link) =>
     access.platformAdmin ||
-    !link.permission ||
+    link.permission === ANY_SESSION ||
     access.permissions.has(link.permission);
 }
 
@@ -208,7 +218,7 @@ export interface RouteAccessParams extends NavAccess {
 
 /**
  * A sessão pode abrir a rota: vale a `permission` do item do menu que fica ativo nela, o de endereço mais longo, como
- * em `activeHref`. Rota que nenhum item cobre, e item sem `permission`, são livres.
+ * em `activeHref`. Rota que nenhum item cobre, e item `ANY_SESSION`, são livres.
  *
  * NOTE: é conveniência de interface, como o filtro do menu; quem protege o dado é o servidor que o entrega.
  */

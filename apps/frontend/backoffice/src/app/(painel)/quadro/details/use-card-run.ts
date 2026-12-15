@@ -6,6 +6,7 @@ import type { RunApi } from '@/shared/api/run-api';
 import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
 import { isRunMissing, runErrorMessage } from '@/shared/api/run-errors';
 import { useReloadOnFocus } from '@/shared/hooks/use-reload-on-focus';
+import { readTimelinePages } from '@/shared/process/read-timeline-pages';
 
 import type { CardRunRef } from '../model/board';
 
@@ -24,6 +25,10 @@ export interface CardRunReading {
   readonly timeline: readonly TimelineEntry[];
   readonly hasMoreTimeline: boolean;
   readonly loadMoreTimeline: () => void;
+  /** Lendo a página seguinte da linha do tempo. */
+  readonly loadingMoreTimeline: boolean;
+  /** O motivo da falha ao ler a página seguinte; `null` sem falha. A nova tentativa é `loadMoreTimeline`. */
+  readonly timelineError: string | null;
   /** Lê de novo, sem tirar da tela o que ela mostra até a resposta chegar. */
   readonly reload: () => void;
   /** Lê de novo depois de uma falha. */
@@ -41,6 +46,9 @@ interface Snapshot {
   readonly run: RunData | null;
   readonly timeline: readonly TimelineEntry[];
   readonly timelineCursor: string | null;
+  readonly timelinePages: number;
+  readonly loadingMore: boolean;
+  readonly timelineError: string | null;
 }
 
 const INITIAL: Snapshot = {
@@ -48,6 +56,9 @@ const INITIAL: Snapshot = {
   run: null,
   timeline: [],
   timelineCursor: null,
+  timelinePages: 1,
+  loadingMore: false,
+  timelineError: null,
 };
 
 /**
@@ -61,6 +72,8 @@ interface ReadParams {
   readonly workspaceId: string;
   readonly cardId: string;
   readonly reserved?: CardRunRef;
+  /** Quantas páginas da linha do tempo ler: as que a tela já mostrava. */
+  readonly timelinePages: number;
 }
 
 async function latestCardRun(
@@ -107,18 +120,22 @@ async function readSnapshot(params: ReadParams): Promise<ApiResult<Snapshot>> {
   if (run === null) {
     return succeeded({ ...INITIAL, phase: { kind: 'ready' } });
   }
-  const timeline = await params.api.listTimeline({
+  const timeline = await readTimelinePages({
+    api: params.api,
     workspaceId: params.workspaceId,
     runId: run.runId,
+    pages: params.timelinePages,
   });
   if (!timeline.ok) {
     return timeline;
   }
   return succeeded({
+    ...INITIAL,
     phase: { kind: 'ready' },
     run,
     timeline: timeline.value.items,
     timelineCursor: timeline.value.nextCursor,
+    timelinePages: timeline.value.pages,
   });
 }
 
@@ -134,6 +151,7 @@ export function useCardRun(params: UseCardRunParams): CardRunReading {
   const { runs: api } = usePanelApi();
   const [snapshot, setSnapshot] = useState<Snapshot>(INITIAL);
   const latestRequest = useRef(0);
+  const shownPages = useRef(1);
   const runId = reserved?.runId;
   const startPending = reserved?.startPending ?? false;
 
@@ -151,11 +169,13 @@ export function useCardRun(params: UseCardRunParams): CardRunReading {
         workspaceId,
         cardId,
         reserved: reservation,
+        timelinePages: silent ? shownPages.current : 1,
       });
       if (request !== latestRequest.current) {
         return;
       }
       if (result.ok) {
+        shownPages.current = result.value.timelinePages;
         setSnapshot(result.value);
       } else if (!silent) {
         const message = runErrorMessage(result.error);
@@ -175,21 +195,37 @@ export function useCardRun(params: UseCardRunParams): CardRunReading {
   });
 
   function loadMoreTimeline() {
-    const { run, timelineCursor } = snapshot;
-    if (run === null || timelineCursor === null) {
+    const { run, timelineCursor, loadingMore } = snapshot;
+    if (run === null || timelineCursor === null || loadingMore) {
       return;
     }
     const request = latestRequest.current;
+    setSnapshot((previous) => ({
+      ...previous,
+      loadingMore: true,
+      timelineError: null,
+    }));
     void api
       .listTimeline({ workspaceId, runId: run.runId, cursor: timelineCursor })
       .then((result) => {
-        if (request !== latestRequest.current || !result.ok) {
+        if (request !== latestRequest.current) {
           return;
         }
+        if (!result.ok) {
+          setSnapshot((previous) => ({
+            ...previous,
+            loadingMore: false,
+            timelineError: runErrorMessage(result.error),
+          }));
+          return;
+        }
+        shownPages.current += 1;
         setSnapshot((previous) => ({
           ...previous,
           timeline: [...previous.timeline, ...result.value.items],
           timelineCursor: result.value.nextCursor,
+          timelinePages: previous.timelinePages + 1,
+          loadingMore: false,
         }));
       });
   }
@@ -200,6 +236,8 @@ export function useCardRun(params: UseCardRunParams): CardRunReading {
     timeline: snapshot.timeline,
     hasMoreTimeline: snapshot.timelineCursor !== null,
     loadMoreTimeline,
+    loadingMoreTimeline: snapshot.loadingMore,
+    timelineError: snapshot.timelineError,
     reload: () => void read(true),
     retry: () => void read(false),
   };

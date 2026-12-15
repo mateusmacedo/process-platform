@@ -37,6 +37,8 @@ export interface UseReadPagesParams<T> {
 interface PagesState<T> {
   readonly subject: string;
   readonly items: readonly T[];
+  /** Quantas páginas estão em `items`; a releitura pede de novo a mesma quantidade. */
+  readonly pages: number;
   readonly nextCursor: string | null;
   readonly phase: ReadPhase;
   readonly loadingMore: boolean;
@@ -50,6 +52,7 @@ function unread<T>(subject: string): PagesState<T> {
   return {
     subject,
     items: [],
+    pages: 0,
     nextCursor: null,
     phase: LOADING,
     loadingMore: false,
@@ -59,16 +62,47 @@ function unread<T>(subject: string): PagesState<T> {
 interface FirstPageParams<T> {
   readonly previous: PagesState<T>;
   readonly subject: string;
-  readonly result: Reading<ReadPage<T>>;
+  readonly result: Reading<ReadPages<T>>;
 }
 
-/** A primeira página no lugar do que havia; na falha, o que já estava na tela do mesmo assunto fica. */
+/** As páginas lidas de uma vez, e quantas são. */
+interface ReadPages<T> extends ReadPage<T> {
+  readonly pages: number;
+}
+
+/** Lê a primeira página e as seguintes até somar `pages`, ou até a leitura acabar; a falha de qualquer uma é a da leitura. */
+async function readUpTo<T>(
+  read: PageReader<T>,
+  pages: number,
+): Promise<Reading<ReadPages<T>>> {
+  const items: T[] = [];
+  let cursor: string | undefined;
+  let nextCursor: string | null = null;
+  let count = 0;
+  while (count < Math.max(1, pages)) {
+    const result = await read(cursor);
+    if (!result.ok) {
+      return result;
+    }
+    items.push(...result.value.items);
+    nextCursor = result.value.nextCursor;
+    count += 1;
+    if (nextCursor === null) {
+      break;
+    }
+    cursor = nextCursor;
+  }
+  return { ok: true, value: { items, nextCursor, pages: count } };
+}
+
+/** As páginas lidas no lugar do que havia; na falha, o que já estava na tela do mesmo assunto fica. */
 function withFirstPage<T>(params: FirstPageParams<T>): PagesState<T> {
   const { previous, subject, result } = params;
   if (result.ok) {
     return {
       subject,
       items: result.value.items,
+      pages: result.value.pages,
       nextCursor: result.value.nextCursor,
       phase: READY,
       loadingMore: false,
@@ -95,6 +129,7 @@ function withNextPage<T>(params: NextPageParams<T>): PagesState<T> {
   return {
     ...previous,
     items: [...previous.items, ...result.value.items],
+    pages: previous.pages + 1,
     nextCursor: result.value.nextCursor,
     loadingMore: false,
   };
@@ -111,8 +146,8 @@ export function singlePage<T>(
 }
 
 /**
- * Lê aos poucos o que a tela pede à parte do quadro: a primeira página ao montar e a cada nova versão, e a seguinte
- * quando a pessoa pede. A resposta de um pedido que ficou para trás é descartada.
+ * Lê aos poucos o que a tela pede à parte do quadro: a primeira página ao montar e, a cada nova versão, as mesmas
+ * páginas que a tela já mostrava; a seguinte vem quando a pessoa pede. A resposta de um pedido que ficou para trás é descartada.
  */
 export function useReadPages<T>(
   params: UseReadPagesParams<T>,
@@ -121,7 +156,12 @@ export function useReadPages<T>(
   const [state, setState] = useState<PagesState<T>>(() => unread<T>(subject));
   const [attempt, setAttempt] = useState(0);
   const latestRequest = useRef(0);
+  const shownPages = useRef(0);
   const current = state.subject === subject ? state : unread<T>(subject);
+
+  useEffect(() => {
+    shownPages.current = state.subject === subject ? state.pages : 0;
+  }, [state, subject]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` e `attempt` só pedem a releitura
   useEffect(() => {
@@ -130,7 +170,7 @@ export function useReadPages<T>(
     }
     latestRequest.current += 1;
     const request = latestRequest.current;
-    void read().then((result) => {
+    void readUpTo(read, shownPages.current).then((result) => {
       if (request === latestRequest.current) {
         setState((previous) => withFirstPage({ previous, subject, result }));
       }

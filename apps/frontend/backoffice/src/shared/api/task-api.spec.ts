@@ -407,6 +407,67 @@ describe('createTaskApi: caixa, posse e responsável', () => {
   });
 });
 
+describe('createTaskApi: histórico', () => {
+  const ENTRY = {
+    eventId: 'e-1',
+    type: 'task.opened.v1',
+    occurredAt: '2026-12-10T09:30:00Z',
+    actor: 'system',
+    correlationId: 'c-1',
+    causationId: null,
+    body: { step: 'step-1' },
+  };
+
+  it('lê uma página do histórico da tarefa, com o cursor e o taskId inteiro no caminho', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: { items: [ENTRY], nextCursor: '20' } }),
+    );
+
+    const result = await createTaskApi(client).listActivity({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+      cursor: '10',
+    });
+
+    expect(lastSent()).toMatchObject({
+      method: 'GET',
+      url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/activity?cursor=10',
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: { items: [ENTRY], nextCursor: '20' },
+    });
+  });
+
+  it('lê a primeira página sem cursor na consulta', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: { items: [], nextCursor: null } }),
+    );
+
+    await createTaskApi(client).listActivity({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+    });
+
+    expect(lastSent().url).toBe(
+      '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/activity',
+    );
+  });
+
+  it('recusa como inesperada a página com um registro fora do contrato', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { items: [{ type: 'x' }], nextCursor: null } }),
+    );
+
+    const result = await createTaskApi(client).listActivity({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'unexpected' } });
+  });
+});
+
 describe('taskErrorMessage', () => {
   it('traz o motivo que o serviço deu para a decisão que a etapa não aceita', () => {
     const error = failed({

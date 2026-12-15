@@ -1,4 +1,4 @@
-import type { NavItem } from './nav';
+import { ANY_SESSION, type NavItem } from './nav';
 
 /** Um menu com títulos, link com e sem permissão, grupo e um título sem itens. */
 export const SAMPLE_NAV: NavItem[] = [
@@ -20,7 +20,12 @@ export const SAMPLE_NAV: NavItem[] = [
         href: '/ocorrencias',
         permission: 'operations:read',
       },
-      { kind: 'link', name: 'Relatórios', href: '/ocorrencias/relatorios' },
+      {
+        kind: 'link',
+        name: 'Relatórios',
+        href: '/ocorrencias/relatorios',
+        permission: ANY_SESSION,
+      },
     ],
   },
   { kind: 'title', name: 'Sem itens' },

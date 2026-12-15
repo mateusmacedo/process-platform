@@ -43,7 +43,7 @@ export const PANEL_API_TIMEOUT_MS = 15_000;
  * WHY: o painel alcança a API dele pelo BFF, na própria origem (`/panel-api/*`): o BFF troca o cookie de sessão pelo
  * `Bearer` de quem está logado, e o navegador nunca chama o serviço direto nem guarda token.
  */
-const PANEL_API_ROUTE = '/panel-api';
+export const PANEL_API_ROUTE = '/panel-api';
 const UNAUTHORIZED = 401;
 const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 

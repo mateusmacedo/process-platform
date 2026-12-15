@@ -9,13 +9,22 @@ export interface ProcessTimelineProps {
   readonly entries: readonly TimelineEntry[];
   readonly hasMore: boolean;
   readonly onLoadMore: () => void;
+  /** Lendo a página seguinte. */
+  readonly loadingMore?: boolean;
+  /** O motivo da falha ao ler a página seguinte; com ele, a tela oferece a nova tentativa. */
+  readonly error?: string | null;
 }
 
-/** A linha do tempo da execução, do fato mais recente ao mais antigo, com a página seguinte quando a pessoa pede. */
+/**
+ * A linha do tempo da execução, do fato mais recente ao mais antigo, com a página seguinte quando a pessoa pede. A
+ * falha ao ler a página seguinte aparece com a nova tentativa, e o que já foi lido continua na tela.
+ */
 export function ProcessTimeline({
   entries,
   hasMore,
   onLoadMore,
+  loadingMore = false,
+  error = null,
 }: Readonly<ProcessTimelineProps>) {
   if (entries.length === 0) {
     return null;
@@ -34,11 +43,34 @@ export function ProcessTimeline({
           </li>
         ))}
       </ol>
+      {error === null ? null : (
+        <p role="alert" className="text-danger mb-0 mt-1">
+          {error}
+        </p>
+      )}
       {hasMore ? (
-        <CButton size="sm" color="link" className="px-0" onClick={onLoadMore}>
-          Ver registros mais antigos
+        <CButton
+          size="sm"
+          color="link"
+          className="px-0"
+          disabled={loadingMore}
+          onClick={onLoadMore}
+        >
+          {loadMoreLabel({ loadingMore, failed: error !== null })}
         </CButton>
       ) : null}
     </details>
   );
+}
+
+interface LoadMoreLabelParams {
+  readonly loadingMore: boolean;
+  readonly failed: boolean;
+}
+
+function loadMoreLabel({ loadingMore, failed }: LoadMoreLabelParams): string {
+  if (loadingMore) {
+    return 'Carregando…';
+  }
+  return failed ? 'Tentar de novo' : 'Ver registros mais antigos';
 }

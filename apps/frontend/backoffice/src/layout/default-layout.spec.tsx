@@ -117,6 +117,57 @@ describe('SessionGate', () => {
     expect(navigation.router.replace).not.toHaveBeenCalled();
   });
 
+  const ROUTE_BARRIERS = [
+    ['/quadro', 'boards:read'],
+    ['/processos', 'processes:read'],
+    ['/processos/execucao', 'executions:read'],
+    ['/processos/tarefas', 'tasks:read'],
+    ['/processos/intervencoes', 'executions:read'],
+    ['/administracao/conexoes', 'workspace:manage'],
+  ] as const;
+
+  it.each(ROUTE_BARRIERS)(
+    'abre %s a quem tem %s no workspace ativo',
+    (pathname, permission) => {
+      navigation.pathname = pathname;
+
+      renderGate({
+        permissions: new Set([permission]),
+        workspaces: [WORKSPACE],
+      });
+
+      expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+      expect(navigation.router.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(ROUTE_BARRIERS)(
+    'leva %s para a página sem acesso quem não tem %s',
+    (pathname) => {
+      navigation.pathname = pathname;
+
+      renderGate({
+        permissions: new Set(['members:manage']),
+        workspaces: [WORKSPACE],
+      });
+
+      expect(navigation.router.replace).toHaveBeenCalledWith('/sem-acesso');
+      expect(screen.queryByText('Conteúdo da página')).toBeNull();
+    },
+  );
+
+  it.each(['/', '/administracao/espacos'])(
+    'abre %s a qualquer sessão com workspace, sem permissão do catálogo',
+    (pathname) => {
+      navigation.pathname = pathname;
+
+      renderGate({ permissions: new Set(), workspaces: [WORKSPACE] });
+
+      expect(screen.getByText('Conteúdo da página')).toBeTruthy();
+      expect(navigation.router.replace).not.toHaveBeenCalled();
+    },
+  );
+
   it('não confere a permissão da rota enquanto a sessão carrega', () => {
     navigation.pathname = '/quadro';
 

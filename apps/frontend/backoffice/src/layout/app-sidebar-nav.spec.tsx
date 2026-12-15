@@ -2,7 +2,7 @@ import { cilBell, cilHome } from '@coreui/icons';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { AppSidebarNav } from './app-sidebar-nav';
-import { buildNav, type NavItem } from './nav';
+import { ANY_SESSION, buildNav, type NavItem } from './nav';
 
 const navigation = vi.hoisted(() => ({ pathname: '/' }));
 
@@ -12,20 +12,37 @@ vi.mock('next/navigation', () => ({
 
 const items: NavItem[] = [
   { kind: 'title', name: 'Comercial' },
-  { kind: 'link', name: 'Início', href: '/', icon: cilHome },
+  {
+    kind: 'link',
+    name: 'Início',
+    href: '/',
+    icon: cilHome,
+    permission: ANY_SESSION,
+  },
   {
     kind: 'link',
     name: 'Cotações',
     href: '/cotacoes',
     badge: { text: 'Novo', color: 'info' },
+    permission: ANY_SESSION,
   },
   {
     kind: 'group',
     name: 'Ocorrências',
     icon: cilBell,
     items: [
-      { kind: 'link', name: 'Abertas', href: '/ocorrencias' },
-      { kind: 'link', name: 'Relatórios', href: '/ocorrencias/relatorios' },
+      {
+        kind: 'link',
+        name: 'Abertas',
+        href: '/ocorrencias',
+        permission: ANY_SESSION,
+      },
+      {
+        kind: 'link',
+        name: 'Relatórios',
+        href: '/ocorrencias/relatorios',
+        permission: ANY_SESSION,
+      },
     ],
   },
 ];
@@ -181,7 +198,14 @@ describe('AppSidebarNav', () => {
         kind: 'group',
         name: 'Processos',
         badge: { text: 'Beta', color: 'info' },
-        items: [{ kind: 'link', name: 'Editor', href: '/processos' }],
+        items: [
+          {
+            kind: 'link',
+            name: 'Editor',
+            href: '/processos',
+            permission: ANY_SESSION,
+          },
+        ],
       },
     ]);
 

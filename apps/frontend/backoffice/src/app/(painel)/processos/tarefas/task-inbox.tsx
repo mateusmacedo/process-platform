@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
+import { useRealtime } from '@/shared/hooks/use-realtime';
 import { ReassignDialog } from '@/shared/process/reassign-dialog';
 import { TaskDecisionDialog } from '@/shared/process/task-decision-dialog';
 import { useTaskViewer } from '@/shared/process/use-task-viewer';
@@ -13,6 +14,7 @@ import {
   type WorkspaceDetailsReader,
   WorkspaceDirectoryProvider,
 } from '@/shared/process/workspace-directory';
+import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { useCardSubjects } from '../use-card-subjects';
@@ -21,6 +23,7 @@ import { useInboxActions } from './use-inbox-actions';
 import { type MyTasks, useMyTasks } from './use-my-tasks';
 
 const BOARDS_HREF = '/quadro';
+const MY_TASKS_RESOURCE = 'tasks:mine';
 
 interface MyTasksScreenProps {
   readonly workspaceId: string;
@@ -29,6 +32,13 @@ interface MyTasksScreenProps {
 /** A caixa do workspace: a lista, os avisos de cada ação e as janelas de decidir e de reatribuir. */
 function MyTasksScreen({ workspaceId }: Readonly<MyTasksScreenProps>) {
   const reading = useMyTasks(workspaceId);
+  const realtime = useRealtime({
+    workspaceId,
+    resources: [MY_TASKS_RESOURCE],
+    enabled: reading.phase.kind === 'ready',
+    onChange: reading.reload,
+    onResync: reading.reload,
+  });
   const subjects = useCardSubjects({ workspaceId, items: reading.tasks });
   const { viewer, directory } = useTaskViewer();
   const actions = useInboxActions({ workspaceId, reload: reading.reload });
@@ -49,6 +59,7 @@ function MyTasksScreen({ workspaceId }: Readonly<MyTasksScreenProps>) {
           {actions.feedback.problem}
         </p>
       ) : null}
+      <RealtimeNote status={realtime} />
       <TasksContent reading={reading} table={table} />
       <TaskDecisionDialog
         task={actions.deciding}

@@ -12,6 +12,7 @@ import {
   type TaskViewer,
   taskActionsOf,
 } from '@/shared/process/task-handling';
+import { TaskHistory } from '@/shared/process/task-history';
 import { taskKindText } from '@/shared/process/task-kind-text';
 import type { WorkspaceDirectory } from '@/shared/process/workspace-directory';
 
@@ -205,6 +206,11 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
                     {collectionItemText(task.item)}
                   </span>
                 )}
+                <TaskHistory
+                  taskId={task.taskId}
+                  viewer={viewer}
+                  directory={directory}
+                />
               </th>
               <td>{taskKindText(task.nodeKind)}</td>
               <td>
