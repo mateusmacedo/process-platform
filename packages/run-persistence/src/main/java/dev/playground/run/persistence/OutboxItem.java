@@ -2,9 +2,11 @@ package dev.playground.run.persistence;
 
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Occurrence;
+import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.outbox.ChangeLog;
 import dev.playground.outbox.Messages;
 import dev.playground.outbox.OutboxEvent;
 import java.nio.charset.StandardCharsets;
@@ -18,11 +20,13 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * NOTE: um evento da outbox no envelope do ADR 0032, com o autor e a causa do
  * próprio fato, na forma de item da lib {@code outbox}: a mensagem que
  * espera publicação leva as chaves do {@code gsi3}, que o publicador tira ao
- * marcar o envio.
+ * marcar o envio. No registro de mudanças do workspace (ADR 0045), todo fato
+ * muda a execução, com o escopo dela: a execução, o cartão e o quadro.
  */
 final class OutboxItem {
 
   static final String ORIGIN = "run";
+  static final String RESOURCE_TYPE = "run";
   /**
    * NOTE: os comandos internos da API do {@code run} para o worker passam
    * pelo barramento sem esquema no {@code contracts} (ADR 0040, relatório da
@@ -53,13 +57,20 @@ final class OutboxItem {
 
   static Map<String, AttributeValue> of(WorkspaceId workspace, RunFact fact,
       String eventId, Revision version, CommandContext context, Instant now,
-      Instant expiresAt) {
+      Instant expiresAt, ChangeLog.Entry change) {
     Occurrence occurrence = fact.occurrence();
     OutboxEvent event = new OutboxEvent(eventId, fact.type(),
         occurrence.workspaceId(), occurrence.aggregateId(), version.value(),
         occurrence.actor(), context.correlationId(), occurrence.cause(),
         ORIGIN, occurrence.occurredAt(), EventBodies.of(fact));
     return dev.playground.outbox.OutboxItem.of(workspace.value(), event, now,
-        expiresAt, MESSAGES);
+        expiresAt, MESSAGES, change);
+  }
+
+  /** O que todo fato da execução muda no registro de mudanças. */
+  static ChangeLog.Entry changeOf(ProcessRun run) {
+    return new ChangeLog.Entry(RESOURCE_TYPE,
+        ChangeLog.Scope.NONE.withRun(run.id().value())
+            .withCard(run.card().value()).withBoard(run.board().value()));
   }
 }

@@ -1,5 +1,6 @@
 package dev.playground.run.config;
 
+import dev.playground.run.core.application.service.ListChanges;
 import dev.playground.run.core.application.service.ListIncidents;
 import dev.playground.run.core.application.service.ListChildRuns;
 import dev.playground.run.core.application.service.ListRunTimeline;
@@ -10,6 +11,7 @@ import dev.playground.run.core.application.service.RequestResolution;
 import dev.playground.run.core.application.service.RequestResumption;
 import dev.playground.run.core.application.service.RequestSignal;
 import dev.playground.run.core.application.service.ViewRun;
+import dev.playground.run.core.domain.port.out.Changes;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Incidents;
 import dev.playground.run.core.domain.port.out.RunTimeline;
@@ -99,6 +101,12 @@ public class UseCases {
   RequestResolution requestResolution(Grants grants, Runs runs,
       Clock clock) {
     return new RequestResolution(grants, runs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListChanges listChanges(Grants grants, Changes changes, Clock clock) {
+    return new ListChanges(grants, changes, clock);
   }
 
   @Produces

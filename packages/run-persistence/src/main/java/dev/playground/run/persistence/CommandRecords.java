@@ -7,6 +7,7 @@ import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.outbox.ChangeLog;
 import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -104,11 +105,13 @@ public class CommandRecords {
             written.outcome(), written.image(), now.plus(RECEIPT_LIFETIME)),
         now));
     List<RunFact> facts = written.facts();
+    ChangeLog.Entry change = OutboxItem
+        .changeOf(RunItem.toRun(written.image()));
     for (int position = 0; position < facts.size(); position++) {
       actions.add(TransactionActions.putIfAbsent(table,
           OutboxItem.of(workspace, facts.get(position),
               eventIdOf(written, position), written.version(),
-              written.context(), now, now.plus(OUTBOX_LIFETIME))));
+              written.context(), now, now.plus(OUTBOX_LIFETIME), change)));
     }
     for (int position = 0; position < facts.size(); position++) {
       actions.add(TransactionActions.putIfAbsent(table,
