@@ -26,8 +26,9 @@ export interface UseRealtimeParams {
 }
 
 /**
- * WHY: se a conexão fecha de vez (`401`), a sessão é lida de novo, como o painel faz com a sessão vencida; o limite de
- * uma releitura por minuto evita o laço quando o fechamento tem outra causa.
+ * WHY: o `EventSource` não diz por que a conexão fechou de vez; a sessão é conferida em silêncio, para levar à página
+ * de entrar quando ela acabou (`401`) sem derrubar a tela numa falha passageira, e o limite de uma conferência por
+ * minuto evita reler a sessão a cada reabertura do canal.
  */
 function shouldRereadSession(): boolean {
   const now = Date.now();
@@ -66,9 +67,10 @@ export function useRealtime(params: UseRealtimeParams): RealtimeStatus {
     seen.clear();
     params.onResync();
   });
-  const closed = useEffectEvent(() => {
-    if (session && shouldRereadSession()) {
-      session.reload();
+  const recheckSession = useEffectEvent(() => {
+    const recheck = session?.recheck;
+    if (recheck && shouldRereadSession()) {
+      recheck();
     }
   });
 
@@ -88,12 +90,8 @@ export function useRealtime(params: UseRealtimeParams): RealtimeStatus {
             resync(seen);
           }
         },
-        status: (next) => {
-          setStatus(next);
-          if (next === 'closed') {
-            closed();
-          }
-        },
+        status: (next) => setStatus(next),
+        closed: () => recheckSession(),
       },
     });
     return () => subscription.close();

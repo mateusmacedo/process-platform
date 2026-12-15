@@ -39,6 +39,8 @@ export interface Session {
   /** Texto seguro para mostrar ao usuário: nunca a mensagem crua de uma exceção, nem detalhe interno do servidor. */
   readonly error?: string;
   readonly reload: () => void;
+  /** Relê a sessão sem recarregar a página; a falha passageira (rede ou `5xx`) mantém a sessão que a tela tem. */
+  readonly recheck?: () => void;
   /** Sem `signIn`, a sessão expirada oferece só recarregar. */
   readonly signIn?: () => void;
   /** Sem `signOut`, o menu do usuário não mostra "Sair". */

@@ -106,7 +106,9 @@ function stateOf(check: SessionCheck): SessionState {
  * navegação acontecer, para a tela não piscar com o aviso de sessão expirada. Só a própria página de entrar vê o
  * estado `expired`.
  *
- * NOTE: `reload` navega para o endereço atual, o que recarrega a página e refaz a leitura da sessão.
+ * NOTE: `reload` navega para o endereço atual, o que recarrega a página e refaz a leitura da sessão. `recheck` relê a
+ * sessão sem sair da página, pelas mesmas regras da leitura inicial, mas a falha passageira do BFF (rede, tempo
+ * esgotado ou `5xx`) mantém o estado que a tela tem, em vez de trocá-la pelo erro.
  */
 export function useBffSession({
   api,
@@ -118,27 +120,41 @@ export function useBffSession({
     readStoredWorkspaceId,
   );
 
-  useEffect(() => {
-    let active = true;
-    void api.current().then((check) => {
-      if (!active) {
-        return;
-      }
+  const applyCheck = useCallback(
+    (check: SessionCheck) => {
       const path = currentPath();
       if (check.kind === 'signed-out' && !isSignInPage(path)) {
         navigate(signInPageUrl(path));
         return;
       }
       setState(stateOf(check));
+    },
+    [navigate, currentPath],
+  );
+
+  useEffect(() => {
+    let active = true;
+    void api.current().then((check) => {
+      if (active) {
+        applyCheck(check);
+      }
     });
     return () => {
       active = false;
     };
-  }, [api, navigate, currentPath]);
+  }, [api, applyCheck]);
 
   const reload = useCallback(() => {
     navigate(currentPath());
   }, [navigate, currentPath]);
+
+  const recheck = useCallback(() => {
+    void api.current().then((check) => {
+      if (check.kind !== 'unavailable') {
+        applyCheck(check);
+      }
+    });
+  }, [api, applyCheck]);
 
   const signIn = useCallback(() => {
     const path = currentPath();
@@ -164,9 +180,18 @@ export function useBffSession({
       permissions: permissionsOf(activeWorkspace),
       activeWorkspace,
       reload,
+      recheck,
       signIn,
       signOut,
       selectWorkspace,
     };
-  }, [state, preferredWorkspaceId, reload, signIn, signOut, selectWorkspace]);
+  }, [
+    state,
+    preferredWorkspaceId,
+    reload,
+    recheck,
+    signIn,
+    signOut,
+    selectWorkspace,
+  ]);
 }

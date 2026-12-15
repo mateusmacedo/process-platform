@@ -2,7 +2,6 @@ import type { RealtimeStatus } from '@/shared/api/realtime-channel';
 
 const NOTES: Partial<Record<RealtimeStatus, string>> = {
   reconnecting: 'Reconectando…',
-  closed: 'Atualização automática indisponível. Recarregue a página.',
 };
 
 export interface RealtimeNoteProps {

@@ -25,7 +25,25 @@ interface Rendered {
   readonly onChange: Mock;
   readonly onResync: Mock;
   readonly reloadSession: Mock;
+  readonly recheckSession: Mock;
   readonly hook: RenderedHook;
+}
+
+interface WrapperProps {
+  readonly children: ReactNode;
+}
+
+interface WrapperParams {
+  readonly session: Session;
+  readonly channel: FakeChannel;
+}
+
+function wrapperWith({ session, channel }: WrapperParams) {
+  return ({ children }: Readonly<WrapperProps>) => (
+    <SessionProvider value={session}>
+      <RealtimeProvider value={channel}>{children}</RealtimeProvider>
+    </SessionProvider>
+  );
 }
 
 function setup(initial: Partial<UseRealtimeParams> = {}): Rendered {
@@ -33,17 +51,15 @@ function setup(initial: Partial<UseRealtimeParams> = {}): Rendered {
   const onChange = vi.fn();
   const onResync = vi.fn();
   const reloadSession = vi.fn();
+  const recheckSession = vi.fn();
   const session: Session = {
     status: 'ready',
     user: null,
     permissions: new Set(),
     reload: reloadSession,
+    recheck: recheckSession,
   };
-  const wrapper = ({ children }: { readonly children: ReactNode }) => (
-    <SessionProvider value={session}>
-      <RealtimeProvider value={channel}>{children}</RealtimeProvider>
-    </SessionProvider>
-  );
+  const wrapper = wrapperWith({ session, channel });
   const hook = renderHook(
     (overrides: Partial<UseRealtimeParams>) =>
       useRealtime({
@@ -56,12 +72,16 @@ function setup(initial: Partial<UseRealtimeParams> = {}): Rendered {
       }),
     { wrapper, initialProps: {} },
   );
-  return { channel, onChange, onResync, reloadSession, hook };
+  return { channel, onChange, onResync, reloadSession, recheckSession, hook };
 }
 
 describe('useRealtime', () => {
   beforeEach(() => {
     sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('abre uma conexão com os recursos da tela no workspace ativo', () => {
@@ -164,12 +184,52 @@ describe('useRealtime', () => {
     expect(setup({ enabled: false }).channel.opened).toHaveLength(0);
   });
 
-  it('relê a sessão quando a conexão fecha de vez, uma vez por minuto', () => {
-    const { channel, reloadSession } = setup();
+  it('quando a conexão fecha de vez, confere a sessão em silêncio, uma vez por minuto, sem recarregar a página', () => {
+    const { channel, reloadSession, recheckSession, hook } = setup();
 
-    act(() => channel.listener().status('closed'));
-    act(() => channel.listener().status('closed'));
+    act(() => channel.listener().status('reconnecting'));
+    act(() => channel.listener().closed());
+    act(() => channel.listener().closed());
 
-    expect(reloadSession).toHaveBeenCalledTimes(1);
+    expect(recheckSession).toHaveBeenCalledTimes(1);
+    expect(reloadSession).not.toHaveBeenCalled();
+    expect(hook.result.current).toBe('reconnecting');
+  });
+
+  it('volta a conferir a sessão quando a conexão fecha de vez depois de um minuto', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const { channel, recheckSession } = setup();
+    act(() => channel.listener().closed());
+
+    now.mockReturnValue(1_060_000);
+    act(() => channel.listener().closed());
+
+    expect(recheckSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem a releitura silenciosa na sessão, não recarrega a página quando a conexão fecha de vez', () => {
+    const channel = createFakeChannel();
+    const reload = vi.fn();
+    const session: Session = {
+      status: 'ready',
+      user: null,
+      permissions: new Set(),
+      reload,
+    };
+    renderHook(
+      () =>
+        useRealtime({
+          workspaceId: 'ws-1',
+          resources: ['board:b1'],
+          onChange: vi.fn(),
+          onResync: vi.fn(),
+        }),
+      { wrapper: wrapperWith({ session, channel }) },
+    );
+
+    act(() => channel.listener().closed());
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
   });
 });
