@@ -211,7 +211,7 @@ func encodeResumePoint(cursors map[core.ChangeOwner]string) string {
 	return base64.RawURLEncoding.EncodeToString(encoded)
 }
 
-// NOTE: qualquer parte inválida invalida o todo, que vale como ausente.
+// NOTE: qualquer parte inválida invalida o cursor inteiro, que vale como ausente.
 func decodeResumePoint(text string) map[core.ChangeOwner]string {
 	if text == "" || len(text) > maxResumePointLength {
 		return nil

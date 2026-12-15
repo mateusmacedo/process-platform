@@ -28,38 +28,52 @@ func TestRealtimeStreamMedeAConexaoDaAberturaAoFim(t *testing.T) {
 		if len(lines) != 2 {
 			t.Fatalf("esperava uma linha na abertura e uma no fim: %d", len(lines))
 		}
-		opened, closed := lines[0], lines[1]
-		if !slices.Equal(opened.metricNames(), []string{metricConnectionsOpened, metricOpenConnections}) ||
-			opened.value(metricConnectionsOpened) != float64(1) || opened.value(metricOpenConnections) != float64(1) {
-			t.Fatalf("linha da abertura inesperada: %v", opened.root)
-		}
-		wantClosed := []string{metricConnectionDuration, metricOwnerQueries, metricEventsSent, metricOpenConnections}
-		if !slices.Equal(closed.metricNames(), wantClosed) {
-			t.Fatalf("métricas do fim inesperadas: %v", closed.metricNames())
-		}
 		if len(owners.board.asked()) != 2 || len(stream.events("ready")) != 1 || len(stream.events("change")) != 1 {
 			t.Fatalf("o cenário é a abertura e um ciclo com uma mudança: %d consultas", len(owners.board.asked()))
 		}
-		wantValues := map[string]float64{
-			metricConnectionDuration: 3000,
-			metricOwnerQueries:       2,
-			metricEventsSent:         2,
-			metricOpenConnections:    0,
-		}
-		for name, want := range wantValues {
-			if closed.value(name) != want {
-				t.Errorf("%s = %v, esperava %v", name, closed.value(name), want)
-			}
-		}
-		for _, line := range lines {
-			if line.value("Service") != "backoffice-bff" || line.value("requestId") != "req-9" || line.value("workspaceId") != "ws-1" {
-				t.Fatalf("a linha deveria levar o serviço, o requestId e o workspace: %v", line.root)
-			}
-		}
-		if closed.value("reason") != string(endClientGone) {
-			t.Fatalf("o fim deveria levar o motivo: %v", closed.root)
-		}
+		assertOpenedLine(t, lines[0])
+		assertClosedLine(t, lines[1])
+		assertLinesContext(t, lines)
 	})
+}
+
+func assertOpenedLine(t *testing.T, opened emfLine) {
+	t.Helper()
+	if !slices.Equal(opened.metricNames(), []string{metricConnectionsOpened, metricOpenConnections}) ||
+		opened.value(metricConnectionsOpened) != float64(1) || opened.value(metricOpenConnections) != float64(1) {
+		t.Fatalf("linha da abertura inesperada: %v", opened.root)
+	}
+}
+
+func assertClosedLine(t *testing.T, closed emfLine) {
+	t.Helper()
+	wantClosed := []string{metricConnectionDuration, metricOwnerQueries, metricEventsSent, metricOpenConnections}
+	if !slices.Equal(closed.metricNames(), wantClosed) {
+		t.Fatalf("métricas do fim inesperadas: %v", closed.metricNames())
+	}
+	wantValues := map[string]float64{
+		metricConnectionDuration: 3000,
+		metricOwnerQueries:       2,
+		metricEventsSent:         2,
+		metricOpenConnections:    0,
+	}
+	for name, want := range wantValues {
+		if closed.value(name) != want {
+			t.Errorf("%s = %v, esperava %v", name, closed.value(name), want)
+		}
+	}
+	if closed.value("reason") != string(endClientGone) {
+		t.Fatalf("o fim deveria levar o motivo: %v", closed.root)
+	}
+}
+
+func assertLinesContext(t *testing.T, lines []emfLine) {
+	t.Helper()
+	for _, line := range lines {
+		if line.value("Service") != "backoffice-bff" || line.value("requestId") != "req-9" || line.value("workspaceId") != "ws-1" {
+			t.Fatalf("a linha deveria levar o serviço, o requestId e o workspace: %v", line.root)
+		}
+	}
 }
 
 func TestRealtimeStreamContaAsConexoesAbertasNoProcesso(t *testing.T) {
