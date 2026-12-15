@@ -8,7 +8,8 @@ O worker atende a fila `activity-standard` do Temporal, sem Worker Versioning: c
 
 - Porta de `PORT` (padrão `8080`) e health em `GET /health` (`204` sem corpo).
 - Health check do orquestrador pelo próprio binário: `/activity-worker health` consulta o `/health` do processo no ar e sai com `0` quando ele responde `2xx`, ou com `1`. A imagem distroless não tem shell nem `curl`.
-- Logs JSON no stdout, com o nível de `LOG_LEVEL` (`debug`, `info`, `warn` ou `error`).
+- Logs JSON no stdout, com o nível de `LOG_LEVEL` (`debug`, `info`, `warn` ou `error`). Toda linha de uma tentativa leva `activity`, `effectKey` (a chave da operação), `attempt`, `workspaceId`, `runId` e `activationId`, que a ligam aos logs do `run` e do `task`; o `RunID` do log do SDK é a execução do workflow no Temporal, e não a da plataforma.
+- Métricas em linhas EMF (Embedded Metric Format da CloudWatch) no stdout, fora do log e da redação dele: cada chamada a um conector escreve `ConnectorCallDuration` (ms) e `ConnectorFailures` (0 ou 1), no namespace `Playground`, com as dimensões `Service` (`activity-worker`) e `Connector` (`http` ou `email`); `activity`, os ids da tentativa e, na falha, `outcome` (`not_sent`, `refused` ou `unanswered`) vão como campos da linha.
 - No `SIGTERM`, o worker drena o trabalho em curso e o servidor do health fecha por último, dentro do prazo de parada do orquestrador (30 s); o processo sai com `0`.
 - Configuração por variável de ambiente, lida e validada uma vez na partida (`cmd/activity-worker/config.go`); valor inválido encerra o processo com `1` e a lista dos problemas no log.
 
@@ -28,8 +29,9 @@ O worker atende a fila `activity-standard` do Temporal, sem Worker Versioning: c
 ## Estrutura
 
 ```text
-cmd/activity-worker/   main, configuração, health, montagem (engine.go) e tradução para o
+cmd/activity-worker/   main, configuração, health, montagem (engine.go), tradução para o
                        Temporal (activities.go: atividades, ApplicationError e Monitor)
+                       e métricas EMF da chamada aos conectores (connector_metrics.go)
 internal/core/         núcleo puro: pedido, catálogo (porta), Runner, erros e portas
                        (ActivityHandler, EffectStore, SlotPool, RateWindow, Monitor, Clock)
 internal/catalog/      adaptador do catálogo: lê entries/ (go:embed) e valida a entrada

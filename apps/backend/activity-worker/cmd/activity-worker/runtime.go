@@ -66,7 +66,7 @@ func runWorkerProcess(ctx context.Context, lookup lookupFunc, stdout io.Writer) 
 		logger.Error("worker_failed", "error", err)
 		return exitError
 	}
-	engine, closeEngine, err := newEngine(ctx, cfg, logger)
+	engine, closeEngine, err := newEngine(ctx, cfg, logger, newMetricsWriter(stdout, metricsService))
 	if err != nil {
 		logger.Error("worker_failed", "error", errors.Join(err, listener.Close()))
 		return exitError
@@ -170,12 +170,20 @@ func newLogger(w io.Writer, level slog.Level) *slog.Logger {
 // WHY: lista de permissão, e não de bloqueio: um campo novo nasce redigido e só
 // aparece no log depois que alguém decide que é seguro. O valor de uma chave
 // permitida segue sendo de quem loga, então nunca anexe segredo nem corpo de
-// mensagem inteiro. Os grupos, em ordem: partida e erro; tentativa de
-// atividade; chaves do log do SDK do Temporal.
+// mensagem inteiro. Os grupos, em ordem: partida e erro; correlação com os
+// logs do run e do task; tentativa de atividade; chaves do log do SDK do
+// Temporal.
+//
+// NOTE: `runId` é a execução da plataforma (a do run); `RunID`, do SDK, é a
+// execução do workflow no Temporal.
 var safeKeys = map[string]bool{
 	"addr":    true,
 	"command": true,
 	"error":   true,
+
+	"workspaceId":  true,
+	"runId":        true,
+	"activationId": true,
 
 	"activity":   true,
 	"effectKey":  true,

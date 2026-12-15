@@ -69,7 +69,7 @@ func (a *activities) handlerFor(ref core.ActivityRef) func(context.Context, core
 // resultado; o prazo e o cancelamento vêm do ctx da atividade.
 func (a *activities) execute(ctx context.Context, ref core.ActivityRef, request core.Request) (core.Result, error) {
 	started := time.Now()
-	logger := a.logger.With("activity", ref.TaskName(), "effectKey", request.EffectKey, "attempt", activity.GetInfo(ctx).Attempt)
+	logger := a.logger.With(attemptAttrs(ctx, ref, request)...)
 	ctx = withLogger(ctx, logger)
 
 	if request.Activity != ref {
@@ -83,6 +83,20 @@ func (a *activities) execute(ctx context.Context, ref core.ActivityRef, request 
 		return core.Result{}, applicationError(err)
 	}
 	return result, nil
+}
+
+// attemptAttrs é o contexto de toda linha da tentativa: a atividade, a chave do
+// efeito (a da operação) e o número da tentativa, mais o workspace, a execução
+// e a ativação, que ligam a linha aos logs do run e do task.
+func attemptAttrs(ctx context.Context, ref core.ActivityRef, request core.Request) []any {
+	return []any{
+		"activity", ref.TaskName(),
+		"effectKey", request.EffectKey,
+		"attempt", activity.GetInfo(ctx).Attempt,
+		"workspaceId", request.WorkspaceID,
+		"runId", request.RunID,
+		"activationId", request.ActivationID,
+	}
 }
 
 func report(ctx context.Context, logger *slog.Logger, elapsed time.Duration, err error) {

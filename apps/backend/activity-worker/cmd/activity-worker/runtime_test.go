@@ -211,3 +211,21 @@ func TestNewLoggerUsaOFormatoMinimoERedigeCampoForaDaLista(t *testing.T) {
 		t.Error("log sem time")
 	}
 }
+
+func TestNewLoggerDeixaPassarAsChavesDeCorrelacao(t *testing.T) {
+	for _, key := range []string{"workspaceId", "runId", "activationId", "effectKey"} {
+		t.Run(key, func(t *testing.T) {
+			var out bytes.Buffer
+
+			newLogger(&out, slog.LevelInfo).Info("activity_completed", key, "valor-1")
+
+			var line map[string]any
+			if err := json.Unmarshal(out.Bytes(), &line); err != nil {
+				t.Fatalf("log não é JSON: %v", err)
+			}
+			if line[key] != "valor-1" {
+				t.Fatalf("%s deveria sair sem redação: %v", key, line)
+			}
+		})
+	}
+}
