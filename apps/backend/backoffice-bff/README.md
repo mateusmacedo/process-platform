@@ -68,11 +68,13 @@ O painel usa as execuções e as tarefas chamando o `run` e o `task` pelo BFF, t
 
 - `board`: `GET /boards/{boardId}/bindings`; `PUT /boards/{boardId}/bindings/{bindingKey}`; `POST /cards/{cardId}/runs` (início manual, `202` com `Location` para a execução); `POST /cards/{cardId}/delegations`.
 - `run`: `GET /runs`; `GET /runs/{runId}`; `GET /runs/{runId}/timeline`; `GET /runs/{runId}/children` (execuções filhas); `GET /cards/{cardId}/runs`; `POST /runs/{runId}/cancellations`, `/pauses` e `/resumptions`; `POST /runs/{runId}/signals`; `GET /incidents` (intervenções abertas do workspace, com `state` e `cursor` repassados sem alteração); `POST /runs/{runId}/incidents/{incidentId}/resolutions`.
-- `task`: `GET /me/tasks` (a caixa de quem está logado, com `state` e `cursor` repassados sem alteração); `GET /tasks` (com `state`, `boardId` e `cursor` repassados sem alteração); `GET /tasks/{taskId}`; `POST /tasks/{taskId}/claims` e `DELETE /tasks/{taskId}/claims/current` (assumir e devolver); `POST /tasks/{taskId}/assignments` (reatribuir); `POST /tasks/{taskId}/decisions`. O `taskId` tem a forma `<runId>.<activationId>`, com ponto, e chega inteiro ao serviço. A caixa fica sob o segmento literal `me`, que nenhuma outra lista usa depois do workspace.
+- `task`: `GET /me/tasks` (a caixa de quem está logado, com `state` e `cursor` repassados sem alteração); `GET /tasks` (com `state`, `boardId` e `cursor` repassados sem alteração); `GET /tasks/{taskId}`; `GET /tasks/{taskId}/activity` (o histórico da tarefa, com `cursor` repassado sem alteração); `POST /tasks/{taskId}/claims` e `DELETE /tasks/{taskId}/claims/current` (assumir e devolver); `POST /tasks/{taskId}/assignments` (reatribuir); `POST /tasks/{taskId}/decisions`. O `taskId` tem a forma `<runId>.<activationId>`, com ponto, e chega inteiro ao serviço. A caixa fica sob o segmento literal `me`, que nenhuma outra lista usa depois do workspace.
 
 O caminho `/cards/{cardId}/runs` tem dois donos, um por método: o `POST` é do `board` e o `GET` é do `run`; o `ServeMux` separa os dois pelo método. O `Location` do início manual vem do `board` como `/v1/workspaces/{workspaceId}/runs/{runId}`, e o BFF o devolve sob `/panel-api`, que cai na lista do `run`.
 
 Um teste lê o contrato de cada serviço ([`run`](../run/openapi/openapi.yaml) e [`task`](../task/openapi/openapi.yaml)) e falha se as duas listas divergirem, então rota nova do `run` ou do `task` só chega ao painel depois de entrar na lista dele. A tabela das rotas, das permissões e dos códigos de erro é a do README de cada serviço.
+
+O registro de mudanças, `GET /v1/workspaces/{workspaceId}/changes`, é a única operação dos contratos que fica fora do repasse: o caminho é o mesmo no `board`, no `run` e no `task`, e o `ServeMux` encaminha cada rota a um dono só. O painel não o chama; quem o lê, direto de cada dono, é o canal de tempo real. Os testes de contrato tiram essa operação da comparação de forma declarada (e falham se ela sumir do contrato), e `GET /panel-api/v1/workspaces/{workspaceId}/changes` responde `404` com `not_found`.
 
 - **Sessão, ida e volta**: como no `board` e no `process`: `Bearer` da sessão, `Idempotency-Key` e `If-Match` na ida, `ETag` e `Location` na volta, o `401` renova a sessão uma vez e repete a chamada.
 - **Tetos**: o pedido vai até 1 MiB e a resposta até 5 MiB, abaixo do limite de 6 MB da Lambda; acima disso, `413` com `payload_too_large` no pedido e `502` na resposta.
@@ -80,6 +82,8 @@ Um teste lê o contrato de cada serviço ([`run`](../run/openapi/openapi.yaml) e
 - **Prazo**: 10 s por chamada, o mesmo do `board`; o pior caminho (chamar, renovar o token e chamar de novo) fica abaixo dos 29 s da função.
 
 As cinco traduções (`access`, `board`, `process`, `run` e `task`) usam o mesmo `internal/relay`. Em todas, a resposta acima do teto é falha (`502`), e não um corpo cortado, e a rota fora da lista responde `404` com `not_found`.
+
+A linha de log `request_completed` de cada pedido leva `method`, `route`, `status`, `durationMs` e o `requestId` e, quando a rota os tem no caminho, o `workspaceId`, o `cardId` e o `runId` (até 128 caracteres), que a ligam aos logs dos serviços de domínio.
 
 A proteção contra requisição forjada por outro site (CSRF) é a `http.CrossOriginProtection` da biblioteca padrão do Go, com a origem do painel declarada como confiável.
 
@@ -98,7 +102,8 @@ O painel alcança essas rotas pela **própria origem** (rewrite no ambiente loca
 - **Donos**: o `403` tira o dono da conexão, sem erro para o painel; o `410` com `changes_cursor_expired` vira o evento `reset`, e o dono recomeça do fim do registro. O `401` de um dono, cinco falhas seguidas do mesmo dono, o prazo máximo de 10 minutos e o cliente que saiu encerram a resposta, e o `EventSource` reconecta.
 - **Cabeçalhos e prazo**: `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform` (sem o `no-transform`, o rewrite do Next comprime o fluxo e nada chega) e `X-Accel-Buffering: no`. O prazo de escrita é renovado a cada escrita, e o `WriteTimeout` do servidor continua valendo para as outras rotas.
 - **Onde roda**: no modo HTTP; no ambiente local, o `pnpm nx serve backoffice-bff`, alcançado pelo rewrite `/panel-api/:path*` do Next. O `serverless.yml` não declara a rota no API Gateway, que guarda a resposta em buffer e corta em 30 s.
-- **Log**: `realtime_stream_ended` com `reason` (`max_age`, `client_gone`, `session_expired`, `owner_unavailable`) e `events`; `realtime_owner_forbidden` e `realtime_cursor_expired` com `owner`; `realtime_owner_unavailable` com o erro.
+- **Log**: `realtime_stream_ended` com `reason` (`max_age`, `client_gone`, `session_expired`, `owner_unavailable`) e `events`; `realtime_owner_forbidden` e `realtime_cursor_expired` com `owner`; `realtime_owner_unavailable` com o erro. A linha `request_completed` do canal leva o `workspaceId` da consulta.
+- **Métricas**: linhas EMF (Embedded Metric Format da CloudWatch) no stdout, fora do log e da redação dele, no namespace `Playground` com a dimensão `Service` (`backoffice-bff`). Na abertura, `RealtimeConnectionsOpened` (1) e `RealtimeOpenConnections` (as conexões abertas no processo); no fim, `RealtimeConnectionDuration` (ms), `RealtimeOwnerQueries` (as consultas aos donos na conexão), `RealtimeEventsSent` (`ready`, `change` e `reset`) e `RealtimeOpenConnections` de novo. `requestId`, `workspaceId` e, no fim, `reason` vão como campos da linha.
 
 ## Estrutura
 
@@ -107,7 +112,7 @@ O painel alcança essas rotas pela **própria origem** (rewrite no ambiente loca
 - `internal/access/`: o adaptador do `access`, com o `net/http` da biblioteca padrão: a porta `Authorizations` chama `GET /me`, com o `Bearer` da pessoa e prazo de 10 s.
 - `internal/relay/`: leva uma chamada a um serviço de domínio com o `Bearer` da pessoa e os cabeçalhos da lista, e devolve a resposta como veio; serve as rotas de `/access/*` e as do `board`, do `process`, do `run` e do `task`, em `/panel-api/*`.
 - `internal/oidc/`: o adaptador do provedor, sobre duas bibliotecas: `golang.org/x/oauth2` (fluxo de código com PKCE, troca e renovação) e `github.com/coreos/go-oidc` (descoberta pelo `/.well-known/openid-configuration` e verificação do ID token). O código próprio é só o que elas não cobrem: revogar o refresh token, montar o endereço de sair e levar as chamadas do servidor por outra origem no Floci.
-- `cmd/backoffice-bff/`: configuração, cookies, rotas, o fluxo SSE do canal de tempo real e a partida nos dois runtimes (Lambda e HTTP).
+- `cmd/backoffice-bff/`: configuração, cookies, rotas, o fluxo SSE do canal de tempo real, as métricas EMF dele e a partida nos dois runtimes (Lambda e HTTP).
 - `openapi/openapi.yaml`: o contrato das rotas próprias do BFF (hoje, o canal de tempo real).
 
 O BFF sabe quem está logado pelo **ID token**, que ele verifica localmente (assinatura, emissor, client e validade), sem chamar o provedor a cada leitura de sessão. O **access token** é opaco para ele: segue para a API de domínio, que o valida. Quando o ID token vence, o BFF renova os tokens; por isso uma sessão revogada no provedor só cai na renovação seguinte, em até a validade do ID token (60 min no ambiente local).

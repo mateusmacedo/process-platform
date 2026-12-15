@@ -6,11 +6,14 @@ import "apps/backend/backoffice-bff/internal/core"
 // mesmos nomes de parâmetro; o teste do contrato confere as duas listas. O
 // `taskId` tem a forma `<runId>.<activationId>`, com ponto: o curinga do
 // ServeMux casa o segmento inteiro. A caixa da pessoa fica sob `me`, um
-// segmento literal que nenhum outro serviço usa depois do workspace.
+// segmento literal que nenhum outro serviço usa depois do workspace. O
+// registro de mudanças (`GET .../changes`) fica fora: o caminho é o mesmo no
+// board e no run, e só o canal de tempo real o lê, direto do task.
 var taskRoutePatterns = []string{
 	"GET /panel-api/v1/workspaces/{workspaceId}/me/tasks",
 	"GET /panel-api/v1/workspaces/{workspaceId}/tasks",
 	"GET /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}",
+	"GET /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/activity",
 	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/assignments",
 	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/claims",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/claims/current",

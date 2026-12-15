@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"apps/backend/backoffice-bff/internal/core"
 )
@@ -25,10 +26,11 @@ type realtimeRoutes struct {
 	sessions *core.Sessions
 	cookies  cookies
 	logs     map[core.ChangeOwner]core.ChangeLog
+	meter    realtimeMeter
 }
 
-func realtimeChannel(sessions *core.Sessions, sessionCookies cookies, logs map[core.ChangeOwner]core.ChangeLog) realtimeRoutes {
-	return realtimeRoutes{sessions: sessions, cookies: sessionCookies, logs: logs}
+func realtimeChannel(sessions *core.Sessions, sessionCookies cookies, logs map[core.ChangeOwner]core.ChangeLog, metrics *metricsWriter) realtimeRoutes {
+	return realtimeRoutes{sessions: sessions, cookies: sessionCookies, logs: logs, meter: newRealtimeMeter(metrics)}
 }
 
 func (h realtimeRoutes) register(mux *http.ServeMux) {
@@ -47,18 +49,29 @@ func (h realtimeRoutes) stream(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "invalid_input", "Parâmetros do canal de tempo real inválidos")
 		return
 	}
+	recordWorkspace(r, subscription.workspaceID)
 	ctx, cancel := context.WithTimeoutCause(r.Context(), realtimeMaxAge, errRealtimeMaxAge)
 	defer cancel()
 
-	watch := core.NewWatch(h.logs, subscription.workspaceID, subscription.watched, subscription.resumeFrom)
+	queries := &atomic.Int64{}
+	watch := core.NewWatch(countingQueries(h.logs, queries), subscription.workspaceID, subscription.watched, subscription.resumeFrom)
 	start, ok := h.open(ctx, w, r, watch)
 	if !ok {
 		return
 	}
+	connection := h.meter.opened(r.Context(), subscription.workspaceID, queries)
 	stream := newEventStream(w)
 	reason := stream.follow(ctx, watch, start)
 	stream.finish()
 	slog.InfoContext(r.Context(), "realtime_stream_ended", "reason", string(reason), "events", stream.events)
+	connection.closed(reason, stream.events)
+}
+
+// WHY: o workspace do canal vem na consulta, e não no caminho; gravado como
+// valor do caminho, ele sai na linha do pedido (logRequest) como nas rotas de
+// repasse.
+func recordWorkspace(r *http.Request, workspaceID string) {
+	r.SetPathValue("workspaceId", workspaceID)
 }
 
 // streamStart é o que a abertura entrega ao fluxo: a primeira rodada e o

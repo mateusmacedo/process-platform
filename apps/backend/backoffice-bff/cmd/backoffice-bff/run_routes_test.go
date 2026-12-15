@@ -27,7 +27,7 @@ func runRoutesFor(runURL string, client *http.Client) relayRoutesFor {
 }
 
 func TestRunRoutesSeguemOContratoDoRun(t *testing.T) {
-	contract := contractOperations(t, runContractPath)
+	contract := relayedOperations(t, contractOperations(t, runContractPath), changeLogOperation)
 	if len(contract) == 0 {
 		t.Fatal("nenhuma operação lida do contrato do run: o formato do arquivo mudou")
 	}

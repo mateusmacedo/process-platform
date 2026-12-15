@@ -169,3 +169,58 @@ func TestRecoverPanicNaoEngoleErrAbortHandler(t *testing.T) {
 	}()
 	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 }
+
+func TestRouterLevaOsIdentificadoresDaRotaNaLinhaDoPedido(t *testing.T) {
+	longID := strings.Repeat("w", maxCorrelationValueLength+1)
+	cases := []struct {
+		label string
+		path  string
+		want  map[string]string
+	}{
+		{"cartão do board", "/panel-api/v1/workspaces/ws-1/cards/c-1/activity", map[string]string{"workspaceId": "ws-1", "cardId": "c-1"}},
+		{"execução do run", "/panel-api/v1/workspaces/ws-1/runs/run-1/timeline", map[string]string{"workspaceId": "ws-1", "runId": "run-1"}},
+		{"execuções do cartão", "/panel-api/v1/workspaces/ws-1/cards/c-1/runs", map[string]string{"workspaceId": "ws-1", "cardId": "c-1"}},
+		{"tarefa, sem cartão nem execução no caminho", "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1", map[string]string{"workspaceId": "ws-1"}},
+		{"id acima do teto fica fora", "/panel-api/v1/workspaces/" + longID + "/runs", map[string]string{}},
+		{"rota fora da lista", "/panel-api/v1/workspaces/ws-1/nao-existe", map[string]string{}},
+	}
+	for _, test := range cases {
+		t.Run(test.label, func(t *testing.T) {
+			output := captureLogs(t, "info")
+
+			newExecutionServices().router().ServeHTTP(httptest.NewRecorder(), signedIn(httptest.NewRequest(http.MethodGet, test.path, nil)))
+
+			summary := requestSummary(t, output)
+			for _, key := range correlationPathValues {
+				value, present := summary[key]
+				want, expected := test.want[key]
+				if present != expected || (expected && value != want) {
+					t.Errorf("%s = %v (presente %v), esperava %q (presente %v)", key, value, present, want, expected)
+				}
+			}
+		})
+	}
+}
+
+func TestRouterLevaOWorkspaceDoCanalDeTempoRealNaLinhaDoPedido(t *testing.T) {
+	output := captureLogs(t, "info")
+
+	realtimeRouter(&stubProvider{}, newRealtimeOwners()).ServeHTTP(httptest.NewRecorder(),
+		httptest.NewRequest(http.MethodGet, realtimeStreamPath+"?"+boardStream, nil))
+
+	summary := requestSummary(t, output)
+	if summary["route"] != "GET "+realtimeStreamPath || summary["status"] != float64(http.StatusUnauthorized) || summary["workspaceId"] != "ws-1" {
+		t.Fatalf("o resumo do canal deveria levar o workspace da consulta: %v", summary)
+	}
+}
+
+func requestSummary(t *testing.T, output *bytes.Buffer) map[string]any {
+	t.Helper()
+	for _, line := range logLines(t, output) {
+		if line["message"] == "request_completed" {
+			return line
+		}
+	}
+	t.Fatalf("nenhuma linha request_completed: %s", output.String())
+	return nil
+}

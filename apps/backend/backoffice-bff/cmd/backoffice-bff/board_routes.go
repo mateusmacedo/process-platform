@@ -5,7 +5,9 @@ import "apps/backend/backoffice-bff/internal/core"
 // NOTE: as operações do contrato do board (apps/backend/board/openapi/openapi.yaml),
 // em /panel-api/<caminho do board>, com os mesmos nomes de parâmetro; o teste
 // do contrato confere as duas listas. Uma rota nova do board só chega ao
-// painel depois de entrar aqui.
+// painel depois de entrar aqui. O registro de mudanças (`GET .../changes`) fica
+// fora: o caminho é o mesmo no run e no task, e só o canal de tempo real o lê,
+// direto do board.
 var boardRoutePatterns = []string{
 	"GET /panel-api/v1/workspaces/{workspaceId}/boards",
 	"POST /panel-api/v1/workspaces/{workspaceId}/boards",

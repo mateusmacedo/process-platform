@@ -315,3 +315,17 @@ func TestRunServerDevolveErroQuandoOServidorFalha(t *testing.T) {
 		t.Fatal("esperava erro com o listener fechado")
 	}
 }
+
+func TestNewLoggerDeixaPassarAsChavesDeCorrelacao(t *testing.T) {
+	for _, key := range correlationPathValues {
+		t.Run(key, func(t *testing.T) {
+			var output bytes.Buffer
+
+			newLogger(&output, "info").Info("request_completed", key, "valor-1")
+
+			if line := logLines(t, &output)[0]; line[key] != "valor-1" {
+				t.Fatalf("%s deveria sair sem redação: %v", key, line)
+			}
+		})
+	}
+}
