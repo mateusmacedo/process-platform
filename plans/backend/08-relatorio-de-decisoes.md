@@ -266,3 +266,141 @@ Origem: retorno do agente do Java (completo, com as opções de cada item, em `/
 - **Escolhida**: 2. Feito agora: `docs/guides/backoffice-api.md` (seção "Tempo real", a releitura como reserva e o contrato do canal na tabela), `docs/guides/backoffice-nova-pagina.md` (`permission` obrigatória, `ANY_SESSION`, permissão nova no catálogo e `useRealtime` na checklist), `apps/frontend/backoffice/README.md`, `docs/adr/0008` ("Hoje") e `docs/adr/0023` (consequência do canal). O runbook, o guia da matriz e os READMEs dos serviços chegam com o lote 2.
 - **Por quê**: o mesmo critério da 07.1 (ADRs ajustados só no que descreve o estado); a rule `process-enforcement` manda a documentação mudar junto.
 - **Fonte**: inventário do painel (escolha 1) e do BFF (item 12), e as buscas de 12:30 a 12:38.
+
+### 08.7, 08.10 e 08.11 (15/12 12:45): decisões do agente do Go
+
+Origem: retorno do agente do Go (completo, com as opções de cada item, em `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-go2.md`, D1 a D10), lido às 12:42. Resumo de cada decisão: opções, escolhida e porquê.
+
+- **D1 `/changes` no repasse**: o mesmo caminho existe nos três donos, e o `ServeMux` não registra o mesmo padrão três vezes. Opções: deixar fora do repasse, com a exclusão declarada e testada; encaminhar a um dono só; uma rota composta. Escolhida: fora do repasse, porque o painel não a usa (o canal lê os donos direto) e o plano só a previa se o contrato exigisse. Um teste confere `404 not_found` sem chegar a nenhum dono. O histórico da tarefa entrou na lista do `task`.
+- **D2 onde a exclusão fica declarada**: uma lista em produção lida só pelos testes; uma constante e um auxiliar no `contract_operations_test.go` (`changeLogOperation`, `relayedOperations`), com uma frase no `NOTE` de cada lista. Escolhida: no teste, onde a regra é cobrada.
+- **D3 chaves de log do BFF**: `workspaceId`, `cardId` e `runId`; também `boardId` e `taskId`; quebrar o `taskId`. Escolhida: as três primeiras, na linha `request_completed`, pelos valores do caminho (`r.PathValue`; o canal grava o `workspaceId` da consulta com `r.SetPathValue`), em vez de um portador mutável no contexto.
+- **D4 chaves de log do worker**: `workspaceId`, `runId` e `activationId` no logger da tentativa, sem `operationId`; também `operationId` com o valor da `effectKey` (duplicaria); extrair da `effectKey`. Escolhida: a primeira; a `effectKey`, já logada, é a chave da operação.
+- **D5 linha EMF**: `json.Marshal` direto no stdout sob um `sync.Mutex`; pelo `slog` (passaria pela redação, que o briefing proíbe); lib da comunidade (dependência nova). Escolhida: a primeira. Lugar: um `metrics.go` no entrypoint de cada serviço (cerca de 60 linhas duplicadas); lib Go em `packages/` (exigiria `replace` ou `go.work`, decisão de estrutura); no núcleo. Escolhida: no entrypoint, com a duplicação anotada como melhoria.
+- **D6 medidas do canal**: uma linha na abertura (`RealtimeConnectionsOpened`, `RealtimeOpenConnections`) e uma no fim (`RealtimeConnectionDuration`, `RealtimeOwnerQueries`, `RealtimeEventsSent`, `RealtimeOpenConnections`); só a linha do fim. Escolhida: as duas, com dimensão `Service` e o resto como propriedade, para medir o limite de conexões por tarefa (ADR 0045, itens 3 e 4) e o custo por tempo de conexão (08.19).
+- **D7 contagem das consultas**: decorador da porta `ChangeLog` por conexão, com `atomic.Int64`; o `Watch` contar. Escolhida: o decorador, sem mexer no núcleo.
+- **D8 medida dos conectores**: decorador do `ActivityHandler` montado no `connectors`; método novo no `Monitor`; medir a tentativa inteira. Escolhida: o decorador (`ConnectorCallDuration`, `ConnectorFailures`), com a dimensão `Connector` fixa na montagem (`http`, `email`), e não o tipo que vem no pedido.
+- **D9 documentação**: READMEs do BFF e do worker dentro da lista; o que ficou fora (guia) para mim.
+- **D10 compilação antes da validação**: `gofmt -l` e `gopls check`. Escolhida: os dois, sem diagnóstico.
+- **Validação do agente**: `pnpm nx run-many -t test -p backoffice-bff activity-worker` passou na primeira rodada (cobertura do `cmd`: 95,2% no BFF, 93,4% no worker). **Conferência (12:44)**: os diagnósticos do `gopls` que chegaram ao meu contexto (`realtimeChannel` e `connectors` com número errado de argumentos) eram de um estado intermediário; o código atual está coerente (`main.go:128`, `engine.go:85` e `:105`).
+- **Melhoria anotada, fora do escopo**: o escritor EMF igual nos dois serviços Go; uma lib compartilhada pede decisão de estrutura (`go.work` ou `replace`), que fica para o Escoteiro.
+
+### 08.12 (15/12 12:55): decisões do agente da matriz e os achados
+
+Origem: retorno do agente da matriz de permissões (completo, com as opções e os porquês, em `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-matriz.md`, D1 a D15), lido às 12:48. Resumo de cada decisão: opções e escolhida.
+
+- **D1 fonte do OpenAPI**: o `openapi.yaml` versionado (só muda com o `quarkusBuild`); o `openapi.json` gerado (ignorado pelo git); o documento vivo da aplicação em teste (`GET /q/openapi?format=json`). Escolhida: o vivo, o único que quebra no mesmo commit em que a rota nasce. A deriva entre o YAML e o código é outra checagem.
+- **D2**: um `PermissionMatrixTest.java` por serviço, com o tipo da linha aninhado, ou dois arquivos. Escolhida: um.
+- **D3 "sem a permissão"**: as 17 do catálogo menos a exigida, ou só as do serviço. Escolhida: as 17 menos a exigida.
+- **D4 isolamento**: workspace próprio (`w-matrix`) ou o `w-1` limpando os falsos. Escolhida: o próprio.
+- **D5 parâmetro dos testes**: o registro da linha ou a chave da operação. Escolhida: a chave.
+- **D6 mais de uma permissão**: a mais restritiva, ou `allOf`/`anyOf` declarado na linha. Escolhida: `allOf`/`anyOf` (a delegação do `board` exige as duas; a leitura de conexões do `process` aceita qualquer uma).
+- **D7 "passou da barreira"**: só `!= 403`, ou fora de `{401, 403, 500}`. Escolhida: a segunda.
+- **D8 pedido mínimo**: corpo e cabeçalhos por linha, ou todo comando com `Idempotency-Key` nova e `If-Match: "1"` e corpo só onde declarado. Escolhida: a segunda.
+- **D9 parâmetros de caminho**: um valor por linha ou por nome de parâmetro. Escolhida: por nome.
+- **D10 status sem a permissão**: fixo no teste ou coluna da linha, `403` por padrão. Escolhida: coluna.
+- **D11 tipo da linha nos quatro serviços de domínio**: o mesmo `Route` nos quatro ou um enxuto por serviço. Escolhida: o mesmo.
+- **D12 modelo do `access`**: o mesmo `Route` com o `/me` falso, ou um modelo próprio com dados semeados de verdade (workspace novo, pessoa alvo, papel, administrador da plataforma). Escolhida: o próprio, porque as permissões vêm dos papéis gravados nele.
+- **D13 formatação**: `spotlessCheck` direto ou `spotlessApply` só nos 5 arquivos novos antes, com `--continue` na validação. Escolhida: a segunda.
+- **D14 guia**: caminhos completos ou relativos a `/v1/workspaces/{workspaceId}`, com o prefixo dito no início. Escolhida: relativos, gerados dos mesmos dados das matrizes.
+- **D15** (correção depois da primeira validação): 13 comandos do `board` sem corpo recebiam `415`; opções: `Content-Type: application/json` em todo comando do `board`, como os testes existentes; `{}` como corpo; mudar em todos os serviços. Escolhida: a primeira, só no `board`.
+- **Validação do agente**: board 147/147, process 49/49, run 25/25, task 19/19, access 30/30 nos testes de matriz; o `task` rodou de novo porque o `task-persistence` do agente Java não compilava na primeira rodada. O `spotlessCheck` do `board`, do `run` e do `task` falhava só nos `RequestCaptureLogContextTest.java` do agente Java (em andamento).
+- **Achados** (nenhuma rota sem conferência de permissão; quatro desvios da ordem do ADR 0033, "todo comando e toda leitura conferem o workspace e a permissão antes de tocar no dado"):
+  1. `access`, `PUT /workspaces/{id}/members/{personId}`: busca a pessoa antes de conferir `members:manage` (`AssignMember.java:40-47`): qualquer membro descobre se um id de pessoa existe na plataforma.
+  2. `access`, `DELETE .../members/{personId}`: busca o membro antes da permissão (`RemoveMember.java:25-29`).
+  3. `access`, `GET /workspaces/{id}` e sub-rotas: `404` para workspace inexistente antes de conferir a participação (`ResolveGrants.java:30-31`): quem não participa distingue workspace existente de inexistente.
+  4. `board`, `run` e `task`: `Commands.run` devolve a resposta guardada de um pedido repetido (mesma `Idempotency-Key`) antes de conferir a permissão (`Commands.java:47-53`).
+  - Regras a confirmar: criar cartão exige `boards:update` (`CreateCard.java:97`) e iniciar execução no cartão exige só `executions:start` (`StartCardRun.java:67`).
+- **Minha decisão (12:55)**: as duas regras do `board` ficam: são contrato documentado (`apps/backend/board/README.md:37` e `:42`) e seguem a paridade com o painel (relatório da 01, opção 1 da entrada sobre `boards:update` nos comandos do cartão). Os quatro achados são corrigidos na causa, nesta entrega (rule `github-tracking`: achado de verificação corrigido antes do merge; ADR 0033). Opções: corrigir agora; registrar como pendência (proibido pela rule). O 1, o 2 e o 3 ficam no `access`; o 4 toca o `Commands` dos três serviços que o agente Java ainda edita, então os quatro vão para um agente de correção depois que ele terminar, com a matriz e os testes de cada caso.
+
+### 08.12 (15/12 12:58): quem corrige os achados e quando
+
+- **Questão**: os achados 1 a 3 estão só no `access`, que nenhum agente edita; o 4 está no `Commands` do `board`, do `run` e do `task`, que o agente Java do lote 2 ainda edita.
+- **Opções**: 1) esperar o agente Java e corrigir os quatro num agente só: perde o tempo de espera do `access`, que não cruza com ninguém. 2) um agente de correção agora para o 1, o 2 e o 3, em `apps/backend/access/**` e na seção do `access` do guia de permissões, e o mesmo agente recebe o 4 por mensagem quando o agente Java terminar: ganha o paralelismo sem cruzar arquivos (3 agentes ao mesmo tempo, dentro do limite). 3) corrigir eu mesmo: perde contexto do orquestrador em código de outro serviço.
+- **Escolhida**: 2.
+- **Por quê**: listas disjuntas (rule `agent-orchestration`); o agente que corrige leva a matriz e o ADR 0033 como critério.
+- **Fonte**: retorno do agente da matriz e `git status` às 12:57.
+
+### 08.5, 08.9, 08.10 e 08.11 (15/12 13:05): decisões do agente Java do lote 2
+
+Origem: retorno do agente Java do lote 2 (completo, com as opções e os porquês, em `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-java2.md`, D1 a D21), lido às 13:00. Resumo de cada decisão: opções e escolhida.
+
+- **D1 marco fora de ordem no `board`** (achado: só o `task` conferia o `aggregateVersion`; dois pedidos de marco da mesma execução fora de ordem levavam o cartão de volta à coluna anterior): guardar na reserva do cartão a revisão do último pedido respondido e responder `milestone_superseded` ao mais velho, sem mover; descartar sem resposta (a execução esperaria para sempre); só documentar. Escolhida: a primeira.
+- **D2 comparação da revisão**: `>=` ou `>` estrito. Escolhida: `>` estrito; revisão zero nunca é atrasada (dois marcos de ramos paralelos podem sair na mesma gravação).
+- **D3 abertura de tarefa depois da pausa ou do encerramento da execução** (achado): registro por execução no `task` (última pausa, retomada e encerramento, com a revisão), lido na abertura; manter a compensação de hoje (o workflow recusa a decisão; a tarefa aparece em "Minhas tarefas" até alguém tentar decidir). Escolhida pelo agente: a segunda, levando o caso a mim. **Minha decisão (13:04)**: a primeira, corrigida nesta entrega: é exatamente o caso "fora de ordem" que o 08.5 pede, e a rule `github-tracking` manda corrigir o achado na causa; a tarefa visível e indecidível é defeito de tela. Vai para um agente próprio, em `apps/backend/task/core`, `packages/task-persistence` e `apps/backend/task/consumer`.
+- **D4 `run-inbox`**: testes novos ou citar os existentes. Escolhida: citar; o Temporal deduplica e os validadores do update recusam o que não casa.
+- **D5 onde testar o `board`**: no caso de uso do `board-core` com os falsos em memória, mais o teste do consumidor que leva o `aggregateVersion` ao caso de uso; ou só no handler. Escolhida: a primeira.
+- **D6 duração do recibo**: 21 dias; 30 dias; 30 dias para mensagens e 24 h para chaves HTTP. Escolhida: 30 dias para todos (cobre 4 dias na fila, 14 na DLQ e 4 depois do redrive, mesmo que o redrive renove a retenção, não conferido). Efeito: a `Idempotency-Key` HTTP também vale 30 dias. **Conferência (13:04)**: aceito; o painel gera chave nova por comando.
+- **D7 teste de integração do reprocessamento**: caso novo no smoke, com deploy; `flociTest` do `board-consumer` com filas temporárias e o handler real; a fila real (disputaria a mensagem com a função implantada). Escolhida: o `flociTest` (`FlociCommandsTest.appliesTheMilestoneOnceWhenTheMessageComesBackFromTheDlq`, `pnpm nx run board-consumer:flociTest`), que roda no 08.13.
+- **D8 fila nova**: mudar retenção, criar fila de redrive ou nada. Escolhida: nada; o redrive nativo usa as filas que existem.
+- **D9 `operationId`**: a `Idempotency-Key` e o `eventId` (mudam a cada salto); o `correlationId` (o mesmo do pedido da API ao último consumidor); o `requestId` puro. Escolhida: o `correlationId`.
+- **D10 forma das chaves no JSON**: aninhadas em `mdc` (padrão) ou na raiz (`quarkus.log.console.json.mdc.flat-fields`, como o Go). Escolhida pelo agente: aninhadas, com a recomendação de decidir a raiz para todos os serviços Java. **Minha decisão (13:04)**: aninhadas. Mudar a forma em todos os nove serviços Java e o `mdc.AWSRequestId` documentado no `AGENTS.md` de `apps/backend` está fora do pedido; a consulta é `mdc.workspaceId` no Java e `workspaceId` no Go, dito no guia de desempenho do 08.19.
+- **D11 onde moram o contexto de log e o emissor EMF**: uma cópia por aplicação; na lib `outbox`, que as 7 aplicações já recebem; lib nova; `rest-errors`. Escolhida: a `outbox` (`LogContext`, `MetricLines`).
+- **D12 MDC no assíncrono**: MDC na thread da entrada; propagar pelas continuações do Mutiny. Escolhida: a primeira; as linhas de resultado saem na thread do handler.
+- **D13 chaves da rota do `task`**: decompor o `taskId` ou só o que o caminho tem. Escolhida: só o caminho.
+- **D14 dimensões**: `[["Service"]]`, com `Service` e `Application`, ou por tipo de mensagem. Escolhida: `[["Service"]]` (baixa cardinalidade, cada combinação é métrica cobrada).
+- **D15 onde medir a espera humana e as transições**: no adaptador de persistência, ao gravar o fato; nos recursos REST e no worker. Escolhida: na persistência, ponto único de todos os caminhos.
+- **D16 idade da mensagem**: agora menos o `occurredAt` (o que o painel sente) ou menos o `SentTimestamp` (só a fila, que a AWS já mede). Escolhida: `occurredAt`.
+- **D17 transições por execução**: revisões gravadas até o encerramento ou contar fatos da linha do tempo. Escolhida: revisões.
+- **D18 pendências da outbox**: os vencidos que a varredura acha ou o total (leitura inteira). Escolhida: os vencidos.
+- **D19 nível da categoria das medidas**: `INFO` fixo, para as medidas não sumirem se o `LOG_LEVEL` subir.
+- **D20 compatibilidade da reserva**: campo sempre escrito ou só quando maior que zero, com leitura que ignora campo desconhecido. Escolhida: a segunda. **Ordem de implantação** (para o 08.13): a API do `board` antes do `board-consumer` ou junto.
+- **D21**: o `spotlessApply` do agente formatou também os `PermissionMatrixTest.java` do agente da matriz (só formatação). Conferido: o agente da matriz já tinha terminado.
+- **Validação do agente**: 12 projetos verdes; uma segunda rodada nos três consumidores por cobertura de ramos (0,9000 contra 0,9001) e no `board-persistence` por um teste novo.
+
+### 08.12 (15/12 13:12): decisões do agente de correção, achados 1 a 3 do `access`
+
+Origem: retorno do agente de correção (completo, com as opções e os porquês, em `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-seg.md`, S1 a S10), lido às 13:02.
+
+- **S1 status do workspace inexistente para quem não administra a plataforma**: `403 forbidden` para inexistente e para quem não participa, ou `404` para os dois. Escolhida: `403`, pela linha 20 do ADR 0033, pelo que os outros quatro serviços respondem e sem mudar o contrato; a administração da plataforma continua com `404` do inexistente.
+- **S2 onde mora a regra "participação antes do workspace"**: no caso de uso (a regra de admissão ficaria em dois lugares) ou no domínio (`Grants.requireParticipation`, ao lado do `Grants.of`). Escolhida: no domínio.
+- **S3 o que o `PUT .../members/{personId}` confere antes de ler a pessoa**: só `members:manage`, ou todas as regras que não dependem da pessoa (participação, `members:manage`, papel desconhecido, delegação). Escolhida: todas, para o resultado de quem não pode ser o mesmo com qualquer id.
+- **S4 o `DELETE .../members/{personId}`**: `Grants.requireMemberManagement()` antes de ler o membro, com o `requireRemovable` depois; ou ler e conferir juntos (esconderia o `404` de quem tem a permissão). Escolhida: a primeira.
+- **S5 como provar**: só testes do núcleo, ou também uma propriedade na matriz HTTP que troca cada id do caminho por um inexistente e exige o mesmo `403`. Escolhida: os dois (a matriz do `access` foi de 30 para 36 casos).
+- **S6 a linha 23 do guia, fora da seção permitida**: editar ou entregar o texto. Escolhida: entregar. **Feito por mim (13:11)**: "no `access` também, e só a administração da plataforma recebe o `404` do workspace inexistente."
+- **S7 descrições do OpenAPI**: mudar (regera o YAML que o painel e o e2e conferem, sem mudança real de contrato) ou manter. Escolhida: manter.
+- **S8 alinhamento da tabela do guia**: formatar o arquivo inteiro (podia cruzar com outra seção) ou reescrever só a seção do `access` com as larguras do Biome. Escolhida: só a seção.
+- **S9 testes que afirmavam o comportamento antigo**: nenhum; todos os `404` existentes eram de quem administra a plataforma ou tem a permissão.
+- **S10 `Optional<Membership>` como parâmetro**: como o `Grants.of` já recebe, ou `Membership` anulável. Escolhida: `Optional`. **Conferência (13:10)**: o `Grants.of` com o mesmo parâmetro está na `main` sem achado no SonarCloud (`search_sonar_issues_in_projects` no arquivo: 0), então a regra java:S3553 não está ativa no perfil.
+- **Validação do agente**: `access-core` 95 testes e `access` 121 testes, sem falha, com cobertura e `spotlessCheck`. O agente editou o `PermissionMatrixTest.java` do `access` sem o backup prévio da política global de arquivos não versionados; só acréscimos, listados no relatório.
+
+### 08.12 (15/12 13:20): como corrigir o achado 4 (resposta guardada antes da permissão)
+
+Origem: retorno do agente de correção (S11 em `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-seg.md`), lido às 13:06. O agente recusou o único caminho que cabia na lista dele (uma tabela rota → permissão escondida no `Commands`, terceira cópia da regra, que as matrizes não pegariam) por ser contorno, e não correção.
+
+- **Questão**: o `Commands` de `board`, `run` e `task` só chama `grants.in()` para saber quem pede e devolve a resposta guardada sem chegar ao caso de uso, que é quem confere a permissão; no `process`, o recibo é lido dentro do caso de uso, depois da permissão.
+- **Opções**: 1) cada rota passa ao `Commands.run` a permissão que exige, e ele confere antes do recibo (29 recursos REST, sem tocar no núcleo): ganha a menor mudança; perde, porque a exigência fica escrita em dois lugares da produção (rota e caso de uso), e só o teste segura a divergência. 2) a mesma conferência no `Commands`, mas com a permissão vinda de uma constante pública de cada caso de uso de escrita (por exemplo `EditCard.REQUIRED`, um conjunto quando a regra exige mais de uma), que o próprio caso de uso usa no `require`: ganha a exigência num lugar só; perde a mudança em 37 casos de uso e nos 29 recursos. 3) seguir o `process` à risca, com uma porta `Receipts` em cada núcleo e o recibo lido dentro dos casos de uso: ganha o mesmo modelo nos quatro serviços; perde a maior mudança, cruzando com a persistência.
+- **Escolhida**: 2. O `board` e o `run` começam agora; o `task` espera o agente que corrige a ordem das tarefas e edita o `task-core`. Teste por serviço (`CommandsPermission*Test`): a mesma chave repetida por quem perdeu a permissão recebe `403`, com a tabela da matriz para pegar rota que repasse a permissão errada.
+- **Por quê**: fonte única da regra sem refazer a idempotência dos três serviços nesta entrega; o ADR 0033 pede a permissão antes de tocar no dado, e o recibo é dado.
+- **Fonte**: S11 do agente de correção; `apps/backend/process/.../DuplicateProcess.java:61-67`.
+
+### 08.12 (15/12 13:25): decisões do agente de correção, achado 4 no `board` e no `run`
+
+Origem: retorno do agente de correção (seção "Achado 4" de `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-seg.md`, S11 a S17), lido às 13:21.
+
+- **S11 corrigir dentro da lista ou parar**: tabela rota → permissão no `Commands` (terceira cópia da regra) ou parar e pedir decisão. Escolhida: parar (decisão de 13:20).
+- **S12 tipo da constante**: sempre um conjunto, ou uma permissão quando a regra exige uma e um conjunto só no `DelegateTask`, com duas sobrecargas no `Commands.run`. Escolhida: a segunda.
+- **S13 casos de uso cujo `require` está numa política compartilhada** (`BoardPolicy`, `CardPolicy`, `ColumnPolicy`, `AttachmentWrites`, `RunInterventions`): a política declara a constante e a usa no próprio `require`, e cada caso de uso declara `REQUIRED = <Política>.REQUIRED`; ou copiar a permissão em cada caso de uso. Escolhida: a primeira, para a regra continuar num lugar só.
+- **S14 a conferência no `Commands`**: antes do `receipts.find`, como o `process`, com o caso de uso conferindo de novo; ou só no `Commands`. Escolhida: a primeira; o caso de uso continua se protegendo quando chamado por outro caminho, e o `access` segue consultado uma vez por pedido.
+- **S15 ordem das duas permissões do `DelegateTask`**: `Set.of` (ordem não garantida) ou `EnumSet` imutável (ordem do enum, a mesma mensagem de hoje). Escolhida: `EnumSet`.
+- **S16 testes**: só o cenário literal numa rota; o literal mais uma varredura das rotas de escrita da matriz, exigindo que o recibo nem seja lido (`InMemoryReceipts` como `@InjectSpy`). Escolhida: os dois; para a varredura ler a tabela, as duas `PermissionMatrixTest` passaram `WORKSPACE`, `CATALOG` e `MATRIX` de `private` para visibilidade de pacote, sem mudar asserção.
+- **S17 formatação**: `spotlessApply` dos quatro projetos (reescreveria arquivos do agente Java) ou `-PspotlessIdeHook` só com os 107 arquivos do agente. Escolhida: a segunda.
+- **Validação do agente**: `board-core` 919, `board` 539, `run-core` 222 e `run` 122 testes, sem falha; `CommandsPermissionTest` com 62 casos no `board` e 6 no `run`; cobertura e `spotlessCheck` nos quatro.
+- **Fica para depois do agente da ordem das tarefas**: o mesmo no `task`.
+
+### 08.5 (15/12 13:30): decisões do agente da ordem das tarefas
+
+Origem: retorno do agente que corrigiu a abertura de tarefa depois da pausa ou do encerramento (completo, com as opções e os porquês, em `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-task-ordem.md`, T1 a T8), lido às 13:25.
+
+- **T1 onde mora o registro por execução**: métodos novos na porta `Tasks` (`runStatus`, `saveRunStatus`) e a guarda no `create`, ou porta nova (mudaria construtores, a composição e os testes). Escolhida: a porta `Tasks`, cujo adaptador já lê a partição da execução.
+- **T2 modelo**: `RunStatus` com a última pausa ou retomada (o `RunPause` que a tarefa já usa), o encerramento com a revisão e a revisão do registro; ou um estado único com uma revisão só. Escolhida: o primeiro, item `WS#<ws>#RUN#<runId>` / `RUN` na tabela do `task`.
+- **T3 a janela entre a leitura do registro e a criação da tarefa**: `ConditionCheck` do registro na transação da criação (exige `dynamodb:ConditionCheckItem` na role do `task/consumer/serverless.yml`, fora da lista, cujo comentário diz que o consumidor só grava com Put condicionado); regravar o registro lido sem mudança, condicionado à revisão lida, na mesma transação (uma gravação a mais por abertura); nenhuma guarda. Escolhida: a regravação condicionada. **Conferência (13:28)**: aceito; mantém a role do consumidor como está, e o custo é uma gravação por abertura de tarefa.
+- **T4 recibo na gravação do registro**: só a revisão ou também o recibo do `eventId` na mesma transação, como o ADR 0032 pede. Escolhida: com recibo.
+- **T5 posição da guarda na transação**: antes do recibo (mudaria um teste que confere a ordem) ou depois do recibo, da outbox e do histórico. Escolhida: depois.
+- **T6 revisão no `CloseRunTasks.Command`**: acrescentar `runVersion` (como pausa e retomada já têm) ou gravar o encerramento sem revisão. Escolhida: acrescentar; três construções de teste ganham o argumento, sem mudar asserção.
+- **T7 fatos da abertura tardia**: `task.opened.v1` seguido de `task.closed.v1` ou `task.blocked.v1` na mesma gravação, ou só o fato final (o histórico mostraria uma tarefa fechada que nunca abriu). Escolhida: os dois fatos.
+- **T8 contagem no `InMemoryTasks`**: somar no `writes()` (mudaria testes existentes) ou contador próprio `statusWrites()`. Escolhida: o contador próprio.
+- **Validação do agente**: `task-core` 191, `task-persistence` 110, `task-consumer` 51 e `task` 139 testes, sem falha; cobertura e `spotlessCheck`. Pendência a mim: o ADR 0040 (linhas 33 e 34) descreve só o efeito nas tarefas já abertas.
+
+### 08.12 (15/12 13:32): achado 4 no `task`
+
+Origem: retorno do agente de correção (seção "Achado 4 no task" de `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-seg.md`), lido às 13:28. Mesmas decisões S12 a S17, sem escolha nova: `ClaimTask`, `ReleaseTask` e `DecideTask` exigem `COMPLETE` e `AssignTask` exige `ASSIGN`, cada um com o `require` no próprio corpo (sem política compartilhada nem conjunto); o `Commands` confere antes do recibo; `CommandsPermissionTest` com 5 casos; `task-core` 191 e `task` 144 testes, sem falha, com cobertura e `spotlessCheck`. A linha 23 do guia já tinha sido corrigida por mim às 13:11. Os quatro achados do 08.12 estão corrigidos.
