@@ -14,6 +14,7 @@ import java.io.OutputStream;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.jboss.logging.Logger;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
@@ -75,21 +76,32 @@ public class PublisherHandler implements RequestStreamHandler {
       }
       String sequence = streamRecord.path("dynamodb").path("SequenceNumber")
           .asText();
-      try {
-        Publication outcome = publisher.publish(item).await()
-            .atMost(RECORD_TIMEOUT);
-        if (outcome == Publication.PUBLISHED) {
+      try (LogContext scope = LogContext
+          .open(OutboxItem.logFieldsOf(item, json))) {
+        Optional<Publication> outcome = publication(item, sequence);
+        if (outcome.isEmpty()) {
+          return new Batch(published, rejected, sequence);
+        }
+        if (outcome.get() == Publication.PUBLISHED) {
           published++;
         } else {
           rejected++;
         }
-      } catch (RuntimeException failure) {
-        LOG.warnf(failure, "Outbox record failed; the batch resumes from it"
-            + " sequenceNumber=%s", sequence);
-        return new Batch(published, rejected, sequence);
       }
     }
     return new Batch(published, rejected, null);
+  }
+
+  private Optional<Publication> publication(Map<String, AttributeValue> item,
+      String sequence) {
+    try {
+      return Optional
+          .of(publisher.publish(item).await().atMost(RECORD_TIMEOUT));
+    } catch (RuntimeException failure) {
+      LOG.warnf(failure, "Outbox record failed; the batch resumes from it"
+          + " sequenceNumber=%s", sequence);
+      return Optional.empty();
+    }
   }
 
   private static Map<String, AttributeValue> pendingInsert(

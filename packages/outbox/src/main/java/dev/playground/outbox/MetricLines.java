@@ -1,0 +1,130 @@
+package dev.playground.outbox;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.jboss.logging.Logger;
+
+/**
+ * As medidas dos serviços em linhas EMF (Embedded Metric Format da
+ * CloudWatch), uma por medida, no stdout: o namespace {@value #NAMESPACE}, a
+ * dimensão {@code Service} (o serviço dono da aplicação) e, fora das
+ * dimensões, a aplicação e as propriedades da medida, que ficam só no log.
+ *
+ * <p>
+ * WHY: a linha sai pela categoria {@value #CATEGORY}, que o
+ * {@code application.properties} de cada aplicação liga a um handler de
+ * console só com a mensagem ({@code %s%n}) e sem o JSON do log; assim a
+ * CloudWatch lê a linha crua como métrica, sem biblioteca nova (P31).
+ */
+public final class MetricLines {
+
+  public static final String NAMESPACE = "Playground";
+  public static final String CATEGORY = "dev.playground.metrics";
+  /** Duração do pedido de movimento de cartão na API do {@code board}. */
+  public static final String CARD_MOVE_LATENCY = "CardMoveLatency";
+  /** Do fato do marco até o cartão atualizado pelo consumidor. */
+  public static final String MILESTONE_TO_CARD_DELAY = "MilestoneToCardDelay";
+  /** Do fato ({@code occurredAt}) até o consumidor receber a mensagem. */
+  public static final String MESSAGE_AGE = "MessageAge";
+  /** Itens da outbox pendentes além do prazo, achados pela varredura. */
+  public static final String OUTBOX_PENDING = "OutboxPending";
+  /** Da abertura da tarefa humana até a decisão. */
+  public static final String HUMAN_WAIT_TIME = "HumanWaitTime";
+  /** Revisões gravadas da execução até o encerramento. */
+  public static final String RUN_TRANSITIONS = "RunTransitions";
+  static final String SERVICE = "Service";
+  static final String APPLICATION = "Application";
+  private static final String APPLICATION_NAME = "quarkus.application.name";
+  private static final String UNKNOWN = "unknown";
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final Logger LOG = Logger.getLogger(CATEGORY);
+
+  /** A unidade da medida, com o nome que o EMF aceita. */
+  public enum Unit {
+    MILLISECONDS("Milliseconds"),
+    COUNT("Count");
+
+    private final String value;
+
+    Unit(String value) {
+      this.value = value;
+    }
+
+    public String value() {
+      return value;
+    }
+  }
+
+  private final String application;
+  private final String service;
+  private final Clock clock;
+  private final Consumer<String> sink;
+
+  public MetricLines(String application, Clock clock, Consumer<String> sink) {
+    this.application = Objects.requireNonNull(application, "application");
+    this.service = serviceOf(application);
+    this.clock = Objects.requireNonNull(clock, "clock");
+    this.sink = Objects.requireNonNull(sink, "sink");
+  }
+
+  /**
+   * As linhas da aplicação em curso, com o nome de
+   * {@code quarkus.application.name}, no log da categoria {@value #CATEGORY}.
+   */
+  public static MetricLines ofThisApplication() {
+    String application = ConfigProvider.getConfig()
+        .getOptionalValue(APPLICATION_NAME, String.class).orElse(UNKNOWN);
+    return new MetricLines(application, Clock.systemUTC(), LOG::info);
+  }
+
+  /**
+   * O serviço dono da aplicação: o nome até o primeiro hífen, pela convenção
+   * {@code <serviço>-<nome>} das aplicações de um serviço Java
+   * ({@code board-consumer}, {@code run-worker}).
+   */
+  static String serviceOf(String application) {
+    int hyphen = application.indexOf('-');
+    if (hyphen <= 0) {
+      return application;
+    }
+    return application.substring(0, hyphen);
+  }
+
+  public void milliseconds(String metric, Duration value,
+      Map<String, String> properties) {
+    long millis = Math.max(0, value.toMillis());
+    sink.accept(line(metric, Unit.MILLISECONDS, millis, properties));
+  }
+
+  public void count(String metric, long value,
+      Map<String, String> properties) {
+    sink.accept(line(metric, Unit.COUNT, value, properties));
+  }
+
+  String line(String metric, Unit unit, long value,
+      Map<String, String> properties) {
+    ObjectNode root = JSON.createObjectNode();
+    ObjectNode directive = root.putObject("_aws")
+        .put("Timestamp", clock.millis()).putArray("CloudWatchMetrics")
+        .addObject().put("Namespace", NAMESPACE);
+    ArrayNode dimensions = directive.putArray("Dimensions");
+    dimensions.addArray().add(SERVICE);
+    directive.putArray("Metrics").addObject().put("Name", metric)
+        .put("Unit", unit.value());
+    root.put(SERVICE, service).put(APPLICATION, application);
+    for (Map.Entry<String, String> property : properties.entrySet()) {
+      if (!root.has(property.getKey()) && !property.getKey().equals(metric)) {
+        root.put(property.getKey(), property.getValue());
+      }
+    }
+    root.put(metric, value);
+    return root.toString();
+  }
+}

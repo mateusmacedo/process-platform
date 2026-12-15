@@ -3,6 +3,9 @@ package dev.playground.outbox;
 import static dev.playground.outbox.ItemAttributes.number;
 import static dev.playground.outbox.ItemAttributes.text;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -83,6 +86,31 @@ public final class OutboxItem {
     item.put(EXPIRES_AT, ItemAttributes.epochSeconds(expiresAt));
     ChangeLog.write(item, workspaceId, event, recordedAt, change);
     return item;
+  }
+
+  /**
+   * As chaves de correlação do evento gravado: o workspace, a correlação e o
+   * que o corpo cita; o corpo ilegível só fica de fora.
+   */
+  static Map<String, String> logFieldsOf(Map<String, AttributeValue> item,
+      ObjectMapper json) {
+    JsonNode body;
+    try {
+      body = json.readTree(stringOf(item, BODY));
+    } catch (JsonProcessingException unreadable) {
+      body = json.createObjectNode();
+    }
+    return LogContext.ofMessage(stringOf(item, WORKSPACE_ID),
+        stringOf(item, CORRELATION_ID), body);
+  }
+
+  private static String stringOf(Map<String, AttributeValue> item,
+      String attribute) {
+    AttributeValue value = item.get(attribute);
+    if (value == null || value.s() == null) {
+      return "";
+    }
+    return value.s();
   }
 
   /** Se o item é um evento da outbox que ainda espera publicação. */
