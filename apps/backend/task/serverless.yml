@@ -102,6 +102,12 @@ functions:
           path: /v1/workspaces/{workspaceId}/tasks/{taskId}
           method: get
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/tasks/{taskId}/activity
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/changes
+          method: get
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/tasks/{taskId}/decisions
           method: post
       - httpApi:

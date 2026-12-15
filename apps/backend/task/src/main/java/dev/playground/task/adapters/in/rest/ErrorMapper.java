@@ -16,6 +16,7 @@ public class ErrorMapper {
   private static final int FORBIDDEN = 403;
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
+  private static final int GONE = 410;
   private static final int UNPROCESSABLE = 422;
 
   @ServerExceptionMapper
@@ -33,6 +34,7 @@ public class ErrorMapper {
           TASK_ALREADY_CLAIMED, TASK_EXPIRED, TASK_SUPERSEDED ->
         CONFLICT;
       case ASSIGNEE_NOT_MEMBER -> UNPROCESSABLE;
+      case CHANGES_CURSOR_EXPIRED -> GONE;
     };
   }
 }

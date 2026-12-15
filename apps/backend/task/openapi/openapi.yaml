@@ -31,6 +31,52 @@ components:
           - string
           - "null"
           description: O ID da pessoa ou do papel; ausente em anyone
+    ChangeEntryResponse:
+      type: object
+      properties:
+        resource:
+          $ref: "#/components/schemas/ChangeResource"
+        scope:
+          $ref: "#/components/schemas/ChangeScope"
+        type:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    ChangeResource:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - task
+        id:
+          type: string
+        revision:
+          type: integer
+          format: int64
+    ChangeScope:
+      type: object
+      properties:
+        boardId:
+          type: string
+        cardId:
+          type: string
+        runId:
+          type: string
+        taskId:
+          type: string
+    ChangesResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChangeEntryResponse"
+        cursor:
+          type: string
+        hasMore:
+          type: boolean
     Claim:
       type: object
       properties:
@@ -195,6 +241,36 @@ components:
           type: string
         name:
           type: string
+    TaskActivityEntryResponse:
+      type: object
+      properties:
+        eventId:
+          type: string
+        type:
+          type: string
+        occurredAt:
+          type: string
+        actor:
+          type: string
+        correlationId:
+          type: string
+        causationId:
+          type: string
+        body:
+          type: object
+          additionalProperties: {}
+          description: "Os campos do fato, como foram gravados"
+    TaskActivityResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskActivityEntryResponse"
+        nextCursor:
+          type:
+          - string
+          - "null"
     TaskResponse:
       type: object
       properties:
@@ -306,8 +382,64 @@ components:
       bearerFormat: JWT
 openapi: 3.1.0
 tags:
+- name: Changes Resource
+- name: Task Activity Resource
 - name: Tasks Resource
 paths:
+  /v1/workspaces/{workspaceId}/changes:
+    get:
+      tags:
+      - Changes Resource
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - description: "O cursor da página anterior; sem ele, a posição atual"
+        name: after
+        in: query
+        schema:
+          type: string
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Até 100 mudanças depois do cursor, mais velhas que 1 s, em\
+            \ ordem, com o cursor da última; sem cursor, nenhuma mudança e a posiç\
+            ão atual"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangesResponse"
+        "400":
+          description: Cursor inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "410":
+          description: Cursor mais velho que os 7 dias do registro (changes_cursor_expired)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/me/tasks:
     get:
       tags:
@@ -476,6 +608,64 @@ paths:
         "401":
           description: Not Authorized
       summary: View
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}/activity:
+    get:
+      tags:
+      - Task Activity Resource
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - description: O nextCursor da página anterior
+        name: cursor
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "Página do histórico, do registro mais recente ao mais antigo"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskActivityResponse"
+        "400":
+          description: Cursor inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tarefa não encontrada ou que a pessoa não vê
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/tasks/{taskId}/assignments:

@@ -49,7 +49,10 @@ class ErrorMapperTest {
             409, "task_superseded"),
         Arguments.of(
             (Function<String, TaskError>) TaskError::assigneeNotMember, 422,
-            "assignee_not_member"));
+            "assignee_not_member"),
+        Arguments.of(
+            (Function<String, TaskError>) TaskError::changesCursorExpired, 410,
+            "changes_cursor_expired"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")

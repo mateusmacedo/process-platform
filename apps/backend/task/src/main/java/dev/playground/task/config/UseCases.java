@@ -3,12 +3,16 @@ package dev.playground.task.config;
 import dev.playground.task.core.application.service.AssignTask;
 import dev.playground.task.core.application.service.ClaimTask;
 import dev.playground.task.core.application.service.DecideTask;
+import dev.playground.task.core.application.service.ListChanges;
 import dev.playground.task.core.application.service.ListMyTasks;
+import dev.playground.task.core.application.service.ListTaskActivity;
 import dev.playground.task.core.application.service.ListTasks;
 import dev.playground.task.core.application.service.ReleaseTask;
 import dev.playground.task.core.application.service.ViewTask;
+import dev.playground.task.core.domain.port.out.Changes;
 import dev.playground.task.core.domain.port.out.Grants;
 import dev.playground.task.core.domain.port.out.People;
+import dev.playground.task.core.domain.port.out.TaskActivities;
 import dev.playground.task.core.domain.port.out.Tasks;
 import dev.playground.task.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -55,6 +59,19 @@ public class UseCases {
   @ApplicationScoped
   ViewTask viewTask(Grants grants, People people, Tasks tasks) {
     return new ViewTask(grants, people, tasks);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListTaskActivity listTaskActivity(Grants grants, People people,
+      Tasks tasks, TaskActivities activities) {
+    return new ListTaskActivity(grants, people, tasks, activities);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListChanges listChanges(Grants grants, Changes changes, Clock clock) {
+    return new ListChanges(grants, changes, clock);
   }
 
   @Produces
