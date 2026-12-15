@@ -4,13 +4,14 @@ Relatório pedido pelo mantenedor em 15/12/2026, às 10:47: a entrega 08 segue a
 
 ## Decididas pelo mantenedor nesta sessão
 
-| Quando      | Questão                             | Escolha                                                                                                                                                                                                                                                                                                                    |
-| ----------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 15/12 10:19 | O que fazer nesta sessão            | Executar a entrega 08 a partir do primeiro passo desmarcado, um passo por vez, marcando o progresso e o Registro no plano, e trazer antes as decisões pendentes que a bloqueiam, uma por vez, com a recomendação                                                                                                           |
-| 15/12 10:19 | Ordem das entregas                  | A 08 agora, antes da 09, da 11 e da 10 do cronograma de 07/12 (o índice já previa a 08 antes como escolha do mantenedor: a 10 e a 11 trazem a própria matriz de permissões, 10.18 e 11.14)                                                                                                                                 |
-| 15/12 10:47 | P34: transporte de tempo real       | "SSE pelo BFF (Recommended)", entre três opções: SSE servido pelo BFF na mesma origem, com o cookie e o `net/http` do Go; WebSocket do API Gateway, com bilhete de uso único (P16), authorizer, tabela de conexões e repasse do upgrade; consulta periódica pelo BFF, tudo em Lambda, sem tempo real. Com o SSE, a P16 cai |
-| 15/12 10:47 | Como conduzir a entrega 08          | "Seguir até finalizar a entrega na main adotando os caminhos recomendados, registrando tudo como manda a regra do projeto; acompanhando e corrigindo até a promoção de todo código para a main", o que inclui commits, PR, verificação do CI e todas as correções no caminho                                               |
-| 15/12 10:47 | Pendências que ainda bloqueiam a 08 | Decididas pela recomendação (a delegação acima), cada uma com a entrada própria abaixo                                                                                                                                                                                                                                     |
+| Quando      | Questão                             | Escolha                                                                                                                                                                                                                                                                                                                        |
+| ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 15/12 10:19 | O que fazer nesta sessão            | Executar a entrega 08 a partir do primeiro passo desmarcado, um passo por vez, marcando o progresso e o Registro no plano, e trazer antes as decisões pendentes que a bloqueiam, uma por vez, com a recomendação                                                                                                               |
+| 15/12 10:19 | Ordem das entregas                  | A 08 agora, antes da 09, da 11 e da 10 do cronograma de 07/12 (o índice já previa a 08 antes como escolha do mantenedor: a 10 e a 11 trazem a própria matriz de permissões, 10.18 e 11.14)                                                                                                                                     |
+| 15/12 10:47 | P34: transporte de tempo real       | "SSE pelo BFF (Recommended)", entre três opções: SSE servido pelo BFF na mesma origem, com o cookie e o `net/http` do Go; WebSocket do API Gateway, com bilhete de uso único (P16), authorizer, tabela de conexões e repasse do upgrade; consulta periódica pelo BFF, tudo em Lambda, sem tempo real. Com o SSE, a P16 cai     |
+| 15/12 10:47 | Como conduzir a entrega 08          | "Seguir até finalizar a entrega na main adotando os caminhos recomendados, registrando tudo como manda a regra do projeto; acompanhando e corrigindo até a promoção de todo código para a main", o que inclui commits, PR, verificação do CI e todas as correções no caminho                                                   |
+| 15/12 10:47 | Pendências que ainda bloqueiam a 08 | Decididas pela recomendação (a delegação acima), cada uma com a entrada própria abaixo                                                                                                                                                                                                                                         |
+| 15/12 16:40 | Servidor do Temporal fora do Floci  | "Issue própria após a 08 (Recommended)", entre três opções: mover o servidor para o ECS do Floci com Postgres no RDS do Floci numa issue própria depois do merge da 08; mover agora, dentro da 08; manter o container do docker-compose como o ADR 0029 decidiu. A pergunta veio do mantenedor, que notou o container separado |
 
 ## Pendências do programa resolvidas pela recomendação
 
@@ -404,3 +405,128 @@ Origem: retorno do agente que corrigiu a abertura de tarefa depois da pausa ou d
 ### 08.12 (15/12 13:32): achado 4 no `task`
 
 Origem: retorno do agente de correção (seção "Achado 4 no task" de `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-seg.md`), lido às 13:28. Mesmas decisões S12 a S17, sem escolha nova: `ClaimTask`, `ReleaseTask` e `DecideTask` exigem `COMPLETE` e `AssignTask` exige `ASSIGN`, cada um com o `require` no próprio corpo (sem política compartilhada nem conjunto); o `Commands` confere antes do recibo; `CommandsPermissionTest` com 5 casos; `task-core` 191 e `task` 144 testes, sem falha, com cobertura e `spotlessCheck`. A linha 23 do guia já tinha sido corrigida por mim às 13:11. Os quatro achados do 08.12 estão corrigidos.
+
+### 08.13 (15/12 13:52): ordem da implantação no Floci
+
+- **Questão**: o `board-consumer` novo grava um campo novo na reserva do cartão, que a API antiga do `board` não lê (D20 do agente Java do lote 2); os workers em container pegam a imagem pela tag do commit; o `access` mudou (achados 1 a 3); o `process` só ganhou teste.
+- **Opções**: 1) implantar tudo em paralelo: perde a ordem que o D20 exige e disputa a máquina. 2) em série, um comando por vez: as imagens do `run-worker` e do `activity-worker` (`docker:push-floci`) e o `apply` do `infra-local-services`; depois `access`, `board` (API antes do consumidor), `board-consumer`, `run`, `run-consumer`, `task`, `task-consumer` e `backoffice-bff`; o `process` fica como está (só teste mudou); por fim os smokes (`access`, `board`, `run`, `task`, `backoffice-bff`, `run-worker`) e o `flociTest` do `board-consumer`, que traz o teste do reprocessamento (08.9).
+- **Escolhida**: 2, num script em segundo plano, cada comando pela trava e pelo `heavy-run`, parando no primeiro erro.
+- **Por quê**: a ordem do D20 e a rule `resource-safety` (uma validação pesada por vez).
+- **Fonte**: alvos de `pnpm nx show project` (deploy, smoke e `flociTest`) e `docs/guides/imagens-de-container.md` às 13:50.
+
+### 08.17 (15/12 13:56): quando e como abrir o e2e
+
+- **Questão**: a rule `agent-orchestration` manda o e2e rodar no fim, com ninguém editando; o código das frentes está commitado (`345d416e`) e a implantação no Floci não edita arquivo.
+- **Opções**: 1) esperar a implantação terminar para abrir o agente: perde a hora da implantação. 2) abrir agora um único agente, só em `apps/frontend/backoffice-e2e/**`, com o e2e rodando uma vez no fim pela trava (que espera a implantação liberar): ganha o tempo, sem nenhum outro agente editando.
+- **Escolhida**: 2, com o modelo que herda o do orquestrador, porque a fixture precisa simular o canal em todas as telas sem tornar os testes instáveis.
+- **Por quê**: o único arquivo em edição é o do e2e, e a execução fica serializada pela trava.
+- **Fonte**: `git status` limpo às 13:55 e o script do 08.13 em andamento.
+
+### 08.13 (15/12 14:25): smoke do `board` falhando no cartão filho
+
+- **Fato**: a implantação passou (imagens, `apply`, deploy de `access`, `board`, `board-consumer`, `run`, `run-consumer`, `task`, `task-consumer` e `backoffice-bff`) e o smoke do `access` passou; o do `board` falhou em "criar o cartão filho" (`500`: `ApiCallTimeoutException` do DynamoDB, 5 s, cada tentativa acima de 2 s), e o resto do smoke caiu em cascata. Repetido uma vez com a máquina parada (load 1,2): igual. O `FlociHierarchyTest` reproduz.
+- **Investigação**: (1) uma transação com dois itens na mesma partição de um índice `INCLUDE` termina em 0,8 s no Floci (hipótese descartada); (2) o mesmo teste no commit da `main` (`e68de42b`, worktree temporária) falha igual; (3) com o `gsi5` retirado da tabela do `board`, o teste da `main` falha igual. Conclusão: o defeito não nasceu nesta entrega; é do Floci ou de código anterior. O `gsi5` foi devolvido pelo `apply` (14:24) e a worktree foi para a lixeira.
+- **Pendente (próxima sessão)**: achar a operação que trava (log do Floci em `DEBUG` ou o corpo da transação), corrigir na causa ou registrar o contorno, e retomar o 08.13 a partir do smoke do `board` (`/tmp/claude-1000/s/467485562343/scratchpad/deploy-08.sh`, linhas dos smokes e do `flociTest`).
+
+### 08.17 (15/12 16:05): as 4 falhas da primeira rodada do e2e
+
+Origem: a rodada do e2e que o agente do e2e disparou antes de parar pelo limite de uso (`/tmp/claude-1000/s/467485562343/scratchpad/e2e-run.log`, 14:23): 252 passaram e 4 falharam.
+
+- **Falhas 1, 2 e 4** (`process-run-access`, `process-subprocess`, `process-tasks`): o cabeçalho da linha em "Minhas tarefas" passou a ter o texto "Primeira etapaHistórico", porque o `TaskHistory` (08.16) ficou dentro do `<th scope="row">` (`task-table.tsx:202-214`). Opções: 1) mudar os três testes para aceitar o texto novo (proibido: o teste está certo, o cabeçalho da linha deve trazer só o nome da etapa); 2) tirar o `details` do cabeçalho da linha e pô-lo numa coluna própria "Histórico"; 3) esconder o rótulo do leitor de tela (o texto continuaria no cabeçalho). Escolhida: 2, defeito do painel corrigido na causa.
+- **Falha 3** (`process-task-history`, spec novo desta entrega): o histórico foi lido duas vezes ao abrir. O e2e sobe o painel com `next dev` (`playwright.config.mts:24-29`), e ali o StrictMode do React roda o efeito duas vezes de propósito; em produção, a leitura é uma. Opções: 1) mudar a leitura do `usePagedList` compartilhado para fora do efeito (mexe no hook de todas as listas paginadas); 2) o teste provar o que importa (nada lido antes de abrir, e toda leitura depois de abrir é a da tarefa), sem supor um efeito por renderização. Escolhida: 2. O teste afirmava um detalhe do modo de desenvolvimento, e não do comportamento; ele é desta entrega e muda com esse motivo, num `WHY:` acima do teste.
+- **Fonte**: o log da rodada, `apps/frontend/backoffice/src/app/(painel)/processos/tarefas/task-table.tsx` e `apps/frontend/backoffice/src/shared/hooks/use-paged-list.ts:94`.
+- **Consequência (16:12)**: a coluna nova muda a lista de cabeçalhos que o `process-tasks.spec` confere; "Histórico" entra entre "Esperando desde" e "Ações". É a mudança intencional da tela, e não um ajuste para o teste passar. O `WHY:` do spec novo ficou acima de uma função do topo do arquivo (`expectReadsOnlyOf`), porque a regra do repositório não admite comentário dentro do corpo.
+
+### 08.17 (15/12 16:20): decisões do agente do e2e
+
+Origem: retorno do agente do e2e (completo, com as opções e os porquês, em `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-e2e.md`, D1 a D10), lido às 16:15. O agente parou pelo limite de uso logo depois de disparar a rodada do e2e; as falhas dessa rodada estão na entrada de 16:05.
+
+- **D1 simular o canal em todos os testes**: `page.route` com corpos `text/event-stream` finitos (cada lote fecharia a conexão: todo aviso viraria queda, reconexão em laço e leituras extras); `EventSource` falso por `addInitScript`, só no caminho do canal, com o BFF simulado no Node; servidor SSE de verdade por teste (desvio por `route.continue` sem prova de que não guarda em buffer). Escolhida: o falso, determinístico e controlável; o `EventSource` do navegador não é código do repositório, e o adaptador tem teste de unidade. O endereço, o `Last-Event-ID` e o `data` de cada evento passam pelo OpenAPI do BFF.
+- **D2 código do navegador**: texto em constante; arquivo `.js`; função TypeScript passada ao `addInitScript`, como o `shell.spec.ts` já faz. Escolhida: a função, conferida pelo `tsc` e pelo Biome.
+- **D3 estado do canal falso**: na página (some a cada navegação) ou no Node, com a página só como transporte. Escolhida: no Node; a retomada pelo `Last-Event-ID` reproduz o BFF.
+- **D4 conferência do canal**: estender o `checkRequest` dos quatro serviços (poderia quebrar testes por desvio fora do passo) ou dois métodos novos no `OpenApiContract` só para o canal (`checkParameters`, `checkSchema`). Escolhida: os métodos novos; ligar a conferência dos padrões de parâmetro nos serviços fica como melhoria.
+- **D5 recusa do workspace de quem não participa**: só os caminhos em que o painel nem pede; rota no spec com `403` sem contrato; participação por pessoa e workspace na fixture (`grants.revoke`), conferida pelos quatro serviços simulados antes do handler. Escolhida: a primeira e a terceira juntas.
+- **D6 onde fica a participação**: parâmetro `admits` no motor e nos quatro instaladores, com a pessoa da sessão da fixture (por padrão, todos participam). Escolhida: essa, explícita e tipada.
+- **D7 "a revisão repetida não relê"**: esperar um tempo fixo (frágil) ou mandar a repetida e logo depois um aviso válido, conferindo que só o segundo relê. Escolhida: a segunda, sem `waitForTimeout`.
+- **D8 casos de "sem acesso"**: só a recusa do serviço, só o que o painel faz sozinho, ou os dois. Escolhida: três testes (o workspace guardado no navegador e o link de quadro de outro workspace; papéis diferentes em cada workspace; a recusa do serviço quando a sessão ainda lista o workspace perdido).
+- **D9 rotas `/access/*` do segundo workspace**: estender a fixture para vários workspaces ou simular no próprio spec, como o `AGENTS.md` do e2e manda. Escolhida: no spec.
+- **D10 histórico da tarefa no `task` simulado**: guardar cada fato no motor ou derivar do estado que a tarefa simulada guarda (abertura, tomada, decisão), com a regra de leitura da tarefa. Escolhida: derivar.
+- **Conferência (16:18)**: o agente também atualizou o `AGENTS.md` do e2e (seções "Tempo real" e "Participação por workspace" e o histórico da tarefa). A rodada completa repete no fechamento, comigo.
+
+### 08.13 (15/12 16:40): causa do smoke do `board` e o que fazer
+
+- **Fato** (proxy que registrou as requisições do `FlociHierarchyTest` ao Floci, 61 requisições): todas as escritas na tabela do `board` são lentas, e não só a do cartão filho (`TransactWriteItems` de 1,8 s a 7,7 s; um `DeleteItem` com 1,9 s); um `put` simples leva de 1,2 a 1,7 s nas seis tabelas locais e 0,66 s numa tabela nova sem PITR. O `/app/data` do Floci tem 6,9 GB, e o diário do PITR (`dynamodb-point-in-time.json`) tem 58 MB. O cartão filho é só a maior transação, a primeira a passar dos 2 s por tentativa.
+- **Fonte anterior**: o mesmo defeito foi achado na 06 (relatório da 06, D1 do 06.9: "8 puts levam 5 s, porque o diário do PITR tem 54 MB e só cresce; todas as tabelas locais têm PITR ligado pelo padrão do módulo"), com a recomendação de zerar o estado local e desligar o PITR no ambiente local, levada ao mantenedor e ainda pendente.
+- **Opções**: 1) zerar o Floci (`pnpm nx reset infra-local`) e desligar o PITR: resolve com certeza; perde todo o estado local (volumes), e a política de exclusão exige a confirmação do mantenedor para apagar volumes. 2) desligar só o PITR das tabelas no ambiente local (`point_in_time_recovery = false` nas chamadas do módulo em `infra/terraform/envs/local/data`, mantendo o padrão `true` do módulo para os ambientes futuros) e medir: reversível pelo `apply`, sem apagar nada; pode não bastar se o Floci continuar gravando o diário antigo a cada escrita. 3) aumentar o prazo por tentativa do DynamoDB nos serviços: perde, porque esconde no código um defeito do ambiente e muda o comportamento na AWS.
+- **Escolhida**: 2 agora; se a escrita não voltar ao normal, o 1 vai ao mantenedor como pergunta, com a medição.
+- **Por quê**: é a metade não destrutiva da recomendação da 06, e o PITR não protege nada num emulador local; na AWS, o padrão do módulo continua `true`.
+- **Resultado (16:34)**: o `apply` desligou o PITR das 6 tabelas locais (`infra/terraform/envs/local/data/main.tf`, com o motivo no `NOTE` do topo), e o `FlociHierarchyTest`, que falhava por prazo, passou em 57 s. O 1 (zerar o Floci) não foi preciso; a pendência "Floci/PITR das 06" fica resolvida pela metade não destrutiva da recomendação.
+
+### 08.13 (15/12 16:45): como registrar o servidor do Temporal fora do Floci
+
+- **Questão**: o mantenedor escolheu tratar o servidor do Temporal no Floci numa issue própria depois da 08 (tabela do topo, 16:40); a rule `github-tracking` manda o trabalho nascer de uma issue completa, e o trabalho transversal entra na milestone da entrega em andamento.
+- **Opções**: 1) abrir a issue agora, bloqueada pela #11; 2) abrir depois do merge. Escolhida: 1, pelo `tools/ai/github/issue-create.mjs`: [#39](https://github.com/mateusmacedo/process-platform/issues/39), tipo `Improvement`, áreas `area:infra` e `area:run`, milestone 08, P2, estimativa 5, `Todo`, bloqueada por #11.
+- **Por quê**: o registro fica fora da conversa e entra no fechamento da milestone 08 (vai para a seguinte se a 08 fechar antes).
+
+### 08.13 (15/12 16:55): smoke do `run-worker` e o passo que faltou no meu script
+
+- **Fato**: os smokes do `board`, do `run`, do `task` e do `backoffice-bff` passaram; o do `run-worker` falhou (health sem resposta e o workflow de verificação em `TIMEOUT` na fila `run-worker`). O worker está no ar (tarefa `run-worker:10`, log de partida sem erro).
+- **Causa**: o meu script do 08.13 seguiu a ordem push, `apply` e deploy, mas pulou o `pnpm nx promote run-worker`, que o `apps/backend/run/worker/README.md` (seção "Comandos") manda rodar depois do `apply`: com Worker Versioning, workflow novo só vai à versão corrente, e a versão da imagem nova não tinha sido promovida. O health falhou porque o smoke usa `http://127.0.0.1:8080/health` por padrão, que é o do `docker:run`; para a tarefa do ECS, o próprio smoke pede `HEALTH_URL`.
+- **Opções**: 1) promover a versão e repetir o smoke com `HEALTH_URL` apontando o container da tarefa na rede `playground-floci`; 2) subir o worker por `docker:run` só para o smoke (testaria outro container, e não o implantado). Escolhida: 1.
+- **Por quê**: é o caminho documentado e confere o worker implantado.
+- **Resultado (17:00)**: a promoção pela tag do commit atual falhou ("a versão `run-worker:sha-835a03a` não apareceu"), porque a imagem implantada é a `sha-345d416` (os commits seguintes não tocam `apps/backend` nem `packages`, e a tag segue o commit). Com `IMAGE_TAG=sha-345d416`, como o `promote-version.sh` aceita, a versão virou a corrente, e o smoke passou (health UP e o workflow de verificação concluído).
+
+### 08.9 e 08.13 (15/12 17:10): `flociTest` do `board-consumer`
+
+- **Fato**: o teste do reprocessamento pela DLQ (`FlociCommandsTest.appliesTheMilestoneOnceWhenTheMessageComesBackFromTheDlq`) passou, com o efeito aplicado uma vez. Falhou `FlociPublisherTest.sendsTheStartThatThePublisherMissedThroughTheSweep`: a varredura republicou o evento (log `Outbox event overdue, republished by the sweep`), mas o teste não o achou na fila `playground-local-run-inbox`.
+- **Investigação**: o teste lê a fila real, que o `run-worker` implantado também lê (ADR 0040); com o serviço do worker em 0 tarefas, o teste passou (`BUILD SUCCESSFUL`, 27 s), e o worker voltou a 1 tarefa em seguida. O arquivo do teste não mudou nesta entrega.
+- **Opções**: 1) mudar o teste para uma fila e uma regra temporárias, como o `FlociCommandsTest` já faz: corrige a disputa na causa, mas é código anterior e fora do escopo; 2) registrar a causa e levar a correção ao Escoteiro do fechamento. Escolhida: 2. O `flociTest` não roda no CI, e a disputa só aparece com o worker no ar.
+- **Por quê**: o defeito não é desta entrega nem afeta o que ela entrega; a regra do repositório pede investigar o teste instável, e a investigação está aqui, com a causa provada.
+
+### 08.13 (15/12 17:25): a jornada do `run` e a tarefa vencida
+
+- **Fato**: a jornada (`pnpm nx run run:smoke:journey`) passou em todos os cenários até "a tarefa vencida não ficou expired no task". O vencimento chega ao `task` pela mensagem `task.withdrawn.v1` (motivo `expired`), aplicada pelo `withdraw` da tarefa, que não mudou nesta entrega; o log do consumidor mostra a mensagem processada (`MessageAge` 2072 ms). O script confere o estado `expired` uma vez só, logo depois de o incidente abrir no `run`, enquanto todos os outros estados assíncronos dele passam por `wait_until`.
+- **Leitura**: são duas mensagens de serviços diferentes (o incidente no `run` e a retirada no `task`), sem ordem entre elas (ADR 0040). Com o PITR desligado, o Floci ficou mais rápido, o incidente aparece antes, e a conferência única passou a perder a corrida. A jornada apaga os próprios dados na saída, então não deu para ler a tarefa depois.
+- **Opções**: 1) esperar a tarefa ficar `expired` com o `wait_until` do próprio script: trata a consistência eventual como o resto da jornada já trata; 2) aumentar um `sleep` antes da leitura (proibido: esconde a corrida com tempo); 3) mudar o produto para o `run` só abrir o incidente depois de o `task` confirmar (acopla os serviços por uma regra que o ADR 0040 não pede). Escolhida: 1, com a jornada rodada de novo para provar.
+- **Por quê**: o defeito é da conferência, e não do produto; a rule `testing-conventions` pede investigar o instável, e a espera é pelo estado, e não por tempo.
+
+### 08.8 e 08.20 (15/12 17:35): como conduzir a conferência pela tela
+
+- **Questão**: o 08.20 pede dois navegadores com o Floci (mudança num aparece no outro; queda e volta da conexão; sessão vencida durante a conexão; pessoa de outro workspace sem acesso), e o 08.8, o canal pela origem do painel; o servidor do MCP do Playwright abre um contexto só por cliente.
+- **Opções**: 1) dois contextos no navegador do usuário (Claude in Chrome): mexe nas sessões dele, fora do pedido. 2) o MCP do Playwright como a primeira pessoa, com captura de tela, e um script Playwright de navegador sem tela, em contexto próprio, como a segunda pessoa, que faz a mudança; a queda e a volta pela parada e subida do BFF local; a sessão vencida pela limpeza dos cookies antes da reconexão; e uma terceira pessoa, fora do workspace, entrando pelo MCP depois. 3) só o e2e, sem Floci: não é conferência pela tela.
+- **Escolhida**: 2. Pessoas: a Ana (`ana@example.com`, administra a plataforma; senha do README do BFF, redefinida se preciso) cria o workspace "Conferência 08"; duas pessoas novas criadas pela administração do Cognito do Floci (comando do README do BFF, como na 04), com senha definida agora: `fabi.tempo-real@example.com` (membro, com papel de leitura e escrita do quadro) e `gil.tempo-real@example.com` (de outro workspace, sem acesso a este). As métricas do canal do BFF (08.11) são lidas na saída do BFF local.
+- **Por quê**: cobre os quatro casos com navegador de verdade e o BFF e os serviços reais no Floci, sem tocar no navegador pessoal do mantenedor.
+
+### 08.20 (15/12 17:40): defeito achado na conferência, queda do BFF
+
+- **Fato** (conferência pela tela, Fabi no navegador e Ana por script, no workspace "Conferência 08"): a mudança de título e o movimento do cartão feitos pela Ana apareceram na tela da Fabi sem recarregar (em até cerca de 10 s); com o BFF local parado, apareceu "Reconectando…". Mas a reconexão do `EventSource` recebeu `500` do proxy do Next (o BFF fora do ar), e, pela especificação do SSE, resposta diferente de 200 encerra o `EventSource` de vez; o painel então releu a sessão, que também falhou com o BFF fora, e trocou a tela por "Não foi possível carregar suas permissões"; com o BFF de volta, nada se recuperou sozinho até a pessoa clicar em "Tentar de novo". Na AWS, a troca da tarefa do canal atrás da borda (502 ou 503) deixaria toda aba assim.
+- **Opções**: 1) o adaptador do `EventSource` reabrir o canal com espera crescente quando ele fecha de vez, com o estado "reconectando" e a releitura completa no `ready` da reabertura, e a releitura da sessão pelo canal ficar silenciosa (falha passageira mantém a sessão da tela; só a sessão ausente leva a `/entrar`); 2) recarregar a página inteira quando o canal fecha (perde o que a pessoa digitava); 3) deixar como está e documentar (perde o tempo real até a pessoa agir). Escolhida: 1, corrigida nesta entrega, com testes de unidade e a conferência repetida.
+- **Por quê**: o ADR 0045 promete reconexão sem perda; o adaptador é o único lugar que sabe que o canal fechou, e a sessão não pode cair por um 500 passageiro.
+
+### 08.20 (15/12 18:05): decisões do agente que corrigiu a reabertura do canal
+
+Origem: retorno do agente do painel (completo, com as opções e os porquês, em `/tmp/claude-1000/s/467485562343/scratchpad/ret-08-reabrir.md`, D1 a D15), lido às 18:00. Causa confirmada por ele: o `reload` da sessão era uma navegação completa, e com o BFF fora a página recarregada caía no erro do `SessionGate`, sem nenhuma tela de canal montada para se recuperar.
+
+- **D1 sinal de "fechou de vez"**: emitir `closed` e logo `reconnecting`, ou um sinal próprio de recusa no ouvinte. Escolhida: o sinal próprio; o `EventSource` não informa o status HTTP, e "fechou de vez" é o que distingue a recusa da queda comum.
+- **D2 estado `closed` e o aviso "Atualização automática indisponível"**: manter (código morto) ou remover. Escolhida: remover, porque o adaptador sempre reabre; o e2e não usa o texto.
+- **D3 releitura silenciosa da sessão**: `recheck` opcional no contrato `Session`, implementado no `useBffSession`, ou mudar o `reload` de todas as telas. Escolhida: o `recheck` opcional, sem mudar outras telas.
+- **D4 o que a releitura silenciosa faz**: `unavailable` (rede, prazo, `5xx`) mantém o estado; `signed-out` (`401`) vai a `/entrar`; resposta válida troca as permissões pelas relidas.
+- **D5 sessão sem `recheck`**: não fazer nada ou cair no `reload` (que é o próprio defeito). Escolhida: não fazer nada.
+- **D6 variação na espera**: espera exata (todas as abas voltariam juntas na troca da tarefa do canal) ou variação entre a metade e o total de cada degrau. Escolhida: a variação, pela rule `performance` (backoff com jitter).
+- **D7 limite de tentativas**: sem fim, com teto de 30 s, ou desistir depois de N. Escolhida: sem fim, porque desistir reproduz o defeito; divergência aceita com o "com limite" da rule `performance`: o limite é o teto da espera.
+- **D8 limite da releitura da sessão**: o de uma por minuto por aba que já existe, ou um contador por assinatura. Escolhida: o existente.
+- **D9 testes da espera**: relógio falso do Vitest ou agendador injetado. Escolhida: o relógio falso, como os specs do `toast` e do `http-client`.
+- **D10 quando a espera volta ao começo**: em qualquer `ready` ou só no da reabertura. Escolhida: em qualquer `ready`.
+- **D11 o `ready` da reabertura como "volta depois da queda"**: o ouvinte recebe que a conexão é reabertura e relê no `ready`; ou reler no momento da recusa (com o BFF ainda fora). Escolhida: no `ready`.
+- **D12 regra da leitura inicial e da releitura**: extrair `applyCheck` para as duas ou repetir o trecho. Escolhida: extrair.
+- **D13 teste de "5xx mantém, 401 leva a `/entrar`"**: falsos de `SessionCheck` ou a `createSessionApi` real sobre `fetch` falso. Escolhida: a real, que prova o caminho inteiro.
+- **D14 validação com pouca memória**: esperar a vez, baixar o mínimo do `heavy-run` (proibido) ou parar processos (o `next dev` e o BFF da conferência). Escolhida: esperar.
+- **D15 duas falhas do Biome**, ambas do agente (componente definido dentro de função num spec e formatação): corrigidas.
+- **Validação do agente**: `pnpm nx test backoffice` (429 arquivos, 3766 testes) e `biome check`. A cobertura não foi medida pelo comando do briefing; roda na validação de fechamento.
+- **Fica para mim**: a seção "Tempo real" do guia da API do painel (feito em seguida) e a conferência pela tela repetida. O `use-bff-session.spec.tsx` passou de 400 linhas, e a divisão vai ao Escoteiro.
+
+### Fechamento (15/12 18:30): commits, push e PR
+
+- **Questão**: a validação de fechamento passou (registro do plano, 18:27); a delegação de 10:47 inclui commits, PR, CI e merge na `main`.
+- **Opções**: 1) agrupar os 27 commits da branch antes do push: perde o histórico por projeto, que a 07 manteve, sem ganho (bem abaixo do limite de 100 commits do merge por rebase); 2) push como está e PR pelo `tools/ai/github/pr-create.mjs`, com `Closes #11` e o título `feat(backoffice-bff): [GH-11] ...`, no formato dos PRs #35 a #37. Escolhida: 2.
+- **Por quê**: a rule `github-tracking` manda o PR pelo script, e os commits já estão por projeto, como nas entregas anteriores.
