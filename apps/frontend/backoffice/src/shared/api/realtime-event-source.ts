@@ -13,13 +13,13 @@ const STREAM_PATH = '/v1/realtime/stream';
 const EVENT_SOURCE_CLOSED = 2;
 const REOPEN_FIRST_DELAY_MS = 2_000;
 const REOPEN_MAX_DELAY_MS = 30_000;
-const RESOURCE_TYPES: readonly string[] = [
+const RESOURCE_TYPES: ReadonlySet<string> = new Set([
   'board',
   'column',
   'card',
   'run',
   'task',
-];
+]);
 
 /** O que o adaptador usa do `EventSource` do navegador; o teste entrega um falso. */
 export interface EventSourceLike {
@@ -74,7 +74,7 @@ function changeOf(data: unknown): RealtimeChange | null {
   const { type, id, revision } = body.resource;
   if (
     typeof type !== 'string' ||
-    !RESOURCE_TYPES.includes(type) ||
+    !RESOURCE_TYPES.has(type) ||
     typeof id !== 'string' ||
     typeof revision !== 'number'
   ) {

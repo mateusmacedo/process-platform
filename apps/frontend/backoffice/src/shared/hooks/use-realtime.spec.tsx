@@ -230,6 +230,6 @@ describe('useRealtime', () => {
     act(() => channel.listener().closed());
 
     expect(reload).not.toHaveBeenCalled();
-    expect(sessionStorage.length).toBe(0);
+    expect(sessionStorage).toHaveLength(0);
   });
 });
