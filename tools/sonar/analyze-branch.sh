@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Roda na máquina a análise que o `sonar.yml` faz no CI, para a esteira só
+# confirmar (rule `local-ci-first`): os testes com cobertura de todos os
+# projetos, a análise da branch atual no SonarQube Cloud e a conferência das
+# metas do ADR 0015 no commit analisado.
+# Uso: analyze-branch.sh (pela trava e pelo heavy-run, como toda validação)
+set -euo pipefail
+
+readonly token_file="${HOME}/.config/sonar/token"
+readonly host="${SONAR_HOST_URL:-https://sonarcloud.io}"
+readonly minimum_go_coverage=90
+
+# WHY: o token vem do arquivo fora do repositório e segue só pelo ambiente,
+# para não aparecer na linha de comando nem em log.
+load_token() {
+  if [[ -n "${SONAR_TOKEN:-}" ]]; then
+    return
+  fi
+  if [[ ! -r "${token_file}" ]]; then
+    echo "Sem token: crie ${token_file} (permissão 600) ou defina SONAR_TOKEN." >&2
+    exit 1
+  fi
+  SONAR_TOKEN="$(<"${token_file}")"
+  export SONAR_TOKEN
+}
+
+# NOTE: a análise vale para o commit; o `.vscode/` é do mantenedor e fica fora.
+require_committed_tree() {
+  if [[ -n "$(git status --porcelain --untracked-files=no -- . ':!.vscode')" ]]; then
+    echo "Há alteração sem commit: a análise precisa refletir o commit analisado." >&2
+    exit 1
+  fi
+}
+
+projects_with_tests() {
+  pnpm exec nx show projects --withTarget test "$@" --json | jq -r 'join(",")'
+}
+
+run_java_tests() {
+  local projects="$1"
+  ./gradlew --no-daemon classes testClasses
+  if [[ -z "${projects}" ]]; then
+    return
+  fi
+  local tasks=()
+  mapfile -t tasks < <(tr ',' '\n' <<<"${projects}" | sed 's/.*/:&:test/')
+  ./gradlew --no-daemon -Pcoverage "${tasks[@]}"
+}
+
+run_go_tests() {
+  local projects="$1"
+  if [[ -z "${projects}" ]]; then
+    return
+  fi
+  pnpm exec nx run contracts:sync-go
+  local project root total
+  for project in ${projects//,/ }; do
+    root="$(pnpm exec nx show project "${project}" --json | jq -r '.root')"
+    (cd "${root}" && go test -race -coverprofile=coverage.out ./...)
+    total="$(cd "${root}" && go tool cover -func=coverage.out | awk '/^total:/ { sub("%", "", $3); print $3 }')"
+    echo "${project}: cobertura de statements ${total}%"
+    if ! awk -v total="${total}" -v minimum="${minimum_go_coverage}" 'BEGIN { exit !(total > minimum) }'; then
+      echo "${project} com cobertura de ${total}%, abaixo da meta de mais de ${minimum_go_coverage}%." >&2
+      exit 1
+    fi
+  done
+}
+
+run_typescript_tests() {
+  local projects="$1"
+  if [[ -z "${projects}" ]]; then
+    return
+  fi
+  pnpm exec nx run-many -t test -p "${projects}" -- --coverage.enabled --coverage.reporter=lcov
+}
+
+# WHY: o Vitest grava no lcov os caminhos relativos ao projeto, e o SonarQube
+# os resolve a partir da raiz do repositório (o mesmo ajuste do `sonar.yml`).
+anchor_lcov_paths() {
+  local report root
+  find apps packages tools -path '*/test-output/vitest/coverage/lcov.info' | while read -r report; do
+    root="${report%/test-output/vitest/coverage/lcov.info}"
+    sed -i "s#^SF:\([^/]\)#SF:${root}/\1#" "${report}"
+  done
+}
+
+analyze() {
+  local branch="$1"
+  local binaries test_binaries libraries go_reports
+  binaries="$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
+  test_binaries="$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
+  libraries="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/**/*.jar"
+  go_reports="$(find apps -name coverage.out | sort | paste -sd, -)"
+  sonar-scanner \
+    -Dsonar.host.url="${host}" \
+    -Dsonar.branch.name="${branch}" \
+    -Dsonar.java.binaries="${binaries}" \
+    -Dsonar.java.test.binaries="${test_binaries}" \
+    -Dsonar.java.libraries="${libraries}" \
+    -Dsonar.java.test.libraries="${libraries}" \
+    -Dsonar.go.coverage.reportPaths="${go_reports}" \
+    -Dsonar.qualitygate.wait=true \
+    -Dsonar.qualitygate.timeout=600
+}
+
+main() {
+  cd "$(git rev-parse --show-toplevel)"
+  load_token
+  require_committed_tree
+  export NX_DAEMON=false GRADLE_OPTS=-Dorg.gradle.daemon=false
+  local branch revision java go typescript
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  revision="$(git rev-parse HEAD)"
+  java="$(projects_with_tests -p 'tag:stack:java')"
+  go="$(projects_with_tests -p 'tag:stack:go')"
+  typescript="$(projects_with_tests -p '*' '!tag:stack:java' '!tag:stack:go' '!tag:scope:infra')"
+  run_java_tests "${java}"
+  run_go_tests "${go}"
+  run_typescript_tests "${typescript}"
+  anchor_lcov_paths
+  analyze "${branch}"
+  bash tools/sonar/check-quality-gate.sh "${branch}" "${revision}"
+}
+
+main "$@"
