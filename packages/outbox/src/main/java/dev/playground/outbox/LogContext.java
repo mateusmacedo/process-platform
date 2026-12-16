@@ -7,8 +7,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import org.jboss.logging.MDC;
 
 /**
@@ -81,7 +81,7 @@ public final class LogContext implements AutoCloseable {
    * {@value #OPERATION_ID}, a correlação dos fatos que o pedido grava.
    */
   public static Map<String, String> ofRoute(
-      Function<String, String> pathParameter, String requestId) {
+      UnaryOperator<String> pathParameter, String requestId) {
     Map<String, String> fields = new HashMap<>();
     for (String key : List.of(WORKSPACE_ID, CARD_ID, RUN_ID)) {
       fields.put(key, pathParameter.apply(key));
