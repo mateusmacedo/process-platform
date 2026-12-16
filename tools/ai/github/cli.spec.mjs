@@ -10,6 +10,7 @@ import {
   isPositiveInteger,
   lintHeader,
   parseCli,
+  printableLines,
   readInputFile,
 } from './cli.mjs';
 
@@ -97,6 +98,24 @@ describe('defaultDeps', () => {
     expect(deps.readFile(new URL(import.meta.url).pathname)).toContain(
       'defaultDeps',
     );
+  });
+});
+
+describe('printableLines', () => {
+  it('separa as linhas e escapa os caracteres de controle', () => {
+    expect(printableLines('a\nb')).toEqual(['a', 'b']);
+    expect(printableLines('x\ry\u001b[31m')).toEqual(['x\\u000dy\\u001b[31m']);
+    expect(printableLines(42)).toEqual(['42']);
+  });
+
+  it('escreve cada linha em separado no stdout e no stderr', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const deps = defaultDeps();
+    deps.log('a\nb');
+    deps.error('c\rd');
+    expect(log.mock.calls).toEqual([['a'], ['b']]);
+    expect(error.mock.calls).toEqual([['c\\u000dd']]);
   });
 });
 
