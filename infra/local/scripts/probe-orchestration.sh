@@ -152,32 +152,37 @@ print_result_line() {
   printf '  %s%*s %-12s %s\n' "$check" "$padding" '' "$outcome" "$detail"
 }
 
+# Uma linha por valor da saída de texto da AWS CLI, sem o "None" da lista vazia.
+listed_values() {
+  tr '\t' '\n' | grep -v '^None$' || true
+}
+
 list_probe_state_machines() {
   awsl stepfunctions list-state-machines \
     --query "stateMachines[?starts_with(name, '${PROBE_PREFIX}')].stateMachineArn" \
-    --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --output text | listed_values
 }
 
 list_probe_queues() {
   awsl sqs list-queues --queue-name-prefix "$PROBE_PREFIX" \
-    --query 'QueueUrls' --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --query 'QueueUrls' --output text | listed_values
 }
 
 list_probe_tables() {
   awsl dynamodb list-tables \
     --query "TableNames[?starts_with(@, '${PROBE_PREFIX}')]" \
-    --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --output text | listed_values
 }
 
 list_probe_functions() {
   awsl lambda list-functions \
     --query "Functions[?starts_with(FunctionName, '${PROBE_PREFIX}')].FunctionName" \
-    --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --output text | listed_values
 }
 
 list_probe_log_groups() {
   awsl logs describe-log-groups --log-group-name-prefix "/aws/lambda/${PROBE_PREFIX}" \
-    --query 'logGroups[].logGroupName' --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --query 'logGroups[].logGroupName' --output text | listed_values
 }
 
 delete_probe_function() {
@@ -191,12 +196,12 @@ delete_probe_function() {
 
 list_probe_schedules() {
   awsl scheduler list-schedules --name-prefix "$PROBE_PREFIX" \
-    --query 'Schedules[].Name' --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --query 'Schedules[].Name' --output text | listed_values
 }
 
 list_probe_event_buses() {
   awsl events list-event-buses --name-prefix "$PROBE_PREFIX" \
-    --query 'EventBuses[].Name' --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --query 'EventBuses[].Name' --output text | listed_values
 }
 
 list_probe_clusters() {
@@ -206,7 +211,7 @@ list_probe_clusters() {
 
 list_probe_task_definitions() {
   awsl ecs list-task-definitions --family-prefix "$PROBE_PREFIX" --status ACTIVE \
-    --query 'taskDefinitionArns' --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --query 'taskDefinitionArns' --output text | listed_values
 }
 
 # Lista as regras "barramento<TAB>regra" com o prefixo, no padrão e nos barramentos da sonda.
@@ -214,15 +219,15 @@ list_probe_rules() {
   local bus
   for bus in default $(list_probe_event_buses); do
     awsl events list-rules --event-bus-name "$bus" --name-prefix "$PROBE_PREFIX" \
-      --query 'Rules[].Name' --output text | tr '\t' '\n' | grep -v '^None$' |
+      --query 'Rules[].Name' --output text | listed_values |
       sed "s/^/${bus}\t/" || true
   done
 }
 
 delete_probe_rule() {
   local bus="$1" rule="$2" target_ids=()
-  read -ra target_ids < <(awsl events list-targets-by-rule --event-bus-name "$bus" --rule "$rule" \
-    --query 'Targets[].Id' --output text 2>/dev/null | grep -v '^None$' || true)
+  mapfile -t target_ids < <(awsl events list-targets-by-rule --event-bus-name "$bus" --rule "$rule" \
+    --query 'Targets[].Id' --output text 2>/dev/null | listed_values)
   if ((${#target_ids[@]} > 0)); then
     awsl events remove-targets --event-bus-name "$bus" --rule "$rule" --ids "${target_ids[@]}" >/dev/null 2>&1 || true
   fi
@@ -231,12 +236,12 @@ delete_probe_rule() {
 
 list_probe_apis() {
   awsl apigatewayv2 get-apis --query "Items[?starts_with(Name, '${PROBE_PREFIX}')].ApiId" \
-    --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --output text | listed_values
 }
 
 list_probe_secrets() {
   awsl secretsmanager list-secrets --filters "Key=name,Values=${PROBE_PREFIX}" \
-    --query 'SecretList[].Name' --output text | tr '\t' '\n' | grep -v '^None$' || true
+    --query 'SecretList[].Name' --output text | listed_values
 }
 
 # Apaga todo recurso com o prefixo da sonda. Rodar de novo não muda nada.
