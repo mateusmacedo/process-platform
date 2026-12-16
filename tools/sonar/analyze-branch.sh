@@ -138,14 +138,15 @@ refresh_main() {
 main() {
   local mode="" pull_request=""
   while [[ $# -gt 0 ]]; do
-    case "$1" in
+    local option="$1" value="${2:-}"
+    case "${option}" in
       --analysis-only) mode="analysis-only" ;;
       --pull-request)
-        pull_request="${2:?informe a chave do PR}"
+        pull_request="${value:?informe a chave do PR}"
         shift
         ;;
       *)
-        echo "Opção desconhecida: $1" >&2
+        echo "Opção desconhecida: ${option}" >&2
         exit 1
         ;;
     esac
