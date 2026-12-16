@@ -10,7 +10,7 @@ import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
- * NOTE: o registro de mudanças do workspace (ADR 0045). Todo item da outbox
+ * NOTE: o registro de mudanças do workspace (ADR 0045). Cada item da outbox
  * leva as chaves do índice esparso {@code gsi5}, {@code WS#<ws>#CHANGES} e
  * {@code <instante do fato>#<eventId>}, com o instante de largura fixa, mais
  * o tipo do recurso que o fato mudou e o escopo dele, os ids que o fato
@@ -63,7 +63,7 @@ public final class ChangeLog {
   public record Entry(String resourceType, Scope scope) {
 
     public Entry {
-      Objects.requireNonNull(resourceType, "resourceType");
+      Objects.requireNonNull(resourceType, RESOURCE_TYPE);
       Objects.requireNonNull(scope, "scope");
     }
   }
@@ -102,7 +102,7 @@ public final class ChangeLog {
   /**
    * O lugar de um item no registro: o instante e o {@code eventId}, na ordem
    * da chave. O começo do registro num instante tem o {@code eventId} vazio,
-   * que vem antes de todo item desse instante.
+   * que vem antes de qualquer item desse instante.
    */
   public record Position(Instant at, String eventId) {
 
