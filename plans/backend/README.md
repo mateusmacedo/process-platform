@@ -32,7 +32,7 @@ O progresso fica **só nos planos**: checkbox por passo e o "Registro" de cada a
 | 05  | [05-paralelismo-capacidade-colecoes.md](./05-paralelismo-capacidade-colecoes.md)               | Aguardando vaga com retentativa e reconciliador, iteração por coleção e laço com limite                | 03             | concluída    |
 | 06  | [06-sinais-pausa-intervencoes-subprocessos.md](./06-sinais-pausa-intervencoes-subprocessos.md) | Sinais, temporizador real, pausa em ponto seguro, intervenções, pai-filho e compensação                | 03             | concluída    |
 | 07  | [07-atividades-e-conectores.md](./07-atividades-e-conectores.md)                               | Workers Go, catálogo versionado de atividades, conectores com credencial do workspace                  | 03, 06         | concluída    |
-| 08  | [08-consultas-tempo-real-operacao.md](./08-consultas-tempo-real-operacao.md)                   | Projeções, tempo real (SSE ou WebSocket), timeline, recuperação, observabilidade e permissões          | 03 (e 04 a 07) | em andamento |
+| 08  | [08-consultas-tempo-real-operacao.md](./08-consultas-tempo-real-operacao.md)                   | Projeções, tempo real (SSE ou WebSocket), timeline, recuperação, observabilidade e permissões          | 03 (e 04 a 07) | concluída    |
 | 09  | [09-gestao-de-acesso.md](./09-gestao-de-acesso.md)                                             | Perfil, telas do provedor, administração de pessoas e grupos, convite, exclusões e desativação         | -              | não iniciada |
 | 10  | [10-automacoes-e-integracoes.md](./10-automacoes-e-integracoes.md)                             | Automações por quadro (gatilho, condição em CEL, ações), webhooks de saída e entrada externa           | 01, 03, 07     | não iniciada |
 | 11  | [11-migracao-de-execucoes.md](./11-migracao-de-execucoes.md)                                   | Migração explícita e autorizada de execuções entre versões, com análise, mapa e lote auditado          | 03, 05, 06     | não iniciada |
@@ -54,11 +54,11 @@ O progresso fica **só nos planos**: checkbox por passo e o "Registro" de cada a
 | 04         | 13/12  | 12/12 (concluída) | 8          |
 | 05         | 15/12  | 12/12 (concluída) | 8          |
 | 06         | 17/12  | 13/12 (concluída) | 8          |
-| 07         | 19/12  | 20/12             | 8          |
+| 07         | 19/12  | 14/12 (concluída) | 8          |
 | 09         | 21/12  | 21/12             | 8          |
 | 11 (corte) | 22/12  | 23/12             | 13         |
 | 10 (corte) | 24/12  | 25/12             | 13         |
-| 08 (corte) | 26/12  | 28/12             | 13         |
+| 08 (corte) | 26/12  | 16/12 (concluída) | 13         |
 
 ## Decisões tomadas
 
