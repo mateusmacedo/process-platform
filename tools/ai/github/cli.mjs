@@ -64,14 +64,37 @@ export function readInputFile(file) {
   return readFileSync(resolved, 'utf8');
 }
 
+const CONTROL_CHARACTER = /\p{Cc}/gu;
+
+function escapeControl(character) {
+  return `\\u${character.codePointAt(0).toString(16).padStart(4, '0')}`;
+}
+
+/**
+ * WHY: o texto vem de argumentos, arquivos e respostas do GitHub; cada linha
+ * sai sozinha e com os caracteres de controle escapados, para uma entrada não
+ * forjar linhas da saída nem mandar sequências ao terminal (log injection).
+ */
+export function printableLines(text) {
+  return String(text)
+    .split('\n')
+    .map((line) => line.replace(CONTROL_CHARACTER, escapeControl));
+}
+
+function writeLines(write, text) {
+  for (const line of printableLines(text)) {
+    write(line);
+  }
+}
+
 export function defaultDeps() {
   return {
     github: createGitHub(),
     run: runCommand,
     lintHeader,
     readFile: (file) => readInputFile(file),
-    log: (text) => console.log(text),
-    error: (text) => console.error(text),
+    log: (text) => writeLines((line) => console.log(line), text),
+    error: (text) => writeLines((line) => console.error(line), text),
     summary: (text) => {
       if (process.env.GITHUB_STEP_SUMMARY) {
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
