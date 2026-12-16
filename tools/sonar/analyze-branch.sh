@@ -3,7 +3,9 @@
 # confirmar (rule `local-ci-first`): os testes com cobertura de todos os
 # projetos, a análise da branch atual no SonarQube Cloud e a conferência das
 # metas do ADR 0015 no commit analisado.
-# Uso: analyze-branch.sh [--analysis-only] (pela trava e pelo heavy-run)
+# Uso, pela trava e pelo heavy-run, com 6 GB autorizados pelo mantenedor só
+# para esta análise (16/12/2026; o padrão do heavy-run é 4 GB):
+#   HEAVY_RUN_MEM=6G heavy-run 'bash tools/sonar/analyze-branch.sh [--analysis-only]'
 # O --analysis-only pula os testes e reaproveita os relatórios de cobertura já
 # gravados; vale só quando o código testado não mudou depois deles.
 set -euo pipefail
