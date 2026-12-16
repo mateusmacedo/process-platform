@@ -40,7 +40,7 @@ public final class MetricLines {
   /** Revisões gravadas da execução até o encerramento. */
   public static final String RUN_TRANSITIONS = "RunTransitions";
   static final String SERVICE = "Service";
-  static final String APPLICATION = "Application";
+  static final String APPLICATION_PROPERTY = "Application";
   private static final String APPLICATION_NAME = "quarkus.application.name";
   private static final String UNKNOWN = "unknown";
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -118,7 +118,7 @@ public final class MetricLines {
     dimensions.addArray().add(SERVICE);
     directive.putArray("Metrics").addObject().put("Name", metric)
         .put("Unit", unit.value());
-    root.put(SERVICE, service).put(APPLICATION, application);
+    root.put(SERVICE, service).put(APPLICATION_PROPERTY, application);
     for (Map.Entry<String, String> property : properties.entrySet()) {
       if (!root.has(property.getKey()) && !property.getKey().equals(metric)) {
         root.put(property.getKey(), property.getValue());
