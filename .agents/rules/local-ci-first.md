@@ -23,7 +23,7 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 | `Checks`                             | `pnpm nx sync:check`; depois `pnpm nx affected -t lint`, `-t typecheck`, `-t test` e `-t build`, um por chamada                                                        |
 | `E2E`                                | `pnpm nx e2e backoffice-e2e`, quando algum projeto de e2e é afetado                                                                                                    |
 | `actionlint + pinning + renovate-config` | `bash tools/lint-actions.sh`, quando mexeu em `.github/` ou no `renovate.json`                                                                                     |
-| `Análise` (SonarQube Cloud)          | `bash tools/sonar/analyze-branch.sh`: os testes com cobertura do `sonar.yml`, a análise da branch no SonarQube Cloud e a conferência das metas acima no commit analisado |
+| `Análise` (SonarQube Cloud)          | `bash tools/sonar/analyze-branch.sh`, pelo `heavy-run` com `HEAVY_RUN_MEM=6G` (a única exceção ao padrão de 4 GB, autorizada pelo mantenedor em 16/12/2026, porque o scanner roda a JVM e o Node juntos): os testes com cobertura do `sonar.yml`, a análise da branch no SonarQube Cloud e a conferência das metas acima no commit analisado |
 | `PR rules`                           | `node tools/ai/github/pr-create.mjs --dry-run` com os mesmos argumentos do PR                                                                                          |
 | Instruções de IA (no `pnpm lint`)    | `node tools/ai/check-instructions.mjs`                                                                                                                                 |
 
