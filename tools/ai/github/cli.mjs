@@ -67,7 +67,7 @@ export function readInputFile(file) {
 const CONTROL_CHARACTER = /\p{Cc}/gu;
 
 function escapeControl(character) {
-  return `\\u${character.codePointAt(0).toString(16).padStart(4, '0')}`;
+  return String.raw`\u${character.codePointAt(0).toString(16).padStart(4, '0')}`;
 }
 
 /**
