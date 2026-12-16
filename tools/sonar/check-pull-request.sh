@@ -48,7 +48,7 @@ check_new_code() {
   local keys='new_reliability_rating,new_security_rating,new_maintainability_rating,new_security_review_rating,new_coverage,new_duplicated_lines_density'
   local values
   values="$(sonar_get "/api/measures/component?component=${project}&pullRequest=${pull_request}&metricKeys=${keys}" |
-    jq -r '.component.measures[] | "\(.metric)=\(.period.value // .value)"')"
+    jq -r '.component.measures[] | "\(.metric)=\(.periods[0].value // .period.value // .value)"')"
   local key value
   while IFS='=' read -r key value; do
     [[ -n "${key}" ]] || continue
