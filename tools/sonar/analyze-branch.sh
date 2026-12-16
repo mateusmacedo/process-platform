@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Roda na máquina a análise que o `sonar.yml` faz no CI, para a esteira só
 # confirmar (rule `local-ci-first`): os testes com cobertura de todos os
-# projetos, a análise da branch atual no SonarQube Cloud e a conferência das
-# metas do ADR 0015 no commit analisado.
+# projetos, a análise da branch atual como PR no SonarQube Cloud e a
+# conferência das metas no commit analisado (check-pull-request.sh).
+# WHY: o plano gratuito do SonarQube Cloud só deixa ler a análise da `main` e
+# a de PR; a de outra branch é recusada ("not allowed to access data from non
+# main branches", 16/12/2026). Por isso a branch vai como PR: o do GitHub,
+# quando existe, ou o informado em --pull-request.
 # Uso, pela trava e pelo heavy-run, com 6 GB autorizados pelo mantenedor só
 # para esta análise (16/12/2026; o padrão do heavy-run é 4 GB):
-#   HEAVY_RUN_MEM=6G heavy-run 'bash tools/sonar/analyze-branch.sh [--analysis-only]'
+#   HEAVY_RUN_MEM=6G heavy-run 'bash tools/sonar/analyze-branch.sh [--analysis-only] [--pull-request <chave>]'
 # O --analysis-only pula os testes e reaproveita os relatórios de cobertura já
 # gravados; vale só quando o código testado não mudou depois deles.
 set -euo pipefail
@@ -96,7 +100,7 @@ anchor_lcov_paths() {
 # checkout do CI não tem; sem a lista, a análise de TypeScript abre os
 # tsconfig deles (106 em 16/12/2026) e estoura a memória.
 analyze() {
-  local branch="$1"
+  local branch="$1" pull_request="$2"
   local binaries test_binaries libraries go_reports tsconfigs
   binaries="$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
   test_binaries="$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
@@ -106,7 +110,9 @@ analyze() {
   SONAR_SCANNER_JAVA_OPTS="${scanner_heap}" sonar-scanner \
     -Dsonar.host.url="${host}" \
     -Dsonar.javascript.node.maxspace="${node_max_space_mb}" \
-    -Dsonar.branch.name="${branch}" \
+    -Dsonar.pullrequest.key="${pull_request}" \
+    -Dsonar.pullrequest.branch="${branch}" \
+    -Dsonar.pullrequest.base=main \
     -Dsonar.java.binaries="${binaries}" \
     -Dsonar.java.test.binaries="${test_binaries}" \
     -Dsonar.java.libraries="${libraries}" \
@@ -117,8 +123,34 @@ analyze() {
     -Dsonar.qualitygate.timeout=600
 }
 
+pull_request_of_branch() {
+  gh pr view --json number --jq '.number' 2>/dev/null || true
+}
+
+# NOTE: o scanner compara a branch com a `main` local para achar o código novo.
+refresh_main() {
+  git fetch --quiet origin main
+  if [[ "$(git rev-parse --abbrev-ref HEAD)" != "main" ]]; then
+    git fetch --quiet origin main:main
+  fi
+}
+
 main() {
-  local mode="${1:-}"
+  local mode="" pull_request=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --analysis-only) mode="analysis-only" ;;
+      --pull-request)
+        pull_request="${2:?informe a chave do PR}"
+        shift
+        ;;
+      *)
+        echo "Opção desconhecida: $1" >&2
+        exit 1
+        ;;
+    esac
+    shift
+  done
   cd "$(git rev-parse --show-toplevel)"
   load_token
   require_committed_tree
@@ -129,14 +161,22 @@ main() {
   java="$(projects_with_tests -p 'tag:stack:java')"
   go="$(projects_with_tests -p 'tag:stack:go')"
   typescript="$(projects_with_tests -p '*' '!tag:stack:java' '!tag:stack:go' '!tag:scope:infra')"
-  if [[ "${mode}" != "--analysis-only" ]]; then
+  if [[ "${mode}" != "analysis-only" ]]; then
     run_java_tests "${java}"
     run_go_tests "${go}"
     run_typescript_tests "${typescript}"
     anchor_lcov_paths
   fi
-  analyze "${branch}"
-  bash tools/sonar/check-quality-gate.sh "${branch}" "${revision}"
+  if [[ -z "${pull_request}" ]]; then
+    pull_request="$(pull_request_of_branch)"
+  fi
+  if [[ -z "${pull_request}" ]]; then
+    echo "Sem PR para esta branch: informe a chave com --pull-request." >&2
+    exit 1
+  fi
+  refresh_main
+  analyze "${branch}" "${pull_request}"
+  bash tools/sonar/check-pull-request.sh "${pull_request}" "${revision}"
 }
 
 main "$@"
