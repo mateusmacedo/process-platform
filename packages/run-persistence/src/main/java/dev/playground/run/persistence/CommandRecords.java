@@ -45,7 +45,6 @@ public class CommandRecords {
    * que já foi aplicado.
    */
   static final Duration RECEIPT_LIFETIME = Duration.ofDays(30);
-  static final Duration OUTBOX_LIFETIME = Duration.ofDays(7);
   private static final String KEY_REUSED = "A chave de idempotência já foi"
       + " usada em outro pedido.";
   private static final String DISPUTED = "Outro pedido mudava a execução"
@@ -118,7 +117,7 @@ public class CommandRecords {
       actions.add(TransactionActions.putIfAbsent(table,
           OutboxItem.of(workspace, facts.get(position),
               eventIdOf(written, position), written.version(),
-              written.context(), now, now.plus(OUTBOX_LIFETIME), change)));
+              written.context(), now, change)));
     }
     for (int position = 0; position < facts.size(); position++) {
       actions.add(TransactionActions.putIfAbsent(table,
