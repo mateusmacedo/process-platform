@@ -1,11 +1,10 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardTree;
-import dev.playground.board.core.domain.model.CommandContext;
-import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.model.CardTreeShift;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
@@ -39,45 +38,28 @@ public final class ArchiveCard {
     }
   }
 
-  private final Grants grants;
-  private final Boards boards;
-  private final Columns columns;
-  private final Cards cards;
-  private final Clock clock;
+  private final CardTreeShifts shifts;
 
   public ArchiveCard(Grants grants, Boards boards, Columns columns,
       Cards cards, Clock clock) {
-    this.grants = Objects.requireNonNull(grants, "grants");
-    this.boards = Objects.requireNonNull(boards, "boards");
-    this.columns = Objects.requireNonNull(columns, "columns");
-    this.cards = Objects.requireNonNull(cards, "cards");
-    this.clock = Objects.requireNonNull(clock, "clock");
+    this.shifts = new CardTreeShifts(grants, boards, columns, cards, clock);
   }
 
   public Uni<CardView> execute(Command command) {
-    CardTarget target = command.target();
-    return grants.in(target.workspace())
-        .invoke(granted -> granted.require(REQUIRED))
-        .map(granted -> target.request().by(Actor.of(granted.person())))
-        .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(target, context), BUSY));
+    return shifts.execute(command.target(), REQUIRED, BUSY,
+        ArchiveCard::live, ArchiveCard::archived);
   }
 
-  private Uni<CardView> attempt(CardTarget target, CommandContext context) {
-    WorkspaceId workspace = target.workspace();
-    Authorship by = new Authorship(workspace, context.actor(),
-        clock.instant());
-    return CardLookup.requireLive(cards, workspace, target.card())
-        .invoke(read -> CardPolicy.requireExpected(read, target))
-        .flatMap(read -> CardSurroundings
-            .of(boards, columns, cards, workspace, read)
-            .flatMap(around -> CardTrees
-                .live(cards, workspace, read, around.columns(),
-                    CardTree.Reach.ARCHIVE)
-                .map(tree -> tree.archive(around.columns(), around.parent(),
-                    by))
-                .flatMap(shift -> WriteAttempts
-                    .stale(cards.shift(workspace, shift, context)))
-                .map(saved -> CardView.of(saved, around.board()))));
+  private static Uni<Card> live(Cards cards, CardTarget target) {
+    return CardLookup.requireLive(cards, target.workspace(), target.card())
+        .invoke(read -> CardPolicy.requireExpected(read, target));
+  }
+
+  private static Uni<CardTreeShift> archived(Cards cards, Card read,
+      CardSurroundings around, Authorship by) {
+    return CardTrees
+        .live(cards, by.workspace(), read, around.columns(),
+            CardTree.Reach.ARCHIVE)
+        .map(tree -> tree.archive(around.columns(), around.parent(), by));
   }
 }
