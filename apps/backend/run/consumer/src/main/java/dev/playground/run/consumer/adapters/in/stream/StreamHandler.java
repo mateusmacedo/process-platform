@@ -2,8 +2,6 @@ package dev.playground.run.consumer.adapters.in.stream;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -15,7 +13,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.jboss.logging.Logger;
@@ -69,11 +66,9 @@ public class StreamHandler implements RequestStreamHandler {
 
   /** Aplica o registro com as chaves de correlação dele no MDC. */
   private Optional<String> failureWithContext(ChangeRecord change) {
-    LogContext.fill(logFieldsOf(change));
-    try {
+    try (LogContext scope = LogContext
+        .open(LogContext.ofStreamImage(change.newImage(), json))) {
       return failureOf(change);
-    } finally {
-      LogContext.clear();
     }
   }
 
@@ -87,25 +82,6 @@ public class StreamHandler implements RequestStreamHandler {
               + " sequenceNumber=%s eventName=%s",
           change.sequenceNumber(), change.eventName());
       return Optional.of(change.sequenceNumber());
-    }
-  }
-
-  /**
-   * As chaves de correlação do item gravado: o workspace, a correlação e o que
-   * o corpo cita, quando o item é da outbox; vazias nos outros itens.
-   */
-  private Map<String, String> logFieldsOf(ChangeRecord change) {
-    JsonNode body = change.text("body").map(this::bodyOf)
-        .orElseGet(json::createObjectNode);
-    return LogContext.ofMessage(change.text("workspaceId").orElse(""),
-        change.text("correlationId").orElse(""), body);
-  }
-
-  private JsonNode bodyOf(String text) {
-    try {
-      return json.readTree(text);
-    } catch (JsonProcessingException unreadable) {
-      return json.createObjectNode();
     }
   }
 

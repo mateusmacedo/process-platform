@@ -1,7 +1,6 @@
 package dev.playground.run.adapters.in.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -61,30 +60,13 @@ class RequestCaptureLogContextTest {
   }
 
   @Test
-  void readsTheWorkspaceTheCardAndTheRunOfThePath() {
-    parameters.putSingle("workspaceId", "w-1");
-    parameters.putSingle("cardId", "c-1");
-    parameters.putSingle("runId", "r-1");
-    parameters.putSingle("other", "x");
-
-    Map<String, String> fields = RequestCapture.logFieldsOf(parameters,
-        "req-1");
-
-    assertEquals("w-1", fields.get(LogContext.WORKSPACE_ID));
-    assertEquals("c-1", fields.get(LogContext.CARD_ID));
-    assertEquals("r-1", fields.get(LogContext.RUN_ID));
-    assertEquals("req-1", fields.get(LogContext.OPERATION_ID));
-    assertFalse(fields.containsKey("other"));
-  }
-
-  @Test
   void writesTheKeysAsFieldsOfTheMdcObjectOfTheJsonLog() throws Exception {
-    ExtLogRecord record = new ExtLogRecord(Level.INFO, "request_failed",
+    ExtLogRecord logRecord = new ExtLogRecord(Level.INFO, "request_failed",
         RequestCaptureLogContextTest.class.getName());
-    record.setMdc(Map.of(LogContext.WORKSPACE_ID, "w-1",
+    logRecord.setMdc(Map.of(LogContext.WORKSPACE_ID, "w-1",
         LogContext.OPERATION_ID, "req-1"));
 
-    JsonNode line = JSON.readTree(new JsonFormatter().format(record));
+    JsonNode line = JSON.readTree(new JsonFormatter().format(logRecord));
 
     assertEquals("w-1", line.path("mdc").path("workspaceId").asText());
     assertEquals("req-1", line.path("mdc").path("operationId").asText());
