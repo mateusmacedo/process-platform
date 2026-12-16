@@ -7,17 +7,22 @@ import static dev.playground.run.persistence.RunSamples.STORED;
 import static dev.playground.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Change;
-import dev.playground.run.core.domain.model.ChangeCursor;
 import dev.playground.run.core.domain.model.ChangeScope;
 import dev.playground.run.core.domain.model.Occurrence;
 import dev.playground.run.core.domain.model.ResourceChange;
 import dev.playground.run.core.domain.model.RunFact.PauseRequested;
 import dev.playground.run.core.domain.port.out.Changes;
+import dev.playground.outbox.ChangeFeed;
+import dev.playground.outbox.ChangeLog;
+import io.smallrye.mutiny.Uni;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +50,7 @@ class DynamoRunChangesTest {
         FACT.toString());
     return OutboxItem.of(WORKSPACE,
         new PauseRequested(occurrence, Optional.empty()), "e-1", STORED,
-        RunSamples.context(ANA, "k-pause"), FACT, FACT.plusSeconds(604800),
+        RunSamples.context(ANA, "k-pause"), FACT,
         OutboxItem.changeOf(RunSamples.activeRun()));
   }
 
@@ -74,14 +79,15 @@ class DynamoRunChangesTest {
     when(dynamo.client.query(any(QueryRequest.class)))
         .thenReturn(CompletableFuture.completedFuture(QueryResponse.builder()
             .items(List.of(pausedEvent())).build()));
-    ChangeCursor after = new ChangeCursor(NOW.minusSeconds(600), "e-0");
+    String after = ChangeFeed
+        .cursorOf(new ChangeLog.Position(NOW.minusSeconds(600), "e-0"));
 
-    Changes.Page page = await(changes.after(WORKSPACE, after,
-        NOW.minusSeconds(1), 100));
+    Changes.Page page = await(changes.after(WORKSPACE, Optional.of(after)));
 
     assertEquals(List.of(new ResourceChange("run", "r-1", 5, RUN_SCOPE,
         "run.pause-requested.v1", FACT)), page.changes());
-    assertEquals(Optional.of(new ChangeCursor(FACT, "e-1")), page.last());
+    assertEquals(ChangeFeed.cursorOf(new ChangeLog.Position(FACT, "e-1")),
+        page.cursor());
     assertFalse(page.hasMore());
     ArgumentCaptor<QueryRequest> request = ArgumentCaptor
         .forClass(QueryRequest.class);
@@ -89,5 +95,19 @@ class DynamoRunChangesTest {
     QueryRequest sent = request.getValue();
     assertEquals("gsi5", sent.indexName());
     assertEquals("run-test", sent.tableName());
+  }
+
+  @Test
+  void refusesTheCursorWithTheErrorsOfTheCore() {
+    String old = ChangeFeed.cursorOf(
+        new ChangeLog.Position(NOW.minus(Duration.ofDays(8)), "e-0"));
+    Uni<Changes.Page> unreadable = changes.after(WORKSPACE,
+        Optional.of("%%%"));
+    Uni<Changes.Page> expired = changes.after(WORKSPACE, Optional.of(old));
+
+    assertEquals(RunError.Code.INVALID_INPUT,
+        assertThrows(RunError.class, () -> await(unreadable)).code());
+    assertEquals(RunError.Code.CHANGES_CURSOR_EXPIRED,
+        assertThrows(RunError.class, () -> await(expired)).code());
   }
 }

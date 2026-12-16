@@ -1,6 +1,6 @@
 package dev.playground.task.adapters.in.rest;
 
-import dev.playground.task.core.application.service.ListChanges;
+import dev.playground.task.core.domain.port.out.Changes;
 import java.util.List;
 
 /**
@@ -12,7 +12,7 @@ import java.util.List;
 public record ChangesResponse(List<ChangeEntryResponse> items, String cursor,
     boolean hasMore) {
 
-  static ChangesResponse of(ListChanges.Result result) {
+  static ChangesResponse of(Changes.Page result) {
     return new ChangesResponse(
         result.changes().stream().map(ChangeEntryResponse::of).toList(),
         result.cursor(), result.hasMore());

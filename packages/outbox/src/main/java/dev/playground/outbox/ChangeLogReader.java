@@ -32,7 +32,7 @@ import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
  * nova demais encerra a página, já que as seguintes são mais novas. O índice
  * global é eventual: quem chama dá a margem em {@code until}.
  */
-public class ChangeLogReader {
+public class ChangeLogReader implements ChangeFeed.Source {
 
   private static final Logger LOG = Logger.getLogger(ChangeLogReader.class);
   private static final String TYPE = "type";
@@ -48,10 +48,10 @@ public class ChangeLogReader {
     public Change {
       Objects.requireNonNull(position, "position");
       Objects.requireNonNull(resourceType, "resourceType");
-      Objects.requireNonNull(aggregateId, "aggregateId");
+      Objects.requireNonNull(aggregateId, AGGREGATE_ID);
       Objects.requireNonNull(scope, "scope");
       Objects.requireNonNull(type, "type");
-      Objects.requireNonNull(occurredAt, "occurredAt");
+      Objects.requireNonNull(occurredAt, OCCURRED_AT);
     }
   }
 
@@ -80,6 +80,7 @@ public class ChangeLogReader {
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
+  @Override
   public Uni<Page> after(String workspaceId, Position after, Instant until,
       int limit) {
     QueryRequest request = QueryRequest.builder().tableName(table)

@@ -6,14 +6,19 @@ import static dev.playground.task.persistence.TaskSamples.STORED;
 import static dev.playground.task.persistence.TaskSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Actor;
-import dev.playground.task.core.domain.model.ChangeCursor;
 import dev.playground.task.core.domain.model.ChangeScope;
 import dev.playground.task.core.domain.model.Occurrence;
 import dev.playground.task.core.domain.model.ResourceChange;
 import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
 import dev.playground.task.core.domain.port.out.Changes;
+import dev.playground.outbox.ChangeFeed;
+import dev.playground.outbox.ChangeLog;
+import io.smallrye.mutiny.Uni;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +41,6 @@ class DynamoTaskChangesTest {
         "k-1", FACT.toString());
     return OutboxItem.of(WORKSPACE, new TaskClaimed(occurrence), "e-1", STORED,
         TaskSamples.context(Actor.system(), "k-1"), FACT,
-        FACT.plusSeconds(604800),
         OutboxItem.changeOf(TaskSamples.openTask()));
   }
 
@@ -44,19 +48,34 @@ class DynamoTaskChangesTest {
   void readsTheTaskTheFactChangedWithItsRevisionAndScope() {
     dynamo.queryPages(
         QueryResponse.builder().items(List.of(claimedEvent())).build());
-    ChangeCursor after = new ChangeCursor(NOW.minusSeconds(600), "e-0");
+    String after = ChangeFeed
+        .cursorOf(new ChangeLog.Position(NOW.minusSeconds(600), "e-0"));
 
-    Changes.Page page = await(changes.after(WORKSPACE, after,
-        NOW.minusSeconds(1), 100));
+    Changes.Page page = await(changes.after(WORKSPACE, Optional.of(after)));
 
     assertEquals(List.of(new ResourceChange("task", "r-1.token-1", 5,
         new ChangeScope(Optional.empty(), Optional.of("c-1"),
             Optional.of("r-1"), Optional.of("r-1.token-1")),
         "task.claimed.v1", FACT)), page.changes());
-    assertEquals(Optional.of(new ChangeCursor(FACT, "e-1")), page.last());
+    assertEquals(ChangeFeed.cursorOf(new ChangeLog.Position(FACT, "e-1")),
+        page.cursor());
     assertFalse(page.hasMore());
     QueryRequest sent = dynamo.queries().get(0);
     assertEquals("gsi5", sent.indexName());
     assertEquals("task-test", sent.tableName());
+  }
+
+  @Test
+  void refusesTheCursorWithTheErrorsOfTheCore() {
+    String old = ChangeFeed.cursorOf(
+        new ChangeLog.Position(NOW.minus(Duration.ofDays(8)), "e-0"));
+    Uni<Changes.Page> unreadable = changes.after(WORKSPACE,
+        Optional.of("%%%"));
+    Uni<Changes.Page> expired = changes.after(WORKSPACE, Optional.of(old));
+
+    assertEquals(TaskError.Code.INVALID_INPUT,
+        assertThrows(TaskError.class, () -> await(unreadable)).code());
+    assertEquals(TaskError.Code.CHANGES_CURSOR_EXPIRED,
+        assertThrows(TaskError.class, () -> await(expired)).code());
   }
 }
