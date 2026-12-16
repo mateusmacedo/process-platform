@@ -90,13 +90,17 @@ anchor_lcov_paths() {
   done
 }
 
+# WHY: na máquina há worktrees em `.claude/worktrees` e restos em `tmp/`, que o
+# checkout do CI não tem; sem a lista, a análise de TypeScript abre os
+# tsconfig deles (106 em 16/12/2026) e estoura a memória.
 analyze() {
   local branch="$1"
-  local binaries test_binaries libraries go_reports
+  local binaries test_binaries libraries go_reports tsconfigs
   binaries="$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
   test_binaries="$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
   libraries="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/**/*.jar"
   go_reports="$(find apps -name coverage.out | sort | paste -sd, -)"
+  tsconfigs="$(git ls-files -- ':(glob)**/tsconfig.json' | paste -sd, -)"
   SONAR_SCANNER_JAVA_OPTS="${scanner_heap}" sonar-scanner \
     -Dsonar.host.url="${host}" \
     -Dsonar.javascript.node.maxspace="${node_max_space_mb}" \
@@ -106,6 +110,7 @@ analyze() {
     -Dsonar.java.libraries="${libraries}" \
     -Dsonar.java.test.libraries="${libraries}" \
     -Dsonar.go.coverage.reportPaths="${go_reports}" \
+    -Dsonar.typescript.tsconfigPaths="${tsconfigs}" \
     -Dsonar.qualitygate.wait=true \
     -Dsonar.qualitygate.timeout=600
 }
