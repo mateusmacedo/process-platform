@@ -82,3 +82,6 @@ plan-result.json
 
 # NOTE: cópia das entradas de packages/contracts/activities, feita pelo contracts:sync-go para o go:embed.
 apps/backend/activity-worker/internal/catalog/entries/
+
+# Pasta de trabalho do sonar-scanner (tools/sonar/analyze-branch.sh)
+.scannerwork/
