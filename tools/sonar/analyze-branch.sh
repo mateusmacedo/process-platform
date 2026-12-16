@@ -3,12 +3,18 @@
 # confirmar (rule `local-ci-first`): os testes com cobertura de todos os
 # projetos, a análise da branch atual no SonarQube Cloud e a conferência das
 # metas do ADR 0015 no commit analisado.
-# Uso: analyze-branch.sh (pela trava e pelo heavy-run, como toda validação)
+# Uso: analyze-branch.sh [--analysis-only] (pela trava e pelo heavy-run)
+# O --analysis-only pula os testes e reaproveita os relatórios de cobertura já
+# gravados; vale só quando o código testado não mudou depois deles.
 set -euo pipefail
 
 readonly token_file="${HOME}/.config/sonar/token"
 readonly host="${SONAR_HOST_URL:-https://sonarcloud.io}"
 readonly minimum_go_coverage=90
+# WHY: o heavy-run limita cada comando a 4 GB; sem teto, a JVM do scanner e o
+# Node da análise de JavaScript e TypeScript passam disso juntos (15/12/2026).
+readonly scanner_heap="-Xmx1g"
+readonly node_max_space_mb=2048
 
 # WHY: o token vem do arquivo fora do repositório e segue só pelo ambiente,
 # para não aparecer na linha de comando nem em log.
@@ -91,8 +97,9 @@ analyze() {
   test_binaries="$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
   libraries="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/**/*.jar"
   go_reports="$(find apps -name coverage.out | sort | paste -sd, -)"
-  sonar-scanner \
+  SONAR_SCANNER_JAVA_OPTS="${scanner_heap}" sonar-scanner \
     -Dsonar.host.url="${host}" \
+    -Dsonar.javascript.node.maxspace="${node_max_space_mb}" \
     -Dsonar.branch.name="${branch}" \
     -Dsonar.java.binaries="${binaries}" \
     -Dsonar.java.test.binaries="${test_binaries}" \
@@ -104,6 +111,7 @@ analyze() {
 }
 
 main() {
+  local mode="${1:-}"
   cd "$(git rev-parse --show-toplevel)"
   load_token
   require_committed_tree
@@ -114,10 +122,12 @@ main() {
   java="$(projects_with_tests -p 'tag:stack:java')"
   go="$(projects_with_tests -p 'tag:stack:go')"
   typescript="$(projects_with_tests -p '*' '!tag:stack:java' '!tag:stack:go' '!tag:scope:infra')"
-  run_java_tests "${java}"
-  run_go_tests "${go}"
-  run_typescript_tests "${typescript}"
-  anchor_lcov_paths
+  if [[ "${mode}" != "--analysis-only" ]]; then
+    run_java_tests "${java}"
+    run_go_tests "${go}"
+    run_typescript_tests "${typescript}"
+    anchor_lcov_paths
+  fi
   analyze "${branch}"
   bash tools/sonar/check-quality-gate.sh "${branch}" "${revision}"
 }
