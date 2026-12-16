@@ -131,15 +131,24 @@ class ApplyMilestoneOrderTest {
     RunReservation read = contract().run().orElseThrow();
 
     assertThrows(IllegalArgumentException.class,
-        () -> new RunReservation(read.run(), read.binding(),
-            read.bindingVersion(), read.process(), read.trigger(),
-            read.requestedBy(), read.requestKey(), read.reservedAt(), -1));
+        () -> withMilestoneVersion(read, -1));
   }
 
   @Test
   void refusesANegativeRevision() {
+    Delivery delivery = ExecutionSamples.delivery("evt-1");
+    RunId run = new RunId("run-1");
+
     assertThrows(IllegalArgumentException.class,
-        () -> new ApplyMilestone.Command(ExecutionSamples.delivery("evt-1"),
-            new RunId("run-1"), CONTRACT, "Aprovado", -1));
+        () -> new ApplyMilestone.Command(delivery, run, CONTRACT, "Aprovado",
+            -1));
+  }
+
+  private static RunReservation withMilestoneVersion(RunReservation read,
+      long milestoneVersion) {
+    return new RunReservation(read.run(), read.binding(),
+        read.bindingVersion(), read.process(), read.trigger(),
+        read.requestedBy(), read.requestKey(), read.reservedAt(),
+        milestoneVersion);
   }
 }
