@@ -14,10 +14,11 @@ import static org.mockito.Mockito.when;
 
 import dev.playground.task.adapters.out.persistence.InMemoryChanges;
 import dev.playground.task.adapters.out.rest.AccessClient;
-import dev.playground.task.core.domain.model.ChangeCursor;
 import dev.playground.task.core.domain.model.ChangeScope;
 import dev.playground.task.core.domain.model.ResourceChange;
 import dev.playground.task.core.domain.model.WorkspaceId;
+import dev.playground.outbox.ChangeFeed;
+import dev.playground.outbox.ChangeLog;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
@@ -75,7 +76,7 @@ class ChangesResourceTest {
   }
 
   private static String cursorAt(Instant at) {
-    return new ChangeCursor(at, "").encode();
+    return ChangeFeed.cursorOf(new ChangeLog.Position(at, ""));
   }
 
   @Test
@@ -88,7 +89,7 @@ class ChangesResourceTest {
         .body("items", empty()).body("hasMore", is(false)).extract()
         .path("cursor");
 
-    Instant position = ChangeCursor.parse(cursor).at();
+    Instant position = ChangeFeed.positionOf(cursor).orElseThrow().at();
     assertTrue(!position.isBefore(before)
         && position.isBefore(Instant.now()));
   }
@@ -112,8 +113,9 @@ class ChangesResourceTest {
         .body("items[1].scope.cardId", is("c-1"))
         .body("hasMore", is(false)).extract().path("cursor");
 
-    assertEquals(new ChangeCursor(minuteAgo.plusSeconds(2), "e-2"),
-        ChangeCursor.parse(cursor));
+    assertEquals(
+        Optional.of(new ChangeLog.Position(minuteAgo.plusSeconds(2), "e-2")),
+        ChangeFeed.positionOf(cursor));
   }
 
   @Test

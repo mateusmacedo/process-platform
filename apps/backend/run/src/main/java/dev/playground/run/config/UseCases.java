@@ -105,8 +105,8 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  ListChanges listChanges(Grants grants, Changes changes, Clock clock) {
-    return new ListChanges(grants, changes, clock);
+  ListChanges listChanges(Grants grants, Changes changes) {
+    return new ListChanges(grants, changes);
   }
 
   @Produces
