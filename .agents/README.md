@@ -41,6 +41,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | `agent-orchestration` | Até 3 agentes, arquivos exclusivos, validação só por quem orquestra com o cache do Nx, espera sem `pgrep`, retorno em arquivo; sem `paths:`, vale sempre |
 | `github-tracking`     | Todo trabalho nasce de uma issue no Project do GitHub, com a chave `GH-<n>` na branch e no PR; sem `paths:`, vale sempre |
 | `decision-report`     | Escolha feita no lugar do mantenedor vai para o relatório de decisões da entrega no exato momento da escolha, com as opções e a fonte; sem `paths:`, vale sempre |
+| `local-ci-first`      | Antes do PR, a esteira do CI roda inteira na máquina, inclusive a análise do Sonar; todos os indicadores do Sonar em A, sempre; sem `paths:`, vale sempre |
 | `performance`         | Medir antes; dados e chamadas externas                                   |
 | `process-enforcement` | Antes de escrever, mudança que cruza fronteira, validação conforme o que mudou |
 | `security`            | Segredos, autorização, entrada e saída, IAM, CI                          |
