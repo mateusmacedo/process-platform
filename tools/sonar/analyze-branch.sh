@@ -5,8 +5,10 @@
 # conferência das metas no commit analisado (check-pull-request.sh).
 # WHY: o plano gratuito do SonarQube Cloud só deixa ler a análise da `main` e
 # a de PR; a de outra branch é recusada ("not allowed to access data from non
-# main branches", 16/12/2026). Por isso a branch vai como PR: o do GitHub,
-# quando existe, ou o informado em --pull-request.
+# main branches", 16/12/2026), e o PR precisa existir no GitHub ("Could not
+# find the pullrequest"). Por isso a branch vai como PR: o rascunho aberto
+# antes da esteira (rule local-ci-first), achado pelo gh ou informado em
+# --pull-request.
 # Uso, pela trava e pelo heavy-run, com 6 GB autorizados pelo mantenedor só
 # para esta análise (16/12/2026; o padrão do heavy-run é 4 GB):
 #   HEAVY_RUN_MEM=6G heavy-run 'bash tools/sonar/analyze-branch.sh [--analysis-only] [--pull-request <chave>]'
