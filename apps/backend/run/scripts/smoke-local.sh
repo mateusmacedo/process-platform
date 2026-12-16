@@ -27,7 +27,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "/playground/local/${region}/$1" --query Parameter.Value --output text
+  local name="$1"
+  aws_local ssm get-parameter --name "/playground/local/${region}/${name}" --query Parameter.Value --output text
 }
 
 failed=0
@@ -53,8 +54,14 @@ request() {
   curl -sS -w '\n%{http_code}' --max-time 60 "$@" "${url}"
 }
 
-status_of() { tail -n 1 <<<"$1"; }
-body_of() { sed '$d' <<<"$1"; }
+status_of() {
+  local response="$1"
+  tail -n 1 <<<"${response}"
+}
+body_of() {
+  local response="$1"
+  sed '$d' <<<"${response}"
+}
 
 api_url="$(ssm_value "${service}/api/base-url" 2>/dev/null)" ||
   { fail "o ${service} não está implantado no Floci (pnpm nx deploy ${service})"; exit 1; }
