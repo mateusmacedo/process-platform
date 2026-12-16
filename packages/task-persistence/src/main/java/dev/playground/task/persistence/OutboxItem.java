@@ -10,6 +10,7 @@ import dev.playground.outbox.ChangeLog;
 import dev.playground.outbox.Messages;
 import dev.playground.outbox.OutboxEvent;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -19,7 +20,7 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * NOTE: um evento da outbox no envelope do ADR 0032, com o autor e a causa do
  * próprio fato, na forma de item da lib {@code outbox}: a mensagem que
  * espera publicação leva as chaves do {@code gsi3}, que o publicador tira ao
- * marcar o envio. No registro de mudanças do workspace (ADR 0045), todo fato
+ * marcar o envio. No registro de mudanças do workspace (ADR 0045), cada fato
  * muda a tarefa, com o escopo dela: a tarefa, a execução e o cartão.
  */
 final class OutboxItem {
@@ -27,6 +28,12 @@ final class OutboxItem {
   static final String ORIGIN = "task";
   static final String RESOURCE_TYPE = "task";
   private static final Messages MESSAGES = Messages.withSchemas();
+
+  /**
+   * NOTE: o item vence pelo TTL da tabela 7 dias depois de gravado, a
+   * retenção do registro de mudanças do workspace (ADR 0045).
+   */
+  static final Duration LIFETIME = Duration.ofDays(7);
 
   private OutboxItem() {
   }
@@ -47,17 +54,17 @@ final class OutboxItem {
 
   static Map<String, AttributeValue> of(WorkspaceId workspace, TaskFact fact,
       String eventId, Revision version, CommandContext context, Instant now,
-      Instant expiresAt, ChangeLog.Entry change) {
+      ChangeLog.Entry change) {
     Occurrence occurrence = fact.occurrence();
     OutboxEvent event = new OutboxEvent(eventId, fact.type(),
         occurrence.workspaceId(), occurrence.aggregateId(), version.value(),
         occurrence.actor(), context.correlationId(), occurrence.cause(),
         ORIGIN, occurrence.occurredAt(), EventBodies.of(fact));
     return dev.playground.outbox.OutboxItem.of(workspace.value(), event, now,
-        expiresAt, MESSAGES, change);
+        now.plus(LIFETIME), MESSAGES, change);
   }
 
-  /** O que todo fato da tarefa muda no registro de mudanças. */
+  /** O que cada fato da tarefa muda no registro de mudanças. */
   static ChangeLog.Entry changeOf(HumanTask task) {
     return new ChangeLog.Entry(RESOURCE_TYPE,
         ChangeLog.Scope.NONE.withTask(task.id().value())
