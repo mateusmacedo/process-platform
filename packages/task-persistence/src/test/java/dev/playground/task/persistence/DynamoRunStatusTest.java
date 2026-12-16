@@ -109,12 +109,12 @@ class DynamoRunStatusTest {
 
     RunStatus saved = await(save());
 
-    Put record = dynamo.puts().get(0);
+    Put written = dynamo.puts().get(0);
     assertEquals(stored(PAUSED), saved);
-    assertEquals(RunStatusItem.of(WORKSPACE, PAUSED, STORED), record.item());
-    assertEquals(UNCHANGED, record.conditionExpression());
+    assertEquals(RunStatusItem.of(WORKSPACE, PAUSED, STORED), written.item());
+    assertEquals(UNCHANGED, written.conditionExpression());
     assertEquals(Long.toString(READ.value()),
-        record.expressionAttributeValues().get(":revision").n());
+        written.expressionAttributeValues().get(":revision").n());
   }
 
   @Test
