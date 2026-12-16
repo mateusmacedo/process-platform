@@ -1,10 +1,13 @@
 package dev.playground.outbox;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.smallrye.mutiny.Uni;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jboss.logging.MDC;
 
@@ -70,6 +73,31 @@ public final class LogContext implements AutoCloseable {
     fields.put(RUN_ID, textOf(body, RUN_ID));
     fields.put(ACTIVATION_ID, textOf(body, ACTIVATION_ID));
     return fields;
+  }
+
+  /**
+   * As chaves de uma rota REST: o workspace, o cartão e a execução do
+   * caminho, lidos pelo nome do parâmetro, e o {@code requestId} como
+   * {@value #OPERATION_ID}, a correlação dos fatos que o pedido grava.
+   */
+  public static Map<String, String> ofRoute(
+      Function<String, String> pathParameter, String requestId) {
+    Map<String, String> fields = new HashMap<>();
+    for (String key : List.of(WORKSPACE_ID, CARD_ID, RUN_ID)) {
+      fields.put(key, pathParameter.apply(key));
+    }
+    fields.put(OPERATION_ID, requestId);
+    return fields;
+  }
+
+  /**
+   * As chaves do item gravado, lidas da imagem nova de um registro do
+   * DynamoDB Streams: o workspace, a correlação e o que o corpo cita, quando o
+   * item é da outbox; vazias nos outros itens.
+   */
+  public static Map<String, String> ofStreamImage(JsonNode newImage,
+      ObjectMapper json) {
+    return OutboxItem.logFieldsOf(StreamImage.itemOf(newImage), json);
   }
 
   /**

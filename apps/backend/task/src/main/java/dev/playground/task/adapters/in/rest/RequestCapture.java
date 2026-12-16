@@ -4,10 +4,6 @@ import dev.playground.outbox.LogContext;
 import dev.playground.rest.errors.ErrorReplies;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.HttpHeaders;
-import jakarta.ws.rs.core.MultivaluedMap;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import org.jboss.resteasy.reactive.server.ServerRequestFilter;
 import org.jboss.resteasy.reactive.server.ServerResponseFilter;
 
@@ -30,23 +26,12 @@ public class RequestCapture {
     String requestId = ErrorReplies.requestId(headers);
     incoming.start(request.getMethod(), request.getUriInfo().getPath(),
         requestId);
-    LogContext.fill(logFieldsOf(request.getUriInfo().getPathParameters(),
-        requestId));
+    LogContext.fill(LogContext.ofRoute(
+        request.getUriInfo().getPathParameters()::getFirst, requestId));
   }
 
   @ServerResponseFilter
   public void release() {
     LogContext.clear();
-  }
-
-  static Map<String, String> logFieldsOf(
-      MultivaluedMap<String, String> pathParameters, String requestId) {
-    Map<String, String> fields = new HashMap<>();
-    for (String key : List.of(LogContext.WORKSPACE_ID, LogContext.CARD_ID,
-        LogContext.RUN_ID)) {
-      fields.put(key, pathParameters.getFirst(key));
-    }
-    fields.put(LogContext.OPERATION_ID, requestId);
-    return fields;
   }
 }

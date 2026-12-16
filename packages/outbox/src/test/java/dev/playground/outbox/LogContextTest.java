@@ -1,12 +1,14 @@
 package dev.playground.outbox;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -108,6 +110,47 @@ class LogContextTest {
   }
 
   @Test
+  void readsTheWorkspaceTheCardAndTheRunOfTheRoute() {
+    Map<String, String> parameters = Map.of("workspaceId", "w-1", "cardId",
+        "c-1", "runId", "r-1", "other", "x");
+
+    Map<String, String> fields = LogContext.ofRoute(parameters::get,
+        "req-1");
+
+    assertEquals("w-1", fields.get(LogContext.WORKSPACE_ID));
+    assertEquals("c-1", fields.get(LogContext.CARD_ID));
+    assertEquals("r-1", fields.get(LogContext.RUN_ID));
+    assertEquals("req-1", fields.get(LogContext.OPERATION_ID));
+    assertFalse(fields.containsKey("other"));
+  }
+
+  @Test
+  void readsTheKeysOfTheOutboxItemInAStreamImage() {
+    ObjectNode image = JSON.createObjectNode();
+    image.putObject("workspaceId").put("S", "w-1");
+    image.putObject("correlationId").put("S", "corr-1");
+    image.putObject("body").put("S", "{\"cardId\":\"c-1\"}");
+
+    Map<String, String> fields = LogContext.ofStreamImage(image, JSON);
+
+    assertEquals("w-1", fields.get(LogContext.WORKSPACE_ID));
+    assertEquals("corr-1", fields.get(LogContext.OPERATION_ID));
+    assertEquals("c-1", fields.get(LogContext.CARD_ID));
+  }
+
+  @Test
+  void leavesEmptyTheKeysOfAnImageOutsideTheOutbox() {
+    ObjectNode image = JSON.createObjectNode();
+    image.putObject("pk").put("S", "WS#w-1#BOARD#b-1");
+
+    Map<String, String> fields = LogContext.ofStreamImage(image, JSON);
+
+    assertEquals("", fields.get(LogContext.WORKSPACE_ID));
+    assertEquals("", fields.get(LogContext.OPERATION_ID));
+    assertEquals("", fields.get(LogContext.CARD_ID));
+  }
+
+  @Test
   void runsTheSynchronousPartOfTheWorkWithTheKeys() {
     String seen = LogContext
         .within(Map.of(LogContext.RUN_ID, "r-9"),
@@ -124,8 +167,10 @@ class LogContextTest {
       throw new IllegalStateException("boom");
     });
 
+    UniAwait<String> awaiting = work.await();
+
     assertThrows(IllegalStateException.class,
-        () -> work.await().atMost(PATIENCE));
+        () -> awaiting.atMost(PATIENCE));
     assertNull(MDC.get(LogContext.RUN_ID));
   }
 }
