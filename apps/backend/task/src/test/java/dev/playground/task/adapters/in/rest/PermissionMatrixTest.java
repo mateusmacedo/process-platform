@@ -167,7 +167,7 @@ class PermissionMatrixTest {
 
   /**
    * Uma linha da matriz: a operação, as permissões que a liberam, o status de
-   * quem não as tem e o pedido mínimo que chega até a barreira. Todo comando
+   * quem não as tem e o pedido mínimo que chega até a barreira. Cada comando
    * leva uma chave de idempotência nova e o {@code If-Match}, que a entrada
    * valida antes da permissão.
    */
