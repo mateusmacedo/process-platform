@@ -1,4 +1,5 @@
 const PANEL_API_PREFIX = '/panel-api';
+const ACCESS_PREFIX = '/access';
 const WORKSPACE_API = /^\/panel-api\/v1\/workspaces\/[^/]+\//;
 const PROCESS_AREA =
   /^(processes(\/|$)|connections(\/|$)|node-types$|activity-types$)/;
@@ -53,4 +54,9 @@ export function isTaskCall({ url }: PanelCall): boolean {
 export function isBoardCall(call: PanelCall): boolean {
   const owned = isProcessCall(call) || isRunCall(call) || isTaskCall(call);
   return workspaceAreaOf(call.url) !== null && !owned;
+}
+
+/** As chamadas do painel à administração de acesso, que o BFF leva ao serviço `access` em `/access/*`, na própria origem. */
+export function isAccessCall(url: URL): boolean {
+  return url.pathname.startsWith(`${ACCESS_PREFIX}/`);
 }
