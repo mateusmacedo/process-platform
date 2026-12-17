@@ -64,17 +64,18 @@ Alternativas que ficaram de fora:
   - O `pnpm nx run infra-local-platform:smoke` confere o Cognito a cada provisionamento, e o `pnpm nx smoke backoffice-bff` confere o login, a renovação e o sair pelo BFF.
 - **Custos e riscos**:
   - São três peças novas para manter: o módulo, o serviço `backoffice-bff` e o serviço `access`.
-  - As telas de entrar e de criar conta têm o visual do provedor, ajustado por tema, e não o do painel.
+  - As telas de entrar e de criar conta têm o visual do provedor, ajustado por tema (o CSS do módulo `cognito`, aplicado na conta AWS real), e não o do painel.
   - Uma sessão revogada no provedor só cai no BFF na renovação seguinte, em até a validade do ID token.
   - Papel configurável abre espaço para escalada de privilégio por papel mal montado; a regra de só conceder o que se tem e os testes dela são a defesa.
   - O BFF pode acumular regra de negócio se o limite não for cobrado em revisão. Hoje a cobrança é a rule `services-bff`; ainda não há checagem automática.
   - O painel alcança o BFF pela própria origem (`/auth/*`), sem CORS: no ambiente local, por um rewrite do servidor do Next (`BFF_URL`); fora dele, a borda (L5) precisa rotear esse caminho para o BFF.
   - A página de login do Floci não tem criar conta nem recuperar senha: no ambiente local, a pessoa é criada pela administração (`admin-create-user`).
+  - O Floci 2.6.0 aceita o domínio do user pool (prefixo do Cognito), mas recusa o tema da página de login (`SetUICustomization` responde `UnsupportedOperation`): no ambiente local o domínio existe e o tema fica desligado (`WORKAROUND(floci-2.6.0)` em `infra/terraform/envs/local/platform/identity.tf`).
   - Os endereços de sair e de revogar do Cognito não vêm da descoberta: chegam ao BFF por configuração (`OIDC_LOGOUT_URL` e `OIDC_REVOCATION_URL`), montada a partir de `platform/cognito-user-pool/oauth-base-url`.
   - A migração sob demanda mantém os dois provedores no ar até a última pessoa ativa migrar, ou até uma data de corte. Quem não fizer login até o corte redefine a senha. O ID interno evita a migração dos dados de negócio.
   - O Keycloak seria operado pelo time (container, banco e atualizações), e fora do Floci no ambiente local.
 - **Gatilho de revisão**:
   - Decisão de trocar para o Keycloak: ADR próprio, com a operação e o custo medidos, o mecanismo da migração sob demanda (como o provedor novo confere a senha no primeiro login) e a data de corte.
-  - Conta AWS real: MFA, envio de e-mail pelo SES próprio e domínio da página de login.
+  - Conta AWS real: MFA, envio de e-mail pelo SES próprio, o tema da página de login e o domínio próprio dela (o módulo usa hoje o prefixo do Cognito, sem DNS).
   - Latência do `/me` medida como gargalo: as permissões passam a viajar num claim do token.
   - Primeira regra de negócio encontrada num BFF: o limite passa a ter checagem automática (por exemplo, o `pre-deploy` recusar recurso de dado no `serverless.yml` de um BFF).

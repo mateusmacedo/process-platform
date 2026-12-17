@@ -10,7 +10,7 @@ Como devolver às filas de entrada as mensagens que foram para a DLQ, preservand
 ## Quando usar
 
 - A DLQ de uma fila de entrada (`playground-local-board-inbox-dlq`, `playground-local-task-inbox-dlq` ou `playground-local-run-inbox-dlq`) tem mensagens (`ApproximateNumberOfMessages` maior que zero). Uma mensagem chega lá depois de 5 entregas sem sucesso (`maxReceiveCount`).
-- A fila `FailedBatches` de uma aplicação de gatilhos (`board-consumer-local-failed-batches`, `task-consumer-local-failed-batches` ou `run-consumer-local-failed-batches`) tem mensagens: um lote do DynamoDB Streams esgotou as 5 tentativas da função `stream` ou da `publisher`.
+- A fila `FailedBatches` de uma aplicação de gatilhos (`board-consumer-local-failed-batches`, `task-consumer-local-failed-batches`, `run-consumer-local-failed-batches` ou `access-consumer-local-failed-batches`) tem mensagens: um lote do DynamoDB Streams esgotou as 5 tentativas da função `stream` ou da `publisher` (o `access-consumer` só tem a `publisher`).
 - No log do consumidor, a mesma mensagem falhando várias vezes: `Inbox message failed` (Lambdas `commands`) ou `Mensagem da run-inbox não concluída` (worker do `run`), com o `eventId` e o `operationId` no objeto `mdc`.
 
 Reprocesse só depois de corrigir a causa: a mensagem que volta sem a correção falha de novo e, depois de 5 entregas, volta para a DLQ.
