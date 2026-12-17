@@ -5,15 +5,26 @@ import "apps/backend/backoffice-bff/internal/core"
 // NOTE: o painel chama o access pela própria origem, em /access/<caminho do
 // access>.
 var accessRoutePatterns = []string{
+	"GET /access/me",
 	"GET /access/permissions",
 	"GET /access/people",
+	"POST /access/people",
+	"POST /access/people/{personId}/deactivation",
+	"POST /access/people/{personId}/reactivation",
+	"GET /access/platform-admins",
+	"PUT /access/platform-admins/{personId}",
+	"DELETE /access/platform-admins/{personId}",
 	"GET /access/workspaces",
 	"POST /access/workspaces",
 	"GET /access/workspaces/{id}",
+	"PATCH /access/workspaces/{id}",
+	"DELETE /access/workspaces/{id}",
 	"POST /access/workspaces/{id}/roles",
 	"PUT /access/workspaces/{id}/roles/{roleId}",
+	"DELETE /access/workspaces/{id}/roles/{roleId}",
 	"PUT /access/workspaces/{id}/members/{personId}",
 	"DELETE /access/workspaces/{id}/members/{personId}",
+	"POST /access/workspaces/{id}/invitations",
 }
 
 const accessPrefix = "/access"

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -399,6 +400,51 @@ func TestCurrentRenovaUmaVezQuandoOAccessTokenNaoValeMais(t *testing.T) {
 	}
 }
 
+func TestCurrentEncerraASessaoDaPessoaDesativadaSemRenovar(t *testing.T) {
+	provider := &fakeProvider{profiles: map[string]Profile{"id": ana}, refreshTokens: Tokens{AccessToken: "novo"}}
+	authorizations := &fakeAuthorizations{errors: map[string]error{"access": ErrPersonInactive}}
+
+	_, err := NewSessions(provider, authorizations).Current(
+		context.Background(), SessionTokens{AccessToken: "access", IDToken: "id", RefreshToken: "refresh"})
+
+	if !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("esperava sessão não autenticada, recebido %v", err)
+	}
+	if provider.refreshedWith != "" || !reflect.DeepEqual(authorizations.asked, []string{"access"}) {
+		t.Fatalf("pessoa desativada não renova: renovou com %q, consultas %v", provider.refreshedWith, authorizations.asked)
+	}
+}
+
+func TestCurrentEncerraASessaoDaPessoaDesativadaDepoisDeRenovar(t *testing.T) {
+	provider := &fakeProvider{profiles: map[string]Profile{"id": ana}, refreshTokens: Tokens{AccessToken: "novo"}}
+	authorizations := &fakeAuthorizations{errors: map[string]error{"vencido": ErrUnauthenticated, "novo": ErrPersonInactive}}
+
+	_, err := NewSessions(provider, authorizations).Current(
+		context.Background(), SessionTokens{AccessToken: "vencido", IDToken: "id", RefreshToken: "refresh"})
+
+	if !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("esperava sessão não autenticada, recebido %v", err)
+	}
+}
+
+func TestCurrentEncerraASessaoQuandoOProvedorRecusaARenovacaoDoAccessToken(t *testing.T) {
+	provider := &fakeProvider{profiles: map[string]Profile{"id": ana}, refreshError: ErrUnauthenticated}
+	authorizations := &fakeAuthorizations{errors: map[string]error{"vencido": ErrUnauthenticated}}
+
+	current, err := NewSessions(provider, authorizations).Current(
+		context.Background(), SessionTokens{AccessToken: "vencido", IDToken: "id", RefreshToken: "refresh"})
+
+	if !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("esperava sessão não autenticada, recebido %v", err)
+	}
+	if current.AuthorizationError != nil || current.Renewed != nil {
+		t.Fatalf("sessão encerrada não devolve estado: %+v", current)
+	}
+	if provider.refreshedWith != "refresh" || !reflect.DeepEqual(authorizations.asked, []string{"vencido"}) {
+		t.Fatalf("renovou com %q, consultas %v", provider.refreshedWith, authorizations.asked)
+	}
+}
+
 func TestCurrentSegueLogadaSemAutorizacao(t *testing.T) {
 	cases := map[string]struct {
 		tokens         SessionTokens
@@ -424,6 +470,13 @@ func TestCurrentSegueLogadaSemAutorizacao(t *testing.T) {
 		"renovação do access token falha": {
 			SessionTokens{AccessToken: "vencido", IDToken: "id", RefreshToken: "refresh"},
 			&fakeProvider{profiles: map[string]Profile{"id": ana}, refreshError: errProviderDown},
+			&fakeAuthorizations{errors: map[string]error{"vencido": ErrUnauthenticated}},
+			errProviderDown,
+			[]string{"vencido"},
+		},
+		"renovação do access token falha por rede e não por recusa": {
+			SessionTokens{AccessToken: "vencido", IDToken: "id", RefreshToken: "refresh"},
+			&fakeProvider{profiles: map[string]Profile{"id": ana}, refreshError: fmt.Errorf("chamar o provedor: %w", errProviderDown)},
 			&fakeAuthorizations{errors: map[string]error{"vencido": ErrUnauthenticated}},
 			errProviderDown,
 			[]string{"vencido"},

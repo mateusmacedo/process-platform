@@ -374,6 +374,83 @@ func TestSessionSemSessaoResponde401ELimpaOsCookies(t *testing.T) {
 	}
 }
 
+func TestSessionComRefreshTokenRecusadoPeloProvedorResponde401ELimpaOsCookies(t *testing.T) {
+	provider := &stubProvider{refreshError: core.ErrUnauthenticated}
+	request := withCookie(httptest.NewRequest(http.MethodGet, "/auth/session", nil), refreshCookie, "refresh-de-pessoa-desativada")
+
+	response := respond(t, provider, request)
+
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status esperado 401, recebido %d", response.StatusCode)
+	}
+	for _, name := range []string{idCookie, accessCookie, refreshCookie} {
+		if cleared := cookieNamed(response, name); cleared == nil || cleared.MaxAge >= 0 {
+			t.Fatalf("o cookie %s deveria ser apagado: %+v", name, cleared)
+		}
+	}
+	if code := errorCode(t, response); code != "unauthenticated" {
+		t.Fatalf("código de erro inesperado: %s", code)
+	}
+}
+
+func TestSessionComRenovacaoDoAccessRecusadaPeloProvedorResponde401ELimpaOsCookies(t *testing.T) {
+	captureLogs(t, "info")
+	request := withCookie(sessionRequest(), refreshCookie, "refresh-de-pessoa-desativada")
+	recorder := httptest.NewRecorder()
+
+	newAuthorizedRouter(&stubProvider{profile: ana, refreshError: core.ErrUnauthenticated}, &stubAuthorizations{err: core.ErrUnauthenticated}).
+		ServeHTTP(recorder, request)
+
+	response := recorder.Result()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status esperado 401, recebido %d", response.StatusCode)
+	}
+	for _, name := range []string{idCookie, accessCookie, refreshCookie} {
+		if cleared := cookieNamed(response, name); cleared == nil || cleared.MaxAge >= 0 {
+			t.Fatalf("o cookie %s deveria ser apagado: %+v", name, cleared)
+		}
+	}
+	if code := errorCode(t, response); code != "unauthenticated" {
+		t.Fatalf("código de erro inesperado: %s", code)
+	}
+}
+
+func TestSessionComFalhaDeRedeNaRenovacaoDoAccessResponde502SemEncerrarASessao(t *testing.T) {
+	captureLogs(t, "info")
+	request := withCookie(sessionRequest(), refreshCookie, "refresh")
+	recorder := httptest.NewRecorder()
+
+	newAuthorizedRouter(&stubProvider{profile: ana, refreshError: errors.New("rede fora do ar")}, &stubAuthorizations{err: core.ErrUnauthenticated}).
+		ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusBadGateway {
+		t.Fatalf("status esperado 502, recebido %d", recorder.Code)
+	}
+	if cookieNamed(recorder.Result(), refreshCookie) != nil {
+		t.Fatal("falha de rede não encerra a sessão")
+	}
+}
+
+func TestSessionDePessoaDesativadaResponde401ELimpaOsCookies(t *testing.T) {
+	recorder := httptest.NewRecorder()
+
+	newAuthorizedRouter(&stubProvider{profile: ana}, &stubAuthorizations{err: core.ErrPersonInactive}).
+		ServeHTTP(recorder, sessionRequest())
+
+	response := recorder.Result()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status esperado 401, recebido %d", response.StatusCode)
+	}
+	for _, name := range []string{idCookie, accessCookie, refreshCookie} {
+		if cleared := cookieNamed(response, name); cleared == nil || cleared.MaxAge >= 0 {
+			t.Fatalf("o cookie %s deveria ser apagado: %+v", name, cleared)
+		}
+	}
+	if code := errorCode(t, response); code != "unauthenticated" {
+		t.Fatalf("código de erro inesperado: %s", code)
+	}
+}
+
 func TestSessionComProvedorForaDoArResponde502SemVazarODetalhe(t *testing.T) {
 	captureLogs(t, "info")
 	request := withCookie(httptest.NewRequest(http.MethodGet, "/auth/session", nil), idCookie, "id")
