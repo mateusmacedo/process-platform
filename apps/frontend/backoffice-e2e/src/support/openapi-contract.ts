@@ -66,6 +66,11 @@ export interface CheckResponseParams {
   readonly operation: MatchedOperation;
   readonly status: number;
   readonly body: unknown;
+  /**
+   * O schema nomeado que vale para o corpo de um status que o contrato declara sem corpo JSON; sem ele, o corpo nessa
+   * resposta é desvio.
+   */
+  readonly undeclaredBodySchema?: string;
 }
 
 /** O método e o caminho do pedido, sem o prefixo do BFF. */
@@ -262,14 +267,20 @@ export function loadOpenApiContract({
   }
 
   function checkResponse(params: CheckResponseParams): readonly string[] {
-    const { operation, status, body } = params;
+    const { operation, status, body, undeclaredBodySchema } = params;
     const response = operationOf(operation).responses[String(status)];
     if (response === undefined) {
       return [`status ${status} fora do contrato`];
     }
     const schema = jsonSchemaOf(response.content);
     if (schema === undefined) {
-      return body === undefined ? [] : ['corpo numa resposta sem corpo JSON'];
+      if (body === undefined) {
+        return [];
+      }
+      if (undeclaredBodySchema !== undefined) {
+        return checkSchema({ name: undeclaredBodySchema, value: body });
+      }
+      return ['corpo numa resposta sem corpo JSON'];
     }
     const key = `${operation.method} ${operation.template} ${status}`;
     return validate({ key, schema, value: body });

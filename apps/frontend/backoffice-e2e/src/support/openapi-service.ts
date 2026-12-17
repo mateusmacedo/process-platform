@@ -23,6 +23,7 @@ const SCENARIO_HEADER = 'x-mock-scenario';
 const SLOW_ANSWER_MS = 1500;
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const FORBIDDEN = 403;
+const ERROR_STATUS = 400;
 const ETAG_QUOTES = /^(W\/)?"|"$/g;
 
 function ifMatchTextOf(request: Request): string | null {
@@ -47,8 +48,13 @@ function bodyOf(request: Request): unknown {
   return JSON.parse(text);
 }
 
+/** NOTE: o `access` não tem o prefixo `/v1/workspaces/{workspaceId}`; o caminho do contrato dele é a chave inteira. */
 function handlerKey(operation: MatchedOperation): string {
-  return `${operation.method} ${operation.template.slice(WORKSPACE_TEMPLATE.length)}`;
+  const { method, template } = operation;
+  if (!template.startsWith(WORKSPACE_TEMPLATE)) {
+    return `${method} ${template}`;
+  }
+  return `${method} ${template.slice(WORKSPACE_TEMPLATE.length)}`;
 }
 
 /** Um serviço simulado numa página: o contrato, o estado e o que a conferência achou no caminho. */
@@ -61,6 +67,9 @@ interface ServiceState<World> {
   /** A primeira resposta de cada `Idempotency-Key`, que a repetição devolve. */
   readonly receipts: Map<string, Delivery>;
   readonly admits: (workspaceId: string) => boolean;
+  /** O prefixo do endereço do painel que o BFF tira antes de chegar ao serviço. */
+  readonly prefix: string;
+  readonly undeclaredErrorSchema?: string;
 }
 
 interface Call<World> {
@@ -143,10 +152,12 @@ function checkAnswer<World>({
   if (result.binary !== undefined) {
     return;
   }
+  const isError = result.status >= ERROR_STATUS;
   const problems = state.contract.checkResponse({
     operation,
     status: result.status,
     body: result.body,
+    undeclaredBodySchema: isError ? state.undeclaredErrorSchema : undefined,
   });
   for (const problem of problems) {
     state.violations.push(
@@ -229,7 +240,7 @@ function deliver<World>({
   if (scenario === 'unavailable') {
     return failure({ status: 502, code: unavailableCode });
   }
-  const path = new URL(request.url()).pathname.slice(BFF_PREFIX.length);
+  const path = new URL(request.url()).pathname.slice(state.prefix.length);
   const operation = state.contract.match({ method: request.method(), path });
   if (operation === null) {
     state.violations.push(`fora do contrato: ${request.method()} ${path}`);
@@ -252,6 +263,15 @@ export interface ServiceFakeParams<World> {
    * contrato, sem o handler rodar. Sem ele, todos participam.
    */
   readonly admits?: (workspaceId: string) => boolean;
+  /** O prefixo do endereço do painel que o BFF tira antes de chegar ao serviço; o padrão é `/panel-api`. */
+  readonly prefix?: string;
+  /** Quais endereços da página este fake escuta; o padrão é a API do painel (`/panel-api/*`). */
+  readonly listensTo?: (url: URL) => boolean;
+  /**
+   * O schema nomeado do contrato que vale para o corpo de erro de um status que o contrato declara sem corpo JSON
+   * (`content: {}`); sem ele, esse corpo é desvio.
+   */
+  readonly undeclaredErrorSchema?: string;
 }
 
 /** Um serviço simulado na página: os desvios do contrato achados no caminho. */
@@ -274,6 +294,9 @@ export async function installServiceFake<World>({
   owns,
   unavailableCode,
   admits = () => true,
+  prefix = BFF_PREFIX,
+  listensTo = isPanelApiCall,
+  undeclaredErrorSchema,
 }: ServiceFakeParams<World>): Promise<ServiceFake> {
   const state: ServiceState<World> = {
     contract,
@@ -282,8 +305,10 @@ export async function installServiceFake<World>({
     violations: [],
     receipts: new Map(),
     admits,
+    prefix,
+    undeclaredErrorSchema,
   };
-  await page.route(isPanelApiCall, async (route) => {
+  await page.route(listensTo, async (route) => {
     const request = route.request();
     const call = { url: new URL(request.url()), method: request.method() };
     if (!owns(call)) {

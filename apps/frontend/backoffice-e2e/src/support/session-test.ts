@@ -1,5 +1,6 @@
 import { test as base, type Page } from '@playwright/test';
-
+import { AccessWorld } from './access-service/access-world';
+import { installAccessService } from './access-service/fake-access-service';
 import {
   baselineBoard,
   E2E_PERSON,
@@ -173,6 +174,12 @@ export interface SessionFixtures {
    * ou o teste mandar algo fora do OpenAPI do BFF.
    */
   readonly realtime: RealtimeChannelFake;
+  /**
+   * O `access` simulado no navegador (`/access/*`): semeie e leia por ele. Só liga no teste que o pede (as rotas dele
+   * valem sobre as do `board`, que respondem `GET /access/workspaces/{id}` do workspace ativo), e o teste falha se a
+   * tela pedir ou o fake responder algo fora do OpenAPI do `access`.
+   */
+  readonly access: AccessWorld;
 }
 
 /** A sessão de teste em curso: quem o `/auth/session` simulado devolve agora. */
@@ -374,4 +381,11 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
     },
     { auto: true },
   ],
+  access: async ({ page }, use) => {
+    const world = new AccessWorld();
+    const service = await installAccessService({ page, world });
+    await use(world);
+    await stopRoutes(page);
+    requireContract({ service: 'access', fake: service });
+  },
 });
